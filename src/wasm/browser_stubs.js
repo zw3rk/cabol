@@ -1,0 +1,1257 @@
+// Browser crypto-provider separation (v0.5.0 Lane C Part 2).
+//
+// Native builds link the real C libraries (blst, hacl-star,
+// libsecp256k1, digestif.c, libsecp256k1 stubs in src/backend,
+// secure_os stubs in src/common) and are 100% untouched by this file.
+//
+// The js_of_ocaml bundle cannot link C objects, so every C primitive
+// reached from the linked libraries is provided here:
+//
+//   - Zarith is NOT stubbed here: it comes from zarith_stubs_js
+//     (BigInt-backed runtime.js), passed to js_of_ocaml alongside
+//     this file (see the dune rule in src/wasm/dune).
+//   - caml_blit_string_to_bigstring is implemented for real below.
+//   - Every remaining primitive (bls12-381, HACL* Ed25519/P256/K256/
+//     SHA-2/Blake2/Keccak, digestif C, libsecp256k1, ctypes/Integers)
+//     fails closed with a structured Unsupported_in_browser error,
+//     which Cabol_browser_core.dispatch maps to
+//     {ok:false, error:{kind:"unsupported_in_browser", ...}}.
+//     Compile/check/eval/test/dap of programs that do not execute a
+//     BLS12-381, Ed25519 (HACL*), secp256k1, or C-digest builtin at
+//     compile/run time are unaffected and run at full fidelity.
+//
+// The Provides table below was generated from js_of_ocaml's
+// "Missing primitives" report for cabol_browser_worker.bc; regenerate
+// it by running js_of_ocaml on the stripped-shebang bytecode without
+// this file and re-listing the reported names (minus ml_z_*).
+
+//Provides: caml_blit_string_to_bigstring
+function caml_blit_string_to_bigstring(s, s_pos, ba, ba_pos, len) {
+  var data = ba.data || ba;
+  for (var i = 0; i < len; i++) {
+    data[ba_pos + i] = s.charCodeAt(s_pos + i) & 0xff;
+  }
+  return 0;
+}
+
+//Provides: _10_EverCrypt_AutoConfig2_has_rdrand
+function _10_EverCrypt_AutoConfig2_has_rdrand() { throw new Error("Unsupported_in_browser: _10_EverCrypt_AutoConfig2_has_rdrand"); }
+
+//Provides: _10_Hacl_Blake2s_32_blake2s_finish
+function _10_Hacl_Blake2s_32_blake2s_finish() { throw new Error("Unsupported_in_browser: _10_Hacl_Blake2s_32_blake2s_finish"); }
+
+//Provides: _10_Hacl_Impl_Ed25519_PointEqual_point_equal
+function _10_Hacl_Impl_Ed25519_PointEqual_point_equal() { throw new Error("Unsupported_in_browser: _10_Hacl_Impl_Ed25519_PointEqual_point_equal"); }
+
+//Provides: _10_Hacl_K256_ECDSA_ecdsa_verify_hashed_msg
+function _10_Hacl_K256_ECDSA_ecdsa_verify_hashed_msg() { throw new Error("Unsupported_in_browser: _10_Hacl_K256_ECDSA_ecdsa_verify_hashed_msg"); }
+
+//Provides: _10_Hacl_P256_ecdsa_verif_without_hash
+function _10_Hacl_P256_ecdsa_verif_without_hash() { throw new Error("Unsupported_in_browser: _10_Hacl_P256_ecdsa_verif_without_hash"); }
+
+//Provides: _10_Hacl_SHA2_Scalar32_sha512_finish
+function _10_Hacl_SHA2_Scalar32_sha512_finish() { throw new Error("Unsupported_in_browser: _10_Hacl_SHA2_Scalar32_sha512_finish"); }
+
+//Provides: _10_Hacl_Streaming_Keccak_squeeze
+function _10_Hacl_Streaming_Keccak_squeeze() { throw new Error("Unsupported_in_browser: _10_Hacl_Streaming_Keccak_squeeze"); }
+
+//Provides: _11_EverCrypt_AutoConfig2_has_avx512
+function _11_EverCrypt_AutoConfig2_has_avx512() { throw new Error("Unsupported_in_browser: _11_EverCrypt_AutoConfig2_has_avx512"); }
+
+//Provides: _11_Hacl_Blake2s_32_blake2s_byte6
+function _11_Hacl_Blake2s_32_blake2s_byte6() { throw new Error("Unsupported_in_browser: _11_Hacl_Blake2s_32_blake2s_byte6"); }
+
+//Provides: _11_Hacl_Impl_Ed25519_PointNegate_point_negate
+function _11_Hacl_Impl_Ed25519_PointNegate_point_negate() { throw new Error("Unsupported_in_browser: _11_Hacl_Impl_Ed25519_PointNegate_point_negate"); }
+
+//Provides: _11_Hacl_K256_ECDSA_ecdsa_verify_sha256
+function _11_Hacl_K256_ECDSA_ecdsa_verify_sha256() { throw new Error("Unsupported_in_browser: _11_Hacl_K256_ECDSA_ecdsa_verify_sha256"); }
+
+//Provides: _11_Hacl_P256_validate_public_key
+function _11_Hacl_P256_validate_public_key() { throw new Error("Unsupported_in_browser: _11_Hacl_P256_validate_public_key"); }
+
+//Provides: _11_Hacl_SHA2_Scalar32_sha384_init
+function _11_Hacl_SHA2_Scalar32_sha384_init() { throw new Error("Unsupported_in_browser: _11_Hacl_SHA2_Scalar32_sha384_init"); }
+
+//Provides: _11_Hacl_Streaming_Keccak_block_len
+function _11_Hacl_Streaming_Keccak_block_len() { throw new Error("Unsupported_in_browser: _11_Hacl_Streaming_Keccak_block_len"); }
+
+//Provides: _12_EverCrypt_AutoConfig2_recall
+function _12_EverCrypt_AutoConfig2_recall() { throw new Error("Unsupported_in_browser: _12_EverCrypt_AutoConfig2_recall"); }
+
+//Provides: _12_Hacl_Blake2s_32_blake2s_malloc
+function _12_Hacl_Blake2s_32_blake2s_malloc() { throw new Error("Unsupported_in_browser: _12_Hacl_Blake2s_32_blake2s_malloc"); }
+
+//Provides: _12_Hacl_Impl_Ed25519_Ladder_point_mul
+function _12_Hacl_Impl_Ed25519_Ladder_point_mul() { throw new Error("Unsupported_in_browser: _12_Hacl_Impl_Ed25519_Ladder_point_mul"); }
+
+//Provides: _12_Hacl_K256_ECDSA_secp256k1_ecdsa_signature_normalize
+function _12_Hacl_K256_ECDSA_secp256k1_ecdsa_signature_normalize() { throw new Error("Unsupported_in_browser: _12_Hacl_K256_ECDSA_secp256k1_ecdsa_signature_normalize"); }
+
+//Provides: _12_Hacl_P256_validate_private_key
+function _12_Hacl_P256_validate_private_key() { throw new Error("Unsupported_in_browser: _12_Hacl_P256_validate_private_key"); }
+
+//Provides: _12_Hacl_SHA2_Scalar32_sha384_update_nblocks
+function _12_Hacl_SHA2_Scalar32_sha384_update_nblocks() { throw new Error("Unsupported_in_browser: _12_Hacl_SHA2_Scalar32_sha384_update_nblocks"); }
+
+//Provides: _12_Hacl_Streaming_Keccak_hash_len
+function _12_Hacl_Streaming_Keccak_hash_len() { throw new Error("Unsupported_in_browser: _12_Hacl_Streaming_Keccak_hash_len"); }
+
+//Provides: _13_EverCrypt_AutoConfig2_init
+//Requires: _cabol_bls_init
+function _13_EverCrypt_AutoConfig2_init() { return _cabol_bls_init("_13_EverCrypt_AutoConfig2_init", 0); } // AutoConfig2.ml: let () = init () at load; no-op during init, runtime HACL ops throw below
+
+//Provides: _13_Hacl_Ed25519_secret_to_public
+function _13_Hacl_Ed25519_secret_to_public() { throw new Error("Unsupported_in_browser: _13_Hacl_Ed25519_secret_to_public"); }
+
+//Provides: _13_Hacl_K256_ECDSA_secp256k1_ecdsa_is_signature_normalized
+function _13_Hacl_K256_ECDSA_secp256k1_ecdsa_is_signature_normalized() { throw new Error("Unsupported_in_browser: _13_Hacl_K256_ECDSA_secp256k1_ecdsa_is_signature_normalized"); }
+
+//Provides: _13_Hacl_P256_uncompressed_to_raw
+function _13_Hacl_P256_uncompressed_to_raw() { throw new Error("Unsupported_in_browser: _13_Hacl_P256_uncompressed_to_raw"); }
+
+//Provides: _13_Hacl_SHA2_Scalar32_sha384_finish
+function _13_Hacl_SHA2_Scalar32_sha384_finish() { throw new Error("Unsupported_in_browser: _13_Hacl_SHA2_Scalar32_sha384_finish"); }
+
+//Provides: _13_Hacl_Streaming_Keccak_is_shake
+function _13_Hacl_Streaming_Keccak_is_shake() { throw new Error("Unsupported_in_browser: _13_Hacl_Streaming_Keccak_is_shake"); }
+
+//Provides: _14_EverCrypt_AutoConfig2_disable_avx2
+function _14_EverCrypt_AutoConfig2_disable_avx2() { throw new Error("Unsupported_in_browser: _14_EverCrypt_AutoConfig2_disable_avx2"); }
+
+//Provides: _14_Hacl_Ed25519_expand_keys
+function _14_Hacl_Ed25519_expand_keys() { throw new Error("Unsupported_in_browser: _14_Hacl_Ed25519_expand_keys"); }
+
+//Provides: _14_Hacl_K256_ECDSA_secp256k1_ecdsa_sign_hashed_msg
+function _14_Hacl_K256_ECDSA_secp256k1_ecdsa_sign_hashed_msg() { throw new Error("Unsupported_in_browser: _14_Hacl_K256_ECDSA_secp256k1_ecdsa_sign_hashed_msg"); }
+
+//Provides: _14_Hacl_P256_compressed_to_raw
+function _14_Hacl_P256_compressed_to_raw() { throw new Error("Unsupported_in_browser: _14_Hacl_P256_compressed_to_raw"); }
+
+//Provides: _14_Hacl_SHA3_shake128_hacl
+function _14_Hacl_SHA3_shake128_hacl() { throw new Error("Unsupported_in_browser: _14_Hacl_SHA3_shake128_hacl"); }
+
+//Provides: _14_Hacl_Streaming_SHA2_create_in_256
+function _14_Hacl_Streaming_SHA2_create_in_256() { throw new Error("Unsupported_in_browser: _14_Hacl_Streaming_SHA2_create_in_256"); }
+
+//Provides: _15_EverCrypt_AutoConfig2_disable_avx
+function _15_EverCrypt_AutoConfig2_disable_avx() { throw new Error("Unsupported_in_browser: _15_EverCrypt_AutoConfig2_disable_avx"); }
+
+//Provides: _15_Hacl_Ed25519_sign_expanded
+function _15_Hacl_Ed25519_sign_expanded() { throw new Error("Unsupported_in_browser: _15_Hacl_Ed25519_sign_expanded"); }
+
+//Provides: _15_Hacl_K256_ECDSA_secp256k1_ecdsa_sign_sha256
+function _15_Hacl_K256_ECDSA_secp256k1_ecdsa_sign_sha256() { throw new Error("Unsupported_in_browser: _15_Hacl_K256_ECDSA_secp256k1_ecdsa_sign_sha256"); }
+
+//Provides: _15_Hacl_P256_raw_to_uncompressed
+function _15_Hacl_P256_raw_to_uncompressed() { throw new Error("Unsupported_in_browser: _15_Hacl_P256_raw_to_uncompressed"); }
+
+//Provides: _15_Hacl_SHA3_shake256_hacl
+function _15_Hacl_SHA3_shake256_hacl() { throw new Error("Unsupported_in_browser: _15_Hacl_SHA3_shake256_hacl"); }
+
+//Provides: _15_Hacl_Streaming_SHA2_copy_256
+function _15_Hacl_Streaming_SHA2_copy_256() { throw new Error("Unsupported_in_browser: _15_Hacl_Streaming_SHA2_copy_256"); }
+
+//Provides: _16_EverCrypt_AutoConfig2_disable_bmi2
+function _16_EverCrypt_AutoConfig2_disable_bmi2() { throw new Error("Unsupported_in_browser: _16_EverCrypt_AutoConfig2_disable_bmi2"); }
+
+//Provides: _16_Hacl_Ed25519_sign
+function _16_Hacl_Ed25519_sign() { throw new Error("Unsupported_in_browser: _16_Hacl_Ed25519_sign"); }
+
+//Provides: _16_Hacl_K256_ECDSA_secp256k1_ecdsa_verify_hashed_msg
+function _16_Hacl_K256_ECDSA_secp256k1_ecdsa_verify_hashed_msg() { throw new Error("Unsupported_in_browser: _16_Hacl_K256_ECDSA_secp256k1_ecdsa_verify_hashed_msg"); }
+
+//Provides: _16_Hacl_P256_raw_to_compressed
+function _16_Hacl_P256_raw_to_compressed() { throw new Error("Unsupported_in_browser: _16_Hacl_P256_raw_to_compressed"); }
+
+//Provides: _16_Hacl_SHA3_sha3_224
+function _16_Hacl_SHA3_sha3_224() { throw new Error("Unsupported_in_browser: _16_Hacl_SHA3_sha3_224"); }
+
+//Provides: _16_Hacl_Streaming_SHA2_init_256
+function _16_Hacl_Streaming_SHA2_init_256() { throw new Error("Unsupported_in_browser: _16_Hacl_Streaming_SHA2_init_256"); }
+
+//Provides: _17_EverCrypt_AutoConfig2_disable_adx
+function _17_EverCrypt_AutoConfig2_disable_adx() { throw new Error("Unsupported_in_browser: _17_EverCrypt_AutoConfig2_disable_adx"); }
+
+//Provides: _17_Hacl_Ed25519_verify
+function _17_Hacl_Ed25519_verify() { throw new Error("Unsupported_in_browser: _17_Hacl_Ed25519_verify"); }
+
+//Provides: _17_Hacl_K256_ECDSA_secp256k1_ecdsa_verify_sha256
+function _17_Hacl_K256_ECDSA_secp256k1_ecdsa_verify_sha256() { throw new Error("Unsupported_in_browser: _17_Hacl_K256_ECDSA_secp256k1_ecdsa_verify_sha256"); }
+
+//Provides: _17_Hacl_P256_dh_initiator
+function _17_Hacl_P256_dh_initiator() { throw new Error("Unsupported_in_browser: _17_Hacl_P256_dh_initiator"); }
+
+//Provides: _17_Hacl_SHA3_sha3_256
+function _17_Hacl_SHA3_sha3_256() { throw new Error("Unsupported_in_browser: _17_Hacl_SHA3_sha3_256"); }
+
+//Provides: _17_Hacl_Streaming_SHA2_update_256
+function _17_Hacl_Streaming_SHA2_update_256() { throw new Error("Unsupported_in_browser: _17_Hacl_Streaming_SHA2_update_256"); }
+
+//Provides: _18_EverCrypt_AutoConfig2_disable_shaext
+function _18_EverCrypt_AutoConfig2_disable_shaext() { throw new Error("Unsupported_in_browser: _18_EverCrypt_AutoConfig2_disable_shaext"); }
+
+//Provides: _18_Hacl_K256_ECDSA_public_key_uncompressed_to_raw
+function _18_Hacl_K256_ECDSA_public_key_uncompressed_to_raw() { throw new Error("Unsupported_in_browser: _18_Hacl_K256_ECDSA_public_key_uncompressed_to_raw"); }
+
+//Provides: _18_Hacl_P256_dh_responder
+function _18_Hacl_P256_dh_responder() { throw new Error("Unsupported_in_browser: _18_Hacl_P256_dh_responder"); }
+
+//Provides: _18_Hacl_SHA3_sha3_384
+function _18_Hacl_SHA3_sha3_384() { throw new Error("Unsupported_in_browser: _18_Hacl_SHA3_sha3_384"); }
+
+//Provides: _18_Hacl_Streaming_SHA2_finish_256
+function _18_Hacl_Streaming_SHA2_finish_256() { throw new Error("Unsupported_in_browser: _18_Hacl_Streaming_SHA2_finish_256"); }
+
+//Provides: _19_EverCrypt_AutoConfig2_disable_aesni
+function _19_EverCrypt_AutoConfig2_disable_aesni() { throw new Error("Unsupported_in_browser: _19_EverCrypt_AutoConfig2_disable_aesni"); }
+
+//Provides: _19_Hacl_K256_ECDSA_public_key_uncompressed_from_raw
+function _19_Hacl_K256_ECDSA_public_key_uncompressed_from_raw() { throw new Error("Unsupported_in_browser: _19_Hacl_K256_ECDSA_public_key_uncompressed_from_raw"); }
+
+//Provides: _19_Hacl_SHA3_sha3_512
+function _19_Hacl_SHA3_sha3_512() { throw new Error("Unsupported_in_browser: _19_Hacl_SHA3_sha3_512"); }
+
+//Provides: _19_Hacl_Streaming_SHA2_free_256
+function _19_Hacl_Streaming_SHA2_free_256() { throw new Error("Unsupported_in_browser: _19_Hacl_Streaming_SHA2_free_256"); }
+
+//Provides: _1_EverCrypt_AutoConfig2_has_shaext
+function _1_EverCrypt_AutoConfig2_has_shaext() { throw new Error("Unsupported_in_browser: _1_EverCrypt_AutoConfig2_has_shaext"); }
+
+//Provides: _1_Hacl_Bignum25519_reduce_513
+function _1_Hacl_Bignum25519_reduce_513() { throw new Error("Unsupported_in_browser: _1_Hacl_Bignum25519_reduce_513"); }
+
+//Provides: _1_Hacl_Blake2b_32_blake2b_init
+function _1_Hacl_Blake2b_32_blake2b_init() { throw new Error("Unsupported_in_browser: _1_Hacl_Blake2b_32_blake2b_init"); }
+
+//Provides: _1_Hacl_Hash_SHA3_update_multi_sha3
+function _1_Hacl_Hash_SHA3_update_multi_sha3() { throw new Error("Unsupported_in_browser: _1_Hacl_Hash_SHA3_update_multi_sha3"); }
+
+//Provides: _1_Hacl_Impl_K256_Point_make_point_at_inf
+function _1_Hacl_Impl_K256_Point_make_point_at_inf() { throw new Error("Unsupported_in_browser: _1_Hacl_Impl_K256_Point_make_point_at_inf"); }
+
+//Provides: _1_Hacl_Impl_P256_DH_ecp256dh_i
+function _1_Hacl_Impl_P256_DH_ecp256dh_i() { throw new Error("Unsupported_in_browser: _1_Hacl_Impl_P256_DH_ecp256dh_i"); }
+
+//Provides: _1_Hacl_SHA2_Scalar32_sha256_init
+function _1_Hacl_SHA2_Scalar32_sha256_init() { throw new Error("Unsupported_in_browser: _1_Hacl_SHA2_Scalar32_sha256_init"); }
+
+//Provides: _20_EverCrypt_AutoConfig2_disable_pclmulqdq
+function _20_EverCrypt_AutoConfig2_disable_pclmulqdq() { throw new Error("Unsupported_in_browser: _20_EverCrypt_AutoConfig2_disable_pclmulqdq"); }
+
+//Provides: _20_Hacl_Impl_SHA3_state_permute
+function _20_Hacl_Impl_SHA3_state_permute() { throw new Error("Unsupported_in_browser: _20_Hacl_Impl_SHA3_state_permute"); }
+
+//Provides: _20_Hacl_K256_ECDSA_public_key_compressed_to_raw
+function _20_Hacl_K256_ECDSA_public_key_compressed_to_raw() { throw new Error("Unsupported_in_browser: _20_Hacl_K256_ECDSA_public_key_compressed_to_raw"); }
+
+//Provides: _20_Hacl_Streaming_SHA2_hash_256
+function _20_Hacl_Streaming_SHA2_hash_256() { throw new Error("Unsupported_in_browser: _20_Hacl_Streaming_SHA2_hash_256"); }
+
+//Provides: _21_EverCrypt_AutoConfig2_disable_sse
+function _21_EverCrypt_AutoConfig2_disable_sse() { throw new Error("Unsupported_in_browser: _21_EverCrypt_AutoConfig2_disable_sse"); }
+
+//Provides: _21_Hacl_Impl_SHA3_loadState
+function _21_Hacl_Impl_SHA3_loadState() { throw new Error("Unsupported_in_browser: _21_Hacl_Impl_SHA3_loadState"); }
+
+//Provides: _21_Hacl_K256_ECDSA_public_key_compressed_from_raw
+function _21_Hacl_K256_ECDSA_public_key_compressed_from_raw() { throw new Error("Unsupported_in_browser: _21_Hacl_K256_ECDSA_public_key_compressed_from_raw"); }
+
+//Provides: _21_Hacl_Streaming_SHA2_create_in_224
+function _21_Hacl_Streaming_SHA2_create_in_224() { throw new Error("Unsupported_in_browser: _21_Hacl_Streaming_SHA2_create_in_224"); }
+
+//Provides: _22_EverCrypt_AutoConfig2_disable_movbe
+function _22_EverCrypt_AutoConfig2_disable_movbe() { throw new Error("Unsupported_in_browser: _22_EverCrypt_AutoConfig2_disable_movbe"); }
+
+//Provides: _22_Hacl_Impl_SHA3_absorb_inner
+function _22_Hacl_Impl_SHA3_absorb_inner() { throw new Error("Unsupported_in_browser: _22_Hacl_Impl_SHA3_absorb_inner"); }
+
+//Provides: _22_Hacl_K256_ECDSA_is_public_key_valid
+function _22_Hacl_K256_ECDSA_is_public_key_valid() { throw new Error("Unsupported_in_browser: _22_Hacl_K256_ECDSA_is_public_key_valid"); }
+
+//Provides: _22_Hacl_Streaming_SHA2_init_224
+function _22_Hacl_Streaming_SHA2_init_224() { throw new Error("Unsupported_in_browser: _22_Hacl_Streaming_SHA2_init_224"); }
+
+//Provides: _23_EverCrypt_AutoConfig2_disable_rdrand
+function _23_EverCrypt_AutoConfig2_disable_rdrand() { throw new Error("Unsupported_in_browser: _23_EverCrypt_AutoConfig2_disable_rdrand"); }
+
+//Provides: _23_Hacl_Impl_SHA3_squeeze
+function _23_Hacl_Impl_SHA3_squeeze() { throw new Error("Unsupported_in_browser: _23_Hacl_Impl_SHA3_squeeze"); }
+
+//Provides: _23_Hacl_K256_ECDSA_is_private_key_valid
+function _23_Hacl_K256_ECDSA_is_private_key_valid() { throw new Error("Unsupported_in_browser: _23_Hacl_K256_ECDSA_is_private_key_valid"); }
+
+//Provides: _23_Hacl_Streaming_SHA2_update_224
+function _23_Hacl_Streaming_SHA2_update_224() { throw new Error("Unsupported_in_browser: _23_Hacl_Streaming_SHA2_update_224"); }
+
+//Provides: _24_EverCrypt_AutoConfig2_disable_avx512
+function _24_EverCrypt_AutoConfig2_disable_avx512() { throw new Error("Unsupported_in_browser: _24_EverCrypt_AutoConfig2_disable_avx512"); }
+
+//Provides: _24_Hacl_Impl_SHA3_keccak_byte7
+function _24_Hacl_Impl_SHA3_keccak_byte7() { throw new Error("Unsupported_in_browser: _24_Hacl_Impl_SHA3_keccak_byte7"); }
+
+//Provides: _24_Hacl_K256_ECDSA_secret_to_public
+function _24_Hacl_K256_ECDSA_secret_to_public() { throw new Error("Unsupported_in_browser: _24_Hacl_K256_ECDSA_secret_to_public"); }
+
+//Provides: _24_Hacl_Streaming_SHA2_finish_224
+function _24_Hacl_Streaming_SHA2_finish_224() { throw new Error("Unsupported_in_browser: _24_Hacl_Streaming_SHA2_finish_224"); }
+
+//Provides: _25_EverCrypt_AutoConfig2_has_vec128
+function _25_EverCrypt_AutoConfig2_has_vec128() { throw new Error("Unsupported_in_browser: _25_EverCrypt_AutoConfig2_has_vec128"); }
+
+//Provides: _25_Hacl_K256_ECDSA_ecdh
+function _25_Hacl_K256_ECDSA_ecdh() { throw new Error("Unsupported_in_browser: _25_Hacl_K256_ECDSA_ecdh"); }
+
+//Provides: _25_Hacl_Streaming_SHA2_free_224
+function _25_Hacl_Streaming_SHA2_free_224() { throw new Error("Unsupported_in_browser: _25_Hacl_Streaming_SHA2_free_224"); }
+
+//Provides: _26_EverCrypt_AutoConfig2_has_vec256
+function _26_EverCrypt_AutoConfig2_has_vec256() { throw new Error("Unsupported_in_browser: _26_EverCrypt_AutoConfig2_has_vec256"); }
+
+//Provides: _26_Hacl_Streaming_SHA2_hash_224
+function _26_Hacl_Streaming_SHA2_hash_224() { throw new Error("Unsupported_in_browser: _26_Hacl_Streaming_SHA2_hash_224"); }
+
+//Provides: _27_Hacl_Streaming_SHA2_create_in_512
+function _27_Hacl_Streaming_SHA2_create_in_512() { throw new Error("Unsupported_in_browser: _27_Hacl_Streaming_SHA2_create_in_512"); }
+
+//Provides: _28_Hacl_Streaming_SHA2_copy_512
+function _28_Hacl_Streaming_SHA2_copy_512() { throw new Error("Unsupported_in_browser: _28_Hacl_Streaming_SHA2_copy_512"); }
+
+//Provides: _29_Hacl_Streaming_SHA2_init_512
+function _29_Hacl_Streaming_SHA2_init_512() { throw new Error("Unsupported_in_browser: _29_Hacl_Streaming_SHA2_init_512"); }
+
+//Provides: _2_EverCrypt_AutoConfig2_has_aesni
+function _2_EverCrypt_AutoConfig2_has_aesni() { throw new Error("Unsupported_in_browser: _2_EverCrypt_AutoConfig2_has_aesni"); }
+
+//Provides: _2_Hacl_Bignum25519_inverse
+function _2_Hacl_Bignum25519_inverse() { throw new Error("Unsupported_in_browser: _2_Hacl_Bignum25519_inverse"); }
+
+//Provides: _2_Hacl_Blake2b_32_blake2b_update_key
+function _2_Hacl_Blake2b_32_blake2b_update_key() { throw new Error("Unsupported_in_browser: _2_Hacl_Blake2b_32_blake2b_update_key"); }
+
+//Provides: _2_Hacl_Hash_SHA3_update_last_sha3
+function _2_Hacl_Hash_SHA3_update_last_sha3() { throw new Error("Unsupported_in_browser: _2_Hacl_Hash_SHA3_update_last_sha3"); }
+
+//Provides: _2_Hacl_Impl_K256_Point_point_negate
+function _2_Hacl_Impl_K256_Point_point_negate() { throw new Error("Unsupported_in_browser: _2_Hacl_Impl_K256_Point_point_negate"); }
+
+//Provides: _2_Hacl_Impl_P256_DH_ecp256dh_r
+function _2_Hacl_Impl_P256_DH_ecp256dh_r() { throw new Error("Unsupported_in_browser: _2_Hacl_Impl_P256_DH_ecp256dh_r"); }
+
+//Provides: _2_Hacl_SHA2_Scalar32_sha256_update_nblocks
+function _2_Hacl_SHA2_Scalar32_sha256_update_nblocks() { throw new Error("Unsupported_in_browser: _2_Hacl_SHA2_Scalar32_sha256_update_nblocks"); }
+
+//Provides: _30_Hacl_Streaming_SHA2_update_512
+function _30_Hacl_Streaming_SHA2_update_512() { throw new Error("Unsupported_in_browser: _30_Hacl_Streaming_SHA2_update_512"); }
+
+//Provides: _31_Hacl_Streaming_SHA2_finish_512
+function _31_Hacl_Streaming_SHA2_finish_512() { throw new Error("Unsupported_in_browser: _31_Hacl_Streaming_SHA2_finish_512"); }
+
+//Provides: _32_Hacl_Streaming_SHA2_free_512
+function _32_Hacl_Streaming_SHA2_free_512() { throw new Error("Unsupported_in_browser: _32_Hacl_Streaming_SHA2_free_512"); }
+
+//Provides: _33_Hacl_Streaming_SHA2_hash_512
+function _33_Hacl_Streaming_SHA2_hash_512() { throw new Error("Unsupported_in_browser: _33_Hacl_Streaming_SHA2_hash_512"); }
+
+//Provides: _34_Hacl_Streaming_SHA2_create_in_384
+function _34_Hacl_Streaming_SHA2_create_in_384() { throw new Error("Unsupported_in_browser: _34_Hacl_Streaming_SHA2_create_in_384"); }
+
+//Provides: _35_Hacl_Streaming_SHA2_init_384
+function _35_Hacl_Streaming_SHA2_init_384() { throw new Error("Unsupported_in_browser: _35_Hacl_Streaming_SHA2_init_384"); }
+
+//Provides: _36_Hacl_Streaming_SHA2_update_384
+function _36_Hacl_Streaming_SHA2_update_384() { throw new Error("Unsupported_in_browser: _36_Hacl_Streaming_SHA2_update_384"); }
+
+//Provides: _37_Hacl_Streaming_SHA2_finish_384
+function _37_Hacl_Streaming_SHA2_finish_384() { throw new Error("Unsupported_in_browser: _37_Hacl_Streaming_SHA2_finish_384"); }
+
+//Provides: _38_Hacl_Streaming_SHA2_free_384
+function _38_Hacl_Streaming_SHA2_free_384() { throw new Error("Unsupported_in_browser: _38_Hacl_Streaming_SHA2_free_384"); }
+
+//Provides: _39_Hacl_Streaming_SHA2_hash_384
+function _39_Hacl_Streaming_SHA2_hash_384() { throw new Error("Unsupported_in_browser: _39_Hacl_Streaming_SHA2_hash_384"); }
+
+//Provides: _3_EverCrypt_AutoConfig2_has_pclmulqdq
+function _3_EverCrypt_AutoConfig2_has_pclmulqdq() { throw new Error("Unsupported_in_browser: _3_EverCrypt_AutoConfig2_has_pclmulqdq"); }
+
+//Provides: _3_Hacl_Bignum25519_load_51
+function _3_Hacl_Bignum25519_load_51() { throw new Error("Unsupported_in_browser: _3_Hacl_Bignum25519_load_51"); }
+
+//Provides: _3_Hacl_Blake2b_32_blake2b_finish
+function _3_Hacl_Blake2b_32_blake2b_finish() { throw new Error("Unsupported_in_browser: _3_Hacl_Blake2b_32_blake2b_finish"); }
+
+//Provides: _3_Hacl_Impl_K256_Point_point_store
+function _3_Hacl_Impl_K256_Point_point_store() { throw new Error("Unsupported_in_browser: _3_Hacl_Impl_K256_Point_point_store"); }
+
+//Provides: _3_Hacl_P256_ecdsa_sign_p256_sha2
+function _3_Hacl_P256_ecdsa_sign_p256_sha2() { throw new Error("Unsupported_in_browser: _3_Hacl_P256_ecdsa_sign_p256_sha2"); }
+
+//Provides: _3_Hacl_SHA2_Scalar32_sha256_update_last
+function _3_Hacl_SHA2_Scalar32_sha256_update_last() { throw new Error("Unsupported_in_browser: _3_Hacl_SHA2_Scalar32_sha256_update_last"); }
+
+//Provides: _3_Hacl_Streaming_Keccak_get_alg
+function _3_Hacl_Streaming_Keccak_get_alg() { throw new Error("Unsupported_in_browser: _3_Hacl_Streaming_Keccak_get_alg"); }
+
+//Provides: _4_EverCrypt_AutoConfig2_has_avx2
+function _4_EverCrypt_AutoConfig2_has_avx2() { throw new Error("Unsupported_in_browser: _4_EverCrypt_AutoConfig2_has_avx2"); }
+
+//Provides: _4_Hacl_Bignum25519_store_51
+function _4_Hacl_Bignum25519_store_51() { throw new Error("Unsupported_in_browser: _4_Hacl_Bignum25519_store_51"); }
+
+//Provides: _4_Hacl_Blake2b_32_blake2b_byte6
+function _4_Hacl_Blake2b_32_blake2b_byte6() { throw new Error("Unsupported_in_browser: _4_Hacl_Blake2b_32_blake2b_byte6"); }
+
+//Provides: _4_Hacl_Impl_K256_Point_aff_point_load_vartime
+function _4_Hacl_Impl_K256_Point_aff_point_load_vartime() { throw new Error("Unsupported_in_browser: _4_Hacl_Impl_K256_Point_aff_point_load_vartime"); }
+
+//Provides: _4_Hacl_P256_ecdsa_sign_p256_sha384
+function _4_Hacl_P256_ecdsa_sign_p256_sha384() { throw new Error("Unsupported_in_browser: _4_Hacl_P256_ecdsa_sign_p256_sha384"); }
+
+//Provides: _4_Hacl_SHA2_Scalar32_sha256_finish
+function _4_Hacl_SHA2_Scalar32_sha256_finish() { throw new Error("Unsupported_in_browser: _4_Hacl_SHA2_Scalar32_sha256_finish"); }
+
+//Provides: _4_Hacl_Streaming_Keccak_malloc
+function _4_Hacl_Streaming_Keccak_malloc() { throw new Error("Unsupported_in_browser: _4_Hacl_Streaming_Keccak_malloc"); }
+
+//Provides: _5_EverCrypt_AutoConfig2_has_avx
+function _5_EverCrypt_AutoConfig2_has_avx() { throw new Error("Unsupported_in_browser: _5_EverCrypt_AutoConfig2_has_avx"); }
+
+//Provides: _5_Hacl_Blake2b_32_blake2b_malloc
+function _5_Hacl_Blake2b_32_blake2b_malloc() { throw new Error("Unsupported_in_browser: _5_Hacl_Blake2b_32_blake2b_malloc"); }
+
+//Provides: _5_Hacl_Impl_Ed25519_PointDouble_point_double
+function _5_Hacl_Impl_Ed25519_PointDouble_point_double() { throw new Error("Unsupported_in_browser: _5_Hacl_Impl_Ed25519_PointDouble_point_double"); }
+
+//Provides: _5_Hacl_Impl_K256_PointDouble_point_double
+function _5_Hacl_Impl_K256_PointDouble_point_double() { throw new Error("Unsupported_in_browser: _5_Hacl_Impl_K256_PointDouble_point_double"); }
+
+//Provides: _5_Hacl_P256_ecdsa_sign_p256_sha512
+function _5_Hacl_P256_ecdsa_sign_p256_sha512() { throw new Error("Unsupported_in_browser: _5_Hacl_P256_ecdsa_sign_p256_sha512"); }
+
+//Provides: _5_Hacl_SHA2_Scalar32_sha224_init
+function _5_Hacl_SHA2_Scalar32_sha224_init() { throw new Error("Unsupported_in_browser: _5_Hacl_SHA2_Scalar32_sha224_init"); }
+
+//Provides: _5_Hacl_Streaming_Keccak_free
+function _5_Hacl_Streaming_Keccak_free() { throw new Error("Unsupported_in_browser: _5_Hacl_Streaming_Keccak_free"); }
+
+//Provides: _6_EverCrypt_AutoConfig2_has_bmi2
+function _6_EverCrypt_AutoConfig2_has_bmi2() { throw new Error("Unsupported_in_browser: _6_EverCrypt_AutoConfig2_has_bmi2"); }
+
+//Provides: _6_Hacl_Blake2s_32_blake2s_init
+function _6_Hacl_Blake2s_32_blake2s_init() { throw new Error("Unsupported_in_browser: _6_Hacl_Blake2s_32_blake2s_init"); }
+
+//Provides: _6_Hacl_Impl_Ed25519_PointAdd_point_add
+function _6_Hacl_Impl_Ed25519_PointAdd_point_add() { throw new Error("Unsupported_in_browser: _6_Hacl_Impl_Ed25519_PointAdd_point_add"); }
+
+//Provides: _6_Hacl_Impl_K256_PointAdd_point_add
+function _6_Hacl_Impl_K256_PointAdd_point_add() { throw new Error("Unsupported_in_browser: _6_Hacl_Impl_K256_PointAdd_point_add"); }
+
+//Provides: _6_Hacl_P256_ecdsa_sign_p256_without_hash
+function _6_Hacl_P256_ecdsa_sign_p256_without_hash() { throw new Error("Unsupported_in_browser: _6_Hacl_P256_ecdsa_sign_p256_without_hash"); }
+
+//Provides: _6_Hacl_SHA2_Scalar32_sha224_update_last
+function _6_Hacl_SHA2_Scalar32_sha224_update_last() { throw new Error("Unsupported_in_browser: _6_Hacl_SHA2_Scalar32_sha224_update_last"); }
+
+//Provides: _6_Hacl_Streaming_Keccak_copy
+function _6_Hacl_Streaming_Keccak_copy() { throw new Error("Unsupported_in_browser: _6_Hacl_Streaming_Keccak_copy"); }
+
+//Provides: _7_EverCrypt_AutoConfig2_has_adx
+function _7_EverCrypt_AutoConfig2_has_adx() { throw new Error("Unsupported_in_browser: _7_EverCrypt_AutoConfig2_has_adx"); }
+
+//Provides: _7_Hacl_Blake2s_32_blake2s_update_key
+function _7_Hacl_Blake2s_32_blake2s_update_key() { throw new Error("Unsupported_in_browser: _7_Hacl_Blake2s_32_blake2s_update_key"); }
+
+//Provides: _7_Hacl_Impl_Ed25519_PointConstants_make_point_inf
+function _7_Hacl_Impl_Ed25519_PointConstants_make_point_inf() { throw new Error("Unsupported_in_browser: _7_Hacl_Impl_Ed25519_PointConstants_make_point_inf"); }
+
+//Provides: _7_Hacl_Impl_K256_PointMul_point_mul
+function _7_Hacl_Impl_K256_PointMul_point_mul() { throw new Error("Unsupported_in_browser: _7_Hacl_Impl_K256_PointMul_point_mul"); }
+
+//Provides: _7_Hacl_P256_ecdsa_verif_p256_sha2
+function _7_Hacl_P256_ecdsa_verif_p256_sha2() { throw new Error("Unsupported_in_browser: _7_Hacl_P256_ecdsa_verif_p256_sha2"); }
+
+//Provides: _7_Hacl_SHA2_Scalar32_sha224_finish
+function _7_Hacl_SHA2_Scalar32_sha224_finish() { throw new Error("Unsupported_in_browser: _7_Hacl_SHA2_Scalar32_sha224_finish"); }
+
+//Provides: _7_Hacl_Streaming_Keccak_reset
+function _7_Hacl_Streaming_Keccak_reset() { throw new Error("Unsupported_in_browser: _7_Hacl_Streaming_Keccak_reset"); }
+
+//Provides: _8_EverCrypt_AutoConfig2_has_sse
+function _8_EverCrypt_AutoConfig2_has_sse() { throw new Error("Unsupported_in_browser: _8_EverCrypt_AutoConfig2_has_sse"); }
+
+//Provides: _8_Hacl_Blake2s_32_blake2s_update_multi_byte6
+function _8_Hacl_Blake2s_32_blake2s_update_multi_byte6() { throw new Error("Unsupported_in_browser: _8_Hacl_Blake2s_32_blake2s_update_multi_byte6"); }
+
+//Provides: _8_Hacl_Impl_Ed25519_PointDecompress_point_decompress
+function _8_Hacl_Impl_Ed25519_PointDecompress_point_decompress() { throw new Error("Unsupported_in_browser: _8_Hacl_Impl_Ed25519_PointDecompress_point_decompress"); }
+
+//Provides: _8_Hacl_K256_ECDSA_ecdsa_sign_hashed_msg
+function _8_Hacl_K256_ECDSA_ecdsa_sign_hashed_msg() { throw new Error("Unsupported_in_browser: _8_Hacl_K256_ECDSA_ecdsa_sign_hashed_msg"); }
+
+//Provides: _8_Hacl_P256_ecdsa_verif_p256_sha384
+function _8_Hacl_P256_ecdsa_verif_p256_sha384() { throw new Error("Unsupported_in_browser: _8_Hacl_P256_ecdsa_verif_p256_sha384"); }
+
+//Provides: _8_Hacl_SHA2_Scalar32_sha512_init
+function _8_Hacl_SHA2_Scalar32_sha512_init() { throw new Error("Unsupported_in_browser: _8_Hacl_SHA2_Scalar32_sha512_init"); }
+
+//Provides: _8_Hacl_Streaming_Keccak_update
+function _8_Hacl_Streaming_Keccak_update() { throw new Error("Unsupported_in_browser: _8_Hacl_Streaming_Keccak_update"); }
+
+//Provides: _9_EverCrypt_AutoConfig2_has_movbe
+function _9_EverCrypt_AutoConfig2_has_movbe() { throw new Error("Unsupported_in_browser: _9_EverCrypt_AutoConfig2_has_movbe"); }
+
+//Provides: _9_Hacl_Blake2s_32_blake2s_update_last_byte6
+function _9_Hacl_Blake2s_32_blake2s_update_last_byte6() { throw new Error("Unsupported_in_browser: _9_Hacl_Blake2s_32_blake2s_update_last_byte6"); }
+
+//Provides: _9_Hacl_Impl_Ed25519_PointCompress_point_compress
+function _9_Hacl_Impl_Ed25519_PointCompress_point_compress() { throw new Error("Unsupported_in_browser: _9_Hacl_Impl_Ed25519_PointCompress_point_compress"); }
+
+//Provides: _9_Hacl_K256_ECDSA_ecdsa_sign_sha256
+function _9_Hacl_K256_ECDSA_ecdsa_sign_sha256() { throw new Error("Unsupported_in_browser: _9_Hacl_K256_ECDSA_ecdsa_sign_sha256"); }
+
+//Provides: _9_Hacl_P256_ecdsa_verif_p256_sha512
+function _9_Hacl_P256_ecdsa_verif_p256_sha512() { throw new Error("Unsupported_in_browser: _9_Hacl_P256_ecdsa_verif_p256_sha512"); }
+
+//Provides: _9_Hacl_SHA2_Scalar32_sha512_update_nblocks
+function _9_Hacl_SHA2_Scalar32_sha512_update_nblocks() { throw new Error("Unsupported_in_browser: _9_Hacl_SHA2_Scalar32_sha512_update_nblocks"); }
+
+//Provides: _9_Hacl_Streaming_Keccak_finish
+function _9_Hacl_Streaming_Keccak_finish() { throw new Error("Unsupported_in_browser: _9_Hacl_Streaming_Keccak_finish"); }
+
+// The allocate_*_stubs below are NOT operations: bls12-381's module
+// initializers call them at load time to create its zero/one/generator
+// constants (mirroring upstream blst_bindings_stubs.js, which returns a
+// fresh Blst_fp/Fp2/Fp12/P1/P2 buffer object). Returning a dummy buffer
+// lets those constants exist; every actual BLS12-381 operation stub
+// further down still throws Unsupported_in_browser, so no BLS value
+// built from them can ever be used to produce a result in the browser.
+//Provides: _cabol_bls_buffer
+function _cabol_bls_buffer() { return { v: new globalThis.Uint8Array(0) }; }
+
+//Provides: _cabol_bls_init
+function _cabol_bls_init(name, init_value) {
+  if (typeof globalThis.CabolWasmEngine === "undefined") return init_value;
+  throw new Error("Unsupported_in_browser: " + name);
+}
+
+//Provides: allocate_fp12_stubs
+//Requires: _cabol_bls_buffer
+function allocate_fp12_stubs() { return _cabol_bls_buffer(); }
+
+//Provides: allocate_fp2_stubs
+//Requires: _cabol_bls_buffer
+function allocate_fp2_stubs() { return _cabol_bls_buffer(); }
+
+//Provides: allocate_fp_stubs
+//Requires: _cabol_bls_buffer
+function allocate_fp_stubs() { return _cabol_bls_buffer(); }
+
+//Provides: allocate_p1_affine_stubs
+//Requires: _cabol_bls_buffer
+function allocate_p1_affine_stubs() { return _cabol_bls_buffer(); }
+
+//Provides: allocate_p1_stubs
+//Requires: _cabol_bls_buffer
+function allocate_p1_stubs() { return _cabol_bls_buffer(); }
+
+//Provides: allocate_p2_affine_stubs
+//Requires: _cabol_bls_buffer
+function allocate_p2_affine_stubs() { return _cabol_bls_buffer(); }
+
+//Provides: allocate_p2_stubs
+//Requires: _cabol_bls_buffer
+function allocate_p2_stubs() { return _cabol_bls_buffer(); }
+
+//Provides: caml_blst_final_exponentiation_stubs
+//Requires: _cabol_bls_init
+function caml_blst_final_exponentiation_stubs() { return _cabol_bls_init("caml_blst_final_exponentiation_stubs", 0); } // init-only: Bls12_381 load-time constants; runtime BLS operations throw Unsupported_in_browser
+
+//Provides: caml_blst_fp12_in_group_stubs
+//Requires: _cabol_bls_init
+function caml_blst_fp12_in_group_stubs() { return _cabol_bls_init("caml_blst_fp12_in_group_stubs", 1); } // init-only: Bls12_381 load-time constants; runtime BLS operations throw Unsupported_in_browser
+
+//Provides: caml_blst_fp12_is_equal_stubs
+//Requires: _cabol_bls_init
+function caml_blst_fp12_is_equal_stubs() { return _cabol_bls_init("caml_blst_fp12_is_equal_stubs", 0); } // init-only: Bls12_381 load-time constants; runtime BLS operations throw Unsupported_in_browser
+
+//Provides: caml_blst_fp12_mul_stubs
+//Requires: _cabol_bls_init
+function caml_blst_fp12_mul_stubs() { return _cabol_bls_init("caml_blst_fp12_mul_stubs", 0); } // init-only: Bls12_381 load-time constants; runtime BLS operations throw Unsupported_in_browser
+
+// Construction stubs (of_bytes/one/zero at load time build the
+// bls12-381 constants above): leave the dummy buffer untouched and
+// report success. Any later use of such a value goes through an
+// operation stub below, which throws Unsupported_in_browser.
+//Provides: _cabol_bls_construct
+//Requires: _cabol_bls_init
+function _cabol_bls_construct(name) { return _cabol_bls_init(name, 0); }
+
+//Provides: caml_blst_fp12_of_bytes_stubs
+//Requires: _cabol_bls_construct
+function caml_blst_fp12_of_bytes_stubs() { return _cabol_bls_construct("caml_blst_fp12_of_bytes_stubs"); }
+
+//Provides: caml_blst_fp12_one_stubs
+//Requires: _cabol_bls_construct
+function caml_blst_fp12_one_stubs() { return _cabol_bls_construct("caml_blst_fp12_one_stubs"); }
+
+//Provides: caml_blst_fp2_of_bytes_components_stubs
+//Requires: _cabol_bls_construct
+function caml_blst_fp2_of_bytes_components_stubs() { return _cabol_bls_construct("caml_blst_fp2_of_bytes_components_stubs"); }
+
+//Provides: caml_blst_fp2_one_stubs
+//Requires: _cabol_bls_construct
+function caml_blst_fp2_one_stubs() { return _cabol_bls_construct("caml_blst_fp2_one_stubs"); }
+
+//Provides: caml_blst_fp2_zero_stubs
+//Requires: _cabol_bls_construct
+function caml_blst_fp2_zero_stubs() { return _cabol_bls_construct("caml_blst_fp2_zero_stubs"); }
+
+//Provides: caml_blst_fp_add_stubs
+//Requires: _cabol_bls_init
+function caml_blst_fp_add_stubs() { return _cabol_bls_init("caml_blst_fp_add_stubs", 0); } // init-only: Bls12_381 top-level constants; runtime Fq arithmetic unsupported
+
+//Provides: caml_blst_fp_of_bytes_stubs
+//Requires: _cabol_bls_construct
+function caml_blst_fp_of_bytes_stubs() { return _cabol_bls_construct("caml_blst_fp_of_bytes_stubs"); }
+
+//Provides: caml_blst_fp_mul_stubs
+//Requires: _cabol_bls_init
+function caml_blst_fp_mul_stubs() { return _cabol_bls_init("caml_blst_fp_mul_stubs", 0); } // init-only (see caml_blst_fp_add_stubs)
+
+//Provides: caml_blst_fp_sqrt_stubs
+//Requires: _cabol_bls_init
+function caml_blst_fp_sqrt_stubs() { return _cabol_bls_init("caml_blst_fp_sqrt_stubs", 1); } // init-only: OCaml true (sqrt_opt Some); runtime unsupported
+
+//Provides: caml_blst_fp_cneg_stubs
+//Requires: _cabol_bls_init
+function caml_blst_fp_cneg_stubs() { return _cabol_bls_init("caml_blst_fp_cneg_stubs", 0); } // init-only (see caml_blst_fp_add_stubs)
+
+//Provides: caml_blst_fp2_add_stubs
+//Requires: _cabol_bls_init
+function caml_blst_fp2_add_stubs() { return _cabol_bls_init("caml_blst_fp2_add_stubs", 0); } // init-only (see caml_blst_fp_add_stubs)
+
+//Provides: caml_blst_fp2_mul_stubs
+//Requires: _cabol_bls_init
+function caml_blst_fp2_mul_stubs() { return _cabol_bls_init("caml_blst_fp2_mul_stubs", 0); } // init-only (see caml_blst_fp_add_stubs)
+
+//Provides: caml_blst_fp2_sqrt_stubs
+//Requires: _cabol_bls_init
+function caml_blst_fp2_sqrt_stubs() { return _cabol_bls_init("caml_blst_fp2_sqrt_stubs", 1); } // init-only: OCaml true (sqrt_opt Some); runtime unsupported
+
+//Provides: caml_blst_fp2_cneg_stubs
+//Requires: _cabol_bls_init
+function caml_blst_fp2_cneg_stubs() { return _cabol_bls_init("caml_blst_fp2_cneg_stubs", 0); } // init-only (see caml_blst_fp_add_stubs)
+
+//Provides: caml_blst_fp_to_bytes_stubs
+//Requires: _cabol_bls_init
+function caml_blst_fp_to_bytes_stubs() { return _cabol_bls_init("caml_blst_fp_to_bytes_stubs", 0); } // init-only: Bls12_381 load-time constants; runtime BLS operations throw Unsupported_in_browser
+
+//Provides: caml_blst_fr_cneg_stubs
+//Requires: _cabol_bls_init
+function caml_blst_fr_cneg_stubs() { return _cabol_bls_init("caml_blst_fr_cneg_stubs", 0); } // init-only: Bls12_381 load-time constants; runtime BLS operations throw Unsupported_in_browser
+
+//Provides: caml_blst_fr_from_lendian_stubs
+//Requires: _cabol_bls_init
+function caml_blst_fr_from_lendian_stubs() { return _cabol_bls_init("caml_blst_fr_from_lendian_stubs", 1); } // init: Fr zero/one/cofactor (OCaml true)
+
+//Provides: caml_blst_lendian_from_fr_stubs
+//Requires: _cabol_bls_init
+function caml_blst_lendian_from_fr_stubs() { return _cabol_bls_init("caml_blst_lendian_from_fr_stubs", 0); } // init-only: Bls12_381 load-time constants; runtime BLS operations throw Unsupported_in_browser
+
+//Provides: caml_blst_miller_loop_stubs
+//Requires: _cabol_bls_init
+function caml_blst_miller_loop_stubs() { return _cabol_bls_init("caml_blst_miller_loop_stubs", 0); } // init-only: Bls12_381 load-time constants; runtime BLS operations throw Unsupported_in_browser
+
+//Provides: caml_blst_p1_add_or_double_stubs
+//Requires: _cabol_bls_init
+function caml_blst_p1_add_or_double_stubs() { return _cabol_bls_init("caml_blst_p1_add_or_double_stubs", 0); } // init-only: Bls12_381 load-time constants; runtime BLS operations throw Unsupported_in_browser
+
+//Provides: caml_blst_p1_cneg_stubs
+//Requires: _cabol_bls_init
+function caml_blst_p1_cneg_stubs() { return _cabol_bls_init("caml_blst_p1_cneg_stubs", 0); } // init-only: Bls12_381 load-time constants; runtime BLS operations throw Unsupported_in_browser
+
+//Provides: caml_blst_p1_compress_stubs
+//Requires: _cabol_bls_init
+function caml_blst_p1_compress_stubs() { return _cabol_bls_init("caml_blst_p1_compress_stubs", 0); } // init-only: Bls12_381 load-time constants; runtime BLS operations throw Unsupported_in_browser
+
+//Provides: caml_blst_p1_deserialize_stubs
+//Requires: _cabol_bls_init
+function caml_blst_p1_deserialize_stubs() { return _cabol_bls_init("caml_blst_p1_deserialize_stubs", 0); } // init: G1 zero/one
+
+//Provides: caml_blst_p1_is_inf_stubs
+//Requires: _cabol_bls_init
+function caml_blst_p1_is_inf_stubs() { return _cabol_bls_init("caml_blst_p1_is_inf_stubs", 0); }
+
+//Provides: caml_blst_p1_set_coordinates_stubs
+//Requires: _cabol_bls_init
+function caml_blst_p1_set_coordinates_stubs() { return _cabol_bls_init("caml_blst_p1_set_coordinates_stubs", 0); }
+
+//Provides: caml_blst_p1_equal_stubs
+//Requires: _cabol_bls_init
+function caml_blst_p1_equal_stubs() { return _cabol_bls_init("caml_blst_p1_equal_stubs", 0); } // init-only: Bls12_381 load-time constants; runtime BLS operations throw Unsupported_in_browser
+
+//Provides: caml_blst_p1_from_affine_stubs
+//Requires: _cabol_bls_init
+function caml_blst_p1_from_affine_stubs() { return _cabol_bls_init("caml_blst_p1_from_affine_stubs", 0); }
+
+//Provides: caml_blst_p1_hash_to_curve_stubs_bytecode
+//Requires: _cabol_bls_init
+function caml_blst_p1_hash_to_curve_stubs_bytecode() { return _cabol_bls_init("caml_blst_p1_hash_to_curve_stubs_bytecode", 0); } // init-only: Bls12_381 load-time constants; runtime BLS operations throw Unsupported_in_browser
+
+//Provides: caml_blst_p1_in_g1_stubs
+//Requires: _cabol_bls_init
+function caml_blst_p1_in_g1_stubs() { return _cabol_bls_init("caml_blst_p1_in_g1_stubs", 1); }
+
+//Provides: caml_blst_p1_memcpy_stubs
+//Requires: _cabol_bls_init
+function caml_blst_p1_memcpy_stubs() { return _cabol_bls_init("caml_blst_p1_memcpy_stubs", 0); } // init-only: Bls12_381 load-time constants; runtime BLS operations throw Unsupported_in_browser
+
+//Provides: caml_blst_p1_mult_stubs
+//Requires: _cabol_bls_init
+function caml_blst_p1_mult_stubs() { return _cabol_bls_init("caml_blst_p1_mult_stubs", 0); } // init-only: Bls12_381 load-time constants; runtime BLS operations throw Unsupported_in_browser
+
+//Provides: caml_blst_p1_to_affine_stubs
+//Requires: _cabol_bls_init
+function caml_blst_p1_to_affine_stubs() { return _cabol_bls_init("caml_blst_p1_to_affine_stubs", 0); } // init-only: Bls12_381 load-time constants; runtime BLS operations throw Unsupported_in_browser
+
+//Provides: caml_blst_p1_uncompress_stubs
+//Requires: _cabol_bls_init
+function caml_blst_p1_uncompress_stubs() { return _cabol_bls_init("caml_blst_p1_uncompress_stubs", 0); }
+
+//Provides: caml_blst_p2_add_or_double_stubs
+//Requires: _cabol_bls_init
+function caml_blst_p2_add_or_double_stubs() { return _cabol_bls_init("caml_blst_p2_add_or_double_stubs", 0); } // init-only: Bls12_381 load-time constants; runtime BLS operations throw Unsupported_in_browser
+
+//Provides: caml_blst_p2_cneg_stubs
+//Requires: _cabol_bls_init
+function caml_blst_p2_cneg_stubs() { return _cabol_bls_init("caml_blst_p2_cneg_stubs", 0); } // init-only: Bls12_381 load-time constants; runtime BLS operations throw Unsupported_in_browser
+
+//Provides: caml_blst_p2_compress_stubs
+//Requires: _cabol_bls_init
+function caml_blst_p2_compress_stubs() { return _cabol_bls_init("caml_blst_p2_compress_stubs", 0); } // init-only: Bls12_381 load-time constants; runtime BLS operations throw Unsupported_in_browser
+
+//Provides: caml_blst_p2_deserialize_stubs
+//Requires: _cabol_bls_init
+function caml_blst_p2_deserialize_stubs() { return _cabol_bls_init("caml_blst_p2_deserialize_stubs", 0); }
+
+//Provides: caml_blst_p2_is_inf_stubs
+//Requires: _cabol_bls_init
+function caml_blst_p2_is_inf_stubs() { return _cabol_bls_init("caml_blst_p2_is_inf_stubs", 0); }
+
+//Provides: caml_blst_p2_set_coordinates_stubs
+//Requires: _cabol_bls_init
+function caml_blst_p2_set_coordinates_stubs() { return _cabol_bls_init("caml_blst_p2_set_coordinates_stubs", 0); }
+
+//Provides: caml_blst_p2_equal_stubs
+//Requires: _cabol_bls_init
+function caml_blst_p2_equal_stubs() { return _cabol_bls_init("caml_blst_p2_equal_stubs", 0); } // init-only: Bls12_381 load-time constants; runtime BLS operations throw Unsupported_in_browser
+
+//Provides: caml_blst_p2_from_affine_stubs
+//Requires: _cabol_bls_init
+function caml_blst_p2_from_affine_stubs() { return _cabol_bls_init("caml_blst_p2_from_affine_stubs", 0); }
+
+//Provides: caml_blst_p2_hash_to_curve_stubs_bytecode
+//Requires: _cabol_bls_init
+function caml_blst_p2_hash_to_curve_stubs_bytecode() { return _cabol_bls_init("caml_blst_p2_hash_to_curve_stubs_bytecode", 0); } // init-only: Bls12_381 load-time constants; runtime BLS operations throw Unsupported_in_browser
+
+//Provides: caml_blst_p2_in_g2_stubs
+//Requires: _cabol_bls_init
+function caml_blst_p2_in_g2_stubs() { return _cabol_bls_init("caml_blst_p2_in_g2_stubs", 1); }
+
+//Provides: caml_blst_p2_memcpy_stubs
+//Requires: _cabol_bls_init
+function caml_blst_p2_memcpy_stubs() { return _cabol_bls_init("caml_blst_p2_memcpy_stubs", 0); } // init-only: Bls12_381 load-time constants; runtime BLS operations throw Unsupported_in_browser
+
+//Provides: caml_blst_p2_mult_stubs
+//Requires: _cabol_bls_init
+function caml_blst_p2_mult_stubs() { return _cabol_bls_init("caml_blst_p2_mult_stubs", 0); } // init-only: Bls12_381 load-time constants; runtime BLS operations throw Unsupported_in_browser
+
+//Provides: caml_blst_p2_to_affine_stubs
+//Requires: _cabol_bls_init
+function caml_blst_p2_to_affine_stubs() { return _cabol_bls_init("caml_blst_p2_to_affine_stubs", 0); } // init-only: Bls12_381 load-time constants; runtime BLS operations throw Unsupported_in_browser
+
+//Provides: caml_blst_p2_uncompress_stubs
+//Requires: _cabol_bls_init
+function caml_blst_p2_uncompress_stubs() { return _cabol_bls_init("caml_blst_p2_uncompress_stubs", 0); }
+
+//Provides: caml_built_with_blst_portable_stubs
+//Requires: _cabol_bls_init
+function caml_built_with_blst_portable_stubs() { return _cabol_bls_init("caml_built_with_blst_portable_stubs", 1); } // init-only: Bls12_381 load-time constants; runtime BLS operations throw Unsupported_in_browser
+
+//Provides: caml_digestif_blake2b_ba_finalize
+function caml_digestif_blake2b_ba_finalize() { throw new Error("Unsupported_in_browser: caml_digestif_blake2b_ba_finalize"); }
+
+//Provides: caml_digestif_blake2b_ba_init_with_outlen_and_key
+function caml_digestif_blake2b_ba_init_with_outlen_and_key() { return 0; } // no-op: ctx buffer is preallocated; update/finalize throw Unsupported_in_browser if a hash is actually computed
+
+//Provides: caml_digestif_blake2b_ba_update
+function caml_digestif_blake2b_ba_update() { throw new Error("Unsupported_in_browser: caml_digestif_blake2b_ba_update"); }
+
+//Provides: caml_digestif_blake2b_ctx_size
+function caml_digestif_blake2b_ctx_size() { return 4096; } // ctx buffer size only; digestif C init/update/finalize still throw Unsupported_in_browser if a hash is actually computed
+
+//Provides: caml_digestif_blake2b_key_size
+function caml_digestif_blake2b_key_size() { return 64; } // digestif algorithm constant
+
+//Provides: caml_digestif_blake2b_max_outlen
+function caml_digestif_blake2b_max_outlen() { return 64; } // digestif algorithm constant
+
+//Provides: caml_digestif_blake2b_st_finalize
+function caml_digestif_blake2b_st_finalize() { throw new Error("Unsupported_in_browser: caml_digestif_blake2b_st_finalize"); }
+
+//Provides: caml_digestif_blake2b_st_init_with_outlen_and_key
+function caml_digestif_blake2b_st_init_with_outlen_and_key() { return 0; } // no-op: ctx buffer is preallocated; update/finalize throw Unsupported_in_browser if a hash is actually computed
+
+//Provides: caml_digestif_blake2b_st_update
+function caml_digestif_blake2b_st_update() { throw new Error("Unsupported_in_browser: caml_digestif_blake2b_st_update"); }
+
+//Provides: caml_digestif_blake2s_ba_finalize
+function caml_digestif_blake2s_ba_finalize() { throw new Error("Unsupported_in_browser: caml_digestif_blake2s_ba_finalize"); }
+
+//Provides: caml_digestif_blake2s_ba_init_with_outlen_and_key
+function caml_digestif_blake2s_ba_init_with_outlen_and_key() { return 0; } // no-op: ctx buffer is preallocated; update/finalize throw Unsupported_in_browser if a hash is actually computed
+
+//Provides: caml_digestif_blake2s_ba_update
+function caml_digestif_blake2s_ba_update() { throw new Error("Unsupported_in_browser: caml_digestif_blake2s_ba_update"); }
+
+//Provides: caml_digestif_blake2s_ctx_size
+function caml_digestif_blake2s_ctx_size() { return 4096; } // ctx buffer size only; digestif C init/update/finalize still throw Unsupported_in_browser if a hash is actually computed
+
+//Provides: caml_digestif_blake2s_key_size
+function caml_digestif_blake2s_key_size() { return 32; } // digestif algorithm constant
+
+//Provides: caml_digestif_blake2s_max_outlen
+function caml_digestif_blake2s_max_outlen() { return 32; } // digestif algorithm constant
+
+//Provides: caml_digestif_blake2s_st_finalize
+function caml_digestif_blake2s_st_finalize() { throw new Error("Unsupported_in_browser: caml_digestif_blake2s_st_finalize"); }
+
+//Provides: caml_digestif_blake2s_st_init_with_outlen_and_key
+function caml_digestif_blake2s_st_init_with_outlen_and_key() { return 0; } // no-op: ctx buffer is preallocated; update/finalize throw Unsupported_in_browser if a hash is actually computed
+
+//Provides: caml_digestif_blake2s_st_update
+function caml_digestif_blake2s_st_update() { throw new Error("Unsupported_in_browser: caml_digestif_blake2s_st_update"); }
+
+//Provides: caml_digestif_keccak_256_ba_finalize
+function caml_digestif_keccak_256_ba_finalize() { throw new Error("Unsupported_in_browser: caml_digestif_keccak_256_ba_finalize"); }
+
+//Provides: caml_digestif_keccak_256_st_finalize
+function caml_digestif_keccak_256_st_finalize() { throw new Error("Unsupported_in_browser: caml_digestif_keccak_256_st_finalize"); }
+
+//Provides: caml_digestif_md5_ba_finalize
+function caml_digestif_md5_ba_finalize() { throw new Error("Unsupported_in_browser: caml_digestif_md5_ba_finalize"); }
+
+//Provides: caml_digestif_md5_ba_init
+function caml_digestif_md5_ba_init() { return 0; } // no-op: ctx buffer is preallocated; update/finalize throw Unsupported_in_browser if a hash is actually computed
+
+//Provides: caml_digestif_md5_ba_update
+function caml_digestif_md5_ba_update() { throw new Error("Unsupported_in_browser: caml_digestif_md5_ba_update"); }
+
+//Provides: caml_digestif_md5_ctx_size
+function caml_digestif_md5_ctx_size() { return 4096; } // ctx buffer size only; digestif C init/update/finalize still throw Unsupported_in_browser if a hash is actually computed
+
+//Provides: caml_digestif_md5_st_finalize
+function caml_digestif_md5_st_finalize() { throw new Error("Unsupported_in_browser: caml_digestif_md5_st_finalize"); }
+
+//Provides: caml_digestif_md5_st_init
+function caml_digestif_md5_st_init() { return 0; } // no-op: ctx buffer is preallocated; update/finalize throw Unsupported_in_browser if a hash is actually computed
+
+//Provides: caml_digestif_md5_st_update
+function caml_digestif_md5_st_update() { throw new Error("Unsupported_in_browser: caml_digestif_md5_st_update"); }
+
+//Provides: caml_digestif_rmd160_ba_finalize
+function caml_digestif_rmd160_ba_finalize() { throw new Error("Unsupported_in_browser: caml_digestif_rmd160_ba_finalize"); }
+
+//Provides: caml_digestif_rmd160_ba_init
+function caml_digestif_rmd160_ba_init() { return 0; } // no-op: ctx buffer is preallocated; update/finalize throw Unsupported_in_browser if a hash is actually computed
+
+//Provides: caml_digestif_rmd160_ba_update
+function caml_digestif_rmd160_ba_update() { throw new Error("Unsupported_in_browser: caml_digestif_rmd160_ba_update"); }
+
+//Provides: caml_digestif_rmd160_ctx_size
+function caml_digestif_rmd160_ctx_size() { return 4096; } // ctx buffer size only; digestif C init/update/finalize still throw Unsupported_in_browser if a hash is actually computed
+
+//Provides: caml_digestif_rmd160_st_finalize
+function caml_digestif_rmd160_st_finalize() { throw new Error("Unsupported_in_browser: caml_digestif_rmd160_st_finalize"); }
+
+//Provides: caml_digestif_rmd160_st_init
+function caml_digestif_rmd160_st_init() { return 0; } // no-op: ctx buffer is preallocated; update/finalize throw Unsupported_in_browser if a hash is actually computed
+
+//Provides: caml_digestif_rmd160_st_update
+function caml_digestif_rmd160_st_update() { throw new Error("Unsupported_in_browser: caml_digestif_rmd160_st_update"); }
+
+//Provides: caml_digestif_sha1_ba_finalize
+function caml_digestif_sha1_ba_finalize() { throw new Error("Unsupported_in_browser: caml_digestif_sha1_ba_finalize"); }
+
+//Provides: caml_digestif_sha1_ba_init
+function caml_digestif_sha1_ba_init() { return 0; } // no-op: ctx buffer is preallocated; update/finalize throw Unsupported_in_browser if a hash is actually computed
+
+//Provides: caml_digestif_sha1_ba_update
+function caml_digestif_sha1_ba_update() { throw new Error("Unsupported_in_browser: caml_digestif_sha1_ba_update"); }
+
+//Provides: caml_digestif_sha1_ctx_size
+function caml_digestif_sha1_ctx_size() { return 4096; } // ctx buffer size only; digestif C init/update/finalize still throw Unsupported_in_browser if a hash is actually computed
+
+//Provides: caml_digestif_sha1_st_finalize
+function caml_digestif_sha1_st_finalize() { throw new Error("Unsupported_in_browser: caml_digestif_sha1_st_finalize"); }
+
+//Provides: caml_digestif_sha1_st_init
+function caml_digestif_sha1_st_init() { return 0; } // no-op: ctx buffer is preallocated; update/finalize throw Unsupported_in_browser if a hash is actually computed
+
+//Provides: caml_digestif_sha1_st_update
+function caml_digestif_sha1_st_update() { throw new Error("Unsupported_in_browser: caml_digestif_sha1_st_update"); }
+
+//Provides: caml_digestif_sha224_ba_finalize
+function caml_digestif_sha224_ba_finalize() { throw new Error("Unsupported_in_browser: caml_digestif_sha224_ba_finalize"); }
+
+//Provides: caml_digestif_sha224_ba_init
+function caml_digestif_sha224_ba_init() { return 0; } // no-op: ctx buffer is preallocated; update/finalize throw Unsupported_in_browser if a hash is actually computed
+
+//Provides: caml_digestif_sha224_ba_update
+function caml_digestif_sha224_ba_update() { throw new Error("Unsupported_in_browser: caml_digestif_sha224_ba_update"); }
+
+//Provides: caml_digestif_sha224_ctx_size
+function caml_digestif_sha224_ctx_size() { return 4096; } // ctx buffer size only; digestif C init/update/finalize still throw Unsupported_in_browser if a hash is actually computed
+
+//Provides: caml_digestif_sha224_st_finalize
+function caml_digestif_sha224_st_finalize() { throw new Error("Unsupported_in_browser: caml_digestif_sha224_st_finalize"); }
+
+//Provides: caml_digestif_sha224_st_init
+function caml_digestif_sha224_st_init() { return 0; } // no-op: ctx buffer is preallocated; update/finalize throw Unsupported_in_browser if a hash is actually computed
+
+//Provides: caml_digestif_sha224_st_update
+function caml_digestif_sha224_st_update() { throw new Error("Unsupported_in_browser: caml_digestif_sha224_st_update"); }
+
+//Provides: caml_digestif_sha256_ba_finalize
+function caml_digestif_sha256_ba_finalize() { throw new Error("Unsupported_in_browser: caml_digestif_sha256_ba_finalize"); }
+
+//Provides: caml_digestif_sha256_ba_init
+function caml_digestif_sha256_ba_init() { return 0; } // no-op: ctx buffer is preallocated; update/finalize throw Unsupported_in_browser if a hash is actually computed
+
+//Provides: caml_digestif_sha256_ba_update
+function caml_digestif_sha256_ba_update() { throw new Error("Unsupported_in_browser: caml_digestif_sha256_ba_update"); }
+
+//Provides: caml_digestif_sha256_ctx_size
+function caml_digestif_sha256_ctx_size() { return 4096; } // ctx buffer size only; digestif C init/update/finalize still throw Unsupported_in_browser if a hash is actually computed
+
+//Provides: caml_digestif_sha256_st_finalize
+function caml_digestif_sha256_st_finalize() { throw new Error("Unsupported_in_browser: caml_digestif_sha256_st_finalize"); }
+
+//Provides: caml_digestif_sha256_st_init
+function caml_digestif_sha256_st_init() { return 0; } // no-op: ctx buffer is preallocated; update/finalize throw Unsupported_in_browser if a hash is actually computed
+
+//Provides: caml_digestif_sha256_st_update
+function caml_digestif_sha256_st_update() { throw new Error("Unsupported_in_browser: caml_digestif_sha256_st_update"); }
+
+//Provides: caml_digestif_sha384_ba_finalize
+function caml_digestif_sha384_ba_finalize() { throw new Error("Unsupported_in_browser: caml_digestif_sha384_ba_finalize"); }
+
+//Provides: caml_digestif_sha384_ba_init
+function caml_digestif_sha384_ba_init() { return 0; } // no-op: ctx buffer is preallocated; update/finalize throw Unsupported_in_browser if a hash is actually computed
+
+//Provides: caml_digestif_sha384_ba_update
+function caml_digestif_sha384_ba_update() { throw new Error("Unsupported_in_browser: caml_digestif_sha384_ba_update"); }
+
+//Provides: caml_digestif_sha384_ctx_size
+function caml_digestif_sha384_ctx_size() { return 4096; } // ctx buffer size only; digestif C init/update/finalize still throw Unsupported_in_browser if a hash is actually computed
+
+//Provides: caml_digestif_sha384_st_finalize
+function caml_digestif_sha384_st_finalize() { throw new Error("Unsupported_in_browser: caml_digestif_sha384_st_finalize"); }
+
+//Provides: caml_digestif_sha384_st_init
+function caml_digestif_sha384_st_init() { return 0; } // no-op: ctx buffer is preallocated; update/finalize throw Unsupported_in_browser if a hash is actually computed
+
+//Provides: caml_digestif_sha384_st_update
+function caml_digestif_sha384_st_update() { throw new Error("Unsupported_in_browser: caml_digestif_sha384_st_update"); }
+
+//Provides: caml_digestif_sha3_224_ba_finalize
+function caml_digestif_sha3_224_ba_finalize() { throw new Error("Unsupported_in_browser: caml_digestif_sha3_224_ba_finalize"); }
+
+//Provides: caml_digestif_sha3_224_ba_init
+function caml_digestif_sha3_224_ba_init() { return 0; } // no-op: ctx buffer is preallocated; update/finalize throw Unsupported_in_browser if a hash is actually computed
+
+//Provides: caml_digestif_sha3_224_ba_update
+function caml_digestif_sha3_224_ba_update() { throw new Error("Unsupported_in_browser: caml_digestif_sha3_224_ba_update"); }
+
+//Provides: caml_digestif_sha3_224_ctx_size
+function caml_digestif_sha3_224_ctx_size() { return 4096; } // ctx buffer size only; digestif C init/update/finalize still throw Unsupported_in_browser if a hash is actually computed
+
+//Provides: caml_digestif_sha3_224_st_finalize
+function caml_digestif_sha3_224_st_finalize() { throw new Error("Unsupported_in_browser: caml_digestif_sha3_224_st_finalize"); }
+
+//Provides: caml_digestif_sha3_224_st_init
+function caml_digestif_sha3_224_st_init() { return 0; } // no-op: ctx buffer is preallocated; update/finalize throw Unsupported_in_browser if a hash is actually computed
+
+//Provides: caml_digestif_sha3_224_st_update
+function caml_digestif_sha3_224_st_update() { throw new Error("Unsupported_in_browser: caml_digestif_sha3_224_st_update"); }
+
+//Provides: caml_digestif_sha3_256_ba_finalize
+function caml_digestif_sha3_256_ba_finalize() { throw new Error("Unsupported_in_browser: caml_digestif_sha3_256_ba_finalize"); }
+
+//Provides: caml_digestif_sha3_256_ba_init
+function caml_digestif_sha3_256_ba_init() { return 0; } // no-op: ctx buffer is preallocated; update/finalize throw Unsupported_in_browser if a hash is actually computed
+
+//Provides: caml_digestif_sha3_256_ba_update
+function caml_digestif_sha3_256_ba_update() { throw new Error("Unsupported_in_browser: caml_digestif_sha3_256_ba_update"); }
+
+//Provides: caml_digestif_sha3_256_ctx_size
+function caml_digestif_sha3_256_ctx_size() { return 4096; } // ctx buffer size only; digestif C init/update/finalize still throw Unsupported_in_browser if a hash is actually computed
+
+//Provides: caml_digestif_sha3_256_st_finalize
+function caml_digestif_sha3_256_st_finalize() { throw new Error("Unsupported_in_browser: caml_digestif_sha3_256_st_finalize"); }
+
+//Provides: caml_digestif_sha3_256_st_init
+function caml_digestif_sha3_256_st_init() { return 0; } // no-op: ctx buffer is preallocated; update/finalize throw Unsupported_in_browser if a hash is actually computed
+
+//Provides: caml_digestif_sha3_256_st_update
+function caml_digestif_sha3_256_st_update() { throw new Error("Unsupported_in_browser: caml_digestif_sha3_256_st_update"); }
+
+//Provides: caml_digestif_sha3_384_ba_finalize
+function caml_digestif_sha3_384_ba_finalize() { throw new Error("Unsupported_in_browser: caml_digestif_sha3_384_ba_finalize"); }
+
+//Provides: caml_digestif_sha3_384_ba_init
+function caml_digestif_sha3_384_ba_init() { return 0; } // no-op: ctx buffer is preallocated; update/finalize throw Unsupported_in_browser if a hash is actually computed
+
+//Provides: caml_digestif_sha3_384_ba_update
+function caml_digestif_sha3_384_ba_update() { throw new Error("Unsupported_in_browser: caml_digestif_sha3_384_ba_update"); }
+
+//Provides: caml_digestif_sha3_384_ctx_size
+function caml_digestif_sha3_384_ctx_size() { return 4096; } // ctx buffer size only; digestif C init/update/finalize still throw Unsupported_in_browser if a hash is actually computed
+
+//Provides: caml_digestif_sha3_384_st_finalize
+function caml_digestif_sha3_384_st_finalize() { throw new Error("Unsupported_in_browser: caml_digestif_sha3_384_st_finalize"); }
+
+//Provides: caml_digestif_sha3_384_st_init
+function caml_digestif_sha3_384_st_init() { return 0; } // no-op: ctx buffer is preallocated; update/finalize throw Unsupported_in_browser if a hash is actually computed
+
+//Provides: caml_digestif_sha3_384_st_update
+function caml_digestif_sha3_384_st_update() { throw new Error("Unsupported_in_browser: caml_digestif_sha3_384_st_update"); }
+
+//Provides: caml_digestif_sha3_512_ba_finalize
+function caml_digestif_sha3_512_ba_finalize() { throw new Error("Unsupported_in_browser: caml_digestif_sha3_512_ba_finalize"); }
+
+//Provides: caml_digestif_sha3_512_ba_init
+function caml_digestif_sha3_512_ba_init() { return 0; } // no-op: ctx buffer is preallocated; update/finalize throw Unsupported_in_browser if a hash is actually computed
+
+//Provides: caml_digestif_sha3_512_ba_update
+function caml_digestif_sha3_512_ba_update() { throw new Error("Unsupported_in_browser: caml_digestif_sha3_512_ba_update"); }
+
+//Provides: caml_digestif_sha3_512_ctx_size
+function caml_digestif_sha3_512_ctx_size() { return 4096; } // ctx buffer size only; digestif C init/update/finalize still throw Unsupported_in_browser if a hash is actually computed
+
+//Provides: caml_digestif_sha3_512_st_finalize
+function caml_digestif_sha3_512_st_finalize() { throw new Error("Unsupported_in_browser: caml_digestif_sha3_512_st_finalize"); }
+
+//Provides: caml_digestif_sha3_512_st_init
+function caml_digestif_sha3_512_st_init() { return 0; } // no-op: ctx buffer is preallocated; update/finalize throw Unsupported_in_browser if a hash is actually computed
+
+//Provides: caml_digestif_sha3_512_st_update
+function caml_digestif_sha3_512_st_update() { throw new Error("Unsupported_in_browser: caml_digestif_sha3_512_st_update"); }
+
+//Provides: caml_digestif_sha512_ba_finalize
+function caml_digestif_sha512_ba_finalize() { throw new Error("Unsupported_in_browser: caml_digestif_sha512_ba_finalize"); }
+
+//Provides: caml_digestif_sha512_ba_init
+function caml_digestif_sha512_ba_init() { return 0; } // no-op: ctx buffer is preallocated; update/finalize throw Unsupported_in_browser if a hash is actually computed
+
+//Provides: caml_digestif_sha512_ba_update
+function caml_digestif_sha512_ba_update() { throw new Error("Unsupported_in_browser: caml_digestif_sha512_ba_update"); }
+
+//Provides: caml_digestif_sha512_ctx_size
+function caml_digestif_sha512_ctx_size() { return 4096; } // ctx buffer size only; digestif C init/update/finalize still throw Unsupported_in_browser if a hash is actually computed
+
+//Provides: caml_digestif_sha512_st_finalize
+function caml_digestif_sha512_st_finalize() { throw new Error("Unsupported_in_browser: caml_digestif_sha512_st_finalize"); }
+
+//Provides: caml_digestif_sha512_st_init
+function caml_digestif_sha512_st_init() { return 0; } // no-op: ctx buffer is preallocated; update/finalize throw Unsupported_in_browser if a hash is actually computed
+
+//Provides: caml_digestif_sha512_st_update
+function caml_digestif_sha512_st_update() { throw new Error("Unsupported_in_browser: caml_digestif_sha512_st_update"); }
+
+//Provides: caml_digestif_whirlpool_ba_finalize
+function caml_digestif_whirlpool_ba_finalize() { throw new Error("Unsupported_in_browser: caml_digestif_whirlpool_ba_finalize"); }
+
+//Provides: caml_digestif_whirlpool_ba_init
+function caml_digestif_whirlpool_ba_init() { return 0; } // no-op: ctx buffer is preallocated; update/finalize throw Unsupported_in_browser if a hash is actually computed
+
+//Provides: caml_digestif_whirlpool_ba_update
+function caml_digestif_whirlpool_ba_update() { throw new Error("Unsupported_in_browser: caml_digestif_whirlpool_ba_update"); }
+
+//Provides: caml_digestif_whirlpool_ctx_size
+function caml_digestif_whirlpool_ctx_size() { return 4096; } // ctx buffer size only; digestif C init/update/finalize still throw Unsupported_in_browser if a hash is actually computed
+
+//Provides: caml_digestif_whirlpool_st_finalize
+function caml_digestif_whirlpool_st_finalize() { throw new Error("Unsupported_in_browser: caml_digestif_whirlpool_st_finalize"); }
+
+//Provides: caml_digestif_whirlpool_st_init
+function caml_digestif_whirlpool_st_init() { return 0; } // no-op: ctx buffer is preallocated; update/finalize throw Unsupported_in_browser if a hash is actually computed
+
+//Provides: caml_digestif_whirlpool_st_update
+function caml_digestif_whirlpool_st_update() { throw new Error("Unsupported_in_browser: caml_digestif_whirlpool_st_update"); }
+
+//Provides: caml_secp256k1_ecdsa_verify
+function caml_secp256k1_ecdsa_verify() { throw new Error("Unsupported_in_browser: caml_secp256k1_ecdsa_verify"); }
+
+//Provides: caml_secp256k1_schnorr_verify
+function caml_secp256k1_schnorr_verify() { throw new Error("Unsupported_in_browser: caml_secp256k1_schnorr_verify"); }
+
+//Provides: ctypes_block_address
+function ctypes_block_address() { throw new Error("Unsupported_in_browser: ctypes_block_address"); }
+
+//Provides: ctypes_cstring_of_string
+function ctypes_cstring_of_string() { throw new Error("Unsupported_in_browser: ctypes_cstring_of_string"); }
+
+//Provides: ctypes_memcpy
+function ctypes_memcpy() { throw new Error("Unsupported_in_browser: ctypes_memcpy"); }
+
+//Provides: ctypes_string_of_cstring
+function ctypes_string_of_cstring() { throw new Error("Unsupported_in_browser: ctypes_string_of_cstring"); }
+
+//Provides: integers_intptr_t_size
+function integers_intptr_t_size() { return 4; } // ctypes/Integers type size (32-bit JS ints; 64-bit ulonglong type width)
+
+//Provides: integers_ptrdiff_t_size
+function integers_ptrdiff_t_size() { return 4; } // ctypes/Integers type size (32-bit JS ints; 64-bit ulonglong type width)
+
+//Provides: integers_size_t_size
+function integers_size_t_size() { return 4; } // ctypes/Integers type size (32-bit JS ints; 64-bit ulonglong type width)
+
+//Provides: integers_uint16_of_string
+function integers_uint16_of_string() { return parseInt(arguments[0],10) & 0xffff; }
+
+//Provides: integers_uint32_add
+function integers_uint32_add() { return (arguments[0] + arguments[1]) | 0; }
+
+//Provides: integers_uint32_div
+function integers_uint32_div() { return (arguments[1] === 0 ? 0 : ((arguments[0] >>> 0) / (arguments[1] >>> 0)) | 0); }
+
+//Provides: integers_uint32_logand
+function integers_uint32_logand() { return arguments[0] & arguments[1]; }
+
+//Provides: integers_uint32_logor
+function integers_uint32_logor() { return arguments[0] | arguments[1]; }
+
+//Provides: integers_uint32_logxor
+function integers_uint32_logxor() { return arguments[0] ^ arguments[1]; }
+
+//Provides: integers_uint32_max
+function integers_uint32_max() { return ((arguments[0]>>>0) >= (arguments[1]>>>0) ? arguments[0] : arguments[1]) | 0; }
+
+//Provides: integers_uint32_mul
+function integers_uint32_mul() { return Math.imul(arguments[0], arguments[1]); }
+
+//Provides: integers_uint32_of_int
+function integers_uint32_of_int() { return arguments[0] | 0; }
+
+//Provides: integers_uint32_of_int32
+function integers_uint32_of_int32() { return arguments[0] | 0; }
+
+//Provides: integers_uint32_of_int64
+function integers_uint32_of_int64() { var x=arguments[0]; return (typeof x==="bigint" ? Number(x & 0xffffffffn) : (typeof x==="number" ? x|0 : 0)) | 0; }
+
+//Provides: integers_uint32_of_string
+function integers_uint32_of_string() { return (parseInt(arguments[0], arguments[0] && arguments[0].startsWith("0x") ? 16 : 10) | 0); }
+
+//Provides: integers_uint32_rem
+function integers_uint32_rem() { return (arguments[1] === 0 ? arguments[0] : ((arguments[0] >>> 0) % (arguments[1] >>> 0))) | 0; }
+
+//Provides: integers_uint32_shift_left
+function integers_uint32_shift_left() { return arguments[0] << arguments[1]; }
+
+//Provides: integers_uint32_shift_right
+function integers_uint32_shift_right() { return arguments[0] >>> arguments[1]; }
+
+//Provides: integers_uint32_sub
+function integers_uint32_sub() { return (arguments[0] - arguments[1]) | 0; }
+
+//Provides: integers_uint32_to_hexstring
+function integers_uint32_to_hexstring() { return "0x" + (arguments[0] >>> 0).toString(16); }
+
+//Provides: integers_uint32_to_int
+function integers_uint32_to_int() { return arguments[0] | 0; }
+
+//Provides: integers_uint32_to_int64
+function integers_uint32_to_int64() { return arguments[0] >>> 0; }
+
+//Provides: integers_uint32_to_string
+function integers_uint32_to_string() { return String(arguments[0] >>> 0); }
+
+//Provides: integers_uint64_add
+function integers_uint64_add() { var bx=function(x){return typeof x==="bigint"?x:(typeof x==="number"?BigInt(Math.trunc(x)):0n);}; return (bx(arguments[0]) + bx(arguments[1])) & 0xffffffffffffffffn; }
+
+//Provides: integers_uint64_div
+function integers_uint64_div() { var bx=function(x){return typeof x==="bigint"?x:(typeof x==="number"?BigInt(Math.trunc(x)):0n);}; var d=bx(arguments[1]); return d===0n?0n:bx(arguments[0])/d; }
+
+//Provides: integers_uint64_logand
+function integers_uint64_logand() { var bx=function(x){return typeof x==="bigint"?x:(typeof x==="number"?BigInt(Math.trunc(x)):0n);}; return bx(arguments[0]) & bx(arguments[1]); }
+
+//Provides: integers_uint64_logor
+function integers_uint64_logor() { var bx=function(x){return typeof x==="bigint"?x:(typeof x==="number"?BigInt(Math.trunc(x)):0n);}; return bx(arguments[0]) | bx(arguments[1]); }
+
+//Provides: integers_uint64_logxor
+function integers_uint64_logxor() { var bx=function(x){return typeof x==="bigint"?x:(typeof x==="number"?BigInt(Math.trunc(x)):0n);}; return bx(arguments[0]) ^ bx(arguments[1]); }
+
+//Provides: integers_uint64_max
+function integers_uint64_max() { var bx=function(x){return typeof x==="bigint"?x:(typeof x==="number"?BigInt(Math.trunc(x)):0n);}; var a=bx(arguments[0]),b=bx(arguments[1]); return a>=b?a:b; }
+
+//Provides: integers_uint64_mul
+function integers_uint64_mul() { var bx=function(x){return typeof x==="bigint"?x:(typeof x==="number"?BigInt(Math.trunc(x)):0n);}; return (bx(arguments[0]) * bx(arguments[1])) & 0xffffffffffffffffn; }
+
+//Provides: integers_uint64_of_int
+function integers_uint64_of_int() { var bx=function(x){return typeof x==="bigint"?x:(typeof x==="number"?BigInt(Math.trunc(x)):0n);}; return bx(arguments[0]); }
+
+//Provides: integers_uint64_of_int64
+function integers_uint64_of_int64() { var bx=function(x){return typeof x==="bigint"?x:(typeof x==="number"?BigInt(Math.trunc(x)):0n);}; return bx(arguments[0]); }
+
+//Provides: integers_uint64_of_string
+function integers_uint64_of_string() { var bx=function(x){return typeof x==="bigint"?x:(typeof x==="number"?BigInt(Math.trunc(x)):0n);}; return bx(parseInt(arguments[0],10)||0); }
+
+//Provides: integers_uint64_rem
+function integers_uint64_rem() { var bx=function(x){return typeof x==="bigint"?x:(typeof x==="number"?BigInt(Math.trunc(x)):0n);}; var d=bx(arguments[1]); return d===0n?bx(arguments[0]):bx(arguments[0])%d; }
+
+//Provides: integers_uint64_shift_left
+function integers_uint64_shift_left() { var bx=function(x){return typeof x==="bigint"?x:(typeof x==="number"?BigInt(Math.trunc(x)):0n);}; return (bx(arguments[0]) << BigInt(arguments[1])) & 0xffffffffffffffffn; }
+
+//Provides: integers_uint64_shift_right
+function integers_uint64_shift_right() { var bx=function(x){return typeof x==="bigint"?x:(typeof x==="number"?BigInt(Math.trunc(x)):0n);}; return bx(arguments[0]) >> BigInt(arguments[1]); }
+
+//Provides: integers_uint64_sub
+function integers_uint64_sub() { var bx=function(x){return typeof x==="bigint"?x:(typeof x==="number"?BigInt(Math.trunc(x)):0n);}; return (bx(arguments[0]) - bx(arguments[1])) & 0xffffffffffffffffn; }
+
+//Provides: integers_uint64_to_hexstring
+function integers_uint64_to_hexstring() { var bx=function(x){return typeof x==="bigint"?x:(typeof x==="number"?BigInt(Math.trunc(x)):0n);}; return "0x" + bx(arguments[0]).toString(16); }
+
+//Provides: integers_uint64_to_int
+function integers_uint64_to_int() { var bx=function(x){return typeof x==="bigint"?x:(typeof x==="number"?BigInt(Math.trunc(x)):0n);}; return Number(bx(arguments[0]) & 0xffffffffn) | 0; }
+
+//Provides: integers_uint64_to_int64
+function integers_uint64_to_int64() { var bx=function(x){return typeof x==="bigint"?x:(typeof x==="number"?BigInt(Math.trunc(x)):0n);}; return bx(arguments[0]); }
+
+//Provides: integers_uint64_to_string
+function integers_uint64_to_string() { var bx=function(x){return typeof x==="bigint"?x:(typeof x==="number"?BigInt(Math.trunc(x)):0n);}; return bx(arguments[0]).toString(10); }
+
+//Provides: integers_uint8_of_string
+function integers_uint8_of_string() { return parseInt(arguments[0],10) & 0xff; }
+
+//Provides: integers_uint_size
+function integers_uint_size() { return 4; } // ctypes/Integers type size (32-bit JS ints; 64-bit ulonglong type width)
+
+//Provides: integers_uintptr_t_size
+function integers_uintptr_t_size() { return 4; } // ctypes/Integers type size (32-bit JS ints; 64-bit ulonglong type width)
+
+//Provides: integers_ulong_size
+function integers_ulong_size() { return 4; } // ctypes/Integers type size (32-bit JS ints; 64-bit ulonglong type width)
+
+//Provides: integers_ulonglong_size
+function integers_ulonglong_size() { return 8; } // ctypes/Integers type size (32-bit JS ints; 64-bit ulonglong type width)
+
+//Provides: integers_unsigned_init
+function integers_unsigned_init() { return 0; } // no-op registration at module init
+
+//Provides: integers_ushort_size
+function integers_ushort_size() { return 2; } // ctypes/Integers type size (32-bit JS ints; 64-bit ulonglong type width)
+
+//Provides: mallocate_fr_stubs
+//Requires: _cabol_bls_buffer
+function mallocate_fr_stubs() { return _cabol_bls_buffer(); } // allocate-family (see allocate_fp_stubs): dummy buffer for load-time constants; Fr operations throw
