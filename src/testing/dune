@@ -1,0 +1,5 @@
+(library
+ (name cabol_testing)
+ (public_name cabol.testing)
+ (libraries cabol.common cabol.uplc cabol.backend cabol.kernel zarith unix)
+ (modules rose_tree gen plutus_gen test_spec test_runner test_cli))

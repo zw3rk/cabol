@@ -95,6 +95,17 @@ type cost_options = {
   check_cli : Cabol_common.Check_policy.cli;
 }
 
+type test_options = {
+  input_file : string;
+  optimization_level : Cabol_common.Optimization_level.t;
+  copy_dirs : string list;
+  cases : int;
+  seed : string;
+  max_shrinks : int;
+  pluc : bool;
+  check_cli : Cabol_common.Check_policy.cli;
+}
+
 type replay_options = {
   input_path : string;
   replay_json : bool;
@@ -137,6 +148,7 @@ type command =
   | Preprocess of string * string list  (* filename, copy_dirs *)
   | Blueprint of blueprint_options
   | Cip171 of cip171_options
+  | Test of test_options
 
 let parse_args ?(raise_errors=false) () =
   let command = ref None in
@@ -183,6 +195,9 @@ let parse_args ?(raise_errors=false) () =
   let redeemer_arg = ref None in
   let context_arg = ref None in
   let pluc_flag = ref false in
+  let test_cases = ref 100 in
+  let test_seed = ref "42" in
+  let test_max_shrinks = ref 500 in
   let separator_seen = ref false in
   let replay_json = ref false in
   let replay_json_explicit = ref false in
@@ -227,7 +242,13 @@ let parse_args ?(raise_errors=false) () =
     ("--context", Arg.String (fun s -> context_arg := Some s),
      "DATA|@FILE ScriptContext Data CBOR hex (or @file) for run/eval/cost");
     ("--pluc", Arg.Set pluc_flag,
-     " Evaluate through the external pluc evaluator (run/eval/cost)");
+     " Evaluate through the external pluc evaluator (run/eval/cost/test)");
+    ("--cases", Arg.Int (fun n -> test_cases := n),
+     "N Property cases per property (test only, default 100)");
+    ("--seed", Arg.String (fun s -> test_seed := s),
+     "N Deterministic PRNG seed (test only, default 42)");
+    ("--max-shrinks", Arg.Int (fun n -> test_max_shrinks := n),
+     "N Shrink evaluation budget (test only, default 500)");
     ("-o", Arg.String (fun s -> output_file := Some s), 
      "FILE Output to FILE (use '-' for stdout)");
     ("--output", Arg.String (fun s -> output_file := Some s),
@@ -445,10 +466,15 @@ let parse_args ?(raise_errors=false) () =
   in
   if !version_flag && cmd_raw <> "version" && !command <> None then
     failwith "--version is only valid on its own (or as the version command)";
-  if cmd <> "run" && cmd <> "eval" && cmd <> "cost"
+  if cmd <> "run" && cmd <> "eval" && cmd <> "cost" && cmd <> "test"
      && (!datum_arg <> None || !redeemer_arg <> None || !context_arg <> None
          || !pluc_flag) then
-    failwith "--datum/--redeemer/--context/--pluc are only valid with run, eval, and cost";
+    failwith "--datum/--redeemer/--context/--pluc are only valid with run, eval, cost, and test";
+  if cmd = "test"
+     && (!datum_arg <> None || !redeemer_arg <> None || !context_arg <> None) then
+    failwith "--datum/--redeemer/--context are not valid with test (inline tests generate their own contexts)";
+  if cmd <> "test" && (!test_cases <> 100 || !test_seed <> "42" || !test_max_shrinks <> 500) then
+    failwith "--cases/--seed/--max-shrinks are only valid with test";
   if !separator_seen && cmd <> "run" && cmd <> "eval" then begin
     (* [--] before FILE on other commands: the trailing tokens are the
        positional input, not pluc arguments. *)
@@ -481,7 +507,7 @@ let parse_args ?(raise_errors=false) () =
   if !backend_explicit && cmd <> "compile" && cmd <> "batch" && cmd <> "watch" then
     failwith "--backend is only valid with the compile, batch, and watch commands";
   if cmd <> "compile" && cmd <> "blueprint" && cmd <> "run" && cmd <> "eval"
-     && cmd <> "cost" && cmd <> "check"
+     && cmd <> "cost" && cmd <> "check" && cmd <> "test"
      && Cabol_common.Check_policy.cli_requested !check_cli then
     failwith
       "--unchecked/--checked are only valid with the compile, blueprint, run, eval, cost, and check commands";
@@ -545,6 +571,22 @@ let parse_args ?(raise_errors=false) () =
         check_cli = !check_cli;
       } in
       Blueprint opts
+  | "test" ->
+      Test
+        {
+          input_file = !input_file;
+          optimization_level =
+            (match !optimization_level, !no_optimize with
+             | Some level, _ -> level
+             | None, true -> Cabol_common.Optimization_level.O0
+             | None, false -> Cabol_common.Optimization_level.default);
+          copy_dirs = List.rev !copy_dirs;
+          cases = !test_cases;
+          seed = !test_seed;
+          max_shrinks = !test_max_shrinks;
+          pluc = !pluc_flag;
+          check_cli = !check_cli;
+        }
   | "cip171" | "manifest" ->
       let opts = {
         input_file = !input_file;

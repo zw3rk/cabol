@@ -475,7 +475,7 @@ and deploy the applied instance by its own hash \
   end;
   exit 0
 
-let compile_command (opts : Cli_args.compile_options) =
+let compile_command_raw (opts : Cli_args.compile_options) =
   match
     Cabol_common.Phase_timings.with_phase Cabol_common.Phase_timings.Parse
       (fun () -> Parse.parse_file ~copy_dirs:opts.copy_dirs opts.input_file)
@@ -566,6 +566,18 @@ let compile_command (opts : Cli_args.compile_options) =
   | Error err ->
       Parse.print_error err;
       compile_error_exit opts "INPUT"
+
+let compile_command (opts : Cli_args.compile_options) =
+  match
+    Cabol_testing.Test_cli.with_stripped_file Cabol_testing.Test_spec.Caboll
+      ~path:opts.Cli_args.input_file
+      ~f:(fun eff ->
+        compile_command_raw { opts with Cli_args.input_file = eff })
+  with
+  | Ok () -> ()
+  | Error msg ->
+      Printf.eprintf "error: %s\n" msg;
+      exit 2
 
 let preprocess_command filename copy_dirs =
   try
@@ -659,7 +671,7 @@ let watch_command (opts : Cli_args.watch_options) =
 
 (** Compile [input_file] to backend artifacts (shared by [run]/[eval]
     and [cost]); exits with located diagnostics on any failure. *)
-let compile_file_artifacts ~input_file ~level ~copy_dirs ~verbose ~check_cli
+let compile_file_artifacts_raw ~input_file ~level ~copy_dirs ~verbose ~check_cli
     ~command_label =
   match Parse.parse_file ~copy_dirs input_file with
   | Error err ->
@@ -683,6 +695,20 @@ let compile_file_artifacts ~input_file ~level ~copy_dirs ~verbose ~check_cli
       in
       cardano_artifacts ~source_path:input_file ~verbose
         ~on_error:(fun () -> exit 1) ~config ~policy program
+
+let compile_file_artifacts ~input_file ~level ~copy_dirs ~verbose ~check_cli
+    ~command_label =
+  match
+    Cabol_testing.Test_cli.with_stripped_file Cabol_testing.Test_spec.Caboll
+      ~path:input_file
+      ~f:(fun eff ->
+        compile_file_artifacts_raw ~input_file:eff ~level ~copy_dirs ~verbose
+          ~check_cli ~command_label)
+  with
+  | Ok arts -> arts
+  | Error msg ->
+      Printf.eprintf "error: %s\n" msg;
+      exit 2
 
 let eval_inputs_of ~datum ~redeemer ~context =
   let parse label = function
@@ -1045,6 +1071,98 @@ let source_check_requested () =
         rest
   | _ -> false
 
+(** [cabol test FILE]: compile the stripped source through the real
+    pipeline (same parse/validate/typecheck/backend route as
+    [run]/[cost]) and evaluate inline tests against the compiled
+    UPLC. Parse errors of the contract itself exit 2 (usage class);
+    other compile failures exit 1 via the runner's compile hook. *)
+let test_compile_artifacts ~(path : string) ~(level : Cabol_common.Optimization_level.t option)
+    ~(copy_dirs : string list) ~(check_cli : Cabol_common.Check_policy.cli)
+    (stripped : string) : Cabol_backend.Backend_artifacts.t option =
+  let dir = Filename.dirname path in
+  let base = Filename.basename path in
+  let tmp =
+    Filename.concat dir (Printf.sprintf ".teststrip-%d-%s" (Unix.getpid ()) base)
+  in
+  Fun.protect
+    ~finally:(fun () -> if Sys.file_exists tmp then Sys.remove tmp)
+    (fun () ->
+      let oc = open_out_bin tmp in
+      output_string oc stripped;
+      close_out oc;
+      match Parse.parse_file ~copy_dirs tmp with
+      | Error err ->
+          Parse.print_error err;
+          None
+      | Ok program -> (
+          require_cardano_target "cabol test" program;
+          match Cabol_validation.Validator.validate_program program with
+          | Cabol_validation.Validator.Invalid errors
+            when Cli_support.print_validation_errors path errors ->
+              None
+          | _ -> (
+              match Cabol_validation.Type_checker.check_program program with
+              | [] -> (
+                  let policy = check_policy_for program check_cli in
+                  let config =
+                    {
+                      (Cabol_backend.Backend_config.default ()) with
+                      optimization =
+                        (match level with
+                        | Some l -> l
+                        | None -> Cabol_common.Optimization_level.default);
+                      language_id = "cabol";
+                    }
+                  in
+                  (match Cabol_cir.compile ~source_path:path ~policy config program with
+                   | Error ds ->
+                       print_backend_diagnostics ~verbose:false ds;
+                       None
+                   | Ok result -> (
+                       print_backend_diagnostics ~verbose:false
+                         result.diagnostics;
+                       result.artifacts)))
+              | issues ->
+                  Cli_support.print_type_errors issues;
+                  None)))
+
+let test_command (opts : Cli_args.test_options) =
+  let seed =
+    match Int64.of_string_opt opts.Cli_args.seed with
+    | Some v -> v
+    | None -> (
+        match int_of_string_opt opts.Cli_args.seed with
+        | Some n -> Int64.of_int n
+        | None ->
+            Printf.eprintf "error: cabol test: bad --seed %S\n" opts.Cli_args.seed;
+            exit 2)
+  in
+  let test_opts : Cabol_testing.Test_cli.options =
+    {
+      file = opts.input_file;
+      cases = opts.cases;
+      seed;
+      max_shrinks = opts.max_shrinks;
+      level = Some opts.optimization_level;
+      pluc = opts.pluc;
+      check_cli = opts.check_cli;
+    }
+  in
+  let code =
+    Cabol_testing.Test_cli.run_with_compile ~tool:"cabol"
+      Cabol_testing.Test_spec.Caboll test_opts
+      ~compile:(fun level check_cli stripped ->
+        test_compile_artifacts ~path:opts.input_file
+          ~level:(match level with Some l -> Some l | None -> Some opts.optimization_level)
+          ~copy_dirs:opts.copy_dirs ~check_cli stripped)
+  in
+  exit code
+
+let test_requested () =
+  match Array.to_list Sys.argv with
+  | _ :: "test" :: _ -> true
+  | _ -> false
+
 let main () =
   try
     (match
@@ -1074,11 +1192,12 @@ let main () =
     | Preprocess (filename, copy_dirs) -> preprocess_command filename copy_dirs
     | Blueprint opts -> blueprint_command opts
     | Cip171 opts -> cip171_command opts
+    | Test opts -> test_command opts
   with
   | Failure msg ->
       reject_compile_json "INPUT";
       Printf.eprintf "Error: %s\n" msg;
-      exit 1
+      exit (if test_requested () then 2 else 1)
   (* DEF-F-08: a missing file, unwritable path, or failed mkdir used to
      escape as a raw unhandled Sys_error/Unix_error crash. *)
   | Sys_error msg ->
@@ -1092,7 +1211,7 @@ let main () =
   | Arg.Bad msg ->
       reject_compile_json "INPUT";
       Printf.eprintf "%s" msg;
-      exit 1
+      exit (if test_requested () then 2 else 1)
   | Arg.Help msg ->
       Printf.printf "%s" msg;
       exit 0

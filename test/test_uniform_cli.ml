@@ -31,6 +31,9 @@ type lang = {
   exe : string;
   file_name : string;
   source : string;
+  test_block : string;
+    (** Inline unit/property tests appended to [source] for the
+        [<lang> test FILE] subcommand tests. *)
   accept_extra : string list;
       (* Extra flags the accepting [run] needs: CABOL's checked
          ledger-context guards reject the synthetic fixture context,
@@ -66,6 +69,13 @@ let langs =
       exe = exe_of "UNIFORM_CLI_CABOL" "../src/cabol.exe";
       file_name = "accept.cabol";
       source = cabol_source;
+            test_block =
+        "       TEST DIVISION.\n\
+        \       UNIT-TEST \"always accepts\".\n\
+        \           EXPECT ACCEPT.\n\
+        \       PROPERTY \"any redeemer accepts\" FORALL redeemer : int(0, 100).\n\
+        \           EXPECT ACCEPT.\n\
+        \       END TEST DIVISION.\n";
       accept_extra = [ "--unchecked"; "ledger-context" ];
     };
     {
@@ -73,6 +83,9 @@ let langs =
       exe = exe_of "UNIFORM_CLI_PASCARD" "../src/pascard/pascard_main.exe";
       file_name = "accept.pascard";
       source = "program AlwaysAccept; plutus v3; begin accept end.\n";
+            test_block =
+        "test 'always accepts' begin expect accept; end;\n\
+        property 'any redeemer accepts' (redeemer: int(0, 100)) begin expect accept; end;\n";
       accept_extra = [];
     };
     {
@@ -82,6 +95,13 @@ let langs =
       source =
         "CONTRACT AlwaysAccept\nTARGET Cardano.PlutusV3\n\nVALIDATOR Main\n  \
          ACCEPT\nEND VALIDATOR\nEND CONTRACT\n";
+            test_block =
+        "\nTEST \"always accepts\"\n\
+        EXPECT ACCEPT\n\
+        END TEST\n\
+        PROPERTY \"any redeemer accepts\" FORALL redeemer : int(0, 100)\n\
+        EXPECT ACCEPT\n\
+        END PROPERTY\n";
       accept_extra = [];
     };
     {
@@ -92,6 +112,9 @@ let langs =
         ":- module(uniform_cli_accept, [spend/1]).\n\
         \ :- use_module(cardano_plutus_v3).\n\
          spend(script_context(Tx, _, spending_script(_, _))) :- true.\n";
+            test_block =
+        "test(always_accepts) :- expect(accept).\n\
+        property(any_redeemer, [redeemer:int(0, 100)]) :- expect(accept).\n";
       accept_extra = [];
     };
     {
@@ -102,6 +125,9 @@ let langs =
         "imports:`PlutusV3;\naccept: {[tx] 1b};\n\
          validator: PlutusV3.validator[accept];\n\
          PlutusV3.export[`validator; validator];\n";
+            test_block =
+        "/test[always_accepts;expect[accept]]\n\
+        /prop[any_redeemer;redeemer:int(0,100);expect[accept]]\n";
       accept_extra = [];
     };
   ]
@@ -366,6 +392,42 @@ let cost_tests (l : lang) =
                  ~must_contain:cost_line_needles)) );
   ]
 
+let test_tests (l : lang) =
+  let with_tests_file body =
+    with_fixture l (fun root file ->
+        let plain_out = Filename.concat root "plain.uplc" in
+        ignore
+          (assert_run l ~expected_code:0
+             [ "compile"; "-O3"; "-o"; plain_out; file ] ~must_contain:[]);
+        write_file file (l.source ^ l.test_block);
+        body root file plain_out)
+  in
+  [
+    ( "test flags before FILE",
+      fun _ ->
+        with_tests_file (fun _root file _ ->
+            ignore
+              (assert_run l ~expected_code:0
+                 [ "test"; "--cases"; "10"; "--seed"; "7"; file ]
+                 ~must_contain:[ "ok - always"; "PASS" ])) );
+    ( "test flags after FILE",
+      fun _ ->
+        with_tests_file (fun _root file _ ->
+            ignore
+              (assert_run l ~expected_code:0
+                 [ "test"; file; "--cases"; "10"; "--seed"; "7" ]
+                 ~must_contain:[ "ok - always"; "PASS" ])) );
+    ( "compile byte-identical with inline tests",
+      fun _ ->
+        with_tests_file (fun root file plain_out ->
+            let test_out = Filename.concat root "withtests.uplc" in
+            ignore
+              (assert_run l ~expected_code:0
+                 [ "compile"; "-O3"; "-o"; test_out; file ] ~must_contain:[]);
+            assert_equal ~msg:(l.id ^ " compile output differs with tests")
+              (read_file plain_out) (read_file test_out)) );
+  ]
+
 let tests =
   List.concat_map
     (fun l ->
@@ -379,6 +441,7 @@ let tests =
         group "compile" (compile_tests l);
         group "run/eval" (run_tests l);
         group "cost" (cost_tests l);
+        group "test" (test_tests l);
       ])
     langs
 

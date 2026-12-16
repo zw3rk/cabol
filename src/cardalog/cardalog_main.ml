@@ -7,6 +7,8 @@
 module D = Cabol_backend.Diagnostic
 module CP = Cabol_common.Check_policy
 module Frontend = Cabol_midnight_frontend.Frontend_cli
+module Test_cli = Cabol_testing.Test_cli
+module Test_spec = Cabol_testing.Test_spec
 
 let version_string =
   Printf.sprintf "cardalog %s (language_id=%s)" Cabol_cardalog.Cardalog.language_version
@@ -205,7 +207,7 @@ let cmd_check args =
       match read_file path with
       | Error m -> prerr_endline (Printf.sprintf "cardalog check: cannot read %S: %s" path m); 1
       | Ok source -> (
-          match Cabol_cardalog.Cardalog.ir_of_source ~check_policy:(lengths_policy o) ~filename:path source with
+          match (match Test_cli.strip_source Test_spec.Cardalog source with Error e -> Error [ D.error ~code:"TEST-PARSE" ~message:e () ] | Ok stripped -> Cabol_cardalog.Cardalog.ir_of_source ~check_policy:(lengths_policy o) ~filename:path stripped) with
           | Error ds -> print_diagnostics ds; 1
           | Ok (an, prog) -> (
               match Cabol_backend.Cardano_ir.validate prog with
@@ -235,7 +237,16 @@ let cmd_check args =
 
 (** Compile [path]/[source] to backend artifacts (shared by [compile],
     [run]/[eval], and [cost]). *)
-let compile_to_artifacts ?requested_optimization ?(check_cli = CP.empty_cli)
+let rec compile_to_artifacts ?requested_optimization ?(check_cli = CP.empty_cli)
+    o path source :
+    ((Cabol_backend.Backend_artifacts.t * CP.t * string list), int) result =
+  match Test_cli.strip_source Test_spec.Cardalog source with
+  | Error e ->
+      prerr_endline ("cardalog: " ^ e);
+      Error 2
+  | Ok source -> compile_to_artifacts_stripped ?requested_optimization ~check_cli o path source
+
+and compile_to_artifacts_stripped ?requested_optimization ?(check_cli = CP.empty_cli)
     o path source :
     ((Cabol_backend.Backend_artifacts.t * CP.t * string list), int) result =
   let policy, cabol_checks = resolve_check_policy check_cli in
@@ -436,6 +447,25 @@ let run_midnight rest =
         check_source = Cabol_cardalog.Midnight_privacy_check.check_source }
     ~check_source:Cabol_cardalog.Midnight_check.check_source rest
 
+let cmd_test args =
+  match Test_cli.parse_args ~tool:"cardalog" args with
+  | Error status -> status
+  | Ok opts ->
+      Test_cli.run_with_compile ~tool:"cardalog" Test_spec.Cardalog opts
+        ~compile:(fun level check_cli stripped ->
+          let o =
+            { file = Some opts.file; out = None; source_map = false;
+              params = None; lenient = false; labels = false;
+              blueprint = false; datum = None; redeemer = None;
+              context = None; pluc = false }
+          in
+          match
+            compile_to_artifacts ?requested_optimization:level ~check_cli o
+              opts.file stripped
+          with
+          | Ok (arts, _policy, _declared) -> Some arts
+          | Error _ -> None)
+
 let main () =
   match Array.to_list Sys.argv with
   | [] | [ _ ] -> usage (); 1
@@ -500,6 +530,7 @@ let main () =
       | Error status -> status
       | Ok (requested_optimization, rest) ->
           cmd_cost ?requested_optimization ~check_cli rest))
+  | _ :: "test" :: rest -> cmd_test rest
   | _ :: other :: _ ->
       prerr_endline (Printf.sprintf "cardalog: unknown command %S" other);
       usage ();

@@ -23,5 +23,5 @@
  (public_name adabasic)
  (name adabasic_main)
  (libraries cabol.adabasic cabol.backend cabol.common cabol.kernel cabol.uplc
-  cabol.midnight.frontend yojson unix)
+  cabol.midnight.frontend cabol.testing yojson unix)
  (modules adabasic_main))

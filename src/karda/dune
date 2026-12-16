@@ -20,5 +20,5 @@
  (public_name karda)
  (name karda_main)
  (libraries cabol.karda cabol.midnight.frontend cabol_karda_public_publish
-   cabol.backend cabol.common unix yojson)
+   cabol.backend cabol.common cabol.testing unix yojson)
  (modules karda_main))
