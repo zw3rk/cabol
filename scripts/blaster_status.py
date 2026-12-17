@@ -2590,12 +2590,17 @@ def check_recorded() -> int:
     ledger = json.loads((REPO / CAMPAIGN_LEDGER_RELPATH).read_text(encoding="utf-8"))
     rows = {r["row"]: r for r in ledger["rows"]}
     current = build_registry()
-    if len(rows) != 24 or len(old["fixtures"]) != 24:
-        die("campaign or snapshot has the wrong fixture count")
+    # Check both sides before pairing. The system Python on macOS can
+    # predate zip(strict=True). Reject duplicate or displaced IDs as well.
+    if any(len(xs) != 24 for xs in (ledger["rows"], rows, old["fixtures"], current["fixtures"])):
+        die("campaign or registry has the wrong fixture count")
+    live_ids = [f["id"] for f in current["fixtures"]]
+    if set(live_ids) != set(rows) or [f["id"] for f in old["fixtures"]] != live_ids:
+        die("campaign and registry fixture IDs disagree")
     if STATUS_MD.read_text(encoding="utf-8") != render_md(old):
         die("recorded markdown differs from the registry")
     count = 0
-    for saved, live in zip(old["fixtures"], current["fixtures"], strict=True):
+    for saved, live in zip(old["fixtures"], current["fixtures"]):
         fid = live["id"]
         entry = rows[fid]
         closed = entry["status"] == "closed"
