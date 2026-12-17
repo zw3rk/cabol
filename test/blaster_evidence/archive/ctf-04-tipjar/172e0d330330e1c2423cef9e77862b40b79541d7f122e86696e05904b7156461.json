@@ -1,0 +1,12 @@
+{
+  "id": "ctf-04-tipjar",
+  "result": "Valid",
+  "cabol": "test/contracts/ctf_04_tipjar_unbounded_message_defect.cabol",
+  "cabolHash": "c3b0174245db55d3e306b9222bfbed0acfe51fb49f1effb4bb593b0dc364a5ea",
+  "wallClockSeconds": 220.0,
+  "logDigest": "0a9a6a99276dafcf4fb371c451d64a1a6e040ff37e8e665091b946225420e163",
+  "digest": "0a9a6a99276dafcf4fb371c451d64a1a6e040ff37e8e665091b946225420e163",
+  "recordedAt": "2026-07-30T11:04:20Z",
+  "note": "direct-matrix reclass 2026-07-30T11:04:20Z",
+  "formalMethodsOnly": true
+}

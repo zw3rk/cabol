@@ -4040,6 +4040,14 @@ reference exe FAILS the suite with a message naming `make reference-exes`
 
 ## Blaster theorem verification
 
+`make test-blaster-status` checks the recorded registry against the campaign
+ledger, tracked runner logs, manifests, axiom listings and deep-pin sources.
+It reports recorded and live counts separately. Use
+`python3 scripts/blaster_status.py --check-drift` to require a live match.
+`--print` and `--write` require the local build products and dependency trees
+for each live closure. Keep the proof and lift logs, manifests and axiom logs
+named by accepted receipts when committing a refreshed registry.
+
 Generate a Lean/Lake proof project alongside the UPLC:
 ```bash
 cabol compile contract.cabol -o contract.uplc --blaster ./blaster-project

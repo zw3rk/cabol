@@ -1,9 +1,9 @@
 # Blaster fixture status (machine-derived)
 
-Generated: `2026-12-16T18:30:58Z` — **do not hand-edit**.
+Generated: `2026-12-17T15:59:32Z` — **do not hand-edit**.
 Regenerate: `make blaster-status` / `python3 scripts/blaster_status.py --write`.
 
-Corpus: **24** fixtures; **product-closed: 7**.
+Corpus: **24** fixtures; **product-closed: 15**.
 
 Only the rows marked product-closed count toward the current total.
 The registry lists direct proofs and refinement proofs separately.
@@ -32,8 +32,8 @@ residual bank.
 |----|------|----------------|------------------|---------------|------------|--------|---------------|--------|
 | `ctf-01-sell-nft` | direct | 1 | thin | yes | none | Valid | yes | product-closed |
 | `ctf-02-vesting` | direct | 1 | thin | yes | none | Valid | yes | product-closed |
-| `ctf-03-multisig-treasury` | direct | 5 | moderate | yes | none | stale | no | unverified |
-| `ctf-04-tipjar` | direct | 2 | thin | partial | none | stale | no | unverified |
+| `ctf-03-multisig-treasury` | direct | 5 | moderate | yes | none | Valid | yes | product-closed |
+| `ctf-04-tipjar` | direct | 2 | thin | partial | none | Valid | yes | product-closed |
 | `ctf-05-purchase-offer` | direct | 1 | thin | yes | none | stale | no | unverified |
 | `ctf-06-tipjar-v2` | direct | 4 | moderate | partial | none | stale | no | unverified |
 | `ctf-07-multisig-treasury-v2` | direct | 5 | moderate | yes | none | stale | no | unverified |
@@ -42,13 +42,13 @@ residual bank.
 | `ctf-10-king-of-cardano` | direct | 3 | thin | yes | none | stale | no | unverified |
 | `bank-00-core-invariant` | direct | 4 | moderate | yes | none | stale | no | unverified |
 | `bank-01-deposit` | refinement | 6 | moderate | partial | both | Valid | yes | product-closed |
-| `bank-02-mutual-exclusion` | direct | 3 | thin | yes | none | stale | no | unverified |
-| `bank-03-increase-balance` | direct | 3 | thin | yes | none | stale | no | unverified |
-| `bank-04-lifecycle` | refinement | 5 | moderate | partial | both | stale | no | pattern-closed |
-| `bank-05-misconfiguration` | refinement | 5 | moderate | partial | both | stale | no | pattern-closed |
+| `bank-02-mutual-exclusion` | direct | 3 | thin | yes | none | Valid | yes | product-closed |
+| `bank-03-increase-balance` | direct | 3 | thin | yes | none | Valid | yes | product-closed |
+| `bank-04-lifecycle` | refinement | 5 | moderate | partial | both | Valid | yes | product-closed |
+| `bank-05-misconfiguration` | refinement | 5 | moderate | partial | both | Valid | yes | product-closed |
 | `bank-06-free-mint` | direct | 2 | thin | partial | none | stale | no | unverified |
-| `bank-07-no-mint-no-problem` | refinement | 6 | moderate | partial | both | stale | no | pattern-closed |
-| `bank-08-self-collision` | refinement | 6 | moderate | partial | both | stale | no | pattern-closed |
+| `bank-07-no-mint-no-problem` | refinement | 6 | moderate | partial | both | Valid | yes | product-closed |
+| `bank-08-self-collision` | refinement | 6 | moderate | partial | both | Valid | yes | product-closed |
 | `bank-09-twin-bank` | refinement | 10 | strong | yes | reverse-only | stale | no | pattern-closed |
 | `bank-10-transfer` | refinement | 7 | moderate | partial | reverse-only | Valid | yes | product-closed |
 | `bank-11-cheques` | direct | 5 | moderate | yes | none | Valid | yes | product-closed |
@@ -57,8 +57,6 @@ residual bank.
 
 ## Open residual rows
 
-- `ctf-03-multisig-treasury`: legacy-unsealed receipt: source hash mismatch, result=stale
-- `ctf-04-tipjar`: legacy-unsealed receipt: source hash mismatch, result=stale
 - `ctf-05-purchase-offer`: legacy-unsealed receipt: source hash mismatch, result=stale
 - `ctf-06-tipjar-v2`: legacy-unsealed receipt: source hash mismatch, result=stale
 - `ctf-07-multisig-treasury-v2`: legacy-unsealed receipt: source hash mismatch, result=stale
@@ -66,13 +64,7 @@ residual bank.
 - `ctf-09-multisig-treasury-v3`: legacy-unsealed receipt: source hash mismatch, result=stale
 - `ctf-10-king-of-cardano`: legacy-unsealed receipt: source hash mismatch, result=stale
 - `bank-00-core-invariant`: legacy-unsealed receipt: source hash mismatch, result=stale
-- `bank-02-mutual-exclusion`: legacy-unsealed receipt: source hash mismatch, result=stale
-- `bank-03-increase-balance`: legacy-unsealed receipt: source hash mismatch, result=stale
-- `bank-04-lifecycle`: legacy-unsealed receipt: source hash mismatch, result=stale
-- `bank-05-misconfiguration`: legacy-unsealed receipt: source hash mismatch, result=stale
 - `bank-06-free-mint`: legacy-unsealed receipt: source hash mismatch, result=stale
-- `bank-07-no-mint-no-problem`: legacy-unsealed receipt: source hash mismatch, result=stale
-- `bank-08-self-collision`: legacy-unsealed receipt: source hash mismatch, result=stale
 - `bank-09-twin-bank`: legacy-unsealed receipt: source hash mismatch, result=stale
 
 ## Residual strength (REJECT-count proxy)

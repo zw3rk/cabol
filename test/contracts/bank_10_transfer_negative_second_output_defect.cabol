@@ -51,12 +51,12 @@
              OCCURS 0 TO 1 TIMES DEPENDING ON WS-LEDGER-SIGNATORIES-SIZE.
              15 SCR-SIGNATORY-PKH PIC X(56).
           10 SCR-INPUTS FIELD-INDEX INPUTS
-             OCCURS 0 TO 2 TIMES DEPENDING ON WS-LEDGER-INPUTS-SIZE.
+             OCCURS 0 TO 3 TIMES DEPENDING ON WS-LEDGER-INPUTS-SIZE.
           10 SCR-OUTPUTS FIELD-INDEX OUTPUTS
-             OCCURS 0 TO 2 TIMES DEPENDING ON WS-LEDGER-OUTPUTS-SIZE.
-          10 SCR-INPUT-VALUE-POLICIES OCCURS 1 TIMES.
+             OCCURS 0 TO 3 TIMES DEPENDING ON WS-LEDGER-OUTPUTS-SIZE.
+          10 SCR-INPUT-VALUE-POLICIES OCCURS 2 TIMES.
           10 SCR-INPUT-VALUE-TOKENS OCCURS 1 TIMES.
-          10 SCR-OUTPUT-VALUE-POLICIES OCCURS 1 TIMES.
+          10 SCR-OUTPUT-VALUE-POLICIES OCCURS 2 TIMES.
           10 SCR-OUTPUT-VALUE-TOKENS OCCURS 1 TIMES.
       *
        05 BANK-REDEEMER.
@@ -85,19 +85,18 @@
              AND INPUTS AT SCRIPT-HASH ACCOUNT-SCRIPT COUNT 2
              AND INPUTS AT SCRIPT-HASH ACCOUNT-SCRIPT
                 CONTAINING ASSET
-                   "60606060606060606060606060606060606060606060606060606060"
+                   X"60606060606060606060606060606060606060606060606060606060"
                    "A"
                 COUNT 2
              AND OUTPUTS AT SCRIPT-HASH ACCOUNT-SCRIPT COUNT 2
              AND OUTPUTS AT SCRIPT-HASH ACCOUNT-SCRIPT
                 CONTAINING ASSET
-                   "60606060606060606060606060606060606060606060606060606060"
+                   X"60606060606060606060606060606060606060606060606060606060"
                    "A"
                 COUNT 2
-             AND OUTPUTS AT SCRIPT-HASH ACCOUNT-SCRIPT
+             AND OUTPUT 1 AT SCRIPT-HASH ACCOUNT-SCRIPT
                 WITH DATUM-FIELD 0 EQUAL TO
                      NEGATIVE-BALANCE OF BANK-REDEEMER
-                COUNT AT LEAST 1
              AND FUNCTION LESS-THAN-INTEGER(
                     NEGATIVE-BALANCE OF BANK-REDEEMER,
                     0)
@@ -109,11 +108,8 @@
        MAIN.
       *    Product residual probe: dual-script counts + first account
       *    output datum field 0 CEK-walk tied to redeemer NEGATIVE-BALANCE.
-      *    The transfer theorem pins that at least one account output has
-      *    datum field 0 equal to the (negative) redeemer leaf; this residual
-      *    reads the first account output datum and REJECTs unless that field
-      *    matches the redeemer leaf and is negative. The deep pin orders the
-      *    negative account output first so the residual CEK-walks it.
+      *    Output 0 is the bank continuation. The first account at
+      *    output 1 must carry the negative redeemer amount.
            CALL "count-tx-inputs-at-script"
                 USING BANK-SCRIPT
                 RETURNING WS-BANK-INPUTS.

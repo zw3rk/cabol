@@ -16564,6 +16564,28 @@ let test_generated_bank01_theorem_projects_indexed_input_slots _ =
   assert_not_contains lean
     "INPUTS AT SCRIPT-HASH ACCOUNT-SCRIPT WITH DATUM-FIELD 1 EQUAL TO VICTIM-OWNER-DATA OF BANK-REDEEMER COUNT AT LEAST 1"
 
+let test_companion_input_projection _ =
+  let src = read_file "contracts/ctf_03_multisig_treasury_forged_multisig_defect.cabol" in
+  let generate text =
+    Cabol_blaster.Blaster_gen.lean_source ~program:(parse text)
+      ~artifact_hex:"artifacts/companion.single-cbor.hex" in
+  let lean = generate src in
+  assert_occurs_before lean
+    "rcases hSource1 with ⟨hMatch, hNon⟩ | ⟨hNon, hMatch⟩"
+    "simp [hMatch,hNon] at hSource2 hSource3 hSource4";
+  assert_occurs_before lean "apply scanValue hdecO" "blaster (timeout: 10)";
+  List.iter (assert_no_clear_of lean)
+    ["hSource1"; "hSource2"; "hSource3"; "hSource4"; "hSource5"];
+  (* A non-unique match cannot justify selecting the same input for all fields. *)
+  let prefix = "IF INPUTS AT SCRIPT-HASH MULTISIG-SCRIPT COUNT " in
+  let i = match string_index_of src prefix with
+    | Some i -> i + String.length prefix
+    | None -> assert_failure "missing companion count" in
+  let changed = String.mapi (fun j c -> if i = j then '2' else c) src in
+  let fallback = generate changed in
+  assert_not_contains fallback "simp [hMatch,hNon]";
+  assert_contains fallback "blaster (timeout: 10)"
+
 let test_generated_bank02_theorem_splits_indexed_output_datum_fields
     _ =
   let source_path =
@@ -16576,6 +16598,9 @@ let test_generated_bank02_theorem_splits_indexed_output_datum_fields
       ~artifact_hex:
         "artifacts/bank_02_mutual_exclusion_increase_branch_defect.single-cbor.hex"
   in
+  assert_occurs_before lean "apply eitherDecision" "apply knownDecision branch";
+  assert_occurs_before lean "apply knownDecision branch" "try cases outputInlineDatum";
+  assert_contains lean "apply scanEqBytes rfl";
   assert_contains lean
     "OUTPUT 0 AT SCRIPT-HASH ACCOUNT-SCRIPT WITH DATUM-FIELD 0 EQUAL TO ACCOUNT-BALANCE-AFTER OF ACCOUNT-REDEEMER";
   assert_contains lean
@@ -16585,11 +16610,11 @@ let test_generated_bank02_theorem_splits_indexed_output_datum_fields
   assert_contains lean
     "try cases outputInlineDatum <;>";
   assert_not_contains lean
-    "cases outputDatum <;>\n      try simp [cabolOutputInlineDatumFieldEquals]";
+    "cases outputDatum <;>\n        try simp [cabolOutputInlineDatumFieldEquals]";
   assert_contains lean
-    "try (\n      cases outputDatum <;>\n        try simp [cabolOutputInlineDatumFieldEquals]";
+    "try (\n        cases outputDatum <;>\n          try simp [cabolOutputInlineDatumFieldEquals]";
   assert_occurs_before lean
-    "try (\n      cases outputDatum <;>\n        try simp [cabolOutputInlineDatumFieldEquals]"
+    "try (\n        cases outputDatum <;>\n          try simp [cabolOutputInlineDatumFieldEquals]"
     "try rename_i outputInlineDatum";
   assert_contains lean
     "try rename_i outputDatumTag outputDatumFields";
@@ -16624,15 +16649,15 @@ let test_generated_bank02_theorem_splits_indexed_output_datum_fields
     "try clear hSource8";
   assert_not_contains lean "rename_i outputData3 outputRest3";
   assert_contains lean
-    "cases redeemer\n  all_goals\n    try simp [cabolCurrentRedeemerConstrTagIs, cabolDataConstrTagIs] at hSource1\n    try simp [cabolDataPathField, cabolData_account_balance_after_of_account_redeemer, cabolData_attacker_address_of_account_redeemer, cabolInteger_bank_lovelace_after_of_account_redeemer, cabolInteger_withdrawn_lovelace_of_account_redeemer, cabolRedeemerBytesPathField, cabolRedeemerIntegerPathField, cabolRedeemerPathField, cabolRedeemerTxOutRefPathField]";
+    "cases redeemer\n    all_goals\n      try simp [cabolCurrentRedeemerConstrTagIs, cabolDataConstrTagIs] at hSource1\n      try simp [cabolDataPathField, cabolData_account_balance_after_of_account_redeemer, cabolData_attacker_address_of_account_redeemer, cabolInteger_bank_lovelace_after_of_account_redeemer, cabolInteger_withdrawn_lovelace_of_account_redeemer, cabolRedeemerBytesPathField, cabolRedeemerIntegerPathField, cabolRedeemerPathField, cabolRedeemerTxOutRefPathField]";
   assert_contains lean
     "try rename_i redeemerField_0 redeemerFieldRest";
   assert_contains lean
-    "try cases redeemerField_1 <;>\n      try simp [cabolDataPathField, cabolData_account_balance_after_of_account_redeemer, cabolData_attacker_address_of_account_redeemer, cabolInteger_bank_lovelace_after_of_account_redeemer, cabolInteger_withdrawn_lovelace_of_account_redeemer, cabolRedeemerBytesPathField, cabolRedeemerIntegerPathField, cabolRedeemerPathField, cabolRedeemerTxOutRefPathField]";
+    "try cases redeemerField_1 <;>\n        try simp [cabolDataPathField, cabolData_account_balance_after_of_account_redeemer, cabolData_attacker_address_of_account_redeemer, cabolInteger_bank_lovelace_after_of_account_redeemer, cabolInteger_withdrawn_lovelace_of_account_redeemer, cabolRedeemerBytesPathField, cabolRedeemerIntegerPathField, cabolRedeemerPathField, cabolRedeemerTxOutRefPathField]";
   assert_contains lean
-    "try cases redeemerField_3 <;>\n      try simp [cabolDataPathField, cabolData_account_balance_after_of_account_redeemer, cabolData_attacker_address_of_account_redeemer, cabolInteger_bank_lovelace_after_of_account_redeemer, cabolInteger_withdrawn_lovelace_of_account_redeemer, cabolRedeemerBytesPathField, cabolRedeemerIntegerPathField, cabolRedeemerPathField, cabolRedeemerTxOutRefPathField]";
+    "try cases redeemerField_3 <;>\n        try simp [cabolDataPathField, cabolData_account_balance_after_of_account_redeemer, cabolData_attacker_address_of_account_redeemer, cabolInteger_bank_lovelace_after_of_account_redeemer, cabolInteger_withdrawn_lovelace_of_account_redeemer, cabolRedeemerBytesPathField, cabolRedeemerIntegerPathField, cabolRedeemerPathField, cabolRedeemerTxOutRefPathField]";
   assert_not_contains lean
-    "try cases redeemerField_1 <;>\n      try simp [cabolDataPathField, cabolData_bank_lovelace_after_of_account_redeemer, cabolInteger_bank_lovelace_after_of_account_redeemer, cabolRedeemerBytesPathField, cabolRedeemerIntegerPathField, cabolRedeemerPathField, cabolRedeemerTxOutRefPathField] at hSource7 hSource7IndexedLovelace hSource7IndexedScript hValidContext2 ⊢";
+    "try cases redeemerField_1 <;>\n        try simp [cabolDataPathField, cabolData_bank_lovelace_after_of_account_redeemer, cabolInteger_bank_lovelace_after_of_account_redeemer, cabolRedeemerBytesPathField, cabolRedeemerIntegerPathField, cabolRedeemerPathField, cabolRedeemerTxOutRefPathField] at hSource7 hSource7IndexedLovelace hSource7IndexedScript hValidContext2 ⊢";
   assert_contains lean
     "try cases hValidContext8";
   assert_occurs_before lean
@@ -16740,12 +16765,16 @@ let test_generated_bank10_theorem_rewrites_indexed_script_hash_facts
   assert_not_contains lean "IndexedAsset";
   assert_contains lean
     "inputData1.txInInfoResolved.txOutDatum = CardanoLedgerApi.V2.Tx.OutputDatum.OutputDatum datum";
-  (* The bounded own-input search is two deep here, not three: the generated
-     disjunction stops at inputData2. *)
+  (* One bank input plus two account inputs. The datum premise
+     projects the first account output separately from the counts. *)
+  assert_contains lean "try have hSource11IndexedScript := hSource11.left";
+  assert_contains lean "try have hSource11IndexedDatumField := hSource11.right";
+  assert_contains lean "apply scanLt hSource12";
+  assert_contains lean "try rw [hSource11IndexedScript] at hSource10Eq hSource3 hSource9 ⊢";
   assert_contains lean
-    "inputData1.txInInfoOutRef = ownTxOutRef \\/ (match inputRest1 with | inputData2 :: _ => inputData2.txInInfoOutRef = ownTxOutRef | [] => False)";
+    "inputData1.txInInfoOutRef = ownTxOutRef \\/ (match inputRest1 with | inputData2 :: inputRest2 => inputData2.txInInfoOutRef = ownTxOutRef \\/ (match inputRest2 with | inputData3 :: _ => inputData3.txInInfoOutRef = ownTxOutRef | [] => False) | [] => False)";
   assert_contains lean
-    "cases redeemer\n  all_goals";
+    "cases redeemer\n    all_goals";
   assert_contains lean
     "try rename_i redeemerField_0 redeemerFieldRest";
   assert_contains lean
@@ -16757,7 +16786,7 @@ let test_generated_bank10_theorem_rewrites_indexed_script_hash_facts
      facts themselves; the assert_not_contains "IndexedAsset" above is what
      pins their absence. *)
   assert_contains lean
-    "try rw [hSource4IndexedScript] at hSource10Eq hSource11 hSource3 hSource9 ⊢";
+    "try rw [hSource4IndexedScript] at hSource10Eq hSource3 hSource9 ⊢";
   assert_contains lean
     "try rw [hSource5IndexedScript] at hSource2 hSource7 hSource8Eq ⊢";
   assert_contains lean
@@ -16769,13 +16798,13 @@ let test_generated_bank10_theorem_rewrites_indexed_script_hash_facts
   assert_not_contains lean
     "try clear hSource";
   assert_occurs_before lean
-    "cases redeemer\n  all_goals"
+    "cases redeemer\n    all_goals"
     "blaster (timeout: 10)";
   assert_occurs_before lean
     "try rw [hSource5IndexedScript] at hSource2 hSource7 hSource8Eq ⊢"
     "blaster (timeout: 10)";
   assert_occurs_before lean
-    "try rw [hSource4IndexedScript] at hSource10Eq hSource11 hSource3 hSource9 ⊢"
+    "try rw [hSource4IndexedScript] at hSource10Eq hSource3 hSource9 ⊢"
     "blaster (timeout: 10)";
   assert_occurs_before lean
     "try rw [← hSource6IndexedOwnInput] at ⊢"
@@ -24028,6 +24057,7 @@ let suite =
       test_generated_bank04_theorem_splits_typed_redeemer_helpers;
     "generated_bank01_theorem_projects_indexed_input_slots" >::
       test_generated_bank01_theorem_projects_indexed_input_slots;
+    "companion_input_projection" >:: test_companion_input_projection;
     "generated_bank02_theorem_splits_indexed_output_datum_fields" >::
       test_generated_bank02_theorem_splits_indexed_output_datum_fields;
     "generated_bank08_theorem_collapses_exact_output_counts" >::

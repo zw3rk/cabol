@@ -102,11 +102,16 @@ def cabolBlasterPrepFuel : Nat := %d
     input_constructor
     prep_fuel
     prep_fuel
-    (if List.exists (fun th ->
+    (let paired = List.exists (fun th -> Option.is_some (companion_attempt ~program th.node))
+         program.verification.node.blaster_theorems in
+     if paired || List.exists (fun th ->
+          Option.is_some (continuation_attempt ~program th.node) ||
+          Option.is_some (repeated_fields_attempt ~program th.node) ||
+          Option.is_some (field_update_attempt ~program th.node) ||
           Option.is_some (indexed_scan_attempt ~program th.node) ||
           Option.is_some (signed_scan_attempt ~program th.node))
          program.verification.node.blaster_theorems
-     then Blaster_indexed_scan_internal.replay else "")
+     then Blaster_indexed_scan_internal.replay ~list_residual:paired else "")
 
 let prepared_source_with_prep_fuel ~prep_fuel ~program ~artifact_hex =
   prepared_source_with_prep_fuel_with_profile
@@ -332,8 +337,28 @@ let lean_source_with_prep_fuel ~prep_fuel:_ ~solver_timeout ~program ~artifact_h
       theorem_source ~solver_timeout ~program applied_name theorem.node)
     |> String.concat "\n"
   in
+  let paired = List.exists (fun th -> Option.is_some (companion_attempt ~program th.node))
+      program.verification.node.blaster_theorems in
   let theorem_text =
-    if List.exists (fun th -> Option.is_some (indexed_scan_attempt ~program th.node))
+    if paired then Blaster_output_proof_internal.companion_helpers ^ theorem_text
+    else theorem_text
+  in
+  let continuing = paired || List.exists (fun th -> Option.is_some (continuation_attempt ~program th.node))
+      program.verification.node.blaster_theorems in
+  let theorem_text =
+    if continuing then Blaster_output_proof_internal.continuation_helpers ^ theorem_text
+    else theorem_text
+  in
+  let repeated = List.exists (fun th ->
+      Option.is_some (repeated_fields_attempt ~program th.node))
+      program.verification.node.blaster_theorems in
+  let theorem_text =
+    if repeated then Blaster_indexed_scan_internal.repeated_helpers ^ theorem_text
+    else theorem_text
+  in
+  let theorem_text =
+    if continuing || repeated || List.exists (fun th -> Option.is_some (field_update_attempt ~program th.node) ||
+          Option.is_some (indexed_scan_attempt ~program th.node))
          program.verification.node.blaster_theorems
     then Blaster_indexed_scan_internal.helpers ^ theorem_text
     else theorem_text
@@ -346,7 +371,7 @@ let lean_source_with_prep_fuel ~prep_fuel:_ ~solver_timeout ~program ~artifact_h
     else theorem_text
   in
   let theorem_text =
-    if List.exists (fun th -> Option.is_some (output_projection_attempt ~program th.node))
+    if continuing || List.exists (fun th -> Option.is_some (output_projection_attempt ~program th.node))
          program.verification.node.blaster_theorems
     then Blaster_output_proof_internal.helpers ^ theorem_text
     else theorem_text

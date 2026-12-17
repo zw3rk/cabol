@@ -10,12 +10,19 @@ import CabolBlaster.Theorems
 import CabolBlaster.PinSpec
 import CabolBlaster.Spec
 
-/-! Bank-07 universal lift — GOAL I2 -/
+/-! Bank-08 universal lift — GOAL I2
+
+`bank08_shape_obs` is **literally** source_hypotheses with only the final
+two model conjuncts dropped (account-balance equality and non-negativity).
+Derived from product Obligations (three-input account pattern; decoded
+28-byte policy "XXXX..." in the asset-count conjuncts). -/
 set_option maxHeartbeats 80000000
 open CardanoLedgerApi.V3
 open PlutusCore.Integer (Integer)
 open PlutusCore.Data (Data)
 open PlutusCore.UPLC.Utils
+
+attribute [local irreducible] applied_bank_08_self_collision_token_escape_defect.prop
 
 def bank08_leaves_of (ctx : ScriptContext) : Integer × Integer × Integer × Integer :=
   ( cabolInteger_account_balance_before_of_bank_redeemer ctx
@@ -29,9 +36,9 @@ def bank08_pin_of (ctx : ScriptContext) : ScriptContext :=
 
 def bank08_shape_obs (ctx : ScriptContext) : Prop :=
   cabolBlasterDiagnostic_self_collision_can_escape_account_token_valid_context ctx ∧
-    ((match ctx.scriptContextTxInfo.txInfoInputs with | [] => False | inputData2 :: inputDataRest2 => (true = cabolHasScriptAddress cabolScriptHash_account_script inputData2.txInInfoResolved) /\ (match inputDataRest2 with | [] => False | inputData1 :: _ => (true = cabolHasScriptAddress cabolScriptHash_account_script inputData1.txInInfoResolved)))) ∧
-    (cabolIntegerEquals (cabolInputsAtScriptHashAssetCount cabolScriptHash_account_script ("58585858585858585858585858585858585858585858585858585858") ("A") ctx.scriptContextTxInfo.txInfoInputs) (2)) ∧
-    ((match ctx.scriptContextTxInfo.txInfoInputs with | [] => False | inputData2 :: inputDataRest2 => ((true = (cabolHasScriptAddress cabolScriptHash_account_script inputData2.txInInfoResolved && cabolOutputInlineDatumFieldEquals 0 (cabolData_account_balance_before_of_bank_redeemer ctx) inputData2.txInInfoResolved))) \/ ((false = (cabolHasScriptAddress cabolScriptHash_account_script inputData2.txInInfoResolved && cabolOutputInlineDatumFieldEquals 0 (cabolData_account_balance_before_of_bank_redeemer ctx) inputData2.txInInfoResolved)) /\ (match inputDataRest2 with | [] => False | inputData1 :: _ => (true = (cabolHasScriptAddress cabolScriptHash_account_script inputData1.txInInfoResolved && cabolOutputInlineDatumFieldEquals 0 (cabolData_account_balance_before_of_bank_redeemer ctx) inputData1.txInInfoResolved)))))) ∧
+    ((match ctx.scriptContextTxInfo.txInfoInputs with | [] => False | inputData3 :: inputDataRest3 => ((true = cabolHasScriptAddress cabolScriptHash_account_script inputData3.txInInfoResolved) /\ (match inputDataRest3 with | [] => False | inputData2 :: inputDataRest2 => ((true = cabolHasScriptAddress cabolScriptHash_account_script inputData2.txInInfoResolved) /\ (match inputDataRest2 with | [] => True | inputData1 :: _ => (false = cabolHasScriptAddress cabolScriptHash_account_script inputData1.txInInfoResolved))) \/ ((false = cabolHasScriptAddress cabolScriptHash_account_script inputData2.txInInfoResolved) /\ (match inputDataRest2 with | [] => False | inputData1 :: _ => (true = cabolHasScriptAddress cabolScriptHash_account_script inputData1.txInInfoResolved))))) \/ ((false = cabolHasScriptAddress cabolScriptHash_account_script inputData3.txInInfoResolved) /\ (match inputDataRest3 with | [] => False | inputData2 :: inputDataRest2 => (true = cabolHasScriptAddress cabolScriptHash_account_script inputData2.txInInfoResolved) /\ (match inputDataRest2 with | [] => False | inputData1 :: _ => (true = cabolHasScriptAddress cabolScriptHash_account_script inputData1.txInInfoResolved)))))) ∧
+    (cabolIntegerEquals (cabolInputsAtScriptHashAssetCount cabolScriptHash_account_script ("XXXXXXXXXXXXXXXXXXXXXXXXXXXX") ("A") ctx.scriptContextTxInfo.txInfoInputs) (2)) ∧
+    ((match ctx.scriptContextTxInfo.txInfoInputs with | [] => False | inputData3 :: inputDataRest3 => ((true = (cabolHasScriptAddress cabolScriptHash_account_script inputData3.txInInfoResolved && cabolOutputInlineDatumFieldEquals 0 (cabolData_account_balance_before_of_bank_redeemer ctx) inputData3.txInInfoResolved))) \/ ((false = (cabolHasScriptAddress cabolScriptHash_account_script inputData3.txInInfoResolved && cabolOutputInlineDatumFieldEquals 0 (cabolData_account_balance_before_of_bank_redeemer ctx) inputData3.txInInfoResolved)) /\ (match inputDataRest3 with | [] => False | inputData2 :: inputDataRest2 => ((true = (cabolHasScriptAddress cabolScriptHash_account_script inputData2.txInInfoResolved && cabolOutputInlineDatumFieldEquals 0 (cabolData_account_balance_before_of_bank_redeemer ctx) inputData2.txInInfoResolved))) \/ ((false = (cabolHasScriptAddress cabolScriptHash_account_script inputData2.txInInfoResolved && cabolOutputInlineDatumFieldEquals 0 (cabolData_account_balance_before_of_bank_redeemer ctx) inputData2.txInInfoResolved)) /\ (match inputDataRest2 with | [] => False | inputData1 :: _ => (true = (cabolHasScriptAddress cabolScriptHash_account_script inputData1.txInInfoResolved && cabolOutputInlineDatumFieldEquals 0 (cabolData_account_balance_before_of_bank_redeemer ctx) inputData1.txInInfoResolved)))))))) ∧
     ((match ctx.scriptContextTxInfo.txInfoOutputs with | [] => False | outputData2 :: outputDataRest2 => ((true = cabolHasScriptAddress cabolScriptHash_bank_script outputData2) /\ (match outputDataRest2 with | [] => True | outputData1 :: _ => (false = cabolHasScriptAddress cabolScriptHash_bank_script outputData1))) \/ ((false = cabolHasScriptAddress cabolScriptHash_bank_script outputData2) /\ (match outputDataRest2 with | [] => False | outputData1 :: _ => (true = cabolHasScriptAddress cabolScriptHash_bank_script outputData1))))) ∧
     ((match ctx.scriptContextTxInfo.txInfoOutputs[0]? with
    | some outputData => (true = cabolHasScriptAddress cabolScriptHash_bank_script outputData) /\ lovelaceOf outputData.txOutValue = (cabolInteger_bank_lovelace_after_of_bank_redeemer ctx)
@@ -40,9 +47,9 @@ def bank08_shape_obs (ctx : ScriptContext) : Prop :=
    | some inputData => (true = cabolHasScriptAddress cabolScriptHash_bank_script inputData.txInInfoResolved) /\ lovelaceOf inputData.txInInfoResolved.txOutValue = (cabolInteger_bank_lovelace_before_of_bank_redeemer ctx)
    | none => False)) ∧
     ((match ctx.scriptContextTxInfo.txInfoOutputs with | [] => False | outputData2 :: outputDataRest2 => ((true = cabolHasScriptAddress cabolScriptHash_account_script outputData2) /\ (match outputDataRest2 with | [] => True | outputData1 :: _ => (false = cabolHasScriptAddress cabolScriptHash_account_script outputData1))) \/ ((false = cabolHasScriptAddress cabolScriptHash_account_script outputData2) /\ (match outputDataRest2 with | [] => False | outputData1 :: _ => (true = cabolHasScriptAddress cabolScriptHash_account_script outputData1))))) ∧
-    (cabolIntegerEquals (cabolOutputsAtScriptHashAssetCount cabolScriptHash_account_script ("58585858585858585858585858585858585858585858585858585858") ("A") ctx.scriptContextTxInfo.txInfoOutputs) (1)) ∧
+    (cabolIntegerEquals (cabolOutputsAtScriptHashAssetCount cabolScriptHash_account_script ("XXXXXXXXXXXXXXXXXXXXXXXXXXXX") ("A") ctx.scriptContextTxInfo.txInfoOutputs) (1)) ∧
     ((match ctx.scriptContextTxInfo.txInfoOutputs with | [] => False | outputData2 :: outputDataRest2 => ((true = (cabolHasScriptAddress cabolScriptHash_account_script outputData2 && cabolOutputInlineDatumFieldEquals 0 (cabolData_account_balance_after_of_bank_redeemer ctx) outputData2))) \/ ((false = (cabolHasScriptAddress cabolScriptHash_account_script outputData2 && cabolOutputInlineDatumFieldEquals 0 (cabolData_account_balance_after_of_bank_redeemer ctx) outputData2)) /\ (match outputDataRest2 with | [] => False | outputData1 :: _ => (true = (cabolHasScriptAddress cabolScriptHash_account_script outputData1 && cabolOutputInlineDatumFieldEquals 0 (cabolData_account_balance_after_of_bank_redeemer ctx) outputData1)))))) ∧
-    (cabolIntegerAtLeast (cabolOutputsAtAddressAssetCount (cabolData_attacker_address_of_bank_redeemer ctx) ("58585858585858585858585858585858585858585858585858585858") ("A") ctx.scriptContextTxInfo.txInfoOutputs) (1))
+    (cabolIntegerAtLeast (cabolOutputsAtAddressAssetCount (cabolData_attacker_address_of_bank_redeemer ctx) ("XXXXXXXXXXXXXXXXXXXXXXXXXXXX") ("A") ctx.scriptContextTxInfo.txInfoOutputs) (1))
 
 theorem hyps_pin_obs_eq
     (ctx : ScriptContext)

@@ -1,46 +1,89 @@
 # Blaster completion plan
 
-**Updated** 2026-12-17
+**Updated** 2026-12-18
 
-**Authoritative product state** is **7/24 product-closed** on proof revision
-`2c3dab0b8`. The machine registry in
-`lode/BLASTER_STATUS.{json,md}` determines closure. The campaign ledger
-retains the attempt history. Older results predate the current compiler.
+**Current product state** is **15/24** at signed revision `374170a68`.
+The registry counts 9 direct proofs and 6 refinements. Earlier receipts
+are historical unless they match this campaign revision.
 
 ## Integrated verification replay
 
-The pilot gate passed. Current coverage is 5/17 direct and
-2/7 refinement proofs. Both reverse-only transport cases retain
-their original direction. A successful lift alone cannot close a product.
+Each row below passed Prepared, Obligations, Theorems, Diagnostics and
+the product axiom check. The allowlist remains `propext`, `Classical.choice`
+and `Quot.sound`. The limits remain 10,000 CEK steps, 10 seconds per
+direct solver call and 3,600 seconds per manifest or lift. Wall times
+exclude lift generation and receipt verification.
 
-### Sealed bounded replay
-
-Each direct run targets Prepared, Obligations, Theorems and Diagnostics.
-The matrix uses 10,000 CEK steps, 10 seconds per direct solver goal and
-a 3,600-second outer limit per run. The lift has its own 3,600-second
-limit. The new pin proof uses Lean without a solver call. Each successful
-pilot has a proof-run-v3 receipt, a terminal stamp and a live product
-axiom check listing only `propext`, `Classical.choice` and `Quot.sound`.
-
-| Pilot | Attempt | Wall seconds | Result |
+| Fixture | Attempt | Direct wall seconds | Product proof |
 | --- | ---: | ---: | --- |
-| vesting | 12 | 286.6 | Product-closed |
-| nft-sale | 14 | 24.7 | Product-closed |
-| bank | 9 | 52.4 | Product-closed with lift |
-| bank UniversalLift | 9 | 62.4 | universallift-rebuild-v2 verified |
+| nft-sale | 18 | 225.5 | Direct |
+| vesting | 15 | 595.6 | Direct |
+| treasury | 2 | 286.5 | Direct |
+| tipjar | 6 | 256.7 | Direct |
+| mutual-exclusion | 2 | 265.9 | Direct |
+| increase | 4 | 289.1 | Direct |
+| cheques | 3 | 543.2 | Direct |
+| free-pass | 4 | 530.8 | Direct |
+| almost-there | 5 | 895.8 | Direct |
+| bank | 13 | 226.9 | UniversalLift |
+| lifecycle | 5 | 369.3 | UniversalLift |
+| misconfiguration | 5 | 142.5 | UniversalLift |
+| no-mint | 5 | 203.4 | UniversalLift |
+| self-collision | 3 | 193.6 | UniversalLift |
+| transfer | 7 | 364.2 | UniversalLift (reverse only) |
 
-The earlier host restart left two direct attempts and a lift without
-exit records. The ledger records the partial logs separately. A superseded
-vesting run was stopped when the generator changed. No interrupted run
-counts as a timeout or as proof. A cold dependency rebuild hit its cap.
-The integrated runs used the pinned proof tools and local copies of the
-warmed dependency trees sealed by the runner.
+The generator passed 480 checks and the two generated trees matched
+for all 24 fixtures. Compared with v0.5.0, 21 Flat, UPLC and single-CBOR
+triples are identical. The three revised bounds are treasury (two inputs),
+self-collision (three inputs) and transfer (three inputs and three outputs).
 
-All 24 generated trees match the new identity pins. Comparing against
-the post-OCCURS baseline, only Prepared and Theorems modules changed.
-The 72 compiled Flat, UPLC and single-CBOR files and every generated
-Spec and Obligations module remain byte-identical. The generator suite
-passed 479/479.
+### Verification checks
+
+* The live status and drift checks agreed on 15 products at the proof
+  revision. Under host load, Nix resolution sometimes timed out before a
+  proof started or while recording a successful run. For the final registry
+  check, resolve the pinned tools once in the status process before
+  classifying the rows. A failed resolution is inconclusive.
+* A clean local clone of `c8bd15eb3` passed both `make test-blaster-status`
+  and `make test-blaster-fast`. It verified 15 recorded products and had
+  zero live workspaces. The latter gate built the local compiler and passed
+  all 480 generator tests, 69 receipt tests, the 70-module structural check
+  and the 24-project identity check. Neither gate constitutes a proof run.
+* Nine rows are open. Only the 15 rows in the table above were resealed
+  for this revision. Earlier failures in the ledger describe their original
+  runs, not new solver verdicts.
+
+### Changes to proof generation
+
+* **Mutual-exclusion.** The phase trace stalled during substitution of a
+  dependent output. Destructuring the output directly and exposing the
+  bounded input spine let the kernel reach the comparison. The three
+  scans reuse one credential decision. Both Boolean branches must close.
+  The isolated build of Theorems took 47 seconds with the input split.
+  Leaving the spine opaque had exhausted the 1,200-second diagnostic run.
+* **Treasury.** Project the unique matching companion before rewriting
+  the three dependent counts. This leaves both input orders and both
+  credential constructors for the other input. Head reduction exposes
+  the pending data-list operation and continuation without changing fuel.
+  The isolated generated Theorems build took 144 seconds.
+* Against `819780af5`, only Prepared and Theorems for these two rows
+  changed. The two updated generator pins cover those proof edits. All
+  24 obligation modules and all 72 compiled artifacts match. The output
+  split, companion projection and CEK replay use kernel-checked equality.
+  Both attempts retain the original solver fallback.
+
+### Separately qualified fixtures
+
+* Treasury has one spending input and one matching companion input.
+  Self-collision has two account inputs and a distinct input.
+* Misconfiguration, no-mint, self-collision and transfer use 28-byte
+  policy keys. Bounded searches include the non-ADA entry where required.
+* Transfer requires a negative datum on the first account output. Moving
+  it to the second output fails both the reference and prepared evaluations.
+  The ordering premise alone leaves all three compiled artifacts identical.
+* Each of the five revised domains has a concrete Lean inhabitant and a
+  successful reference CEK replay. These checks establish non-vacuity.
+  Only the admitted receipts above count toward product closure.
 
 ### Model and compiler checks
 
@@ -116,51 +159,20 @@ On warmed dependencies, 51 base checks, the symbolic checks and both
 six-cell legacy profiles passed. The repeated-spine regression compares
 the reference evaluator at 16 and 64 fuel. The manifest runner tests passed.
 
-### Final matrix results
-
-All 24 rows reached Lean on this revision. Each refinement row runs
-UniversalLift first. Five lifts hit their outer cap, so those rows did
-not run a separate product check. The ledger records all attempts,
-including setup errors followed by a successful retry. The status registry
-reports proof eligibility, which is separate from the last attempt outcome.
-
-| Last outcome | Count | Rows |
-| --- | ---: | --- |
-| Closed | 7 | vesting, nft-sale, bank, bank-10 through bank-13 |
-| Prepared timeout | 1 | ctf-07 |
-| Theorems timeout | 9 | ctf-03 through ctf-06, ctf-08, bank-00, bank-02, bank-03, bank-06 |
-| Translation error | 2 | ctf-09, ctf-10 |
-| Lift timeout | 5 | bank-04, bank-05, bank-07, bank-08, bank-09 |
-
-The two direct translation errors report `is not well-formed` on lines
-175 and 272 respectively. The bank-09 lift logged the same diagnostic
-on line 326 before its outer timeout. Neither translation errors nor
-timeouts establish a counterexample. Bank-10 closed with reverse-only
-transport. Bank-09 still requires the same direction.
-
-The final live check matched all 24 latest provenance stamps to their
-inputs. Each of the seven closures passed the live product axiom policy.
-The 67 status tests passed, along with registry drift, anti-fake-close,
-vacuity and the campaign ledger identity check. The retained workspaces
-are local evidence. A checkout without those inputs must revalidate or
-rebuild before claiming the same closures.
-
-The shared host was heavily loaded. Nix tool resolution failed before
-several attempts started, and once after all Lean targets had built.
-Only fresh, fully stamped replays count. The recorded times describe these
-runs and should not be used as a speed comparison.
-
 ### Next verification steps
 
-1. Reduce the ill-formed translation on ctf-09 and ctf-10 to its first
-   rejected expression, then compare with the bank-09 lift trace.
-2. Isolate ctf-07 preparation under its legacy list profile. For the
-   theorem timeouts, start with ctf-05, bank-03 and bank-06. Ten-minute
-   samples found `optimizeExprAux` and `normOpaqueAndRecFun` on each stack.
-   Use phase windows to identify which residuals block translation.
-3. Recheck each open lift under its existing direction. Preserve the
-   matrix profiles, fuel, solver caps, hypotheses, axiom and vacuity gates.
-   Run the product check only after a valid lift.
+1. Purchase-offer admits a nested asset with trailing fields. Lean checked
+   the hypotheses for any suffix with only the standard axioms. The reference
+   CEK halts with two fields and returns `State.Error` with a third.
+   Run `test/blaster_witness/run.sh` on the generated purchase-offer
+   project after building Prepared and Obligations to reproduce it. Leave
+   this product open pending a decision on the nested record domain.
+2. Rebuild twin with reverse-only transport. Isolate its pin obligation
+   from product replay. Trace the remaining core and free-mint residuals
+   before extending the shared tactics.
+3. Recheck tipjar-v2, multisig-v2, lending, multisig-v3 and king.
+   Assigned metavariables now instantiate before translation. A translated
+   goal alone is insufficient evidence of closure.
 
 ## Non-negotiable boundaries
 
@@ -327,8 +339,8 @@ mutation tests demonstrate this property.
 
 ### B2.2 One fast aggregate
 
-- [ ] Add a self-documenting `test-blaster-fast` Make target.
-- [ ] Include the OCaml generator suite, status drift, vacuity, status self-test,
+- [x] Add a self-documenting `test-blaster-fast` Make target.
+- [x] Include the OCaml generator suite, status drift, vacuity, status self-test,
       selector tests, manifest validator and runner,
       workspace lock, prep-CEK qualification and matrix unit checks, structural
       integrity, pin fidelity, residual structural checks, and axiom policy.
@@ -342,7 +354,7 @@ mutation tests demonstrate this property.
 - [ ] Keep tests that need realized Nix outputs in a clearly named integration
       subtarget rather than disguising them as hermetic unit tests.
 - [ ] Run the fast aggregate in CI.
-- [ ] Label structural checks as structural; do not describe them as live Lean
+- [x] Label structural checks as structural; do not describe them as live Lean
       proofs.
 
 **Exit:** the implemented hermetic gates are green from a documented clean

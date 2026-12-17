@@ -1,0 +1,123 @@
+{
+  "contract": "BANK-12-FREE-PASS-REPLAY-DEFECT",
+  "purpose": "SPENDING",
+  "source": {
+    "filename": "test/contracts/bank_12_free_pass_replay_defect.cabol"
+  },
+  "artifacts": {
+    "uplc": "artifacts/bank_12_free_pass_replay_defect.uplc",
+    "flat": "artifacts/bank_12_free_pass_replay_defect.flat",
+    "singleCborHex": "artifacts/bank_12_free_pass_replay_defect.single-cbor.hex"
+  },
+  "lean": {
+    "toolchain": "leanprover/lean4:v4.24.0",
+    "root": "CabolBlaster.lean",
+    "rootTarget": "CabolBlaster",
+    "spec": "CabolBlaster/Spec.lean",
+    "prepared": "CabolBlaster/Prepared.lean",
+    "obligations": "CabolBlaster/Obligations.lean",
+    "theorems": "CabolBlaster/Theorems.lean",
+    "diagnostics": "CabolBlaster/Diagnostics.lean",
+    "optimize": "CabolBlaster/Optimize.lean",
+    "buildTargets": [
+      "CabolBlaster.Spec",
+      "CabolBlaster.Prepared",
+      "CabolBlaster.Obligations",
+      "CabolBlaster.Theorems",
+      "CabolBlaster.Diagnostics",
+      "CabolBlaster.Optimize"
+    ],
+    "prepFuel": 10000,
+    "solverTimeoutSeconds": 10
+  },
+  "requirements": {
+    "runner": "scripts/run_blaster_manifest.sh",
+    "requiredCommands": ["lake", "git", "cvc5", "z3"],
+    "nixFallback": "nix develop . --command lake",
+    "wallClockTimeoutEnv": "BLASTER_LAKE_TIMEOUT_SECONDS"
+  },
+  "proofPreparation": {
+    "recursiveUplc": true,
+    "recursiveListWalker": false,
+    "preparedPhase": "recursive-uplc",
+    "uplcTextBytes": 35329,
+    "uplcTextLines": 200,
+    "uplcBuiltinCount": 53
+  },
+  "blasterDependencies": {
+    "PlutusCoreBlaster": {
+      "url": "https://github.com/input-output-hk/PlutusCoreBlaster",
+      "rev": "0cc9b4604afc33eb3df9c1d44faeeadf63044869"
+    },
+    "CardanoLedgerApiBlaster": {
+      "url": "https://github.com/input-output-hk/CardanoLedgerApiBlaster",
+      "rev": "577e3eb03b5be09354cfdb1c0d0c12e9e16541a0"
+    },
+    "Lean-blaster": {
+      "url": "https://github.com/input-output-hk/Lean-blaster",
+      "rev": "402f6d22c1fc42e6e26255faac77e15b2450e4ab"
+    }
+  },
+  "theorems": ["REPLAYED-CHEQUE-CAN-WITHDRAW-AGAIN"],
+  "theoremParameters": [],
+  "sourceTheorems": [{
+      "theorem": "REPLAYED-CHEQUE-CAN-WITHDRAW-AGAIN",
+      "leanName": "replayed_cheque_can_withdraw_again",
+      "leanTheorem": {
+        "module": "CabolBlaster.Theorems",
+        "name": "replayed_cheque_can_withdraw_again"
+      },
+      "diagnostics": {
+        "module": "CabolBlaster.Obligations",
+        "validContext": "cabolBlasterDiagnostic_replayed_cheque_can_withdraw_again_valid_context",
+        "sourceHypotheses": "cabolBlasterDiagnostic_replayed_cheque_can_withdraw_again_source_hypotheses",
+        "hypotheses": "cabolBlasterDiagnostic_replayed_cheque_can_withdraw_again_hypotheses",
+        "goal": "cabolBlasterDiagnostic_replayed_cheque_can_withdraw_again_goal",
+        "obligation": "cabolBlasterDiagnostic_replayed_cheque_can_withdraw_again_obligation"
+      },
+      "forPurpose": "SPENDING",
+      "forPurposeSource": "explicit",
+      "sourceLocation": {
+        "filename": "test/contracts/bank_12_free_pass_replay_defect.cabol",
+        "lineStart": 66,
+        "lineEnd": 103,
+        "columnStart": 7,
+        "columnEnd": 19
+      },
+      "assumeValidLedgerContext": true,
+      "assumptions": ["VALID LEDGER CONTEXT"],
+      "parameters": [],
+      "direction": "predicates-imply-accepts",
+      "conclusion": "CURRENT-REDEEMER CONSTR-TAG IS 2 AND CURRENT-REDEEMER DATA-FIELD 0 EQUAL TO CHEQUE-AMOUNT OF ACCOUNT-REDEEMER AND CURRENT-REDEEMER DATA-FIELD 1 EQUAL TO CHEQUE-KEY OF ACCOUNT-REDEEMER AND FUNCTION VERIFY-ED25519-SIGNATURE(CHEQUE-KEY OF ACCOUNT-REDEEMER, FUNCTION SERIALISE-DATA(CHEQUE-AMOUNT OF ACCOUNT-REDEEMER), CHEQUE-SIGNATURE OF ACCOUNT-REDEEMER) IS TRUE AND INPUT 0 AT SCRIPT-HASH BANK-SCRIPT AND INPUTS AT SCRIPT-HASH ACCOUNT-SCRIPT COUNT 1 AND INPUT 1 AT SCRIPT-HASH ACCOUNT-SCRIPT WITH DATUM-FIELD 0 EQUAL TO ACCOUNT-BALANCE OF ACCOUNT-DATUM AND OUTPUTS AT SCRIPT-HASH ACCOUNT-SCRIPT COUNT 1 AND OUTPUT 0 AT SCRIPT-HASH ACCOUNT-SCRIPT WITH DATUM-FIELD 0 EQUAL TO ACCOUNT-BALANCE-AFTER OF ACCOUNT-REDEEMER AND OUTPUT 0 AT SCRIPT-HASH ACCOUNT-SCRIPT WITH DATUM-FIELD 1 EQUAL TO OWNER-PKH OF ACCOUNT-DATUM AND OUTPUT 2 AT ADDRESS ATTACKER-ADDRESS OF ACCOUNT-REDEEMER WITH LOVELACE AT LEAST CHEQUE-AMOUNT OF ACCOUNT-REDEEMER AND FUNCTION EQ-INTEGER(ACCOUNT-BALANCE-AFTER OF ACCOUNT-REDEEMER, FUNCTION SUBTRACT-INTEGER(ACCOUNT-BALANCE OF ACCOUNT-DATUM, CHEQUE-AMOUNT OF ACCOUNT-REDEEMER)) IS TRUE AND FUNCTION EQUALS-BYTES(FUNCTION BLAKE2B-224(CHEQUE-KEY OF ACCOUNT-REDEEMER), OWNER-PKH OF ACCOUNT-DATUM) IS TRUE THEN SCRIPT ACCEPTS",
+      "predicates": ["CURRENT-REDEEMER CONSTR-TAG IS 2", "CURRENT-REDEEMER DATA-FIELD 0 EQUAL TO CHEQUE-AMOUNT OF ACCOUNT-REDEEMER", "CURRENT-REDEEMER DATA-FIELD 1 EQUAL TO CHEQUE-KEY OF ACCOUNT-REDEEMER", "FUNCTION VERIFY-ED25519-SIGNATURE(CHEQUE-KEY OF ACCOUNT-REDEEMER, FUNCTION SERIALISE-DATA(CHEQUE-AMOUNT OF ACCOUNT-REDEEMER), CHEQUE-SIGNATURE OF ACCOUNT-REDEEMER) IS TRUE", "INPUT 0 AT SCRIPT-HASH BANK-SCRIPT", "INPUTS AT SCRIPT-HASH ACCOUNT-SCRIPT COUNT 1", "INPUT 1 AT SCRIPT-HASH ACCOUNT-SCRIPT WITH DATUM-FIELD 0 EQUAL TO ACCOUNT-BALANCE OF ACCOUNT-DATUM", "OUTPUTS AT SCRIPT-HASH ACCOUNT-SCRIPT COUNT 1", "OUTPUT 0 AT SCRIPT-HASH ACCOUNT-SCRIPT WITH DATUM-FIELD 0 EQUAL TO ACCOUNT-BALANCE-AFTER OF ACCOUNT-REDEEMER", "OUTPUT 0 AT SCRIPT-HASH ACCOUNT-SCRIPT WITH DATUM-FIELD 1 EQUAL TO OWNER-PKH OF ACCOUNT-DATUM", "OUTPUT 2 AT ADDRESS ATTACKER-ADDRESS OF ACCOUNT-REDEEMER WITH LOVELACE AT LEAST CHEQUE-AMOUNT OF ACCOUNT-REDEEMER", "FUNCTION EQ-INTEGER(ACCOUNT-BALANCE-AFTER OF ACCOUNT-REDEEMER, FUNCTION SUBTRACT-INTEGER(ACCOUNT-BALANCE OF ACCOUNT-DATUM, CHEQUE-AMOUNT OF ACCOUNT-REDEEMER)) IS TRUE", "FUNCTION EQUALS-BYTES(FUNCTION BLAKE2B-224(CHEQUE-KEY OF ACCOUNT-REDEEMER), OWNER-PKH OF ACCOUNT-DATUM) IS TRUE"]
+    }],
+  "theoremDeclarations": [{
+      "theorem": "REPLAYED-CHEQUE-CAN-WITHDRAW-AGAIN",
+      "sourceLocation": {
+        "filename": "test/contracts/bank_12_free_pass_replay_defect.cabol",
+        "lineStart": 66,
+        "lineEnd": 103,
+        "columnStart": 7,
+        "columnEnd": 19
+      },
+      "module": "CabolBlaster.Theorems",
+      "name": "replayed_cheque_can_withdraw_again",
+      "leanName": "replayed_cheque_can_withdraw_again"
+    }],
+  "theoremDiagnostics": [{
+      "theorem": "REPLAYED-CHEQUE-CAN-WITHDRAW-AGAIN",
+      "sourceLocation": {
+        "filename": "test/contracts/bank_12_free_pass_replay_defect.cabol",
+        "lineStart": 66,
+        "lineEnd": 103,
+        "columnStart": 7,
+        "columnEnd": 19
+      },
+      "module": "CabolBlaster.Obligations",
+      "validContext": "cabolBlasterDiagnostic_replayed_cheque_can_withdraw_again_valid_context",
+      "sourceHypotheses": "cabolBlasterDiagnostic_replayed_cheque_can_withdraw_again_source_hypotheses",
+      "hypotheses": "cabolBlasterDiagnostic_replayed_cheque_can_withdraw_again_hypotheses",
+      "goal": "cabolBlasterDiagnostic_replayed_cheque_can_withdraw_again_goal",
+      "obligation": "cabolBlasterDiagnostic_replayed_cheque_can_withdraw_again_obligation"
+    }]
+}

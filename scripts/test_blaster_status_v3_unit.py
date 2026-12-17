@@ -69,7 +69,7 @@ def rebind_ul_stamp_source(repo, receipt: dict) -> dict:
     if stamp_at is None or completion_at is None:
         raise AssertionError("UL log lacks the sealed stamp/completion records")
     stamp["source"] = {
-        "path": str(repo.ul_source),
+        "path": str(repo.ul_source.relative_to(repo.root)),
         "sha256": blaster_status.sha256_file(repo.ul_source),
     }
     completion["provenanceDigest"] = blaster_provenance.sha256_json(stamp)
@@ -138,6 +138,41 @@ class StatusV3ClassificationTests(unittest.TestCase):
         self.assertTrue(state.eligible, state.reason)
         self.assertEqual("eligible", state.classification)
         self.assertIsNone(state.reason)
+
+    def test_recorded_product_is_not_live_and_needs_real_log_and_manifest(self):
+        r = self.repo.fresh_product_receipt()
+        root = self.repo.root
+        def classify():
+            with fake_nix_proof_tools(self.repo.proof_tools_root):
+                return blaster_status._classify_product_v3(
+                    r, self.repo.product_source, repo=root, recorded=True
+                )
+        (root / r["sealedCompletion"]["theoremObject"]["path"]).unlink()
+        self.assertEqual("stale", self.classify_product(r).result)
+        self.assertEqual("recorded", classify().result, classify().reason)
+        manifest = root / r["sealedProvenance"]["projectManifest"]["path"]
+        data = manifest.read_bytes()
+        manifest.write_bytes(data + b" ")
+        self.assertEqual("stale", classify().result)
+        manifest.write_bytes(data)
+        (root / r["axiomCheck"]["logPath"]).unlink()
+        self.assertEqual("stale", classify().result)
+
+    def test_recorded_lift_is_not_eligible_and_needs_unchanged_log(self):
+        r = self.repo.fresh_ul_receipt()
+        fid = self.repo.fixture_id
+        def classify():
+            with fake_nix_proof_tools(self.repo.proof_tools_root):
+                return blaster_status._validate_ul_v2_receipt(
+                    r, fid, blaster_status.DEEP_PIN_BANK[fid], self.repo.ul_source,
+                    self.repo.root, recorded=True
+                )
+        (self.repo.root / r["completion"]["theoremObject"]["path"]).unlink()
+        self.assertFalse(self.classify_ul(r).eligible)
+        self.assertEqual(("recorded", None), classify())
+        with self.repo.ul_log.open("ab") as log:
+            log.write(b" ")
+        self.assertEqual("stale", classify()[0])
 
     def test_absent_ul_receipt_classifies_none(self) -> None:
         state = self.classify_ul()

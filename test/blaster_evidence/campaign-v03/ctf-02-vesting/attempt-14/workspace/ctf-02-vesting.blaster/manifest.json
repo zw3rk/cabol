@@ -1,0 +1,123 @@
+{
+  "contract": "CTF-02-VESTING-DEFECT",
+  "purpose": "SPENDING",
+  "source": {
+    "filename": "test/contracts/ctf_02_vesting_defect.cabol"
+  },
+  "artifacts": {
+    "uplc": "artifacts/ctf_02_vesting_defect.uplc",
+    "flat": "artifacts/ctf_02_vesting_defect.flat",
+    "singleCborHex": "artifacts/ctf_02_vesting_defect.single-cbor.hex"
+  },
+  "lean": {
+    "toolchain": "leanprover/lean4:v4.24.0",
+    "root": "CabolBlaster.lean",
+    "rootTarget": "CabolBlaster",
+    "spec": "CabolBlaster/Spec.lean",
+    "prepared": "CabolBlaster/Prepared.lean",
+    "obligations": "CabolBlaster/Obligations.lean",
+    "theorems": "CabolBlaster/Theorems.lean",
+    "diagnostics": "CabolBlaster/Diagnostics.lean",
+    "optimize": "CabolBlaster/Optimize.lean",
+    "buildTargets": [
+      "CabolBlaster.Spec",
+      "CabolBlaster.Prepared",
+      "CabolBlaster.Obligations",
+      "CabolBlaster.Theorems",
+      "CabolBlaster.Diagnostics",
+      "CabolBlaster.Optimize"
+    ],
+    "prepFuel": 10000,
+    "solverTimeoutSeconds": 10
+  },
+  "requirements": {
+    "runner": "scripts/run_blaster_manifest.sh",
+    "requiredCommands": ["lake", "git", "cvc5", "z3"],
+    "nixFallback": "nix develop . --command lake",
+    "wallClockTimeoutEnv": "BLASTER_LAKE_TIMEOUT_SECONDS"
+  },
+  "proofPreparation": {
+    "recursiveUplc": true,
+    "recursiveListWalker": false,
+    "preparedPhase": "recursive-uplc",
+    "uplcTextBytes": 11921,
+    "uplcTextLines": 97,
+    "uplcBuiltinCount": 31
+  },
+  "blasterDependencies": {
+    "PlutusCoreBlaster": {
+      "url": "https://github.com/input-output-hk/PlutusCoreBlaster",
+      "rev": "0cc9b4604afc33eb3df9c1d44faeeadf63044869"
+    },
+    "CardanoLedgerApiBlaster": {
+      "url": "https://github.com/input-output-hk/CardanoLedgerApiBlaster",
+      "rev": "577e3eb03b5be09354cfdb1c0d0c12e9e16541a0"
+    },
+    "Lean-blaster": {
+      "url": "https://github.com/input-output-hk/Lean-blaster",
+      "rev": "402f6d22c1fc42e6e26255faac77e15b2450e4ab"
+    }
+  },
+  "theorems": ["EARLY-WINDOW-CAN-UNLOCK"],
+  "theoremParameters": [],
+  "sourceTheorems": [{
+      "theorem": "EARLY-WINDOW-CAN-UNLOCK",
+      "leanName": "early_window_can_unlock",
+      "leanTheorem": {
+        "module": "CabolBlaster.Theorems",
+        "name": "early_window_can_unlock"
+      },
+      "diagnostics": {
+        "module": "CabolBlaster.Obligations",
+        "validContext": "cabolBlasterDiagnostic_early_window_can_unlock_valid_context",
+        "sourceHypotheses": "cabolBlasterDiagnostic_early_window_can_unlock_source_hypotheses",
+        "hypotheses": "cabolBlasterDiagnostic_early_window_can_unlock_hypotheses",
+        "goal": "cabolBlasterDiagnostic_early_window_can_unlock_goal",
+        "obligation": "cabolBlasterDiagnostic_early_window_can_unlock_obligation"
+      },
+      "forPurpose": "SPENDING",
+      "forPurposeSource": "explicit",
+      "sourceLocation": {
+        "filename": "test/contracts/ctf_02_vesting_defect.cabol",
+        "lineStart": 45,
+        "lineEnd": 52,
+        "columnStart": 7,
+        "columnEnd": 19
+      },
+      "assumeValidLedgerContext": true,
+      "assumptions": ["VALID LEDGER CONTEXT"],
+      "parameters": [],
+      "direction": "predicates-imply-accepts",
+      "conclusion": "TRANSACTION SIGNED BY BENEFICIARY-PKH AND VALIDITY-RANGE START IS BEFORE LOCK-UNTIL-TIMESTAMP AND VALIDITY-RANGE END IS AFTER LOCK-UNTIL-TIMESTAMP THEN SCRIPT ACCEPTS",
+      "predicates": ["TRANSACTION SIGNED BY BENEFICIARY-PKH", "VALIDITY-RANGE START IS BEFORE LOCK-UNTIL-TIMESTAMP", "VALIDITY-RANGE END IS AFTER LOCK-UNTIL-TIMESTAMP"]
+    }],
+  "theoremDeclarations": [{
+      "theorem": "EARLY-WINDOW-CAN-UNLOCK",
+      "sourceLocation": {
+        "filename": "test/contracts/ctf_02_vesting_defect.cabol",
+        "lineStart": 45,
+        "lineEnd": 52,
+        "columnStart": 7,
+        "columnEnd": 19
+      },
+      "module": "CabolBlaster.Theorems",
+      "name": "early_window_can_unlock",
+      "leanName": "early_window_can_unlock"
+    }],
+  "theoremDiagnostics": [{
+      "theorem": "EARLY-WINDOW-CAN-UNLOCK",
+      "sourceLocation": {
+        "filename": "test/contracts/ctf_02_vesting_defect.cabol",
+        "lineStart": 45,
+        "lineEnd": 52,
+        "columnStart": 7,
+        "columnEnd": 19
+      },
+      "module": "CabolBlaster.Obligations",
+      "validContext": "cabolBlasterDiagnostic_early_window_can_unlock_valid_context",
+      "sourceHypotheses": "cabolBlasterDiagnostic_early_window_can_unlock_source_hypotheses",
+      "hypotheses": "cabolBlasterDiagnostic_early_window_can_unlock_hypotheses",
+      "goal": "cabolBlasterDiagnostic_early_window_can_unlock_goal",
+      "obligation": "cabolBlasterDiagnostic_early_window_can_unlock_obligation"
+    }]
+}

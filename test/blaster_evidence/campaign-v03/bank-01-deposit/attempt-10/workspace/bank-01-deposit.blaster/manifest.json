@@ -1,0 +1,123 @@
+{
+  "contract": "BANK-01-DEPOSIT-OWNER-TAKEOVER-DEFECT",
+  "purpose": "SPENDING",
+  "source": {
+    "filename": "test/contracts/bank_01_deposit_owner_takeover_defect.cabol"
+  },
+  "artifacts": {
+    "uplc": "artifacts/bank_01_deposit_owner_takeover_defect.uplc",
+    "flat": "artifacts/bank_01_deposit_owner_takeover_defect.flat",
+    "singleCborHex": "artifacts/bank_01_deposit_owner_takeover_defect.single-cbor.hex"
+  },
+  "lean": {
+    "toolchain": "leanprover/lean4:v4.24.0",
+    "root": "CabolBlaster.lean",
+    "rootTarget": "CabolBlaster",
+    "spec": "CabolBlaster/Spec.lean",
+    "prepared": "CabolBlaster/Prepared.lean",
+    "obligations": "CabolBlaster/Obligations.lean",
+    "theorems": "CabolBlaster/Theorems.lean",
+    "diagnostics": "CabolBlaster/Diagnostics.lean",
+    "optimize": "CabolBlaster/Optimize.lean",
+    "buildTargets": [
+      "CabolBlaster.Spec",
+      "CabolBlaster.Prepared",
+      "CabolBlaster.Obligations",
+      "CabolBlaster.Theorems",
+      "CabolBlaster.Diagnostics",
+      "CabolBlaster.Optimize"
+    ],
+    "prepFuel": 10000,
+    "solverTimeoutSeconds": 10
+  },
+  "requirements": {
+    "runner": "scripts/run_blaster_manifest.sh",
+    "requiredCommands": ["lake", "git", "cvc5", "z3"],
+    "nixFallback": "nix develop . --command lake",
+    "wallClockTimeoutEnv": "BLASTER_LAKE_TIMEOUT_SECONDS"
+  },
+  "proofPreparation": {
+    "recursiveUplc": true,
+    "recursiveListWalker": false,
+    "preparedPhase": "recursive-uplc",
+    "uplcTextBytes": 32136,
+    "uplcTextLines": 188,
+    "uplcBuiltinCount": 40
+  },
+  "blasterDependencies": {
+    "PlutusCoreBlaster": {
+      "url": "https://github.com/input-output-hk/PlutusCoreBlaster",
+      "rev": "0cc9b4604afc33eb3df9c1d44faeeadf63044869"
+    },
+    "CardanoLedgerApiBlaster": {
+      "url": "https://github.com/input-output-hk/CardanoLedgerApiBlaster",
+      "rev": "577e3eb03b5be09354cfdb1c0d0c12e9e16541a0"
+    },
+    "Lean-blaster": {
+      "url": "https://github.com/input-output-hk/Lean-blaster",
+      "rev": "402f6d22c1fc42e6e26255faac77e15b2450e4ab"
+    }
+  },
+  "theorems": ["DEPOSIT-CAN-REASSIGN-ACCOUNT-OWNER"],
+  "theoremParameters": [],
+  "sourceTheorems": [{
+      "theorem": "DEPOSIT-CAN-REASSIGN-ACCOUNT-OWNER",
+      "leanName": "deposit_can_reassign_account_owner",
+      "leanTheorem": {
+        "module": "CabolBlaster.Theorems",
+        "name": "deposit_can_reassign_account_owner"
+      },
+      "diagnostics": {
+        "module": "CabolBlaster.Obligations",
+        "validContext": "cabolBlasterDiagnostic_deposit_can_reassign_account_owner_valid_context",
+        "sourceHypotheses": "cabolBlasterDiagnostic_deposit_can_reassign_account_owner_source_hypotheses",
+        "hypotheses": "cabolBlasterDiagnostic_deposit_can_reassign_account_owner_hypotheses",
+        "goal": "cabolBlasterDiagnostic_deposit_can_reassign_account_owner_goal",
+        "obligation": "cabolBlasterDiagnostic_deposit_can_reassign_account_owner_obligation"
+      },
+      "forPurpose": "SPENDING",
+      "forPurposeSource": "explicit",
+      "sourceLocation": {
+        "filename": "test/contracts/bank_01_deposit_owner_takeover_defect.cabol",
+        "lineStart": 65,
+        "lineEnd": 103,
+        "columnStart": 7,
+        "columnEnd": 19
+      },
+      "assumeValidLedgerContext": true,
+      "assumptions": ["VALID LEDGER CONTEXT"],
+      "parameters": [],
+      "direction": "predicates-imply-accepts",
+      "conclusion": "INPUTS AT SCRIPT-HASH BANK-SCRIPT COUNT 1 AND OUTPUTS AT SCRIPT-HASH BANK-SCRIPT COUNT 1 AND INPUTS AT SCRIPT-HASH ACCOUNT-SCRIPT COUNT 1 AND OUTPUTS AT SCRIPT-HASH ACCOUNT-SCRIPT COUNT 1 AND INPUT 1 AT SCRIPT-HASH ACCOUNT-SCRIPT WITH DATUM-FIELD 1 EQUAL TO VICTIM-OWNER-DATA OF BANK-REDEEMER AND INPUT 1 AT SCRIPT-HASH ACCOUNT-SCRIPT WITH DATUM-FIELD 0 EQUAL TO ACCOUNT-BALANCE-BEFORE OF BANK-REDEEMER AND OUTPUT 1 AT SCRIPT-HASH ACCOUNT-SCRIPT WITH DATUM-FIELD 0 EQUAL TO UPDATED-ACCOUNT-BALANCE OF BANK-REDEEMER AND OUTPUT 1 AT SCRIPT-HASH ACCOUNT-SCRIPT WITH DATUM-FIELD 1 EQUAL TO ATTACKER-OWNER-DATA OF BANK-REDEEMER AND OUTPUT 0 AT SCRIPT-HASH BANK-SCRIPT WITH LOVELACE TOTAL-QUANTITY BANK-LOVELACE-AFTER OF BANK-REDEEMER AND INPUT 0 AT SCRIPT-HASH BANK-SCRIPT WITH LOVELACE TOTAL-QUANTITY BANK-LOVELACE-BEFORE OF BANK-REDEEMER AND FUNCTION EQ-INTEGER(UPDATED-ACCOUNT-BALANCE OF BANK-REDEEMER, FUNCTION ADD-INTEGER(ACCOUNT-BALANCE-BEFORE OF BANK-REDEEMER, FUNCTION SUBTRACT-INTEGER(BANK-LOVELACE-AFTER OF BANK-REDEEMER, BANK-LOVELACE-BEFORE OF BANK-REDEEMER))) IS TRUE AND FUNCTION LE-INTEGER(0, UPDATED-ACCOUNT-BALANCE OF BANK-REDEEMER) IS TRUE THEN SCRIPT ACCEPTS",
+      "predicates": ["INPUTS AT SCRIPT-HASH BANK-SCRIPT COUNT 1", "OUTPUTS AT SCRIPT-HASH BANK-SCRIPT COUNT 1", "INPUTS AT SCRIPT-HASH ACCOUNT-SCRIPT COUNT 1", "OUTPUTS AT SCRIPT-HASH ACCOUNT-SCRIPT COUNT 1", "INPUT 1 AT SCRIPT-HASH ACCOUNT-SCRIPT WITH DATUM-FIELD 1 EQUAL TO VICTIM-OWNER-DATA OF BANK-REDEEMER", "INPUT 1 AT SCRIPT-HASH ACCOUNT-SCRIPT WITH DATUM-FIELD 0 EQUAL TO ACCOUNT-BALANCE-BEFORE OF BANK-REDEEMER", "OUTPUT 1 AT SCRIPT-HASH ACCOUNT-SCRIPT WITH DATUM-FIELD 0 EQUAL TO UPDATED-ACCOUNT-BALANCE OF BANK-REDEEMER", "OUTPUT 1 AT SCRIPT-HASH ACCOUNT-SCRIPT WITH DATUM-FIELD 1 EQUAL TO ATTACKER-OWNER-DATA OF BANK-REDEEMER", "OUTPUT 0 AT SCRIPT-HASH BANK-SCRIPT WITH LOVELACE TOTAL-QUANTITY BANK-LOVELACE-AFTER OF BANK-REDEEMER", "INPUT 0 AT SCRIPT-HASH BANK-SCRIPT WITH LOVELACE TOTAL-QUANTITY BANK-LOVELACE-BEFORE OF BANK-REDEEMER", "FUNCTION EQ-INTEGER(UPDATED-ACCOUNT-BALANCE OF BANK-REDEEMER, FUNCTION ADD-INTEGER(ACCOUNT-BALANCE-BEFORE OF BANK-REDEEMER, FUNCTION SUBTRACT-INTEGER(BANK-LOVELACE-AFTER OF BANK-REDEEMER, BANK-LOVELACE-BEFORE OF BANK-REDEEMER))) IS TRUE", "FUNCTION LE-INTEGER(0, UPDATED-ACCOUNT-BALANCE OF BANK-REDEEMER) IS TRUE"]
+    }],
+  "theoremDeclarations": [{
+      "theorem": "DEPOSIT-CAN-REASSIGN-ACCOUNT-OWNER",
+      "sourceLocation": {
+        "filename": "test/contracts/bank_01_deposit_owner_takeover_defect.cabol",
+        "lineStart": 65,
+        "lineEnd": 103,
+        "columnStart": 7,
+        "columnEnd": 19
+      },
+      "module": "CabolBlaster.Theorems",
+      "name": "deposit_can_reassign_account_owner",
+      "leanName": "deposit_can_reassign_account_owner"
+    }],
+  "theoremDiagnostics": [{
+      "theorem": "DEPOSIT-CAN-REASSIGN-ACCOUNT-OWNER",
+      "sourceLocation": {
+        "filename": "test/contracts/bank_01_deposit_owner_takeover_defect.cabol",
+        "lineStart": 65,
+        "lineEnd": 103,
+        "columnStart": 7,
+        "columnEnd": 19
+      },
+      "module": "CabolBlaster.Obligations",
+      "validContext": "cabolBlasterDiagnostic_deposit_can_reassign_account_owner_valid_context",
+      "sourceHypotheses": "cabolBlasterDiagnostic_deposit_can_reassign_account_owner_source_hypotheses",
+      "hypotheses": "cabolBlasterDiagnostic_deposit_can_reassign_account_owner_hypotheses",
+      "goal": "cabolBlasterDiagnostic_deposit_can_reassign_account_owner_goal",
+      "obligation": "cabolBlasterDiagnostic_deposit_can_reassign_account_owner_obligation"
+    }]
+}

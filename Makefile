@@ -1522,25 +1522,15 @@ test-blaster-evidence-freshness: ## Verify proof-log provenance sealing and stal
 
 # ─── Blaster fast aggregate (WO-B-FAST, interfaces-freeze v1.1 §7) ──────────
 #
-# `test-blaster-fast` is the hermetic fast gate: no Nix realization. The one
-# Nix-touching line is the OCaml generator suite, invoked via `nix develop -c`
-# exactly as the plan's command (toolchain entry only — it realizes nothing).
-# Every other line is script-only (bash/python3) or an existing script-only
-# make target. All checks here are structural/hermetic: none claims a live
-# Lean proof.
-#
-#   - Generator identity (the real 24-project generation,
-#     `test-blaster-generator-identity`) joins ONLY at B4 exit. The aggregate
-#     carries the B-ID unit (tree/diff logic) until then.
-#   - Later-wave units are appended when their waves land: C4 evidence
-#     mutation suite, F campaign-driver unit, D theorem executables. None of
-#     these exist at the 2026-09-30 B-FAST base, so none are wired yet.
-#   - Checks that need realized Nix outputs live in
-#     `test-blaster-fast-integration`, never here.
+# The matrix driver checks for the local compiler even when its test
+# driver only records the environment. Build it alongside the theorem
+# suite so the matrix and generator identity gates work on a fresh clone.
+# No Lake proof is run here. Tests that realize the pinned proof tools
+# belong to test-blaster-fast-integration.
 .PHONY: test-blaster-fast
-test-blaster-fast: ## Hermetic Blaster fast gate (no Nix realization; generator identity joins at B4 exit)
-	@echo "== blaster-fast: OCaml generator suite (nix develop toolchain only, -j 1 per plan) =="
-	nix develop -c dune exec -j 1 -- test/test_blaster_theorem.exe -runner sequential
+test-blaster-fast: ## Check Blaster generation, portable evidence and structural gates without Lake
+	@echo "== blaster-fast: local compiler and OCaml generator suite =="
+	timeout 2400 nix develop -c bash -ec 'dune build -j 1 src/cabol.exe && dune exec -j 1 -- test/test_blaster_theorem.exe -runner sequential'
 	@echo "== blaster-fast: status drift/vacuity/anti-fake-close + self-test (hermetic script) =="
 	@timeout 300 ./scripts/test_blaster_status.sh
 	@echo "== blaster-fast: status v3/UL-v2 classification unit =="
@@ -1566,9 +1556,9 @@ test-blaster-fast: ## Hermetic Blaster fast gate (no Nix realization; generator 
 	@$(MAKE) --no-print-directory test-blaster-product-integrity-structural
 	@echo "== blaster-fast: direct-matrix caps unit (B-CAP) =="
 	@timeout 300 bash scripts/test_blaster_direct_matrix_caps.sh
-	@echo "== blaster-fast: generator-identity unit, tree/diff logic only (B-ID; real generation at B4 exit) =="
+	@echo "== blaster-fast: generator-identity unit, tree/diff logic =="
 	@timeout 300 python3 scripts/test_blaster_generator_identity_unit.py
-	@echo "== blaster-fast: generator identity (required green gate at B4 exit) =="
+	@echo "== blaster-fast: generator identity (24 generated projects) =="
 	@timeout 2400 nix develop -c python3 scripts/test_blaster_generator_identity.py
 	@echo "== blaster-fast: pin fidelity =="
 	@$(MAKE) --no-print-directory test-blaster-pin-fidelity

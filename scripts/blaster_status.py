@@ -888,6 +888,8 @@ def _validate_tool_identity(value: object, field: str = "toolIdentity") -> dict:
 
 
 def _repo_relative_path(value: str) -> Path | None:
+    if not isinstance(value, str) or not value:
+        return None
     path = Path(value)
     if path.is_absolute() or ".." in path.parts:
         return None
@@ -1076,10 +1078,18 @@ def _product_targets_reason(core_provenance: dict, core_completion: dict, repo: 
     return None
 
 
+def _check_recorded_inputs(stamp: dict, repo: Path) -> None:
+    """Check portable files from a completed run. Never establishes live eligibility."""
+    for key in ("projectManifest", "source"):
+        if _repo_relative_path(stamp[key]["path"]) is None:
+            raise blaster_provenance.ProvenanceError(f"nonportable {key} path")
+        _verify_file_record(stamp[key], repo, key)
+
+
 def _classify_product_v3(
-    receipt: dict, cabol_path: Path, *, repo: Path
+    receipt: dict, cabol_path: Path, *, repo: Path, recorded: bool = False
 ) -> ReceiptEvidence:
-    """Full live validation of one proof-run-v3 receipt (freeze §2)."""
+    """Only full live validation can return Valid. Archive checks return recorded."""
     digest = receipt.get("digest") or receipt.get("logDigest")
 
     def invalid(reason: str) -> ReceiptEvidence:
@@ -1200,7 +1210,10 @@ def _classify_product_v3(
             raise blaster_provenance.ProvenanceError(
                 "completion toolIdentityDigest differs from the sealed receipt copy"
             )
-        blaster_provenance.verify_live_provenance(core_provenance, repo=repo)
+        if recorded:
+            _check_recorded_inputs(core_provenance, repo)
+        else:
+            blaster_provenance.verify_live_provenance(core_provenance, repo=repo)
         blaster_provenance.validate_completion(core_completion)
         if full_completion["provenanceDigest"] != blaster_provenance.sha256_json(
             full_provenance
@@ -1214,9 +1227,10 @@ def _classify_product_v3(
             raise blaster_provenance.ProvenanceError(
                 "completion proof tool identity mismatch"
             )
-        _verify_file_record(
-            full_completion["theoremObject"], repo, "completion.theoremObject"
-        )
+        if not recorded:
+            _verify_file_record(
+                full_completion["theoremObject"], repo, "completion.theoremObject"
+            )
         stamped_path = Path(core_provenance["source"]["path"])
         if not stamped_path.is_absolute():
             stamped_path = repo / stamped_path
@@ -1243,7 +1257,7 @@ def _classify_product_v3(
     reason = _product_targets_reason(core_provenance, core_completion, repo)
     if reason:
         return stale(reason)
-    return ReceiptEvidence("Valid", "sealed-v3", None, digest)
+    return ReceiptEvidence("recorded" if recorded else "Valid", "sealed-v3", None, digest)
 
 
 class ULReceiptClassification(NamedTuple):
@@ -1350,7 +1364,8 @@ def _deep_pin_live_reason(deep_pin: object, bank_num: str, repo: Path) -> str | 
 
 
 def _validate_ul_v2_receipt(
-    receipt: dict, fixture_id: str, bank_num: str, cabol_path: Path | None, repo: Path
+    receipt: dict, fixture_id: str, bank_num: str, cabol_path: Path | None, repo: Path,
+    *, recorded: bool = False,
 ) -> tuple[str | None, str | None]:
     """Return (classification, reason); (None, None) means eligible."""
     def invalid(reason: str) -> tuple[str | None, str | None]:
@@ -1444,7 +1459,10 @@ def _validate_ul_v2_receipt(
                 "UL completion toolIdentityDigest differs from the receipt "
                 "toolIdentity"
             )
-        blaster_provenance.verify_live_provenance(core_provenance, repo=repo)
+        if recorded:
+            _check_recorded_inputs(core_provenance, repo)
+        else:
+            blaster_provenance.verify_live_provenance(core_provenance, repo=repo)
         # G2 P3-2: mirror the product path's cabolHash↔stamp-source cross-check
         # — the receipt's top-level source hash must equal the hash sealed in
         # the stamp, not merely the live file.
@@ -1457,7 +1475,7 @@ def _validate_ul_v2_receipt(
                 return stale("UL cabolHash differs from the live CABOL source")
         else:
             return stale("cannot resolve the fixture CABOL source")
-        reason = _ul_theorem_object_reason(receipt, completion, repo)
+        reason = _ul_theorem_object_reason(receipt, completion, repo, live=not recorded)
         if reason:
             return stale(reason)
     except (OSError, blaster_provenance.ProvenanceError) as exc:
@@ -1471,11 +1489,11 @@ def _validate_ul_v2_receipt(
     reason = _closure_eligibility_reason(tool, repo)
     if reason:
         return stale(reason)
-    return (None, None)
+    return ("recorded", None) if recorded else (None, None)
 
 
 def _ul_theorem_object_reason(
-    receipt: dict, completion: dict, repo: Path
+    receipt: dict, completion: dict, repo: Path, *, live: bool = True
 ) -> str | None:
     recorded = receipt["theoremObject"]
     if isinstance(recorded, str):
@@ -1486,9 +1504,10 @@ def _ul_theorem_object_reason(
             return "UL theoremObject digest differs from the completion's fresh object"
     elif recorded != completion["theoremObject"]:
         return "UL theoremObject differs from the completion record"
-    _verify_file_record(
-        completion["theoremObject"], repo, "UL completion.theoremObject"
-    )
+    if live:
+        _verify_file_record(
+            completion["theoremObject"], repo, "UL completion.theoremObject"
+        )
     return None
 
 
@@ -1563,6 +1582,21 @@ def universal_lift_receipt_sealed_eligible(
     return state.eligible
 
 
+def recorded_lift_ok(fid: str, receipt: dict) -> bool:
+    # The archive can attest a historical build, never a live proof. If the
+    # local build exists, require the full live classifier (including rehash).
+    if receipt.get("schemaVersion") != 2 or receipt.get("evidenceFormat") != "universallift-rebuild-v2":
+        return False
+    if _repo_relative_path(receipt.get("logPath")) is None:
+        return False
+    result, _ = _validate_ul_v2_receipt(
+        receipt, fid, DEEP_PIN_BANK[fid], _mapped_cabol_path(fid, REPO), REPO, recorded=True
+    )
+    if result != "recorded":
+        return False
+    return not (REPO / receipt["generatedInputs"]["manifest"]["path"]).parent.joinpath(".lake").exists()
+
+
 def universal_lift_build_receipt_ok(bank_num: str) -> bool:
     """Residual lifts require a recorded successful UniversalLift lake build.
 
@@ -1591,6 +1625,8 @@ def universal_lift_build_receipt_ok(bank_num: str) -> bool:
     state = classify_universal_lift_receipt(fid)
     if state.classification == "eligible":
         return True
+    if state.classification == "stale" and state.receipt:
+        return recorded_lift_ok(fid, state.receipt)
     if state.classification == "legacy-unsealed":
         return _legacy_universal_lift_receipt_ok(fid)
     return False
@@ -2544,6 +2580,76 @@ def _drift_fixture_projection(row: dict) -> dict:
     }
 
 
+def check_recorded() -> int:
+    """Compare the tracked snapshot to the ledger and portable proof records.
+
+    Keep --check-drift, --print and --write strictly live. Never promote a
+    recorded result in a registry or pass it to the campaign as eligible.
+    """
+    old = json.loads(STATUS_JSON.read_text(encoding="utf-8"))
+    ledger = json.loads((REPO / CAMPAIGN_LEDGER_RELPATH).read_text(encoding="utf-8"))
+    rows = {r["row"]: r for r in ledger["rows"]}
+    current = build_registry()
+    # Check both sides before pairing. The system Python on macOS can
+    # predate zip(strict=True). Reject duplicate or displaced IDs as well.
+    if any(len(xs) != 24 for xs in (ledger["rows"], rows, old["fixtures"], current["fixtures"])):
+        die("campaign or registry has the wrong fixture count")
+    live_ids = [f["id"] for f in current["fixtures"]]
+    if set(live_ids) != set(rows) or [f["id"] for f in old["fixtures"]] != live_ids:
+        die("campaign and registry fixture IDs disagree")
+    if STATUS_MD.read_text(encoding="utf-8") != render_md(old):
+        die("recorded markdown differs from the registry")
+    count = 0
+    for saved, live in zip(old["fixtures"], current["fixtures"]):
+        fid = live["id"]
+        entry = rows[fid]
+        closed = entry["status"] == "closed"
+        if closed != saved["productClosed"] or entry["path"] != live["productPath"]:
+            die(f"{fid}: ledger and registry disagree")
+        count += int(closed)
+        if closed:
+            receipt = load_receipt(fid)
+            if (not receipt or receipt.get("schemaVersion") != 3
+                    or receipt.get("evidenceFormat") != "proof-run-v3"
+                    or receipt.get("id") != fid or receipt.get("cabol") != live["cabol"]
+                    or _repo_relative_path(receipt.get("logPath")) is None
+                    or entry["acceptedReceipt"] != f"test/blaster_evidence/{fid}.json"
+                    or entry["baseRevision"] != ledger["proofRevision"]
+                    or live["vacuousModel"] or live["pureAcceptResidual"]):
+                die(f"{fid}: invalid recorded product")
+            proof = _classify_product_v3(receipt, REPO / live["cabol"], repo=REPO, recorded=True)
+            if (proof.result != "recorded" or proof.digest != entry["evidenceDigest"]
+                    or receipt["axiomCheck"]["logPath"] != entry["axiomLog"]):
+                die(f"{fid}: inconsistent recorded proof: {proof.reason}")
+            project = (REPO / receipt["sealedProvenance"]["projectManifest"]["path"]).parent
+            if (project / ".lake").exists() and not live["productClosed"]:
+                die(f"{fid}: local build present but live proof stale")
+            if fid in RESIDUAL_IDS:
+                if not live["universalLift"]:
+                    die(f"{fid}: no verified lift build")
+                ul = classify_universal_lift_receipt(fid)
+                if not ul.eligible and not (ul.receipt and recorded_lift_ok(fid, ul.receipt)):
+                    die(f"{fid}: invalid recorded lift")
+                if saved["universalLiftReceipt"] != "eligible":
+                    die(f"{fid}: recorded lift was not eligible")
+            if (saved["result"] != "Valid" or saved["status"] != "product-closed"
+                    or saved["openReasons"] or saved["evidenceDigest"] != proof.digest):
+                die(f"{fid}: recorded outcome inconsistent with proof")
+            if not live["productClosed"]:
+                # Only live revalidation depends on disposable build outputs.
+                dynamic = {"result", "status", "productClosed", "openReasons", "evidenceDigest"}
+                if fid in RESIDUAL_IDS:
+                    dynamic.add("universalLiftReceipt")
+                saved = {k: v for k, v in saved.items() if k not in dynamic}
+                live = {k: v for k, v in live.items() if k not in dynamic}
+        if live != saved:
+            die(f"{fid}: recorded registry drift")
+    if count != old["productClosedCount"] or old["corpusSize"] != 24:
+        die("recorded count mismatch")
+    print(f"ok: {count} recorded closures checked; {current['productClosedCount']} live")
+    return 0
+
+
 def check_drift() -> int:
     """Fail if committed status JSON disagrees with regeneration."""
     reg = build_registry()
@@ -2613,6 +2719,7 @@ def main() -> int:
     ap.add_argument("--write", action="store_true", help="Write lode/BLASTER_STATUS.{json,md}")
     ap.add_argument("--self-test", action="store_true")
     ap.add_argument("--check-drift", action="store_true")
+    ap.add_argument("--check-recorded", action="store_true")
     ap.add_argument("--check-anti-fake-close", action="store_true")
     ap.add_argument("--check-vacuity", action="store_true")
     ap.add_argument("--print", action="store_true", help="Print JSON to stdout")
@@ -2623,6 +2730,8 @@ def main() -> int:
         return check_anti_fake_close()
     if args.check_vacuity:
         return check_vacuity()
+    if args.check_recorded:
+        return check_recorded()
     if args.check_drift:
         return check_drift()
     reg = build_registry()

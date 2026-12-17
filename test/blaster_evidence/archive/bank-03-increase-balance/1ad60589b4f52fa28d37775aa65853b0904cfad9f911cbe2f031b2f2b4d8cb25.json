@@ -1,0 +1,12 @@
+{
+  "id": "bank-03-increase-balance",
+  "result": "Valid",
+  "cabol": "test/contracts/bank_03_increase_balance_without_deposit_defect.cabol",
+  "cabolHash": "e437e381a6da2aec881c4b3376783ec8d65a38856f04903e034e76b0003e619b",
+  "wallClockSeconds": 504.0,
+  "logDigest": "721818075f2908fb1bc90d106efb461a2f100bc3655f00f9e9f0f37a0031390a",
+  "digest": "721818075f2908fb1bc90d106efb461a2f100bc3655f00f9e9f0f37a0031390a",
+  "recordedAt": "2026-07-30T11:04:19Z",
+  "note": "direct-matrix reclass 2026-07-30T11:04:19Z",
+  "formalMethodsOnly": true
+}

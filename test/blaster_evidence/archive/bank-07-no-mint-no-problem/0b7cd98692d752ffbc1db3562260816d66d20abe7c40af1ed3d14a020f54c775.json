@@ -1,0 +1,12 @@
+{
+  "id": "bank-07-no-mint-no-problem",
+  "result": "Valid",
+  "cabol": "test/contracts/bank_07_no_mint_no_problem_token_escape_defect.cabol",
+  "cabolHash": "6f95edd3114a8a38618f94f66a720856197a630b95606a2317641583e64d129e",
+  "wallClockSeconds": 200.0,
+  "logDigest": "a845635c978b56e60b3a20343fabdcdaa2c9afd3af696902d81a81bcd0eaa794",
+  "digest": "a845635c978b56e60b3a20343fabdcdaa2c9afd3af696902d81a81bcd0eaa794",
+  "recordedAt": "2026-08-06T05:23:22Z",
+  "note": "OCCURS-2 hybrid residual + conservation/non-neg. Theorems Valid. bank07_pinned_to_original. formalMethodsOnly.",
+  "formalMethodsOnly": true
+}
