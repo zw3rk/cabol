@@ -3282,6 +3282,133 @@ let field_update_attempt ~program theorem =
     ~datum ~integer ~bytes ~own ~ibound ~obound ~inp ~out ~first ~second ~greater
     ~amount:(placeholder_integer_operand_name amount) ~key:(placeholder_data_operand_name key))
 
+(* A unique matching input lets us project every corresponding field
+   from the same output, in either order. Never assume its position. *)
+let companion_attempt ~program theorem =
+  let ( let* ) = Option.bind in
+  if inputs_occurs_bound program <> Some 2 || outputs_occurs_bound program <> Some 1 ||
+     theorem_purpose program theorem <> Spending ||
+     linkage_record_arity program `Datum <> Some 2 then None else
+  if linkage_record_arity program `Redeemer <> Some 2 then None else
+  let* predicates = match theorem.conclusion with
+    | BlasterPredicatesImplyAccepts ps -> Some ps
+    | BlasterAcceptsImplies _ -> None in
+  let source pred =
+    List.mapi (fun i p -> i,p) predicates
+    |> List.find_map (fun (i,p) -> Option.map (fun v ->
+        theorem_source_fact_name i (predicate_expr ~program p),v) (pred p)) in
+  let* count, sh = source (function
+    | BlasterInputsAtScriptHashCount (s,BlasterCountExactly (OpInteger 1)) -> Some s
+    | _ -> None) in
+  let* hash = selected_script_hash_operand_name program sh in
+  let* payment, (address,amount) = source (function
+    | BlasterOutputsAtAddressLovelaceAtLeastCount (a,n,BlasterCountExactly (OpInteger 1)) ->
+        Some (a,n)
+    | _ -> None) in
+  let field idx = source (function
+    | BlasterInputsAtScriptHashDatumFieldEqualsCount
+        (s,i,v,BlasterCountExactly (OpInteger 1)) when i = idx && s = sh -> Some v
+    | _ -> None) in
+  let* first, paid = field 0 in
+  let* second, destination = field 1 in
+  let* fourth, payload = field 3 in
+  if paid <> amount || destination <> address then None else
+  let valid pred =
+    valid_context_guards ~program theorem
+    |> List.mapi (fun i g -> Printf.sprintf "hValidContext%d" (i+1),g)
+    |> List.find_map (fun (name,g) -> if pred g then Some name else None) in
+  let root source =
+    let* guard = theorem_constructor_guard_expr ~program source [] in
+    valid (String.equal guard) in
+  let* datum = root SourceDatum in
+  let* redeemer = root SourceRedeemer in
+  let at op role index =
+    let* f = theorem_field_for_operand program op in
+    if f.theorem_field_source = role && f.theorem_field_path = [index]
+    then Some f else None in
+  let* value = at amount SourceRedeemer 0 in
+  let* _ = at address SourceRedeemer 1 in
+  let* _ = at payload SourceDatum 1 in
+  let* integer = valid (String.equal (theorem_field_guard_expr value)) in
+  let table name guards = valid (fun g -> List.mem g guards &&
+    String.starts_with ~prefix:("(match ctx.scriptContextTxInfo." ^ name ^ " with") g) in
+  let* inputs = table "txInfoInputs" (theorem_context_bound_guards program) in
+  let* outputs = table "txInfoOutputs" (theorem_context_bound_guards program) in
+  let* valid_o = table "txInfoOutputs"
+      (transparent_singleton_txout_value_validity_guards ~program Spending) in
+  Some (Blaster_output_proof_internal.companion
+    ~goal:(diagnostic_theorem_name theorem.theorem_name "goal")
+    ~count ~first ~second ~fourth ~payment ~hash ~datum ~redeemer ~integer
+    ~inputs ~outputs ~valid_o ~paid:(placeholder_data_operand_name paid)
+    ~amount:(placeholder_integer_operand_name amount)
+    ~address:(placeholder_data_operand_name address)
+    ~payload:(placeholder_data_operand_name payload))
+
+(* Project the two field equalities by index. Source order, script hashes
+   and operand names are immaterial. If the evaluator does not expose this
+   sequence of comparisons, solve rolls back to the ordinary proof. *)
+let repeated_fields_attempt ~program theorem =
+  let ( let* ) = Option.bind in
+  if inputs_occurs_bound program <> Some 1 || outputs_occurs_bound program <> Some 3 ||
+     theorem_purpose program theorem <> Spending ||
+     linkage_record_arity program `Datum <> Some 2 then None else
+  let* width = linkage_record_arity program `Redeemer in
+  let* predicates = match theorem.conclusion with
+    | BlasterPredicatesImplyAccepts ps -> Some ps
+    | BlasterAcceptsImplies _ -> None in
+  let source pred =
+    List.mapi (fun i p -> i,p) predicates
+    |> List.find_map (fun (i,p) -> Option.map (fun v ->
+        theorem_source_fact_name i (predicate_expr ~program p),v) (pred p)) in
+  let* tag, () = source (function
+    | BlasterCurrentRedeemerConstrTagIs (OpInteger 0) -> Some ()
+    | _ -> None) in
+  let* inp, () = source (function
+    | BlasterInputsAtScriptHashCount (_,BlasterCountExactly (OpInteger 1)) -> Some ()
+    | _ -> None) in
+  let* out, sh = source (function
+    | BlasterOutputAtScriptHash (0,s) -> Some s | _ -> None) in
+  let field idx = source (function
+    | BlasterOutputAtScriptHashDatumFieldEquals (0,s,j,v)
+      when sh = s && j = idx -> Some v
+    | _ -> None) in
+  let* first, amount = field 0 in
+  let* second, key = field 1 in
+  let* middle, () = source (function
+    | BlasterOutputAtScriptHashLovelaceTotalQuantity (1,_,_) -> Some ()
+    | _ -> None) in
+  let* last, () = source (function
+    | BlasterOutputAtAddressLovelaceAtLeast (2,_,_) -> Some ()
+    | _ -> None) in
+  let valid pred =
+    valid_context_guards ~program theorem
+    |> List.mapi (fun i g -> Printf.sprintf "hValidContext%d" (i+1),g)
+    |> List.find_map (fun (name,g) -> if pred g then Some name else None) in
+  let root source =
+    let* guard = theorem_constructor_guard_expr ~program source [] in
+    valid (String.equal guard) in
+  let* datum = root SourceDatum in
+  let* redeemer = root SourceRedeemer in
+  let guard op source kind =
+    let* f = theorem_field_for_operand program op in
+    match f.theorem_field_path with
+    | [idx] when f.theorem_field_source = source && f.theorem_field_kind = Some kind ->
+        let* fact = valid (String.equal (theorem_field_guard_expr f)) in
+        Some (idx,fact)
+    | _ -> None in
+  let* index, integer = guard amount SourceRedeemer LeanInteger in
+  let* owner, bytes = guard key SourceDatum LeanBytes in
+  if owner <> 1 || index < 0 || index >= width then None else
+  let* ibound = valid (fun g -> List.mem g (theorem_context_bound_guards program) &&
+    String.starts_with ~prefix:"(match ctx.scriptContextTxInfo.txInfoInputs with" g) in
+  let* obound = valid (fun g -> List.mem g (theorem_context_bound_guards program) &&
+    String.starts_with ~prefix:"(match ctx.scriptContextTxInfo.txInfoOutputs with" g) in
+  Some (Blaster_indexed_scan_internal.repeated_fields
+    ~goal:(diagnostic_theorem_name theorem.theorem_name "goal")
+    ~datum ~redeemer ~bytes ~integer ~tag ~out ~first ~second ~middle ~last
+    ~inp ~ibound ~obound ~width ~index ~amount:(placeholder_data_operand_name amount)
+    ~key:(placeholder_data_operand_name key))
+
 let indexed_scan_attempt ~program theorem =
   let ( let* ) = Option.bind in
   let* predicates = match theorem.conclusion with
@@ -3422,7 +3549,7 @@ let theorem_source ?(solver_timeout = 10) ~program applied_name theorem =
     let attempt =
       List.find_map (fun attempt -> attempt ~program theorem)
         [signed_scan_attempt; output_projection_attempt; continuation_attempt;
-         field_update_attempt; indexed_scan_attempt]
+         field_update_attempt; companion_attempt; repeated_fields_attempt; indexed_scan_attempt]
     in
     match attempt with
     | None -> structural_splits

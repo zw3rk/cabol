@@ -295,3 +295,107 @@ let continuation ~goal ~datum ~redeemer ~bytes ~integer ~bound ~valid_i ~valid_o
     integer valid_i in_addr in_addr valid_i difference total in_coin
     out_addr bound out_addr valid_o valid_o total out_coin next_data
     inline in_coin out_coin delta delta
+
+let companion_helpers = {|
+private theorem scanLeTrue {k : Bool → PlutusCore.UPLC.CekMachine.State}
+    {x y : PlutusCore.Integer.Integer} (le : x ≤ y)
+    (yes : isSuccessful (k true)) :
+    cabolScanReturn k (PlutusCore.Integer.lessThanEqualsInteger x y) := by
+  change cabolScanReturn k (decide (x ≤ y))
+  rw [show decide (x ≤ y) = true by simp [le]]
+  exact yes
+
+private theorem scanBytesEqFalse {k : Bool → PlutusCore.UPLC.CekMachine.State}
+    {x y : PlutusCore.ByteString.ByteString} (ne : x ≠ y)
+    (no : isSuccessful (k false)) :
+    cabolScanReturn k (PlutusCore.ByteString.equalsByteString x y) := by
+  change cabolScanReturn k (x == y)
+  rw [show (x == y) = false by simp [ne]]
+  exact no
+
+|}
+
+(* Split only the unique script-credential match. Rewriting the three
+   dependent counts first avoids a Cartesian product of input positions.
+   The companion payload can have any tag and any suffix after field 3. *)
+let companion ~goal ~count ~first ~second ~fourth ~payment ~hash ~datum
+    ~redeemer ~integer ~inputs ~outputs ~valid_o ~paid ~amount ~address ~payload =
+  Printf.sprintf
+    {|  try
+    solve
+    | have hRecord2 : ∀ d : Data, (match d with | Data.Constr 0 fs => fs.length = 2 | _ => False) →
+          ∃ a b : Data, d = Data.Constr 0 [a, b] := by
+        intro d h
+        split at h <;> try contradiction
+        rename_i fields
+        rcases fields with _ | ⟨a, _ | ⟨b, tail⟩⟩ <;> simp at h
+        subst tail
+        exact ⟨a, b, rfl⟩
+      cases ctx
+      rename_i txInfo redeemer scriptInfo
+      cases txInfo
+      rename_i txInfoInputs txInfoReferenceInputs txInfoOutputs txInfoFee txInfoMint txInfoTxCerts txInfoWdrl txInfoValidRange txInfoSignatories txInfoRedeemers txInfoData txInfoId txInfoVotes txInfoProposalProcedures txInfoCurrentTreasuryAmount txInfoTreasuryDonation
+      cases scriptInfo <;> simp [cabolSpendingDatum] at %s
+      rename_i ownTxOutRef ownDatum
+      split at %s <;> try contradiction
+      rename_i datumFields
+      rcases datumFields with _ | ⟨datumField0, _ | ⟨owners, datumTail⟩⟩ <;> simp at %s
+      subst datumTail
+      obtain ⟨redeemerField0, beneficiary, redeemerEq⟩ := hRecord2 redeemer %s
+      subst redeemerEq
+      cases redeemerField0 <;> simp [cabolRedeemerIntegerPathField, cabolRedeemerPathField, cabolDataPathField] at %s
+      rename_i amount
+      simp [%s, %s, %s, %s, cabolRedeemerPathField, cabolRedeemerIntegerPathField, cabolDatumPathField, cabolSpendingDatum, cabolDataPathField] at %s %s %s %s
+      rcases txInfoOutputs with _ | ⟨out, _ | ⟨_, _⟩⟩ <;> simp at %s %s
+      try simp only [Bool.and_eq_true, decide_eq_true_eq] at %s
+      obtain ⟨hOutAddr, hOutLove⟩ := %s
+      simp [cabolBoolHolds] at %s
+      obtain ⟨valO, hdecO, hcoinO⟩ := coin_ok out.txOutValue %s
+      have hBeneficiaryEq : beneficiary = CardanoLedgerApi.IsData.Class.IsData.toData out.txOutAddress :=
+        address_matches beneficiary out hOutAddr
+      have hOutLove' : amount ≤ PlutusCore.Value.lookupCoin ⟨""⟩ ⟨""⟩ valO :=
+        hcoinO.symm ▸ hOutLove
+      rcases txInfoInputs with _ | ⟨in0, _ | ⟨in1, _ | ⟨_, _⟩⟩⟩ <;>
+        simp at %s %s %s %s %s
+      rcases in0 with ⟨ref0, res0⟩
+      rcases in1 with ⟨ref1, res1⟩
+      simp at %s %s %s %s
+      rcases %s with ⟨hMatch, hNon⟩ | ⟨hNon, hMatch⟩
+      all_goals
+        simp [hMatch,hNon] at %s %s %s
+        obtain ⟨stakeM, vM, dM, rM, rfl⟩ := credential _ _ hMatch
+        cases dM <;> simp [cabolOutputInlineDatumFieldEquals] at %s
+        rename_i payload
+        cases payload <;> simp at %s
+        rename_i tagM fieldsM
+        rcases fieldsM with _ | ⟨f0, _ | ⟨f1, _ | ⟨f2, _ | ⟨f3, more⟩⟩⟩⟩ <;>
+          simp [cabolOutputInlineDatumFieldEquals] at %s %s %s
+        subst f0
+        subst f1
+        subst f3
+        first
+          | (rcases res0 with ⟨⟨credN, stakeN⟩, vN, dN, rN⟩)
+          | (rcases res1 with ⟨⟨credN, stakeN⟩, vN, dN, rN⟩)
+        cases credN
+      all_goals
+        try
+          rename_i other
+          have hDifferent : other ≠ %s := by
+            intro eq
+            subst other
+            simp [cabolHasScriptAddress, cabolScriptCredentialMatches] at hNon
+        unfold %s
+        repeat' (cabolScanDecision; first
+          | apply scanBytesEqFalse hDifferent
+          | apply scanEq rfl
+          | apply scanDataEq rfl
+          | apply scanDataEq hBeneficiaryEq
+          | apply scanDataEq hBeneficiaryEq.symm
+          | apply scanValue hdecO
+          | apply scanLeTrue hOutLove')
+        exact True.intro
+|}
+    datum datum datum redeemer integer paid address payload amount first
+    second fourth payment payment outputs payment payment valid_o valid_o inputs
+    count first second fourth count first second fourth count first
+    second fourth first first first second fourth hash goal

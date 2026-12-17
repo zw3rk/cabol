@@ -2,7 +2,7 @@
    argument before unfolding runSteps avoids a growing nest of step calls.
    The loop bound only limits tactic work. The original runSteps call owns
    all fuel decrements. replaceTargetDefEq and the kernel recheck the result. *)
-let replay = {|
+let replay ~list_residual = {|
 def cabolScanBuiltin (k : Option PlutusCore.UPLC.CekValue.CekValue → PlutusCore.UPLC.CekMachine.State)
     (r : Option PlutusCore.UPLC.CekValue.CekValue) := isSuccessful (k r)
 
@@ -32,7 +32,15 @@ elab "cabolScanDecision" : tactic => withMainContext do
       st := Lean.mkAppN st.getAppFn args
       if !sigma.isAppOf ``PlutusCore.UPLC.CekMachine.State.Return && !sigma.isAppOf ``PlutusCore.UPLC.CekMachine.State.Eval then
         break
-    if let some t ← Lean.Meta.unfoldDefinition? st then
+    if let some t ← |} ^
+  (* Only expose the list residual on the paired input proof path. Its
+     irreducible boundary otherwise prevents head reduction. *)
+  (if list_residual then
+     {|(if st.isAppOf ``PlutusCore.UPLC.PreProcess.cabolRunDataListOpResidual ||
+          st.isAppOf ``PlutusCore.UPLC.PreProcess.cabolContinueValue then
+          Lean.Meta.withTransparency .all (Lean.Meta.unfoldDefinition? st)
+        else Lean.Meta.unfoldDefinition? st)|}
+   else "Lean.Meta.unfoldDefinition? st") ^ {| then
       st := t
     else
       let t ← Lean.Meta.whnfCore st
@@ -293,3 +301,87 @@ let field_update ~goal ~datum ~integer ~bytes ~ibound ~obound ~own ~inp ~out
     datum datum datum integer bytes inp ibound out
     obound inp out own first first key first
     second amount greater goal greater
+
+(* A credential check can recur in the count and in both field scans.
+   Split its Boolean result once and transport that same equality through
+   the suspended CEK steps. Both branches must establish success. *)
+let repeated_helpers = {|
+private theorem eitherDecision {k : Bool → PlutusCore.UPLC.CekMachine.State} {b : Bool}
+    (pos : b = true → isSuccessful (k true)) (neg : b = false → isSuccessful (k false)) :
+    cabolScanReturn k b := by
+  cases b
+  · exact neg rfl
+  · exact pos rfl
+
+private theorem knownDecision {k : Bool → PlutusCore.UPLC.CekMachine.State} {b v : Bool}
+    (eq : b = v) (ok : isSuccessful (k v)) : cabolScanReturn k b := by
+  subst b
+  exact ok
+
+|}
+
+let repeated_fields ~goal ~datum ~redeemer ~bytes ~integer ~tag ~out ~first
+    ~second ~middle ~last ~inp ~ibound ~obound ~amount ~key ~width ~index =
+  let pattern =
+    List.fold_right (fun f tail -> Printf.sprintf "_ | ⟨%s, %s⟩" f tail)
+      (List.init width (fun i -> if i = index then "changed" else "_")) "rest"
+  in
+  Printf.sprintf
+    {|  try
+    solve
+    | cases ctx
+      rename_i txInfo redeemer scriptInfo
+      cases txInfo
+      rename_i txInfoInputs txInfoReferenceInputs txInfoOutputs txInfoFee txInfoMint txInfoTxCerts txInfoWdrl txInfoValidRange txInfoSignatories txInfoRedeemers txInfoData txInfoId txInfoVotes txInfoProposalProcedures txInfoCurrentTreasuryAmount txInfoTreasuryDonation
+      cases scriptInfo <;> simp [cabolSpendingDatum] at %s
+      rename_i ownTxOutRef ownDatum
+      split at %s <;> try contradiction
+      rename_i fs
+      rcases fs with _ | ⟨balance, _ | ⟨owner, rest⟩⟩ <;> simp at %s
+      subst rest
+      cases owner <;> simp [cabolSpendingDatum, cabolDatumBytesPathField, cabolDatumPathField, cabolDataPathField] at %s
+      cases redeemer <;> simp [cabolCurrentRedeemerConstrTagIs, cabolDataConstrTagIs] at %s
+      rename_i rtag rfields
+      subst %s
+      rcases rfields with %s <;> simp at %s
+      subst rest
+      cases changed <;> simp [cabolRedeemerIntegerPathField, cabolRedeemerPathField, cabolDataPathField] at %s
+      rcases txInfoInputs with _ | ⟨_,_ | ⟨_,_⟩⟩ <;> simp at %s %s
+      rcases txInfoOutputs with _ | ⟨o0,_ | ⟨o1,_ | ⟨⟨⟨c2,s2⟩,v2,d2,r2⟩,_ | ⟨_,_⟩⟩⟩⟩ <;> simp at %s %s %s %s
+      have hb := %s.1
+      rcases o0 with ⟨⟨c0,s0⟩,v0,d0,r0⟩
+      cases c0 <;> simp [cabolHasScriptAddress, cabolScriptCredentialMatches] at %s
+      subst %s
+      rcases o1 with ⟨⟨c1,s1⟩,v1,d1,r1⟩
+      cases c1 <;> simp [cabolHasScriptAddress, cabolScriptCredentialMatches] at hb
+      subst hb
+      cases d0 <;> simp [cabolOutputInlineDatumFieldEquals] at %s
+      rename_i od0
+      cases od0 <;> simp at %s
+      rename_i otag ofields
+      rcases ofields with _ | ⟨first, _ | ⟨second, more⟩⟩ <;>
+        simp [cabolHasScriptAddress, cabolScriptCredentialMatches, cabolOutputInlineDatumFieldEquals, %s, %s, cabolSpendingDatum, cabolRedeemerPathField, cabolDatumPathField, cabolDataPathField] at %s %s
+      subst first
+      subst second
+      cases c2 <;> unfold %s
+      · cabolScanDecision
+        apply scanEq rfl
+        cabolScanDecision
+        apply scanEqBytes rfl
+        exact True.intro
+      · cabolScanDecision
+        apply eitherDecision
+        all_goals
+          intro branch
+          cabolScanDecision
+          apply knownDecision branch
+          cabolScanDecision
+          apply scanEq rfl
+          cabolScanDecision
+          apply knownDecision branch
+          cabolScanDecision
+          apply scanEqBytes rfl
+          exact True.intro
+|}
+    datum datum datum bytes tag tag pattern redeemer integer inp ibound out
+    middle last obound middle out out first first amount key first second goal
