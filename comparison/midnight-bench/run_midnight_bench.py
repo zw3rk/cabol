@@ -474,9 +474,24 @@ def abi_boundaries(abi_doc):
     return out
 
 
+# cabol-midnight-proof-adapter 0.7.0 `prove-and-verify` only enrolls the
+# certified hash-commit boundary (lib.rs: COMMIT_CONTRACT/COMMIT_CIRCUIT);
+# `prove-map-and-verify` only enrolls six golden map circuits and requires
+# private SDK /check bodies. Shootout workloads are neither, so the adapter
+# path below is gated to that boundary and never fires for these vectors;
+# adapter_probe() records the empirical boundary error instead.
+COMMIT_BOUNDARY = ("PURE-HASH-COMMITMENT", "commit")
+
+
 def run_parity(workload, cells_by_lang, adapter_path, timeout, workroot):
     """Returns (mode, per-vector results list)."""
-    vectors = json.loads((CONTRACTS / workload / "vectors.json").read_text())["vectors"]
+    vdoc = json.loads((CONTRACTS / workload / "vectors.json").read_text())
+    vectors = vdoc["vectors"]
+    if adapter_path and (vdoc.get("contract"),) and vdoc.get("contract") == COMMIT_BOUNDARY[0] \
+            and all(v["circuit"] == COMMIT_BOUNDARY[1] for v in vectors):
+        pass  # only the certified commit boundary may use prove-and-verify
+    else:
+        adapter_path = None
     results = []
     if adapter_path:
         mode = "prove-and-verify"
@@ -578,6 +593,50 @@ def run_parity(workload, cells_by_lang, adapter_path, timeout, workroot):
     return mode, results
 
 
+def adapter_probe(adapter_path, cell, timeout, workroot):
+    """Empirically run prove-and-verify once on a shootout vector replay.
+
+    Returns a record of the real outcome (expected: the adapter's certified
+    commit-boundary validation rejects shootout circuits). This is evidence,
+    not a parity verdict: no shootout vector is judged by this probe.
+    """
+    if not adapter_path or not cell or not cell.get("_bundleDir"):
+        return None
+    bundle = cell["_bundleDir"]
+    hits = list(Path(bundle).rglob("*.midnight-abi.json"))
+    if not hits:
+        return None
+    abi_path = hits[0]
+    try:
+        contract_id = json.loads(abi_path.read_text()).get("contract")
+    except (ValueError, OSError):
+        contract_id = cell.get("_contractId")
+    vectors = json.loads((CONTRACTS / "02-witness-auth" / "vectors.json").read_text())["vectors"]
+    v = next(x for x in vectors if x["id"] == "bb-post-accept")
+    replay = {"format": "cabol-midnight-replay-input", "version": 1,
+              "target": "MIDNIGHT-ZKIR-V1", "contract": contract_id,
+              "backendMode": "official-direct-zkir", "circuit": v["circuit"],
+              "entryArguments": v.get("entryArguments", []),
+              "ledgerSnapshots": v.get("ledgerSnapshots", []),
+              "witnessReturns": v.get("witnessReturns", [])}
+    rp = Path(workroot) / "adapter-probe-replay.json"
+    rp.write_text(json.dumps(replay))
+    proof_out = Path(workroot) / "adapter-probe-proof.out"
+    verify_out = Path(workroot) / "adapter-probe-verify.out"
+    argv = [str(adapter_path), "prove-and-verify", str(abi_path), str(bundle),
+            str(rp), str(proof_out), str(verify_out)]
+    r = run_cmd(argv, timeout)
+    tail = ((r["stderrTail"] or "") + (r["stdoutTail"] or "")).strip()
+    return {"command": argv, "exitCode": r["exitCode"], "ms": r["ms"],
+            "vectorId": v["id"], "circuit": v["circuit"], "contract": contract_id,
+            "outputTail": tail[-800:] or None,
+            "interpretation": ("adapter prove-and-verify only enrolls the certified "
+                               "PURE-HASH-COMMITMENT/commit boundary; shootout circuits "
+                               "are boundary-unsupported (see outputTail). "
+                               "prove-map-and-verify enrolls only six golden map "
+                               "circuits and requires private SDK /check bodies.")}
+
+
 def strip_private(cell):
     return {k: v for k, v in cell.items() if not k.startswith("_")}
 
@@ -650,9 +709,13 @@ def render_md(results):
     else:
         L.append("## Proving")
         L.append("")
-        L.append("No prover metrics: cabol-midnight-proof-adapter is unavailable on this host "
-                 "(see manifest.json for the exact build command). Witness-generation / proving / "
-                 "verification times and proof sizes are null, not estimated.")
+        L.append("No prover metrics for shootout circuits. " + (results.get("provingNote") or "")
+                 + " Witness-generation / proving / verification times and proof sizes are null, not estimated.")
+        probe = results.get("adapterProbe")
+        if probe:
+            L.append("")
+            L.append(f"Adapter probe (empirical, vector `{probe.get('vectorId')}` circuit `{probe.get('circuit')}`): "
+                     f"exit {probe.get('exitCode')} in {probe.get('ms'):.1f} ms; output: `{probe.get('outputTail')}`")
         L.append("")
     return "\n".join(L) + "\n"
 
@@ -755,6 +818,7 @@ def main(argv=None):
         profile = make_profile(tools["zkir"]["path"], workroot)
 
     adapter_path = tools["cabol-midnight-proof-adapter"]["path"]
+    probe_cell = None
     cells = []
     parity_all = []
     proving = []
@@ -774,6 +838,8 @@ def main(argv=None):
                     except (ValueError, OSError):
                         cid = None
             cell["_contractId"] = cid
+            if workload == "02-witness-auth" and lang == "cabol":
+                probe_cell = cell
             by_lang[lang] = cell
             cells.append(strip_private(cell))
         for lang, srcname in SRC_BY_WORKLOAD[workload].items():
@@ -800,22 +866,32 @@ def main(argv=None):
             if p.get("proveAndVerifyMs") is not None:
                 proving.append(p)
 
+    probe = adapter_probe(adapter_path, probe_cell, args.timeout, workroot) if adapter_path else None
     executed = [p for p in parity_all if p.get("pass") is not None]
     failed = [p for p in executed if not p["pass"]]
     results = {
         "generatedBy": "run_midnight_bench.py (all metrics from real executions in this run)",
         "repoHead": repo_head,
         "manifest": manifest,
-        "parityMode": ("prove-and-verify" if adapter_path else "abi-boundary+source-check (proof adapter unavailable)"),
+        "parityMode": ("abi-boundary+source-check (proof adapter available but boundary-inapplicable "
+                       "to shootout circuits; see adapterProbe)" if adapter_path else
+                       "abi-boundary+source-check (proof adapter unavailable)"),
+        "adapterProbe": probe,
         "paritySummary": {"executed": len(executed), "passed": len(executed) - len(failed),
                           "failed": len(failed),
                           "notExecuted": len(parity_all) - len(executed)},
         "cells": cells,
         "parity": parity_all,
         "proving": proving if proving else None,
-        "provingNote": (None if proving else
-                        "cabol-midnight-proof-adapter unavailable on this host; witness/prove/verify "
-                        "times and proof sizes are null. Build: " + UNAVAILABLE_INSTRUCTIONS["cabol-midnight-proof-adapter"]),
+        "provingNote": (None if proving else (
+            "cabol-midnight-proof-adapter available on this host but its prove-and-verify "
+            "only enrolls the certified PURE-HASH-COMMITMENT/commit boundary and "
+            "prove-map-and-verify only six golden map circuits with private SDK /check "
+            "bodies; shootout witness/prove/verify times and proof sizes are therefore "
+            "null. See adapterProbe for the empirical boundary outcome."
+            if adapter_path else
+            "cabol-midnight-proof-adapter unavailable on this host; witness/prove/verify "
+            "times and proof sizes are null. Build: " + UNAVAILABLE_INSTRUCTIONS["cabol-midnight-proof-adapter"])),
         "workDir": str(workroot),
     }
     Path(args.json_out).write_text(json.dumps(results, indent=2) + "\n")

@@ -112,6 +112,7 @@ def collect_data() -> dict:
             "parity_summary": results.get("paritySummary"),
             "proving": results.get("proving"),
             "proving_note": results.get("provingNote"),
+            "adapter_probe": results.get("adapterProbe"),
         },
         "cells": cells,
         "parity": results.get("parity") or [],
