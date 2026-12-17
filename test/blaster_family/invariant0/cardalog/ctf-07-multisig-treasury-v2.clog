@@ -1,0 +1,42 @@
+% CTF-07 multisig treasury v2 (token escape defect).
+% CardaLog transcription of
+% test/contracts/ctf_07_multisig_treasury_v2_token_escape_defect.cabol.
+%
+% The Use branch only checks the validation token is present in the
+% consumed multisig input; it neither burns it nor forces it into a
+% validated continuation, so the token escapes to an attacker
+% address and can later forge a multisig datum: the Invariant0 defect.
+theorem(ValidationTokenCanEscapeMultisig, spending) :-
+    assume_valid_context,
+    const(multisig_script, scripthash, 'abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef37'),
+    const(treasury_script, scripthash, '12345612345612345612345612345612345612345612345612345612'),
+    signed_by(redeemer(attacker_pkh)),
+    inputs_at_script(multisig_script, 1),
+    inputs_at_script(treasury_script, 1),
+    outputs_at_script(multisig_script, 0),
+    accepts.
+
+:- module(ctf_07_multisig_treasury_v2, [spend/1]).
+:- use_module(cardano_plutus_v3).
+
+:- data multisig_datum/4 = [multisig_datum(integer, data, data, data) -> constr(0)].
+:- data escape_redeemer/4 = [escape_redeemer(policy_id, asset_name, pkh, data) -> constr(0)].
+
+spend(script_context(Tx, Redeemer, spending_script(_, just(RawDatum)))) :-
+    decode_data(RawDatum, multisig_datum(_, _, _, _)),
+    decode_data(Redeemer, escape_redeemer(ValPolicy, ValToken, AttackerPkh, AttackerAddress)),
+    count_at_script_in(Tx, script_hash('abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef37'), 1),
+    count_at_script_in(Tx, script_hash('12345612345612345612345612345612345612345612345612345612'), 1),
+    count_at_script_out(Tx, script_hash('abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef37'), 0),
+    asset_at_script_in(Tx, script_hash('abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef37'), ValPolicy, ValToken, 1),
+    asset_at_address(Tx, AttackerAddress, ValPolicy, ValToken, 1),
+    tx_signed_by(Tx, AttackerPkh).
+
+count_at_script_in(Tx, H, N) :-
+    count_all(I, (tx_input(Tx, I, In), in_output(In, Out), out_script_hash(Out, H)), N).
+count_at_script_out(Tx, H, N) :-
+    count_all(I, (tx_output(Tx, I, Out), out_script_hash(Out, H)), N).
+asset_at_script_in(Tx, H, Pol, Tok, Total) :-
+    sum_all(Q, (tx_input(Tx, _, In), in_output(In, Out), out_script_hash(Out, H), out_asset(Out, Pol, Tok, Q)), Total).
+asset_at_address(Tx, Addr, Pol, Tok, Total) :-
+    sum_all(Q, (tx_output(Tx, _, Out), out_address(Out, Addr), out_asset(Out, Pol, Tok, Q)), Total).

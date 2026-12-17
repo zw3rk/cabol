@@ -1,0 +1,44 @@
+% CTF-06 tipjar v2 (token bloat defect).
+% CardaLog transcription of
+% test/contracts/ctf_06_tipjar_v2_token_bloat_defect.cabol.
+%
+% The v2 tipjar bounds the message and requires non-negative value
+% deltas, but still accepts arbitrary extra native assets in the
+% continuing UTxO, so an attacker can bloat the jar with junk
+% tokens honest tippers must carry forward: the Invariant0 defect.
+theorem(TokenBloatCanContinueTipjar, spending) :-
+    assume_valid_context,
+    const(tipjar_script, scripthash, 'abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef36'),
+    inputs_at_script(tipjar_script, 1),
+    outputs_at_script(tipjar_script, 1),
+    outputs_lovelace_at_script(tipjar_script, redeemer(required_lovelace)),
+    redeemer_field(junk_quantity, ge, 1),
+    accepts.
+
+:- module(ctf_06_tipjar_v2, [spend/1]).
+:- use_module(cardano_plutus_v3).
+
+:- data tip_datum/2 = [tip_datum(pkh, data) -> constr(0)].
+:- data tip_redeemer/5 = [tip_redeemer(data, integer, policy_id, asset_name, integer) -> constr(0)].
+
+spend(script_context(Tx, Redeemer, spending_script(_, just(RawDatum)))) :-
+    decode_data(RawDatum, tip_datum(_, _)),
+    decode_data(Redeemer, tip_redeemer(_, RequiredLovelace, JunkPolicy, JunkToken, _)),
+    count_at_script_in(Tx, script_hash('abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef36'), 1),
+    count_at_script_out(Tx, script_hash('abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef36'), 1),
+    lovelace_at_script_in(Tx, script_hash('abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef36'), InputLovelace),
+    RequiredLovelace >= InputLovelace + 5000000,
+    asset_at_script_in(Tx, script_hash('abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef36'), JunkPolicy, JunkToken, InputJunk),
+    asset_at_script_out(Tx, script_hash('abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef36'), JunkPolicy, JunkToken, OutputJunk),
+    OutputJunk >= InputJunk.
+
+count_at_script_in(Tx, H, N) :-
+    count_all(I, (tx_input(Tx, I, In), in_output(In, Out), out_script_hash(Out, H)), N).
+count_at_script_out(Tx, H, N) :-
+    count_all(I, (tx_output(Tx, I, Out), out_script_hash(Out, H)), N).
+lovelace_at_script_in(Tx, H, Total) :-
+    sum_all(Ada, (tx_input(Tx, _, In), in_output(In, Out), out_script_hash(Out, H), out_lovelace(Out, Ada)), Total).
+asset_at_script_in(Tx, H, Pol, Tok, Total) :-
+    sum_all(Q, (tx_input(Tx, _, In), in_output(In, Out), out_script_hash(Out, H), out_asset(Out, Pol, Tok, Q)), Total).
+asset_at_script_out(Tx, H, Pol, Tok, Total) :-
+    sum_all(Q, (tx_output(Tx, _, Out), out_script_hash(Out, H), out_asset(Out, Pol, Tok, Q)), Total).

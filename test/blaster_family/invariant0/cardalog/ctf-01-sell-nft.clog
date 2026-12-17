@@ -1,0 +1,26 @@
+% CTF-01 sell NFT (shared payment defect).
+% CardaLog transcription of the CABOL fixture
+% test/contracts/ctf_01_sell_nft_shared_payment_defect.cabol.
+%
+% The validator only requires some output paying the seller at least
+% the datum price. When a transaction spends two sale UTxOs with the
+% same seller, the same seller payment output can satisfy both
+% validators independently: the Invariant0 defect.
+theorem(OnePaymentCanWitnessSale, spending) :-
+    assume_valid_context,
+    outputs_at_address(datum(seller_address), at_least(1)),
+    outputs_lovelace_at_address(datum(seller_address), datum(price_lovelace)),
+    accepts.
+
+:- module(ctf_01_sell_nft, [spend/1]).
+:- use_module(cardano_plutus_v3).
+
+:- data sale_datum/2 = [sale_datum(data, integer) -> constr(0)].
+
+spend(script_context(Tx, _, spending_script(_, just(RawDatum)))) :-
+    decode_data(RawDatum, sale_datum(SellerAddress, Price)),
+    paid_to(Tx, SellerAddress, Paid),
+    Paid >= Price.
+
+paid_to(Tx, Addr, Total) :-
+    sum_all(Ada, (tx_output(Tx, _, Out), out_address(Out, Addr), out_lovelace(Out, Ada)), Total).

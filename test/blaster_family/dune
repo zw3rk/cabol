@@ -19,3 +19,27 @@
       (setenv BLASTER_PILOT_CARDALOG %{dep:../../src/cardalog/cardalog_main.exe}
        (setenv BLASTER_PILOT_KARDA %{dep:../../src/karda/karda_main.exe}
         (run %{test})))))))))
+
+; Lane F2 Wave 1: all 24 Invariant0 contracts in CardaLog with Blaster
+; annotations and CABOL parity. Wave 2 adds the 24 Karda contracts under
+; invariant0/karda/ beside the CardaLog ones (same test binary).
+(test
+ (name test_invariant0_cardalog_karda)
+ (modules test_invariant0_cardalog_karda)
+ (libraries cabol.cardalog cabol.blaster cabol.backend cabol.common
+  cabol.kernel cabol.uplc ounit2 zarith unix)
+ (package cabol)
+ (deps
+  ../../src/cabol.exe
+  ../../src/cardalog/cardalog_main.exe
+  ../../src/karda/karda_main.exe
+  (source_tree invariant0)
+  (glob_files ../contracts/ctf_*.cabol)
+  (glob_files ../contracts/bank_*.cabol))
+ (action
+  (chdir %{workspace_root}
+   (setenv INV0_CABOL %{dep:../../src/cabol.exe}
+    (setenv INV0_CARDALOG %{dep:../../src/cardalog/cardalog_main.exe}
+     (setenv INV0_KARDA %{dep:../../src/karda/karda_main.exe}
+      (setenv OUNIT_RUNNER sequential
+       (run %{test}))))))))
