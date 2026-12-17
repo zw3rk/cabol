@@ -16,12 +16,14 @@ type value =
   | VConstr of int * value list
       (** CIP-85 constructor value: tag and strict field values,
           evaluated left-to-right. *)
-  | VBlsG1 of Bls12_381.G1.t
-      (** Opaque BLS12-381 G1 element from a BLS builtin. *)
-  | VBlsG2 of Bls12_381.G2.t
-  | VBlsMl of Bls12_381.Fq12.t
+  | VBlsG1 of bytes
+      (** BLS12-381 G1 element as canonical compressed encoding
+          (48 bytes), produced by a BLS builtin. *)
+  | VBlsG2 of bytes (** Compressed G2 encoding (96 bytes). *)
+  | VBlsMl of bytes
       (** Miller-loop result ([MlResult]) from [bls12_381_millerLoop]
-          / [bls12_381_mulMlResult]. *)
+          / [bls12_381_mulMlResult], in the current
+          [Crypto_provider]'s Fp12 encoding. *)
 
 and env
 

@@ -25,6 +25,7 @@
   cardano_ir_scans
   cardano_ir_lower
   purpose_gate
+  crypto_provider
   eval_reference
   secp256k1_verify
   eval_cost
