@@ -10,6 +10,41 @@
 > `lode/GAPS.md` / `lode/DEBT.md` track open items; family readiness lives
 > in `lode/language-family/LANGUAGE-READINESS.md`.
 
+## v0.6.0 Final Integration (2026-12-18)
+
+- Astra's v0.6.0 Blaster milestone `9a2205d06` merged `--no-ff -S` into
+  `feat/v0.6.0-midnight-family` (merge `2e5220499`); auto-merge was clean
+  (`Makefile`, `USAGE.md` combined without conflicts). All sealed Blaster
+  evidence preserved verbatim (`test/blaster_evidence/` incl.
+  `campaign-v03`, `lode/BLASTER_STATUS.{json,md}`, `lode/BLASTER_NEXT.md`,
+  `lode/blaster/ledger.json`, `test/blaster_generator_identity.sha256`).
+- **15/24** verified Lean 4 Blaster product closures (supersedes the
+  pre-`9a2205d06` 7/24 recorded-registry note below): 480/480 generator
+  tests (`test_blaster_theorem.exe`), 24/24 generator-identity checks.
+- **120** 5-language Invariant0 contracts: 24 CABOL fixtures ×
+  PasCard + AdaBasic + CardaLog + Karda transcriptions
+  (`test/blaster_family/invariant0/` = 96 family + 24 CABOL), with full
+  `Eval_reference`/`pluc` parity suites (120 + 48 cases). Astra's fixture
+  qualifications (`bank_05/07/08/10`, `ctf_03` OCCURS/linkage widenings)
+  aligned honestly in the family suites: `bank-10` divergence special
+  case removed (full parity now), `ctf-03` vectors carry the treasury
+  spending input + forged multisig companion its OCCURS 2 linkage
+  requires. No assertion weakened.
+- Full 5-language Midnight CLI/LSP/VSCode plus exec-IR copy elimination
+  and the 9-language Midnight shootout (live `compactc 0.31.1` + Moriarty
+  enrolled) retained from the merged v0.6.0 lanes.
+- Differential UPLC evaluator fuzz suite (`test_uplc_eval_diff_fuzz.exe`,
+  0 failures) and its 7 evaluator fixes vs `pluc`/`aiken` retained.
+- Standalone `cabol_crypto.wasm` via `Crypto_provider` (browser +
+  native seam, 69 browser PV11 crypto cases) retained.
+- Release gate: serial `-j 1` integrated run recorded in
+  `v06_final_gate_report.md` (coordinator scratch): `dune build @install`,
+  `test-blaster-status`, Blaster theorem/status/identity checks, full
+  `blaster_family`/`dap`/`lsp`/Midnight runtest set, uniform CLI,
+  UPLC diff fuzz, wasm browser worker, shootout self-tests, and
+  `.#cabol-static` linkage inspection. Local signed commits only; no
+  tag, no push, no `master` fast-forward.
+
 ## Invariant0: all 24 Blaster contracts in PasCard + AdaBasic (2026-12-17)
 
 - All 24 CABOL Invariant0 fixtures (`ctf-01`..`ctf-10`, `bank-00`..`bank-13`)
@@ -38,11 +73,11 @@
   (lakefile, manifest, `CabolBlaster/*.lean`, uplc/flat/cbor artifacts);
   plus `Eval_reference` value parity (CABOL = PasCard = AdaBasic) on
   legitimate / defect-accept / invalid-reject `ScriptContext` vectors.
-  One documented divergence: `bank-10`'s CABOL linkage caps
-  inputs/outputs at `OCCURS 0 TO 2` while its procedure requires
-  1 bank + 2 account inputs/outputs, so its accept vectors overflow the
-  CABOL linkage bounds (fail-closed reject) while both transcriptions
-  accept; its invalid vector keeps full parity. Several vectors use
+  (Historical note, superseded at v0.6.0 final integration: `bank-10`'s
+  CABOL linkage then capped inputs/outputs at `OCCURS 0 TO 2`, forcing a
+  documented linkage-bound divergence special case. Astra's fixture
+  widening to `OCCURS 0 TO 3` removed it — full parity now; see the
+  v0.6.0 Final Integration section above.) Several vectors use
   lovelace-0 token outputs / script-address borrowers to stay inside
   CABOL bounded-fold and OCCURS limits (body semantics unchanged).
 - Bounded Lean 4 smoke (`run_lake_timeout.sh`, 300s windows, `/tmp` projects):
@@ -163,12 +198,14 @@
   Astra's Blaster evidence verbatim (`lode/BLASTER_STATUS.{json,md}`,
   `lode/BLASTER_NEXT.md`, `lode/blaster/ledger.json`,
   `test/blaster_evidence/`, `scripts/blaster_prep_cek.patch`,
-  `test/blaster_generator_identity.sha256`): **7/24 product-closed**.
-  Honest provenance note: those receipts are campaign-v03 records from
-  2026-12-16, pinned before `77643d8f9` (the checked `-O3` tightening);
-  they were not re-sealed against the integrated tree, so
-  freshness/provenance checks may report a commit delta. No receipt or
-  hash was rewritten.
+  `test/blaster_generator_identity.sha256`): **7/24 product-closed** at
+  that time — superseded by Astra's `9a2205d06` milestone at v0.6.0
+  final integration, which sealed **15/24** product closures (see the
+  v0.6.0 Final Integration section above). Honest provenance note: those
+  receipts are campaign-v03 records from 2026-12-16, pinned before
+  `77643d8f9` (the checked `-O3` tightening); they were not re-sealed
+  against the integrated tree, so freshness/provenance checks may report
+  a commit delta. No receipt or hash was rewritten.
 - `cabol_blaster` carries both module sets after the merge: the Lane A2
   family substrate (`blaster_family`) and Lane B internals
   (`blaster_indexed_scan_internal`, `blaster_output_proof_internal`,
@@ -183,7 +220,7 @@
 ## Lane F2: Invariant0 in CardaLog and Karda — 48 contracts (2026-12-17)
 
 - Authored all 24 Invariant0 contracts (CTF 01–10, Bank 00–13) in authentic Edinburgh/ISO Prolog CardaLog under `test/blaster_family/invariant0/cardalog/`, each mirroring its CABOL fixture's procedure logic and defect, with Prolog Blaster theorem surfaces (`theorem(Name, purpose) :- ... accepts.`).
-- Added `test/blaster_family/test_invariant0_cardalog_karda.ml`: per fixture it extracts a non-empty theorem surface, compiles at `-O1`/`-O3`, evaluates legitimate/defect/invalid contexts via `Eval_reference`, checks accept/reject parity against the CABOL fixture under `pluc`, and emits a complete Blaster Lean project via `cardalog blaster`. Four fixtures (`ctf-08`, `ctf-10`, `bank-08`, `bank-10`) declare CABOL OCCURS bounds of 2 that their theorem contexts exceed, so CABOL parity there is asserted on reject contexts (the CABOL corpus harness injects sizes).
+- Added `test/blaster_family/test_invariant0_cardalog_karda.ml`: per fixture it extracts a non-empty theorem surface, compiles at `-O1`/`-O3`, evaluates legitimate/defect/invalid contexts via `Eval_reference`, checks accept/reject parity against the CABOL fixture under `pluc`, and emits a complete Blaster Lean project via `cardalog blaster`. Three fixtures (`ctf-08`, `ctf-10`, `bank-08`) declare CABOL OCCURS bounds that their theorem contexts exceed, so CABOL parity there is asserted on reject contexts (the CABOL corpus harness injects sizes); `bank-10`'s bounds widened to 3 at the v0.6.0 merge and it now carries full parity, and `ctf-03` vectors carry the treasury spending input its OCCURS 2 linkage requires.
 - No `src/` changes were needed: stratified `\+` covers the missing `validity_ends_after` fence compositionally.
 - Wave 2 authored all 24 Invariant0 contracts (CTF 01–10, Bank 00–13) in authentic pure APL/K Karda under `test/blaster_family/invariant0/karda/`: terse SoA column algebra (`+/` masked sums over `tx.out`/`tx.in`/`tx.mint` columns, `tx.sigs ? who` membership, validity fences with the end-after check as a negated at-or-before fence, guarded datum folds masked via `hasdatum`, `@ 0` first-output datum checks, `PlutusV3.verifyEd25519`/`blake2b224` cheque checks), each mirroring its CABOL fixture's logic and defect with a `/theorem[...]` Blaster surface. No SQL/q English words appear in any contract.
 - Expanded `test/blaster_family/test_invariant0_cardalog_karda.ml` to all 48 contracts (`karda_cases` shares the Wave 1 case records and contexts): every contract extracts a non-empty theorem surface, compiles at `-O1`/`-O3`, evaluates legitimate/defect/invalid contexts via `Eval_reference` with CABOL `pluc` parity, and emits a complete Blaster Lean project via `karda blaster`.

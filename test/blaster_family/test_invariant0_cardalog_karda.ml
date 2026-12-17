@@ -404,7 +404,14 @@ let fx_ctf03 =
   let datum = uC 0 [ uI 500; owners ] in
   let ms_datum = uC 0 [ uI 500; addr_pkh ben; uB Bytes.empty; owners ] in
   let red = uC 0 [ uI 500; addr_pkh ben ] in
-  let inputs = [ script_in 0 ms 10 [] (Some ms_datum) ] in
+  (* CABOL linkage is OCCURS 2 TIMES: treasury spending input (distinct
+     script hash, treasury datum) + forged multisig companion at ms. *)
+  let own =
+    script_in 0
+      (hex "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef56")
+      10 [] (Some datum)
+  in
+  let inputs = [ own; script_in 1 ms 10 [] (Some ms_datum) ] in
   let mk outs =
     spend_ctx ~inputs ~outputs:outs ~sigs:[] ~redeemer:red ~datum ()
   in
@@ -1020,7 +1027,9 @@ let fx_bank10 =
     cabol_src = "bank_10_transfer_negative_second_output_defect.cabol";
     clog_src = "bank-10-transfer.clog";
     purpose = "SPENDING";
-    cabol_bounded = true;
+    (* LINKAGE inputs/outputs now OCCURS 0 TO 3, fitting the 3-input /
+       3-output contexts: full CABOL parity below. *)
+    cabol_bounded = false;
     ctxs =
       [
         c_accept "defect: negative second account balance created"
@@ -1201,12 +1210,14 @@ let check_fixture ~label ~eval ~blaster f =
                (match level with O.O0 -> 0 | O.O1 -> 1 | O.O2 -> 2 | O.O3 -> 3))
             (got = ctx.accept))
         [ O.O1; O.O3 ];
-      (* [cabol_bounded] fixtures (ctf-08, ctf-10, bank-08, bank-10)
-         declare OCCURS bounds of 2 on inputs/outputs while their
-         procedure/theorem needs 3; the CABOL residual walk is structurally bounded
-         there, so raw pluc cannot realise the theorem context (the
-         CABOL corpus harness injects sizes). For those, CABOL parity
-         is asserted on the reject contexts only. *)
+      (* [cabol_bounded] fixtures (ctf-08, ctf-10, bank-08) declare
+         OCCURS bounds that their procedure/theorem contexts exceed
+         (bank-08 outputs still cap at 2 while its context emits 3);
+         the CABOL residual walk is structurally bounded there, so raw
+         pluc cannot realise the theorem context (the CABOL corpus
+         harness injects sizes). For those, CABOL parity is asserted
+         on the reject contexts only. bank-10's bounds widened to 3,
+         so it now carries full parity. *)
       if (not f.cabol_bounded) || (not ctx.accept) then (
         let cabol_got = pluc_class cabol ctx in
         assert_bool

@@ -346,8 +346,18 @@ let vectors = function
           uC 0 [ uI 5000000; benef; uC 0 []; owners ]
         in
         let redeemer = uC 0 [ uI 5000000; benef ] in
+        (* CABOL linkage is OCCURS 2 TIMES: treasury spending input
+           (distinct script hash, treasury datum) + forged multisig
+           companion at MULTISIG-SCRIPT carrying msig_datum. *)
         ctx_spending
-          ~inputs:[ txin 1 (script_out mh 5000000 [] (Some msig_datum)) ]
+          ~inputs:
+            [
+              txin 0
+                (script_out
+                   (sh "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef56")
+                   5000000 [] (Some datum));
+              txin 1 (script_out mh 5000000 [] (Some msig_datum));
+            ]
           ~outputs:[ txout benef paid [] None ]
           ~sigs:[] ~redeemer ~datum ()
       in
@@ -1140,29 +1150,10 @@ let lang_tests id =
       let pas = pas_artifacts id O.O1 (read_file (pas_path id)) in
       let ada = ada_artifacts id O.O1 (read_file (ada_path id)) in
       let legit, defect, invalid = vectors id in
-      if id = "bank-10-transfer" then (
-        (* bank-10's CABOL LINKAGE caps inputs/outputs at OCCURS 0 TO 2
-           while its procedure requires 1 bank + 2 account inputs and
-           outputs, so no accept-shaped vector fits the CABOL linkage
-           bounds under Eval_reference (overflow fails closed).  The
-           invalid vector is bound-compliant and keeps full parity;
-           on the accept vectors we assert the documented divergence:
-           CABOL rejects on the linkage bound, both transcriptions
-           accept the defect scenario. *)
-        let v = verdict_of (id ^ " legitimate cabol") cab legit in
-        assert_bool (id ^ " legitimate cabol linkage-bound reject") (v = Reject);
-        assert_bool (id ^ " legitimate pascard accepts")
-          (verdict_of (id ^ " legitimate pascard") pas legit = Accept);
-        assert_bool (id ^ " legitimate adabasic accepts")
-          (verdict_of (id ^ " legitimate adabasic") ada legit = Accept);
-        assert_bool (id ^ " defect cabol linkage-bound reject")
-          (verdict_of (id ^ " defect cabol") cab defect = Reject);
-        assert_bool (id ^ " defect pascard accepts")
-          (verdict_of (id ^ " defect pascard") pas defect = Accept);
-        assert_bool (id ^ " defect adabasic accepts")
-          (verdict_of (id ^ " defect adabasic") ada defect = Accept);
-        check_parity (id ^ " invalid") cab pas ada invalid Reject)
-      else (
+      (* bank-10's CABOL LINKAGE now caps inputs/outputs at OCCURS 0 TO 3,
+         which fits its 1 bank + 2 account inputs/outputs, so the former
+         linkage-bound divergence special case is gone: full parity. *)
+      (
         check_parity (id ^ " legitimate") cab pas ada legit Accept;
         check_parity (id ^ " defect") cab pas ada defect Accept;
         check_parity (id ^ " invalid") cab pas ada invalid Reject));
