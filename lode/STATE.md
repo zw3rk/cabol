@@ -10,6 +10,35 @@
 > `lode/GAPS.md` / `lode/DEBT.md` track open items; family readiness lives
 > in `lode/language-family/LANGUAGE-READINESS.md`.
 
+## v0.6.0 Lane A Part 1: uniform 5-language Midnight CLI (2026-12-17)
+
+- Uniform `<lang> midnight [FLAGS] FILE` across `cabol`, `pascard`,
+  `adabasic`, `cardalog`, and `karda`: shared grammar in
+  `src/midnight_product_cli.{ml,mli}` (`parse_midnight_direct`), executed by
+  `Frontend_cli`/`Frontend_bundle` for the four family frontends and by
+  `Midnight_product_commands.midnight_direct` for CABOL. Direct form takes a
+  bundle directory (offline check / `--abi` / `--prove`) or a source file
+  (admit + lower; `--format compact|zkir|abi|json` artifact emission,
+  `--format bundle|all`/`compile`/`--prove` bundle compile through the
+  pinned ZKIR toolchain). Existing `cabol compile --target
+  MIDNIGHT-ZKIR-V1`, `cabol check|deploy|contract|transaction`,
+  `<lang> check|compile` Midnight auto-detection, and `<lang> midnight
+  check|compile` forms are preserved. Also fixed: explicit `midnight`
+  routing in `pascard`/`adabasic`/`karda` mains (previously usage-only) and
+  Karda's auto-detection missing map/privacy composition claims.
+- Parity: lowering was already shared (`src/midnight/` + `Product_service`);
+  all boolean/privacy/map/composition fixtures admit in their own lineage
+  syntax (map cases behind the pre-existing `CABOL_MIDNIGHT_MAP_READS=1`
+  opt-in, uniformly). No SQL/C drift, no closed-world recognizers added.
+- Tests: `test/test_uniform_cli.ml` midnight + midnight-bundle groups
+  (190 tests OK: direct/check formats and flags before/after `FILE` on all
+  five binaries; bundle compile with the lifecycle-style fake ZKIR tool and
+  `--prove` through a stub bridge runner, plus honest `ENVIRONMENT`
+  failures without profile/runner) and direct-grammar tests in
+  `test/midnight_family/frontend_cli/`. Real `cabol-midnight-proof-adapter`
+  (Rust) has no cargo/`compactc` inside `nix develop`; host-toolchain
+  `cargo test --locked` result is recorded in the Part 1 report.
+
 ## v0.5.0 Integrated Tree (2026-12-17)
 
 - Lane C (`dacfbfbb4`, wasm-proptest) merged with the Lane A2 uniform

@@ -240,3 +240,260 @@ let compile ~common ~zkir_version:(zkir_version : string option) ~ledger_version
     else Printf.eprintf "[MIDNIGHT-COMPILE-READY] Compiled bundle %s\nProof verification: %s\n%!" output_dir result.proof_verified;
     0) with
   | Ok code -> code | Error error -> report_error ~json:(summary_json || common.json) error
+
+(* ---- Uniform [cabol midnight [FLAGS] FILE] route ---- *)
+
+let midnight_cli_error ~json message =
+  if json then report_error ~json:true (error "INPUT")
+  else begin Printf.eprintf "error: %s\n%!" message; 2 end
+
+let midnight_common_flags (common : Midnight_product_cli.common) =
+  let opt flag = function None -> [] | Some v -> [flag; v] in
+  opt "--profile" common.profile_path
+  @ opt "--network" common.network
+  @ opt "--state-dir" common.state_directory
+  @ opt "--witness-config" common.witness_config_path
+  @ (match common.timeout_seconds with
+     | None -> []
+     | Some s -> ["--timeout"; string_of_int s])
+  @ opt "--zkir-version" common.zkir_version
+  @ opt "--ledger-version" common.ledger_version
+  @ (match common.ir_major with
+     | None -> []
+     | Some n -> ["--ir-major"; string_of_int n])
+  @ (if common.json then ["--json"] else [])
+
+let midnight_is_directory path =
+  try (Unix.stat path).Unix.st_kind = Unix.S_DIR
+  with Unix.Unix_error _ -> false
+
+let rec midnight_mkdir_p path =
+  if path = "" || path = "." || Sys.file_exists path then ()
+  else begin
+    midnight_mkdir_p (Filename.dirname path);
+    try Unix.mkdir path 0o755 with Unix.Unix_error _ -> ()
+  end
+
+let midnight_default_bundle_dir source_path =
+  let base =
+    try Filename.chop_extension source_path
+    with Invalid_argument _ -> source_path
+  in
+  base ^ ".midnight"
+
+let midnight_artifact_text format prepared =
+  let module P = Cabol_midnight.Product_service in
+  match format with
+  | Midnight_product_cli.Abi ->
+      Some ("contract.midnight-abi.json", P.abi_text prepared)
+  | Midnight_product_cli.Compact ->
+      Some ("contract.compact", Cabol_midnight.Compact_gen.render (P.ir prepared))
+  | Midnight_product_cli.Zkir ->
+      Some
+        ( "contract.midnight-exec.json",
+          Cabol_midnight.Exec_ir_emit.render (P.ir prepared) )
+  | Midnight_product_cli.Json | Midnight_product_cli.Bundle
+  | Midnight_product_cli.All ->
+      None
+
+let midnight_emit_artifact ~json ~output_dir format prepared =
+  match midnight_artifact_text format prepared with
+  | None -> assert false
+  | Some (name, text) -> begin
+      match output_dir with
+      | None ->
+          print_string text;
+          if not (String.ends_with ~suffix:"\n" text) then print_newline ();
+          flush stdout;
+          0
+      | Some dir ->
+          midnight_mkdir_p dir;
+          let path = Filename.concat dir name in
+          let channel = open_out_bin path in
+          Fun.protect ~finally:(fun () -> close_out_noerr channel) (fun () ->
+            output_string channel text);
+          if json then
+            print_json
+              (Cabol_midnight.Product_service.source_check_json prepared)
+          else Printf.printf "Wrote %s.\n%!" path;
+          0
+    end
+
+let midnight_bundle_direct (direct : Midnight_product_cli.midnight_direct) =
+  let common = direct.common in
+  let json = common.json in
+  match direct.format with
+  | Some (Midnight_product_cli.Compact | Midnight_product_cli.Zkir) ->
+      midnight_cli_error ~json
+        "--format compact/zkir is unavailable for a bundle directory; use abi, json, bundle, or all"
+  | Some Midnight_product_cli.Abi ->
+      (match guard (fun () -> abi (checked direct.source_path)) with
+       | Error error -> report_error ~json error
+       | Ok abi_json ->
+           let text = Yojson.Safe.to_string abi_json in
+           (match direct.output_dir with
+            | None ->
+                print_string text;
+                if not (String.ends_with ~suffix:"\n" text) then print_newline ();
+                flush stdout;
+                0
+            | Some dir ->
+                midnight_mkdir_p dir;
+                let path = Filename.concat dir "contract.midnight-abi.json" in
+                let channel = open_out_bin path in
+                Fun.protect
+                  ~finally:(fun () -> close_out_noerr channel)
+                  (fun () -> output_string channel text);
+                if not json then Printf.printf "Wrote %s.\n%!" path;
+                0))
+  | _ -> begin
+      match direct.prove with
+      | Midnight_product_cli.Prove_bare ->
+          midnight_cli_error ~json
+            "--prove requires a scenarios file (SCENARIOS.json)"
+      | Midnight_product_cli.Prove_file scenarios ->
+          let argv =
+            ["check"; direct.source_path; "--prove"; scenarios]
+            @ midnight_common_flags common
+          in
+          (match Midnight_product_cli.parse argv with
+           | Midnight_product_cli.Parsed command -> run command
+           | _ -> midnight_cli_error ~json "Invalid prove arguments")
+      | Midnight_product_cli.No_prove ->
+          (match guard (fun () -> bundle_report (checked direct.source_path)) with
+           | Error error -> report_error ~json error
+           | Ok report ->
+               if json then print_json report
+               else Printf.printf "Check passed (bundle).\n%!";
+               0)
+    end
+
+let midnight_source_direct (direct : Midnight_product_cli.midnight_direct)
+    program =
+  let common = direct.common in
+  let json = common.json in
+  let sel =
+    match
+      Cabol_midnight.Official_external_contract.version_selection_of_env
+        ?zkir_version:common.zkir_version
+        ?ledger_version:common.ledger_version ?ir_major:common.ir_major ()
+    with
+    | Error _ -> None
+    | Ok sel -> Some sel
+  in
+  match sel with
+  | None -> report_error ~json (error "ENVIRONMENT")
+  | Some sel ->
+      let outcome =
+        guard (fun () ->
+            let prepared = lowered ~ir_major:sel.sel_ir_major program in
+            let check_output () =
+              if json then
+                print_json (Cabol_midnight.Product_service.source_check_json prepared)
+              else Printf.printf "Check passed (source).\n%!";
+              0
+            in
+            let compile_to output_dir =
+              compile ~common ~zkir_version:common.zkir_version
+                ~ledger_version:common.ledger_version
+                ~ir_major:common.ir_major ~input_file:direct.source_path
+                ~program ~output_dir ~serializer_pin_path:None
+                ~summary_json:false
+            in
+            match direct.mode with
+            | Midnight_product_cli.MCheck ->
+                (match direct.prove with
+                 | Midnight_product_cli.No_prove -> check_output ()
+                 | _ -> fail "INPUT")
+            | Midnight_product_cli.MCompile ->
+                compile_to (Option.get direct.output_dir)
+            | Midnight_product_cli.MDirect ->
+                (match direct.prove with
+                 | Midnight_product_cli.Prove_bare -> fail "INPUT"
+                 | Midnight_product_cli.Prove_file scenarios ->
+                     let output_dir =
+                       match direct.output_dir with
+                       | Some d -> d
+                       | None -> midnight_default_bundle_dir direct.source_path
+                     in
+                     let code = compile_to output_dir in
+                     if code <> 0 then code
+                     else begin
+                       let argv =
+                         ["check"; output_dir; "--prove"; scenarios]
+                         @ midnight_common_flags common
+                       in
+                       match Midnight_product_cli.parse argv with
+                       | Midnight_product_cli.Parsed command -> run command
+                       | _ -> fail "INPUT"
+                     end
+                 | Midnight_product_cli.No_prove ->
+                     (match direct.format with
+                      | None | Some Midnight_product_cli.Json -> check_output ()
+                      | Some ((Midnight_product_cli.Abi
+                                 | Midnight_product_cli.Compact
+                                 | Midnight_product_cli.Zkir) as format) ->
+                          midnight_emit_artifact ~json
+                            ~output_dir:direct.output_dir format prepared
+                      | Some (Midnight_product_cli.Bundle
+                              | Midnight_product_cli.All) ->
+                          let output_dir =
+                            match direct.output_dir with
+                            | Some d -> d
+                            | None ->
+                                midnight_default_bundle_dir direct.source_path
+                          in
+                          compile_to output_dir)))
+      in
+      (match outcome with
+       | Ok code -> code
+       | Error error -> report_error ~json error)
+
+let midnight_direct args =
+  match Midnight_product_cli.parse_midnight_direct args with
+  | Midnight_product_cli.MHelp text ->
+      print_string text;
+      flush stdout;
+      0
+  | Midnight_product_cli.MError error ->
+      midnight_cli_error ~json:error.json error.message
+  | Midnight_product_cli.MParsed direct ->
+      let json = direct.common.json in
+      if midnight_is_directory direct.source_path then
+        midnight_bundle_direct direct
+      else begin
+        match
+          Cabol_parser.Parse.parse_and_validate_file ~copy_dirs:[]
+            direct.source_path
+        with
+        | Error err ->
+            Cabol_parser.Parse.print_error err;
+            report_error ~json (error "INPUT")
+        | Ok program ->
+            let issues = Cabol_validation.Type_checker.check_program program in
+            if issues <> [] then begin
+              List.iter
+                (fun (issue : Cabol_validation.Type_checker.warning) ->
+                  Printf.eprintf "%s:%d:%d: error: [%s] %s\n%!"
+                    issue.w_loc.filename issue.w_loc.line_start
+                    issue.w_loc.col_start issue.w_code issue.w_message)
+                issues;
+              report_error ~json (error "INPUT")
+            end
+            else
+              (match program.Cabol_common.Ast.environment.node.compiler_target with
+               | Cabol_common.Ast.MidnightZkirV1 ->
+                   (match direct.mode, direct.prove with
+                    | Midnight_product_cli.MDirect,
+                      Midnight_product_cli.Prove_bare ->
+                        midnight_cli_error ~json
+                          "--prove requires a scenarios file (SCENARIOS.json)"
+                    | Midnight_product_cli.MCheck, Midnight_product_cli.Prove_file _
+                    | Midnight_product_cli.MCheck, Midnight_product_cli.Prove_bare ->
+                        midnight_cli_error ~json
+                          "--prove requires a bundle directory; use midnight directly for a source file"
+                    | _ -> midnight_source_direct direct program)
+               | Cabol_common.Ast.CardanoUplcV3 ->
+                   midnight_cli_error ~json
+                     "midnight requires COMPILER-TARGET. MIDNIGHT-ZKIR-V1 in the CABOL source")
+      end

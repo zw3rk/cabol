@@ -1,7 +1,9 @@
 (** Uniform-CLI parity across all five language binaries ([cabol],
     [pascard], [adabasic], [cardalog], [karda]): [version]/[--version],
     [check], [compile] (with a source map), [run]/[eval], [cost],
-    [test], and [blaster] must accept their flags BOTH before and
+    [test], [blaster], and [midnight] (direct, check, and compile
+    forms, artifact formats, and stub-runner proving over a fake-ZKIR
+    bundle) must accept their flags BOTH before and
     after the positional FILE, with identical exit codes and outcome
     text.
 
@@ -32,6 +34,7 @@ type lang = {
   exe : string;
   file_name : string;
   source : string;
+  midnight_source : string;
   blaster_source : string;
     (** Source carrying an authentic-lineage Blaster theorem for the
         [<lang> blaster [FLAGS] FILE -o OUT_DIR] tests. *)
@@ -113,6 +116,27 @@ let langs =
         \       PROPERTY \"any redeemer accepts\" FORALL redeemer : int(0, 100).\n\
         \           EXPECT ACCEPT.\n\
         \       END TEST DIVISION.\n";
+      midnight_source =
+        "       IDENTIFICATION DIVISION.\n\
+         \       CONTRACT-ID. BOOLEAN-LEDGER-TRANSITION.\n\
+         \       ENVIRONMENT DIVISION.\n\
+         \       CONFIGURATION SECTION.\n\
+         \       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.\n\
+         \       DATA DIVISION.\n\
+         \       LEDGER-STORAGE SECTION.\n\
+         \       01  ACCEPTING PIC BOOLEAN VALUE FALSE.\n\
+         \       LINKAGE SECTION.\n\
+         \       01  RUN-INPUTS.\n\
+         \           05 PROPOSED PIC BOOLEAN.\n\
+         \       PROCEDURE DIVISION.\n\
+         \       ENTRY-POINT TRANSITION USING PROPOSED.\n\
+         \           IF ACCEPTING EQUAL PROPOSED\n\
+         \               REJECT-TRANSACTION BECAUSE \"STATE IS UNCHANGED\"\n\
+         \                   CODE \"BOOL-UNCHANGED\"\n\
+         \           END-IF.\n\
+         \           MOVE PROPOSED TO ACCEPTING WITH DISCLOSURE.\n\
+         \           EXIT-CIRCUIT.\n\
+         \       END CONTRACT BOOLEAN-LEDGER-TRANSITION.\n";
       accept_extra = [ "--unchecked"; "ledger-context" ];
     };
     {
@@ -147,6 +171,17 @@ let langs =
             test_block =
         "test 'always accepts' begin expect accept; end;\n\
         property 'any redeemer accepts' (redeemer: int(0, 100)) begin expect accept; end;\n";
+      midnight_source =
+        "program BooleanLedgerTransition;\n\
+         \  target MidnightZkirV1;\n\
+         \  circuit transition;\n\
+         \  ledger accepting: Boolean := False;\n\
+         \  params proposed: Boolean;\n\
+         \  begin\n\
+         \  require(accepting <> proposed);\n\
+         \  MidnightV1.write(accepting, proposed);\n\
+         \  return unit\n\
+         \  end.\n";
       accept_extra = [];
     };
     {
@@ -184,6 +219,20 @@ let langs =
         PROPERTY \"any redeemer accepts\" FORALL redeemer : int(0, 100)\n\
         EXPECT ACCEPT\n\
         END PROPERTY\n";
+      midnight_source =
+        "CONTRACT BooleanLedgerTransition\n\
+         TARGET MidnightZkirV1\n\
+         LEDGER Accepting AS BOOLEAN INITIAL FALSE\n\
+         VALIDATOR Transition\n\
+         \    ARGUMENT Proposed AS BOOLEAN\n\
+         \    IF Accepting = Proposed THEN\n\
+         \        REJECT \"STATE IS UNCHANGED\"\n\
+         \    ELSE\n\
+         \        WRITE Accepting := Proposed\n\
+         \        RETURN UNIT\n\
+         \    END IF\n\
+         END VALIDATOR\n\
+         END CONTRACT\n";
       accept_extra = [];
     };
     {
@@ -210,6 +259,21 @@ let langs =
             test_block =
         "test(always_accepts) :- expect(accept).\n\
         property(any_redeemer, [redeemer:int(0, 100)]) :- expect(accept).\n";
+      midnight_source =
+        ":- module(boolean_ledger_transition, [transition/2]).\n\
+         :- use_module(midnight_zkir_v1).\n\
+         :- target(midnight_zkir_v1).\n\
+         :- predicate(transition/2).\n\
+         :- argument(transition/2, 1, boolean, in).\n\
+         :- argument(transition/2, 2, boolean, in).\n\
+         :- determinism(transition/2, semidet).\n\
+         :- new_ledger(accepting, boolean, false).\n\
+         :- ledger_argument(transition/2, 1, accepting).\n\
+         :- public_input(transition/2, 2, proposed, boolean).\n\
+         :- write_after_success(transition/2, accepting, argument(2), once).\n\
+         :- entry(transition/2, unit).\n\
+         transition(false, true).\n\
+         transition(true, false).\n";
       accept_extra = [];
     };
     {
@@ -231,13 +295,23 @@ let langs =
             test_block =
         "/test[always_accepts;expect[accept]]\n\
         /prop[any_redeemer;redeemer:int(0,100);expect[accept]]\n";
+      midnight_source =
+        "imports:`MidnightV1;\n\
+         transitionLogic:{[current;proposed]\n\
+         \  require[\"STATE IS UNCHANGED\";current<>proposed];\n\
+         \  MidnightV1.write[`accepting;proposed]\n\
+         \ };\n\
+         transition:MidnightV1.booleanTransition[\n\
+         \  `accepting;0b;transitionLogic\n\
+         \ ];\n\
+         MidnightV1.export[`transition;transition];\n";
       accept_extra = [];
     };
   ]
 
 (** Run [<exe> <argv>...] in [cwd] (default: inherited), returning the
     exit code plus merged stdout/stderr. *)
-let run_cli ?(cwd = Sys.getcwd ()) exe argv =
+let run_cli ?env ?(cwd = Sys.getcwd ()) exe argv =
   let inner = Filename.quote_command exe argv in
   let cmd =
     if cwd = Sys.getcwd () then inner ^ " 2>&1"
@@ -246,7 +320,27 @@ let run_cli ?(cwd = Sys.getcwd ()) exe argv =
         [ "-c"; "cd " ^ Filename.quote cwd ^ " && " ^ inner ]
       ^ " 2>&1"
   in
-  let ic, oc, ec = Unix.open_process_full cmd (Unix.environment ()) in
+  let env =
+    match env with
+    | None -> Unix.environment ()
+    | Some pairs ->
+        let overrides =
+          List.map (fun (k, v) -> k ^ "=" ^ v) pairs
+        in
+        let kept =
+          List.filter
+            (fun entry ->
+              let key =
+                match String.index_opt entry '=' with
+                | Some i -> String.sub entry 0 i
+                | None -> entry
+              in
+              not (List.mem_assoc key pairs))
+            (Array.to_list (Unix.environment ()))
+        in
+        Array.of_list (kept @ overrides)
+  in
+  let ic, oc, ec = Unix.open_process_full cmd env in
   let out = Buffer.create 256 in
   (try
      while true do
@@ -283,7 +377,8 @@ let fixture_counter = ref 0
 (** Run [body dir file] with a fresh fixture tree holding only the
     language's accepting source as [file]; the tree is removed after.
     Each tree is unique so parallel OUnit runners cannot race on it. *)
-let with_fixture (l : lang) (body : string -> string -> unit) =
+let with_fixture ?source (l : lang) (body : string -> string -> unit) =
+  let source = Option.value source ~default:l.source in
   incr fixture_counter;
   let root =
     Filename.concat (Sys.getcwd ())
@@ -310,11 +405,11 @@ let with_fixture (l : lang) (body : string -> string -> unit) =
       if Sys.file_exists root then remove_tree root;
       Unix.mkdir root 0o755;
       let file = Filename.concat root l.file_name in
-      write_file file l.source;
+      write_file file source;
       body root file)
 
-let assert_run l ~expected_code argv ~must_contain =
-  let code, out = run_cli l.exe argv in
+let assert_run ?env l ~expected_code argv ~must_contain =
+  let code, out = run_cli ?env l.exe argv in
   assert_equal ~msg:(Printf.sprintf "%s %s" l.id (String.concat " " argv))
     ~printer:string_of_int expected_code code;
   List.iter
@@ -599,6 +694,302 @@ let blaster_tests (l : lang) =
               (contains out "no theorem declared")) );
   ]
 
+(* ---- Midnight uniform route (direct / check / compile, formats) ---- *)
+
+let with_midnight_fixture l body =
+  with_fixture ~source:l.midnight_source l body
+
+let midnight_tests (l : lang) =
+  [
+    ( "direct --json before FILE",
+      fun _ ->
+        with_midnight_fixture l (fun _root file ->
+            ignore
+              (assert_run l ~expected_code:0
+                 [ "midnight"; "--json"; file ]
+                 ~must_contain:
+                   [ "\"sourceChecked\":true";
+                     "\"target\":\"MIDNIGHT-ZKIR-V1\"" ])) );
+    ( "direct --json after FILE",
+      fun _ ->
+        with_midnight_fixture l (fun _root file ->
+            ignore
+              (assert_run l ~expected_code:0
+                 [ "midnight"; file; "--json" ]
+                 ~must_contain:[ "\"sourceChecked\":true" ])) );
+    ( "midnight check FILE",
+      fun _ ->
+        with_midnight_fixture l (fun _root file ->
+            ignore
+              (assert_run l ~expected_code:0
+                 [ "midnight"; "check"; file ]
+                 ~must_contain:[ "Check passed (source)." ])) );
+    ( "direct --format abi before FILE",
+      fun _ ->
+        with_midnight_fixture l (fun _root file ->
+            ignore
+              (assert_run l ~expected_code:0
+                 [ "midnight"; "--format"; "abi"; file ]
+                 ~must_contain:[ "\"frontendProvenance\"" ])) );
+    ( "direct --format compact after FILE",
+      fun _ ->
+        with_midnight_fixture l (fun _root file ->
+            ignore
+              (assert_run l ~expected_code:0
+                 [ "midnight"; file; "--format"; "compact" ]
+                 ~must_contain:[ "pragma language_version" ])) );
+    ( "direct --format zkir",
+      fun _ ->
+        with_midnight_fixture l (fun _root file ->
+            ignore
+              (assert_run l ~expected_code:0
+                 [ "midnight"; "--format"; "zkir"; file ]
+                 ~must_contain:[ "\"contract\"" ])) );
+    ( "direct --abi --out DIR before FILE writes ABI",
+      fun _ ->
+        with_midnight_fixture l (fun root file ->
+            let dir = Filename.concat root "abi-out" in
+            ignore
+              (assert_run l ~expected_code:0
+                 [ "midnight"; "--abi"; "--out"; dir; file ]
+                 ~must_contain:[]);
+            let abi = Filename.concat dir "contract.midnight-abi.json" in
+            assert_bool (l.id ^ " ABI artifact missing")
+              (Sys.file_exists abi);
+            assert_bool (l.id ^ " ABI artifact empty")
+              ((Unix.stat abi).Unix.st_size > 0);
+            assert_bool (l.id ^ " ABI artifact malformed")
+              (contains (read_file abi) "frontendProvenance")) );
+    ( "direct --format bogus fails",
+      fun _ ->
+        with_midnight_fixture l (fun _root file ->
+            let code, out =
+              run_cli l.exe [ "midnight"; "--format"; "bogus"; file ]
+            in
+            assert_bool (l.id ^ " bogus --format must fail") (code <> 0);
+            assert_bool
+              (Printf.sprintf "%s bogus --format must be named, got:\n%s"
+                 l.id out)
+              (contains out "--format")) );
+    ( "direct missing FILE fails",
+      fun _ ->
+        with_midnight_fixture l (fun root _file ->
+            let code, _out =
+              run_cli l.exe
+                [ "midnight"; Filename.concat root "missing.lang" ]
+            in
+            assert_bool (l.id ^ " missing FILE must fail") (code <> 0)) );
+    ( "direct wrong --target fails",
+      fun _ ->
+        with_midnight_fixture l (fun _root file ->
+            let code, out =
+              run_cli l.exe
+                [ "midnight"; "--target"; "CARDANO-UPLC-V3"; file ]
+            in
+            assert_bool (l.id ^ " wrong target must fail") (code <> 0);
+            assert_bool
+              (Printf.sprintf "%s wrong target must be named, got:\n%s"
+                 l.id out)
+              (contains out "Unsupported target")) );
+    ( "direct bare --prove fails naming scenarios",
+      fun _ ->
+        with_midnight_fixture l (fun _root file ->
+            let code, out = run_cli l.exe [ "midnight"; file; "--prove" ] in
+            assert_bool (l.id ^ " bare --prove must fail") (code <> 0);
+            assert_bool
+              (Printf.sprintf "%s bare --prove must name scenarios, got:\n%s"
+                 l.id out)
+              (contains out "scenarios")) );
+    ( "direct invalid source fails",
+      fun _ ->
+        with_midnight_fixture l (fun _root file ->
+            write_file file "garbage not valid\n";
+            let code, _out = run_cli l.exe [ "midnight"; file ] in
+            assert_bool (l.id ^ " invalid source must fail") (code <> 0)) );
+    ( "midnight compile without profile fails ENVIRONMENT",
+      fun _ ->
+        with_midnight_fixture l (fun root file ->
+            let code, out =
+              run_cli l.exe
+                [
+                  "midnight"; "compile"; file; "-o";
+                  Filename.concat root "bundle";
+                ]
+            in
+            assert_bool (l.id ^ " compile without profile must fail")
+              (code <> 0);
+            assert_bool
+              (Printf.sprintf
+                 "%s compile without profile must fail ENVIRONMENT, got:\n%s"
+                 l.id out)
+              (contains out "ENVIRONMENT")) );
+  ]
+
+(* ---- Midnight bundle + prove through a fake ZKIR tool and a stub
+   runtime runner (same fake-tool pattern as the lifecycle tests; the
+   real midnight-zkir/proof-adapter binaries are not in this env). ---- *)
+
+let json_set key value = function
+  | `Assoc rows -> `Assoc ((key, value) :: List.remove_assoc key rows)
+  | _ -> assert false
+
+let profile_fixture_path () =
+  let candidates =
+    [
+      "../midnight_product/fixtures/protocol-v1.json";
+      "test/midnight_product/fixtures/protocol-v1.json";
+      "../../test/midnight_product/fixtures/protocol-v1.json";
+    ]
+  in
+  match List.find_opt Sys.file_exists candidates with
+  | Some path -> path
+  | None ->
+      assert_failure
+        "protocol-v1.json fixture not found from uniform-cli cwd"
+
+let fake_toolchain_profile root =
+  let tool = Filename.concat root "fake-zkir" in
+  let script =
+    "#!/bin/sh\n\
+     if [ \"$1\" = --version ]; then printf 'midnight-zkir 2.1.0\\n'; exit 0; fi\n\
+     printf 'midnight:prover-key[v7](ir-source[v2]):fake-test-payload' > \"$3\"\n\
+     printf 'midnight:verifier-key[v6]:fake-test-payload' > \"$4\"\n"
+  in
+  write_file tool script;
+  Unix.chmod tool 0o700;
+  let doc = Yojson.Safe.from_string (read_file (profile_fixture_path ())) in
+  let profile =
+    match doc with
+    | `Assoc rows -> (
+        match List.assoc_opt "profile" rows with
+        | Some profile -> profile
+        | None -> assert false)
+    | _ -> assert false
+  in
+  let zkir =
+    match profile with
+    | `Assoc rows -> (
+        match List.assoc_opt "zkir" rows with
+        | Some zkir -> zkir
+        | None -> assert false)
+    | _ -> assert false
+  in
+  let sha = Digestif.SHA256.(to_hex (digest_string script)) in
+  let zkir =
+    json_set "path" (`String tool)
+      (json_set "sha256" (`String sha) zkir)
+  in
+  let profile = json_set "zkir" zkir profile in
+  let path = Filename.concat root "profile.json" in
+  write_file path (Yojson.Safe.to_string profile);
+  path
+
+let stub_runner root =
+  let path = Filename.concat root "stub-runner" in
+  let script =
+    "#!/usr/bin/env python3\n\
+     import json,sys\n\
+     req=json.load(sys.stdin)\n\
+     assert req['operation']=='prove', req['operation']\n\
+     print(json.dumps({'format':'cabol-midnight-product-result',\
+     'version':1,'ok':True,'operation':'prove',\
+     'result':{'proofVerified':'stub-verified'}}))\n"
+  in
+  write_file path script;
+  Unix.chmod path 0o700;
+  path
+
+let midnight_bundle_tests (l : lang) =
+  let compile_bundle root file profile =
+    let bundle = Filename.concat root "bundle" in
+    ignore
+      (assert_run l ~expected_code:0
+         [
+           "midnight"; "compile"; "--profile"; profile; "-o"; bundle; file;
+         ]
+         ~must_contain:[ "Compiled bundle" ]);
+    assert_bool (l.id ^ " bundle manifest missing")
+      (Sys.file_exists (Filename.concat bundle "manifest.json"));
+    bundle
+  in
+  [
+    ( "compile with fake ZKIR tool, then bundle check and --abi",
+      fun _ ->
+        with_midnight_fixture l (fun root file ->
+            let profile = fake_toolchain_profile root in
+            let bundle = compile_bundle root file profile in
+            ignore
+              (assert_run l ~expected_code:0
+                 [ "midnight"; bundle ]
+                 ~must_contain:[ "Check passed (bundle)." ]);
+            ignore
+              (assert_run l ~expected_code:0
+                 [ "midnight"; bundle; "--abi" ]
+                 ~must_contain:[ "\"frontendProvenance\"" ])) );
+    ( "--prove bundle through stub runner",
+      fun _ ->
+        with_midnight_fixture l (fun root file ->
+            let profile = fake_toolchain_profile root in
+            let bundle = compile_bundle root file profile in
+            let runner = stub_runner root in
+            let scenarios = Filename.concat root "scenarios.json" in
+            write_file scenarios "{}";
+            ignore
+              (assert_run
+                 ~env:[ ("CABOL_MIDNIGHT_RUNTIME_RUNNER", runner) ]
+                 l ~expected_code:0
+                 [
+                   "midnight"; bundle; "--prove"; scenarios;
+                   "--profile"; profile;
+                 ]
+                 ~must_contain:[ "stub-verified" ])) );
+    ( "--prove source compiles then proves (stub runner)",
+      fun _ ->
+        with_midnight_fixture l (fun root file ->
+            let profile = fake_toolchain_profile root in
+            let runner = stub_runner root in
+            let scenarios = Filename.concat root "scenarios.json" in
+            write_file scenarios "{}";
+            let bundle = Filename.concat root "bundle-src" in
+            ignore
+              (assert_run
+                 ~env:[ ("CABOL_MIDNIGHT_RUNTIME_RUNNER", runner) ]
+                 l ~expected_code:0
+                 [
+                   "midnight"; file; "--prove"; scenarios;
+                   "--profile"; profile; "--out"; bundle;
+                 ]
+                 ~must_contain:[ "stub-verified" ]);
+            assert_bool (l.id ^ " proved bundle manifest missing")
+              (Sys.file_exists (Filename.concat bundle "manifest.json"))) );
+    ( "--prove without runner fails ENVIRONMENT",
+      fun _ ->
+        with_midnight_fixture l (fun root file ->
+            let profile = fake_toolchain_profile root in
+            let bundle = compile_bundle root file profile in
+            let scenarios = Filename.concat root "scenarios.json" in
+            write_file scenarios "{}";
+            (* Empty runner override: no runner leaks in from the
+               outer environment, and the process env is untouched. *)
+            let code, out =
+              run_cli
+                ~env:[ ("CABOL_MIDNIGHT_RUNTIME_RUNNER", "") ]
+                l.exe
+                [
+                  "midnight"; bundle; "--prove"; scenarios;
+                  "--profile"; profile;
+                ]
+            in
+            assert_bool (l.id ^ " prove without runner must fail")
+              (code <> 0);
+            assert_bool
+              (Printf.sprintf
+                 "%s prove without runner must fail ENVIRONMENT, got:\n%s"
+                 l.id out)
+              (contains out "ENVIRONMENT")) );
+  ]
+
+
 let tests =
   List.concat_map
     (fun l ->
@@ -614,6 +1005,8 @@ let tests =
         group "cost" (cost_tests l);
         group "test" (test_tests l);
         group "blaster" (blaster_tests l);
+        group "midnight" (midnight_tests l);
+        group "midnight-bundle" (midnight_bundle_tests l);
       ])
     langs
 

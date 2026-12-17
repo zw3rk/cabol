@@ -363,14 +363,15 @@
 ; `dune runtest`.
 (test
  (name test_uniform_cli)
- (libraries ounit2 str unix)
+ (libraries ounit2 str unix yojson digestif)
  (modules test_uniform_cli)
  (deps
   ../src/cabol.exe
   ../src/pascard/pascard_main.exe
   ../src/adabasic/adabasic_main.exe
   ../src/cardalog/cardalog_main.exe
-  ../src/karda/karda_main.exe)
+  ../src/karda/karda_main.exe
+  ../midnight_product/fixtures/protocol-v1.json)
  (action
   (setenv UNIFORM_CLI_CABOL %{dep:../src/cabol.exe}
    (setenv UNIFORM_CLI_PASCARD %{dep:../src/pascard/pascard_main.exe}

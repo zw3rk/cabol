@@ -41,6 +41,7 @@ let usage () =
       "                   [--context DATA|@FILE] [--pluc] [-O LEVEL] [flags]";
       "  adabasic eval FILE.abas [same flags as run]  (alias of run)";
       "  adabasic cost FILE.abas [flags]  (flat_bytes/ast_size/cpu/mem)";
+      "  adabasic midnight [FLAGS] FILE.abas  (flags may precede or follow FILE)";
       "  adabasic blaster [FLAGS] FILE.abas -o OUT_DIR";
       "  adabasic test FILE.abas [--cases N] [--seed N] [--max-shrinks N]";
       "                   [--unchecked=CLASS[,CLASS...] | --checked=CLASS|all] [-O LEVEL] [--pluc]";
@@ -567,25 +568,7 @@ let cmd_test args =
           | Ok (arts, _policy) -> Some arts
           | Error _ -> None)
 
-let main () =
-  match Array.to_list Sys.argv with
-  | _ :: "blaster" :: rest -> (
-      match
-        Cabol_blaster.Blaster_family.parse_blaster_argv ~language:Adabasic rest
-      with
-      | Error status -> status
-      | Ok args ->
-          Cabol_blaster.Blaster_family.run_family_blaster ~language:Adabasic
-            args blaster_compile)
-  | _ :: args
-    when Cabol_midnight_frontend.Frontend_cli.selected
-           ~claims_source:(fun ~filename ~source ->
-             Midnight_map_check.claims_composition_source ~filename ~source
-             || Midnight_map_check.claims_source ~filename ~source
-             || Midnight_bounded_vector.claims_source ~filename ~source
-             || Midnight_privacy_check.claims_source ~filename ~source
-             || Midnight_syntax.claims_source ~filename ~source)
-           args ->
+let run_midnight_frontend args =
       Cabol_midnight_frontend.Frontend_cli.run
         ~bounded_source:
           { claims_source = Midnight_bounded_vector.claims_source;
@@ -600,6 +583,28 @@ let main () =
           { claims_source = Midnight_privacy_check.claims_source;
             check_source = Midnight_privacy_check.check_source }
         ~check_source:Midnight_check.check_source args
+
+let main () =
+  match Array.to_list Sys.argv with
+  | _ :: "blaster" :: rest -> (
+      match
+        Cabol_blaster.Blaster_family.parse_blaster_argv ~language:Adabasic rest
+      with
+      | Error status -> status
+      | Ok args ->
+          Cabol_blaster.Blaster_family.run_family_blaster ~language:Adabasic
+            args blaster_compile)
+  | _ :: ("midnight" :: _ as args) -> run_midnight_frontend args
+  | _ :: args
+    when Cabol_midnight_frontend.Frontend_cli.selected
+           ~claims_source:(fun ~filename ~source ->
+             Midnight_map_check.claims_composition_source ~filename ~source
+             || Midnight_map_check.claims_source ~filename ~source
+             || Midnight_bounded_vector.claims_source ~filename ~source
+             || Midnight_privacy_check.claims_source ~filename ~source
+             || Midnight_syntax.claims_source ~filename ~source)
+           args ->
+      run_midnight_frontend args
   | [] | [ _ ] ->
       usage ();
       1

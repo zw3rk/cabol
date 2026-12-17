@@ -3,7 +3,12 @@ let directory path =
   try (Unix.stat path).Unix.st_kind = Unix.S_DIR
   with Unix.Unix_error _ -> false
 
+let strip_midnight = function
+  | "midnight" :: rest -> rest
+  | args -> args
+
 let selected args =
+  let args = strip_midnight args in
   match args with
   | "check" :: rest when List.mem "--prove" rest -> true
   | _ ->
@@ -62,7 +67,17 @@ let prove descriptor scenarios (common : Midnight_product_cli.common) =
     | Some path -> ["witnessConfigPath", `String (Midnight_product_config.absolute path)]) in
   unwrap (Midnight_product_bridge.invoke ~runner ~timeout_seconds:(float_of_int seconds) ~request ())
 
+let prove_descriptor ~descriptor ~scenarios common =
+  try
+    let response = prove descriptor scenarios common in
+    Ok (response.Midnight_product_bridge.result, response.exit_code)
+  with
+  | Rejected error -> Error error
+  | Sys_error _ | Unix.Unix_error _ | Yojson.Json_error _ ->
+      Error (Midnight_product_bridge.error "ENVIRONMENT")
+
 let run args =
+  let args = strip_midnight args in
   if not (selected args) then None else
   let json = List.mem "--json" args in
   let result = try

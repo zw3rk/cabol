@@ -1237,6 +1237,10 @@ let test_requested () =
 
 let main () =
   run_cabol_blaster ();
+  (match Array.to_list Sys.argv with
+   | _ :: ("midnight" :: _ as args) ->
+       exit (Midnight_product_commands.midnight_direct args)
+   | _ -> ());
   try
     (match
        (if source_check_requested () then Midnight_product_cli.Unhandled

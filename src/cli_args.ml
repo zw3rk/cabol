@@ -407,6 +407,7 @@ let parse_args ?(raise_errors=false) () =
      \ \ parse       Parse and validate a CABOL source file\n\
      \ \ ast         Parse and display the AST\n\
      \ \ cps         Transform to CPS and display\n\
+     \ \ midnight    Uniform Midnight route: midnight [FLAGS] FILE\n\
      \ \ compile     Compile to UPLC or a Midnight bundle\n\
      \ \ check       Check a source or Midnight bundle offline\n\
      \ \ deploy      Deploy a checked Midnight bundle\n\

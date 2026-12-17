@@ -166,6 +166,7 @@ let usage () =
     \  flags may precede or follow FILE; run/eval/cost accept -O LEVEL,\n\
     \  --datum/--redeemer/--context DATA|@FILE, --pluc, --params, and\n\
     \  legacy --tx-signer NAME / --tx-validity-lower N (eval fixture)\n\
+    \  pascard midnight [FLAGS] FILE.pascard   (flags may precede or follow FILE)\n\
     \  pascard blaster [FLAGS] FILE.pascard -o OUT_DIR\n\
     \  pascard version\n\
     \  pascard help\n\
@@ -1236,23 +1237,7 @@ let cmd_test args =
                 None)
               else out.artifacts)
 
-let main () =
-  match Array.to_list Sys.argv with
-  | _ :: "blaster" :: rest -> (
-      match
-        Cabol_blaster.Blaster_family.parse_blaster_argv ~language:Pascard rest
-      with
-      | Error status -> status
-      | Ok args ->
-          Cabol_blaster.Blaster_family.run_family_blaster ~language:Pascard
-            args blaster_compile)
-  | _ :: args when Cabol_midnight_frontend.Frontend_cli.selected
-      ~claims_source:(fun ~filename ~source ->
-        Midnight_map_check.claims_composition_source ~filename ~source
-        || Midnight_map_check.claims_source ~filename ~source
-        || Midnight_bounded_vector.claims_source ~filename ~source
-        || Midnight_privacy_check.claims_source ~filename ~source
-        || Midnight_syntax.claims_source ~filename ~source) args ->
+let run_midnight_frontend args =
       Cabol_midnight_frontend.Frontend_cli.run
         ~bounded_source:{ claims_source = Midnight_bounded_vector.claims_source;
                           check_source = Midnight_bounded_vector.check_source }
@@ -1271,6 +1256,26 @@ let main () =
               span = { Cabol_midnight.Checked_input.filename = span.file;
                 line_start = span.start_p.line; col_start = span.start_p.col;
                 line_end = span.end_p.line; col_end = span.end_p.col } }) diagnostics)) args
+
+let main () =
+  match Array.to_list Sys.argv with
+  | _ :: "blaster" :: rest -> (
+      match
+        Cabol_blaster.Blaster_family.parse_blaster_argv ~language:Pascard rest
+      with
+      | Error status -> status
+      | Ok args ->
+          Cabol_blaster.Blaster_family.run_family_blaster ~language:Pascard
+            args blaster_compile)
+  | _ :: ("midnight" :: _ as args) -> run_midnight_frontend args
+  | _ :: args when Cabol_midnight_frontend.Frontend_cli.selected
+      ~claims_source:(fun ~filename ~source ->
+        Midnight_map_check.claims_composition_source ~filename ~source
+        || Midnight_map_check.claims_source ~filename ~source
+        || Midnight_bounded_vector.claims_source ~filename ~source
+        || Midnight_privacy_check.claims_source ~filename ~source
+        || Midnight_syntax.claims_source ~filename ~source) args ->
+      run_midnight_frontend args
   | [] | [ _ ] ->
       usage ();
       1

@@ -2640,7 +2640,18 @@ moved unit is listed in the lane report with its value check).
 
 CABOL, AdaBasic, PasCard, Karda and CardaLog use the same installed `check`,
 `compile` and `check BUNDLE --prove` route while keeping their own source
-syntax. The opt-in qualification covers C1–C8 in all five frontends. C1–C5
+syntax. All five binaries also expose the uniform direct route
+`<lang> midnight [FLAGS] FILE` (flags before or after `FILE`), alongside the
+historical `<lang> midnight check|compile ...` forms and each binary's
+existing `check|compile` Midnight auto-detection. In direct form, a directory
+`FILE` is a bundle (offline check, `--abi`, or `--prove SCENARIOS.json`
+through the local proof runner) and a source `FILE` is admitted and lowered
+through the shared product service. `--format compact|zkir|abi|json` emits
+that artifact (to stdout, or into `--out DIR`); `--format bundle|all`,
+`compile`, and `--prove` on a source compile a full bundle first and need a
+`--profile` plus the pinned ZKIR tool (absent tools fail closed as
+`ENVIRONMENT`, never as success). `--verify` is an admission/package check
+with no proof claim (`proofVerified` stays `not-requested`). The opt-in qualification covers C1–C8 in all five frontends. C1–C5
 and C7–C8 are exact map shapes and require `CABOL_MIDNIGHT_MAP_READS=1`;
 C6 is a bounded vector form. This is not general map, array or relation
 support.

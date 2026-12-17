@@ -23,8 +23,7 @@ let usage () =
     \                             [--blueprint] [--unchecked=CLASS[,CLASS...] | --checked=CLASS|all]\n\
     \  cardalog blaster [FLAGS] FILE.clog -o OUT_DIR\n\
     \  cardalog version\n\
-    \  cardalog midnight check FILE [--target MIDNIGHT-ZKIR-V1] [--json]\n\
-    \  cardalog midnight compile FILE -o BUNDLE --profile PATH [--target MIDNIGHT-ZKIR-V1]\n\
+    \  cardalog midnight [FLAGS] FILE  (flags may precede or follow FILE)\n\
     \n\
     CardaLog is Edinburgh / ISO Prolog: Horn clauses over Plutus V3 data.\n\
     --params supplies SUB-PARAM-1 deployment values (JSON sidecar); without it a\n\
@@ -499,8 +498,7 @@ let main () =
   | [] | [ _ ] -> usage (); 1
   | _ :: "midnight" :: ("help" | "-h" | "--help") :: _ | _ :: "midnight" :: [] ->
       print_string
-        "  cardalog midnight check FILE [--target MIDNIGHT-ZKIR-V1] [--json]\n\
-        \  cardalog midnight compile FILE -o BUNDLE --profile PATH [--target MIDNIGHT-ZKIR-V1]\n";
+        "  cardalog midnight [FLAGS] FILE  (flags may precede or follow FILE)\n";
       0
   | _ :: "midnight" :: rest -> run_midnight rest
   | _ :: ("help" | "-h" | "--help") :: _ -> usage (); 0

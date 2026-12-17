@@ -1079,10 +1079,12 @@ let main () =
       0
   | _ :: "version" :: _ | _ :: "--version" :: _ | _ :: "-v" :: _ ->
       cmd_version ()
+  | _ :: ("midnight" :: _ as args) -> run_midnight_cli args
   | _ :: (("compile" | "check") as command) :: rest
     when Cabol_midnight_frontend.Frontend_cli.selected
            ~claims_source:(fun ~filename ~source ->
-             Midnight_map_check.claims_source ~filename ~source
+             Midnight_map_check.claims_composition_source ~filename ~source
+             || Midnight_map_check.claims_source ~filename ~source
              || Midnight_vector_check.claims_source ~filename ~source
              || Midnight_privacy_check.claims_source ~filename ~source
              || Midnight_frontend.claims_source ~filename ~source) (command :: rest) ->

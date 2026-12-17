@@ -1,12 +1,15 @@
 (** Shared source-file CLI for Midnight frontend executables. Parsing and source
     admission are delegated to the owning frontend; this module only admits the
     immutable checked contract into the shared product service. *)
-type command = Check | Compile
+type command = Check | Compile | Direct
 
 type options = {
   command : command;
   source_path : string;
   output_dir : string option;
+  format : Midnight_product_cli.midnight_format option;
+  prove : Midnight_product_cli.midnight_prove;
+  verify : bool;
   common : Midnight_product_cli.common;
 }
 

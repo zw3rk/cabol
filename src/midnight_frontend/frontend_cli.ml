@@ -1,9 +1,12 @@
-type command = Check | Compile
+type command = Check | Compile | Direct
 
 type options = {
   command : command;
   source_path : string;
   output_dir : string option;
+  format : Midnight_product_cli.midnight_format option;
+  prove : Midnight_product_cli.midnight_prove;
+  verify : bool;
   common : Midnight_product_cli.common;
 }
 
@@ -43,123 +46,26 @@ type bounded_source = {
      Cabol_midnight.Checked_input.diagnostic list) result;
 }
 
-let help = {|Midnight source commands:
-  frontend check SOURCE [--target MIDNIGHT-ZKIR-V1] [--json]
-  frontend compile SOURCE -o BUNDLE --profile PATH
-      [--network NAME] [--timeout SECONDS] [--target MIDNIGHT-ZKIR-V1] [--json]
-      [--zkir-version VERSION] [--ledger-version VERSION] [--ir-major 2|3]
-  frontend check BUNDLE [--prove SCENARIOS.json] [--profile PATH]
-      [--state-dir PATH] [--witness-config PATH] [--timeout SECONDS] [--json]
-
-Only the MIDNIGHT-ZKIR-V1 target is accepted by this frontend.
-|}
-
-exception Invalid of string * bool
-
 let parse args =
-  let json_requested = List.mem "--json" args in
-  let bad message = raise (Invalid (message, json_requested)) in
-  match args with
-  | ("check" | "compile" as command_name) :: rest ->
-      (try
-         let profile_path = ref None and network = ref None in
-         let timeout_seconds = ref None and json = ref false in
-         let target = ref None and output_dir = ref None in
-         let zkir_version = ref None and ledger_version = ref None in
-         let ir_major = ref None in
-         let source_path = ref None and seen = Hashtbl.create 8 in
-         let once option =
-           if Hashtbl.mem seen option then bad ("Duplicate option " ^ option);
-           Hashtbl.add seen option ()
-         in
-         let value option = function
-           | value :: remaining
-             when value <> "" && not (String.starts_with ~prefix:"--" value) ->
-               value, remaining
-           | _ -> bad ("Missing value for " ^ option)
-         in
-         let set_text option target_ref remaining =
-           once option;
-           let value, remaining = value option remaining in
-           target_ref := Some value;
-           remaining
-         in
-         let rec collect = function
-           | [] -> ()
-           | ("--help" | "-h") :: _ -> raise Exit
-           | "--profile" :: remaining -> collect (set_text "--profile" profile_path remaining)
-           | "--network" :: remaining -> collect (set_text "--network" network remaining)
-           | "--target" :: remaining -> collect (set_text "--target" target remaining)
-           | "--timeout" :: remaining ->
-               once "--timeout";
-               let value, remaining = value "--timeout" remaining in
-               (match int_of_string_opt value with
-                | Some seconds when seconds > 0 && seconds <= 86400 ->
-                    timeout_seconds := Some seconds
-                | _ -> bad "--timeout requires a positive whole number at most 86400");
-               collect remaining
-           | "--zkir-version" :: remaining ->
-               collect (set_text "--zkir-version" zkir_version remaining)
-           | "--ledger-version" :: remaining ->
-               collect (set_text "--ledger-version" ledger_version remaining)
-           | "--ir-major" :: remaining ->
-               once "--ir-major";
-               let value, remaining = value "--ir-major" remaining in
-               (match int_of_string_opt value with
-                | Some major when major = 2 || major = 3 ->
-                    ir_major := Some major
-                | _ -> bad "--ir-major requires 2 or 3");
-               collect remaining
-           | "--json" :: remaining ->
-               once "--json";
-               json := true;
-               collect remaining
-           | "-o" :: remaining when command_name = "compile" ->
-               collect (set_text "-o" output_dir remaining)
-           | "-o" :: _ -> bad "-o is available only for compile"
-           | "--" :: _ -> bad "Literal trailing arguments are unsupported"
-           | value :: _ when String.starts_with ~prefix:"-" value ->
-               bad "Unknown option"
-           | value :: remaining ->
-               (match !source_path with
-                | None -> source_path := Some value; collect remaining
-                | Some _ -> bad "Extra positional input")
-         in
-         collect rest;
-         let target_ok = function
-           | None | Some "MIDNIGHT-ZKIR-V1" | Some "MidnightZkirV1" -> true
-           | Some _ -> false
-         in
-         if not (target_ok !target) then bad "Unsupported target";
-         let source_path = match !source_path with
-           | Some path when path <> "-" -> path
-           | Some _ -> bad "Standard input is unsupported"
-           | None -> bad "Missing source path" in
-         let command = if command_name = "check" then Check else Compile in
-         (match command, !output_dir with
-          | Check, None -> ()
-          | Check, Some _ -> bad "-o is available only for compile"
-          | Compile, Some _ -> ()
-          | Compile, None -> bad "compile requires -o BUNDLE");
-         Parsed {
-           command;
-           source_path;
-           output_dir = !output_dir;
-           common = {
-             Midnight_product_cli.profile_path = !profile_path;
-             network = !network;
-             state_directory = None;
-             witness_config_path = None;
-             timeout_seconds = !timeout_seconds;
-             json = !json;
-            zkir_version = !zkir_version; ledger_version = !ledger_version;
-            ir_major = !ir_major;
-           };
-         }
-       with
-       | Invalid (message, json) -> Error { message; json }
-       | Exit -> Help help)
-  | _ -> Error { message = "Expected check or compile"; json = json_requested }
+  match Midnight_product_cli.parse_midnight_direct args with
+  | Midnight_product_cli.MParsed direct ->
+      Parsed
+        {
+          command =
+            (match direct.Midnight_product_cli.mode with
+             | Midnight_product_cli.MCheck -> Check
+             | Midnight_product_cli.MCompile -> Compile
+             | Midnight_product_cli.MDirect -> Direct);
+          source_path = direct.source_path;
+          output_dir = direct.output_dir;
+          format = direct.format;
+          prove = direct.prove;
+          verify = direct.verify;
+          common = direct.common;
+        }
+  | Midnight_product_cli.MHelp text -> Help text
+  | Midnight_product_cli.MError error ->
+      Error { message = error.message; json = error.json }
 
 let read_source path =
   let channel = open_in_bin path in
@@ -167,6 +73,9 @@ let read_source path =
     really_input_string channel (in_channel_length channel))
 
 let selected ~claims_source args =
+  let args =
+    match args with "midnight" :: rest -> rest | args -> args
+  in
   if Frontend_bundle.selected args then true else match args with
   | ("check" | "compile") :: rest ->
       let rec scan source = function
@@ -174,6 +83,7 @@ let selected ~claims_source args =
         | "--source" :: path :: rest -> scan (Some path) rest
         | ("-o" | "--out" | "--compact-out" | "--map" | "--fingerprint"
           | "--params" | "--mode" | "--profile" | "--network" | "--timeout"
+          | "--state-dir" | "--witness-config" | "--format"
           | "--zkir-version" | "--ledger-version" | "--ir-major")
           :: _ :: rest -> scan source rest
         | flag :: rest when String.starts_with ~prefix:"-" flag -> scan source rest
@@ -264,6 +174,181 @@ let report_cli_error ~json message =
   else Printf.eprintf "error: %s\n%!" message;
   2
 
+let is_directory path =
+  try (Unix.stat path).Unix.st_kind = Unix.S_DIR
+  with Unix.Unix_error _ -> false
+
+let rec mkdir_p path =
+  if path = "" || path = "." || Sys.file_exists path then ()
+  else begin
+    mkdir_p (Filename.dirname path);
+    try Unix.mkdir path 0o755 with Unix.Unix_error _ -> ()
+  end
+
+let write_text_file path text =
+  let channel = open_out_bin path in
+  Fun.protect ~finally:(fun () -> close_out_noerr channel) (fun () ->
+    output_string channel text)
+
+let read_text_file path =
+  let channel = open_in_bin path in
+  Fun.protect ~finally:(fun () -> close_in_noerr channel) (fun () ->
+    really_input_string channel (in_channel_length channel))
+
+(** Artifact text for the pure (toolchain-free) direct formats. [bundle]
+    and [all] are handled by [Product_service.compile], never here. *)
+let artifact_for format prepared =
+  let module F = Midnight_product_cli in
+  let module P = Cabol_midnight.Product_service in
+  match format with
+  | F.Abi -> Some ("contract.midnight-abi.json", P.abi_text prepared)
+  | F.Compact ->
+      Some ("contract.compact", Cabol_midnight.Compact_gen.render (P.ir prepared))
+  | F.Zkir ->
+      Some
+        ( "contract.midnight-exec.json",
+          Cabol_midnight.Exec_ir_emit.render (P.ir prepared) )
+  | F.Json | F.Bundle | F.All -> None
+
+let emit_artifact ~json ~output_dir format prepared =
+  match artifact_for format prepared with
+  | None -> assert false
+  | Some (name, text) -> begin
+      match output_dir with
+      | None ->
+          print_string text;
+          if not (String.ends_with ~suffix:"\n" text) then print_newline ();
+          flush stdout;
+          0
+      | Some dir ->
+          mkdir_p dir;
+          let path = Filename.concat dir name in
+          write_text_file path text;
+          if json then
+            print_json (Cabol_midnight.Product_service.source_check_json prepared)
+          else Printf.printf "Wrote %s.\n%!" path;
+          0
+    end
+
+let default_bundle_dir source_path =
+  let base =
+    try Filename.chop_extension source_path
+    with Invalid_argument _ -> source_path
+  in
+  base ^ ".midnight"
+
+let output_or_stdout ~json ~output_dir name source_path : (unit, unit) result =
+  let text : (string, unit) result =
+    try Ok (read_text_file source_path)
+    with Sys_error _ | Unix.Unix_error _ -> Error ()
+  in
+  match text with
+  | Error () -> Error ()
+  | Ok text -> begin
+      match output_dir with
+      | None ->
+          print_string text;
+          if not (String.ends_with ~suffix:"\n" text) then print_newline ();
+          flush stdout;
+          Ok ()
+      | Some dir ->
+          mkdir_p dir;
+          let path = Filename.concat dir name in
+          write_text_file path text;
+          if not json then Printf.printf "Wrote %s.\n%!" path;
+          Ok ()
+    end
+
+exception Bundle_abort of int
+
+(** Direct [<lang> midnight BUNDLE ...]: offline package check, ABI
+    extraction, or proof through the local runner. Never source admission. *)
+let run_direct_bundle options =
+  let json = options.common.Midnight_product_cli.json in
+  let fail_with kind =
+    raise (Bundle_abort (report_product_error ~json
+                           (Midnight_product_bridge.error kind)))
+  in
+  try
+    let descriptor =
+      match
+        Cabol_midnight.Direct_package_check.check
+          ~root:(Midnight_product_config.absolute options.source_path)
+      with
+      | Ok descriptor -> descriptor
+      | Error _ -> fail_with "PACKAGE"
+    in
+    let field key =
+      match descriptor with
+      | `Assoc rows -> (
+          match List.assoc_opt key rows with
+          | Some value -> value
+          | None -> fail_with "PACKAGE")
+      | _ -> fail_with "PACKAGE"
+    in
+    let module F = Midnight_product_cli in
+    (match options.format with
+     | Some (F.Compact | F.Zkir) ->
+         report_cli_error ~json
+           "--format compact/zkir is unavailable for a bundle directory; use abi, json, bundle, or all"
+     | Some F.Abi ->
+         let root = match field "root" with `String s -> s | _ -> "" in
+         let abi_path = Filename.concat root "contract.midnight-abi.json" in
+         (match output_or_stdout ~json ~output_dir:options.output_dir
+                  "contract.midnight-abi.json" abi_path with
+          | Ok () -> 0
+          | Error () -> fail_with "PACKAGE")
+     | _ -> begin
+         match options.prove with
+         | F.Prove_bare ->
+             report_cli_error ~json
+               "--prove requires a scenarios file (SCENARIOS.json)"
+         | F.Prove_file scenarios -> begin
+             match
+               Frontend_bundle.prove_descriptor ~descriptor ~scenarios
+                 options.common
+             with
+             | Error error -> report_product_error ~json error
+             | Ok (result, code) ->
+                 print_json result;
+                 code
+           end
+         | F.No_prove ->
+             let circuits = field "circuits" in
+             let deployment_ready =
+               match circuits with
+               | `List rows ->
+                   List.exists
+                     (fun row ->
+                       match row with
+                       | `Assoc fields ->
+                           List.assoc_opt "class" fields
+                           = Some (`String "provable")
+                       | _ -> false)
+                     rows
+               | _ -> false
+             in
+             let report =
+               `Assoc
+                 [
+                   "format", `String "cabol-bundle-check";
+                   "version", `Int 1;
+                   "kind", `String "bundle";
+                   "packageDigest", field "packageDigest";
+                   "compileSucceeded", `Bool true;
+                   "artifactReady", `Bool true;
+                   "deploymentReady", `Bool deployment_ready;
+                   "proofVerified", `String "not-requested";
+                   "chainOutcome", `String "not-requested";
+                   "circuits", circuits;
+                 ]
+             in
+             if json then print_json report
+             else Printf.printf "Check passed (bundle).\n%!";
+             0
+       end)
+  with Bundle_abort code -> code
+
 let run ?(bounded_source : bounded_source option)
     ?(composition_source : composition_source option)
     ?(map_source : map_source option) ?(privacy_source : privacy_source option)
@@ -288,6 +373,9 @@ let run ?(bounded_source : bounded_source option)
           report_product_error ~json
             (Midnight_product_bridge.error "ENVIRONMENT")
       | Ok sel ->
+          if options.command = Direct && is_directory options.source_path then
+            run_direct_bundle options
+          else
           let admitted = try
         let source = read_source options.source_path in
         let filename = options.source_path in
@@ -332,48 +420,101 @@ let run ?(bounded_source : bounded_source option)
       (match admitted with
        | Error diagnostics -> report_diagnostics ~json diagnostics
        | Ok (prepared, source_digest) ->
-                match options.command with
-                | Check ->
-                    let report = Cabol_midnight.Product_service.source_check_json prepared in
-                    if json then print_json report
-                    else Printf.printf "Check passed (source).\n%!";
-                    0
-                | Compile ->
-                    let selected = Midnight_product_config.load options.common in
-                    (match selected with
-                     | Error error -> report_product_error ~json error
-                     | Ok selected ->
-                         let toolchain =
-                           Midnight_product_config.toolchain
-                             ?zkir_version:options.common.zkir_version
-                             ?ledger_version:options.common.ledger_version
-                             ?ir_major:options.common.ir_major
-                             selected
-                         in
-                         (match toolchain with
-                          | Error error -> report_product_error ~json error
-                          | Ok toolchain ->
-                              let output_dir = Option.get options.output_dir in
-                              match Cabol_midnight.Product_service.compile
-                                ?timeout_seconds:options.common.timeout_seconds
-                                prepared ~toolchain ~source_digest ~output_dir () with
-                              | Error _ ->
-                                  report_product_error ~json
-                                    (Midnight_product_bridge.error "ENVIRONMENT")
-                              | Ok result ->
-                                  let descriptor = result.descriptor in
-                                  let report = `Assoc [
-                                    "format", `String "cabol-bundle-check";
-                                    "version", `Int 1;
-                                    "kind", `String "bundle";
-                                    "packageDigest", Yojson.Safe.Util.member "packageDigest" descriptor;
-                                    "compileSucceeded", `Bool result.compile_succeeded;
-                                    "artifactReady", `Bool result.artifact_ready;
-                                    "deploymentReady", `Bool result.deployment_ready;
-                                    "proofVerified", `String result.proof_verified;
-                                    "chainOutcome", `String "not-requested";
-                                    "circuits", Yojson.Safe.Util.member "circuits" descriptor;
-                                  ] in
-                                  if json then print_json report
-                                  else Printf.printf "Compiled bundle %s.\n%!" output_dir;
-                                  0))))
+           let do_compile (output_dir : string) :
+               (Cabol_midnight.Direct_lifecycle.compilation,
+                Midnight_product_bridge.error)
+               result =
+             match Midnight_product_config.load options.common with
+             | Error error -> Error error
+             | Ok selected ->
+                 let toolchain =
+                   Midnight_product_config.toolchain
+                     ?zkir_version:options.common.zkir_version
+                     ?ledger_version:options.common.ledger_version
+                     ?ir_major:options.common.ir_major
+                     selected
+                 in
+                 (match toolchain with
+                  | Error error -> Error error
+                  | Ok toolchain ->
+                      (match Cabol_midnight.Product_service.compile
+                               ?timeout_seconds:options.common.timeout_seconds
+                               prepared ~toolchain ~source_digest ~output_dir () with
+                       | Error _ ->
+                           Error (Midnight_product_bridge.error "ENVIRONMENT")
+                       | Ok result -> Ok result))
+           in
+           let print_compiled (output_dir : string)
+               (result : Cabol_midnight.Direct_lifecycle.compilation) =
+             let descriptor = result.descriptor in
+             let report = `Assoc [
+               "format", `String "cabol-bundle-check";
+               "version", `Int 1;
+               "kind", `String "bundle";
+               "packageDigest", Yojson.Safe.Util.member "packageDigest" descriptor;
+               "compileSucceeded", `Bool result.compile_succeeded;
+               "artifactReady", `Bool result.artifact_ready;
+               "deploymentReady", `Bool result.deployment_ready;
+               "proofVerified", `String result.proof_verified;
+               "chainOutcome", `String "not-requested";
+               "circuits", Yojson.Safe.Util.member "circuits" descriptor;
+             ] in
+             if json then print_json report
+             else Printf.printf "Compiled bundle %s.\n%!" output_dir;
+             0
+           in
+           let check_output () =
+             let report = Cabol_midnight.Product_service.source_check_json prepared in
+             if json then print_json report
+             else Printf.printf "Check passed (source).\n%!";
+             0
+           in
+           (match options.command with
+            | Check ->
+                (match options.prove with
+                 | Midnight_product_cli.No_prove -> check_output ()
+                 | _ ->
+                     report_cli_error ~json
+                       "--prove requires a bundle directory; use midnight directly for a source file")
+            | Compile ->
+                let output_dir = Option.get options.output_dir in
+                (match do_compile output_dir with
+                 | Error error -> report_product_error ~json error
+                 | Ok result -> print_compiled output_dir result)
+            | Direct ->
+                (match options.prove with
+                 | Midnight_product_cli.Prove_bare ->
+                     report_cli_error ~json
+                       "--prove requires a scenarios file (SCENARIOS.json)"
+                 | Midnight_product_cli.Prove_file scenarios ->
+                     let output_dir =
+                       match options.output_dir with
+                       | Some dir -> dir
+                       | None -> default_bundle_dir options.source_path
+                     in
+                     (match do_compile output_dir with
+                      | Error error -> report_product_error ~json error
+                      | Ok result ->
+                          (match Frontend_bundle.prove_descriptor
+                                   ~descriptor:result.descriptor ~scenarios
+                                   options.common with
+                           | Error error -> report_product_error ~json error
+                           | Ok (prove_result, code) ->
+                               print_json prove_result;
+                               code))
+                 | Midnight_product_cli.No_prove ->
+                     (match options.format with
+                      | None | Some Midnight_product_cli.Json -> check_output ()
+                      | Some ((Midnight_product_cli.Abi | Midnight_product_cli.Compact
+                                 | Midnight_product_cli.Zkir) as format) ->
+                          emit_artifact ~json ~output_dir:options.output_dir
+                            format prepared
+                      | Some (Midnight_product_cli.Bundle | Midnight_product_cli.All) ->
+                          let output_dir =
+                            match options.output_dir with
+                            | Some dir -> dir
+                            | None -> default_bundle_dir options.source_path
+                          in
+                          (match do_compile output_dir with
+                           | Error error -> report_product_error ~json error
+                           | Ok result -> print_compiled output_dir result))))))

@@ -21,9 +21,15 @@ let test_parse () =
            ["check"; "--unknown"; "source.cbl"; "--json"] with
    | Cabol_midnight_frontend.Frontend_cli.Error { json = true; _ } -> ()
    | _ -> fail "JSON output depended on the option's position after a parse error");
-  (match Cabol_midnight_frontend.Frontend_cli.parse ["unsupported"; "--json"] with
+  (match Cabol_midnight_frontend.Frontend_cli.parse ["source.cbl"; "--json"] with
+   | Cabol_midnight_frontend.Frontend_cli.Parsed options ->
+       check (options.command = Cabol_midnight_frontend.Frontend_cli.Direct)
+         "bare FILE did not parse as direct midnight";
+       check options.common.json "direct --json was lost"
+   | _ -> fail "bare FILE direct form rejected");
+  (match Cabol_midnight_frontend.Frontend_cli.parse ["--unknown"; "--json"] with
    | Cabol_midnight_frontend.Frontend_cli.Error { json = true; _ } -> ()
-   | _ -> fail "JSON output was lost for an unsupported command");
+   | _ -> fail "JSON output was lost for an unsupported option");
   (match Cabol_midnight_frontend.Frontend_cli.parse
            ["compile"; "source.cbl"; "-o"; "bundle"] with
    | Cabol_midnight_frontend.Frontend_cli.Parsed { output_dir = Some "bundle"; common = { profile_path = None; _ }; _ } -> ()
@@ -1797,8 +1803,106 @@ let test_compile_guarded_field_map_end_to_end_bundle () =
       assert_guarded_field_abi_args "guarded-field-v2" bundle_dir;
       run_node_guarded_field_capability_check "guarded-field-v2" bundle_dir)
 
+let test_parse_direct () =
+  let module F = Cabol_midnight_frontend.Frontend_cli in
+  let module P = Cabol_midnight_frontend.Midnight_product_cli in
+  (match F.parse ["midnight"; "source.cbl"; "--format"; "abi"] with
+   | F.Parsed options ->
+       check (options.command = F.Direct) "midnight FILE not direct";
+       check (options.format = Some P.Abi) "direct --format abi lost";
+       check (options.source_path = "source.cbl") "direct FILE lost"
+   | _ -> fail "direct abi form rejected");
+  (match F.parse ["midnight"; "--prove"; "scenarios.json"; "source.cbl"] with
+   | F.Parsed options ->
+       check (options.prove = P.Prove_file "scenarios.json")
+         "prove scenarios before FILE lost"
+   | _ -> fail "prove-before-FILE form rejected");
+  (match F.parse ["midnight"; "source.cbl"; "--prove"] with
+   | F.Parsed options ->
+       check (options.prove = P.Prove_bare) "bare --prove not recorded"
+   | _ -> fail "bare prove form rejected");
+  (match F.parse ["midnight"; "compile"; "source.cbl"; "--out"; "bundle"] with
+   | F.Parsed options ->
+       check (options.command = F.Compile) "midnight compile not compile";
+       check (options.output_dir = Some "bundle") "midnight compile --out lost"
+   | _ -> fail "midnight compile --out rejected");
+  (match F.parse ["midnight"; "--abi"; "--format"; "compact"; "source.cbl"] with
+   | F.Error _ -> ()
+   | _ -> fail "--abi/--format conflict accepted");
+  (match F.parse ["midnight"; "check"; "source.cbl"; "--format"; "abi"] with
+   | F.Error _ -> ()
+   | _ -> fail "check --format accepted")
+
+let test_run_direct_formats () =
+  let path = Filename.temp_file "midnight-frontend-direct" ".src" in
+  let cleanup () = try Sys.remove path with Sys_error _ -> () in
+  Fun.protect ~finally:cleanup (fun () ->
+    let channel = open_out_bin path in
+    output_string channel "source";
+    close_out channel;
+    let ok_source ~filename:_ ~source:_ = Ok (valid_checked ()) in
+    let status, output =
+      run_capturing ~check_source:ok_source
+        ["midnight"; path; "--format"; "abi"]
+    in
+    check (status = 0) "direct abi run failed";
+    check (contains_substring "frontendProvenance" output)
+      ("direct abi output malformed: " ^ output);
+    let status, output =
+      run_capturing ~check_source:ok_source
+        ["midnight"; "--format"; "compact"; path]
+    in
+    check (status = 0) "direct compact run failed";
+    check (contains_substring "pragma language_version" output)
+      ("direct compact output malformed: " ^ output);
+    let status, output =
+      run_capturing ~check_source:ok_source
+        ["midnight"; path; "--format"; "zkir"]
+    in
+    check (status = 0) "direct zkir run failed";
+    check (contains_substring "\"contract\"" output)
+      ("direct zkir output malformed: " ^ output);
+    let dir =
+      let candidate = Filename.temp_file "midnight-direct-out" ".dir" in
+      Sys.remove candidate;
+      Unix.mkdir candidate 0o755;
+      candidate
+    in
+    Fun.protect
+      ~finally:(fun () ->
+        (try Sys.remove (Filename.concat dir "contract.midnight-abi.json")
+         with Sys_error _ -> ());
+        (try Unix.rmdir dir with Unix.Unix_error _ -> ()))
+      (fun () ->
+        let status, _ =
+          run_capturing ~check_source:ok_source
+            ["midnight"; "--abi"; "--out"; dir; path]
+        in
+        check (status = 0) "direct abi --out run failed";
+        check
+          (Sys.file_exists
+             (Filename.concat dir "contract.midnight-abi.json"))
+          "direct abi --out artifact missing");
+    let status, _ =
+      run_capturing ~check_source:ok_source ["midnight"; path; "--prove"]
+    in
+    check (status = 2) "direct bare --prove did not fail as input";
+    let called = ref false in
+    let status, _ =
+      run_capturing
+        ~check_source:(fun ~filename:_ ~source:_ ->
+          called := true;
+          Ok (valid_checked ()))
+        ["midnight"; "--format"; "bogus"; path]
+    in
+    check (status = 2) "direct bogus --format did not fail as input";
+    check (not !called) "bogus --format reached source admission")
+
+
 let () =
   test_parse ();
+  test_parse_direct ();
+  test_run_direct_formats ();
   test_target_rejected_before_callback ();
   test_selection ();
   test_bundle_does_not_use_source_admission ();
