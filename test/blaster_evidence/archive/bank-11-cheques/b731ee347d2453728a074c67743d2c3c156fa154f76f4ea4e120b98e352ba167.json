@@ -1,0 +1,12 @@
+{
+  "id": "bank-11-cheques",
+  "result": "Valid",
+  "cabol": "test/contracts/bank_11_cheques_unbound_key_defect.cabol",
+  "cabolHash": "b2b39a6a814194a7e879c3ae619ec033a1d8f921ec6c8e7678561ca7b6ba64a0",
+  "wallClockSeconds": 1538.0,
+  "logDigest": "69afbd54f1039e7f4296fb630959b8278601ed8326d765387f7594b660df7006",
+  "digest": "69afbd54f1039e7f4296fb630959b8278601ed8326d765387f7594b660df7006",
+  "recordedAt": "2026-07-30T11:04:19Z",
+  "note": "direct-matrix reclass 2026-07-30T11:04:19Z",
+  "formalMethodsOnly": true
+}

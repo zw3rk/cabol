@@ -182,6 +182,10 @@ theorem bank01_add_sub_expr_eq (ctx : ScriptContext) :
     PlutusCore.Integer.addInteger, PlutusCore.Integer.subtractInteger]
   rfl
 
+-- Transport uses only the proved equivalence. Keep the name linter from
+-- normalizing the entire residual when inspecting a success hypothesis.
+attribute [local irreducible] applied_bank_01_deposit_owner_takeover_defect.prop
+
 /-- Success at pin of `ctx` ⇒ model on redeemer leaves (PinSpec free-leaf reverse). -/
 theorem bank01_pin_success_to_model_ctx
     (ctx : ScriptContext)

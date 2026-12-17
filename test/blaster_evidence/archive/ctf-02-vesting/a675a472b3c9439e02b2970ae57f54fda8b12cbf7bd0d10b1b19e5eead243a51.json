@@ -1,0 +1,12 @@
+{
+  "id": "ctf-02-vesting",
+  "result": "Valid",
+  "cabol": "test/contracts/ctf_02_vesting_defect.cabol",
+  "cabolHash": "3da4706d0f88fd7f9086c4f9fd17853a5e41e49da932bc3c0efe40f623f6956a",
+  "wallClockSeconds": 149.0,
+  "logDigest": "0eb0fe29dc08ebc20849687caeb29c62252fb0fc4314720b3f672d8049a11858",
+  "digest": "0eb0fe29dc08ebc20849687caeb29c62252fb0fc4314720b3f672d8049a11858",
+  "recordedAt": "2026-07-30T17:22:57Z",
+  "note": "procedureRejectCount>=1 structural signatory REJECT; early-window still open; 2026-08-07 harden",
+  "formalMethodsOnly": true
+}

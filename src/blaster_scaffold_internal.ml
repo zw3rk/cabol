@@ -93,7 +93,7 @@ set_option maxHeartbeats 80000000
 #prep_uplc %s %s %s %d
 
 def cabolBlasterPrepFuel : Nat := %d
-|}
+%s|}
     validator_name
     artifact_hex
     prep_profile_comment
@@ -102,6 +102,11 @@ def cabolBlasterPrepFuel : Nat := %d
     input_constructor
     prep_fuel
     prep_fuel
+    (if List.exists (fun th ->
+          Option.is_some (indexed_scan_attempt ~program th.node) ||
+          Option.is_some (signed_scan_attempt ~program th.node))
+         program.verification.node.blaster_theorems
+     then Blaster_indexed_scan_internal.replay else "")
 
 let prepared_source_with_prep_fuel ~prep_fuel ~program ~artifact_hex =
   prepared_source_with_prep_fuel_with_profile
@@ -326,6 +331,25 @@ let lean_source_with_prep_fuel ~prep_fuel:_ ~solver_timeout ~program ~artifact_h
     |> List.map (fun theorem ->
       theorem_source ~solver_timeout ~program applied_name theorem.node)
     |> String.concat "\n"
+  in
+  let theorem_text =
+    if List.exists (fun th -> Option.is_some (indexed_scan_attempt ~program th.node))
+         program.verification.node.blaster_theorems
+    then Blaster_indexed_scan_internal.helpers ^ theorem_text
+    else theorem_text
+  in
+  let theorem_text =
+    if List.exists (fun th -> Option.is_some (signed_scan_attempt ~program th.node))
+         program.verification.node.blaster_theorems
+    then "set_option maxRecDepth 12000\n"
+         ^ Blaster_signed_scan_internal.helpers ^ theorem_text
+    else theorem_text
+  in
+  let theorem_text =
+    if List.exists (fun th -> Option.is_some (output_projection_attempt ~program th.node))
+         program.verification.node.blaster_theorems
+    then Blaster_output_proof_internal.helpers ^ theorem_text
+    else theorem_text
   in
   Printf.sprintf
     {|import Blaster

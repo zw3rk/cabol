@@ -3069,6 +3069,153 @@ def %s (scriptAccepts : Prop) (ctx : ScriptContext) : Prop :=
     goal_call
     hypothesis_projections
 
+(* Select a proof tactic from typed projections, never from fixture or
+   contract names. Only a complete Lean proof can bypass the fallback. *)
+let signed_scan_attempt ~program theorem =
+  let open Option in
+  let ( let* ) = bind in
+  let find_indexed prefix f xs =
+    xs |> List.mapi (fun i x -> Printf.sprintf "%s%d" prefix (i+1), x)
+       |> List.find_map (fun (name, x) -> map (fun v -> name, v) (f x))
+  in
+  let* predicates = match theorem.conclusion with
+    | BlasterPredicatesImplyAccepts ps -> Some ps
+    | BlasterAcceptsImplies _ -> None
+  in
+  let* limit = signatories_occurs_bound program in
+  if limit < 1 || limit > 32 || linkage_record_arity program `Datum <> Some 2
+     || theorem_purpose program theorem <> Spending then None else
+  let* membership, signer = find_indexed "hSource" (function
+    | BlasterTransactionSignedBy op -> Some (placeholder_pubkey_operand_name op)
+    | _ -> None) predicates in
+  let* upper, deadline = find_indexed "hSource" (function
+    | BlasterValidityRangeEndAfter (OpIdentifier _ as op) ->
+        Some (placeholder_integer_operand_name op)
+    | _ -> None) predicates in
+  let guards = valid_context_guards ~program theorem in
+  let fact pred =
+    find_indexed "hValidContext" (fun g -> if pred g then Some () else None)
+      guards |> map fst
+  in
+  let field name path kind =
+    let* f = theorem_field_for_lean_name program name in
+    if f.theorem_field_source = SourceDatum && f.theorem_field_path = [path]
+       && f.theorem_field_kind = Some kind
+    then fact (String.equal (theorem_field_guard_expr f)) else None
+  in
+  let root source =
+    let* guard = theorem_constructor_guard_expr ~program source [] in
+    fact (String.equal guard)
+  in
+  let* integer = field deadline 0 LeanInteger in
+  let* bytes = field signer 1 LeanBytes in
+  let* datum = root SourceDatum in
+  let* redeemer = root SourceRedeemer in
+  let* input = fact (fun g ->
+    List.mem g (transparent_singleton_spending_input_guard ~program Spending)) in
+  let* bound = fact (String.starts_with ~prefix:"(match ctx.scriptContextTxInfo.txInfoSignatories with") in
+  let goal = diagnostic_theorem_name theorem.theorem_name "goal" in
+  Some (Blaster_signed_scan_internal.attempt ~goal ~limit ~signer ~deadline
+    ~membership ~upper ~bytes ~integer ~datum ~redeemer ~input ~bound)
+
+(* The field locations select the applicable projection lemmas. No
+   assumptions are added. A different CEK residual falls back to Blaster. *)
+let output_projection_attempt ~program theorem =
+  let ( let* ) = Option.bind in
+  let indexed prefix pred xs =
+    List.mapi (fun i x -> Printf.sprintf "%s%d" prefix (i+1), x) xs
+    |> List.find_map (fun (name,x) -> Option.map (fun v -> name,v) (pred x))
+  in
+  let* predicates = match theorem.conclusion with
+    | BlasterPredicatesImplyAccepts ps -> Some ps
+    | BlasterAcceptsImplies _ -> None
+  in
+  if outputs_occurs_bound program <> Some 1 || theorem_purpose program theorem <> Spending
+     || linkage_record_arity program `Datum <> Some 2 then None else
+  let* source, (addr, amount) = indexed "hSource" (function
+    | BlasterOutputsAtAddressLovelaceAtLeastCount
+        (addr, amount, (BlasterCountExactly (OpInteger 1) | BlasterCountAtLeast (OpInteger 1))) ->
+        Some (addr, amount)
+    | _ -> None) predicates in
+  let guards = valid_context_guards ~program theorem in
+  let fact pred =
+    indexed "hValidContext" (fun g -> if pred g then Some () else None) guards
+    |> Option.map fst
+  in
+  let root role =
+    let* guard = theorem_constructor_guard_expr ~program role [] in
+    fact (String.equal guard)
+  in
+  let field op index =
+    let* f = theorem_field_for_operand program op in
+    if f.theorem_field_source = SourceDatum && f.theorem_field_path = [index]
+    then Some f else None
+  in
+  let* _ = field addr 0 in
+  let* price = field amount 1 in
+  let* integer = fact (String.equal (theorem_field_guard_expr price)) in
+  let* datum = root SourceDatum in
+  let* redeemer = root SourceRedeemer in
+  let output g = String.starts_with ~prefix:"(match ctx.scriptContextTxInfo.txInfoOutputs with" g in
+  let* bound = fact (fun g -> output g && List.mem g (theorem_context_bound_guards program)) in
+  let* valid = fact (fun g -> output g && List.mem g
+    (transparent_singleton_txout_value_validity_guards ~program Spending)) in
+  let goal = diagnostic_theorem_name theorem.theorem_name "goal" in
+  Some (Blaster_output_proof_internal.attempt ~goal ~integer ~datum ~redeemer
+    ~bound ~valid ~source ~address:(placeholder_data_operand_name addr)
+    ~minimum:(placeholder_integer_operand_name amount))
+
+(* Indexed credentials determine the shape of a two-entry scan. Only use
+   already projected facts. The proof must discharge both CEK decisions and
+   the final state definitionally, or the normal structural proof runs. *)
+let indexed_scan_attempt ~program theorem =
+  let ( let* ) = Option.bind in
+  let* predicates = match theorem.conclusion with
+    | BlasterPredicatesImplyAccepts ps -> Some ps
+    | BlasterAcceptsImplies _ -> None
+  in
+  let* width = linkage_record_arity program `Redeemer in
+  if inputs_occurs_bound program <> Some 2 || outputs_occurs_bound program <> Some 2
+     || theorem_purpose program theorem <> Spending || width < 1 then None else
+  let first name xs pred =
+    List.mapi (fun i x -> name i x, x) xs
+    |> List.find_map (fun (n,x) -> if pred x then Some n else None)
+  in
+  let source = first (fun i _ -> Printf.sprintf "hSource%d" (i+1)) predicates in
+  let input i = source (function
+    | BlasterInputAtScriptHashDatumFieldEquals (j,_,_,_)
+    | BlasterInputAtScriptHashLovelaceTotalQuantity (j,_,_) -> i = j
+    | _ -> false) in
+  let output i = source (function
+    | BlasterOutputAtScriptHashDatumFieldEquals (j,_,_,_)
+    | BlasterOutputAtScriptHashLovelaceTotalQuantity (j,_,_) -> i = j
+    | _ -> false) in
+  let* i0 = input 0 in
+  let* i1 = input 1 in
+  let* o0 = output 0 in
+  let* o1 = output 1 in
+  let fact = first theorem_source_fact_name (List.map (predicate_expr ~program) predicates) in
+  let* eq = fact theorem_hypothesis_is_integer_equals in
+  let* le = fact (String.starts_with ~prefix:"cabolBoolHolds (PlutusCore.Integer.lessThanEqualsInteger ") in
+  let valid = first (fun i _ -> Printf.sprintf "hValidContext%d" (i+1))
+      (valid_context_guards ~program theorem) in
+  let root source =
+    let* expr = theorem_constructor_guard_expr ~program source [] in
+    valid (String.equal expr)
+  in
+  let* datum = root SourceDatum in
+  let* redeemer = root SourceRedeemer in
+  let bound name = valid (fun g -> List.mem g (theorem_context_bound_guards program) &&
+    String.starts_with ~prefix:("(match ctx.scriptContextTxInfo." ^ name ^ " with") g) in
+  let* inputs = bound "txInfoInputs" in
+  let* outputs = bound "txInfoOutputs" in
+  let fields = List.init width (fun i ->
+    let guard = Printf.sprintf "(match cabolRedeemerIntegerPathField [%d] ctx with | some _ => True | none => False)" i in
+    valid (String.equal guard)) in
+  let goal = diagnostic_theorem_name theorem.theorem_name "goal" in
+  Some (Blaster_indexed_scan_internal.attempt ~goal ~i0 ~i1 ~o0 ~o1 ~eq ~le
+    ~datum ~redeemer ~inputs ~outputs ~fields ~record:(exact_redeemer_shape width))
+
 let theorem_source ?(solver_timeout = 10) ~program applied_name theorem =
   (* WO-D3: declaration names go through the lean_decl_name boundary.
      Keyword collisions are rejected upstream by validate_theorem_names
@@ -3106,6 +3253,24 @@ let theorem_source ?(solver_timeout = 10) ~program applied_name theorem =
       ""
     else
       theorem_structural_split_lines ~program ~applied_name theorem
+  in
+  let structural_splits =
+    let attempt =
+      match signed_scan_attempt ~program theorem with
+      | Some _ as scan -> scan
+      | None ->
+          match output_projection_attempt ~program theorem with
+          | Some _ as output -> output
+          | None -> indexed_scan_attempt ~program theorem
+    in
+    match attempt with
+    | None -> structural_splits
+    | Some proof ->
+        let fallback = String.split_on_char '\n' structural_splits
+          |> List.map (function "" -> "" | line -> "  " ^ line)
+          |> String.concat "\n"
+        in
+        proof ^ "  all_goals\n" ^ fallback
   in
   match theorem.conclusion with
   | BlasterAcceptsImplies _ ->

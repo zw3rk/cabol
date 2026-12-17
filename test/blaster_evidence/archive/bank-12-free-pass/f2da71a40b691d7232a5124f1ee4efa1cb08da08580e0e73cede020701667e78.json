@@ -1,0 +1,12 @@
+{
+  "id": "bank-12-free-pass",
+  "result": "Valid",
+  "cabol": "test/contracts/bank_12_free_pass_replay_defect.cabol",
+  "cabolHash": "18964a37b57c5929e4d4aec2d41f702fc2c00199cd14982d8f53a3472af8e7bf",
+  "wallClockSeconds": 1179.0,
+  "logDigest": "e7e076fd167ebda052ecdd990a3ec441580b684e5e7f7ddf28ed4da6662e5b73",
+  "digest": "e7e076fd167ebda052ecdd990a3ec441580b684e5e7f7ddf28ed4da6662e5b73",
+  "recordedAt": "2026-07-30T11:04:20Z",
+  "note": "direct-matrix reclass 2026-07-30T11:04:20Z",
+  "formalMethodsOnly": true
+}

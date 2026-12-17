@@ -1,0 +1,12 @@
+{
+  "id": "bank-01-deposit",
+  "result": "Valid",
+  "cabol": "test/contracts/bank_01_deposit_owner_takeover_defect.cabol",
+  "cabolHash": "3eff8e1c376365954b1c6671542f72a8e7ed3544c0263b3694c0c9fac5ea7330",
+  "wallClockSeconds": 210.0,
+  "logDigest": "b952fda5938a51a9c99914d3f8d397a3a18637b434cce9f4641e83f0a8105350",
+  "digest": "b952fda5938a51a9c99914d3f8d397a3a18637b434cce9f4641e83f0a8105350",
+  "recordedAt": "2026-08-06T04:00:14Z",
+  "note": "Hybrid residual (counts + redeemer-leaf balance REJECTs). Product Theorems Valid ~210s. G_pin non-vacuous (pin_neg). UniversalLift bank01_pinned_to_original via product_success_congr + hyps_pin_obs_eq. formalMethodsOnly.",
+  "formalMethodsOnly": true
+}

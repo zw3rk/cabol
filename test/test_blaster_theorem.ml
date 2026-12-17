@@ -16180,10 +16180,13 @@ let test_generated_ctf01_theorem_splits_source_datum _ =
   in
   assert_contains lean
     "cabolSpendingDatum ctx with | some (Data.Constr 0 fields) => fields.length = 2";
+  assert_occurs_before lean
+    "coin_ok out.txOutValue hValidContext7"
+    "address_matches seller out hSource1.1";
   assert_contains lean
-    "cases scriptInfo <;>\n    simp at hValidContext3 hValidContext5 hValidContext8 hValidContext11 hValidContext12 hSource1 ⊢\n  rename_i ownTxOutRef ownDatum";
+    "cases scriptInfo <;>\n      simp at hValidContext3 hValidContext5 hValidContext8 hValidContext11 hValidContext12 hSource1 ⊢\n    rename_i ownTxOutRef ownDatum";
   assert_contains lean
-    "all_goals\n    cases ownDatum <;>\n      try simp at hSource1 hValidContext11 hValidContext12 hValidContext16 hValidContext3 hValidContext5 hValidContext6 hValidContext7 hValidContext8 ⊢\n    try contradiction";
+    "all_goals\n      cases ownDatum <;>\n        try simp at hSource1 hValidContext11 hValidContext12 hValidContext16 hValidContext3 hValidContext5 hValidContext6 hValidContext7 hValidContext8 ⊢\n      try contradiction";
   assert_contains lean
     "all_goals\n    unfold cabolBlasterDiagnostic_one_payment_can_witness_sale_goal\n    try dsimp\n  all_goals\n    blaster (timeout: 10)"
 
@@ -16502,13 +16505,18 @@ let test_generated_bank01_theorem_projects_indexed_input_slots _ =
   assert_contains lean
     "ctx.scriptContextRedeemer with | Data.Constr 0 fields => fields.length = 6";
   assert_occurs_before lean
+    "credential res1 _ hSource5.1"
+    "cases field2 <;> simp";
+  assert_contains lean
+    "cabolScanDecision\n      apply scanEq hSource11Eq\n      cabolScanDecision\n      apply scanLe hSource12";
+  assert_occurs_before lean
     "try have hSource5IndexedDatumField := hSource5.right"
     "try simp only [cabolDataPathField, cabolData_account_balance_before_of_bank_redeemer";
   assert_occurs_before lean
     "try simp only [cabolDataPathField, cabolData_account_balance_before_of_bank_redeemer"
-    "rfl⟩ := hRecord redeemer hValidContext8";
+    "redeemerField_5, rfl⟩ := hRecord redeemer hValidContext8";
   assert_occurs_before lean
-    "rfl⟩ := hRecord redeemer hValidContext8"
+    "redeemerField_5, rfl⟩ := hRecord redeemer hValidContext8"
     "cases redeemerField_2 <;> simp";
   assert_not_contains lean "cases redeemer\n  all_goals";
   assert_contains lean
@@ -16526,7 +16534,7 @@ let test_generated_bank01_theorem_projects_indexed_input_slots _ =
   assert_contains lean
     "try (rcases inputResolved2 with ⟨inputAddress2, inputValue2, inputDatum2, inputRefScript2⟩)";
   assert_contains lean
-    "try (\n      cases inputDatum2 <;>\n        try simp [cabolOutputInlineDatumFieldEquals]";
+    "try (\n        cases inputDatum2 <;>\n          try simp [cabolOutputInlineDatumFieldEquals]";
   assert_contains lean
     "try rename_i inputInlineDatum2";
   assert_contains lean

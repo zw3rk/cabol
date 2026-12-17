@@ -50,8 +50,8 @@ done
 [ -r "$PROFILE_TRANSFORMER" ] || fail "missing production legacy profile transformer"
 [ "$(find "$FIXTURE_ROOT/fixtures" -maxdepth 1 -name '*.uplc' | wc -l | tr -d ' ')" -eq 51 ] ||
   fail "base semantic gate requires exactly 51 UPLC fixtures"
-[ "$(find "$FIXTURE_ROOT/symbolic_fixtures" -maxdepth 1 -name '*.uplc' | wc -l | tr -d ' ')" -eq 8 ] ||
-  fail "symbolic-data semantic gate requires exactly eight UPLC fixtures"
+[ "$(find "$FIXTURE_ROOT/symbolic_fixtures" -maxdepth 1 -name '*.uplc' | wc -l | tr -d ' ')" -eq 9 ] ||
+  fail "symbolic-data semantic gate requires exactly nine UPLC fixtures"
 [ "$(find "$FIXTURE_ROOT/legacy_fixtures" -maxdepth 1 -name '*.uplc' | wc -l | tr -d ' ')" -eq 6 ] ||
   fail "legacy semantic gate requires exactly six symbolic UPLC fixtures"
 [ "$(grep -Ec '^theorem cell_.*_exec_eq_oracle' "$FIXTURE_ROOT/PrepCekDifferential.lean")" -eq 51 ] ||

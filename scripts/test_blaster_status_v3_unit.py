@@ -798,18 +798,26 @@ class StatusV3ClassificationTests(unittest.TestCase):
             blaster_status.parse_axiom_listing("no listing here\n")
 
     def test_live_residual_rows_cannot_close_on_legacy_receipts(self) -> None:
-        """Live-corpus law: all 7 residual UL receipts are legacy ⇒ ineligible."""
+        """Check all seven rows, including those with a new sealed lift."""
         repo = blaster_status.REPO
+        self.assertEqual(7, len(blaster_status.RESIDUAL_IDS))
         for fid in sorted(blaster_status.RESIDUAL_IDS):
-            state = blaster_status.classify_universal_lift_receipt(fid, repo=repo)
-            self.assertEqual(
-                "legacy-unsealed",
-                state.classification,
-                f"{fid}: expected legacy-unsealed, got {state.classification}",
-            )
-            self.assertFalse(
-                state.eligible, f"{fid}: legacy receipt must not be eligible"
-            )
+            with self.subTest(fixture=fid):
+                path = repo / "test" / "blaster_evidence" / f"{fid}-universallift.json"
+                receipt = json.loads(path.read_text(encoding="utf-8"))
+                if "schemaVersion" in receipt:
+                    self.assertEqual(2, receipt["schemaVersion"])
+                    self.assertEqual("universallift-rebuild-v2", receipt["evidenceFormat"])
+                    current = blaster_status.classify_universal_lift_receipt(fid, repo=repo)
+                    self.assertIn(current.classification, {"eligible", "stale"}, current.reason)
+                    self.assertEqual(current.classification == "eligible", current.eligible)
+                    # Even a current lift must lose eligibility without its seal.
+                    receipt.pop("schemaVersion")
+                legacy = blaster_status.classify_universal_lift_receipt(
+                    fid, repo=repo, receipt=receipt
+                )
+                self.assertEqual("legacy-unsealed", legacy.classification)
+                self.assertFalse(legacy.eligible)
 
 
 if __name__ == "__main__":
