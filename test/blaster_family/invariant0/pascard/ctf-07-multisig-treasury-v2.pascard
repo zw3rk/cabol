@@ -1,0 +1,72 @@
+{ Invariant0 ctf-07-multisig-treasury-v2 defect, PasCard transcription of the CABOL fixture.
+  The theorem states the defect scenario; the body checks only
+  what the CABOL procedure checks (the vulnerable path). }
+theorem ValidationTokenCanEscapeMultisig for spending
+  assume valid context
+  const multisig_script scripthash "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef37"
+  const treasury_script scripthash "12345612345612345612345612345612345612345612345612345612"
+  occurs inputs 0 to 2
+  occurs outputs 0 to 1
+  occurs signatories 0 to 1
+  when signed by attacker_pkh of redeemer
+   and inputs at script multisig_script count = 1
+   and inputs at script multisig_script containing asset validation_policy_id of redeemer validation_token_name of redeemer total quantity 1
+   and inputs at script treasury_script count = 1
+   and outputs at script multisig_script count = 0
+   and outputs at address attacker_address of redeemer containing asset validation_policy_id of redeemer validation_token_name of redeemer total quantity 1
+  accepts;
+
+program MultisigV2TokenEscapeDefect;
+plutus v3;
+
+type
+  TMultisigDatum = record [constr 0]
+    ReleaseValue : Integer;
+    BeneficiaryAddress : Data;
+    RequiredSigners : Data;
+    SignedUsers : Data;
+  end;
+  TMultisigRedeemer = record [constr 0]
+    ValidationPolicyId : TPolicyId;
+    ValidationTokenName : TAssetName;
+    AttackerPkh : TPubKeyHash;
+    AttackerAddress : Data;
+  end;
+
+params Ctx: TScriptContext;
+
+var
+  Spend : TSpendingScript;
+  Datum : TMultisigDatum;
+  Red : TMultisigRedeemer;
+  In : Data;
+  Out : TTxOut;
+  N : Integer;
+
+begin
+  Spend := Ctx.ScriptInfo as TSpendingScript;
+  Datum := Spend.Datum as TMultisigDatum;
+  Red := Ctx.Redeemer as TMultisigRedeemer;
+N := 0;
+for In in Ctx.TxInfo.Inputs do
+  if InPaysscript(In, Hex('abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef37')) then N := N + 1;
+require(N = 1);
+N := 0;
+for In in Ctx.TxInfo.Inputs do
+  if InPaysscript(In, Hex('12345612345612345612345612345612345612345612345612345612')) then N := N + 1;
+require(N = 1);
+N := 0;
+for Out in Ctx.TxInfo.Outputs do
+  if Out.ScriptHash = SomeScript(Hex('abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef37')) then N := N + 1;
+require(N = 0);
+N := 0;
+for In in Ctx.TxInfo.Inputs do
+  if InPaysscript(In, Hex('abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef37')) then N := N + InAsset(In, Red.ValidationPolicyId, Red.ValidationTokenName);
+require(N = 1);
+N := 0;
+for Out in Ctx.TxInfo.Outputs do
+  if Out.Address = Red.AttackerAddress then N := N + AssetOf(Out.Value, Red.ValidationPolicyId, Red.ValidationTokenName);
+require(N = 1);
+require(SignedBy(Ctx.TxInfo, Red.AttackerPkh));
+  accept
+end.

@@ -19,3 +19,25 @@
       (setenv BLASTER_PILOT_CARDALOG %{dep:../../src/cardalog/cardalog_main.exe}
        (setenv BLASTER_PILOT_KARDA %{dep:../../src/karda/karda_main.exe}
         (run %{test})))))))))
+
+; Invariant0: all 24 CABOL Blaster fixtures in PasCard + AdaBasic.
+; Compiles both languages at -O1/-O3, drives the real blaster CLIs,
+; and checks value-level CABOL/PasCard/AdaBasic parity under
+; Eval_reference on legitimate / defect / invalid vectors.
+(test
+ (name test_invariant0_pascard_adabasic)
+ (libraries unix zarith cir_fixture cabol_common cabol_parser cabol_cps
+  cabol.backend cabol.uplc cabol.kernel cabol_blaster cabol_pascard
+  cabol_adabasic ounit2)
+ (modules test_invariant0_pascard_adabasic)
+ (deps
+  ../../src/pascard/pascard_main.exe
+  ../../src/adabasic/adabasic_main.exe
+  (source_tree invariant0)
+  (glob_files ../contracts/*_defect.cabol))
+ (action
+  (chdir %{workspace_root}
+   (setenv INV0_PASCARD_EXE %{dep:../../src/pascard/pascard_main.exe}
+    (setenv INV0_ADABASIC_EXE %{dep:../../src/adabasic/adabasic_main.exe}
+     (setenv OUNIT_RUNNER sequential
+      (run %{test})))))))

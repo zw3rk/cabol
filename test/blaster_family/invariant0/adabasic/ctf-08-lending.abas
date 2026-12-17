@@ -1,0 +1,74 @@
+' Invariant0 ctf-08-lending defect, AdaBasic transcription of the CABOL fixture.
+' The theorem states the defect scenario; the body checks only
+' what the CABOL procedure checks (the vulnerable path).
+THEOREM NonFirstLendInputCanSkipBorrowerPayment
+FOR SPENDING
+ASSUME VALID CONTEXT
+CONST lending_script scripthash "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef38"
+OCCURS inputs 0 TO 2
+OCCURS outputs 0 TO 2
+WHEN INPUTS AT SCRIPT LENDING_SCRIPT WITH LOVELACE AT LEAST 1 COUNT = 2
+ AND OUTPUTS AT SCRIPT LENDING_SCRIPT WITH LOVELACE AT LEAST 1 COUNT = 2
+ AND OUTPUTS AT ADDRESS FIRST_BORROWER_ADDRESS OF REDEEMER WITH LOVELACE AT LEAST FIRST_BORROWED_AMOUNT OF REDEEMER COUNT >= 1
+ AND OUTPUTS AT ADDRESS SKIPPED_BORROWER_ADDRESS OF REDEEMER WITH LOVELACE AT LEAST SKIPPED_BORROWED_AMOUNT OF REDEEMER COUNT = 0
+ AND REDEEMER FIELD 0 CONSTR TAG IS 0
+ AND REDEEMER FIELD 2 CONSTR TAG IS 0
+ AND FUNCTION LE_INTEGER(DATA_CONSTR_TAG(DATA_CONSTR_FIELD_DATA(FIRST_BORROWER_ADDRESS OF REDEEMER, 0)), 0) IS TRUE
+ AND FUNCTION LE_INTEGER(0, DATA_CONSTR_TAG(DATA_CONSTR_FIELD_DATA(FIRST_BORROWER_ADDRESS OF REDEEMER, 0))) IS TRUE
+ AND FUNCTION LE_INTEGER(DATA_CONSTR_TAG(DATA_CONSTR_FIELD_DATA(SKIPPED_BORROWER_ADDRESS OF REDEEMER, 0)), 0) IS TRUE
+ AND FUNCTION LE_INTEGER(0, DATA_CONSTR_TAG(DATA_CONSTR_FIELD_DATA(SKIPPED_BORROWER_ADDRESS OF REDEEMER, 0))) IS TRUE
+ AND REDEEMER FIELD 1 > 0
+ AND REDEEMER FIELD 3 > 0
+ACCEPTS
+END THEOREM
+
+CONTRACT LendingMissingBorrowerPaymentDefect
+TARGET Cardano.PlutusV3
+
+TYPE LendingDatum CONSTR 0
+  BorrowerAddress AS Data
+  LenderAddress AS Data
+  BorrowedAmount AS Integer
+  InterestBps AS Integer
+  LoanDuration AS Integer
+  LoanEnd AS Integer
+  CollateralAsset AS Data
+  RepaidFlag AS Integer
+  UniqueId AS Integer
+END TYPE
+
+TYPE LendingRedeemer CONSTR 0
+  FirstBorrowerAddress AS Data
+  FirstBorrowedAmount AS Integer
+  SkippedBorrowerAddress AS Data
+  SkippedBorrowedAmount AS Integer
+END TYPE
+
+VALIDATOR Main SPENDING CONTEXT Ctx
+  DIM Datum AS LendingDatum = Ctx.Datum
+  DIM Red AS LendingRedeemer = Ctx.Redeemer
+  DIM N AS Integer = 0
+N = 0
+FOR EACH Inp IN Ctx.Inputs
+  IF IN_AT_SCRIPT(Inp, ScriptHash("abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef38")) THEN
+    N = N + 1
+  END IF
+NEXT Inp
+REQUIRE N = 2
+N = 0
+FOR EACH Out IN Ctx.Outputs
+  IF OUTPUT_AT_SCRIPT(Out, ScriptHash("abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef38")) THEN
+    N = N + 1
+  END IF
+NEXT Out
+REQUIRE N = 2
+N = 0
+FOR EACH Out IN Ctx.Outputs
+  IF Out.Address = Red.FirstBorrowerAddress AND Out.Lovelace >= Red.FirstBorrowedAmount THEN
+    N = N + 1
+  END IF
+NEXT Out
+REQUIRE N >= 1
+  ACCEPT
+END VALIDATOR
+END CONTRACT

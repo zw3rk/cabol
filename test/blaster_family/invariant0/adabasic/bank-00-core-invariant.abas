@@ -1,0 +1,72 @@
+' Invariant0 bank-00-core-invariant defect, AdaBasic transcription of the CABOL fixture.
+' The theorem states the defect scenario; the body checks only
+' what the CABOL procedure checks (the vulnerable path).
+THEOREM SignedOwnerCanOverdrawAccount
+FOR SPENDING
+ASSUME VALID CONTEXT
+CONST bank_script scripthash "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef50"
+CONST account_script scripthash "12345612345612345612345612345612345612345612345612345650"
+OCCURS signatories 0 TO 1
+OCCURS outputs 0 TO 3
+WHEN SIGNED BY ACCOUNT_OWNER_PKH OF REDEEMER
+ AND OUTPUTS AT SCRIPT BANK_SCRIPT COUNT = 1
+ AND OUTPUT 0 AT SCRIPT BANK_SCRIPT WITH LOVELACE TOTAL QUANTITY REMAINING_BANK_LOVELACE OF REDEEMER
+ AND OUTPUTS AT SCRIPT ACCOUNT_SCRIPT COUNT = 1
+ AND OUTPUT 1 AT SCRIPT ACCOUNT_SCRIPT WITH DATUM FIELD 0 = NEGATIVE_BALANCE OF REDEEMER
+ AND REDEEMER FIELD 2 < 0
+ AND OUTPUTS AT ADDRESS ATTACKER_ADDRESS OF REDEEMER WITH LOVELACE AT LEAST WITHDRAWN_LOVELACE OF REDEEMER COUNT >= 1
+ AND REDEEMER FIELD 4 > 0
+ACCEPTS
+END THEOREM
+
+CONTRACT Bank00OverdrawDefect
+TARGET Cardano.PlutusV3
+
+TYPE BankDatum CONSTR 0
+  Filler AS ByteString
+END TYPE
+
+TYPE BankRedeemer CONSTR 0
+  AccountOwnerPkh AS PaymentKeyHash
+  AttackerAddress AS Data
+  NegativeBalance AS Integer
+  RemainingBankLovelace AS Integer
+  WithdrawnLovelace AS Integer
+END TYPE
+
+VALIDATOR Main SPENDING CONTEXT Ctx
+  DIM Datum AS BankDatum = Ctx.Datum
+  DIM Red AS BankRedeemer = Ctx.Redeemer
+  DIM N AS Integer = 0
+REQUIRE Red.AccountOwnerPkh IN Ctx.Signers
+N = 0
+FOR EACH Out IN Ctx.Outputs
+  IF OUTPUT_AT_SCRIPT(Out, ScriptHash("abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef50")) THEN
+    N = N + 1
+  END IF
+NEXT Out
+REQUIRE N = 1
+N = 0
+FOR EACH Out IN Ctx.Outputs
+  IF OUTPUT_AT_SCRIPT(Out, ScriptHash("12345612345612345612345612345612345612345612345612345650")) THEN
+    N = N + 1
+  END IF
+NEXT Out
+REQUIRE N = 1
+N = 0
+FOR EACH Out IN Ctx.Outputs
+  IF OUTPUT_AT_SCRIPT(Out, ScriptHash("abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef50")) THEN
+    N = N + Out.Lovelace
+  END IF
+NEXT Out
+REQUIRE N = Red.RemainingBankLovelace
+N = 0
+FOR EACH Out IN Ctx.Outputs
+  IF Out.Address = Red.AttackerAddress AND Out.Lovelace >= Red.WithdrawnLovelace THEN
+    N = N + 1
+  END IF
+NEXT Out
+REQUIRE N >= 1
+  ACCEPT
+END VALIDATOR
+END CONTRACT

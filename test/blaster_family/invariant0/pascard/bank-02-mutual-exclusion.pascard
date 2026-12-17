@@ -1,0 +1,64 @@
+{ Invariant0 bank-02-mutual-exclusion defect, PasCard transcription of the CABOL fixture.
+  The theorem states the defect scenario; the body checks only
+  what the CABOL procedure checks (the vulnerable path). }
+theorem IncreaseBranchCanSpendWithdrawal for spending
+  assume valid context
+  const account_script scripthash "12345612345612345612345612345612345612345612345612345652"
+  const bank_script scripthash "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef52"
+  occurs inputs 0 to 1
+  occurs outputs 0 to 3
+  when redeemer constr tag is 0
+   and inputs at script account_script count = 1
+   and datum field 1 = owner_pkh of datum
+   and output 0 at script account_script
+   and output 0 at script account_script with datum field 0 = account_balance_after of redeemer
+   and output 0 at script account_script with datum field 1 = owner_pkh of datum
+   and output 1 at script bank_script with lovelace total quantity bank_lovelace_after of redeemer
+   and output 2 at address attacker_address of redeemer with lovelace at least withdrawn_lovelace of redeemer
+  accepts;
+
+program Bank02MutualExclusionDefect;
+plutus v3;
+
+type
+  TAccountDatum = record [constr 0]
+    AccountBalance : Integer;
+    OwnerPkh : TPubKeyHash;
+  end;
+  TAccountRedeemer = record [constr 0]
+    AttackerAddress : Data;
+    BankLovelaceAfter : Integer;
+    WithdrawnLovelace : Integer;
+    AccountBalanceAfter : Integer;
+  end;
+
+params Ctx: TScriptContext;
+
+var
+  Spend : TSpendingScript;
+  Datum : TAccountDatum;
+  Red : TAccountRedeemer;
+  Out : TTxOut;
+  N, Found, Got : Integer;
+  GotB : TPubKeyHash;
+
+begin
+  Spend := Ctx.ScriptInfo as TSpendingScript;
+  Datum := Spend.Datum as TAccountDatum;
+  Red := Ctx.Redeemer as TAccountRedeemer;
+N := 0;
+for Out in Ctx.TxInfo.Outputs do
+  if Out.ScriptHash = SomeScript(Hex('12345612345612345612345612345612345612345612345612345652')) then N := N + 1;
+require(N >= 1);
+Found := 0; Got := 0;
+for Out in Ctx.TxInfo.Outputs do
+  if (Out.ScriptHash = SomeScript(Hex('12345612345612345612345612345612345612345612345612345652'))) and (Found = 0) then
+  begin Found := 1; Got := (Out.InlineDatum as TAccountDatum).AccountBalance end;
+require((Found = 1) and (Got = Red.AccountBalanceAfter));
+Found := 0;
+for Out in Ctx.TxInfo.Outputs do
+  if (Out.ScriptHash = SomeScript(Hex('12345612345612345612345612345612345612345612345612345652'))) and (Found = 0) then
+  begin Found := 1; GotB := (Out.InlineDatum as TAccountDatum).OwnerPkh end;
+require((Found = 1) and (GotB = Datum.OwnerPkh));
+  accept
+end.

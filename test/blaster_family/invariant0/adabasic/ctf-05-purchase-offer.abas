@@ -1,0 +1,41 @@
+' Invariant0 ctf-05-purchase-offer defect, AdaBasic transcription of the CABOL fixture.
+' The theorem states the defect scenario; the body checks only
+' what the CABOL procedure checks (the vulnerable path).
+THEOREM OneSaleOutputCanWitnessOffer
+FOR SPENDING
+ASSUME VALID CONTEXT
+OCCURS outputs 0 TO 1
+WHEN OUTPUTS AT ADDRESS OWNER_ADDRESS OF DATUM CONTAINING ASSET SOLD_POLICY_ID OF REDEEMER SOLD_ASSET_NAME OF REDEEMER TOTAL QUANTITY 1
+ACCEPTS
+END THEOREM
+
+CONTRACT PurchaseOfferSharedSaleDefect
+TARGET Cardano.PlutusV3
+
+TYPE SoldAsset CONSTR 0
+  SoldPolicyId AS PolicyId
+  SoldAssetName AS AssetName
+END TYPE
+
+TYPE OfferDatum CONSTR 0
+  OwnerAddress AS Data
+END TYPE
+
+TYPE OfferRedeemer CONSTR 0
+  SoldAsset AS SoldAsset
+END TYPE
+
+VALIDATOR Main SPENDING CONTEXT Ctx
+  DIM Datum AS OfferDatum = Ctx.Datum
+  DIM Red AS OfferRedeemer = Ctx.Redeemer
+  DIM N AS Integer = 0
+N = 0
+FOR EACH Out IN Ctx.Outputs
+  IF Out.Address = Datum.OwnerAddress THEN
+    N = N + OUTPUT_ASSET(Out, Red.SoldAsset.SoldPolicyId, Red.SoldAsset.SoldAssetName)
+  END IF
+NEXT Out
+REQUIRE N >= 1
+  ACCEPT
+END VALIDATOR
+END CONTRACT

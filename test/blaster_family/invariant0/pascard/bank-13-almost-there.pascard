@@ -1,0 +1,91 @@
+{ Invariant0 bank-13-almost-there defect, PasCard transcription of the CABOL fixture.
+  The theorem states the defect scenario; the body checks only
+  what the CABOL procedure checks (the vulnerable path). }
+theorem AmountSignatureCanUseDifferentChequeId for spending
+  assume valid context
+  const account_script scripthash "63636363636363636363636363636363636363636363636363636363"
+  const bank_script scripthash "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef63"
+  occurs inputs 0 to 2
+  occurs outputs 0 to 3
+  when redeemer constr tag is 2
+   and redeemer field 0 = redeemed_cheque_id of redeemer
+   and redeemer field 1 = cheque_amount of redeemer
+   and redeemer field 2 = cheque_key of redeemer
+   and function verify_ed25519_signature(cheque_key of redeemer, serialise_data(cheque_amount of redeemer), cheque_signature of redeemer) is true
+   and input 0 at script bank_script
+   and inputs at script account_script count = 1
+   and input 1 at script account_script with datum field 0 = account_balance of datum
+   and input 1 at script account_script with datum field 2 = valid_cheque_ids_before of redeemer
+   and outputs at script account_script count = 1
+   and output 0 at script account_script with datum field 0 = account_balance_after of redeemer
+   and output 0 at script account_script with datum field 1 = owner_pkh of datum
+   and output 0 at script account_script with datum field 2 = valid_cheque_ids_after of redeemer
+   and output 2 at address attacker_address of redeemer with lovelace at least cheque_amount of redeemer
+   and function eq_integer(account_balance_after of redeemer, subtract_integer(account_balance of datum, cheque_amount of redeemer)) is true
+   and function equals_bytes(blake2b_224(cheque_key of redeemer), owner_pkh of datum) is true
+  accepts;
+
+program Bank13AlmostThereDefect;
+plutus v3;
+
+type
+  TAccountDatum = record [constr 0]
+    AccountBalance : Integer;
+    OwnerPkh : TPubKeyHash;
+    ValidChequeIds : Data;
+  end;
+  TAccountRedeemer = record [constr 0]
+    RedeemedChequeId : Integer;
+    ChequeAmount : Integer;
+    ChequeKey : Bytes;
+    ChequeSignature : Bytes;
+    ValidChequeIdsBefore : Data;
+    ValidChequeIdsAfter : Data;
+    AccountBalanceAfter : Integer;
+    AttackerAddress : Data;
+  end;
+
+params Ctx: TScriptContext;
+
+var
+  Spend : TSpendingScript;
+  Datum : TAccountDatum;
+  Red : TAccountRedeemer;
+  In : Data;
+  Out : TTxOut;
+  N, Found, Got : Integer;
+  GotB : TPubKeyHash;
+  GotD : Data;
+
+begin
+  Spend := Ctx.ScriptInfo as TSpendingScript;
+  Datum := Spend.Datum as TAccountDatum;
+  Red := Ctx.Redeemer as TAccountRedeemer;
+N := 0;
+for In in Ctx.TxInfo.Inputs do
+  if InPaysscript(In, Hex('abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef63')) then N := N + 1;
+require(N >= 1);
+N := 0;
+for Out in Ctx.TxInfo.Outputs do
+  if Out.ScriptHash = SomeScript(Hex('63636363636363636363636363636363636363636363636363636363')) then N := N + 1;
+require(N >= 1);
+require(Datum.ValidChequeIds = Red.ValidChequeIdsBefore);
+Found := 0; Got := 0;
+for Out in Ctx.TxInfo.Outputs do
+  if (Out.ScriptHash = SomeScript(Hex('63636363636363636363636363636363636363636363636363636363'))) and (Found = 0) then
+  begin Found := 1; Got := (Out.InlineDatum as TAccountDatum).AccountBalance end;
+require((Found = 1) and (Got = Datum.AccountBalance - Red.ChequeAmount));
+Found := 0;
+for Out in Ctx.TxInfo.Outputs do
+  if (Out.ScriptHash = SomeScript(Hex('63636363636363636363636363636363636363636363636363636363'))) and (Found = 0) then
+  begin Found := 1; GotB := (Out.InlineDatum as TAccountDatum).OwnerPkh end;
+require((Found = 1) and (GotB = Datum.OwnerPkh));
+Found := 0;
+for Out in Ctx.TxInfo.Outputs do
+  if (Out.ScriptHash = SomeScript(Hex('63636363636363636363636363636363636363636363636363636363'))) and (Found = 0) then
+  begin Found := 1; GotD := (Out.InlineDatum as TAccountDatum).ValidChequeIds end;
+require((Found = 1) and (GotD = Red.ValidChequeIdsAfter));
+require(Blake2b_224(Red.ChequeKey) = Datum.OwnerPkh);
+require(VerifyEd25519(Red.ChequeKey, Serialise(IData(Red.ChequeAmount)), Red.ChequeSignature));
+  accept
+end.

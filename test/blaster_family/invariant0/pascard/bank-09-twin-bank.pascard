@@ -1,0 +1,94 @@
+{ Invariant0 bank-09-twin-bank defect, PasCard transcription of the CABOL fixture.
+  The theorem states the defect scenario; the body checks only
+  what the CABOL procedure checks (the vulnerable path). }
+theorem TwinBankCanDoubleSatisfyWithdrawal for spending
+  assume valid context
+  const bank_script scripthash "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef59"
+  const account_script scripthash "59595959595959595959595959595959595959595959595959595959"
+  occurs inputs 0 to 3
+  occurs outputs 0 to 3
+  when inputs at script bank_script count = 2
+   and outputs at script bank_script count = 1
+   and inputs at script account_script count = 1
+   and inputs at script account_script containing asset "59595959595959595959595959595959595959595959595959595959" "A" total quantity 1
+   and inputs at script account_script with datum field 0 = account_balance_before of redeemer count >= 1
+   and outputs at script account_script count = 1
+   and outputs at script account_script containing asset "59595959595959595959595959595959595959595959595959595959" "A" total quantity 1
+   and outputs at script account_script with datum field 0 = account_balance_after of redeemer count >= 1
+   and outputs at address attacker_address of redeemer with lovelace at least withdrawn_lovelace of redeemer count >= 1
+   and function le_integer(0, account_balance_after of redeemer) is true
+  accepts;
+
+program Bank09TwinBankDefect;
+plutus v3;
+
+type
+  TAccountDatum2 = record [constr 0]
+    AccountBalance: Integer;
+    OwnerPkh: TPubKeyHash;
+  end;
+  TBankDatum = record [constr 0]
+    Filler : Bytes;
+  end;
+  TBankRedeemer = record [constr 0]
+    AccountBalanceBefore : Integer;
+    AccountBalanceAfter : Integer;
+    AttackerAddress : Data;
+    WithdrawnLovelace : Integer;
+  end;
+
+params Ctx: TScriptContext;
+
+var
+  Spend : TSpendingScript;
+  Datum : TBankDatum;
+  Red : TBankRedeemer;
+  In : Data;
+  Out : TTxOut;
+  N, Found, Got : Integer;
+
+begin
+  Spend := Ctx.ScriptInfo as TSpendingScript;
+  Datum := Spend.Datum as TBankDatum;
+  Red := Ctx.Redeemer as TBankRedeemer;
+N := 0;
+for In in Ctx.TxInfo.Inputs do
+  if InPaysscript(In, Hex('abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef59')) then N := N + 1;
+require(N >= 1);
+N := 0;
+for Out in Ctx.TxInfo.Outputs do
+  if Out.ScriptHash = SomeScript(Hex('abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef59')) then N := N + 1;
+require(N = 1);
+N := 0;
+for In in Ctx.TxInfo.Inputs do
+  if InPaysscript(In, Hex('59595959595959595959595959595959595959595959595959595959')) then N := N + 1;
+require(N = 1);
+N := 0;
+for Out in Ctx.TxInfo.Outputs do
+  if Out.ScriptHash = SomeScript(Hex('59595959595959595959595959595959595959595959595959595959')) then N := N + 1;
+require(N = 1);
+N := 0;
+for In in Ctx.TxInfo.Inputs do
+  if InPaysscript(In, Hex('59595959595959595959595959595959595959595959595959595959')) then N := N + InAsset(In, Hex('59595959595959595959595959595959595959595959595959595959'), Hex('41'));
+require(N >= 1);
+N := 0;
+for Out in Ctx.TxInfo.Outputs do
+  if Out.ScriptHash = SomeScript(Hex('59595959595959595959595959595959595959595959595959595959')) then N := N + AssetOf(Out.Value, Hex('59595959595959595959595959595959595959595959595959595959'), Hex('41'));
+require(N >= 1);
+Found := 0; Got := 0;
+for In in Ctx.TxInfo.Inputs do
+  if InPaysscript(In, Hex('59595959595959595959595959595959595959595959595959595959')) and (Found = 0) then
+  begin Found := 1; Got := (In.InlineDatum as TAccountDatum2).AccountBalance end;
+require((Found = 1) and (Got = Red.AccountBalanceBefore));
+Found := 0; Got := 0;
+for Out in Ctx.TxInfo.Outputs do
+  if (Out.ScriptHash = SomeScript(Hex('59595959595959595959595959595959595959595959595959595959'))) and (Found = 0) then
+  begin Found := 1; Got := (Out.InlineDatum as TAccountDatum2).AccountBalance end;
+require((Found = 1) and (Got = Red.AccountBalanceAfter));
+require(Red.AccountBalanceAfter >= 0);
+N := 0;
+for Out in Ctx.TxInfo.Outputs do
+  if (Out.Address = Red.AttackerAddress) and (Out.Lovelace >= Red.WithdrawnLovelace) then N := N + 1;
+require(N >= 1);
+  accept
+end.

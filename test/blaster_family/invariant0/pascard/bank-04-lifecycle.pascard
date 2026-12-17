@@ -1,0 +1,69 @@
+{ Invariant0 bank-04-lifecycle defect, PasCard transcription of the CABOL fixture.
+  The theorem states the defect scenario; the body checks only
+  what the CABOL procedure checks (the vulnerable path). }
+theorem ForgedAccountCanDrainBank for spending
+  assume valid context
+  const bank_script scripthash "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef54"
+  const account_script scripthash "12345612345612345612345612345612345612345612345612345654"
+  occurs inputs 0 to 2
+  occurs outputs 0 to 2
+  when inputs at script bank_script count = 1
+   and inputs at script account_script count = 1
+   and input 1 at script account_script with datum field 0 = forged_account_balance of redeemer
+   and outputs at script bank_script count = 1
+   and output 0 at script bank_script with lovelace total quantity bank_lovelace_after of redeemer
+   and input 0 at script bank_script with lovelace total quantity bank_lovelace_before of redeemer
+   and outputs at script account_script count = 1
+   and output 1 at script account_script with datum field 0 = 0
+   and outputs at address attacker_address of redeemer with lovelace at least withdrawn_lovelace of redeemer count >= 1
+   and function eq_integer(0, add_integer(forged_account_balance of redeemer, subtract_integer(bank_lovelace_after of redeemer, bank_lovelace_before of redeemer))) is true
+  accepts;
+
+program Bank04LifecycleDefect;
+plutus v3;
+
+type
+  TBankDatum = record [constr 0]
+    Filler : Bytes;
+  end;
+  TBankRedeemer = record [constr 0]
+    AttackerAddress : Data;
+    ForgedAccountBalance : Integer;
+    BankLovelaceAfter : Integer;
+    BankLovelaceBefore : Integer;
+    WithdrawnLovelace : Integer;
+  end;
+
+params Ctx: TScriptContext;
+
+var
+  Spend : TSpendingScript;
+  Datum : TBankDatum;
+  Red : TBankRedeemer;
+  In : Data;
+  Out : TTxOut;
+  N : Integer;
+
+begin
+  Spend := Ctx.ScriptInfo as TSpendingScript;
+  Datum := Spend.Datum as TBankDatum;
+  Red := Ctx.Redeemer as TBankRedeemer;
+N := 0;
+for In in Ctx.TxInfo.Inputs do
+  if InPaysscript(In, Hex('abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef54')) then N := N + 1;
+require(N = 1);
+N := 0;
+for Out in Ctx.TxInfo.Outputs do
+  if Out.ScriptHash = SomeScript(Hex('abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef54')) then N := N + 1;
+require(N = 1);
+N := 0;
+for In in Ctx.TxInfo.Inputs do
+  if InPaysscript(In, Hex('12345612345612345612345612345612345612345612345612345654')) then N := N + 1;
+require(N = 1);
+N := 0;
+for Out in Ctx.TxInfo.Outputs do
+  if Out.ScriptHash = SomeScript(Hex('12345612345612345612345612345612345612345612345612345654')) then N := N + 1;
+require(N = 1);
+require(Red.ForgedAccountBalance + (Red.BankLovelaceAfter - Red.BankLovelaceBefore) = 0);
+  accept
+end.

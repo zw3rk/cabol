@@ -1,0 +1,39 @@
+{ Invariant0 bank-06-free-mint defect, PasCard transcription of the CABOL fixture.
+  The theorem states the defect scenario; the body checks only
+  what the CABOL procedure checks (the vulnerable path). }
+theorem BankInputCanMintExtraAccountToken for minting
+  assume valid context
+  const bank_script scripthash "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef56"
+  const config_utxo utxo "c0fac0fac0fac0fac0fac0fac0fac0fac0fac0fac0fac0fac0fac0fac0fac0fa#0"
+  occurs inputs 0 to 1
+  when reference inputs contain config_utxo count = 1
+   and inputs at script bank_script count = 1
+   and mint containing asset current policy "A" total quantity 2
+  accepts;
+
+program Bank06FreeMintDefect;
+plutus v3;
+
+type
+  TAccountRedeemer = record [constr 0]
+    Filler : Bytes;
+  end;
+
+params Ctx: TScriptContext;
+
+var
+  Mnt : TMintingScript;
+  Red : TAccountRedeemer;
+  In : Data;
+  N : Integer;
+
+begin
+  Mnt := Ctx.ScriptInfo as TMintingScript;
+  Red := Ctx.Redeemer as TAccountRedeemer;
+N := 0;
+for In in Ctx.TxInfo.Inputs do
+  if InPaysscript(In, Hex('abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef56')) then N := N + 1;
+require(N >= 1);
+require(MintQty(Ctx.TxInfo, Mnt.Policy, AssetName(Hex('41'))) >= 1);
+  accept
+end.

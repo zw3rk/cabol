@@ -1,0 +1,72 @@
+{ Invariant0 ctf-08-lending defect, PasCard transcription of the CABOL fixture.
+  The theorem states the defect scenario; the body checks only
+  what the CABOL procedure checks (the vulnerable path). }
+theorem NonFirstLendInputCanSkipBorrowerPayment for spending
+  assume valid context
+  const lending_script scripthash "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef38"
+  occurs inputs 0 to 2
+  occurs outputs 0 to 2
+  when inputs at script lending_script with lovelace at least 1 count = 2
+   and outputs at script lending_script with lovelace at least 1 count = 2
+   and outputs at address first_borrower_address of redeemer with lovelace at least first_borrowed_amount of redeemer count >= 1
+   and outputs at address skipped_borrower_address of redeemer with lovelace at least skipped_borrowed_amount of redeemer count = 0
+   and redeemer field 0 constr tag is 0
+   and redeemer field 2 constr tag is 0
+   and function le_integer(data_constr_tag(data_constr_field_data(first_borrower_address of redeemer, 0)), 0) is true
+   and function le_integer(0, data_constr_tag(data_constr_field_data(first_borrower_address of redeemer, 0))) is true
+   and function le_integer(data_constr_tag(data_constr_field_data(skipped_borrower_address of redeemer, 0)), 0) is true
+   and function le_integer(0, data_constr_tag(data_constr_field_data(skipped_borrower_address of redeemer, 0))) is true
+   and redeemer field 1 > 0
+   and redeemer field 3 > 0
+  accepts;
+
+program LendingMissingBorrowerPaymentDefect;
+plutus v3;
+
+type
+  TLendingDatum = record [constr 0]
+    BorrowerAddress : Data;
+    LenderAddress : Data;
+    BorrowedAmount : Integer;
+    InterestBps : Integer;
+    LoanDuration : Integer;
+    LoanEnd : Integer;
+    CollateralAsset : Data;
+    RepaidFlag : Integer;
+    UniqueId : Integer;
+  end;
+  TLendingRedeemer = record [constr 0]
+    FirstBorrowerAddress : Data;
+    FirstBorrowedAmount : Integer;
+    SkippedBorrowerAddress : Data;
+    SkippedBorrowedAmount : Integer;
+  end;
+
+params Ctx: TScriptContext;
+
+var
+  Spend : TSpendingScript;
+  Datum : TLendingDatum;
+  Red : TLendingRedeemer;
+  In : Data;
+  Out : TTxOut;
+  N : Integer;
+
+begin
+  Spend := Ctx.ScriptInfo as TSpendingScript;
+  Datum := Spend.Datum as TLendingDatum;
+  Red := Ctx.Redeemer as TLendingRedeemer;
+N := 0;
+for In in Ctx.TxInfo.Inputs do
+  if InPaysscript(In, Hex('abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef38')) then N := N + 1;
+require(N = 2);
+N := 0;
+for Out in Ctx.TxInfo.Outputs do
+  if Out.ScriptHash = SomeScript(Hex('abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef38')) then N := N + 1;
+require(N = 2);
+N := 0;
+for Out in Ctx.TxInfo.Outputs do
+  if (Out.Address = Red.FirstBorrowerAddress) and (Out.Lovelace >= Red.FirstBorrowedAmount) then N := N + 1;
+require(N >= 1);
+  accept
+end.

@@ -1,0 +1,61 @@
+{ Invariant0 ctf-02-vesting defect, PasCard transcription of the CABOL fixture.
+  The theorem states the defect scenario; the body checks only
+  what the CABOL procedure checks (the vulnerable path). }
+theorem EarlyWindowCanUnlock for spending
+  assume valid context
+  occurs inputs 0 to 1
+  occurs signatories 0 to 10
+  when signed by beneficiary_pkh of datum
+   and validity start before lock_until_timestamp of datum
+   and validity end after lock_until_timestamp of datum
+  accepts;
+
+program VestingEarWindowDefect;
+plutus v3;
+
+type
+  TInvExt = (
+    NegInf [constr 0],
+    Finite [constr 1] (T: Integer),
+    PosInf [constr 2]
+  );
+  TInvBound = record [constr 0]
+    Ext: TInvExt;
+    Closed: Boolean;
+  end;
+  TInvInterval = record [constr 0]
+    Lo: TInvBound;
+    Hi: TInvBound;
+  end;
+  TVestingDatum = record [constr 0]
+    LockUntilTimestamp : TPosixTime;
+    BeneficiaryPkh : TPubKeyHash;
+  end;
+
+params Ctx: TScriptContext;
+
+var
+  Spend : TSpendingScript;
+  Datum : TVestingDatum;
+  SigN : Integer;
+  S : Bytes;
+  Iv : TInvInterval;
+  RawEnd : Integer;
+
+begin
+  Spend := Ctx.ScriptInfo as TSpendingScript;
+  Datum := Spend.Datum as TVestingDatum;
+SigN := 0;
+for S in Ctx.TxInfo.Signatories do SigN := SigN + 1;
+require(SigN >= 1);
+require(SignedBy(Ctx.TxInfo, Datum.BeneficiaryPkh));
+  Iv := Ctx.TxInfo.Validity as TInvInterval;
+  RawEnd := -1;
+  case Iv.Hi.Ext of
+    Finite(T): RawEnd := T;
+    PosInf: RawEnd := 9223372036854775807;
+    NegInf: RawEnd := -1
+  end;
+  require(RawEnd > Datum.LockUntilTimestamp);
+  accept
+end.

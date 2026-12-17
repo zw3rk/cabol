@@ -1,0 +1,57 @@
+{ Invariant0 ctf-10-king-of-cardano defect, PasCard transcription of the CABOL fixture.
+  The theorem states the defect scenario; the body checks only
+  what the CABOL procedure checks (the vulnerable path). }
+theorem OverthrowCanCreateExtraKingContinuation for spending
+  assume valid context
+  const king_script scripthash "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef40"
+  occurs outputs 0 to 2
+  when outputs at script king_script count = 2
+   and outputs at script king_script with datum field 0 = attacker_address of redeemer count = 2
+   and outputs at script king_script containing asset unique_policy_id of redeemer unique_token_name of redeemer total quantity 1
+   and outputs at address previous_king_address of redeemer with lovelace at least previous_bid of redeemer count = 1
+   and datum field 1 = 0
+  accepts;
+
+program KingExtraContinuationDefect;
+plutus v3;
+
+type
+  TKingDatum = record [constr 0]
+    CurrentKingAddress : Data;
+    CompetitionClosed : Integer;
+  end;
+  TKingRedeemer = record [constr 0]
+    PreviousKingAddress : Data;
+    PreviousBid : Integer;
+    AttackerAddress : Data;
+    UniquePolicyId : TPolicyId;
+    UniqueTokenName : TAssetName;
+  end;
+
+params Ctx: TScriptContext;
+
+var
+  Spend : TSpendingScript;
+  Datum : TKingDatum;
+  Red : TKingRedeemer;
+  Out : TTxOut;
+  N : Integer;
+
+begin
+  Spend := Ctx.ScriptInfo as TSpendingScript;
+  Datum := Spend.Datum as TKingDatum;
+  Red := Ctx.Redeemer as TKingRedeemer;
+N := 0;
+for Out in Ctx.TxInfo.Outputs do
+  if Out.ScriptHash = SomeScript(Hex('abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef40')) then N := N + 1;
+require(N = 2);
+N := 0;
+for Out in Ctx.TxInfo.Outputs do
+  if Out.ScriptHash = SomeScript(Hex('abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef40')) then N := N + AssetOf(Out.Value, Red.UniquePolicyId, Red.UniqueTokenName);
+require(N = 1);
+N := 0;
+for Out in Ctx.TxInfo.Outputs do
+  if (Out.Address = Red.PreviousKingAddress) and (Out.Lovelace >= Red.PreviousBid) then N := N + 1;
+require(N >= 1);
+  accept
+end.

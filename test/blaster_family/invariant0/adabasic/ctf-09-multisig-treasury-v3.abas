@@ -1,0 +1,53 @@
+' Invariant0 ctf-09-multisig-treasury-v3 defect, AdaBasic transcription of the CABOL fixture.
+' The theorem states the defect scenario; the body checks only
+' what the CABOL procedure checks (the vulnerable path).
+THEOREM ValidationTokenMintCanBeStolen
+FOR MINTING
+ASSUME VALID CONTEXT
+CONST multisig_script scripthash "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef39"
+OCCURS outputs 0 TO 2
+WHEN MINT CONTAINING ASSET CURRENT POLICY VALIDATION_TOKEN_NAME OF REDEEMER TOTAL QUANTITY 1
+ AND OUTPUTS AT SCRIPT MULTISIG_SCRIPT WITH DATUM FIELD 3 = UPDATED_SIGNED_USERS OF REDEEMER COUNT = 1
+ AND OUTPUTS AT SCRIPT MULTISIG_SCRIPT CONTAINING ASSET CURRENT_POLICY_ID VALIDATION_TOKEN_NAME OF REDEEMER TOTAL QUANTITY 1
+ AND OUTPUTS AT ADDRESS ATTACKER_ADDRESS OF REDEEMER CONTAINING ASSET CURRENT_POLICY_ID VALIDATION_TOKEN_NAME OF REDEEMER TOTAL QUANTITY 1
+ACCEPTS
+END THEOREM
+
+CONTRACT MultisigV3TokenMintDefect
+TARGET Cardano.PlutusV3
+
+TYPE TokenRedeemer CONSTR 0
+  ValidationTokenName AS AssetName
+  UpdatedSignedUsers AS Data
+  AttackerAddress AS Data
+END TYPE
+
+VALIDATOR Main MINTING CONTEXT Ctx
+  DIM Red AS TokenRedeemer = Ctx.Redeemer
+  DIM N AS Integer = 0
+  DIM Pol AS PolicyId = Ctx.Subject
+REQUIRE MINT_QTY(Pol, Red.ValidationTokenName) = 1
+N = 0
+FOR EACH Out IN Ctx.Outputs
+  IF OUTPUT_AT_SCRIPT(Out, ScriptHash("abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef39")) THEN
+    N = N + 1
+  END IF
+NEXT Out
+REQUIRE N = 1
+N = 0
+FOR EACH Out IN Ctx.Outputs
+  IF OUTPUT_AT_SCRIPT(Out, ScriptHash("abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef39")) THEN
+    N = N + OUTPUT_ASSET(Out, Pol, Red.ValidationTokenName)
+  END IF
+NEXT Out
+REQUIRE N = 1
+N = 0
+FOR EACH Out IN Ctx.Outputs
+  IF Out.Address = Red.AttackerAddress THEN
+    N = N + OUTPUT_ASSET(Out, Pol, Red.ValidationTokenName)
+  END IF
+NEXT Out
+REQUIRE N = 1
+  ACCEPT
+END VALIDATOR
+END CONTRACT

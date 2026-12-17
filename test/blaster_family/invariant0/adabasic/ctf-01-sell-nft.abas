@@ -1,0 +1,37 @@
+' Invariant0 ctf-01-sell-nft defect, AdaBasic transcription of the CABOL fixture.
+' The theorem states the defect scenario; the body checks only
+' what the CABOL procedure checks (the vulnerable path).
+THEOREM OnePaymentCanWitnessSale
+FOR SPENDING
+ASSUME VALID CONTEXT
+OCCURS outputs 0 TO 1
+WHEN OUTPUTS AT ADDRESS SELLER_ADDRESS OF DATUM WITH LOVELACE AT LEAST PRICE_LOVELACE OF DATUM COUNT = 1
+ACCEPTS
+END THEOREM
+
+CONTRACT SellNftDefect
+TARGET Cardano.PlutusV3
+
+TYPE SaleDatum CONSTR 0
+  SellerAddress AS Data
+  PriceLovelace AS Integer
+END TYPE
+
+TYPE SaleRedeemer CONSTR 0
+  Filler AS ByteString
+END TYPE
+
+VALIDATOR Main SPENDING CONTEXT Ctx
+  DIM Datum AS SaleDatum = Ctx.Datum
+  DIM Red AS SaleRedeemer = Ctx.Redeemer
+  DIM N AS Integer = 0
+N = 0
+FOR EACH Out IN Ctx.Outputs
+  IF Out.Address = Datum.SellerAddress AND Out.Lovelace >= Datum.PriceLovelace THEN
+    N = N + 1
+  END IF
+NEXT Out
+REQUIRE N >= 1
+  ACCEPT
+END VALIDATOR
+END CONTRACT

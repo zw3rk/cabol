@@ -10,6 +10,54 @@
 > `lode/GAPS.md` / `lode/DEBT.md` track open items; family readiness lives
 > in `lode/language-family/LANGUAGE-READINESS.md`.
 
+## Invariant0: all 24 Blaster contracts in PasCard + AdaBasic (2026-12-17)
+
+- All 24 CABOL Invariant0 fixtures (`ctf-01`..`ctf-10`, `bank-00`..`bank-13`)
+  transcribed into authentic PasCard (`.pascard`) and AdaBasic (`.abas`):
+  `test/blaster_family/invariant0/{pascard,adabasic}/` (48 files), each with
+  its family theorem annotation (`theorem ... for spending|minting` /
+  `THEOREM ... END THEOREM`) stating the CABOL defect scenario and a body
+  checking only what the CABOL procedure checks.
+- `Blaster_family` english surface extended compositionally (no per-contract
+  recognizers): function-call operands, parenthesized arithmetic,
+  `field of group of datum|redeemer` chains, constr-tag predicates (record
+  and data-field), `current spending utxo is input <n>`, `function <call> is
+  true|false`, indexed `input/output <n> at script|address` with lovelace /
+  datum-field / asset suffixes, plural `with lovelace at least ... count`,
+  `with datum field ... count`, `with datum from datum replacing ... count`,
+  `containing asset ... total quantity|count`, `... contain ... count`, and
+  `mint containing asset (current policy|current_policy_id) ...`. Field-kind
+  inference in `referenced_fields` now propagates bytes contexts through
+  nested calls (serialise/verify/blake/length/data-access) and records
+  datum-from replacement fields. CABOL Blaster generation unchanged
+  (`test_blaster_theorem.exe` green).
+- Suite `test/blaster_family/test_invariant0_pascard_adabasic.ml` (120 tests):
+  per contract and language — annotation strips to byte-identical UPLC,
+  compiles at `-O1` and `-O3`, theorem surface non-empty with expected
+  purpose, real `<lang> blaster` CLI emits a complete Lean project
+  (lakefile, manifest, `CabolBlaster/*.lean`, uplc/flat/cbor artifacts);
+  plus `Eval_reference` value parity (CABOL = PasCard = AdaBasic) on
+  legitimate / defect-accept / invalid-reject `ScriptContext` vectors.
+  One documented divergence: `bank-10`'s CABOL linkage caps
+  inputs/outputs at `OCCURS 0 TO 2` while its procedure requires
+  1 bank + 2 account inputs/outputs, so its accept vectors overflow the
+  CABOL linkage bounds (fail-closed reject) while both transcriptions
+  accept; its invalid vector keeps full parity. Several vectors use
+  lovelace-0 token outputs / script-address borrowers to stay inside
+  CABOL bounded-fold and OCCURS limits (body semantics unchanged).
+- Bounded Lean 4 smoke (`run_lake_timeout.sh`, 300s windows, `/tmp` projects):
+  PasCard `ctf-02-vesting` `CabolBlaster.Spec` + `Obligations` completed
+  (302 jobs, exit 0; cold first window reached 247/302 inside the Blaster
+  library build, second window finished). AdaBasic `ctf-02-vesting`
+  `Spec` + `Obligations` completed in one window (302 jobs, exit 0).
+  `CabolBlaster.Theorems` for PasCard `ctf-02` did not finish within two
+  consecutive 300s windows (window 1 reached 303/305 jobs; window 2
+  replayed to 212/305 and timed out during the remaining elaboration,
+  no `Theorems.olean`) — recorded honestly, not a pass. Additional contract
+  PasCard `ctf-01-sell-nft` `Spec` + `Obligations` completed (302 jobs,
+  exit 0, second 300s window; first reached 246/302, exit 124). Gate
+  details in the lane report.
+
 ## v0.6.0 integrated Lane A + Lane C: Midnight shootout refresh (2026-12-17)
 
 - Lane C `1244c8c08` (Moriarty 9th shootout language) merged `--no-ff -S`

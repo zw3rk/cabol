@@ -1,0 +1,72 @@
+' Invariant0 bank-02-mutual-exclusion defect, AdaBasic transcription of the CABOL fixture.
+' The theorem states the defect scenario; the body checks only
+' what the CABOL procedure checks (the vulnerable path).
+THEOREM IncreaseBranchCanSpendWithdrawal
+FOR SPENDING
+ASSUME VALID CONTEXT
+CONST account_script scripthash "12345612345612345612345612345612345612345612345612345652"
+CONST bank_script scripthash "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef52"
+OCCURS inputs 0 TO 1
+OCCURS outputs 0 TO 3
+WHEN REDEEMER CONSTR TAG IS 0
+ AND INPUTS AT SCRIPT ACCOUNT_SCRIPT COUNT = 1
+ AND DATUM FIELD 1 = OWNER_PKH OF DATUM
+ AND OUTPUT 0 AT SCRIPT ACCOUNT_SCRIPT
+ AND OUTPUT 0 AT SCRIPT ACCOUNT_SCRIPT WITH DATUM FIELD 0 = ACCOUNT_BALANCE_AFTER OF REDEEMER
+ AND OUTPUT 0 AT SCRIPT ACCOUNT_SCRIPT WITH DATUM FIELD 1 = OWNER_PKH OF DATUM
+ AND OUTPUT 1 AT SCRIPT BANK_SCRIPT WITH LOVELACE TOTAL QUANTITY BANK_LOVELACE_AFTER OF REDEEMER
+ AND OUTPUT 2 AT ADDRESS ATTACKER_ADDRESS OF REDEEMER WITH LOVELACE AT LEAST WITHDRAWN_LOVELACE OF REDEEMER
+ACCEPTS
+END THEOREM
+
+CONTRACT Bank02MutualExclusionDefect
+TARGET Cardano.PlutusV3
+
+TYPE AccountDatum CONSTR 0
+  AccountBalance AS Integer
+  OwnerPkh AS PaymentKeyHash
+END TYPE
+
+TYPE AccountRedeemer CONSTR 0
+  AttackerAddress AS Data
+  BankLovelaceAfter AS Integer
+  WithdrawnLovelace AS Integer
+  AccountBalanceAfter AS Integer
+END TYPE
+
+VALIDATOR Main SPENDING CONTEXT Ctx
+  DIM Datum AS AccountDatum = Ctx.Datum
+  DIM Red AS AccountRedeemer = Ctx.Redeemer
+  DIM N AS Integer = 0
+  DIM Found AS Integer = 0
+  DIM Got AS Integer = 0
+  DIM GotB AS PaymentKeyHash = Datum.OwnerPkh
+N = 0
+FOR EACH Out IN Ctx.Outputs
+  IF OUTPUT_AT_SCRIPT(Out, ScriptHash("12345612345612345612345612345612345612345612345612345652")) THEN
+    N = N + 1
+  END IF
+NEXT Out
+REQUIRE N >= 1
+Found = 0
+Got = 0
+FOR EACH Out IN Ctx.Outputs
+  IF OUTPUT_AT_SCRIPT(Out, ScriptHash("12345612345612345612345612345612345612345612345612345652")) AND Found = 0 THEN
+    DIM D AS AccountDatum = OUTPUT_INLINE_DATUM(Out, AccountDatum)
+    Found = 1
+    Got = D.AccountBalance
+  END IF
+NEXT Out
+REQUIRE Found = 1 AND Got = Red.AccountBalanceAfter
+Found = 0
+FOR EACH Out IN Ctx.Outputs
+  IF OUTPUT_AT_SCRIPT(Out, ScriptHash("12345612345612345612345612345612345612345612345612345652")) AND Found = 0 THEN
+    DIM D AS AccountDatum = OUTPUT_INLINE_DATUM(Out, AccountDatum)
+    Found = 1
+    GotB = D.OwnerPkh
+  END IF
+NEXT Out
+REQUIRE Found = 1 AND GotB = Datum.OwnerPkh
+  ACCEPT
+END VALIDATOR
+END CONTRACT

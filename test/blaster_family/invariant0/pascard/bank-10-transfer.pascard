@@ -1,0 +1,80 @@
+{ Invariant0 bank-10-transfer defect, PasCard transcription of the CABOL fixture.
+  The theorem states the defect scenario; the body checks only
+  what the CABOL procedure checks (the vulnerable path). }
+theorem TransferCanCreateNegativeSecondAccount for spending
+  assume valid context
+  const bank_script scripthash "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef60"
+  const account_script scripthash "60606060606060606060606060606060606060606060606060606060"
+  occurs signatories 0 to 1
+  occurs inputs 0 to 2
+  occurs outputs 0 to 2
+  when signed by attacker_pkh of redeemer
+   and inputs at script bank_script count = 1
+   and outputs at script bank_script count = 1
+   and output 0 at script bank_script with lovelace total quantity bank_lovelace of redeemer
+   and input 0 at script bank_script with lovelace total quantity bank_lovelace of redeemer
+   and current spending utxo is input 0
+   and inputs at script account_script count = 2
+   and inputs at script account_script containing asset "60606060606060606060606060606060606060606060606060606060" "A" count = 2
+   and outputs at script account_script count = 2
+   and outputs at script account_script containing asset "60606060606060606060606060606060606060606060606060606060" "A" count = 2
+   and outputs at script account_script with datum field 0 = negative_balance of redeemer count >= 1
+   and function less_than_integer(negative_balance of redeemer, 0) is true
+  accepts;
+
+program Bank10TransferDefect;
+plutus v3;
+
+type
+  TAccountDatum2 = record [constr 0]
+    AccountBalance: Integer;
+    OwnerPkh: TPubKeyHash;
+  end;
+  TBankDatum = record [constr 0]
+    Filler : Bytes;
+  end;
+  TBankRedeemer = record [constr 0]
+    AttackerPkh : TPubKeyHash;
+    NegativeBalance : Integer;
+    BankLovelace : Integer;
+  end;
+
+params Ctx: TScriptContext;
+
+var
+  Spend : TSpendingScript;
+  Datum : TBankDatum;
+  Red : TBankRedeemer;
+  In : Data;
+  Out : TTxOut;
+  N, Found, Got : Integer;
+
+begin
+  Spend := Ctx.ScriptInfo as TSpendingScript;
+  Datum := Spend.Datum as TBankDatum;
+  Red := Ctx.Redeemer as TBankRedeemer;
+N := 0;
+for In in Ctx.TxInfo.Inputs do
+  if InPaysscript(In, Hex('abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef60')) then N := N + 1;
+require(N = 1);
+N := 0;
+for Out in Ctx.TxInfo.Outputs do
+  if Out.ScriptHash = SomeScript(Hex('abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef60')) then N := N + 1;
+require(N = 1);
+N := 0;
+for In in Ctx.TxInfo.Inputs do
+  if InPaysscript(In, Hex('60606060606060606060606060606060606060606060606060606060')) then N := N + 1;
+require(N = 2);
+N := 0;
+for Out in Ctx.TxInfo.Outputs do
+  if Out.ScriptHash = SomeScript(Hex('60606060606060606060606060606060606060606060606060606060')) then N := N + 1;
+require(N = 2);
+require(Red.NegativeBalance < 0);
+Found := 0; Got := 0;
+for Out in Ctx.TxInfo.Outputs do
+  if (Out.ScriptHash = SomeScript(Hex('60606060606060606060606060606060606060606060606060606060'))) and (Found = 0) then
+  begin Found := 1; Got := (Out.InlineDatum as TAccountDatum2).AccountBalance end;
+require((Found = 1) and (Got = Red.NegativeBalance));
+require(Got < 0);
+  accept
+end.

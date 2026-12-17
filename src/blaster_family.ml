@@ -456,7 +456,22 @@ let referenced_fields ~datum_record ~redeemer_record theorems =
         (match List.rev records with
         | [] -> ()
         | record :: _ -> walk_operand ~int_ctx (OpQualified (field, record)))
-    | OpFunctionCall (_, args) ->
+    | OpFunctionCall (fn, args) ->
+        let int_ctx =
+          match String.uppercase_ascii fn with
+          | "EQ-INTEGER" | "LT-INTEGER" | "LE-INTEGER" | "ADD-INTEGER"
+          | "SUBTRACT-INTEGER" | "MULTIPLY-INTEGER" | "DIVIDE-INTEGER"
+          | "MOD-INTEGER" | "LESS-THAN-INTEGER" | "LESS-THAN-EQUALS-INTEGER" ->
+              true
+          | "EQ-BYTESTRING" | "EQ-DATA" | "EQUALS-BYTES" | "EQUALS-BYTESTRING"
+          | "VERIFY-ED25519-SIGNATURE" | "VERIFY-ED25519" | "SERIALISE-DATA"
+          | "SERIALIZE-DATA" | "BLAKE2B-224" | "BLAKE2B-256" | "SHA2-256"
+          | "SHA3-256" | "KECCAK-256" | "LENGTH-BYTESTRING" | "DATA-CONSTR-TAG"
+          | "DATA-CONSTR-FIELD-DATA" | "APPEND-BYTESTRING" | "SLICE-BYTESTRING"
+          | "CONS-BYTESTRING" | "INDEX-BYTESTRING" | "REPLICATE-BYTE" ->
+              false
+          | _ -> int_ctx
+        in
         List.iter (walk_operand ~int_ctx) args
     | OpArrayAccess (_, args) -> List.iter (walk_operand ~int_ctx) args
     | OpQualifiedArray (_, _, args) -> List.iter (walk_operand ~int_ctx) args
@@ -471,7 +486,11 @@ let referenced_fields ~datum_record ~redeemer_record theorems =
           | "EQ-INTEGER" | "LT-INTEGER" | "LE-INTEGER" | "ADD-INTEGER"
           | "SUBTRACT-INTEGER" ->
               true
-          | "EQ-BYTESTRING" | "EQ-DATA" -> false
+          | "EQ-BYTESTRING" | "EQ-DATA" | "EQUALS-BYTES" | "EQUALS-BYTESTRING"
+          | "VERIFY-ED25519-SIGNATURE" | "VERIFY-ED25519" | "SERIALISE-DATA"
+          | "SERIALIZE-DATA" | "BLAKE2B-224" | "BLAKE2B-256" | "SHA2-256"
+          | "SHA3-256" | "KECCAK-256" | "LENGTH-BYTESTRING" | "DATA-CONSTR-TAG"
+          | "DATA-CONSTR-FIELD-DATA" -> false
           | _ -> int_default
         in
         List.iter (walk_operand ~int_ctx) args
@@ -556,6 +575,65 @@ let referenced_fields ~datum_record ~redeemer_record theorems =
     | BlasterMintCurrentPolicyAssetTotalQuantity (n, q) -> wb n; wi q
     | BlasterMintAssetTotalQuantity (p, n, q) -> wb p; wb n; wi q
     | BlasterOutputAtAddressLovelaceAtLeast (_, a, m) -> wb a; wi m
+    | BlasterCurrentDatumDataFieldEquals (_, op)
+    | BlasterCurrentRedeemerDataFieldEquals (_, op) -> (
+        match op with OpInteger _ -> wi op | _ -> wb op)
+    | BlasterCurrentDatumConstrTagIs op
+    | BlasterCurrentRedeemerConstrTagIs op -> wi op
+    | BlasterCurrentDatumDataFieldConstrTagIs (_, op)
+    | BlasterCurrentRedeemerDataFieldConstrTagIs (_, op) -> wi op
+    | BlasterCurrentSpendingUtxoIs op -> wb op
+    | BlasterCurrentSpendingUtxoIsInput _ -> ()
+    | BlasterInputsAtScriptHashDatumFieldEqualsCount (h, _, rhs, e)
+    | BlasterReferenceInputsAtScriptHashDatumFieldEqualsCount (h, _, rhs, e)
+    | BlasterOutputsAtScriptHashDatumFieldEqualsCount (h, _, rhs, e)
+    | BlasterInputsAtAddressDatumFieldEqualsCount (h, _, rhs, e)
+    | BlasterReferenceInputsAtAddressDatumFieldEqualsCount (h, _, rhs, e)
+    | BlasterOutputsAtAddressDatumFieldEqualsCount (h, _, rhs, e) -> (
+        wb h;
+        (match rhs with OpInteger _ -> wi rhs | _ -> wb rhs);
+        walk_count wi e)
+    | BlasterInputsAtScriptHashDatumFieldCompareCount (h, _, _, rhs, e)
+    | BlasterReferenceInputsAtScriptHashDatumFieldCompareCount (h, _, _, rhs, e)
+    | BlasterOutputsAtScriptHashDatumFieldCompareCount (h, _, _, rhs, e)
+    | BlasterInputsAtAddressDatumFieldCompareCount (h, _, _, rhs, e)
+    | BlasterReferenceInputsAtAddressDatumFieldCompareCount (h, _, _, rhs, e)
+    | BlasterOutputsAtAddressDatumFieldCompareCount (h, _, _, rhs, e) ->
+        wb h; wi rhs; walk_count wi e
+    | BlasterInputsAtScriptHashDatumFieldConstrTagCount (h, _, rhs, e)
+    | BlasterReferenceInputsAtScriptHashDatumFieldConstrTagCount (h, _, rhs, e)
+    | BlasterOutputsAtScriptHashDatumFieldConstrTagCount (h, _, rhs, e)
+    | BlasterInputsAtAddressDatumFieldConstrTagCount (h, _, rhs, e)
+    | BlasterReferenceInputsAtAddressDatumFieldConstrTagCount (h, _, rhs, e)
+    | BlasterOutputsAtAddressDatumFieldConstrTagCount (h, _, rhs, e) ->
+        wb h; wi rhs; walk_count wi e
+    | BlasterInputsAtScriptHashDatumFromCount (h, _, repls, e)
+    | BlasterReferenceInputsAtScriptHashDatumFromCount (h, _, repls, e)
+    | BlasterOutputsAtScriptHashDatumFromCount (h, _, repls, e)
+    | BlasterInputsAtAddressDatumFromCount (h, _, repls, e)
+    | BlasterReferenceInputsAtAddressDatumFromCount (h, _, repls, e)
+    | BlasterOutputsAtAddressDatumFromCount (h, _, repls, e) ->
+        wb h;
+        List.iter
+          (fun r ->
+            push datum_all r.replace_field;
+            wb r.replace_value)
+          repls;
+        walk_count wi e
+    | BlasterInputAtScriptHash (_, h) | BlasterOutputAtScriptHash (_, h) ->
+        wb h
+    | BlasterOutputAtAddress (_, h) -> wb h
+    | BlasterInputAtScriptHashDatumFieldEquals (_, h, _, rhs)
+    | BlasterOutputAtScriptHashDatumFieldEquals (_, h, _, rhs) -> (
+        wb h;
+        match rhs with OpInteger _ -> wi rhs | _ -> wb rhs)
+    | BlasterInputAtScriptHashLovelaceTotalQuantity (_, h, q)
+    | BlasterOutputAtScriptHashLovelaceTotalQuantity (_, h, q) ->
+        wb h; wi q
+    | BlasterInputAtScriptHashAssetTotalQuantity (_, h, p, n, q)
+    | BlasterOutputAtScriptHashAssetTotalQuantity (_, h, p, n, q)
+    | BlasterOutputAtAddressAssetTotalQuantity (_, h, p, n, q) ->
+        wb h; wb p; wb n; wi q
     | _ -> ()
   and walk_count wi = function
     | BlasterCountExactly op -> wi op
@@ -966,7 +1044,12 @@ let const_kind_of st name =
   | "utxo" -> Utxo_c
   | other -> fail st ("unknown constant kind '" ^ other ^ "'")
 
-let parse_operand st =
+let fn_name_of_surface name =
+  String.map
+    (fun c -> if c = '_' then '-' else Char.uppercase_ascii c)
+    name
+
+let rec parse_operand st =
   match (peek st).k with
   | TNum n ->
       bump st;
@@ -976,17 +1059,55 @@ let parse_operand st =
   | TStr s ->
       bump st;
       OpLiteral s
+  | TSym "(" ->
+      bump st;
+      let lhs = parse_operand st in
+      let arith =
+        if sym st "+" then
+          let rhs = parse_operand st in
+          OpFunctionCall ("ADD-INTEGER", [ lhs; rhs ])
+        else if sym st "-" then
+          let rhs = parse_operand st in
+          OpFunctionCall ("SUBTRACT-INTEGER", [ lhs; rhs ])
+        else if sym st "*" then
+          let rhs = parse_operand st in
+          OpFunctionCall ("MULTIPLY-INTEGER", [ lhs; rhs ])
+        else lhs
+      in
+      expect_sym st ")";
+      arith
   | TId name ->
       bump st;
-      if sym st "." then
+      if String.lowercase_ascii name = "current_policy_id" then
+        OpIdentifier "CURRENT-POLICY-ID"
+      else if sym st "(" then (
+        let args =
+          if sym st ")" then []
+          else
+            let rec args () =
+              let a = parse_operand st in
+              if sym st "," then a :: args () else [ a ]
+            in
+            let xs = args () in
+            expect_sym st ")";
+            xs
+        in
+        OpFunctionCall (fn_name_of_surface name, args))
+      else if sym st "." then
         let field = ident st in
         let record = String.lowercase_ascii name in
         if record = "datum" || record = "redeemer" then
           OpQualified (field, String.uppercase_ascii name)
         else OpQualified (field, name)
       else if kw st "of" then
-        let record = ident st in
-        OpQualified (name, record)
+        let rec chain acc =
+          let record = ident st in
+          let acc = acc @ [ record ] in
+          if kw st "of" then chain acc else acc
+        in
+        (match chain [] with
+        | [ record ] -> OpQualified (name, record)
+        | records -> OpQualifiedMulti (name, records))
       else OpIdentifier name
   | _ -> fail st "expected an operand"
 
@@ -1058,43 +1179,58 @@ let field_predicate ~redeemer name op rhs =
 let parse_named_field st ~redeemer =
   if kw st "field" then
     let idx = expect_num st in
-    let op = parse_cmp st in
+    if kw st "constr" then (
+      expect_kw st "tag";
+      expect_kw st "is";
+      let rhs = parse_operand st in
+      if redeemer then BlasterCurrentRedeemerDataFieldConstrTagIs (idx, rhs)
+      else BlasterCurrentDatumDataFieldConstrTagIs (idx, rhs))
+    else
+      let op = parse_cmp st in
+      let rhs = parse_operand st in
+      match op with
+      | Equal ->
+          if redeemer then BlasterCurrentRedeemerDataFieldEquals (idx, rhs)
+          else BlasterCurrentDatumDataFieldEquals (idx, rhs)
+      | _ ->
+          if redeemer then
+            BlasterCurrentRedeemerDataFieldCompare (idx, op, rhs)
+          else BlasterCurrentDatumDataFieldCompare (idx, op, rhs)
+  else if kw st "constr" then (
+    expect_kw st "tag";
+    expect_kw st "is";
     let rhs = parse_operand st in
-    match op with
-    | Equal ->
-        if redeemer then BlasterCurrentRedeemerDataFieldEquals (idx, rhs)
-        else BlasterCurrentDatumDataFieldEquals (idx, rhs)
-    | _ ->
-        if redeemer then
-          BlasterCurrentRedeemerDataFieldCompare (idx, op, rhs)
-        else BlasterCurrentDatumDataFieldCompare (idx, op, rhs)
+    if redeemer then BlasterCurrentRedeemerConstrTagIs rhs
+    else BlasterCurrentDatumConstrTagIs rhs)
   else
     let name = ident st in
     let op = parse_cmp st in
     let rhs = parse_operand st in
     field_predicate ~redeemer name op rhs
 
+let parse_io_count st target which place =
+  (* current token is just past [count] *)
+  let op = parse_cmp st in
+  let n = parse_operand st in
+  let exp = count_exp st op n in
+  match (which, place) with
+  | `Out, `Script -> BlasterOutputsAtScriptHashCount (target, exp)
+  | `In, `Script -> BlasterInputsAtScriptHashCount (target, exp)
+  | `Ref, `Script -> BlasterReferenceInputsAtScriptHashCount (target, exp)
+  | `Out, `Address -> BlasterOutputsAtAddressCount (target, exp)
+  | `In, `Address -> BlasterInputsAtAddressCount (target, exp)
+  | `Ref, `Address -> BlasterReferenceInputsAtAddressCount (target, exp)
+
+let io_place st =
+  if kw st "script" then `Script
+  else if kw st "address" then `Address
+  else fail st "expected 'script' or 'address'"
+
 let parse_io st which =
-  if not (kw st "at") then
-    fail st "expected 'at script' or 'at address' after inputs/outputs";
-  let place =
-    if kw st "script" then `Script
-    else if kw st "address" then `Address
-    else fail st "expected 'script' or 'address'"
-  in
+  if not (kw st "at") then fail st "expected 'at' after inputs/outputs";
+  let place = io_place st in
   let target = parse_operand st in
-  if kw st "count" then
-    let op = parse_cmp st in
-    let n = parse_operand st in
-    let exp = count_exp st op n in
-    match (which, place) with
-    | `Out, `Script -> BlasterOutputsAtScriptHashCount (target, exp)
-    | `In, `Script -> BlasterInputsAtScriptHashCount (target, exp)
-    | `Ref, `Script -> BlasterReferenceInputsAtScriptHashCount (target, exp)
-    | `Out, `Address -> BlasterOutputsAtAddressCount (target, exp)
-    | `In, `Address -> BlasterInputsAtAddressCount (target, exp)
-    | `Ref, `Address ->
-        BlasterReferenceInputsAtAddressCount (target, exp)
+  if kw st "count" then parse_io_count st target which place
   else if kw st "lovelace" then
     let op = parse_cmp st in
     let q = parse_operand st in
@@ -1113,8 +1249,7 @@ let parse_io st which =
         | `In, `Address ->
             BlasterInputsAtAddressLovelaceTotalQuantity (target, q)
         | `Ref, `Address ->
-            BlasterReferenceInputsAtAddressLovelaceTotalQuantity (target, q)
-        )
+            BlasterReferenceInputsAtAddressLovelaceTotalQuantity (target, q))
     | NotLessThan ->
         let exp = BlasterCountAtLeast (OpInteger 1) in
         (match (which, place) with
@@ -1133,10 +1268,235 @@ let parse_io st which =
             BlasterReferenceInputsAtAddressLovelaceAtLeastCount
               (target, q, exp))
     | _ -> fail st "a lovelace total uses '=' or '>='"
-  else fail st "expected 'count' or 'lovelace'"
+  else if kw st "with" then
+    if kw st "lovelace" then (
+      expect_kw st "at";
+      expect_kw st "least";
+      let q = parse_operand st in
+      expect_kw st "count";
+      let op = parse_cmp st in
+      let n = parse_operand st in
+      let exp = count_exp st op n in
+      match (which, place) with
+      | `Out, `Script ->
+          BlasterOutputsAtScriptHashLovelaceAtLeastCount (target, q, exp)
+      | `In, `Script ->
+          BlasterInputsAtScriptHashLovelaceAtLeastCount (target, q, exp)
+      | `Ref, `Script ->
+          BlasterReferenceInputsAtScriptHashLovelaceAtLeastCount
+            (target, q, exp)
+      | `Out, `Address ->
+          BlasterOutputsAtAddressLovelaceAtLeastCount (target, q, exp)
+      | `In, `Address ->
+          BlasterInputsAtAddressLovelaceAtLeastCount (target, q, exp)
+      | `Ref, `Address ->
+          BlasterReferenceInputsAtAddressLovelaceAtLeastCount
+            (target, q, exp))
+    else if kw st "datum" then
+      if kw st "field" then (
+        let idx = expect_num st in
+        let op = parse_cmp st in
+        let rhs = parse_operand st in
+        expect_kw st "count";
+        let cop = parse_cmp st in
+        let n = parse_operand st in
+        let exp = count_exp st cop n in
+        match (which, place, op) with
+        | `Out, `Script, Equal ->
+            BlasterOutputsAtScriptHashDatumFieldEqualsCount
+              (target, idx, rhs, exp)
+        | `Out, `Script, _ ->
+            BlasterOutputsAtScriptHashDatumFieldCompareCount
+              (target, idx, op, rhs, exp)
+        | `In, `Script, Equal ->
+            BlasterInputsAtScriptHashDatumFieldEqualsCount
+              (target, idx, rhs, exp)
+        | `In, `Script, _ ->
+            BlasterInputsAtScriptHashDatumFieldCompareCount
+              (target, idx, op, rhs, exp)
+        | `Ref, `Script, Equal ->
+            BlasterReferenceInputsAtScriptHashDatumFieldEqualsCount
+              (target, idx, rhs, exp)
+        | `Ref, `Script, _ ->
+            BlasterReferenceInputsAtScriptHashDatumFieldCompareCount
+              (target, idx, op, rhs, exp)
+        | `Out, `Address, Equal ->
+            BlasterOutputsAtAddressDatumFieldEqualsCount
+              (target, idx, rhs, exp)
+        | `Out, `Address, _ ->
+            BlasterOutputsAtAddressDatumFieldCompareCount
+              (target, idx, op, rhs, exp)
+        | `In, `Address, Equal ->
+            BlasterInputsAtAddressDatumFieldEqualsCount
+              (target, idx, rhs, exp)
+        | `In, `Address, _ ->
+            BlasterInputsAtAddressDatumFieldCompareCount
+              (target, idx, op, rhs, exp)
+        | `Ref, `Address, Equal ->
+            BlasterReferenceInputsAtAddressDatumFieldEqualsCount
+              (target, idx, rhs, exp)
+        | `Ref, `Address, _ ->
+            BlasterReferenceInputsAtAddressDatumFieldCompareCount
+              (target, idx, op, rhs, exp))
+      else if kw st "from" then (
+        let record = ident st in
+        let rec repls acc =
+          if kw st "replacing" then
+            let field = ident st in
+            expect_kw st "by";
+            let value = parse_operand st in
+            repls (acc @ [ { replace_field = field; replace_value = value } ])
+          else acc
+        in
+        let replacements = repls [] in
+        expect_kw st "count";
+        let op = parse_cmp st in
+        let n = parse_operand st in
+        let exp = count_exp st op n in
+        let record = String.uppercase_ascii record in
+        match (which, place) with
+        | `Out, `Script ->
+            BlasterOutputsAtScriptHashDatumFromCount
+              (target, record, replacements, exp)
+        | `In, `Script ->
+            BlasterInputsAtScriptHashDatumFromCount
+              (target, record, replacements, exp)
+        | `Ref, `Script ->
+            BlasterReferenceInputsAtScriptHashDatumFromCount
+              (target, record, replacements, exp)
+        | `Out, `Address ->
+            BlasterOutputsAtAddressDatumFromCount
+              (target, record, replacements, exp)
+        | `In, `Address ->
+            BlasterInputsAtAddressDatumFromCount
+              (target, record, replacements, exp)
+        | `Ref, `Address ->
+            BlasterReferenceInputsAtAddressDatumFromCount
+              (target, record, replacements, exp))
+      else fail st "expected 'datum field' or 'datum from'"
+    else fail st "expected 'with lovelace' or 'with datum'"
+  else if kw st "containing" then (
+    expect_kw st "asset";
+    let pol = parse_operand st in
+    let name = parse_operand st in
+    if kw st "total" then (
+      expect_kw st "quantity";
+      let q = parse_operand st in
+      match (which, place) with
+      | `Out, `Script ->
+          BlasterOutputsAtScriptHashAssetTotalQuantity (target, pol, name, q)
+      | `In, `Script ->
+          BlasterInputsAtScriptHashAssetTotalQuantity (target, pol, name, q)
+      | `Ref, `Script ->
+          BlasterReferenceInputsAtScriptHashAssetTotalQuantity
+            (target, pol, name, q)
+      | `Out, `Address ->
+          BlasterOutputsAtAddressAssetTotalQuantity (target, pol, name, q)
+      | `In, `Address ->
+          BlasterInputsAtAddressAssetTotalQuantity (target, pol, name, q)
+      | `Ref, `Address ->
+          BlasterReferenceInputsAtAddressAssetTotalQuantity
+            (target, pol, name, q))
+    else if kw st "count" then (
+      let op = parse_cmp st in
+      let n = parse_operand st in
+      let exp = count_exp st op n in
+      match (which, place) with
+      | `Out, `Script ->
+          BlasterOutputsAtScriptHashAssetCount (target, pol, name, exp)
+      | `In, `Script ->
+          BlasterInputsAtScriptHashAssetCount (target, pol, name, exp)
+      | `Ref, `Script ->
+          BlasterReferenceInputsAtScriptHashAssetCount
+            (target, pol, name, exp)
+      | `Out, `Address ->
+          BlasterOutputsAtAddressAssetCount (target, pol, name, exp)
+      | `In, `Address ->
+          BlasterInputsAtAddressAssetCount (target, pol, name, exp)
+      | `Ref, `Address ->
+          BlasterReferenceInputsAtAddressAssetCount (target, pol, name, exp))
+    else fail st "expected 'total quantity' or 'count' after an asset")
+  else fail st "expected 'count', 'lovelace', 'with', or 'containing'"
+
+let parse_singular_io st which =
+  (* [input|output] <idx> at script|address <target> [suffix]; the head
+     word and index were already parsed by the caller. *)
+  let idx = expect_num st in
+  expect_kw st "at";
+  let place = io_place st in
+  let target = parse_operand st in
+  if kw st "with" then
+    if kw st "lovelace" then
+      if kw st "total" then (
+        expect_kw st "quantity";
+        let q = parse_operand st in
+        match (which, place) with
+        | `In, `Script ->
+            BlasterInputAtScriptHashLovelaceTotalQuantity (idx, target, q)
+        | `Out, `Script ->
+            BlasterOutputAtScriptHashLovelaceTotalQuantity (idx, target, q)
+        | _ -> fail st "indexed lovelace total is script-only here")
+      else (
+        expect_kw st "at";
+        expect_kw st "least";
+        let q = parse_operand st in
+        match (which, place) with
+        | `Out, `Address ->
+            BlasterOutputAtAddressLovelaceAtLeast (idx, target, q)
+        | _ -> fail st "indexed lovelace-at-least is output-at-address here")
+    else if kw st "datum" then (
+      expect_kw st "field";
+      let fidx = expect_num st in
+      let op = parse_cmp st in
+      if op <> Equal then fail st "an indexed datum field must use '='";
+      let rhs = parse_operand st in
+      match (which, place) with
+      | `In, `Script ->
+          BlasterInputAtScriptHashDatumFieldEquals (idx, target, fidx, rhs)
+      | `Out, `Script ->
+          BlasterOutputAtScriptHashDatumFieldEquals (idx, target, fidx, rhs)
+      | _ -> fail st "indexed datum field is script-only here")
+    else fail st "expected 'with lovelace' or 'with datum'"
+  else if kw st "containing" then (
+    expect_kw st "asset";
+    let pol = parse_operand st in
+    let name = parse_operand st in
+    expect_kw st "total";
+    expect_kw st "quantity";
+    let q = parse_operand st in
+    match (which, place) with
+    | `In, `Script ->
+        BlasterInputAtScriptHashAssetTotalQuantity (idx, target, pol, name, q)
+    | `Out, `Script ->
+        BlasterOutputAtScriptHashAssetTotalQuantity (idx, target, pol, name, q)
+    | `Out, `Address ->
+        BlasterOutputAtAddressAssetTotalQuantity (idx, target, pol, name, q)
+    | _ -> fail st "indexed asset total is unsupported here")
+  else
+    match (which, place) with
+    | `In, `Script -> BlasterInputAtScriptHash (idx, target)
+    | `Out, `Script -> BlasterOutputAtScriptHash (idx, target)
+    | `Out, `Address -> BlasterOutputAtAddress (idx, target)
+    | _ -> fail st "indexed input-at-address is unsupported here"
 
 let parse_mint st =
-  if kw st "current" then
+  if kw st "containing" then (
+    expect_kw st "asset";
+    if kw st "current" then (
+      expect_kw st "policy";
+      let name = parse_operand st in
+      expect_kw st "total";
+      expect_kw st "quantity";
+      let q = parse_operand st in
+      BlasterMintCurrentPolicyAssetTotalQuantity (name, q))
+    else
+      let pol = parse_operand st in
+      let name = parse_operand st in
+      expect_kw st "total";
+      expect_kw st "quantity";
+      let q = parse_operand st in
+      BlasterMintAssetTotalQuantity (pol, name, q))
+  else if kw st "current" then
     if kw st "asset" then (
       let name = parse_operand st in
       expect_kw st "quantity";
@@ -1176,12 +1536,41 @@ let parse_predicate st =
     expect_kw st "by";
     BlasterTransactionSignedBy (parse_operand st))
   else if kw st "validity" then parse_validity st
+  else if kw st "function" then (
+    let op = parse_operand st in
+    expect_kw st "is";
+    if kw st "true" then BlasterFunctionBoolIs (op, true)
+    else if kw st "false" then BlasterFunctionBoolIs (op, false)
+    else fail st "expected 'true' or 'false' after 'is'")
+  else if kw st "current" then
+    if kw st "spending" then (
+      expect_kw st "utxo";
+      expect_kw st "is";
+      if kw st "input" then
+        BlasterCurrentSpendingUtxoIsInput (expect_num st)
+      else BlasterCurrentSpendingUtxoIs (parse_operand st))
+    else if kw st "datum" then parse_named_field st ~redeemer:false
+    else if kw st "redeemer" then parse_named_field st ~redeemer:true
+    else fail st "expected 'current spending', 'current datum', or 'current redeemer'"
   else if kw st "datum" then parse_named_field st ~redeemer:false
   else if kw st "redeemer" then parse_named_field st ~redeemer:true
   else if kw st "mint" then parse_mint st
+  else if kw st "input" then parse_singular_io st `In
+  else if kw st "output" then parse_singular_io st `Out
   else
     match which_io st with
-    | Some which -> parse_io st which
+    | Some which -> (
+        if kw st "contain" then (
+          let op = parse_operand st in
+          expect_kw st "count";
+          let cop = parse_cmp st in
+          let n = parse_operand st in
+          let exp = count_exp st cop n in
+          match which with
+          | `In -> BlasterInputsContainCount (op, exp)
+          | `Ref -> BlasterReferenceInputsContainCount (op, exp)
+          | `Out -> fail st "'outputs contain' is not a theorem predicate")
+        else parse_io st which)
     | None -> fail st "unknown theorem predicate"
 
 let pred_stop st =

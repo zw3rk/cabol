@@ -1,0 +1,88 @@
+' Invariant0 ctf-03-multisig-treasury defect, AdaBasic transcription of the CABOL fixture.
+' The theorem states the defect scenario; the body checks only
+' what the CABOL procedure checks (the vulnerable path).
+THEOREM ForgedMultisigInputCanUnlockTreasury
+FOR SPENDING
+ASSUME VALID CONTEXT
+CONST multisig_script scripthash "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12"
+OCCURS inputs 0 TO 1
+OCCURS outputs 0 TO 1
+WHEN INPUTS AT SCRIPT MULTISIG_SCRIPT WITH DATUM FIELD 0 = RELEASE_VALUE OF REDEEMER COUNT = 1
+ AND INPUTS AT SCRIPT MULTISIG_SCRIPT WITH DATUM FIELD 1 = BENEFICIARY_ADDRESS OF REDEEMER COUNT = 1
+ AND INPUTS AT SCRIPT MULTISIG_SCRIPT WITH DATUM FIELD 3 = OWNERS OF DATUM COUNT = 1
+ AND OUTPUTS AT ADDRESS BENEFICIARY_ADDRESS OF REDEEMER WITH LOVELACE AT LEAST RELEASE_VALUE OF REDEEMER COUNT = 1
+ACCEPTS
+END THEOREM
+
+CONTRACT ForgedMultisigDefect
+TARGET Cardano.PlutusV3
+
+TYPE MultisigDatum CONSTR 0
+  ReleaseValue AS Integer
+  BeneficiaryAddress AS Data
+  RequiredSigners AS Data
+  SignedUsers AS Data
+END TYPE
+
+TYPE TreasuryDatum CONSTR 0
+  TreasuryValue AS Integer
+  Owners AS Data
+END TYPE
+
+TYPE TreasuryRedeemer CONSTR 0
+  ReleaseValue AS Integer
+  BeneficiaryAddress AS Data
+END TYPE
+
+VALIDATOR Main SPENDING CONTEXT Ctx
+  DIM Datum AS TreasuryDatum = Ctx.Datum
+  DIM Red AS TreasuryRedeemer = Ctx.Redeemer
+  DIM N AS Integer = 0
+  DIM Found AS Integer = 0
+  DIM Got AS Integer = 0
+  DIM GotD AS Data = Red.BeneficiaryAddress
+N = 0
+FOR EACH Inp IN Ctx.Inputs
+  IF IN_AT_SCRIPT(Inp, ScriptHash("abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12")) THEN
+    N = N + 1
+  END IF
+NEXT Inp
+REQUIRE N = 1
+Found = 0
+Got = 0
+FOR EACH Inp IN Ctx.Inputs
+  IF IN_AT_SCRIPT(Inp, ScriptHash("abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12")) AND Found = 0 THEN
+    DIM D AS MultisigDatum = IN_INLINE_DATUM(Inp, MultisigDatum)
+    Found = 1
+    Got = D.ReleaseValue
+  END IF
+NEXT Inp
+REQUIRE Found = 1 AND Got = Red.ReleaseValue
+Found = 0
+FOR EACH Inp IN Ctx.Inputs
+  IF IN_AT_SCRIPT(Inp, ScriptHash("abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12")) AND Found = 0 THEN
+    DIM D AS MultisigDatum = IN_INLINE_DATUM(Inp, MultisigDatum)
+    Found = 1
+    GotD = D.BeneficiaryAddress
+  END IF
+NEXT Inp
+REQUIRE Found = 1 AND GotD = Red.BeneficiaryAddress
+Found = 0
+FOR EACH Inp IN Ctx.Inputs
+  IF IN_AT_SCRIPT(Inp, ScriptHash("abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12")) AND Found = 0 THEN
+    DIM D AS MultisigDatum = IN_INLINE_DATUM(Inp, MultisigDatum)
+    Found = 1
+    GotD = D.SignedUsers
+  END IF
+NEXT Inp
+REQUIRE Found = 1 AND GotD = Datum.Owners
+N = 0
+FOR EACH Out IN Ctx.Outputs
+  IF Out.Address = Red.BeneficiaryAddress AND Out.Lovelace >= Red.ReleaseValue THEN
+    N = N + 1
+  END IF
+NEXT Out
+REQUIRE N >= 1
+  ACCEPT
+END VALIDATOR
+END CONTRACT
