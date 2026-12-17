@@ -775,8 +775,8 @@ let rec value_key_internal = function
       "constr:" ^ string_of_int tag ^ ":("
       ^ String.concat "," (List.map value_key_internal fields)
       ^ ")"
-  | E.VBlsG1 p -> "g1:" ^ hex_of_bytes (Bls12_381.G1.to_compressed_bytes p)
-  | E.VBlsG2 p -> "g2:" ^ hex_of_bytes (Bls12_381.G2.to_compressed_bytes p)
+  | E.VBlsG1 p -> "g1:" ^ hex_of_bytes p
+  | E.VBlsG2 p -> "g2:" ^ hex_of_bytes p
   | E.VBlsMl _p ->
       (* See [interpret_sexp]: bare MlResult compared by class. *)
       "ml:opaque"
