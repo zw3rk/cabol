@@ -1,0 +1,31 @@
+pragma language_version >= 0.23;
+
+import CompactStandardLibrary;
+
+export ledger balances: Map<Bytes<32>, Uint<64>>;
+
+constructor() {
+}
+
+export circuit initialize(account_key: Bytes<32>, amount: Uint<64>): Uint<64> {
+  balances.insert(disclose(account_key), disclose(amount));
+  return balances.lookup(disclose(account_key));
+}
+
+export circuit credit(account_key: Bytes<32>, amount: Uint<64>): Uint<64> {
+  const current: Uint<64> = balances.lookup(disclose(account_key));
+  const next_value: Uint<64> = (current + amount) as Uint<64>;
+  balances.insert(disclose(account_key), disclose(next_value));
+  return balances.lookup(disclose(account_key));
+}
+
+export circuit debit(account_key: Bytes<32>, amount: Uint<64>): Uint<64> {
+  const current: Uint<64> = balances.lookup(disclose(account_key));
+  const next_value: Uint<64> = (current - amount) as Uint<64>;
+  balances.insert(disclose(account_key), disclose(next_value));
+  return balances.lookup(disclose(account_key));
+}
+
+export circuit read_balance(account_key: Bytes<32>): Uint<64> {
+  return balances.lookup(disclose(account_key));
+}

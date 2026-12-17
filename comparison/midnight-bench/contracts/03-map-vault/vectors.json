@@ -1,0 +1,152 @@
+{
+  "workload": "03-map-vault",
+  "contract": "MAP-ACCOUNTING",
+  "note": "Ledger map balances: Map<Bytes<32>,Uint<64>>. Missing key reads as 0.",
+  "vectors": [
+    {
+      "id": "mv-init-accept",
+      "circuit": "initialize",
+      "entryArguments": [
+        {
+          "compactName": "account_key",
+          "value": {
+            "bytesHex": "0000000000000000000000000000000000000000000000000000000000000001"
+          }
+        },
+        {
+          "compactName": "amount",
+          "value": {
+            "integer": "100"
+          }
+        }
+      ],
+      "ledgerSnapshots": [],
+      "witnessReturns": [],
+      "expected": "accept"
+    },
+    {
+      "id": "mv-credit-accept",
+      "circuit": "credit",
+      "entryArguments": [
+        {
+          "compactName": "account_key",
+          "value": {
+            "bytesHex": "0000000000000000000000000000000000000000000000000000000000000001"
+          }
+        },
+        {
+          "compactName": "amount",
+          "value": {
+            "integer": "23"
+          }
+        }
+      ],
+      "ledgerSnapshots": [
+        {
+          "compactName": "balances",
+          "value": {
+            "mapEntries": [
+              {
+                "keyHex": "0000000000000000000000000000000000000000000000000000000000000001",
+                "value": {
+                  "integer": "100"
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "witnessReturns": [],
+      "expected": "accept",
+      "note": "100+23=123"
+    },
+    {
+      "id": "mv-debit-accept",
+      "circuit": "debit",
+      "entryArguments": [
+        {
+          "compactName": "account_key",
+          "value": {
+            "bytesHex": "0000000000000000000000000000000000000000000000000000000000000001"
+          }
+        },
+        {
+          "compactName": "amount",
+          "value": {
+            "integer": "40"
+          }
+        }
+      ],
+      "ledgerSnapshots": [
+        {
+          "compactName": "balances",
+          "value": {
+            "mapEntries": [
+              {
+                "keyHex": "0000000000000000000000000000000000000000000000000000000000000001",
+                "value": {
+                  "integer": "100"
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "witnessReturns": [],
+      "expected": "accept",
+      "note": "100-40=60"
+    },
+    {
+      "id": "mv-read-missing-accept",
+      "circuit": "read_balance",
+      "entryArguments": [
+        {
+          "compactName": "account_key",
+          "value": {
+            "bytesHex": "0000000000000000000000000000000000000000000000000000000000000002"
+          }
+        }
+      ],
+      "ledgerSnapshots": [],
+      "witnessReturns": [],
+      "expected": "accept",
+      "note": "missing key reads 0"
+    },
+    {
+      "id": "mv-debit-negative-reject",
+      "circuit": "debit",
+      "entryArguments": [
+        {
+          "compactName": "account_key",
+          "value": {
+            "bytesHex": "0000000000000000000000000000000000000000000000000000000000000001"
+          }
+        },
+        {
+          "compactName": "amount",
+          "value": {
+            "integer": "-5"
+          }
+        }
+      ],
+      "ledgerSnapshots": [
+        {
+          "compactName": "balances",
+          "value": {
+            "mapEntries": [
+              {
+                "keyHex": "0000000000000000000000000000000000000000000000000000000000000001",
+                "value": {
+                  "integer": "100"
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "witnessReturns": [],
+      "expected": "reject",
+      "note": "negative amount rejected at Uint input boundary"
+    }
+  ]
+}

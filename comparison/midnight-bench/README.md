@@ -19,6 +19,7 @@ or copied from another tool.
 | Compact / Minokawa | Compact (Midnight official) | Midnight ZKIR (official Compact compiler) | `compact/` (index only; not yet built or measured here) |
 | Minocrab | Rust | Midnight | `minocrab/` (index only; not yet built or measured here) |
 | Damp (`SeungheonOh/damp` @ `96afe52f7e24a7ab43288ff2fbb398c4fd4dfe16`) | Lean 4 | Midnight ZKIR circuits (`Damp/Compile`, `docs/language.md`; `lake exe damp-examples` emits `zkir/<circuit>.zkir` + `contract.json`) | [`damp/README.md`](damp/README.md) |
+| Moriarty (`CharlesHoskinson/Moriarty` @ `875666133b80e2fc21ec2312fdd2350819bc675c`) | Moriarty Core (`language "moriarty/1"`, bounded agreements) | Midnight ZKIRv3 via the Rust `mori` CLI `compile` (native feature; `mori check`/`simulate` without it) | [`moriarty/README.md`](moriarty/README.md) |
 
 ## Why Damp lives here, not in v3-bench
 

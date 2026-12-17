@@ -1,0 +1,49 @@
+// Moriarty (language "moriarty/1") reference for workload
+// 04-shielded-escrow.
+// STATUS: reference_only_toolchain_unavailable -- NOT compiled or measured
+// by the runner. Public provenance: CharlesHoskinson/Moriarty
+// @ 875666133b80e2fc21ec2312fdd2350819bc675c (Apache-2.0); see
+// ../../../../moriarty/README.md and ../../../../manifest.json.
+//
+// Mapping gaps (honest): Core/1 has no Bytes<32> witness or
+// persistentHash and no Map/dynamic account selection
+// (docs/NATIVE-CORE.md). The workload's
+// persistentHash("bboard:pk:", secret) == source_key check is sketched
+// here as a UInt derivedKey input, and the two-account Map transfer as a
+// single enrolled source balance credited to a target key counter. The
+// guard structure (derived key must equal source key, source != target,
+// sufficient balance, then disclosed debit/credit) follows the shared
+// workload. This sketch was never checked by a mori binary.
+language "moriarty/1";
+agreement ShootoutShieldedEscrow {
+  state sourceKey: UInt = 0;
+  state sourceBalance: UInt = 0;
+  state targetKey: UInt = 0;
+  state targetBalance: UInt = 0;
+
+  action seed_account(key: UInt, amount: UInt) {
+    requires sourceKey == 0;
+    next sourceKey = key;
+    next sourceBalance = amount;
+    ensures sourceBalance == amount;
+    emit "balance"(sourceBalance);
+  }
+
+  action transfer(derivedKey: UInt, target: UInt, transferAmount: UInt) {
+    requires derivedKey == sourceKey;
+    requires sourceKey != target;
+    requires transferAmount <= sourceBalance;
+    let nextSource = sourceBalance - transferAmount;
+    let nextTarget = targetBalance + transferAmount;
+    next sourceBalance = nextSource;
+    next targetKey = target;
+    next targetBalance = nextTarget;
+    ensures sourceBalance == nextSource and targetBalance == nextTarget;
+    emit "balance"(targetBalance);
+  }
+
+  action read_balance(key: UInt) {
+    requires key == sourceKey;
+    emit "balance"(sourceBalance);
+  }
+}

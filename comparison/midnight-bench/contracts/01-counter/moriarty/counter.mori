@@ -1,0 +1,40 @@
+// Moriarty (language "moriarty/1") reference for workload 01-counter.
+// STATUS: reference_only_toolchain_unavailable -- NOT compiled or measured
+// by the runner. Public provenance: CharlesHoskinson/Moriarty
+// @ 875666133b80e2fc21ec2312fdd2350819bc675c (Apache-2.0); see
+// ../../../../moriarty/README.md and ../../../../manifest.json. Syntax
+// follows the upstream Core/1 counter example
+// (examples/core/language/counter.mori): agreement/state/action with
+// requires/let/next/ensures/emit. Bounds are the shared workload bounds.
+language "moriarty/1";
+agreement ShootoutCounter {
+  state count: UInt = 0;
+
+  action set_counter(newValue: UInt) {
+    requires newValue <= 1000;
+    next count = newValue;
+    ensures count == newValue;
+    emit "count"(count);
+  }
+
+  action increment() {
+    requires count < 1000;
+    let total = count + 1;
+    next count = total;
+    ensures count == total;
+    emit "count"(count);
+  }
+
+  action decrement() {
+    requires count > 0;
+    let total = count - 1;
+    next count = total;
+    ensures count == total;
+    emit "count"(count);
+  }
+
+  action read_counter() {
+    ensures count <= 1000;
+    emit "count"(count);
+  }
+}

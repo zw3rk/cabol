@@ -1,0 +1,119 @@
+{
+  "workload": "01-counter",
+  "contract": "SHOOTOUT-COUNTER",
+  "note": "Shared semantic vectors. entryArguments use compact names from the compiled ABI; ledgerSnapshots/counter refer to ledger cell 'counter'. Expected verdicts are for the real circuit semantics (bounds CTR-*). Enrollment measured live 2026-12-17: CABOL enrolls set_counter (bounds >1000 reject), increment (COMPUTE +1, =1000 reject) and read_counter; scalar subtract is NOT enrolled in the CABOL Midnight frontend (direct_executor_template gates subtract to map read-modify-write; ADD/SUBTRACT scalar forms require map promotion), so no CABOL-family frontend enrolls a scalar decrement circuit here. PasCard/AdaBasic/CardaLog/Karda counters use the enrolled bounded-vector scalar shape (set_first/set_second/read_counter). Decrement vectors therefore describe the Compact/MinoCrab/Damp reference semantics and are not_executed for CABOL-family ABIs that lack the circuit.",
+  "vectors": [
+    {
+      "id": "ctr-set-accept",
+      "circuit": "set_counter",
+      "entryArguments": [
+        {
+          "compactName": "new_value",
+          "value": {
+            "integer": "42"
+          }
+        }
+      ],
+      "ledgerSnapshots": [],
+      "witnessReturns": [],
+      "expected": "accept",
+      "note": "value within [0,1000]"
+    },
+    {
+      "id": "ctr-set-bounds-reject",
+      "circuit": "set_counter",
+      "entryArguments": [
+        {
+          "compactName": "new_value",
+          "value": {
+            "integer": "1001"
+          }
+        }
+      ],
+      "ledgerSnapshots": [],
+      "witnessReturns": [],
+      "expected": "reject",
+      "note": "CTR-BOUNDS-001"
+    },
+    {
+      "id": "ctr-set-negative-reject",
+      "circuit": "set_counter",
+      "entryArguments": [
+        {
+          "compactName": "new_value",
+          "value": {
+            "integer": "-1"
+          }
+        }
+      ],
+      "ledgerSnapshots": [],
+      "witnessReturns": [],
+      "expected": "reject",
+      "note": "Uint boundary underflow at input adapter"
+    },
+    {
+      "id": "ctr-inc-accept",
+      "circuit": "increment",
+      "entryArguments": [],
+      "ledgerSnapshots": [
+        {
+          "compactName": "counter",
+          "value": {
+            "integer": "999"
+          }
+        }
+      ],
+      "witnessReturns": [],
+      "expected": "accept",
+      "note": "999 -> 1000"
+    },
+    {
+      "id": "ctr-inc-max-reject",
+      "circuit": "increment",
+      "entryArguments": [],
+      "ledgerSnapshots": [
+        {
+          "compactName": "counter",
+          "value": {
+            "integer": "1000"
+          }
+        }
+      ],
+      "witnessReturns": [],
+      "expected": "reject",
+      "note": "CTR-MAX-001"
+    },
+    {
+      "id": "ctr-dec-accept",
+      "circuit": "decrement",
+      "entryArguments": [],
+      "ledgerSnapshots": [
+        {
+          "compactName": "counter",
+          "value": {
+            "integer": "5"
+          }
+        }
+      ],
+      "witnessReturns": [],
+      "expected": "accept",
+      "note": "5 -> 4"
+    },
+    {
+      "id": "ctr-dec-min-reject",
+      "circuit": "decrement",
+      "entryArguments": [],
+      "ledgerSnapshots": [
+        {
+          "compactName": "counter",
+          "value": {
+            "integer": "0"
+          }
+        }
+      ],
+      "witnessReturns": [],
+      "expected": "reject",
+      "note": "CTR-MIN-001"
+    }
+  ]
+}

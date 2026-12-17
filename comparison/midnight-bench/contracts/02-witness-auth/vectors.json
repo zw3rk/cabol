@@ -1,0 +1,119 @@
+{
+  "workload": "02-witness-auth",
+  "contract": "PRIVACY-BULLETIN-BOARD",
+  "note": "Witness secret is private (GET-LOCAL-WITNESS); only persistentHash(domain,secret) is disclosed. Accept-clear requires ledger author_public_key = that digest for the supplied secret.",
+  "vectors": [
+    {
+      "id": "bb-post-accept",
+      "circuit": "post_message",
+      "entryArguments": [
+        {
+          "compactName": "passing_message",
+          "value": {
+            "bytesHex": "68656c6c6f"
+          }
+        }
+      ],
+      "ledgerSnapshots": [
+        {
+          "compactName": "board_status",
+          "value": {
+            "integer": "0"
+          }
+        }
+      ],
+      "witnessReturns": [
+        {
+          "compactName": "get_local_witness",
+          "value": {
+            "bytesHex": "1111111111111111111111111111111111111111111111111111111111111111"
+          }
+        }
+      ],
+      "expected": "accept",
+      "note": "vacant board"
+    },
+    {
+      "id": "bb-post-occupied-reject",
+      "circuit": "post_message",
+      "entryArguments": [
+        {
+          "compactName": "passing_message",
+          "value": {
+            "bytesHex": "68656c6c6f"
+          }
+        }
+      ],
+      "ledgerSnapshots": [
+        {
+          "compactName": "board_status",
+          "value": {
+            "integer": "1"
+          }
+        }
+      ],
+      "witnessReturns": [
+        {
+          "compactName": "get_local_witness",
+          "value": {
+            "bytesHex": "1111111111111111111111111111111111111111111111111111111111111111"
+          }
+        }
+      ],
+      "expected": "reject",
+      "note": "BB-POST-001"
+    },
+    {
+      "id": "bb-clear-vacant-reject",
+      "circuit": "clear_message",
+      "entryArguments": [],
+      "ledgerSnapshots": [
+        {
+          "compactName": "board_status",
+          "value": {
+            "integer": "0"
+          }
+        }
+      ],
+      "witnessReturns": [
+        {
+          "compactName": "get_local_witness",
+          "value": {
+            "bytesHex": "1111111111111111111111111111111111111111111111111111111111111111"
+          }
+        }
+      ],
+      "expected": "reject",
+      "note": "BB-CLEAR-001"
+    },
+    {
+      "id": "bb-clear-wrong-witness-reject",
+      "circuit": "clear_message",
+      "entryArguments": [],
+      "ledgerSnapshots": [
+        {
+          "compactName": "board_status",
+          "value": {
+            "integer": "1"
+          }
+        },
+        {
+          "compactName": "author_public_key",
+          "value": {
+            "bytesHex": "abababababababababababababababababababababababababababababababab"
+          }
+        }
+      ],
+      "witnessReturns": [
+        {
+          "compactName": "get_local_witness",
+          "value": {
+            "bytesHex": "2222222222222222222222222222222222222222222222222222222222222222"
+          }
+        }
+      ],
+      "expected": "reject",
+      "note": "BB-AUTH-001: derived key from wrong secret != stored author key (digest of 0x22.. != 0xab..)"
+    }
+  ]
+}
