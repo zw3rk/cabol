@@ -3,6 +3,9 @@
    The loop bound only limits tactic work. The original runSteps call owns
    all fuel decrements. replaceTargetDefEq and the kernel recheck the result. *)
 let replay = {|
+def cabolScanBuiltin (k : Option PlutusCore.UPLC.CekValue.CekValue → PlutusCore.UPLC.CekMachine.State)
+    (r : Option PlutusCore.UPLC.CekValue.CekValue) := isSuccessful (k r)
+
 def cabolScanReturn (k : Bool → PlutusCore.UPLC.CekMachine.State) (b : Bool) := isSuccessful (k b)
 
 open Lean Meta Elab Tactic in
@@ -64,6 +67,17 @@ elab "cabolScanDecision" : tactic => withMainContext do
       prior := prior.push (Lean.mkApp (Lean.mkConst ``PlutusCore.UPLC.CekMachine.step) args[0]!)
       c ← whnf c.getAppArgs[1]!
     else break
+  -- evalBuiltin selects the return or error arm on the Option supplied
+  -- by evaluateBuiltinFunction. Abstract only that scrutinee. The decoded
+  -- value and the exact fuel left must still be justified by the proof.
+  if c.isAppOfArity (Lean.Name.str ``PlutusCore.UPLC.CekMachine.evalBuiltin "match_1") 4 then
+    let result := c.getAppArgs[1]!
+    let k ← withLocalDeclD `value (← inferType result) fun v => do
+      let c' := mkAppN c.getAppFn (c.getAppArgs.set! 1 v)
+      mkLambdaFVars #[v] (mkAppN f (args.set! 1 (prior.foldr mkApp c')))
+    let t := mkApp2 (mkConst ``cabolScanBuiltin) k result
+    replaceMainGoal [← g.replaceTargetDefEq (wrap t)]
+    return
   unless c.isAppOf ``PlutusCore.UPLC.CekMachine.State.Return do throwError "expected Return, got {c.getAppFn}"
   let value ← whnf c.appArg!
   unless value.isAppOf ``PlutusCore.UPLC.CekValue.CekValue.VCon do throwError "expected VCon"
@@ -98,6 +112,22 @@ private theorem scanLe {k : Bool → PlutusCore.UPLC.CekMachine.State}
   rw [h]
   exact no
 
+private theorem scanNotLe {k : Bool → PlutusCore.UPLC.CekMachine.State}
+    {x y : PlutusCore.Integer.Integer} (lt : x < y) (no : isSuccessful (k false)) :
+    cabolScanReturn k (PlutusCore.Integer.lessThanEqualsInteger y x) := by
+  change cabolScanReturn k (decide (y ≤ x))
+  have hle : ¬ (y ≤ x) := Int.not_le.mpr lt
+  have h : decide (y ≤ x) = false := by simp [hle]
+  rw [h]
+  exact no
+
+private theorem scanEqBytes {k : Bool → PlutusCore.UPLC.CekMachine.State}
+    {x y : PlutusCore.ByteString.ByteString} (eq : x = y) (yes : isSuccessful (k true)) :
+    cabolScanReturn k (PlutusCore.ByteString.equalsByteString x y) := by
+  change cabolScanReturn k (x == y)
+  rw [beq_iff_eq.mpr eq]
+  exact yes
+
 private theorem credential (out : TxOut) (sh : ScriptHash)
     (h : cabolHasScriptAddress sh out = true) :
     ∃ stake v d r, out = ⟨⟨.ScriptCredential sh,stake⟩,v,d,r⟩ := by
@@ -109,7 +139,7 @@ private theorem credential (out : TxOut) (sh : ScriptHash)
 |}
 
 let attempt ~goal ~i0 ~i1 ~o0 ~o1 ~eq ~le ~datum ~redeemer ~inputs ~outputs
-    ~fields ~record =
+    ~reference ~fields ~record =
   let names = List.mapi (fun i -> function
     | None -> "_"
     | Some _ -> Printf.sprintf "field%d" i) fields in
@@ -118,6 +148,16 @@ let attempt ~goal ~i0 ~i1 ~o0 ~o1 ~eq ~le ~datum ~redeemer ~inputs ~outputs
     | Some guard -> Printf.sprintf
         "  cases %s <;> simp [cabolRedeemerIntegerPathField, cabolRedeemerPathField, cabolDataPathField] at %s\n"
         name guard) names fields |> String.concat "" in
+  let reference_split = match reference with
+    | None -> ""
+    | Some guard -> Printf.sprintf
+        "  rcases txInfoReferenceInputs with _ | ⟨_, _ | ⟨_,_⟩⟩ <;> simp at %s\n" guard in
+  let nonnegative = match le with
+    | [] -> ""
+    | [n] -> "  cabolScanDecision\n  apply scanLe " ^ n ^ "\n"
+    | ns ->
+        let alternatives = List.rev_map (fun n -> "apply scanLe " ^ n) ns in
+        "  cabolScanDecision\n  first | " ^ String.concat " | " alternatives ^ "\n" in
   let proof = record ^ Printf.sprintf
     {|  cases ctx
   rename_i txInfo redeemer scriptInfo
@@ -136,14 +176,57 @@ let attempt ~goal ~i0 ~i1 ~o0 ~o1 ~eq ~le ~datum ~redeemer ~inputs ~outputs
   obtain ⟨s3,v3,d3,r3,rfl⟩ := credential o1 _ %s.1
   simp at %s
   obtain ⟨%s, rfl⟩ := hRecord redeemer %s
-%s  unfold %s
+%s%s  unfold %s
   cabolScanDecision
   apply scanEq %s
-  cabolScanDecision
-  apply scanLe %s
-  exact True.intro
+%s  exact True.intro
 |} datum datum i1 i0 inputs o1 o0 outputs i0 i1 o0 o1
-      redeemer (String.concat ", " names) redeemer splits goal eq le
+      redeemer (String.concat ", " names) redeemer splits reference_split goal eq nonnegative
   in
   "  try\n    solve\n    | " ^ String.trim (String.concat "\n"
     (List.map (fun s -> "    " ^ s) (String.split_on_char '\n' proof))) ^ "\n"
+
+(* A singleton with two observed fields. The output may have an arbitrary
+   constructor tag and suffix. Only the source datum has exact arity. *)
+let field_update ~goal ~datum ~integer ~bytes ~ibound ~obound ~own ~inp ~out
+    ~first ~second ~greater ~amount ~key =
+  Printf.sprintf
+    {|  try
+    solve
+    | cases ctx
+      rename_i txInfo redeemer scriptInfo
+      cases txInfo
+      rename_i txInfoInputs txInfoReferenceInputs txInfoOutputs txInfoFee txInfoMint txInfoTxCerts txInfoWdrl txInfoValidRange txInfoSignatories txInfoRedeemers txInfoData txInfoId txInfoVotes txInfoProposalProcedures txInfoCurrentTreasuryAmount txInfoTreasuryDonation
+      cases scriptInfo <;> simp [cabolSpendingDatum] at %s
+      rename_i ownTxOutRef ownDatum
+      split at %s <;> try contradiction
+      rename_i fs
+      rcases fs with _ | ⟨balance, _ | ⟨owner, rest⟩⟩ <;> simp at %s
+      subst rest
+      cases balance <;> simp [cabolSpendingDatum, cabolDatumIntegerPathField, cabolDatumPathField, cabolDataPathField] at %s
+      cases owner <;> simp [cabolSpendingDatum, cabolDatumBytesPathField, cabolDatumPathField, cabolDataPathField] at %s
+      rcases txInfoInputs with _ | ⟨⟨_,i⟩,_ | ⟨_,_⟩⟩ <;> simp at %s %s
+      rcases txInfoOutputs with _ | ⟨o,_ | ⟨_,_⟩⟩ <;> simp at %s %s
+      obtain ⟨si,vi,di,ri,rfl⟩ := credential i _ %s
+      obtain ⟨so,vo,do_,ro,rfl⟩ := credential o _ %s
+      simp at %s
+      subst di
+      cases do_ <;> simp [cabolOutputInlineDatumFieldEquals] at %s
+      rename_i od
+      cases od <;> simp at %s
+      rename_i tag fields
+      rcases fields with _ | ⟨first, _ | ⟨second, more⟩⟩ <;>
+        simp [cabolHasScriptAddress, cabolScriptCredentialMatches, cabolOutputInlineDatumFieldEquals, %s, cabolSpendingDatum, cabolDatumPathField, cabolDataPathField] at %s %s
+      subst first
+      subst second
+      simp [cabolOutputsAtScriptHashDatumFieldIntegerCompareCount, cabolOutputInlineDatumFieldIntegerCompare, cabolCompareInteger, cabolHasScriptAddress, cabolScriptCredentialMatches, %s, cabolDatumIntegerPathField, cabolSpendingDatum, cabolDatumPathField, cabolDataPathField] at %s
+      unfold %s
+      cabolScanDecision
+      apply scanNotLe %s
+      cabolScanDecision
+      apply scanEqBytes rfl
+      exact True.intro
+|}
+    datum datum datum integer bytes inp ibound out
+    obound inp out own first first key first
+    second amount greater goal greater

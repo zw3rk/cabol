@@ -213,3 +213,85 @@ let attempt ~goal ~address ~minimum ~integer ~datum ~redeemer ~bound ~valid ~sou
 |}
     goal datum datum datum datum integer redeemer redeemer address
     minimum source bound valid valid source source
+
+
+(* Singleton continuing output. The ledger hyp supplies an arbitrary
+   canonical Value on each side. Neither map is truncated to its head. *)
+let continuation_helpers = {|
+private theorem scanDataEq {k : Bool → PlutusCore.UPLC.CekMachine.State}
+    {x y : Data} (eq : x = y) (yes : isSuccessful (k true)) :
+    cabolScanReturn k (equalsData x y) := by
+  rw [(PlutusCore.Data.equalsData_true_iff _ _).2 eq]
+  exact yes
+
+open PlutusCore.UPLC.CekValue PlutusCore.UPLC.BuiltinFunctions.Evaluate in
+private theorem scanValue {k : Option CekValue → PlutusCore.UPLC.CekMachine.State}
+    {d : Data} {v : PlutusCore.Value.Value} {sv : PlutusCore.Default.BuiltinSemanticsVariant}
+    (ok : PlutusCore.Value.unValueData d = .ok v)
+    (yes : isSuccessful (k (some (.VCon (.Value v))))) :
+    cabolScanBuiltin k (evaluateBuiltinFunction sv .UnValueData [.VCon (.Data d)]) := by
+  simp only [evaluateBuiltinFunction, ok]
+  exact yes
+|}
+
+let continuation ~goal ~datum ~redeemer ~bytes ~integer ~bound ~valid_i ~valid_o
+    ~in_addr ~out_addr ~in_coin ~out_coin ~inline ~difference ~total ~next_data ~delta =
+  Printf.sprintf
+    {|  try
+    solve
+    | unfold %s
+      cases ctx
+      rename_i txInfo redeemer scriptInfo
+      cases txInfo
+      rename_i txInfoInputs txInfoReferenceInputs txInfoOutputs txInfoFee txInfoMint txInfoTxCerts txInfoWdrl txInfoValidRange txInfoSignatories txInfoRedeemers txInfoData txInfoId txInfoVotes txInfoProposalProcedures txInfoCurrentTreasuryAmount txInfoTreasuryDonation
+      cases scriptInfo <;> simp [cabolSpendingDatum] at %s
+      rename_i ownTxOutRef ownDatum
+      split at %s <;> try contradiction
+      rename_i fields
+      rcases fields with _ | ⟨owner, _ | ⟨msgs, tail⟩⟩ <;> simp at %s
+      subst tail
+      cases owner <;> simp [cabolDatumBytesPathField, cabolDatumPathField, cabolSpendingDatum, cabolDataPathField] at %s
+      rename_i owner
+      simp at %s
+      split at %s <;> try contradiction
+      rename_i fields
+      rcases fields with _ | ⟨updated, _ | ⟨required, tail⟩⟩ <;> simp at %s
+      subst tail
+      cases required <;> simp [cabolRedeemerIntegerPathField, cabolRedeemerPathField, cabolDataPathField] at %s
+      rename_i amount
+      rcases txInfoInputs with _ | ⟨⟨ref,res⟩, _ | ⟨_,_⟩⟩ <;> simp [cabolBoolHolds] at %s
+      simp at %s
+      obtain ⟨s,v,d,r,rfl⟩ := credential res _ %s
+      obtain ⟨val,hdec,hcoin⟩ := coin_ok v %s
+      simp [cabolHasScriptAddress, cabolScriptCredentialMatches, %s, %s, cabolRedeemerIntegerPathField, cabolRedeemerPathField, cabolDataPathField] at %s
+      rcases txInfoOutputs with _ | ⟨out, _ | ⟨_,_⟩⟩ <;> simp at %s %s
+      obtain ⟨so,vo,do_,ro,rfl⟩ := credential out _ %s
+      simp [cabolBoolHolds] at %s
+      obtain ⟨valO,hdecO,hcoinO⟩ := coin_ok vo %s
+      simp [cabolHasScriptAddress, cabolScriptCredentialMatches, %s, cabolRedeemerIntegerPathField, cabolRedeemerPathField, cabolDataPathField] at %s
+      cases do_ <;> simp [cabolHasScriptAddress, cabolScriptCredentialMatches, cabolOutputInlineDatumEquals, %s, cabolDatumBytesPathField, cabolDatumPathField, cabolSpendingDatum, cabolRedeemerPathField, cabolDataPathField] at %s
+      rename_i actual
+      subst actual
+      try dsimp
+      cabolNextState
+      change PlutusCore.Value.unValueData (CardanoLedgerApi.IsData.Class.IsData.toData v) = .ok val at hdec
+      rw [hdec]
+      cabolNextState
+      change PlutusCore.Value.lookupCoin ⟨""⟩ ⟨""⟩ val = lovelaceOf v at hcoin
+      rw [hcoin, %s, if_neg]
+      · cabolScanDecision
+        apply scanDataEq rfl
+        cabolScanDecision
+        change PlutusCore.Value.unValueData (CardanoLedgerApi.IsData.Class.IsData.toData vo) = .ok valO at hdecO
+        apply scanValue hdecO
+        cabolScanDecision
+        change PlutusCore.Value.lookupCoin ⟨""⟩ ⟨""⟩ valO = lovelaceOf vo at hcoinO
+        apply scanEq (hcoinO.trans %s)
+        exact True.intro
+      · change ¬ decide (amount < 0 + (amount - %d) + %d) = true
+        simp
+|}
+    goal datum datum datum bytes redeemer redeemer redeemer
+    integer valid_i in_addr in_addr valid_i difference total in_coin
+    out_addr bound out_addr valid_o valid_o total out_coin next_data
+    inline in_coin out_coin delta delta

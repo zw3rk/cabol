@@ -71,11 +71,8 @@ def bank04DeepPinnedCtx
   let attacker : Address :=
     { addressCredential := Credential.PubKeyCredential bank04AttackerPk
       addressStakingCredential := none }
-  let out2 : TxOut :=
-    { txOutAddress := attacker
-      txOutValue := lovelaceValue withdrawn
-      txOutDatum := OutputDatum.NoOutputDatum
-      txOutReferenceScript := none }
+  -- Only the two script outputs fit the declared table. The address
+  -- remains a redeemer field, as in the original program.
   -- Redeemer: ATTACKER, FORGED-BAL, BANK-AFTER, BANK-BEFORE, WITHDRAWN
   let redeemer : Data :=
     Data.Constr 0
@@ -84,7 +81,7 @@ def bank04DeepPinnedCtx
   let pinnedInfo : TxInfo :=
     { info with
       txInfoInputs := [bankIn, acctIn]
-      txInfoOutputs := [out0, out1, out2]
+      txInfoOutputs := [out0, out1]
       txInfoReferenceInputs := []
       txInfoFee := (1 : Integer) }
   { scriptContextTxInfo := pinnedInfo

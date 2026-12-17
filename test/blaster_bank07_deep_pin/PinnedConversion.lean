@@ -48,10 +48,11 @@ def bank07DeepPinnedCtx (balBefore balAfter bankBefore bankAfter : Integer) (bas
   let out0 := bank07MkScriptOut cabolScriptHash_bank_script bankAfter (Data.Constr 0 [])
   let out1 := bank07MkScriptOut cabolScriptHash_account_script balAfter (Data.Constr 0 [Data.I balAfter])
   let attacker : Address := { addressCredential := Credential.PubKeyCredential bank07AttackerPk, addressStakingCredential := none }
-  let out2 : TxOut := { txOutAddress := attacker, txOutValue := lovelaceValue (0 : Integer), txOutDatum := OutputDatum.NoOutputDatum, txOutReferenceScript := none }
+  -- Only the two script outputs fit the declared table. The address
+  -- remains a redeemer field, as in the original program.
   -- Redeemer: BEFORE, AFTER, ATTACKER, BANK-AFTER, BANK-BEFORE
   let redeemer := Data.Constr 0 [Data.I balBefore, Data.I balAfter, IsData.toData attacker, Data.I bankAfter, Data.I bankBefore]
   let info := base.scriptContextTxInfo
-  let pinnedInfo : TxInfo := { info with txInfoInputs := [bankIn, acctIn], txInfoOutputs := [out0, out1, out2], txInfoReferenceInputs := [], txInfoFee := (1 : Integer) }
+  let pinnedInfo : TxInfo := { info with txInfoInputs := [bankIn, acctIn], txInfoOutputs := [out0, out1], txInfoReferenceInputs := [], txInfoFee := (1 : Integer) }
   { scriptContextTxInfo := pinnedInfo, scriptContextRedeemer := redeemer
     scriptContextScriptInfo := ScriptInfo.SpendingScript bank07BankInRef (some (Data.Constr 0 [])) }

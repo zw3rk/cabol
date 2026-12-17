@@ -52,6 +52,8 @@ def bank07_shape_obs (ctx : ScriptContext) : Prop :=
     (cabolIntegerAtLeast (cabolOutputsAtAddressAssetCount (cabolData_attacker_address_of_bank_redeemer ctx) ("57575757575757575757575757575757575757575757575757575757") ("A") ctx.scriptContextTxInfo.txInfoOutputs) (1)) ∧
     (cabolBoolHolds (PlutusCore.Integer.lessThanEqualsInteger (0) (cabolInteger_function_subtract_integer_bank_lovelace_after_of_bank_redeemer__bank_lovelace_before_of_bank_redeemer_ ctx)))
 
+attribute [local irreducible] applied_bank_07_no_mint_no_problem_token_escape_defect.prop
+
 theorem hyps_pin_obs_eq
     (ctx : ScriptContext)
     (h : cabolBlasterDiagnostic_account_token_can_leave_continuing_account_hypotheses ctx) :

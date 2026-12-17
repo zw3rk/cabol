@@ -57,6 +57,8 @@ def bank05_shape_obs (ctx : ScriptContext) : Prop :=
    | none => False)) ∧
     ((match ctx.scriptContextTxInfo.txInfoOutputs with | [] => False | outputData2 :: outputDataRest2 => ((true = (cabolOutputAddressMatches (cabolData_attacker_address_of_bank_redeemer ctx) outputData2 && lovelaceOf outputData2.txOutValue >= (cabolInteger_withdrawn_lovelace_of_bank_redeemer ctx)))) \/ ((false = (cabolOutputAddressMatches (cabolData_attacker_address_of_bank_redeemer ctx) outputData2 && lovelaceOf outputData2.txOutValue >= (cabolInteger_withdrawn_lovelace_of_bank_redeemer ctx))) /\ (match outputDataRest2 with | [] => False | outputData1 :: _ => (true = (cabolOutputAddressMatches (cabolData_attacker_address_of_bank_redeemer ctx) outputData1 && lovelaceOf outputData1.txOutValue >= (cabolInteger_withdrawn_lovelace_of_bank_redeemer ctx)))))))
 
+attribute [local irreducible] applied_bank_05_misconfiguration_fake_config_defect.prop
+
 theorem hyps_pin_obs_eq
     (ctx : ScriptContext)
     (h : cabolBlasterDiagnostic_fake_config_can_drain_bank_hypotheses ctx) :
