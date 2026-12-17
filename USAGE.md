@@ -63,6 +63,8 @@ they may appear before or after the positional `FILE` on every subcommand.
 | `compile [-O3] [--unchecked CLASSES] [--source-map] -o OUT FILE` | Compile to UPLC; `--source-map` also writes `OUT.map` (a V3 source map) |
 | `run`, `eval` (alias) | Compile and evaluate; prints `run:`/`eval: Success(unit)` or `Failure(...)`, exit 0 only on success |
 | `cost` | Compile and print `flat_bytes=…`, `ast_size=…`, `cpu=… mem=…` |
+| `test [--cases N] [--seed N] [--max-shrinks N] [-O LEVEL] [--unchecked/--checked …] [--pluc] FILE` | Compile the source with its inline tests stripped, then evaluate the inline unit/property tests against the compiled UPLC; exit 0 only when all pass |
+| `blaster [FLAGS] FILE -o OUT_DIR` | Emit a Lean 4 + Blaster project from the source's theorem surface (see [Blaster theorem verification](#blaster-theorem-verification)) |
 
 ```bash
 pascard run --datum d87980 --redeemer 00 contract.pascard
@@ -71,9 +73,31 @@ karda   cost contract.karda -O3 --datum d87980
 cabol   compile contract.cabol -O3 --unchecked ledger-context -o out.uplc --source-map
 ```
 
-`blaster` is the same kind of subcommand on all five binaries. Flags may
-precede or follow `FILE`. The theorem surfaces and the full flag list are
-under [Blaster theorem verification](#blaster-theorem-verification).
+`blaster` and `test` are the same kind of subcommand on all five binaries.
+Flags may precede or follow `FILE`. The Blaster theorem surfaces and the
+full flag list are under
+[Blaster theorem verification](#blaster-theorem-verification).
+
+`test` runs the inline tests declared in the source itself (unit tests
+and `FORALL` properties over generated datum/redeemer/context values,
+shrunk on failure). Inline tests are stripped before compilation, so
+`compile` output is byte-identical with or without them. Defaults:
+`--cases 100`, `--seed 42`. Parse errors in the contract exit 2; a
+failing test or a compile failure exits 1. The shared implementation
+lives in `src/testing/` (`cabol.testing`); per-language test syntax is
+documented there and in each frontend's test suite
+(`test/testing/test_testing.ml`).
+
+The browser engine (`src/wasm/`, `nix develop .#wasm`) compiles the same
+five frontends to a `js_of_ocaml` worker bundle with compile, check,
+eval, test, and DAP surfaces behind one `postMessage` protocol:
+
+```bash
+nix develop .#wasm -c dune build --profile=browser -j 1 src/wasm/cabol_browser_worker.bc.js
+nix develop .#wasm -c node src/wasm/test_worker.mjs   # protocol self-test
+```
+
+See `src/wasm/README.md` for the protocol and the shipped-bundle notes.
 
 Evaluation inputs are Plutus Data CBOR hex, `@FILE` to read the hex from a
 file, or a path to a file containing hex: `--datum`, `--redeemer`, and

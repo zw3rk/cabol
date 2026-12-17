@@ -10,6 +10,29 @@
 > `lode/GAPS.md` / `lode/DEBT.md` track open items; family readiness lives
 > in `lode/language-family/LANGUAGE-READINESS.md`.
 
+## v0.5.0 Integrated Tree (2026-12-17)
+
+- Lane C (`dacfbfbb4`, wasm-proptest) merged with the Lane A2 uniform
+  `<lang> blaster` CLI preserved: all five binaries now expose both
+  `<lang> blaster [FLAGS] FILE -o OUT_DIR` and `<lang> test FILE`
+  (`src/testing/`, `src/cli_args.*`), plus the browser worker bundle
+  (`src/wasm/`, `devShells.wasm`). `test/test_uniform_cli.ml` covers
+  both subcommands (flags before/after `FILE`) across all five CLIs.
+- Lane B (`b8775ef8a`, v04-blaster-v03-repair) merged preserving
+  Astra's Blaster evidence verbatim (`lode/BLASTER_STATUS.{json,md}`,
+  `lode/BLASTER_NEXT.md`, `lode/blaster/ledger.json`,
+  `test/blaster_evidence/`, `scripts/blaster_prep_cek.patch`,
+  `test/blaster_generator_identity.sha256`): **7/24 product-closed**.
+  Honest provenance note: those receipts are campaign-v03 records from
+  2026-12-16, pinned before `77643d8f9` (the checked `-O3` tightening);
+  they were not re-sealed against the integrated tree, so
+  freshness/provenance checks may report a commit delta. No receipt or
+  hash was rewritten.
+- `cabol_blaster` carries both module sets after the merge: the Lane A2
+  family substrate (`blaster_family`) and Lane B internals
+  (`blaster_indexed_scan_internal`, `blaster_output_proof_internal`,
+  `blaster_signed_scan_internal`, `blaster_theorem_internal`).
+
 ## v0.5.0 Lane A2: 5-Language Blaster Surface (2026-12-17)
 
 - Added shared Blaster family substrate `src/blaster_family.{ml,mli}` inside `cabol.blaster` and uniform `<lang> blaster [FLAGS] FILE -o OUT_DIR` across `cabol`, `pascard`, `adabasic`, `cardalog`, and `karda` (`25f8a26e2`), keeping existing CABOL Blaster generator modules unchanged and preserving 100% byte-identical UPLC when compiling contracts with stripped authentic-lineage theorem specs.
