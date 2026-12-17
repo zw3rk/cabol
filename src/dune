@@ -41,6 +41,7 @@
   cabol.validation
   cabol.blaster
   cabol.midnight
+  cabol.testing
   yojson zarith digestif
   unix))
 

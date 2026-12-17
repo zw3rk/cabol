@@ -1,8 +1,9 @@
 (** Uniform-CLI parity across all five language binaries ([cabol],
     [pascard], [adabasic], [cardalog], [karda]): [version]/[--version],
-    [check], [compile] (with a source map), [run]/[eval], and [cost]
-    must accept their flags BOTH before and after the positional FILE,
-    with identical exit codes and outcome text.
+    [check], [compile] (with a source map), [run]/[eval], [cost],
+    [test], and [blaster] must accept their flags BOTH before and
+    after the positional FILE, with identical exit codes and outcome
+    text.
 
     CLI-level test: drives the real executables. Paths arrive via
     [UNIFORM_CLI_<LANG>] environment variables set by the dune stanza
@@ -31,6 +32,12 @@ type lang = {
   exe : string;
   file_name : string;
   source : string;
+  blaster_source : string;
+    (** Source carrying an authentic-lineage Blaster theorem for the
+        [<lang> blaster [FLAGS] FILE -o OUT_DIR] tests. *)
+  test_block : string;
+    (** Inline unit/property tests appended to [source] for the
+        [<lang> test FILE] subcommand tests. *)
   accept_extra : string list;
       (* Extra flags the accepting [run] needs: CABOL's checked
          ledger-context guards reject the synthetic fixture context,
@@ -66,6 +73,46 @@ let langs =
       exe = exe_of "UNIFORM_CLI_CABOL" "../src/cabol.exe";
       file_name = "accept.cabol";
       source = cabol_source;
+      blaster_source =
+        "       IDENTIFICATION DIVISION.\n\
+         \       CONTRACT-ID. VESTING-ACCEPT.\n\
+         \       SCRIPT-PURPOSE. SPENDING.\n\
+         \       ENVIRONMENT DIVISION.\n\
+         \       CONFIGURATION SECTION.\n\
+         \       COMPILER-TARGET. CARDANO-UPLC-V3.\n\
+         \       DATA DIVISION.\n\
+         \       LINKAGE SECTION.\n\
+         \       01 SCRIPT-CONTEXT.\n\
+         \       05 VESTING-TRANSACTION.\n\
+         \          10 FILLER PIC X(1).\n\
+         \       05 VESTING-REDEEMER.\n\
+         \          10 FILLER           PIC X(1).\n\
+         \       05 SCRIPT-INFO.\n\
+         \       10 VESTING-DATUM.\n\
+         \          15 BENEFICIARY      PIC X(28).\n\
+         \          15 DEADLINE         PIC S9(18) COMP-5.\n\
+         \       VERIFICATION DIVISION.\n\
+         \       BLASTER SECTION.\n\
+         \       THEOREM VESTING-CLAIM-ACCEPTS.\n\
+         \          FOR SPENDING.\n\
+         \          ASSUME VALID LEDGER CONTEXT.\n\
+         \          IF TRANSACTION SIGNED BY BENEFICIARY\n\
+         \              AND VALIDITY-RANGE START IS AFTER DEADLINE\n\
+         \             THEN SCRIPT ACCEPTS.\n\
+         \       END-THEOREM.\n\
+         \       PROCEDURE DIVISION.\n\
+         \       MAIN.\n\
+         \           VALIDATE SIGNATURE OF BENEFICIARY.\n\
+         \           VALIDATE TIME-RANGE IS AFTER DEADLINE.\n\
+         \           ACCEPT.\n\
+         \       END CONTRACT VESTING-ACCEPT.\n";
+            test_block =
+        "       TEST DIVISION.\n\
+        \       UNIT-TEST \"always accepts\".\n\
+        \           EXPECT ACCEPT.\n\
+        \       PROPERTY \"any redeemer accepts\" FORALL redeemer : int(0, 100).\n\
+        \           EXPECT ACCEPT.\n\
+        \       END TEST DIVISION.\n";
       accept_extra = [ "--unchecked"; "ledger-context" ];
     };
     {
@@ -73,6 +120,33 @@ let langs =
       exe = exe_of "UNIFORM_CLI_PASCARD" "../src/pascard/pascard_main.exe";
       file_name = "accept.pascard";
       source = "program AlwaysAccept; plutus v3; begin accept end.\n";
+      blaster_source =
+        "theorem VestingClaim for spending\n\
+         \  assume valid context\n\
+         \  when signed by beneficiary of datum\n\
+         \   and validity start after deadline of datum\n\
+         \  accepts;\n\
+         program VestingAccept;\n\
+         plutus v3;\n\
+         type\n\
+         \  TVestingDatum = record [constr 0]\n\
+         \    Beneficiary : TPubKeyHash;\n\
+         \    Deadline : TPosixTime;\n\
+         \  end;\n\
+         params Ctx: TScriptContext;\n\
+         var\n\
+         \  Spend : TSpendingScript;\n\
+         \  Datum : TVestingDatum;\n\
+         begin\n\
+         \  Spend := Ctx.ScriptInfo as TSpendingScript;\n\
+         \  Datum := Spend.Datum as TVestingDatum;\n\
+         \  require(SignedBy(Ctx.TxInfo, Datum.Beneficiary));\n\
+         \  require(StartsAfter(Ctx.TxInfo.Validity, Datum.Deadline));\n\
+         \  accept;\n\
+         end.\n";
+            test_block =
+        "test 'always accepts' begin expect accept; end;\n\
+        property 'any redeemer accepts' (redeemer: int(0, 100)) begin expect accept; end;\n";
       accept_extra = [];
     };
     {
@@ -82,6 +156,34 @@ let langs =
       source =
         "CONTRACT AlwaysAccept\nTARGET Cardano.PlutusV3\n\nVALIDATOR Main\n  \
          ACCEPT\nEND VALIDATOR\nEND CONTRACT\n";
+      blaster_source =
+        "THEOREM VestingClaim\n\
+         FOR SPENDING\n\
+         ASSUME VALID CONTEXT\n\
+         WHEN SIGNED BY beneficiary OF datum\n\
+          AND VALIDITY START AFTER deadline OF datum\n\
+         ACCEPTS\n\
+         END THEOREM\n\
+         CONTRACT VestingAccept\n\
+         TARGET Cardano.PlutusV3\n\
+         TYPE VestingDatum CONSTR 0\n\
+           Beneficiary AS PaymentKeyHash\n\
+           Deadline AS PosixTime\n\
+         END TYPE\n\
+         VALIDATOR Main SPENDING CONTEXT Ctx\n\
+           DIM Datum AS VestingDatum = Ctx.Datum\n\
+           REQUIRE Datum.Beneficiary IN Ctx.Signers\n\
+           REQUIRE VALIDITY_STARTS_AFTER(Ctx.Validity, Datum.Deadline)\n\
+           ACCEPT\n\
+         END VALIDATOR\n\
+         END CONTRACT\n";
+            test_block =
+        "\nTEST \"always accepts\"\n\
+        EXPECT ACCEPT\n\
+        END TEST\n\
+        PROPERTY \"any redeemer accepts\" FORALL redeemer : int(0, 100)\n\
+        EXPECT ACCEPT\n\
+        END PROPERTY\n";
       accept_extra = [];
     };
     {
@@ -92,6 +194,22 @@ let langs =
         ":- module(uniform_cli_accept, [spend/1]).\n\
         \ :- use_module(cardano_plutus_v3).\n\
          spend(script_context(Tx, _, spending_script(_, _))) :- true.\n";
+      blaster_source =
+        "theorem(VestingClaim, spending) :-\n\
+        \    assume_valid_context,\n\
+        \    signed_by(datum(beneficiary)),\n\
+        \    validity_start_after(datum(deadline)),\n\
+        \    accepts.\n\
+        :- module(vesting_accept, [spend/1]).\n\
+        :- use_module(cardano_plutus_v3).\n\
+        :- data vesting/2 = [vesting(pkh, posix_time) -> constr(0)].\n\
+        spend(script_context(Tx, _Redeemer, spending_script(_, just(RawDatum)))) :-\n\
+        \    decode_data(RawDatum, vesting(Beneficiary, Deadline)),\n\
+        \    tx_signed_by(Tx, Beneficiary),\n\
+        \    validity_starts_after(Tx, Deadline).\n";
+            test_block =
+        "test(always_accepts) :- expect(accept).\n\
+        property(any_redeemer, [redeemer:int(0, 100)]) :- expect(accept).\n";
       accept_extra = [];
     };
     {
@@ -102,6 +220,17 @@ let langs =
         "imports:`PlutusV3;\naccept: {[tx] 1b};\n\
          validator: PlutusV3.validator[accept];\n\
          PlutusV3.export[`validator; validator];\n";
+      blaster_source =
+        "/theorem[VestingClaim; spending; assume_valid_context; signed_by datum.beneficiary; validity_start_after datum.deadline; implies_accepts]\n\
+         imports:`PlutusV3;\n\
+         Vesting: PlutusV3.constr[0; `beneficiary`deadline ! (`pkh;`int)];\n\
+         hasSig: {[tx;who] (tx.sigs ? who) < #tx.sigs};\n\
+         claim: {[tx;d;r;own] hasSig[tx;d.beneficiary] & tx.valid.from > d.deadline};\n\
+         validator: PlutusV3.spending[Vesting; `data; claim];\n\
+         PlutusV3.export[`validator; validator];\n";
+            test_block =
+        "/test[always_accepts;expect[accept]]\n\
+        /prop[any_redeemer;redeemer:int(0,100);expect[accept]]\n";
       accept_extra = [];
     };
   ]
@@ -366,6 +495,110 @@ let cost_tests (l : lang) =
                  ~must_contain:cost_line_needles)) );
   ]
 
+let test_tests (l : lang) =
+  let with_tests_file body =
+    with_fixture l (fun root file ->
+        let plain_out = Filename.concat root "plain.uplc" in
+        ignore
+          (assert_run l ~expected_code:0
+             [ "compile"; "-O3"; "-o"; plain_out; file ] ~must_contain:[]);
+        write_file file (l.source ^ l.test_block);
+        body root file plain_out)
+  in
+  [
+    ( "test flags before FILE",
+      fun _ ->
+        with_tests_file (fun _root file _ ->
+            ignore
+              (assert_run l ~expected_code:0
+                 [ "test"; "--cases"; "10"; "--seed"; "7"; file ]
+                 ~must_contain:[ "ok - always"; "PASS" ])) );
+    ( "test flags after FILE",
+      fun _ ->
+        with_tests_file (fun _root file _ ->
+            ignore
+              (assert_run l ~expected_code:0
+                 [ "test"; file; "--cases"; "10"; "--seed"; "7" ]
+                 ~must_contain:[ "ok - always"; "PASS" ])) );
+    ( "compile byte-identical with inline tests",
+      fun _ ->
+        with_tests_file (fun root file plain_out ->
+            let test_out = Filename.concat root "withtests.uplc" in
+            ignore
+              (assert_run l ~expected_code:0
+                 [ "compile"; "-O3"; "-o"; test_out; file ] ~must_contain:[]);
+            assert_equal ~msg:(l.id ^ " compile output differs with tests")
+              (read_file plain_out) (read_file test_out)) );
+  ]
+
+let blaster_project_files =
+  [
+    "lakefile.lean";
+    "lean-toolchain";
+    "CabolBlaster.lean";
+    "manifest.json";
+    "CabolBlaster/Theorems.lean";
+  ]
+
+let blaster_tests (l : lang) =
+  let with_blaster_file body =
+    with_fixture l (fun root file ->
+        write_file file l.blaster_source;
+        body root file)
+  in
+  let assert_project dir =
+    List.iter
+      (fun rel ->
+        let path = Filename.concat dir rel in
+        assert_bool
+          (Printf.sprintf "%s blaster project missing %s" l.id rel)
+          (Sys.file_exists path);
+        assert_bool
+          (Printf.sprintf "%s blaster project empty %s" l.id rel)
+          ((Unix.stat path).Unix.st_size > 0))
+      blaster_project_files
+  in
+  [
+    ( "blaster flags before FILE",
+      fun _ ->
+        with_blaster_file (fun root file ->
+            let dir = Filename.concat root "proj-before" in
+            ignore
+              (assert_run l ~expected_code:0
+                 [
+                   "blaster";
+                   "-o";
+                   dir;
+                   "--blaster-solver-timeout";
+                   "10";
+                   file;
+                 ]
+                 ~must_contain:[ "Wrote Blaster project" ]);
+            assert_project dir) );
+    ( "blaster flags after FILE",
+      fun _ ->
+        with_blaster_file (fun root file ->
+            let dir = Filename.concat root "proj-after" in
+            ignore
+              (assert_run l ~expected_code:0
+                 [ "blaster"; file; "-o"; dir; "--blaster-prep-fuel"; "10000" ]
+                 ~must_contain:[ "Wrote Blaster project" ]);
+            assert_project dir) );
+    ( "blaster without theorem fails",
+      fun _ ->
+        with_fixture l (fun root file ->
+            let dir = Filename.concat root "proj-none" in
+            let code, out =
+              run_cli l.exe [ "blaster"; file; "-o"; dir ]
+            in
+            assert_bool (l.id ^ " blaster without theorem must fail")
+              (code <> 0);
+            assert_bool
+              (Printf.sprintf "%s blaster must name the missing theorem, got:\n%s"
+                 l.id out)
+              (contains out "no theorem declared")) );
+  ]
+
 let tests =
   List.concat_map
     (fun l ->
@@ -379,6 +612,8 @@ let tests =
         group "compile" (compile_tests l);
         group "run/eval" (run_tests l);
         group "cost" (cost_tests l);
+        group "test" (test_tests l);
+        group "blaster" (blaster_tests l);
       ])
     langs
 

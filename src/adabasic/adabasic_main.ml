@@ -24,6 +24,8 @@ module CP = Cabol_common.Check_policy
 module D = Cabol_backend.Diagnostic
 module IR = Cabol_backend.Cardano_ir
 module U = Cabol_uplc.Uplc_ast
+module Test_cli = Cabol_testing.Test_cli
+module Test_spec = Cabol_testing.Test_spec
 
 let print_diags ds = List.iter (fun d -> prerr_endline (D.to_string d)) ds
 
@@ -40,6 +42,8 @@ let usage () =
       "  adabasic eval FILE.abas [same flags as run]  (alias of run)";
       "  adabasic cost FILE.abas [flags]  (flat_bytes/ast_size/cpu/mem)";
       "  adabasic blaster [FLAGS] FILE.abas -o OUT_DIR";
+      "  adabasic test FILE.abas [--cases N] [--seed N] [--max-shrinks N]";
+      "                   [--unchecked=CLASS[,CLASS...] | --checked=CLASS|all] [-O LEVEL] [--pluc]";
       "  adabasic version";
       "  --unchecked turns run-time check classes off (ledger-context,";
       "  fault-guards, purpose, payload-shape, purpose-tag,";
@@ -253,7 +257,12 @@ let with_source path f =
   | Error m ->
       prerr_endline m;
       1
-  | Ok src -> f src
+  | Ok src -> (
+      match Test_cli.strip_source Test_spec.Adabasic src with
+      | Error e ->
+          prerr_endline ("adabasic: " ^ e);
+          2
+      | Ok stripped -> f stripped)
 
 (** Resolve CLI + source check classes and report each class left
     off. Returns the merged policy and the backend policy ([Some]
@@ -543,6 +552,20 @@ let blaster_compile opt cli _dirs filename source =
       with
       | Error ds -> Error (diag_text ds)
       | Ok out -> uplc_text_of ~what:"adabasic blaster" out
+let cmd_test args =
+  match Test_cli.parse_args ~tool:"adabasic" args with
+  | Error status -> status
+  | Ok opts ->
+      Test_cli.run_with_compile ~tool:"adabasic" Test_spec.Adabasic opts
+        ~compile:(fun level check_cli stripped ->
+          let o =
+            { out = None; level; validator = None; params = []; sidecar = None;
+              source_map = false; files = [ opts.file ]; datum = None;
+              redeemer = None; context = None; pluc = false }
+          in
+          match compile_to_artifacts check_cli o opts.file stripped with
+          | Ok (arts, _policy) -> Some arts
+          | Error _ -> None)
 
 let main () =
   match Array.to_list Sys.argv with
@@ -591,6 +614,7 @@ let main () =
   | _ :: "check" :: rest -> cmd_check rest
   | _ :: ("run" | "eval" as label) :: rest -> cmd_run ~label rest
   | _ :: "cost" :: rest -> cmd_cost rest
+  | _ :: "test" :: rest -> cmd_test rest
   | _ :: cmd :: _ ->
       prerr_endline ("adabasic: unknown command " ^ cmd);
       usage ();

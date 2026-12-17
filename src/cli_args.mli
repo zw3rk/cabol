@@ -99,6 +99,18 @@ type cost_options = {
   check_cli : Cabol_common.Check_policy.cli;
 }
 
+(** Options for the [test] subcommand (uniform across all 5 binaries). *)
+type test_options = {
+  input_file : string;
+  optimization_level : Cabol_common.Optimization_level.t;
+  copy_dirs : string list;
+  cases : int;
+  seed : string;
+  max_shrinks : int;
+  pluc : bool;
+  check_cli : Cabol_common.Check_policy.cli;
+}
+
 (** Options for the [replay] subcommand. *)
 type replay_options = {
   input_path : string;
@@ -145,6 +157,7 @@ type command =
   | Blueprint of blueprint_options
     (** Emit a CIP-57 Plutus blueprint JSON. *)
   | Cip171 of cip171_options
+  | Test of test_options
     (** Emit a CIP-0171 source-verification manifest JSON. *)
 
 val parse_args : ?raise_errors:bool -> unit -> command

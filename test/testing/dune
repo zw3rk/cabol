@@ -1,0 +1,21 @@
+(test
+ (name test_testing)
+ (libraries
+  cabol.testing
+  cabol.pascard
+  cabol.adabasic
+  cabol.cardalog
+  cabol.karda
+  cabol.parser
+  cabol.cir
+  cabol.backend
+  cabol.common
+  cabol.uplc
+  cabol.kernel
+  ounit2
+  unix
+  zarith)
+ (modules test_testing)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))

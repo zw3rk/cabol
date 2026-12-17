@@ -1,0 +1,72 @@
+; Unified 5-language browser engine (v0.5.0 Lane C Part 2).
+;
+; cabol_browser_core is pure OCaml (no Js) so the same JSON dispatch runs
+; natively (native harness + OUnit tests) and in the browser bundle.
+; The browser executable is enabled only under --profile=browser
+; (see devShells.wasm in flake.nix), so the default native build
+; never needs js_of_ocaml/wasm_of_ocaml libraries. (%{env:} would
+; need lang dune 3.15, whose extra warnings-as-errors break the
+; existing tree; %{profile} works at lang 3.0.)
+
+(library
+ (name cabol_browser_core)
+ (public_name cabol.browser_core)
+ (modules cabol_browser_core)
+ (libraries
+  cabol.backend
+  cabol.cir
+  cabol.common
+  cabol.cps
+  cabol.dap
+  cabol.kernel
+  cabol.parser
+  cabol.testing
+  cabol.uplc
+  cabol.validation
+  cabol.pascard
+  cabol.adabasic
+  cabol.cardalog
+  cabol.karda
+  yojson
+  zarith
+  unix))
+
+(executable
+ (name cabol_browser_worker)
+ (modules cabol_browser_worker)
+ (modes byte)
+ (enabled_if (= %{profile} "browser"))
+ (libraries cabol_browser_core js_of_ocaml))
+
+; Browser bundles are produced by explicit rules invoking the
+; compilers directly. (The (js_of_ocaml ...) stanza is only known in a
+; JS toolchain context and would break parsing of this file in the
+; default native shell.) Both rules are enabled only under
+; --profile=browser (devShells.wasm); the shipped path is decided by
+; which rule links cleanly — see README.md.
+; js_of_ocaml rejects the ocamlrun shebang line dune prefixes to .bc
+; files ("Unexpected token ILLEGAL" at line 2), so strip it first.
+(rule
+ (targets cabol_browser_worker.bc.js)
+ (deps
+  cabol_browser_worker.bc
+  browser_stubs.js
+  %{lib:zarith_stubs_js:runtime.js})
+ (enabled_if (= %{profile} "browser"))
+ (action
+  (run
+   sh
+   -c
+   "tail -n +2 cabol_browser_worker.bc > cabol_browser_worker.noshebang.bc && js_of_ocaml compile browser_stubs.js %{lib:zarith_stubs_js:runtime.js} cabol_browser_worker.noshebang.bc -o cabol_browser_worker.bc.js")))
+
+(rule
+ (targets cabol_browser_worker.bc.wasm.js cabol_browser_worker.bc.wasm)
+ (deps cabol_browser_worker.bc browser_stubs.js)
+ (enabled_if (= %{profile} "browser"))
+ (action
+  (run wasm_of_ocaml compile browser_stubs.js cabol_browser_worker.bc -o cabol_browser_worker.bc.wasm.js)))
+
+(executable
+ (name cabol_browser_worker_native)
+ (modules cabol_browser_worker_native)
+ (libraries cabol_browser_core yojson))

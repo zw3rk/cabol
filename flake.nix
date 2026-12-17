@@ -419,6 +419,37 @@
           '';
         };
 
+        # Browser-engine shell (v0.5.0 Lane C Part 2, src/wasm): the full
+        # native toolchain (reused verbatim from devShells.default so the
+        # native build is byte-for-byte the same environment) plus the
+        # browser compilers. nixpkgs 25.05 ships both
+        # ocamlPackages.wasm_of_ocaml-compiler and js_of_ocaml-compiler,
+        # zarith_stubs_js (BigInt-backed Zarith for js_of_ocaml), binaryen
+        # and nodejs; src/wasm/README.md records which one is the shipped
+        # bundle path and why. The src/wasm browser stanzas are enabled
+        # only under `dune build --profile=browser` (dune enabled_if on
+        # %{profile}; %{env:} would need lang dune 3.15, which breaks
+        # the existing tree). Without that profile (default shell) they
+        # are disabled and the native build is untouched.
+        devShells.wasm = pkgs.mkShell {
+          buildInputs = config.devShells.default.buildInputs ++ (with pkgs; [
+            ocamlPackages.wasm_of_ocaml-compiler
+            (ocamlPackages.js_of_ocaml-compiler or null)
+            (ocamlPackages.js_of_ocaml-ppx or null)
+            (ocamlPackages.js_of_ocaml or null)
+            (ocamlPackages.zarith_stubs_js or null)
+            binaryen
+            nodejs
+          ]);
+          shellHook = config.devShells.default.shellHook + ''
+            echo "CABOL browser-engine environment (src/wasm)"
+            echo "  wasm_of_ocaml: $(command -v wasm_of_ocaml || echo MISSING)"
+            echo "  js_of_ocaml:   $(command -v js_of_ocaml || echo MISSING)"
+            echo "  node:          $(node --version)"
+            echo "Build: dune build --profile=browser -j 1 src/wasm/cabol_browser_worker.bc.js"
+          '';
+        };
+
         # The proof adapter is an edition-2024 Rust crate and intentionally
         # stays out of the default OCaml development shell.
         devShells.midnight-proof-adapter = pkgs.mkShell {

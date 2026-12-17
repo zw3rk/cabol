@@ -7,6 +7,8 @@ open Cabol_karda
 open Cabol_backend
 
 module CP = Cabol_common.Check_policy
+module Test_cli = Cabol_testing.Test_cli
+module Test_spec = Cabol_testing.Test_spec
 
 let print_diagnostics (diags : Diagnostic.t list) =
   List.iter (fun d -> prerr_endline (Diagnostic.to_string d)) diags
@@ -601,7 +603,12 @@ let cmd_compile_public_profile ?requested_optimization
   | Error message ->
       prerr_endline (Printf.sprintf "karda: cannot read %s: %s" profile.source message);
       2
-  | Ok source -> (
+  | Ok source_raw -> (
+      match Test_cli.strip_source Test_spec.Karda source_raw with
+      | Error e ->
+          prerr_endline ("karda: " ^ e);
+          2
+      | Ok source -> (
       match Karda.program_of_source ~path:profile.source source with
       | Error diags ->
           emit_machine_diagnostic diags;
@@ -695,6 +702,8 @@ let cmd_compile_public_profile ?requested_optimization
                         prerr_endline message;
                         2))))))
 
+)
+
 let cmd_version () =
   print_endline version_string;
   0
@@ -774,7 +783,12 @@ let compile_to_artifacts ?requested_optimization ~check_cli
   let policy, cabol_checks = resolve_check_policy check_cli in
   match read_file a.path with
   | Error message -> Error (unreadable_file a.path message)
-  | Ok src -> (
+  | Ok src_raw -> (
+      match Test_cli.strip_source Test_spec.Karda src_raw with
+      | Error e ->
+          prerr_endline ("karda: " ^ e);
+          Error 2
+      | Ok src -> (
       match
         validate_optional_map_output_paths ~source:a.path ~uplc_output:a.out
           ~map_output:a.map_output
@@ -828,7 +842,7 @@ let compile_to_artifacts ?requested_optimization ~check_cli
                         Error 1
                     | Some art ->
                         print_diagnostics out.diagnostics;
-                        Ok (art, policy))))
+                        Ok (art, policy)))))
 
 (** [karda compile FILE]: parse, check, lower, write UPLC (stdout or [-o]). *)
 let cmd_compile ?requested_optimization ?(check_cli = CP.empty_cli)
@@ -1031,6 +1045,21 @@ let blaster_compile opt cli _dirs path source =
   with
   | Error ds -> Error (diag_text ds)
   | Ok out -> uplc_text_of ~what:"karda blaster" out
+let cmd_test args =
+  match Test_cli.parse_args ~tool:"karda" args with
+  | Error status -> status
+  | Ok opts ->
+      Test_cli.run_with_compile ~tool:"karda" Test_spec.Karda opts
+        ~compile:(fun level check_cli _stripped ->
+          let a =
+            { path = opts.file; out = None; map_output = None;
+              source_map = false; params = None; lenient = false;
+              family_diagnostic = false; datum = None; redeemer = None;
+              context = None; pluc = false }
+          in
+          match compile_to_artifacts ?requested_optimization:level ~check_cli a with
+          | Ok (arts, _policy) -> Some arts
+          | Error _ -> None)
 
 let main () =
   match Array.to_list Sys.argv with
@@ -1086,6 +1115,7 @@ let main () =
                 1
             | Ok args -> cmd_compile ?requested_optimization ~check_cli args)))
   | _ :: "check" :: rest -> cmd_check rest
+  | _ :: "test" :: rest -> cmd_test rest
   | _ :: (("run" | "eval") as label) :: rest -> (
       match
         CP.consume ~tool:("karda " ^ label)

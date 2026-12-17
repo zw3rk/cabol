@@ -19,6 +19,8 @@ open Cabol_pascard
 open Cabol_backend
 
 module Eval = Eval_reference
+module Test_cli = Cabol_testing.Test_cli
+module Test_spec = Cabol_testing.Test_spec
 let mode_label (arts : Backend_artifacts.t) = match arts.residual_mode with Some Backend_artifacts.Host_fold -> "host-fold" | Some Backend_artifacts.Residual -> "residual" | Some Backend_artifacts.Fixture_residual -> "fixture-residual" | None -> "host-fold"
 let mode_stamp (arts : Backend_artifacts.t) = Backend_artifacts.cli_stamp_of_option arts.residual_mode
 let read_file path = try Ok (In_channel.with_open_text path In_channel.input_all) with Sys_error msg -> Error msg
@@ -246,7 +248,7 @@ let cmd_parse path =
     [Backend_config.script_params] and the compile emits the applied
     instance (SUB-PARAM-1). A missing/unreadable sidecar file is a CLI
     usage error (exit 2) before the source is read. *)
-let cmd_compile ?requested_optimization
+let cmd_compile_raw ?requested_optimization
     ?(check_cli = Cabol_common.Check_policy.empty_cli) path out_opt ~source_map
     ~cost_report ~blueprint ~family_diagnostic ~params_sidecar ~verbose =
   let fail_check_diag diag =
@@ -569,7 +571,22 @@ let with_silenced_stderr f =
       Unix.close saved)
     f
 
-let cmd_compile_public_profile ?requested_optimization
+let cmd_compile ?requested_optimization
+    ?(check_cli = Cabol_common.Check_policy.empty_cli) path out_opt ~source_map
+    ~cost_report ~blueprint ~family_diagnostic ~params_sidecar ~verbose =
+  match
+    Test_cli.with_stripped_file Test_spec.Pascard ~path
+      ~f:(fun eff ->
+        cmd_compile_raw ?requested_optimization ~check_cli eff out_opt
+          ~source_map ~cost_report ~blueprint ~family_diagnostic
+          ~params_sidecar ~verbose)
+  with
+  | Ok code -> code
+  | Error msg ->
+      prerr_endline ("pascard compile: " ^ msg);
+      2
+
+let cmd_compile_public_profile_raw ?requested_optimization
     ?(check_cli = Cabol_common.Check_policy.empty_cli)
     (profile : public_compile_profile) =
   match reject_public_profile_aliases profile with
@@ -668,6 +685,20 @@ let cmd_compile_public_profile ?requested_optimization
               | Error message ->
                   prerr_endline message;
                   2)))
+
+let cmd_compile_public_profile ?requested_optimization
+    ?(check_cli = Cabol_common.Check_policy.empty_cli)
+    (profile : public_compile_profile) =
+  match
+    Test_cli.with_stripped_file Test_spec.Pascard ~path:profile.source
+      ~f:(fun eff ->
+        cmd_compile_public_profile_raw ?requested_optimization ~check_cli
+          { profile with source = eff })
+  with
+  | Ok code -> code
+  | Error msg ->
+      prerr_endline ("pascard compile: " ^ msg);
+      2
 
 (** Parse + type-check only (no backend compile / no UPLC emit).
     Accepts the same [--unchecked]/[--checked] flags as [compile]:
@@ -810,7 +841,7 @@ let parse_eval_cost_args ~(label : string) (args : string list) :
                 }
               )))
 
-let compile_for_eval (a : eval_cost_args) =
+let compile_for_eval_raw (a : eval_cost_args) =
   let params_sidecar =
     match a.params with
     | None -> Ok None
@@ -835,6 +866,16 @@ let compile_for_eval (a : eval_cost_args) =
       Some
         (Pascard.compile_file_with ?requested_optimization:a.level
            ?params_sidecar ?cabol_checks a.file))
+
+let compile_for_eval (a : eval_cost_args) =
+  match
+    Test_cli.with_stripped_file Test_spec.Pascard ~path:a.file
+      ~f:(fun eff -> compile_for_eval_raw { a with file = eff })
+  with
+  | Ok out -> out
+  | Error msg ->
+      prerr_endline ("pascard eval: " ^ msg);
+      None
 
 let eval_inputs_of_args (a : eval_cost_args) =
   let module E = Cabol_backend.Cli_eval in
@@ -1171,6 +1212,29 @@ let blaster_compile opt cli _dirs filename source =
       uplc_text_of ~what:"pascard blaster"
         (Pascard.compile_source_with ?requested_optimization:opt ?cabol_checks
            ~filename source)
+let cmd_test args =
+  match Test_cli.parse_args ~tool:"pascard" args with
+  | Error status -> status
+  | Ok opts ->
+      Test_cli.run_with_compile ~tool:"pascard" Test_spec.Pascard opts
+        ~compile:(fun level check_cli stripped ->
+          match
+            Pascard.resolve_check_policy ~filename:opts.file stripped
+              check_cli
+          with
+          | Error diag ->
+              print_diagnostics [ diag ];
+              None
+          | Ok (_policy, cabol_checks) ->
+              let out =
+                Pascard.compile_source_with
+                  ?requested_optimization:level ?cabol_checks
+                  ~filename:opts.file stripped
+              in
+              if Diagnostic.has_error out.diagnostics then (
+                print_diagnostics out.diagnostics;
+                None)
+              else out.artifacts)
 
 let main () =
   match Array.to_list Sys.argv with
@@ -1238,6 +1302,7 @@ let main () =
               1))
   | _ :: ("eval" | "run" as label) :: rest -> cmd_eval ~label rest
   | _ :: "cost" :: rest -> cmd_cost rest
+  | _ :: "test" :: rest -> cmd_test rest
   | _ :: "compile" :: rest -> (
       match
         Cabol_common.Check_policy.consume_compile ~tool:"pascard compile"
