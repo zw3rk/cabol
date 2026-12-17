@@ -1,0 +1,3375 @@
+{
+  "generatedBy": "run_midnight_bench.py (all metrics from real executions in this run)",
+  "repoHead": "ffb04a6b761e96a65630b9ed9ae467079d571d86",
+  "manifest": {
+    "generatedBy": "run_midnight_bench.py inventory (real host probes)",
+    "repoHead": "ffb04a6b761e96a65630b9ed9ae467079d571d86",
+    "tools": {
+      "cabol": {
+        "status": "available",
+        "path": "/Users/angerman/Projects/zw3rk/cabol-wt-v06-midnight-bench/_build/default/src/cabol.exe",
+        "sha256": "a9a6b090d5ee8d04983960aad847759ead1abaeda02bab29ca681dfe211835ad",
+        "version": "cabol 0.4.0 (language_id=cabol)",
+        "provenance": "repo _build (nix develop -c dune build -j 1) or PATH/env override"
+      },
+      "pascard": {
+        "status": "available",
+        "path": "/Users/angerman/Projects/zw3rk/cabol-wt-v06-midnight-bench/_build/default/src/pascard/pascard_main.exe",
+        "sha256": "87543c00a5f20a168b082f4ccc1ce951a97c315c6a850611fbadf99357a39149",
+        "version": "pascard 0.2.0-open-world (language_id=pascard)",
+        "provenance": "repo _build (nix develop -c dune build -j 1) or PATH/env override"
+      },
+      "adabasic": {
+        "status": "available",
+        "path": "/Users/angerman/Projects/zw3rk/cabol-wt-v06-midnight-bench/_build/default/src/adabasic/adabasic_main.exe",
+        "sha256": "7bb1c90047ab1d7919be4e735e21f0e7f30ddb288097ac8e924fbfa765c1f95d",
+        "version": "adabasic 0.2.0 (language_id=adabasic)",
+        "provenance": "repo _build (nix develop -c dune build -j 1) or PATH/env override"
+      },
+      "cardalog": {
+        "status": "available",
+        "path": "/Users/angerman/Projects/zw3rk/cabol-wt-v06-midnight-bench/_build/default/src/cardalog/cardalog_main.exe",
+        "sha256": "b83d23f0f6662b646cbe7dfed17fc07dc0ffb2450fcb9f2463c173800a3f4c45",
+        "version": "cardalog 0.2.0 (language_id=cardalog)",
+        "provenance": "repo _build (nix develop -c dune build -j 1) or PATH/env override"
+      },
+      "karda": {
+        "status": "available",
+        "path": "/Users/angerman/Projects/zw3rk/cabol-wt-v06-midnight-bench/_build/default/src/karda/karda_main.exe",
+        "sha256": "445c964cc0d99379453c045dc3f5d16d21c126bd0fc2dcac5ffaadce8efe5933",
+        "version": "karda wave2d-1 (language_id=karda)",
+        "provenance": "repo _build (nix develop -c dune build -j 1) or PATH/env override"
+      },
+      "zkir": {
+        "status": "available",
+        "path": "/nix/store/2i04nz7xwgfsgfavi1jy5qrbsx5ihngs-cabol-midnight-tools-2.1.0-compact-0.31.1/bin/zkir",
+        "sha256": "38977b5859daba242c23630548828176167035a251540166c59cb56b96388db5",
+        "version": "midnight-zkir 2.1.0",
+        "provenance": "nix midnight-tools (compactc-v0.31.1 archive, zkir 2.1.0)"
+      },
+      "compactc": {
+        "status": "unavailable",
+        "path": null,
+        "sha256": null,
+        "version": null,
+        "instructions": "Not on PATH and no realized compactc binary in /nix/store (only a wrapper-stub derivation referencing COMPACTC_REAL_BIN was found). Reproducible fetch (pinned by nix/midnight-tools.nix): download https://github.com/midnightntwrk/compact/releases/download/compactc-v0.31.1/compactc_v0.31.1_<platform>.zip, unpack, and put the bundled compactc on PATH (or set COMPACTC_BIN). Note: this repo's flake packages.midnight-tools installs only the zkir binary from that archive (2.1.0, serializer b3551952...), by design."
+      },
+      "cabol-midnight-proof-adapter": {
+        "status": "unavailable",
+        "path": null,
+        "sha256": null,
+        "version": null,
+        "instructions": "Not built on this host. Build with the pinned Rust 1.95 shell: nix develop .#midnight-proof-adapter --command cargo build --release --manifest-path src/midnight_audit/proof_adapter/Cargo.toml (binary: src/midnight_audit/proof_adapter/target/release/cabol-midnight-proof-adapter, version 0.7.0, upstream midnight-ledger rev b3551952593f44e82308ca4802bfb849453ea199), or set CABOL_MIDNIGHT_PROOF_ADAPTER to an existing binary."
+      },
+      "minocrab": {
+        "status": "unavailable",
+        "path": null,
+        "sha256": null,
+        "version": null,
+        "instructions": "No minocrab binary in PATH or /nix/store and no minocrab checkout under /Users/angerman/Projects (searched 2026-12-17). Provide the upstream MinoCrab binary on PATH (or MINOCRAB_BIN) to measure it; until then the .rs files under contracts/*/minocrab are reference-only and carry no metrics."
+      },
+      "damp": {
+        "status": "unavailable",
+        "path": null,
+        "sha256": null,
+        "version": null,
+        "instructions": "No damp binary in PATH or /nix/store and no damp checkout under /Users/angerman/Projects (searched 2026-12-17). Provenance: SeungheonOh/damp @ 96afe52f7e24a7ab43288ff2fbb398c4fd4dfe16 builds via `lake exe damp-examples` (emits zkir/<circuit>.zkir + contract.json). Clone that repo, build it, and put the binary on PATH (or DAMP_BIN); until then the .lean files under contracts/*/damp are reference-only and carry no metrics."
+      },
+      "node": {
+        "status": "available",
+        "path": "/etc/profiles/per-user/angerman/bin/node",
+        "version": "v24.22.3"
+      }
+    }
+  },
+  "parityMode": "abi-boundary+source-check (proof adapter unavailable)",
+  "paritySummary": {
+    "executed": 25,
+    "passed": 25,
+    "failed": 0,
+    "notExecuted": 75
+  },
+  "cells": [
+    {
+      "workload": "01-counter",
+      "language": "cabol",
+      "source": "comparison/midnight-bench/contracts/01-counter/cabol/counter.cabol",
+      "status": "compiled_bundle",
+      "compileCheckMedianMs": 22.38079199999987,
+      "bundleCompileMs": 2842.549792,
+      "artifact": {
+        "bundleBytes": 375574,
+        "circuits": [
+          {
+            "compactName": "increment",
+            "abi": {
+              "publicInputs": 0,
+              "ledgerReads": 1,
+              "ledgerWrites": 1,
+              "witnessCallbacks": 0
+            },
+            "execIr": {
+              "wires": 10,
+              "bodySteps": 11,
+              "publicInputs": 0
+            },
+            "zkirBytes": null,
+            "bzkirBytes": 217
+          },
+          {
+            "compactName": "read_counter",
+            "abi": {
+              "publicInputs": 0,
+              "ledgerReads": 1,
+              "ledgerWrites": 0,
+              "witnessCallbacks": 0
+            },
+            "execIr": {
+              "wires": 4,
+              "bodySteps": 2,
+              "publicInputs": 0
+            },
+            "zkirBytes": null,
+            "bzkirBytes": 85
+          },
+          {
+            "compactName": "set_counter",
+            "abi": {
+              "publicInputs": 1,
+              "ledgerReads": 0,
+              "ledgerWrites": 1,
+              "witnessCallbacks": 0
+            },
+            "execIr": {
+              "wires": 6,
+              "bodySteps": 6,
+              "publicInputs": 1
+            },
+            "zkirBytes": null,
+            "bzkirBytes": 103
+          }
+        ],
+        "abiPath": "/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/midnight-bench-f9bqhppo/bundle-01-counter-cabol/contract.midnight-abi.json"
+      },
+      "checkCommand": [
+        "/Users/angerman/Projects/zw3rk/cabol-wt-v06-midnight-bench/_build/default/src/cabol.exe",
+        "check",
+        "/Users/angerman/Projects/zw3rk/cabol-wt-v06-midnight-bench/comparison/midnight-bench/contracts/01-counter/cabol/counter.cabol"
+      ],
+      "compileCommand": [
+        "/Users/angerman/Projects/zw3rk/cabol-wt-v06-midnight-bench/_build/default/src/cabol.exe",
+        "compile",
+        "/Users/angerman/Projects/zw3rk/cabol-wt-v06-midnight-bench/comparison/midnight-bench/contracts/01-counter/cabol/counter.cabol",
+        "-o",
+        "/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/midnight-bench-f9bqhppo/bundle-01-counter-cabol",
+        "--profile",
+        "/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/midnight-bench-f9bqhppo/profile.json",
+        "--json"
+      ],
+      "errorTail": null
+    },
+    {
+      "workload": "01-counter",
+      "language": "pascard",
+      "source": "comparison/midnight-bench/contracts/01-counter/pascard/counter.pascard",
+      "status": "compiled_bundle",
+      "compileCheckMedianMs": 124.57616700000074,
+      "bundleCompileMs": 4093.249125,
+      "artifact": {
+        "bundleBytes": 783564,
+        "circuits": [
+          {
+            "compactName": "readcounter",
+            "abi": {
+              "publicInputs": 0,
+              "ledgerReads": 1,
+              "ledgerWrites": 0,
+              "witnessCallbacks": 0
+            },
+            "execIr": {
+              "wires": 4,
+              "bodySteps": 2,
+              "publicInputs": 0
+            },
+            "zkirBytes": null,
+            "bzkirBytes": 85
+          },
+          {
+            "compactName": "setfirst",
+            "abi": {
+              "publicInputs": 1,
+              "ledgerReads": 1,
+              "ledgerWrites": 1,
+              "witnessCallbacks": 0
+            },
+            "execIr": {
+              "wires": 7,
+              "bodySteps": 6,
+              "publicInputs": 1
+            },
+            "zkirBytes": null,
+            "bzkirBytes": 172
+          },
+          {
+            "compactName": "setfirstdirectreturn",
+            "abi": {
+              "publicInputs": 1,
+              "ledgerReads": 0,
+              "ledgerWrites": 1,
+              "witnessCallbacks": 0
+            },
+            "execIr": {
+              "wires": 6,
+              "bodySteps": 5,
+              "publicInputs": 1
+            },
+            "zkirBytes": null,
+            "bzkirBytes": 119
+          },
+          {
+            "compactName": "setfirstreturnledger",
+            "abi": {
+              "publicInputs": 1,
+              "ledgerReads": 1,
+              "ledgerWrites": 1,
+              "witnessCallbacks": 0
+            },
+            "execIr": {
+              "wires": 7,
+              "bodySteps": 6,
+              "publicInputs": 1
+            },
+            "zkirBytes": null,
+            "bzkirBytes": 172
+          },
+          {
+            "compactName": "setsecond",
+            "abi": {
+              "publicInputs": 1,
+              "ledgerReads": 1,
+              "ledgerWrites": 1,
+              "witnessCallbacks": 0
+            },
+            "execIr": {
+              "wires": 7,
+              "bodySteps": 6,
+              "publicInputs": 1
+            },
+            "zkirBytes": null,
+            "bzkirBytes": 172
+          }
+        ],
+        "abiPath": "/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/midnight-bench-f9bqhppo/bundle-01-counter-pascard/contract.midnight-abi.json"
+      },
+      "checkCommand": [
+        "/Users/angerman/Projects/zw3rk/cabol-wt-v06-midnight-bench/_build/default/src/pascard/pascard_main.exe",
+        "check",
+        "/Users/angerman/Projects/zw3rk/cabol-wt-v06-midnight-bench/comparison/midnight-bench/contracts/01-counter/pascard/counter.pascard",
+        "--json"
+      ],
+      "compileCommand": [
+        "/Users/angerman/Projects/zw3rk/cabol-wt-v06-midnight-bench/_build/default/src/pascard/pascard_main.exe",
+        "compile",
+        "/Users/angerman/Projects/zw3rk/cabol-wt-v06-midnight-bench/comparison/midnight-bench/contracts/01-counter/pascard/counter.pascard",
+        "-o",
+        "/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/midnight-bench-f9bqhppo/bundle-01-counter-pascard",
+        "--profile",
+        "/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/midnight-bench-f9bqhppo/profile.json",
+        "--json"
+      ],
+      "errorTail": null
+    },
+    {
+      "workload": "01-counter",
+      "language": "adabasic",
+      "source": "comparison/midnight-bench/contracts/01-counter/adabasic/counter.abas",
+      "status": "compiled_bundle",
+      "compileCheckMedianMs": 346.6196249999989,
+      "bundleCompileMs": 5704.658500000002,
+      "artifact": {
+        "bundleBytes": 783491,
+        "circuits": [
+          {
+            "compactName": "readcounter",
+            "abi": {
+              "publicInputs": 0,
+              "ledgerReads": 1,
+              "ledgerWrites": 0,
+              "witnessCallbacks": 0
+            },
+            "execIr": {
+              "wires": 4,
+              "bodySteps": 2,
+              "publicInputs": 0
+            },
+            "zkirBytes": null,
+            "bzkirBytes": 85
+          },
+          {
+            "compactName": "setfirst",
+            "abi": {
+              "publicInputs": 1,
+              "ledgerReads": 1,
+              "ledgerWrites": 1,
+              "witnessCallbacks": 0
+            },
+            "execIr": {
+              "wires": 7,
+              "bodySteps": 6,
+              "publicInputs": 1
+            },
+            "zkirBytes": null,
+            "bzkirBytes": 172
+          },
+          {
+            "compactName": "setfirstdirectreturn",
+            "abi": {
+              "publicInputs": 1,
+              "ledgerReads": 0,
+              "ledgerWrites": 1,
+              "witnessCallbacks": 0
+            },
+            "execIr": {
+              "wires": 6,
+              "bodySteps": 5,
+              "publicInputs": 1
+            },
+            "zkirBytes": null,
+            "bzkirBytes": 119
+          },
+          {
+            "compactName": "setfirstreturnledger",
+            "abi": {
+              "publicInputs": 1,
+              "ledgerReads": 1,
+              "ledgerWrites": 1,
+              "witnessCallbacks": 0
+            },
+            "execIr": {
+              "wires": 7,
+              "bodySteps": 6,
+              "publicInputs": 1
+            },
+            "zkirBytes": null,
+            "bzkirBytes": 172
+          },
+          {
+            "compactName": "setsecond",
+            "abi": {
+              "publicInputs": 1,
+              "ledgerReads": 1,
+              "ledgerWrites": 1,
+              "witnessCallbacks": 0
+            },
+            "execIr": {
+              "wires": 7,
+              "bodySteps": 6,
+              "publicInputs": 1
+            },
+            "zkirBytes": null,
+            "bzkirBytes": 172
+          }
+        ],
+        "abiPath": "/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/midnight-bench-f9bqhppo/bundle-01-counter-adabasic/contract.midnight-abi.json"
+      },
+      "checkCommand": [
+        "/Users/angerman/Projects/zw3rk/cabol-wt-v06-midnight-bench/_build/default/src/adabasic/adabasic_main.exe",
+        "check",
+        "/Users/angerman/Projects/zw3rk/cabol-wt-v06-midnight-bench/comparison/midnight-bench/contracts/01-counter/adabasic/counter.abas",
+        "--json"
+      ],
+      "compileCommand": [
+        "/Users/angerman/Projects/zw3rk/cabol-wt-v06-midnight-bench/_build/default/src/adabasic/adabasic_main.exe",
+        "compile",
+        "/Users/angerman/Projects/zw3rk/cabol-wt-v06-midnight-bench/comparison/midnight-bench/contracts/01-counter/adabasic/counter.abas",
+        "-o",
+        "/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/midnight-bench-f9bqhppo/bundle-01-counter-adabasic",
+        "--profile",
+        "/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/midnight-bench-f9bqhppo/profile.json",
+        "--json"
+      ],
+      "errorTail": null
+    },
+    {
+      "workload": "01-counter",
+      "language": "cardalog",
+      "source": "comparison/midnight-bench/contracts/01-counter/cardalog/counter.clog",
+      "status": "compiled_bundle",
+      "compileCheckMedianMs": 233.3299999999987,
+      "bundleCompileMs": 3833.233374999999,
+      "artifact": {
+        "bundleBytes": 777473,
+        "circuits": [
+          {
+            "compactName": "read_counter",
+            "abi": {
+              "publicInputs": 0,
+              "ledgerReads": 1,
+              "ledgerWrites": 0,
+              "witnessCallbacks": 0
+            },
+            "execIr": {
+              "wires": 4,
+              "bodySteps": 2,
+              "publicInputs": 0
+            },
+            "zkirBytes": null,
+            "bzkirBytes": 85
+          },
+          {
+            "compactName": "set_first",
+            "abi": {
+              "publicInputs": 1,
+              "ledgerReads": 0,
+              "ledgerWrites": 1,
+              "witnessCallbacks": 0
+            },
+            "execIr": {
+              "wires": 6,
+              "bodySteps": 5,
+              "publicInputs": 1
+            },
+            "zkirBytes": null,
+            "bzkirBytes": 119
+          },
+          {
+            "compactName": "set_first_direct_return",
+            "abi": {
+              "publicInputs": 1,
+              "ledgerReads": 0,
+              "ledgerWrites": 1,
+              "witnessCallbacks": 0
+            },
+            "execIr": {
+              "wires": 6,
+              "bodySteps": 5,
+              "publicInputs": 1
+            },
+            "zkirBytes": null,
+            "bzkirBytes": 119
+          },
+          {
+            "compactName": "set_first_return_ledger",
+            "abi": {
+              "publicInputs": 1,
+              "ledgerReads": 1,
+              "ledgerWrites": 1,
+              "witnessCallbacks": 0
+            },
+            "execIr": {
+              "wires": 7,
+              "bodySteps": 6,
+              "publicInputs": 1
+            },
+            "zkirBytes": null,
+            "bzkirBytes": 172
+          },
+          {
+            "compactName": "set_second",
+            "abi": {
+              "publicInputs": 1,
+              "ledgerReads": 0,
+              "ledgerWrites": 1,
+              "witnessCallbacks": 0
+            },
+            "execIr": {
+              "wires": 6,
+              "bodySteps": 5,
+              "publicInputs": 1
+            },
+            "zkirBytes": null,
+            "bzkirBytes": 119
+          }
+        ],
+        "abiPath": "/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/midnight-bench-f9bqhppo/bundle-01-counter-cardalog/contract.midnight-abi.json"
+      },
+      "checkCommand": [
+        "/Users/angerman/Projects/zw3rk/cabol-wt-v06-midnight-bench/_build/default/src/cardalog/cardalog_main.exe",
+        "midnight",
+        "check",
+        "/Users/angerman/Projects/zw3rk/cabol-wt-v06-midnight-bench/comparison/midnight-bench/contracts/01-counter/cardalog/counter.clog",
+        "--json"
+      ],
+      "compileCommand": [
+        "/Users/angerman/Projects/zw3rk/cabol-wt-v06-midnight-bench/_build/default/src/cardalog/cardalog_main.exe",
+        "midnight",
+        "compile",
+        "/Users/angerman/Projects/zw3rk/cabol-wt-v06-midnight-bench/comparison/midnight-bench/contracts/01-counter/cardalog/counter.clog",
+        "-o",
+        "/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/midnight-bench-f9bqhppo/bundle-01-counter-cardalog",
+        "--profile",
+        "/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/midnight-bench-f9bqhppo/profile.json"
+      ],
+      "errorTail": null
+    },
+    {
+      "workload": "01-counter",
+      "language": "karda",
+      "source": "comparison/midnight-bench/contracts/01-counter/karda/counter.karda",
+      "status": "compiled_bundle",
+      "compileCheckMedianMs": 312.9690000000025,
+      "bundleCompileMs": 4763.731249999999,
+      "artifact": {
+        "bundleBytes": 785580,
+        "circuits": [
+          {
+            "compactName": "readcounter",
+            "abi": {
+              "publicInputs": 0,
+              "ledgerReads": 1,
+              "ledgerWrites": 0,
+              "witnessCallbacks": 0
+            },
+            "execIr": {
+              "wires": 6,
+              "bodySteps": 2,
+              "publicInputs": 0
+            },
+            "zkirBytes": null,
+            "bzkirBytes": 85
+          },
+          {
+            "compactName": "setfirst",
+            "abi": {
+              "publicInputs": 1,
+              "ledgerReads": 0,
+              "ledgerWrites": 1,
+              "witnessCallbacks": 0
+            },
+            "execIr": {
+              "wires": 9,
+              "bodySteps": 7,
+              "publicInputs": 1
+            },
+            "zkirBytes": null,
+            "bzkirBytes": 123
+          },
+          {
+            "compactName": "setfirstdirectreturn",
+            "abi": {
+              "publicInputs": 1,
+              "ledgerReads": 0,
+              "ledgerWrites": 1,
+              "witnessCallbacks": 0
+            },
+            "execIr": {
+              "wires": 8,
+              "bodySteps": 5,
+              "publicInputs": 1
+            },
+            "zkirBytes": null,
+            "bzkirBytes": 119
+          },
+          {
+            "compactName": "setfirstreturnledger",
+            "abi": {
+              "publicInputs": 1,
+              "ledgerReads": 1,
+              "ledgerWrites": 1,
+              "witnessCallbacks": 0
+            },
+            "execIr": {
+              "wires": 9,
+              "bodySteps": 6,
+              "publicInputs": 1
+            },
+            "zkirBytes": null,
+            "bzkirBytes": 172
+          },
+          {
+            "compactName": "setsecond",
+            "abi": {
+              "publicInputs": 1,
+              "ledgerReads": 0,
+              "ledgerWrites": 1,
+              "witnessCallbacks": 0
+            },
+            "execIr": {
+              "wires": 9,
+              "bodySteps": 7,
+              "publicInputs": 1
+            },
+            "zkirBytes": null,
+            "bzkirBytes": 123
+          }
+        ],
+        "abiPath": "/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/midnight-bench-f9bqhppo/bundle-01-counter-karda/contract.midnight-abi.json"
+      },
+      "checkCommand": [
+        "/Users/angerman/Projects/zw3rk/cabol-wt-v06-midnight-bench/_build/default/src/karda/karda_main.exe",
+        "check",
+        "/Users/angerman/Projects/zw3rk/cabol-wt-v06-midnight-bench/comparison/midnight-bench/contracts/01-counter/karda/counter.karda",
+        "--json"
+      ],
+      "compileCommand": [
+        "/Users/angerman/Projects/zw3rk/cabol-wt-v06-midnight-bench/_build/default/src/karda/karda_main.exe",
+        "compile",
+        "/Users/angerman/Projects/zw3rk/cabol-wt-v06-midnight-bench/comparison/midnight-bench/contracts/01-counter/karda/counter.karda",
+        "-o",
+        "/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/midnight-bench-f9bqhppo/bundle-01-counter-karda",
+        "--profile",
+        "/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/midnight-bench-f9bqhppo/profile.json",
+        "--json"
+      ],
+      "errorTail": null
+    },
+    {
+      "workload": "01-counter",
+      "language": "compact",
+      "source": "comparison/midnight-bench/contracts/01-counter/compact/counter.compact",
+      "status": "reference_only_toolchain_unavailable",
+      "compileCheckMedianMs": null,
+      "bundleCompileMs": null,
+      "artifact": null,
+      "checkCommand": null,
+      "compileCommand": null,
+      "errorTail": null,
+      "note": "Not on PATH and no realized compactc binary in /nix/store (only a wrapper-stub derivation referencing COMPACTC_REAL_BIN was found). Reproducible fetch (pinned by nix/midnight-tools.nix): download https://github.com/midnightntwrk/compact/releases/download/compactc-v0.31.1/compactc_v0.31.1_<platform>.zip, unpack, and put the bundled compactc on PATH (or set COMPACTC_BIN). Note: this repo's flake packages.midnight-tools installs only the zkir binary from that archive (2.1.0, serializer b3551952...), by design."
+    },
+    {
+      "workload": "01-counter",
+      "language": "minocrab",
+      "source": "comparison/midnight-bench/contracts/01-counter/minocrab/counter.rs",
+      "status": "reference_only_toolchain_unavailable",
+      "compileCheckMedianMs": null,
+      "bundleCompileMs": null,
+      "artifact": null,
+      "checkCommand": null,
+      "compileCommand": null,
+      "errorTail": null,
+      "note": "No minocrab binary in PATH or /nix/store and no minocrab checkout under /Users/angerman/Projects (searched 2026-12-17). Provide the upstream MinoCrab binary on PATH (or MINOCRAB_BIN) to measure it; until then the .rs files under contracts/*/minocrab are reference-only and carry no metrics."
+    },
+    {
+      "workload": "01-counter",
+      "language": "damp",
+      "source": "comparison/midnight-bench/contracts/01-counter/damp/counter.lean",
+      "status": "reference_only_toolchain_unavailable",
+      "compileCheckMedianMs": null,
+      "bundleCompileMs": null,
+      "artifact": null,
+      "checkCommand": null,
+      "compileCommand": null,
+      "errorTail": null,
+      "note": "No damp binary in PATH or /nix/store and no damp checkout under /Users/angerman/Projects (searched 2026-12-17). Provenance: SeungheonOh/damp @ 96afe52f7e24a7ab43288ff2fbb398c4fd4dfe16 builds via `lake exe damp-examples` (emits zkir/<circuit>.zkir + contract.json). Clone that repo, build it, and put the binary on PATH (or DAMP_BIN); until then the .lean files under contracts/*/damp are reference-only and carry no metrics."
+    },
+    {
+      "workload": "02-witness-auth",
+      "language": "cabol",
+      "source": "comparison/midnight-bench/contracts/02-witness-auth/cabol/witness_auth.cabol",
+      "status": "compiled_bundle",
+      "compileCheckMedianMs": 122.27829199999718,
+      "bundleCompileMs": 16692.055333,
+      "artifact": {
+        "bundleBytes": 5827372,
+        "circuits": [
+          {
+            "compactName": "clear_message",
+            "abi": {
+              "publicInputs": 0,
+              "ledgerReads": 2,
+              "ledgerWrites": 3,
+              "witnessCallbacks": 1
+            },
+            "execIr": {
+              "wires": 24,
+              "bodySteps": 25,
+              "publicInputs": 0
+            },
+            "zkirBytes": null,
+            "bzkirBytes": 449
+          },
+          {
+            "compactName": "post_message",
+            "abi": {
+              "publicInputs": 1,
+              "ledgerReads": 1,
+              "ledgerWrites": 3,
+              "witnessCallbacks": 1
+            },
+            "execIr": {
+              "wires": 17,
+              "bodySteps": 17,
+              "publicInputs": 1
+            },
+            "zkirBytes": null,
+            "bzkirBytes": 350
+          }
+        ],
+        "abiPath": "/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/midnight-bench-f9bqhppo/bundle-02-witness-auth-cabol/contract.midnight-abi.json"
+      },
+      "checkCommand": [
+        "/Users/angerman/Projects/zw3rk/cabol-wt-v06-midnight-bench/_build/default/src/cabol.exe",
+        "check",
+        "/Users/angerman/Projects/zw3rk/cabol-wt-v06-midnight-bench/comparison/midnight-bench/contracts/02-witness-auth/cabol/witness_auth.cabol"
+      ],
+      "compileCommand": [
+        "/Users/angerman/Projects/zw3rk/cabol-wt-v06-midnight-bench/_build/default/src/cabol.exe",
+        "compile",
+        "/Users/angerman/Projects/zw3rk/cabol-wt-v06-midnight-bench/comparison/midnight-bench/contracts/02-witness-auth/cabol/witness_auth.cabol",
+        "-o",
+        "/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/midnight-bench-f9bqhppo/bundle-02-witness-auth-cabol",
+        "--profile",
+        "/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/midnight-bench-f9bqhppo/profile.json",
+        "--json"
+      ],
+      "errorTail": null
+    },
+    {
+      "workload": "02-witness-auth",
+      "language": "pascard",
+      "source": "comparison/midnight-bench/contracts/02-witness-auth/pascard/witness_auth.pascard",
+      "status": "compiled_bundle",
+      "compileCheckMedianMs": 308.3784160000036,
+      "bundleCompileMs": 10620.016999999998,
+      "artifact": {
+        "bundleBytes": 5826181,
+        "circuits": [
+          {
+            "compactName": "clear",
+            "abi": {
+              "publicInputs": 0,
+              "ledgerReads": 2,
+              "ledgerWrites": 3,
+              "witnessCallbacks": 1
+            },
+            "execIr": {
+              "wires": 25,
+              "bodySteps": 25,
+              "publicInputs": 0
+            },
+            "zkirBytes": null,
+            "bzkirBytes": 448
+          },
+          {
+            "compactName": "post",
+            "abi": {
+              "publicInputs": 1,
+              "ledgerReads": 1,
+              "ledgerWrites": 3,
+              "witnessCallbacks": 1
+            },
+            "execIr": {
+              "wires": 18,
+              "bodySteps": 17,
+              "publicInputs": 1
+            },
+            "zkirBytes": null,
+            "bzkirBytes": 349
+          }
+        ],
+        "abiPath": "/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/midnight-bench-f9bqhppo/bundle-02-witness-auth-pascard/contract.midnight-abi.json"
+      },
+      "checkCommand": [
+        "/Users/angerman/Projects/zw3rk/cabol-wt-v06-midnight-bench/_build/default/src/pascard/pascard_main.exe",
+        "check",
+        "/Users/angerman/Projects/zw3rk/cabol-wt-v06-midnight-bench/comparison/midnight-bench/contracts/02-witness-auth/pascard/witness_auth.pascard",
+        "--json"
+      ],
+      "compileCommand": [
+        "/Users/angerman/Projects/zw3rk/cabol-wt-v06-midnight-bench/_build/default/src/pascard/pascard_main.exe",
+        "compile",
+        "/Users/angerman/Projects/zw3rk/cabol-wt-v06-midnight-bench/comparison/midnight-bench/contracts/02-witness-auth/pascard/witness_auth.pascard",
+        "-o",
+        "/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/midnight-bench-f9bqhppo/bundle-02-witness-auth-pascard",
+        "--profile",
+        "/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/midnight-bench-f9bqhppo/profile.json",
+        "--json"
+      ],
+      "errorTail": null
+    },
+    {
+      "workload": "02-witness-auth",
+      "language": "adabasic",
+      "source": "comparison/midnight-bench/contracts/02-witness-auth/adabasic/witness_auth.abas",
+      "status": "compiled_bundle",
+      "compileCheckMedianMs": 389.7340410000041,
+      "bundleCompileMs": 12011.792790999998,
+      "artifact": {
+        "bundleBytes": 5828160,
+        "circuits": [
+          {
+            "compactName": "clearmessage",
+            "abi": {
+              "publicInputs": 0,
+              "ledgerReads": 2,
+              "ledgerWrites": 3,
+              "witnessCallbacks": 1
+            },
+            "execIr": {
+              "wires": 24,
+              "bodySteps": 23,
+              "publicInputs": 0
+            },
+            "zkirBytes": null,
+            "bzkirBytes": 442
+          },
+          {
+            "compactName": "postmessage",
+            "abi": {
+              "publicInputs": 1,
+              "ledgerReads": 1,
+              "ledgerWrites": 3,
+              "witnessCallbacks": 1
+            },
+            "execIr": {
+              "wires": 17,
+              "bodySteps": 15,
+              "publicInputs": 1
+            },
+            "zkirBytes": null,
+            "bzkirBytes": 343
+          }
+        ],
+        "abiPath": "/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/midnight-bench-f9bqhppo/bundle-02-witness-auth-adabasic/contract.midnight-abi.json"
+      },
+      "checkCommand": [
+        "/Users/angerman/Projects/zw3rk/cabol-wt-v06-midnight-bench/_build/default/src/adabasic/adabasic_main.exe",
+        "check",
+        "/Users/angerman/Projects/zw3rk/cabol-wt-v06-midnight-bench/comparison/midnight-bench/contracts/02-witness-auth/adabasic/witness_auth.abas",
+        "--json"
+      ],
+      "compileCommand": [
+        "/Users/angerman/Projects/zw3rk/cabol-wt-v06-midnight-bench/_build/default/src/adabasic/adabasic_main.exe",
+        "compile",
+        "/Users/angerman/Projects/zw3rk/cabol-wt-v06-midnight-bench/comparison/midnight-bench/contracts/02-witness-auth/adabasic/witness_auth.abas",
+        "-o",
+        "/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/midnight-bench-f9bqhppo/bundle-02-witness-auth-adabasic",
+        "--profile",
+        "/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/midnight-bench-f9bqhppo/profile.json",
+        "--json"
+      ],
+      "errorTail": null
+    },
+    {
+      "workload": "02-witness-auth",
+      "language": "cardalog",
+      "source": "comparison/midnight-bench/contracts/02-witness-auth/cardalog/witness_auth.clog",
+      "status": "compiled_bundle",
+      "compileCheckMedianMs": 283.6220420000046,
+      "bundleCompileMs": 14679.717167000006,
+      "artifact": {
+        "bundleBytes": 5827930,
+        "circuits": [
+          {
+            "compactName": "clear_message",
+            "abi": {
+              "publicInputs": 0,
+              "ledgerReads": 2,
+              "ledgerWrites": 3,
+              "witnessCallbacks": 1
+            },
+            "execIr": {
+              "wires": 25,
+              "bodySteps": 25,
+              "publicInputs": 0
+            },
+            "zkirBytes": null,
+            "bzkirBytes": 445
+          },
+          {
+            "compactName": "post_message",
+            "abi": {
+              "publicInputs": 1,
+              "ledgerReads": 1,
+              "ledgerWrites": 3,
+              "witnessCallbacks": 1
+            },
+            "execIr": {
+              "wires": 18,
+              "bodySteps": 17,
+              "publicInputs": 1
+            },
+            "zkirBytes": null,
+            "bzkirBytes": 346
+          }
+        ],
+        "abiPath": "/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/midnight-bench-f9bqhppo/bundle-02-witness-auth-cardalog/contract.midnight-abi.json"
+      },
+      "checkCommand": [
+        "/Users/angerman/Projects/zw3rk/cabol-wt-v06-midnight-bench/_build/default/src/cardalog/cardalog_main.exe",
+        "midnight",
+        "check",
+        "/Users/angerman/Projects/zw3rk/cabol-wt-v06-midnight-bench/comparison/midnight-bench/contracts/02-witness-auth/cardalog/witness_auth.clog",
+        "--json"
+      ],
+      "compileCommand": [
+        "/Users/angerman/Projects/zw3rk/cabol-wt-v06-midnight-bench/_build/default/src/cardalog/cardalog_main.exe",
+        "midnight",
+        "compile",
+        "/Users/angerman/Projects/zw3rk/cabol-wt-v06-midnight-bench/comparison/midnight-bench/contracts/02-witness-auth/cardalog/witness_auth.clog",
+        "-o",
+        "/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/midnight-bench-f9bqhppo/bundle-02-witness-auth-cardalog",
+        "--profile",
+        "/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/midnight-bench-f9bqhppo/profile.json"
+      ],
+      "errorTail": null
+    },
+    {
+      "workload": "02-witness-auth",
+      "language": "karda",
+      "source": "comparison/midnight-bench/contracts/02-witness-auth/karda/witness_auth.karda",
+      "status": "compiled_bundle",
+      "compileCheckMedianMs": 55.30579199999863,
+      "bundleCompileMs": 14802.38575,
+      "artifact": {
+        "bundleBytes": 5829738,
+        "circuits": [
+          {
+            "compactName": "clear",
+            "abi": {
+              "publicInputs": 0,
+              "ledgerReads": 2,
+              "ledgerWrites": 3,
+              "witnessCallbacks": 1
+            },
+            "execIr": {
+              "wires": 26,
+              "bodySteps": 22,
+              "publicInputs": 0
+            },
+            "zkirBytes": null,
+            "bzkirBytes": 456
+          },
+          {
+            "compactName": "post",
+            "abi": {
+              "publicInputs": 1,
+              "ledgerReads": 1,
+              "ledgerWrites": 3,
+              "witnessCallbacks": 1
+            },
+            "execIr": {
+              "wires": 22,
+              "bodySteps": 17,
+              "publicInputs": 1
+            },
+            "zkirBytes": null,
+            "bzkirBytes": 364
+          }
+        ],
+        "abiPath": "/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/midnight-bench-f9bqhppo/bundle-02-witness-auth-karda/contract.midnight-abi.json"
+      },
+      "checkCommand": [
+        "/Users/angerman/Projects/zw3rk/cabol-wt-v06-midnight-bench/_build/default/src/karda/karda_main.exe",
+        "check",
+        "/Users/angerman/Projects/zw3rk/cabol-wt-v06-midnight-bench/comparison/midnight-bench/contracts/02-witness-auth/karda/witness_auth.karda",
+        "--json"
+      ],
+      "compileCommand": [
+        "/Users/angerman/Projects/zw3rk/cabol-wt-v06-midnight-bench/_build/default/src/karda/karda_main.exe",
+        "compile",
+        "/Users/angerman/Projects/zw3rk/cabol-wt-v06-midnight-bench/comparison/midnight-bench/contracts/02-witness-auth/karda/witness_auth.karda",
+        "-o",
+        "/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/midnight-bench-f9bqhppo/bundle-02-witness-auth-karda",
+        "--profile",
+        "/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/midnight-bench-f9bqhppo/profile.json",
+        "--json"
+      ],
+      "errorTail": null
+    },
+    {
+      "workload": "02-witness-auth",
+      "language": "compact",
+      "source": "comparison/midnight-bench/contracts/02-witness-auth/compact/witness_auth.compact",
+      "status": "reference_only_toolchain_unavailable",
+      "compileCheckMedianMs": null,
+      "bundleCompileMs": null,
+      "artifact": null,
+      "checkCommand": null,
+      "compileCommand": null,
+      "errorTail": null,
+      "note": "Not on PATH and no realized compactc binary in /nix/store (only a wrapper-stub derivation referencing COMPACTC_REAL_BIN was found). Reproducible fetch (pinned by nix/midnight-tools.nix): download https://github.com/midnightntwrk/compact/releases/download/compactc-v0.31.1/compactc_v0.31.1_<platform>.zip, unpack, and put the bundled compactc on PATH (or set COMPACTC_BIN). Note: this repo's flake packages.midnight-tools installs only the zkir binary from that archive (2.1.0, serializer b3551952...), by design."
+    },
+    {
+      "workload": "02-witness-auth",
+      "language": "minocrab",
+      "source": "comparison/midnight-bench/contracts/02-witness-auth/minocrab/witness_auth.rs",
+      "status": "reference_only_toolchain_unavailable",
+      "compileCheckMedianMs": null,
+      "bundleCompileMs": null,
+      "artifact": null,
+      "checkCommand": null,
+      "compileCommand": null,
+      "errorTail": null,
+      "note": "No minocrab binary in PATH or /nix/store and no minocrab checkout under /Users/angerman/Projects (searched 2026-12-17). Provide the upstream MinoCrab binary on PATH (or MINOCRAB_BIN) to measure it; until then the .rs files under contracts/*/minocrab are reference-only and carry no metrics."
+    },
+    {
+      "workload": "02-witness-auth",
+      "language": "damp",
+      "source": "comparison/midnight-bench/contracts/02-witness-auth/damp/witness_auth.lean",
+      "status": "reference_only_toolchain_unavailable",
+      "compileCheckMedianMs": null,
+      "bundleCompileMs": null,
+      "artifact": null,
+      "checkCommand": null,
+      "compileCommand": null,
+      "errorTail": null,
+      "note": "No damp binary in PATH or /nix/store and no damp checkout under /Users/angerman/Projects (searched 2026-12-17). Provenance: SeungheonOh/damp @ 96afe52f7e24a7ab43288ff2fbb398c4fd4dfe16 builds via `lake exe damp-examples` (emits zkir/<circuit>.zkir + contract.json). Clone that repo, build it, and put the binary on PATH (or DAMP_BIN); until then the .lean files under contracts/*/damp are reference-only and carry no metrics."
+    },
+    {
+      "workload": "03-map-vault",
+      "language": "cabol",
+      "source": "comparison/midnight-bench/contracts/03-map-vault/cabol/map_vault.cabol",
+      "status": "compiled_bundle",
+      "compileCheckMedianMs": 17.763833000003615,
+      "bundleCompileMs": 4589.423499999995,
+      "artifact": {
+        "bundleBytes": 1087977,
+        "circuits": [
+          {
+            "compactName": "credit",
+            "abi": {
+              "publicInputs": 2,
+              "ledgerReads": 1,
+              "ledgerWrites": 1,
+              "witnessCallbacks": 0
+            },
+            "execIr": {
+              "wires": 10,
+              "bodySteps": 9,
+              "publicInputs": 2
+            },
+            "zkirBytes": null,
+            "bzkirBytes": 288
+          },
+          {
+            "compactName": "debit",
+            "abi": {
+              "publicInputs": 2,
+              "ledgerReads": 1,
+              "ledgerWrites": 1,
+              "witnessCallbacks": 0
+            },
+            "execIr": {
+              "wires": 10,
+              "bodySteps": 9,
+              "publicInputs": 2
+            },
+            "zkirBytes": null,
+            "bzkirBytes": 299
+          },
+          {
+            "compactName": "initialize",
+            "abi": {
+              "publicInputs": 2,
+              "ledgerReads": 1,
+              "ledgerWrites": 1,
+              "witnessCallbacks": 0
+            },
+            "execIr": {
+              "wires": 7,
+              "bodySteps": 6,
+              "publicInputs": 2
+            },
+            "zkirBytes": null,
+            "bzkirBytes": 207
+          },
+          {
+            "compactName": "read_balance",
+            "abi": {
+              "publicInputs": 1,
+              "ledgerReads": 1,
+              "ledgerWrites": 0,
+              "witnessCallbacks": 0
+            },
+            "execIr": {
+              "wires": 6,
+              "bodySteps": 4,
+              "publicInputs": 1
+            },
+            "zkirBytes": null,
+            "bzkirBytes": 115
+          }
+        ],
+        "abiPath": "/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/midnight-bench-f9bqhppo/bundle-03-map-vault-cabol/contract.midnight-abi.json"
+      },
+      "checkCommand": [
+        "/Users/angerman/Projects/zw3rk/cabol-wt-v06-midnight-bench/_build/default/src/cabol.exe",
+        "check",
+        "/Users/angerman/Projects/zw3rk/cabol-wt-v06-midnight-bench/comparison/midnight-bench/contracts/03-map-vault/cabol/map_vault.cabol"
+      ],
+      "compileCommand": [
+        "/Users/angerman/Projects/zw3rk/cabol-wt-v06-midnight-bench/_build/default/src/cabol.exe",
+        "compile",
+        "/Users/angerman/Projects/zw3rk/cabol-wt-v06-midnight-bench/comparison/midnight-bench/contracts/03-map-vault/cabol/map_vault.cabol",
+        "-o",
+        "/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/midnight-bench-f9bqhppo/bundle-03-map-vault-cabol",
+        "--profile",
+        "/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/midnight-bench-f9bqhppo/profile.json",
+        "--json"
+      ],
+      "errorTail": null
+    },
+    {
+      "workload": "03-map-vault",
+      "language": "pascard",
+      "source": "comparison/midnight-bench/contracts/03-map-vault/pascard/map_vault.pascard",
+      "status": "compiled_bundle",
+      "compileCheckMedianMs": 88.77120799999716,
+      "bundleCompileMs": 3842.769750000002,
+      "artifact": {
+        "bundleBytes": 1102458,
+        "circuits": [
+          {
+            "compactName": "credit",
+            "abi": {
+              "publicInputs": 2,
+              "ledgerReads": 1,
+              "ledgerWrites": 1,
+              "witnessCallbacks": 0
+            },
+            "execIr": {
+              "wires": 15,
+              "bodySteps": 9,
+              "publicInputs": 2
+            },
+            "zkirBytes": null,
+            "bzkirBytes": 288
+          },
+          {
+            "compactName": "debit",
+            "abi": {
+              "publicInputs": 2,
+              "ledgerReads": 1,
+              "ledgerWrites": 1,
+              "witnessCallbacks": 0
+            },
+            "execIr": {
+              "wires": 15,
+              "bodySteps": 9,
+              "publicInputs": 2
+            },
+            "zkirBytes": null,
+            "bzkirBytes": 299
+          },
+          {
+            "compactName": "initialize",
+            "abi": {
+              "publicInputs": 2,
+              "ledgerReads": 1,
+              "ledgerWrites": 1,
+              "witnessCallbacks": 0
+            },
+            "execIr": {
+              "wires": 12,
+              "bodySteps": 6,
+              "publicInputs": 2
+            },
+            "zkirBytes": null,
+            "bzkirBytes": 207
+          },
+          {
+            "compactName": "readbalance",
+            "abi": {
+              "publicInputs": 1,
+              "ledgerReads": 1,
+              "ledgerWrites": 0,
+              "witnessCallbacks": 0
+            },
+            "execIr": {
+              "wires": 11,
+              "bodySteps": 4,
+              "publicInputs": 1
+            },
+            "zkirBytes": null,
+            "bzkirBytes": 115
+          }
+        ],
+        "abiPath": "/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/midnight-bench-f9bqhppo/bundle-03-map-vault-pascard/contract.midnight-abi.json"
+      },
+      "checkCommand": [
+        "/Users/angerman/Projects/zw3rk/cabol-wt-v06-midnight-bench/_build/default/src/pascard/pascard_main.exe",
+        "check",
+        "/Users/angerman/Projects/zw3rk/cabol-wt-v06-midnight-bench/comparison/midnight-bench/contracts/03-map-vault/pascard/map_vault.pascard",
+        "--json"
+      ],
+      "compileCommand": [
+        "/Users/angerman/Projects/zw3rk/cabol-wt-v06-midnight-bench/_build/default/src/pascard/pascard_main.exe",
+        "compile",
+        "/Users/angerman/Projects/zw3rk/cabol-wt-v06-midnight-bench/comparison/midnight-bench/contracts/03-map-vault/pascard/map_vault.pascard",
+        "-o",
+        "/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/midnight-bench-f9bqhppo/bundle-03-map-vault-pascard",
+        "--profile",
+        "/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/midnight-bench-f9bqhppo/profile.json",
+        "--json"
+      ],
+      "errorTail": null
+    },
+    {
+      "workload": "03-map-vault",
+      "language": "adabasic",
+      "source": "comparison/midnight-bench/contracts/03-map-vault/adabasic/map_vault.abas",
+      "status": "compiled_bundle",
+      "compileCheckMedianMs": 164.18920800001047,
+      "bundleCompileMs": 4177.725124999995,
+      "artifact": {
+        "bundleBytes": 1102390,
+        "circuits": [
+          {
+            "compactName": "credit",
+            "abi": {
+              "publicInputs": 2,
+              "ledgerReads": 1,
+              "ledgerWrites": 1,
+              "witnessCallbacks": 0
+            },
+            "execIr": {
+              "wires": 15,
+              "bodySteps": 9,
+              "publicInputs": 2
+            },
+            "zkirBytes": null,
+            "bzkirBytes": 288
+          },
+          {
+            "compactName": "debit",
+            "abi": {
+              "publicInputs": 2,
+              "ledgerReads": 1,
+              "ledgerWrites": 1,
+              "witnessCallbacks": 0
+            },
+            "execIr": {
+              "wires": 15,
+              "bodySteps": 9,
+              "publicInputs": 2
+            },
+            "zkirBytes": null,
+            "bzkirBytes": 299
+          },
+          {
+            "compactName": "initialize",
+            "abi": {
+              "publicInputs": 2,
+              "ledgerReads": 1,
+              "ledgerWrites": 1,
+              "witnessCallbacks": 0
+            },
+            "execIr": {
+              "wires": 12,
+              "bodySteps": 6,
+              "publicInputs": 2
+            },
+            "zkirBytes": null,
+            "bzkirBytes": 207
+          },
+          {
+            "compactName": "readbalance",
+            "abi": {
+              "publicInputs": 1,
+              "ledgerReads": 1,
+              "ledgerWrites": 0,
+              "witnessCallbacks": 0
+            },
+            "execIr": {
+              "wires": 11,
+              "bodySteps": 4,
+              "publicInputs": 1
+            },
+            "zkirBytes": null,
+            "bzkirBytes": 115
+          }
+        ],
+        "abiPath": "/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/midnight-bench-f9bqhppo/bundle-03-map-vault-adabasic/contract.midnight-abi.json"
+      },
+      "checkCommand": [
+        "/Users/angerman/Projects/zw3rk/cabol-wt-v06-midnight-bench/_build/default/src/adabasic/adabasic_main.exe",
+        "check",
+        "/Users/angerman/Projects/zw3rk/cabol-wt-v06-midnight-bench/comparison/midnight-bench/contracts/03-map-vault/adabasic/map_vault.abas",
+        "--json"
+      ],
+      "compileCommand": [
+        "/Users/angerman/Projects/zw3rk/cabol-wt-v06-midnight-bench/_build/default/src/adabasic/adabasic_main.exe",
+        "compile",
+        "/Users/angerman/Projects/zw3rk/cabol-wt-v06-midnight-bench/comparison/midnight-bench/contracts/03-map-vault/adabasic/map_vault.abas",
+        "-o",
+        "/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/midnight-bench-f9bqhppo/bundle-03-map-vault-adabasic",
+        "--profile",
+        "/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/midnight-bench-f9bqhppo/profile.json",
+        "--json"
+      ],
+      "errorTail": null
+    },
+    {
+      "workload": "03-map-vault",
+      "language": "cardalog",
+      "source": "comparison/midnight-bench/contracts/03-map-vault/cardalog/map_vault.clog",
+      "status": "compiled_bundle",
+      "compileCheckMedianMs": 81.26525000000129,
+      "bundleCompileMs": 3879.509709000004,
+      "artifact": {
+        "bundleBytes": 1101560,
+        "circuits": [
+          {
+            "compactName": "credit",
+            "abi": {
+              "publicInputs": 2,
+              "ledgerReads": 1,
+              "ledgerWrites": 1,
+              "witnessCallbacks": 0
+            },
+            "execIr": {
+              "wires": 15,
+              "bodySteps": 9,
+              "publicInputs": 2
+            },
+            "zkirBytes": null,
+            "bzkirBytes": 288
+          },
+          {
+            "compactName": "debit",
+            "abi": {
+              "publicInputs": 2,
+              "ledgerReads": 1,
+              "ledgerWrites": 1,
+              "witnessCallbacks": 0
+            },
+            "execIr": {
+              "wires": 15,
+              "bodySteps": 9,
+              "publicInputs": 2
+            },
+            "zkirBytes": null,
+            "bzkirBytes": 299
+          },
+          {
+            "compactName": "initialize",
+            "abi": {
+              "publicInputs": 2,
+              "ledgerReads": 1,
+              "ledgerWrites": 1,
+              "witnessCallbacks": 0
+            },
+            "execIr": {
+              "wires": 12,
+              "bodySteps": 6,
+              "publicInputs": 2
+            },
+            "zkirBytes": null,
+            "bzkirBytes": 207
+          },
+          {
+            "compactName": "read_balance",
+            "abi": {
+              "publicInputs": 1,
+              "ledgerReads": 1,
+              "ledgerWrites": 0,
+              "witnessCallbacks": 0
+            },
+            "execIr": {
+              "wires": 11,
+              "bodySteps": 4,
+              "publicInputs": 1
+            },
+            "zkirBytes": null,
+            "bzkirBytes": 115
+          }
+        ],
+        "abiPath": "/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/midnight-bench-f9bqhppo/bundle-03-map-vault-cardalog/contract.midnight-abi.json"
+      },
+      "checkCommand": [
+        "/Users/angerman/Projects/zw3rk/cabol-wt-v06-midnight-bench/_build/default/src/cardalog/cardalog_main.exe",
+        "midnight",
+        "check",
+        "/Users/angerman/Projects/zw3rk/cabol-wt-v06-midnight-bench/comparison/midnight-bench/contracts/03-map-vault/cardalog/map_vault.clog",
+        "--json"
+      ],
+      "compileCommand": [
+        "/Users/angerman/Projects/zw3rk/cabol-wt-v06-midnight-bench/_build/default/src/cardalog/cardalog_main.exe",
+        "midnight",
+        "compile",
+        "/Users/angerman/Projects/zw3rk/cabol-wt-v06-midnight-bench/comparison/midnight-bench/contracts/03-map-vault/cardalog/map_vault.clog",
+        "-o",
+        "/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/midnight-bench-f9bqhppo/bundle-03-map-vault-cardalog",
+        "--profile",
+        "/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/midnight-bench-f9bqhppo/profile.json"
+      ],
+      "errorTail": null
+    },
+    {
+      "workload": "03-map-vault",
+      "language": "karda",
+      "source": "comparison/midnight-bench/contracts/03-map-vault/karda/map_vault.karda",
+      "status": "compiled_bundle",
+      "compileCheckMedianMs": 214.17845799999213,
+      "bundleCompileMs": 4930.348625000008,
+      "artifact": {
+        "bundleBytes": 1100426,
+        "circuits": [
+          {
+            "compactName": "credit",
+            "abi": {
+              "publicInputs": 2,
+              "ledgerReads": 1,
+              "ledgerWrites": 1,
+              "witnessCallbacks": 0
+            },
+            "execIr": {
+              "wires": 15,
+              "bodySteps": 9,
+              "publicInputs": 2
+            },
+            "zkirBytes": null,
+            "bzkirBytes": 288
+          },
+          {
+            "compactName": "debit",
+            "abi": {
+              "publicInputs": 2,
+              "ledgerReads": 1,
+              "ledgerWrites": 1,
+              "witnessCallbacks": 0
+            },
+            "execIr": {
+              "wires": 15,
+              "bodySteps": 9,
+              "publicInputs": 2
+            },
+            "zkirBytes": null,
+            "bzkirBytes": 299
+          },
+          {
+            "compactName": "initialize",
+            "abi": {
+              "publicInputs": 2,
+              "ledgerReads": 1,
+              "ledgerWrites": 1,
+              "witnessCallbacks": 0
+            },
+            "execIr": {
+              "wires": 12,
+              "bodySteps": 6,
+              "publicInputs": 2
+            },
+            "zkirBytes": null,
+            "bzkirBytes": 207
+          },
+          {
+            "compactName": "read",
+            "abi": {
+              "publicInputs": 1,
+              "ledgerReads": 1,
+              "ledgerWrites": 0,
+              "witnessCallbacks": 0
+            },
+            "execIr": {
+              "wires": 11,
+              "bodySteps": 4,
+              "publicInputs": 1
+            },
+            "zkirBytes": null,
+            "bzkirBytes": 115
+          }
+        ],
+        "abiPath": "/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/midnight-bench-f9bqhppo/bundle-03-map-vault-karda/contract.midnight-abi.json"
+      },
+      "checkCommand": [
+        "/Users/angerman/Projects/zw3rk/cabol-wt-v06-midnight-bench/_build/default/src/karda/karda_main.exe",
+        "check",
+        "/Users/angerman/Projects/zw3rk/cabol-wt-v06-midnight-bench/comparison/midnight-bench/contracts/03-map-vault/karda/map_vault.karda",
+        "--json"
+      ],
+      "compileCommand": [
+        "/Users/angerman/Projects/zw3rk/cabol-wt-v06-midnight-bench/_build/default/src/karda/karda_main.exe",
+        "compile",
+        "/Users/angerman/Projects/zw3rk/cabol-wt-v06-midnight-bench/comparison/midnight-bench/contracts/03-map-vault/karda/map_vault.karda",
+        "-o",
+        "/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/midnight-bench-f9bqhppo/bundle-03-map-vault-karda",
+        "--profile",
+        "/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/midnight-bench-f9bqhppo/profile.json",
+        "--json"
+      ],
+      "errorTail": null
+    },
+    {
+      "workload": "03-map-vault",
+      "language": "compact",
+      "source": "comparison/midnight-bench/contracts/03-map-vault/compact/map_vault.compact",
+      "status": "reference_only_toolchain_unavailable",
+      "compileCheckMedianMs": null,
+      "bundleCompileMs": null,
+      "artifact": null,
+      "checkCommand": null,
+      "compileCommand": null,
+      "errorTail": null,
+      "note": "Not on PATH and no realized compactc binary in /nix/store (only a wrapper-stub derivation referencing COMPACTC_REAL_BIN was found). Reproducible fetch (pinned by nix/midnight-tools.nix): download https://github.com/midnightntwrk/compact/releases/download/compactc-v0.31.1/compactc_v0.31.1_<platform>.zip, unpack, and put the bundled compactc on PATH (or set COMPACTC_BIN). Note: this repo's flake packages.midnight-tools installs only the zkir binary from that archive (2.1.0, serializer b3551952...), by design."
+    },
+    {
+      "workload": "03-map-vault",
+      "language": "minocrab",
+      "source": "comparison/midnight-bench/contracts/03-map-vault/minocrab/map_vault.rs",
+      "status": "reference_only_toolchain_unavailable",
+      "compileCheckMedianMs": null,
+      "bundleCompileMs": null,
+      "artifact": null,
+      "checkCommand": null,
+      "compileCommand": null,
+      "errorTail": null,
+      "note": "No minocrab binary in PATH or /nix/store and no minocrab checkout under /Users/angerman/Projects (searched 2026-12-17). Provide the upstream MinoCrab binary on PATH (or MINOCRAB_BIN) to measure it; until then the .rs files under contracts/*/minocrab are reference-only and carry no metrics."
+    },
+    {
+      "workload": "03-map-vault",
+      "language": "damp",
+      "source": "comparison/midnight-bench/contracts/03-map-vault/damp/map_vault.lean",
+      "status": "reference_only_toolchain_unavailable",
+      "compileCheckMedianMs": null,
+      "bundleCompileMs": null,
+      "artifact": null,
+      "checkCommand": null,
+      "compileCommand": null,
+      "errorTail": null,
+      "note": "No damp binary in PATH or /nix/store and no damp checkout under /Users/angerman/Projects (searched 2026-12-17). Provenance: SeungheonOh/damp @ 96afe52f7e24a7ab43288ff2fbb398c4fd4dfe16 builds via `lake exe damp-examples` (emits zkir/<circuit>.zkir + contract.json). Clone that repo, build it, and put the binary on PATH (or DAMP_BIN); until then the .lean files under contracts/*/damp are reference-only and carry no metrics."
+    },
+    {
+      "workload": "04-shielded-escrow",
+      "language": "cabol",
+      "source": "comparison/midnight-bench/contracts/04-shielded-escrow/cabol/shielded_escrow.cabol",
+      "status": "compiled_bundle",
+      "compileCheckMedianMs": 111.18991600000072,
+      "bundleCompileMs": 8150.485959000008,
+      "artifact": {
+        "bundleBytes": 3383712,
+        "circuits": [
+          {
+            "compactName": "read_balance",
+            "abi": {
+              "publicInputs": 1,
+              "ledgerReads": 1,
+              "ledgerWrites": 0,
+              "witnessCallbacks": 0
+            },
+            "execIr": {
+              "wires": 16,
+              "bodySteps": 4,
+              "publicInputs": 1
+            },
+            "zkirBytes": null,
+            "bzkirBytes": 127
+          },
+          {
+            "compactName": "seed_account",
+            "abi": {
+              "publicInputs": 2,
+              "ledgerReads": 1,
+              "ledgerWrites": 1,
+              "witnessCallbacks": 0
+            },
+            "execIr": {
+              "wires": 17,
+              "bodySteps": 6,
+              "publicInputs": 2
+            },
+            "zkirBytes": null,
+            "bzkirBytes": 219
+          },
+          {
+            "compactName": "transfer",
+            "abi": {
+              "publicInputs": 3,
+              "ledgerReads": 1,
+              "ledgerWrites": 1,
+              "witnessCallbacks": 1
+            },
+            "execIr": {
+              "wires": 37,
+              "bodySteps": 33,
+              "publicInputs": 3
+            },
+            "zkirBytes": null,
+            "bzkirBytes": 627
+          }
+        ],
+        "abiPath": "/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/midnight-bench-f9bqhppo/bundle-04-shielded-escrow-cabol/contract.midnight-abi.json"
+      },
+      "checkCommand": [
+        "/Users/angerman/Projects/zw3rk/cabol-wt-v06-midnight-bench/_build/default/src/cabol.exe",
+        "check",
+        "/Users/angerman/Projects/zw3rk/cabol-wt-v06-midnight-bench/comparison/midnight-bench/contracts/04-shielded-escrow/cabol/shielded_escrow.cabol"
+      ],
+      "compileCommand": [
+        "/Users/angerman/Projects/zw3rk/cabol-wt-v06-midnight-bench/_build/default/src/cabol.exe",
+        "compile",
+        "/Users/angerman/Projects/zw3rk/cabol-wt-v06-midnight-bench/comparison/midnight-bench/contracts/04-shielded-escrow/cabol/shielded_escrow.cabol",
+        "-o",
+        "/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/midnight-bench-f9bqhppo/bundle-04-shielded-escrow-cabol",
+        "--profile",
+        "/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/midnight-bench-f9bqhppo/profile.json",
+        "--json"
+      ],
+      "errorTail": null
+    },
+    {
+      "workload": "04-shielded-escrow",
+      "language": "pascard",
+      "source": "comparison/midnight-bench/contracts/04-shielded-escrow/pascard/shielded_escrow.pascard",
+      "status": "compiled_bundle",
+      "compileCheckMedianMs": 111.2160409999774,
+      "bundleCompileMs": 9977.494541999988,
+      "artifact": {
+        "bundleBytes": 3386017,
+        "circuits": [
+          {
+            "compactName": "readbalance",
+            "abi": {
+              "publicInputs": 1,
+              "ledgerReads": 1,
+              "ledgerWrites": 0,
+              "witnessCallbacks": 0
+            },
+            "execIr": {
+              "wires": 17,
+              "bodySteps": 4,
+              "publicInputs": 1
+            },
+            "zkirBytes": null,
+            "bzkirBytes": 127
+          },
+          {
+            "compactName": "seedaccount",
+            "abi": {
+              "publicInputs": 2,
+              "ledgerReads": 1,
+              "ledgerWrites": 1,
+              "witnessCallbacks": 0
+            },
+            "execIr": {
+              "wires": 18,
+              "bodySteps": 6,
+              "publicInputs": 2
+            },
+            "zkirBytes": null,
+            "bzkirBytes": 219
+          },
+          {
+            "compactName": "transfer",
+            "abi": {
+              "publicInputs": 3,
+              "ledgerReads": 1,
+              "ledgerWrites": 1,
+              "witnessCallbacks": 1
+            },
+            "execIr": {
+              "wires": 38,
+              "bodySteps": 33,
+              "publicInputs": 3
+            },
+            "zkirBytes": null,
+            "bzkirBytes": 627
+          }
+        ],
+        "abiPath": "/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/midnight-bench-f9bqhppo/bundle-04-shielded-escrow-pascard/contract.midnight-abi.json"
+      },
+      "checkCommand": [
+        "/Users/angerman/Projects/zw3rk/cabol-wt-v06-midnight-bench/_build/default/src/pascard/pascard_main.exe",
+        "check",
+        "/Users/angerman/Projects/zw3rk/cabol-wt-v06-midnight-bench/comparison/midnight-bench/contracts/04-shielded-escrow/pascard/shielded_escrow.pascard",
+        "--json"
+      ],
+      "compileCommand": [
+        "/Users/angerman/Projects/zw3rk/cabol-wt-v06-midnight-bench/_build/default/src/pascard/pascard_main.exe",
+        "compile",
+        "/Users/angerman/Projects/zw3rk/cabol-wt-v06-midnight-bench/comparison/midnight-bench/contracts/04-shielded-escrow/pascard/shielded_escrow.pascard",
+        "-o",
+        "/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/midnight-bench-f9bqhppo/bundle-04-shielded-escrow-pascard",
+        "--profile",
+        "/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/midnight-bench-f9bqhppo/profile.json",
+        "--json"
+      ],
+      "errorTail": null
+    },
+    {
+      "workload": "04-shielded-escrow",
+      "language": "adabasic",
+      "source": "comparison/midnight-bench/contracts/04-shielded-escrow/adabasic/shielded_escrow.abas",
+      "status": "compiled_bundle",
+      "compileCheckMedianMs": 719.8825420000219,
+      "bundleCompileMs": 23700.82849999997,
+      "artifact": {
+        "bundleBytes": 3385819,
+        "circuits": [
+          {
+            "compactName": "readbalance",
+            "abi": {
+              "publicInputs": 1,
+              "ledgerReads": 1,
+              "ledgerWrites": 0,
+              "witnessCallbacks": 0
+            },
+            "execIr": {
+              "wires": 17,
+              "bodySteps": 4,
+              "publicInputs": 1
+            },
+            "zkirBytes": null,
+            "bzkirBytes": 127
+          },
+          {
+            "compactName": "seedaccount",
+            "abi": {
+              "publicInputs": 2,
+              "ledgerReads": 1,
+              "ledgerWrites": 1,
+              "witnessCallbacks": 0
+            },
+            "execIr": {
+              "wires": 18,
+              "bodySteps": 6,
+              "publicInputs": 2
+            },
+            "zkirBytes": null,
+            "bzkirBytes": 219
+          },
+          {
+            "compactName": "transfer",
+            "abi": {
+              "publicInputs": 3,
+              "ledgerReads": 1,
+              "ledgerWrites": 1,
+              "witnessCallbacks": 1
+            },
+            "execIr": {
+              "wires": 38,
+              "bodySteps": 33,
+              "publicInputs": 3
+            },
+            "zkirBytes": null,
+            "bzkirBytes": 627
+          }
+        ],
+        "abiPath": "/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/midnight-bench-f9bqhppo/bundle-04-shielded-escrow-adabasic/contract.midnight-abi.json"
+      },
+      "checkCommand": [
+        "/Users/angerman/Projects/zw3rk/cabol-wt-v06-midnight-bench/_build/default/src/adabasic/adabasic_main.exe",
+        "check",
+        "/Users/angerman/Projects/zw3rk/cabol-wt-v06-midnight-bench/comparison/midnight-bench/contracts/04-shielded-escrow/adabasic/shielded_escrow.abas",
+        "--json"
+      ],
+      "compileCommand": [
+        "/Users/angerman/Projects/zw3rk/cabol-wt-v06-midnight-bench/_build/default/src/adabasic/adabasic_main.exe",
+        "compile",
+        "/Users/angerman/Projects/zw3rk/cabol-wt-v06-midnight-bench/comparison/midnight-bench/contracts/04-shielded-escrow/adabasic/shielded_escrow.abas",
+        "-o",
+        "/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/midnight-bench-f9bqhppo/bundle-04-shielded-escrow-adabasic",
+        "--profile",
+        "/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/midnight-bench-f9bqhppo/profile.json",
+        "--json"
+      ],
+      "errorTail": null
+    },
+    {
+      "workload": "04-shielded-escrow",
+      "language": "cardalog",
+      "source": "comparison/midnight-bench/contracts/04-shielded-escrow/cardalog/shielded_escrow.clog",
+      "status": "compiled_bundle",
+      "compileCheckMedianMs": 754.6797500000082,
+      "bundleCompileMs": 27766.369832999997,
+      "artifact": {
+        "bundleBytes": 3386092,
+        "circuits": [
+          {
+            "compactName": "initialize",
+            "abi": {
+              "publicInputs": 2,
+              "ledgerReads": 1,
+              "ledgerWrites": 1,
+              "witnessCallbacks": 0
+            },
+            "execIr": {
+              "wires": 18,
+              "bodySteps": 6,
+              "publicInputs": 2
+            },
+            "zkirBytes": null,
+            "bzkirBytes": 219
+          },
+          {
+            "compactName": "read_balance",
+            "abi": {
+              "publicInputs": 1,
+              "ledgerReads": 1,
+              "ledgerWrites": 0,
+              "witnessCallbacks": 0
+            },
+            "execIr": {
+              "wires": 17,
+              "bodySteps": 4,
+              "publicInputs": 1
+            },
+            "zkirBytes": null,
+            "bzkirBytes": 127
+          },
+          {
+            "compactName": "transfer",
+            "abi": {
+              "publicInputs": 3,
+              "ledgerReads": 1,
+              "ledgerWrites": 1,
+              "witnessCallbacks": 1
+            },
+            "execIr": {
+              "wires": 38,
+              "bodySteps": 33,
+              "publicInputs": 3
+            },
+            "zkirBytes": null,
+            "bzkirBytes": 627
+          }
+        ],
+        "abiPath": "/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/midnight-bench-f9bqhppo/bundle-04-shielded-escrow-cardalog/contract.midnight-abi.json"
+      },
+      "checkCommand": [
+        "/Users/angerman/Projects/zw3rk/cabol-wt-v06-midnight-bench/_build/default/src/cardalog/cardalog_main.exe",
+        "midnight",
+        "check",
+        "/Users/angerman/Projects/zw3rk/cabol-wt-v06-midnight-bench/comparison/midnight-bench/contracts/04-shielded-escrow/cardalog/shielded_escrow.clog",
+        "--json"
+      ],
+      "compileCommand": [
+        "/Users/angerman/Projects/zw3rk/cabol-wt-v06-midnight-bench/_build/default/src/cardalog/cardalog_main.exe",
+        "midnight",
+        "compile",
+        "/Users/angerman/Projects/zw3rk/cabol-wt-v06-midnight-bench/comparison/midnight-bench/contracts/04-shielded-escrow/cardalog/shielded_escrow.clog",
+        "-o",
+        "/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/midnight-bench-f9bqhppo/bundle-04-shielded-escrow-cardalog",
+        "--profile",
+        "/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/midnight-bench-f9bqhppo/profile.json"
+      ],
+      "errorTail": null
+    },
+    {
+      "workload": "04-shielded-escrow",
+      "language": "karda",
+      "source": "comparison/midnight-bench/contracts/04-shielded-escrow/karda/shielded_escrow.karda",
+      "status": "compiled_bundle",
+      "compileCheckMedianMs": 573.3811249999974,
+      "bundleCompileMs": 17082.881125,
+      "artifact": {
+        "bundleBytes": 3385083,
+        "circuits": [
+          {
+            "compactName": "read",
+            "abi": {
+              "publicInputs": 1,
+              "ledgerReads": 1,
+              "ledgerWrites": 0,
+              "witnessCallbacks": 0
+            },
+            "execIr": {
+              "wires": 17,
+              "bodySteps": 4,
+              "publicInputs": 1
+            },
+            "zkirBytes": null,
+            "bzkirBytes": 127
+          },
+          {
+            "compactName": "seed",
+            "abi": {
+              "publicInputs": 2,
+              "ledgerReads": 1,
+              "ledgerWrites": 1,
+              "witnessCallbacks": 0
+            },
+            "execIr": {
+              "wires": 18,
+              "bodySteps": 6,
+              "publicInputs": 2
+            },
+            "zkirBytes": null,
+            "bzkirBytes": 219
+          },
+          {
+            "compactName": "transfer",
+            "abi": {
+              "publicInputs": 3,
+              "ledgerReads": 1,
+              "ledgerWrites": 1,
+              "witnessCallbacks": 1
+            },
+            "execIr": {
+              "wires": 38,
+              "bodySteps": 33,
+              "publicInputs": 3
+            },
+            "zkirBytes": null,
+            "bzkirBytes": 627
+          }
+        ],
+        "abiPath": "/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/midnight-bench-f9bqhppo/bundle-04-shielded-escrow-karda/contract.midnight-abi.json"
+      },
+      "checkCommand": [
+        "/Users/angerman/Projects/zw3rk/cabol-wt-v06-midnight-bench/_build/default/src/karda/karda_main.exe",
+        "check",
+        "/Users/angerman/Projects/zw3rk/cabol-wt-v06-midnight-bench/comparison/midnight-bench/contracts/04-shielded-escrow/karda/shielded_escrow.karda",
+        "--json"
+      ],
+      "compileCommand": [
+        "/Users/angerman/Projects/zw3rk/cabol-wt-v06-midnight-bench/_build/default/src/karda/karda_main.exe",
+        "compile",
+        "/Users/angerman/Projects/zw3rk/cabol-wt-v06-midnight-bench/comparison/midnight-bench/contracts/04-shielded-escrow/karda/shielded_escrow.karda",
+        "-o",
+        "/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/midnight-bench-f9bqhppo/bundle-04-shielded-escrow-karda",
+        "--profile",
+        "/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/midnight-bench-f9bqhppo/profile.json",
+        "--json"
+      ],
+      "errorTail": null
+    },
+    {
+      "workload": "04-shielded-escrow",
+      "language": "compact",
+      "source": "comparison/midnight-bench/contracts/04-shielded-escrow/compact/shielded_escrow.compact",
+      "status": "reference_only_toolchain_unavailable",
+      "compileCheckMedianMs": null,
+      "bundleCompileMs": null,
+      "artifact": null,
+      "checkCommand": null,
+      "compileCommand": null,
+      "errorTail": null,
+      "note": "Not on PATH and no realized compactc binary in /nix/store (only a wrapper-stub derivation referencing COMPACTC_REAL_BIN was found). Reproducible fetch (pinned by nix/midnight-tools.nix): download https://github.com/midnightntwrk/compact/releases/download/compactc-v0.31.1/compactc_v0.31.1_<platform>.zip, unpack, and put the bundled compactc on PATH (or set COMPACTC_BIN). Note: this repo's flake packages.midnight-tools installs only the zkir binary from that archive (2.1.0, serializer b3551952...), by design."
+    },
+    {
+      "workload": "04-shielded-escrow",
+      "language": "minocrab",
+      "source": "comparison/midnight-bench/contracts/04-shielded-escrow/minocrab/shielded_escrow.rs",
+      "status": "reference_only_toolchain_unavailable",
+      "compileCheckMedianMs": null,
+      "bundleCompileMs": null,
+      "artifact": null,
+      "checkCommand": null,
+      "compileCommand": null,
+      "errorTail": null,
+      "note": "No minocrab binary in PATH or /nix/store and no minocrab checkout under /Users/angerman/Projects (searched 2026-12-17). Provide the upstream MinoCrab binary on PATH (or MINOCRAB_BIN) to measure it; until then the .rs files under contracts/*/minocrab are reference-only and carry no metrics."
+    },
+    {
+      "workload": "04-shielded-escrow",
+      "language": "damp",
+      "source": "comparison/midnight-bench/contracts/04-shielded-escrow/damp/shielded_escrow.lean",
+      "status": "reference_only_toolchain_unavailable",
+      "compileCheckMedianMs": null,
+      "bundleCompileMs": null,
+      "artifact": null,
+      "checkCommand": null,
+      "compileCommand": null,
+      "errorTail": null,
+      "note": "No damp binary in PATH or /nix/store and no damp checkout under /Users/angerman/Projects (searched 2026-12-17). Provenance: SeungheonOh/damp @ 96afe52f7e24a7ab43288ff2fbb398c4fd4dfe16 builds via `lake exe damp-examples` (emits zkir/<circuit>.zkir + contract.json). Clone that repo, build it, and put the binary on PATH (or DAMP_BIN); until then the .lean files under contracts/*/damp are reference-only and carry no metrics."
+    }
+  ],
+  "parity": [
+    {
+      "language": "cabol",
+      "vectorId": "ctr-set-accept",
+      "expected": "accept",
+      "actual": "accept",
+      "pass": true,
+      "proveAndVerifyMs": null,
+      "proofBytes": null,
+      "basis": "source-check-accept (semantic guard not executed: no prover)",
+      "workload": "01-counter"
+    },
+    {
+      "language": "cabol",
+      "vectorId": "ctr-set-bounds-reject",
+      "expected": "reject",
+      "actual": null,
+      "pass": null,
+      "proveAndVerifyMs": null,
+      "proofBytes": null,
+      "basis": "not_executed_no_prover",
+      "boundaryJudged": [
+        {
+          "arg": "new_value",
+          "ok": true,
+          "reason": "uint-ok"
+        }
+      ],
+      "workload": "01-counter"
+    },
+    {
+      "language": "cabol",
+      "vectorId": "ctr-set-negative-reject",
+      "expected": "reject",
+      "actual": "reject",
+      "pass": true,
+      "proveAndVerifyMs": null,
+      "proofBytes": null,
+      "basis": "abi-boundary:negative-for-uint",
+      "workload": "01-counter"
+    },
+    {
+      "language": "cabol",
+      "vectorId": "ctr-inc-accept",
+      "expected": "accept",
+      "actual": "accept",
+      "pass": true,
+      "proveAndVerifyMs": null,
+      "proofBytes": null,
+      "basis": "source-check-accept (semantic guard not executed: no prover)",
+      "workload": "01-counter"
+    },
+    {
+      "language": "cabol",
+      "vectorId": "ctr-inc-max-reject",
+      "expected": "reject",
+      "actual": null,
+      "pass": null,
+      "proveAndVerifyMs": null,
+      "proofBytes": null,
+      "basis": "not_executed_no_prover",
+      "boundaryJudged": [],
+      "workload": "01-counter"
+    },
+    {
+      "language": "cabol",
+      "vectorId": "ctr-dec-accept",
+      "expected": "accept",
+      "actual": null,
+      "pass": null,
+      "proveAndVerifyMs": null,
+      "proofBytes": null,
+      "basis": "not_executed_circuit_not_enrolled_in_this_language_abi",
+      "workload": "01-counter"
+    },
+    {
+      "language": "cabol",
+      "vectorId": "ctr-dec-min-reject",
+      "expected": "reject",
+      "actual": null,
+      "pass": null,
+      "proveAndVerifyMs": null,
+      "proofBytes": null,
+      "basis": "not_executed_circuit_not_enrolled_in_this_language_abi",
+      "workload": "01-counter"
+    },
+    {
+      "language": "pascard",
+      "vectorId": "ctr-set-accept",
+      "expected": "accept",
+      "actual": null,
+      "pass": null,
+      "proveAndVerifyMs": null,
+      "proofBytes": null,
+      "basis": "not_executed_circuit_not_enrolled_in_this_language_abi",
+      "workload": "01-counter"
+    },
+    {
+      "language": "pascard",
+      "vectorId": "ctr-set-bounds-reject",
+      "expected": "reject",
+      "actual": null,
+      "pass": null,
+      "proveAndVerifyMs": null,
+      "proofBytes": null,
+      "basis": "not_executed_circuit_not_enrolled_in_this_language_abi",
+      "workload": "01-counter"
+    },
+    {
+      "language": "pascard",
+      "vectorId": "ctr-set-negative-reject",
+      "expected": "reject",
+      "actual": null,
+      "pass": null,
+      "proveAndVerifyMs": null,
+      "proofBytes": null,
+      "basis": "not_executed_circuit_not_enrolled_in_this_language_abi",
+      "workload": "01-counter"
+    },
+    {
+      "language": "pascard",
+      "vectorId": "ctr-inc-accept",
+      "expected": "accept",
+      "actual": null,
+      "pass": null,
+      "proveAndVerifyMs": null,
+      "proofBytes": null,
+      "basis": "not_executed_circuit_not_enrolled_in_this_language_abi",
+      "workload": "01-counter"
+    },
+    {
+      "language": "pascard",
+      "vectorId": "ctr-inc-max-reject",
+      "expected": "reject",
+      "actual": null,
+      "pass": null,
+      "proveAndVerifyMs": null,
+      "proofBytes": null,
+      "basis": "not_executed_circuit_not_enrolled_in_this_language_abi",
+      "workload": "01-counter"
+    },
+    {
+      "language": "pascard",
+      "vectorId": "ctr-dec-accept",
+      "expected": "accept",
+      "actual": null,
+      "pass": null,
+      "proveAndVerifyMs": null,
+      "proofBytes": null,
+      "basis": "not_executed_circuit_not_enrolled_in_this_language_abi",
+      "workload": "01-counter"
+    },
+    {
+      "language": "pascard",
+      "vectorId": "ctr-dec-min-reject",
+      "expected": "reject",
+      "actual": null,
+      "pass": null,
+      "proveAndVerifyMs": null,
+      "proofBytes": null,
+      "basis": "not_executed_circuit_not_enrolled_in_this_language_abi",
+      "workload": "01-counter"
+    },
+    {
+      "language": "adabasic",
+      "vectorId": "ctr-set-accept",
+      "expected": "accept",
+      "actual": null,
+      "pass": null,
+      "proveAndVerifyMs": null,
+      "proofBytes": null,
+      "basis": "not_executed_circuit_not_enrolled_in_this_language_abi",
+      "workload": "01-counter"
+    },
+    {
+      "language": "adabasic",
+      "vectorId": "ctr-set-bounds-reject",
+      "expected": "reject",
+      "actual": null,
+      "pass": null,
+      "proveAndVerifyMs": null,
+      "proofBytes": null,
+      "basis": "not_executed_circuit_not_enrolled_in_this_language_abi",
+      "workload": "01-counter"
+    },
+    {
+      "language": "adabasic",
+      "vectorId": "ctr-set-negative-reject",
+      "expected": "reject",
+      "actual": null,
+      "pass": null,
+      "proveAndVerifyMs": null,
+      "proofBytes": null,
+      "basis": "not_executed_circuit_not_enrolled_in_this_language_abi",
+      "workload": "01-counter"
+    },
+    {
+      "language": "adabasic",
+      "vectorId": "ctr-inc-accept",
+      "expected": "accept",
+      "actual": null,
+      "pass": null,
+      "proveAndVerifyMs": null,
+      "proofBytes": null,
+      "basis": "not_executed_circuit_not_enrolled_in_this_language_abi",
+      "workload": "01-counter"
+    },
+    {
+      "language": "adabasic",
+      "vectorId": "ctr-inc-max-reject",
+      "expected": "reject",
+      "actual": null,
+      "pass": null,
+      "proveAndVerifyMs": null,
+      "proofBytes": null,
+      "basis": "not_executed_circuit_not_enrolled_in_this_language_abi",
+      "workload": "01-counter"
+    },
+    {
+      "language": "adabasic",
+      "vectorId": "ctr-dec-accept",
+      "expected": "accept",
+      "actual": null,
+      "pass": null,
+      "proveAndVerifyMs": null,
+      "proofBytes": null,
+      "basis": "not_executed_circuit_not_enrolled_in_this_language_abi",
+      "workload": "01-counter"
+    },
+    {
+      "language": "adabasic",
+      "vectorId": "ctr-dec-min-reject",
+      "expected": "reject",
+      "actual": null,
+      "pass": null,
+      "proveAndVerifyMs": null,
+      "proofBytes": null,
+      "basis": "not_executed_circuit_not_enrolled_in_this_language_abi",
+      "workload": "01-counter"
+    },
+    {
+      "language": "cardalog",
+      "vectorId": "ctr-set-accept",
+      "expected": "accept",
+      "actual": null,
+      "pass": null,
+      "proveAndVerifyMs": null,
+      "proofBytes": null,
+      "basis": "not_executed_circuit_not_enrolled_in_this_language_abi",
+      "workload": "01-counter"
+    },
+    {
+      "language": "cardalog",
+      "vectorId": "ctr-set-bounds-reject",
+      "expected": "reject",
+      "actual": null,
+      "pass": null,
+      "proveAndVerifyMs": null,
+      "proofBytes": null,
+      "basis": "not_executed_circuit_not_enrolled_in_this_language_abi",
+      "workload": "01-counter"
+    },
+    {
+      "language": "cardalog",
+      "vectorId": "ctr-set-negative-reject",
+      "expected": "reject",
+      "actual": null,
+      "pass": null,
+      "proveAndVerifyMs": null,
+      "proofBytes": null,
+      "basis": "not_executed_circuit_not_enrolled_in_this_language_abi",
+      "workload": "01-counter"
+    },
+    {
+      "language": "cardalog",
+      "vectorId": "ctr-inc-accept",
+      "expected": "accept",
+      "actual": null,
+      "pass": null,
+      "proveAndVerifyMs": null,
+      "proofBytes": null,
+      "basis": "not_executed_circuit_not_enrolled_in_this_language_abi",
+      "workload": "01-counter"
+    },
+    {
+      "language": "cardalog",
+      "vectorId": "ctr-inc-max-reject",
+      "expected": "reject",
+      "actual": null,
+      "pass": null,
+      "proveAndVerifyMs": null,
+      "proofBytes": null,
+      "basis": "not_executed_circuit_not_enrolled_in_this_language_abi",
+      "workload": "01-counter"
+    },
+    {
+      "language": "cardalog",
+      "vectorId": "ctr-dec-accept",
+      "expected": "accept",
+      "actual": null,
+      "pass": null,
+      "proveAndVerifyMs": null,
+      "proofBytes": null,
+      "basis": "not_executed_circuit_not_enrolled_in_this_language_abi",
+      "workload": "01-counter"
+    },
+    {
+      "language": "cardalog",
+      "vectorId": "ctr-dec-min-reject",
+      "expected": "reject",
+      "actual": null,
+      "pass": null,
+      "proveAndVerifyMs": null,
+      "proofBytes": null,
+      "basis": "not_executed_circuit_not_enrolled_in_this_language_abi",
+      "workload": "01-counter"
+    },
+    {
+      "language": "karda",
+      "vectorId": "ctr-set-accept",
+      "expected": "accept",
+      "actual": null,
+      "pass": null,
+      "proveAndVerifyMs": null,
+      "proofBytes": null,
+      "basis": "not_executed_circuit_not_enrolled_in_this_language_abi",
+      "workload": "01-counter"
+    },
+    {
+      "language": "karda",
+      "vectorId": "ctr-set-bounds-reject",
+      "expected": "reject",
+      "actual": null,
+      "pass": null,
+      "proveAndVerifyMs": null,
+      "proofBytes": null,
+      "basis": "not_executed_circuit_not_enrolled_in_this_language_abi",
+      "workload": "01-counter"
+    },
+    {
+      "language": "karda",
+      "vectorId": "ctr-set-negative-reject",
+      "expected": "reject",
+      "actual": null,
+      "pass": null,
+      "proveAndVerifyMs": null,
+      "proofBytes": null,
+      "basis": "not_executed_circuit_not_enrolled_in_this_language_abi",
+      "workload": "01-counter"
+    },
+    {
+      "language": "karda",
+      "vectorId": "ctr-inc-accept",
+      "expected": "accept",
+      "actual": null,
+      "pass": null,
+      "proveAndVerifyMs": null,
+      "proofBytes": null,
+      "basis": "not_executed_circuit_not_enrolled_in_this_language_abi",
+      "workload": "01-counter"
+    },
+    {
+      "language": "karda",
+      "vectorId": "ctr-inc-max-reject",
+      "expected": "reject",
+      "actual": null,
+      "pass": null,
+      "proveAndVerifyMs": null,
+      "proofBytes": null,
+      "basis": "not_executed_circuit_not_enrolled_in_this_language_abi",
+      "workload": "01-counter"
+    },
+    {
+      "language": "karda",
+      "vectorId": "ctr-dec-accept",
+      "expected": "accept",
+      "actual": null,
+      "pass": null,
+      "proveAndVerifyMs": null,
+      "proofBytes": null,
+      "basis": "not_executed_circuit_not_enrolled_in_this_language_abi",
+      "workload": "01-counter"
+    },
+    {
+      "language": "karda",
+      "vectorId": "ctr-dec-min-reject",
+      "expected": "reject",
+      "actual": null,
+      "pass": null,
+      "proveAndVerifyMs": null,
+      "proofBytes": null,
+      "basis": "not_executed_circuit_not_enrolled_in_this_language_abi",
+      "workload": "01-counter"
+    },
+    {
+      "language": "cabol",
+      "vectorId": "bb-post-accept",
+      "expected": "accept",
+      "actual": "accept",
+      "pass": true,
+      "proveAndVerifyMs": null,
+      "proofBytes": null,
+      "basis": "source-check-accept (semantic guard not executed: no prover)",
+      "workload": "02-witness-auth"
+    },
+    {
+      "language": "cabol",
+      "vectorId": "bb-post-occupied-reject",
+      "expected": "reject",
+      "actual": null,
+      "pass": null,
+      "proveAndVerifyMs": null,
+      "proofBytes": null,
+      "basis": "not_executed_no_prover",
+      "boundaryJudged": [
+        {
+          "arg": "passing_message",
+          "ok": true,
+          "reason": "bytes-ok"
+        }
+      ],
+      "workload": "02-witness-auth"
+    },
+    {
+      "language": "cabol",
+      "vectorId": "bb-clear-vacant-reject",
+      "expected": "reject",
+      "actual": null,
+      "pass": null,
+      "proveAndVerifyMs": null,
+      "proofBytes": null,
+      "basis": "not_executed_no_prover",
+      "boundaryJudged": [],
+      "workload": "02-witness-auth"
+    },
+    {
+      "language": "cabol",
+      "vectorId": "bb-clear-wrong-witness-reject",
+      "expected": "reject",
+      "actual": null,
+      "pass": null,
+      "proveAndVerifyMs": null,
+      "proofBytes": null,
+      "basis": "not_executed_no_prover",
+      "boundaryJudged": [],
+      "workload": "02-witness-auth"
+    },
+    {
+      "language": "pascard",
+      "vectorId": "bb-post-accept",
+      "expected": "accept",
+      "actual": null,
+      "pass": null,
+      "proveAndVerifyMs": null,
+      "proofBytes": null,
+      "basis": "not_executed_circuit_not_enrolled_in_this_language_abi",
+      "workload": "02-witness-auth"
+    },
+    {
+      "language": "pascard",
+      "vectorId": "bb-post-occupied-reject",
+      "expected": "reject",
+      "actual": null,
+      "pass": null,
+      "proveAndVerifyMs": null,
+      "proofBytes": null,
+      "basis": "not_executed_circuit_not_enrolled_in_this_language_abi",
+      "workload": "02-witness-auth"
+    },
+    {
+      "language": "pascard",
+      "vectorId": "bb-clear-vacant-reject",
+      "expected": "reject",
+      "actual": null,
+      "pass": null,
+      "proveAndVerifyMs": null,
+      "proofBytes": null,
+      "basis": "not_executed_circuit_not_enrolled_in_this_language_abi",
+      "workload": "02-witness-auth"
+    },
+    {
+      "language": "pascard",
+      "vectorId": "bb-clear-wrong-witness-reject",
+      "expected": "reject",
+      "actual": null,
+      "pass": null,
+      "proveAndVerifyMs": null,
+      "proofBytes": null,
+      "basis": "not_executed_circuit_not_enrolled_in_this_language_abi",
+      "workload": "02-witness-auth"
+    },
+    {
+      "language": "adabasic",
+      "vectorId": "bb-post-accept",
+      "expected": "accept",
+      "actual": null,
+      "pass": null,
+      "proveAndVerifyMs": null,
+      "proofBytes": null,
+      "basis": "not_executed_circuit_not_enrolled_in_this_language_abi",
+      "workload": "02-witness-auth"
+    },
+    {
+      "language": "adabasic",
+      "vectorId": "bb-post-occupied-reject",
+      "expected": "reject",
+      "actual": null,
+      "pass": null,
+      "proveAndVerifyMs": null,
+      "proofBytes": null,
+      "basis": "not_executed_circuit_not_enrolled_in_this_language_abi",
+      "workload": "02-witness-auth"
+    },
+    {
+      "language": "adabasic",
+      "vectorId": "bb-clear-vacant-reject",
+      "expected": "reject",
+      "actual": null,
+      "pass": null,
+      "proveAndVerifyMs": null,
+      "proofBytes": null,
+      "basis": "not_executed_circuit_not_enrolled_in_this_language_abi",
+      "workload": "02-witness-auth"
+    },
+    {
+      "language": "adabasic",
+      "vectorId": "bb-clear-wrong-witness-reject",
+      "expected": "reject",
+      "actual": null,
+      "pass": null,
+      "proveAndVerifyMs": null,
+      "proofBytes": null,
+      "basis": "not_executed_circuit_not_enrolled_in_this_language_abi",
+      "workload": "02-witness-auth"
+    },
+    {
+      "language": "cardalog",
+      "vectorId": "bb-post-accept",
+      "expected": "accept",
+      "actual": "accept",
+      "pass": true,
+      "proveAndVerifyMs": null,
+      "proofBytes": null,
+      "basis": "source-check-accept (semantic guard not executed: no prover)",
+      "workload": "02-witness-auth"
+    },
+    {
+      "language": "cardalog",
+      "vectorId": "bb-post-occupied-reject",
+      "expected": "reject",
+      "actual": null,
+      "pass": null,
+      "proveAndVerifyMs": null,
+      "proofBytes": null,
+      "basis": "not_executed_no_prover",
+      "boundaryJudged": [
+        {
+          "arg": "passing_message",
+          "ok": true,
+          "reason": "bytes-ok"
+        }
+      ],
+      "workload": "02-witness-auth"
+    },
+    {
+      "language": "cardalog",
+      "vectorId": "bb-clear-vacant-reject",
+      "expected": "reject",
+      "actual": null,
+      "pass": null,
+      "proveAndVerifyMs": null,
+      "proofBytes": null,
+      "basis": "not_executed_no_prover",
+      "boundaryJudged": [],
+      "workload": "02-witness-auth"
+    },
+    {
+      "language": "cardalog",
+      "vectorId": "bb-clear-wrong-witness-reject",
+      "expected": "reject",
+      "actual": null,
+      "pass": null,
+      "proveAndVerifyMs": null,
+      "proofBytes": null,
+      "basis": "not_executed_no_prover",
+      "boundaryJudged": [],
+      "workload": "02-witness-auth"
+    },
+    {
+      "language": "karda",
+      "vectorId": "bb-post-accept",
+      "expected": "accept",
+      "actual": null,
+      "pass": null,
+      "proveAndVerifyMs": null,
+      "proofBytes": null,
+      "basis": "not_executed_circuit_not_enrolled_in_this_language_abi",
+      "workload": "02-witness-auth"
+    },
+    {
+      "language": "karda",
+      "vectorId": "bb-post-occupied-reject",
+      "expected": "reject",
+      "actual": null,
+      "pass": null,
+      "proveAndVerifyMs": null,
+      "proofBytes": null,
+      "basis": "not_executed_circuit_not_enrolled_in_this_language_abi",
+      "workload": "02-witness-auth"
+    },
+    {
+      "language": "karda",
+      "vectorId": "bb-clear-vacant-reject",
+      "expected": "reject",
+      "actual": null,
+      "pass": null,
+      "proveAndVerifyMs": null,
+      "proofBytes": null,
+      "basis": "not_executed_circuit_not_enrolled_in_this_language_abi",
+      "workload": "02-witness-auth"
+    },
+    {
+      "language": "karda",
+      "vectorId": "bb-clear-wrong-witness-reject",
+      "expected": "reject",
+      "actual": null,
+      "pass": null,
+      "proveAndVerifyMs": null,
+      "proofBytes": null,
+      "basis": "not_executed_circuit_not_enrolled_in_this_language_abi",
+      "workload": "02-witness-auth"
+    },
+    {
+      "language": "cabol",
+      "vectorId": "mv-init-accept",
+      "expected": "accept",
+      "actual": "accept",
+      "pass": true,
+      "proveAndVerifyMs": null,
+      "proofBytes": null,
+      "basis": "source-check-accept (semantic guard not executed: no prover)",
+      "workload": "03-map-vault"
+    },
+    {
+      "language": "cabol",
+      "vectorId": "mv-credit-accept",
+      "expected": "accept",
+      "actual": "accept",
+      "pass": true,
+      "proveAndVerifyMs": null,
+      "proofBytes": null,
+      "basis": "source-check-accept (semantic guard not executed: no prover)",
+      "workload": "03-map-vault"
+    },
+    {
+      "language": "cabol",
+      "vectorId": "mv-debit-accept",
+      "expected": "accept",
+      "actual": "accept",
+      "pass": true,
+      "proveAndVerifyMs": null,
+      "proofBytes": null,
+      "basis": "source-check-accept (semantic guard not executed: no prover)",
+      "workload": "03-map-vault"
+    },
+    {
+      "language": "cabol",
+      "vectorId": "mv-read-missing-accept",
+      "expected": "accept",
+      "actual": "accept",
+      "pass": true,
+      "proveAndVerifyMs": null,
+      "proofBytes": null,
+      "basis": "source-check-accept (semantic guard not executed: no prover)",
+      "workload": "03-map-vault"
+    },
+    {
+      "language": "cabol",
+      "vectorId": "mv-debit-negative-reject",
+      "expected": "reject",
+      "actual": "reject",
+      "pass": true,
+      "proveAndVerifyMs": null,
+      "proofBytes": null,
+      "basis": "abi-boundary:negative-for-uint",
+      "workload": "03-map-vault"
+    },
+    {
+      "language": "pascard",
+      "vectorId": "mv-init-accept",
+      "expected": "accept",
+      "actual": "accept",
+      "pass": true,
+      "proveAndVerifyMs": null,
+      "proofBytes": null,
+      "basis": "source-check-accept (semantic guard not executed: no prover)",
+      "workload": "03-map-vault"
+    },
+    {
+      "language": "pascard",
+      "vectorId": "mv-credit-accept",
+      "expected": "accept",
+      "actual": "accept",
+      "pass": true,
+      "proveAndVerifyMs": null,
+      "proofBytes": null,
+      "basis": "source-check-accept (semantic guard not executed: no prover)",
+      "workload": "03-map-vault"
+    },
+    {
+      "language": "pascard",
+      "vectorId": "mv-debit-accept",
+      "expected": "accept",
+      "actual": "accept",
+      "pass": true,
+      "proveAndVerifyMs": null,
+      "proofBytes": null,
+      "basis": "source-check-accept (semantic guard not executed: no prover)",
+      "workload": "03-map-vault"
+    },
+    {
+      "language": "pascard",
+      "vectorId": "mv-read-missing-accept",
+      "expected": "accept",
+      "actual": null,
+      "pass": null,
+      "proveAndVerifyMs": null,
+      "proofBytes": null,
+      "basis": "not_executed_circuit_not_enrolled_in_this_language_abi",
+      "workload": "03-map-vault"
+    },
+    {
+      "language": "pascard",
+      "vectorId": "mv-debit-negative-reject",
+      "expected": "reject",
+      "actual": null,
+      "pass": null,
+      "proveAndVerifyMs": null,
+      "proofBytes": null,
+      "basis": "not_executed_no_prover",
+      "boundaryJudged": [
+        {
+          "arg": "account_key",
+          "ok": null,
+          "reason": "no-abi-boundary"
+        },
+        {
+          "arg": "amount",
+          "ok": null,
+          "reason": "no-abi-boundary"
+        }
+      ],
+      "workload": "03-map-vault"
+    },
+    {
+      "language": "adabasic",
+      "vectorId": "mv-init-accept",
+      "expected": "accept",
+      "actual": "accept",
+      "pass": true,
+      "proveAndVerifyMs": null,
+      "proofBytes": null,
+      "basis": "source-check-accept (semantic guard not executed: no prover)",
+      "workload": "03-map-vault"
+    },
+    {
+      "language": "adabasic",
+      "vectorId": "mv-credit-accept",
+      "expected": "accept",
+      "actual": "accept",
+      "pass": true,
+      "proveAndVerifyMs": null,
+      "proofBytes": null,
+      "basis": "source-check-accept (semantic guard not executed: no prover)",
+      "workload": "03-map-vault"
+    },
+    {
+      "language": "adabasic",
+      "vectorId": "mv-debit-accept",
+      "expected": "accept",
+      "actual": "accept",
+      "pass": true,
+      "proveAndVerifyMs": null,
+      "proofBytes": null,
+      "basis": "source-check-accept (semantic guard not executed: no prover)",
+      "workload": "03-map-vault"
+    },
+    {
+      "language": "adabasic",
+      "vectorId": "mv-read-missing-accept",
+      "expected": "accept",
+      "actual": null,
+      "pass": null,
+      "proveAndVerifyMs": null,
+      "proofBytes": null,
+      "basis": "not_executed_circuit_not_enrolled_in_this_language_abi",
+      "workload": "03-map-vault"
+    },
+    {
+      "language": "adabasic",
+      "vectorId": "mv-debit-negative-reject",
+      "expected": "reject",
+      "actual": null,
+      "pass": null,
+      "proveAndVerifyMs": null,
+      "proofBytes": null,
+      "basis": "not_executed_no_prover",
+      "boundaryJudged": [
+        {
+          "arg": "account_key",
+          "ok": null,
+          "reason": "no-abi-boundary"
+        },
+        {
+          "arg": "amount",
+          "ok": null,
+          "reason": "no-abi-boundary"
+        }
+      ],
+      "workload": "03-map-vault"
+    },
+    {
+      "language": "cardalog",
+      "vectorId": "mv-init-accept",
+      "expected": "accept",
+      "actual": "accept",
+      "pass": true,
+      "proveAndVerifyMs": null,
+      "proofBytes": null,
+      "basis": "source-check-accept (semantic guard not executed: no prover)",
+      "workload": "03-map-vault"
+    },
+    {
+      "language": "cardalog",
+      "vectorId": "mv-credit-accept",
+      "expected": "accept",
+      "actual": "accept",
+      "pass": true,
+      "proveAndVerifyMs": null,
+      "proofBytes": null,
+      "basis": "source-check-accept (semantic guard not executed: no prover)",
+      "workload": "03-map-vault"
+    },
+    {
+      "language": "cardalog",
+      "vectorId": "mv-debit-accept",
+      "expected": "accept",
+      "actual": "accept",
+      "pass": true,
+      "proveAndVerifyMs": null,
+      "proofBytes": null,
+      "basis": "source-check-accept (semantic guard not executed: no prover)",
+      "workload": "03-map-vault"
+    },
+    {
+      "language": "cardalog",
+      "vectorId": "mv-read-missing-accept",
+      "expected": "accept",
+      "actual": "accept",
+      "pass": true,
+      "proveAndVerifyMs": null,
+      "proofBytes": null,
+      "basis": "source-check-accept (semantic guard not executed: no prover)",
+      "workload": "03-map-vault"
+    },
+    {
+      "language": "cardalog",
+      "vectorId": "mv-debit-negative-reject",
+      "expected": "reject",
+      "actual": null,
+      "pass": null,
+      "proveAndVerifyMs": null,
+      "proofBytes": null,
+      "basis": "not_executed_no_prover",
+      "boundaryJudged": [
+        {
+          "arg": "account_key",
+          "ok": null,
+          "reason": "no-abi-boundary"
+        },
+        {
+          "arg": "amount",
+          "ok": null,
+          "reason": "no-abi-boundary"
+        }
+      ],
+      "workload": "03-map-vault"
+    },
+    {
+      "language": "karda",
+      "vectorId": "mv-init-accept",
+      "expected": "accept",
+      "actual": "accept",
+      "pass": true,
+      "proveAndVerifyMs": null,
+      "proofBytes": null,
+      "basis": "source-check-accept (semantic guard not executed: no prover)",
+      "workload": "03-map-vault"
+    },
+    {
+      "language": "karda",
+      "vectorId": "mv-credit-accept",
+      "expected": "accept",
+      "actual": "accept",
+      "pass": true,
+      "proveAndVerifyMs": null,
+      "proofBytes": null,
+      "basis": "source-check-accept (semantic guard not executed: no prover)",
+      "workload": "03-map-vault"
+    },
+    {
+      "language": "karda",
+      "vectorId": "mv-debit-accept",
+      "expected": "accept",
+      "actual": "accept",
+      "pass": true,
+      "proveAndVerifyMs": null,
+      "proofBytes": null,
+      "basis": "source-check-accept (semantic guard not executed: no prover)",
+      "workload": "03-map-vault"
+    },
+    {
+      "language": "karda",
+      "vectorId": "mv-read-missing-accept",
+      "expected": "accept",
+      "actual": null,
+      "pass": null,
+      "proveAndVerifyMs": null,
+      "proofBytes": null,
+      "basis": "not_executed_circuit_not_enrolled_in_this_language_abi",
+      "workload": "03-map-vault"
+    },
+    {
+      "language": "karda",
+      "vectorId": "mv-debit-negative-reject",
+      "expected": "reject",
+      "actual": null,
+      "pass": null,
+      "proveAndVerifyMs": null,
+      "proofBytes": null,
+      "basis": "not_executed_no_prover",
+      "boundaryJudged": [
+        {
+          "arg": "account_key",
+          "ok": null,
+          "reason": "no-abi-boundary"
+        },
+        {
+          "arg": "amount",
+          "ok": null,
+          "reason": "no-abi-boundary"
+        }
+      ],
+      "workload": "03-map-vault"
+    },
+    {
+      "language": "cabol",
+      "vectorId": "esc-seed-accept",
+      "expected": "accept",
+      "actual": "accept",
+      "pass": true,
+      "proveAndVerifyMs": null,
+      "proofBytes": null,
+      "basis": "source-check-accept (semantic guard not executed: no prover)",
+      "workload": "04-shielded-escrow"
+    },
+    {
+      "language": "cabol",
+      "vectorId": "esc-transfer-wrong-witness-reject",
+      "expected": "reject",
+      "actual": null,
+      "pass": null,
+      "proveAndVerifyMs": null,
+      "proofBytes": null,
+      "basis": "not_executed_no_prover",
+      "boundaryJudged": [
+        {
+          "arg": "source_key",
+          "ok": true,
+          "reason": "bytes-ok"
+        },
+        {
+          "arg": "target_key",
+          "ok": true,
+          "reason": "bytes-ok"
+        },
+        {
+          "arg": "transfer_amount",
+          "ok": true,
+          "reason": "uint-ok"
+        }
+      ],
+      "workload": "04-shielded-escrow"
+    },
+    {
+      "language": "cabol",
+      "vectorId": "esc-transfer-same-key-reject",
+      "expected": "reject",
+      "actual": null,
+      "pass": null,
+      "proveAndVerifyMs": null,
+      "proofBytes": null,
+      "basis": "not_executed_no_prover",
+      "boundaryJudged": [
+        {
+          "arg": "source_key",
+          "ok": true,
+          "reason": "bytes-ok"
+        },
+        {
+          "arg": "target_key",
+          "ok": true,
+          "reason": "bytes-ok"
+        },
+        {
+          "arg": "transfer_amount",
+          "ok": true,
+          "reason": "uint-ok"
+        }
+      ],
+      "workload": "04-shielded-escrow"
+    },
+    {
+      "language": "cabol",
+      "vectorId": "esc-transfer-negative-reject",
+      "expected": "reject",
+      "actual": "reject",
+      "pass": true,
+      "proveAndVerifyMs": null,
+      "proofBytes": null,
+      "basis": "abi-boundary:negative-for-uint",
+      "workload": "04-shielded-escrow"
+    },
+    {
+      "language": "pascard",
+      "vectorId": "esc-seed-accept",
+      "expected": "accept",
+      "actual": null,
+      "pass": null,
+      "proveAndVerifyMs": null,
+      "proofBytes": null,
+      "basis": "not_executed_circuit_not_enrolled_in_this_language_abi",
+      "workload": "04-shielded-escrow"
+    },
+    {
+      "language": "pascard",
+      "vectorId": "esc-transfer-wrong-witness-reject",
+      "expected": "reject",
+      "actual": null,
+      "pass": null,
+      "proveAndVerifyMs": null,
+      "proofBytes": null,
+      "basis": "not_executed_no_prover",
+      "boundaryJudged": [
+        {
+          "arg": "source_key",
+          "ok": null,
+          "reason": "no-abi-boundary"
+        },
+        {
+          "arg": "target_key",
+          "ok": null,
+          "reason": "no-abi-boundary"
+        },
+        {
+          "arg": "transfer_amount",
+          "ok": null,
+          "reason": "no-abi-boundary"
+        }
+      ],
+      "workload": "04-shielded-escrow"
+    },
+    {
+      "language": "pascard",
+      "vectorId": "esc-transfer-same-key-reject",
+      "expected": "reject",
+      "actual": null,
+      "pass": null,
+      "proveAndVerifyMs": null,
+      "proofBytes": null,
+      "basis": "not_executed_no_prover",
+      "boundaryJudged": [
+        {
+          "arg": "source_key",
+          "ok": null,
+          "reason": "no-abi-boundary"
+        },
+        {
+          "arg": "target_key",
+          "ok": null,
+          "reason": "no-abi-boundary"
+        },
+        {
+          "arg": "transfer_amount",
+          "ok": null,
+          "reason": "no-abi-boundary"
+        }
+      ],
+      "workload": "04-shielded-escrow"
+    },
+    {
+      "language": "pascard",
+      "vectorId": "esc-transfer-negative-reject",
+      "expected": "reject",
+      "actual": null,
+      "pass": null,
+      "proveAndVerifyMs": null,
+      "proofBytes": null,
+      "basis": "not_executed_no_prover",
+      "boundaryJudged": [
+        {
+          "arg": "source_key",
+          "ok": null,
+          "reason": "no-abi-boundary"
+        },
+        {
+          "arg": "target_key",
+          "ok": null,
+          "reason": "no-abi-boundary"
+        },
+        {
+          "arg": "transfer_amount",
+          "ok": null,
+          "reason": "no-abi-boundary"
+        }
+      ],
+      "workload": "04-shielded-escrow"
+    },
+    {
+      "language": "adabasic",
+      "vectorId": "esc-seed-accept",
+      "expected": "accept",
+      "actual": null,
+      "pass": null,
+      "proveAndVerifyMs": null,
+      "proofBytes": null,
+      "basis": "not_executed_circuit_not_enrolled_in_this_language_abi",
+      "workload": "04-shielded-escrow"
+    },
+    {
+      "language": "adabasic",
+      "vectorId": "esc-transfer-wrong-witness-reject",
+      "expected": "reject",
+      "actual": null,
+      "pass": null,
+      "proveAndVerifyMs": null,
+      "proofBytes": null,
+      "basis": "not_executed_no_prover",
+      "boundaryJudged": [
+        {
+          "arg": "source_key",
+          "ok": null,
+          "reason": "no-abi-boundary"
+        },
+        {
+          "arg": "target_key",
+          "ok": null,
+          "reason": "no-abi-boundary"
+        },
+        {
+          "arg": "transfer_amount",
+          "ok": null,
+          "reason": "no-abi-boundary"
+        }
+      ],
+      "workload": "04-shielded-escrow"
+    },
+    {
+      "language": "adabasic",
+      "vectorId": "esc-transfer-same-key-reject",
+      "expected": "reject",
+      "actual": null,
+      "pass": null,
+      "proveAndVerifyMs": null,
+      "proofBytes": null,
+      "basis": "not_executed_no_prover",
+      "boundaryJudged": [
+        {
+          "arg": "source_key",
+          "ok": null,
+          "reason": "no-abi-boundary"
+        },
+        {
+          "arg": "target_key",
+          "ok": null,
+          "reason": "no-abi-boundary"
+        },
+        {
+          "arg": "transfer_amount",
+          "ok": null,
+          "reason": "no-abi-boundary"
+        }
+      ],
+      "workload": "04-shielded-escrow"
+    },
+    {
+      "language": "adabasic",
+      "vectorId": "esc-transfer-negative-reject",
+      "expected": "reject",
+      "actual": null,
+      "pass": null,
+      "proveAndVerifyMs": null,
+      "proofBytes": null,
+      "basis": "not_executed_no_prover",
+      "boundaryJudged": [
+        {
+          "arg": "source_key",
+          "ok": null,
+          "reason": "no-abi-boundary"
+        },
+        {
+          "arg": "target_key",
+          "ok": null,
+          "reason": "no-abi-boundary"
+        },
+        {
+          "arg": "transfer_amount",
+          "ok": null,
+          "reason": "no-abi-boundary"
+        }
+      ],
+      "workload": "04-shielded-escrow"
+    },
+    {
+      "language": "cardalog",
+      "vectorId": "esc-seed-accept",
+      "expected": "accept",
+      "actual": null,
+      "pass": null,
+      "proveAndVerifyMs": null,
+      "proofBytes": null,
+      "basis": "not_executed_circuit_not_enrolled_in_this_language_abi",
+      "workload": "04-shielded-escrow"
+    },
+    {
+      "language": "cardalog",
+      "vectorId": "esc-transfer-wrong-witness-reject",
+      "expected": "reject",
+      "actual": null,
+      "pass": null,
+      "proveAndVerifyMs": null,
+      "proofBytes": null,
+      "basis": "not_executed_no_prover",
+      "boundaryJudged": [
+        {
+          "arg": "source_key",
+          "ok": true,
+          "reason": "bytes-ok"
+        },
+        {
+          "arg": "target_key",
+          "ok": true,
+          "reason": "bytes-ok"
+        },
+        {
+          "arg": "transfer_amount",
+          "ok": null,
+          "reason": "no-abi-boundary"
+        }
+      ],
+      "workload": "04-shielded-escrow"
+    },
+    {
+      "language": "cardalog",
+      "vectorId": "esc-transfer-same-key-reject",
+      "expected": "reject",
+      "actual": null,
+      "pass": null,
+      "proveAndVerifyMs": null,
+      "proofBytes": null,
+      "basis": "not_executed_no_prover",
+      "boundaryJudged": [
+        {
+          "arg": "source_key",
+          "ok": true,
+          "reason": "bytes-ok"
+        },
+        {
+          "arg": "target_key",
+          "ok": true,
+          "reason": "bytes-ok"
+        },
+        {
+          "arg": "transfer_amount",
+          "ok": null,
+          "reason": "no-abi-boundary"
+        }
+      ],
+      "workload": "04-shielded-escrow"
+    },
+    {
+      "language": "cardalog",
+      "vectorId": "esc-transfer-negative-reject",
+      "expected": "reject",
+      "actual": null,
+      "pass": null,
+      "proveAndVerifyMs": null,
+      "proofBytes": null,
+      "basis": "not_executed_no_prover",
+      "boundaryJudged": [
+        {
+          "arg": "source_key",
+          "ok": true,
+          "reason": "bytes-ok"
+        },
+        {
+          "arg": "target_key",
+          "ok": true,
+          "reason": "bytes-ok"
+        },
+        {
+          "arg": "transfer_amount",
+          "ok": null,
+          "reason": "no-abi-boundary"
+        }
+      ],
+      "workload": "04-shielded-escrow"
+    },
+    {
+      "language": "karda",
+      "vectorId": "esc-seed-accept",
+      "expected": "accept",
+      "actual": null,
+      "pass": null,
+      "proveAndVerifyMs": null,
+      "proofBytes": null,
+      "basis": "not_executed_circuit_not_enrolled_in_this_language_abi",
+      "workload": "04-shielded-escrow"
+    },
+    {
+      "language": "karda",
+      "vectorId": "esc-transfer-wrong-witness-reject",
+      "expected": "reject",
+      "actual": null,
+      "pass": null,
+      "proveAndVerifyMs": null,
+      "proofBytes": null,
+      "basis": "not_executed_no_prover",
+      "boundaryJudged": [
+        {
+          "arg": "source_key",
+          "ok": null,
+          "reason": "no-abi-boundary"
+        },
+        {
+          "arg": "target_key",
+          "ok": null,
+          "reason": "no-abi-boundary"
+        },
+        {
+          "arg": "transfer_amount",
+          "ok": null,
+          "reason": "no-abi-boundary"
+        }
+      ],
+      "workload": "04-shielded-escrow"
+    },
+    {
+      "language": "karda",
+      "vectorId": "esc-transfer-same-key-reject",
+      "expected": "reject",
+      "actual": null,
+      "pass": null,
+      "proveAndVerifyMs": null,
+      "proofBytes": null,
+      "basis": "not_executed_no_prover",
+      "boundaryJudged": [
+        {
+          "arg": "source_key",
+          "ok": null,
+          "reason": "no-abi-boundary"
+        },
+        {
+          "arg": "target_key",
+          "ok": null,
+          "reason": "no-abi-boundary"
+        },
+        {
+          "arg": "transfer_amount",
+          "ok": null,
+          "reason": "no-abi-boundary"
+        }
+      ],
+      "workload": "04-shielded-escrow"
+    },
+    {
+      "language": "karda",
+      "vectorId": "esc-transfer-negative-reject",
+      "expected": "reject",
+      "actual": null,
+      "pass": null,
+      "proveAndVerifyMs": null,
+      "proofBytes": null,
+      "basis": "not_executed_no_prover",
+      "boundaryJudged": [
+        {
+          "arg": "source_key",
+          "ok": null,
+          "reason": "no-abi-boundary"
+        },
+        {
+          "arg": "target_key",
+          "ok": null,
+          "reason": "no-abi-boundary"
+        },
+        {
+          "arg": "transfer_amount",
+          "ok": null,
+          "reason": "no-abi-boundary"
+        }
+      ],
+      "workload": "04-shielded-escrow"
+    }
+  ],
+  "proving": null,
+  "provingNote": "cabol-midnight-proof-adapter unavailable on this host; witness/prove/verify times and proof sizes are null. Build: Not built on this host. Build with the pinned Rust 1.95 shell: nix develop .#midnight-proof-adapter --command cargo build --release --manifest-path src/midnight_audit/proof_adapter/Cargo.toml (binary: src/midnight_audit/proof_adapter/target/release/cabol-midnight-proof-adapter, version 0.7.0, upstream midnight-ledger rev b3551952593f44e82308ca4802bfb849453ea199), or set CABOL_MIDNIGHT_PROOF_ADAPTER to an existing binary.",
+  "workDir": "/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/midnight-bench-f9bqhppo"
+}

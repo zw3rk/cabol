@@ -1,0 +1,33 @@
+CONTRACT BulletinBoard
+TARGET MidnightZkirV1
+LEDGER BoardStatus AS BOOLEAN INITIAL FALSE
+LEDGER CurrentMessage AS BYTES64 INITIAL ZERO-BYTES64
+LEDGER AuthorKey AS BYTES32 INITIAL ZERO-BYTES32
+CONST DomainSeparator AS BYTES10 = "bboard:pk:"
+VALIDATOR PostMessage
+    ARGUMENT PassingMessage AS MESSAGE64
+    IF BoardStatus = TRUE THEN
+        REJECT "BOARD IS OCCUPIED"
+    ELSE
+        DIM LocalSecret AS BYTES32 = GET-LOCAL-WITNESS()
+        DIM DerivedKey AS BYTES32 = PERSISTENT-HASH(DomainSeparator, LocalSecret)
+        WRITE BoardStatus := TRUE WITH DISCLOSURE
+        WRITE CurrentMessage := PassingMessage WITH DISCLOSURE
+        WRITE AuthorKey := DerivedKey WITH DISCLOSURE
+        RETURN UNIT
+    END IF
+END VALIDATOR
+VALIDATOR ClearMessage
+    IF BoardStatus = FALSE THEN
+        REJECT "BOARD IS VACANT"
+    ELSE
+        DIM LocalSecret AS BYTES32 = GET-LOCAL-WITNESS()
+        DIM DerivedKey AS BYTES32 = PERSISTENT-HASH(DomainSeparator, LocalSecret)
+        REQUIRE DerivedKey = AuthorKey ELSE REJECT "NOT THE AUTHOR"
+        WRITE BoardStatus := FALSE WITH DISCLOSURE
+        WRITE CurrentMessage := ZERO-BYTES64 WITH DISCLOSURE
+        WRITE AuthorKey := ZERO-BYTES32 WITH DISCLOSURE
+        RETURN UNIT
+    END IF
+END VALIDATOR
+END CONTRACT

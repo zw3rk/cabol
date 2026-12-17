@@ -1,0 +1,37 @@
+pragma language_version >= 0.23;
+
+import CompactStandardLibrary;
+
+export ledger counter: Uint<64>;
+
+constructor() {
+  counter = 0;
+}
+
+export circuit set_counter(new_value: Uint<64>): Uint<64> {
+  if (!(new_value <= 1000)) {
+    assert(false, "CTR-BOUNDS-001: COUNTER OUT OF BOUNDS");
+  }
+  counter = disclose(new_value);
+  return counter;
+}
+
+export circuit increment(): Uint<64> {
+  if (!(counter < 1000)) {
+    assert(false, "CTR-MAX-001: COUNTER AT MAX");
+  }
+  counter = disclose(counter + 1);
+  return counter;
+}
+
+export circuit decrement(): Uint<64> {
+  if (!(0 < counter)) {
+    assert(false, "CTR-MIN-001: COUNTER AT MIN");
+  }
+  counter = disclose(counter - 1);
+  return counter;
+}
+
+export circuit read_counter(): Uint<64> {
+  return counter;
+}

@@ -1,0 +1,161 @@
+{
+  "workload": "04-shielded-escrow",
+  "contract": "MAP-PRIVATE-TRANSFER",
+  "note": "Transfer requires private witness whose persistentHash(domain,secret) equals source_key, source!=target. Wrong-secret vector uses a stored source key that is not the digest of the supplied secret.",
+  "vectors": [
+    {
+      "id": "esc-seed-accept",
+      "circuit": "seed_account",
+      "entryArguments": [
+        {
+          "compactName": "account_key",
+          "value": {
+            "bytesHex": "0000000000000000000000000000000000000000000000000000000000000001"
+          }
+        },
+        {
+          "compactName": "amount",
+          "value": {
+            "integer": "100"
+          }
+        }
+      ],
+      "ledgerSnapshots": [],
+      "witnessReturns": [],
+      "expected": "accept"
+    },
+    {
+      "id": "esc-transfer-wrong-witness-reject",
+      "circuit": "transfer",
+      "entryArguments": [
+        {
+          "compactName": "source_key",
+          "value": {
+            "bytesHex": "cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd"
+          }
+        },
+        {
+          "compactName": "target_key",
+          "value": {
+            "bytesHex": "0000000000000000000000000000000000000000000000000000000000000002"
+          }
+        },
+        {
+          "compactName": "transfer_amount",
+          "value": {
+            "integer": "10"
+          }
+        }
+      ],
+      "ledgerSnapshots": [
+        {
+          "compactName": "balances",
+          "value": {
+            "mapEntries": [
+              {
+                "keyHex": "cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd",
+                "value": {
+                  "integer": "100"
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "witnessReturns": [
+        {
+          "compactName": "get_local_witness",
+          "value": {
+            "bytesHex": "2222222222222222222222222222222222222222222222222222222222222222"
+          }
+        }
+      ],
+      "expected": "reject",
+      "note": "MAP-AUTH-001: digest(0x22..) != 0xcd.. source key"
+    },
+    {
+      "id": "esc-transfer-same-key-reject",
+      "circuit": "transfer",
+      "entryArguments": [
+        {
+          "compactName": "source_key",
+          "value": {
+            "bytesHex": "0000000000000000000000000000000000000000000000000000000000000001"
+          }
+        },
+        {
+          "compactName": "target_key",
+          "value": {
+            "bytesHex": "0000000000000000000000000000000000000000000000000000000000000001"
+          }
+        },
+        {
+          "compactName": "transfer_amount",
+          "value": {
+            "integer": "10"
+          }
+        }
+      ],
+      "ledgerSnapshots": [
+        {
+          "compactName": "balances",
+          "value": {
+            "mapEntries": [
+              {
+                "keyHex": "0000000000000000000000000000000000000000000000000000000000000001",
+                "value": {
+                  "integer": "100"
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "witnessReturns": [
+        {
+          "compactName": "get_local_witness",
+          "value": {
+            "bytesHex": "1111111111111111111111111111111111111111111111111111111111111111"
+          }
+        }
+      ],
+      "expected": "reject",
+      "note": "MAP-XFER-001 (also fails auth unless K1 is digest(secret); reject expected either way)"
+    },
+    {
+      "id": "esc-transfer-negative-reject",
+      "circuit": "transfer",
+      "entryArguments": [
+        {
+          "compactName": "source_key",
+          "value": {
+            "bytesHex": "cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd"
+          }
+        },
+        {
+          "compactName": "target_key",
+          "value": {
+            "bytesHex": "0000000000000000000000000000000000000000000000000000000000000002"
+          }
+        },
+        {
+          "compactName": "transfer_amount",
+          "value": {
+            "integer": "-1"
+          }
+        }
+      ],
+      "ledgerSnapshots": [],
+      "witnessReturns": [
+        {
+          "compactName": "get_local_witness",
+          "value": {
+            "bytesHex": "1111111111111111111111111111111111111111111111111111111111111111"
+          }
+        }
+      ],
+      "expected": "reject",
+      "note": "negative amount rejected at Uint input boundary"
+    }
+  ]
+}

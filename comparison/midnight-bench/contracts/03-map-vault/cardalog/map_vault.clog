@@ -1,0 +1,46 @@
+:- module(balances_map, [read_balance/1, initialize/2, credit/2, debit/2]).
+:- use_module(midnight_zkir_v1).
+:- target(midnight_zkir_v1).
+:- new_ledger(balances, map(bytes32, uint64), empty_map).
+
+:- predicate(read_balance/1).
+:- argument(read_balance/1, 1, bytes32, in).
+:- determinism(read_balance/1, det).
+:- public_input(read_balance/1, 1, key, bytes32).
+:- read_after_success(read_balance/1, balances, key(argument(1)), once).
+:- entry(read_balance/1, uint64).
+
+:- predicate(initialize/2).
+:- argument(initialize/2, 1, bytes32, in).
+:- argument(initialize/2, 2, uint64, in).
+:- determinism(initialize/2, det).
+:- public_input(initialize/2, 1, key, bytes32).
+:- public_input(initialize/2, 2, amount, uint64).
+:- write_after_success(initialize/2, balances, insert(argument(1), argument(2)), once, disclosed).
+:- read_after_success(initialize/2, balances, key(argument(1)), once).
+:- entry(initialize/2, uint64).
+
+:- predicate(credit/2).
+:- argument(credit/2, 1, bytes32, in).
+:- argument(credit/2, 2, uint64, in).
+:- determinism(credit/2, det).
+:- public_input(credit/2, 1, key, bytes32).
+:- public_input(credit/2, 2, amount, uint64).
+:- write_after_success(credit/2, balances, add(argument(1), argument(2)), once, disclosed).
+:- read_after_success(credit/2, balances, key(argument(1)), once).
+:- entry(credit/2, uint64).
+
+:- predicate(debit/2).
+:- argument(debit/2, 1, bytes32, in).
+:- argument(debit/2, 2, uint64, in).
+:- determinism(debit/2, det).
+:- public_input(debit/2, 1, key, bytes32).
+:- public_input(debit/2, 2, amount, uint64).
+:- write_after_success(debit/2, balances, subtract(argument(1), argument(2)), once, disclosed).
+:- read_after_success(debit/2, balances, key(argument(1)), once).
+:- entry(debit/2, uint64).
+
+read_balance(Key).
+initialize(Key, Amount).
+credit(Key, Amount).
+debit(Key, Amount).

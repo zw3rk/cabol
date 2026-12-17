@@ -1,0 +1,44 @@
+pragma language_version >= 0.23;
+
+import CompactStandardLibrary;
+
+export ledger board_status: Uint<64>;
+export ledger current_message: Bytes<64>;
+export ledger author_public_key: Bytes<32>;
+
+witness get_local_witness(): Bytes<32>;
+
+constructor() {
+  board_status = 0;
+  current_message = pad(64, "");
+  author_public_key = pad(32, "");
+}
+
+export circuit post_message(passing_message: Bytes<64>): [] {
+  const domain_separator: Bytes<10> = pad(10, "bboard:pk:");
+  if (!(board_status == 0)) {
+    assert(false, "BB-POST-001: BOARD IS OCCUPIED");
+  }
+  const secret_key: Bytes<32> = get_local_witness();
+  const derived_key: Bytes<32> = persistentHash<[Bytes<10>, Bytes<32>]>([domain_separator, secret_key]);
+  board_status = disclose(1);
+  current_message = disclose(passing_message);
+  author_public_key = disclose(derived_key);
+  return [];
+}
+
+export circuit clear_message(): [] {
+  const domain_separator: Bytes<10> = pad(10, "bboard:pk:");
+  if (!(board_status == 1)) {
+    assert(false, "BB-CLEAR-001: BOARD IS VACANT");
+  }
+  const secret_key: Bytes<32> = get_local_witness();
+  const derived_key: Bytes<32> = persistentHash<[Bytes<10>, Bytes<32>]>([domain_separator, secret_key]);
+  if (derived_key != author_public_key) {
+    assert(false, "BB-AUTH-001: NOT THE AUTHOR");
+  }
+  board_status = disclose(0);
+  current_message = disclose(pad(64, ""));
+  author_public_key = disclose(pad(32, ""));
+  return [];
+}

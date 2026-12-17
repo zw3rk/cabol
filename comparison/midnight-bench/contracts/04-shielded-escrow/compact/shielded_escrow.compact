@@ -1,0 +1,34 @@
+pragma language_version >= 0.23;
+
+import CompactStandardLibrary;
+
+export ledger balances: Map<Bytes<32>, Uint<64>>;
+
+witness get_local_witness(): Bytes<32>;
+
+constructor() {
+}
+
+export circuit seed_account(account_key: Bytes<32>, amount: Uint<64>): Uint<64> {
+  balances[disclose(account_key)] = disclose(amount);
+  return balances[account_key];
+}
+
+export circuit transfer(source_key: Bytes<32>, target_key: Bytes<32>, transfer_amount: Uint<64>): Uint<64> {
+  const domain_separator: Bytes<10> = pad(10, "bboard:pk:");
+  const secret_key: Bytes<32> = get_local_witness();
+  const derived_key: Bytes<32> = persistentHash<[Bytes<10>, Bytes<32>]>([domain_separator, secret_key]);
+  if (derived_key != source_key) {
+    assert(false, "MAP-AUTH-001: NOT THE SOURCE ACCOUNT OWNER");
+  }
+  if (source_key == target_key) {
+    assert(false, "MAP-XFER-001: SOURCE AND TARGET MUST DIFFER");
+  }
+  balances[disclose(source_key)] = disclose(balances[source_key] - transfer_amount);
+  balances[disclose(target_key)] = disclose(balances[target_key] + transfer_amount);
+  return balances[target_key];
+}
+
+export circuit read_balance(account_key: Bytes<32>): Uint<64> {
+  return balances[account_key];
+}

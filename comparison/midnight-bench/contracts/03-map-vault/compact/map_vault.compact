@@ -1,0 +1,27 @@
+pragma language_version >= 0.23;
+
+import CompactStandardLibrary;
+
+export ledger balances: Map<Bytes<32>, Uint<64>>;
+
+constructor() {
+}
+
+export circuit initialize(account_key: Bytes<32>, amount: Uint<64>): Uint<64> {
+  balances[disclose(account_key)] = disclose(amount);
+  return balances[account_key];
+}
+
+export circuit credit(account_key: Bytes<32>, amount: Uint<64>): Uint<64> {
+  balances[disclose(account_key)] = disclose(balances[account_key] + amount);
+  return balances[account_key];
+}
+
+export circuit debit(account_key: Bytes<32>, amount: Uint<64>): Uint<64> {
+  balances[disclose(account_key)] = disclose(balances[account_key] - amount);
+  return balances[account_key];
+}
+
+export circuit read_balance(account_key: Bytes<32>): Uint<64> {
+  return balances[account_key];
+}
