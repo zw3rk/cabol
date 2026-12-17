@@ -1,0 +1,40 @@
+% Bank 00 core invariant (overdraw defect).
+% CardaLog transcription of
+% test/contracts/bank_00_core_invariant_overdraw_defect.cabol.
+%
+% The bank reconciles the continuing bank value but never bounds a
+% withdrawal by the starting balance or keeps the resulting balance
+% non-negative, so a signed owner overdraws other accounts: the
+% Invariant0 defect.
+theorem(SignedOwnerCanOverdrawAccount, spending) :-
+    assume_valid_context,
+    const(bank_script, scripthash, 'abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef50'),
+    const(account_script, scripthash, '12345612345612345612345612345612345612345612345612345650'),
+    signed_by(redeemer(account_owner_pkh)),
+    outputs_at_script(bank_script, 1),
+    outputs_at_script(account_script, 1),
+    redeemer_field(negative_balance, lt, 0),
+    redeemer_field(withdrawn_lovelace, gt, 0),
+    accepts.
+
+:- module(bank_00_core_invariant, [spend/1]).
+:- use_module(cardano_plutus_v3).
+
+:- data bank_redeemer/5 = [bank_redeemer(pkh, data, integer, integer, integer) -> constr(0)].
+
+spend(script_context(Tx, Redeemer, spending_script(_, _))) :-
+    decode_data(Redeemer, bank_redeemer(OwnerPkh, AttackerAddress, _, RemainingBank, Withdrawn)),
+    tx_signed_by(Tx, OwnerPkh),
+    count_at_script_out(Tx, script_hash('abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef50'), 1),
+    count_at_script_out(Tx, script_hash('12345612345612345612345612345612345612345612345612345650'), 1),
+    lovelace_at_script_out(Tx, script_hash('abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef50'), RemainingBank),
+    paid_count(Tx, AttackerAddress, Withdrawn).
+
+count_at_script_out(Tx, H, N) :-
+    count_all(I, (tx_output(Tx, I, Out), out_script_hash(Out, H)), N).
+lovelace_at_script_out(Tx, H, Total) :-
+    sum_all(Ada, (tx_output(Tx, _, Out), out_script_hash(Out, H), out_lovelace(Out, Ada)), Total).
+paid_count(Tx, Addr, Amount) :-
+    count_all(I, (tx_output(Tx, I, Out), out_address(Out, Addr),
+                  out_lovelace(Out, Ada), Ada >= Amount), N),
+    N >= 1.

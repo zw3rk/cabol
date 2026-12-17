@@ -1,0 +1,37 @@
+% Bank 03 increase balance (without deposit defect).
+% CardaLog transcription of
+% test/contracts/bank_03_increase_balance_without_deposit_defect.cabol.
+%
+% The increase branch only checks the balance grows and the owner
+% is preserved; it never requires a bank input or a matching
+% deposit, so a zero-balance account can be recreated with a large
+% artificial balance: the Invariant0 defect.
+theorem(IncreaseBranchCanMintAccountBalance, spending) :-
+    assume_valid_context,
+    const(account_script, scripthash, '12345612345612345612345612345612345612345612345612345653'),
+    const(bank_script, scripthash, 'abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef53'),
+    inputs_at_script(bank_script, 0),
+    outputs_at_script(bank_script, 0),
+    inputs_at_script(account_script, 1),
+    outputs_at_script(account_script, 1),
+    datum_field(account_balance, eq, 0),
+    datum_field(owner_pkh, eq, datum(owner_pkh)),
+    accepts.
+
+:- module(bank_03_increase_balance, [spend/1]).
+:- use_module(cardano_plutus_v3).
+
+:- data account_datum/2 = [account_datum(integer, pkh) -> constr(0)].
+
+spend(script_context(Tx, _, spending_script(_, just(RawDatum)))) :-
+    decode_data(RawDatum, account_datum(Balance, Owner)),
+    count_at_script_out(Tx, script_hash('12345612345612345612345612345612345612345612345612345653'), N),
+    N >= 1,
+    tx_output(Tx, 0, First),
+    out_script_hash(First, script_hash('12345612345612345612345612345612345612345612345612345653')),
+    out_inline_datum(First, NextRaw),
+    decode_data(NextRaw, account_datum(NewBalance, Owner)),
+    NewBalance > Balance.
+
+count_at_script_out(Tx, H, N) :-
+    count_all(I, (tx_output(Tx, I, Out), out_script_hash(Out, H)), N).

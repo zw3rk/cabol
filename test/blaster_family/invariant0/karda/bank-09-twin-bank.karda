@@ -1,0 +1,24 @@
+/ Bank 09 twin bank (double satisfaction defect).
+/ Karda transcription of
+/ test/contracts/bank_09_twin_bank_double_satisfaction_defect.cabol.
+/ The bank assumes a single bank UTxO. With a second bank input at
+/ the same script, both validator instances validate against the
+/ same single continuation and account transition: the defect.
+/theorem[TwinBankCanDoubleSatisfyWithdrawal; spending; assume_valid_context; const[bank_script; scripthash; 'abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef59']; const[account_script; scripthash; '59595959595959595959595959595959595959595959595959595959']; inputs_at_script[bank_script; 2]; outputs_at_script[bank_script; 1]; inputs_at_script[account_script; 1]; outputs_at_script[account_script; 1]; redeemer.after >= 0; implies_accepts]
+imports:`PlutusV3;
+bank: 0xabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef59;
+acct: 0x59595959595959595959595959595959595959595959595959595959;
+Acct: PlutusV3.constr[0; `balance`owner ! (`int;`pkh)];
+TwinRed: PlutusV3.constr[0; `before`after`attacker`withdrawn ! (`int;`int;`data;`int)];
+tokA: 0x41;
+countScriptIn: {[tx;h] +/ tx.in.script = h};
+countScriptOut: {[tx;h] +/ tx.out.script = h};
+assetScriptIn: {[tx;h;pol;tok] +/ (tx.in.asset . (pol;tok)) * tx.in.script = h};
+assetScriptOut: {[tx;h;pol;tok] +/ (tx.out.asset . (pol;tok)) * tx.out.script = h};
+balInCount: {[tx;h;bal] +/ tx.in.hasdatum * (tx.in.script = h) * ({[x] [m: Acct $ x; m.balance = bal]}' tx.in.datum)};
+balOutCount: {[tx;h;bal] +/ tx.out.hasdatum * (tx.out.script = h) * ({[x] [m: Acct $ x; m.balance = bal]}' tx.out.datum)};
+paidCount: {[tx;addr;amt] 1 <= +/ (tx.out.lovelace >= amt) * (tx.out.addr = addr)};
+logic: {[tx;d;r;own]
+  (countScriptIn[tx;bank] >= 1) & (countScriptOut[tx;bank] = 1) & (countScriptIn[tx;acct] = 1) & (countScriptOut[tx;acct] = 1) & (assetScriptIn[tx;acct;acct;tokA] >= 1) & (assetScriptOut[tx;acct;acct;tokA] >= 1) & (balInCount[tx;acct;r.before] >= 1) & (balOutCount[tx;acct;r.after] >= 1) & (r.after >= 0) & paidCount[tx;r.attacker;r.withdrawn]};
+validator: PlutusV3.spending[`data; TwinRed; logic];
+PlutusV3.export[`validator; validator];

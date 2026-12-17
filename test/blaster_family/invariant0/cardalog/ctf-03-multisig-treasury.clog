@@ -1,0 +1,47 @@
+% CTF-03 multisig treasury (forged multisig defect).
+% CardaLog transcription of
+% test/contracts/ctf_03_multisig_treasury_forged_multisig_defect.cabol.
+%
+% The treasury trusts the datum of a multisig input: if that datum
+% says the release value, beneficiary and signed users line up, the
+% treasury releases. A forged multisig UTxO whose signed-users field
+% lists every owner satisfies the checks with one real signer: the
+% Invariant0 defect.
+theorem(ForgedMultisigInputCanUnlockTreasury, spending) :-
+    assume_valid_context,
+    const(multisig_script, scripthash, 'abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12'),
+    inputs_at_script(multisig_script, 1),
+    outputs_at_address(redeemer(beneficiary_address), at_least(1)),
+    outputs_lovelace_at_address(redeemer(beneficiary_address), redeemer(release_value)),
+    accepts.
+
+:- module(ctf_03_multisig_treasury, [spend/1]).
+:- use_module(cardano_plutus_v3).
+
+:- data treasury_datum/2 = [treasury_datum(integer, data) -> constr(0)].
+:- data multisig_datum/4 = [multisig_datum(integer, data, data, data) -> constr(0)].
+:- data treasury_redeemer/2 = [treasury_redeemer(integer, data) -> constr(0)].
+
+spend(script_context(Tx, Redeemer, spending_script(_, just(RawDatum)))) :-
+    decode_data(RawDatum, treasury_datum(_, Owners)),
+    decode_data(Redeemer, treasury_redeemer(ReleaseValue, BeneficiaryAddress)),
+    count_at_script_in(Tx, 1),
+    count_matching_multisig_in(Tx, ReleaseValue, BeneficiaryAddress, Owners),
+    paid_count(Tx, BeneficiaryAddress, ReleaseValue).
+
+count_at_script_in(Tx, N) :-
+    count_all(I, (tx_input(Tx, I, In), in_output(In, Out),
+                  out_script_hash(Out, script_hash('abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12'))), N).
+
+count_matching_multisig_in(Tx, ReleaseValue, BeneficiaryAddress, Owners) :-
+    count_all(I, (tx_input(Tx, I, In), in_output(In, Out),
+                  out_script_hash(Out, script_hash('abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12')),
+                  out_inline_datum(Out, Raw),
+                  decode_data(Raw, multisig_datum(Value, Beneficiary, _, SignedUsers)),
+                  Value =:= ReleaseValue, Beneficiary = BeneficiaryAddress,
+                  SignedUsers = Owners), 1).
+
+paid_count(Tx, Addr, ReleaseValue) :-
+    count_all(I, (tx_output(Tx, I, Out), out_address(Out, Addr),
+                  out_lovelace(Out, Ada), Ada >= ReleaseValue), N),
+    N >= 1.

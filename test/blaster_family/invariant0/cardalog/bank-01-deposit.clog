@@ -1,0 +1,38 @@
+% Bank 01 deposit (owner takeover defect).
+% CardaLog transcription of
+% test/contracts/bank_01_deposit_owner_takeover_defect.cabol.
+%
+% Deposits spend the account with the unconditional IncreaseBalance
+% branch, and the bank checks the balance transition but never that
+% the account datum owner is preserved, so a deposit can reassign
+% the victim account owner to the attacker: the Invariant0 defect.
+theorem(DepositCanReassignAccountOwner, spending) :-
+    assume_valid_context,
+    const(bank_script, scripthash, 'abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef51'),
+    const(account_script, scripthash, '12345612345612345612345612345612345612345612345612345651'),
+    inputs_at_script(bank_script, 1),
+    outputs_at_script(bank_script, 1),
+    inputs_at_script(account_script, 1),
+    outputs_at_script(account_script, 1),
+    redeemer_field(updated_account_balance, ge, 0),
+    accepts.
+
+:- module(bank_01_deposit, [spend/1]).
+:- use_module(cardano_plutus_v3).
+
+:- data deposit_redeemer/6 = [deposit_redeemer(data, data, integer, integer, integer, integer) -> constr(0)].
+
+spend(script_context(Tx, Redeemer, spending_script(_, _))) :-
+    decode_data(Redeemer, deposit_redeemer(_, _, UpdatedBalance, BankAfter, BalanceBefore, BankBefore)),
+    count_at_script_in(Tx, script_hash('abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef51'), 1),
+    count_at_script_out(Tx, script_hash('abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef51'), 1),
+    count_at_script_in(Tx, script_hash('12345612345612345612345612345612345612345612345612345651'), 1),
+    count_at_script_out(Tx, script_hash('12345612345612345612345612345612345612345612345612345651'), 1),
+    Expected is BalanceBefore + (BankAfter - BankBefore),
+    UpdatedBalance =:= Expected,
+    UpdatedBalance >= 0.
+
+count_at_script_in(Tx, H, N) :-
+    count_all(I, (tx_input(Tx, I, In), in_output(In, Out), out_script_hash(Out, H)), N).
+count_at_script_out(Tx, H, N) :-
+    count_all(I, (tx_output(Tx, I, Out), out_script_hash(Out, H)), N).

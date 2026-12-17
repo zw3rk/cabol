@@ -1,0 +1,19 @@
+/ CTF-04 tipjar (unbounded message defect).
+/ Karda transcription of
+/ test/contracts/ctf_04_tipjar_unbounded_message_defect.cabol.
+/ AddTip preserves the owner, keeps one continuation and raises the
+/ lovelace at least the minimum tip, but never bounds the new
+/ message list: the Invariant0 defect.
+/theorem[UnboundedMessageCanContinueTipjar; spending; assume_valid_context; const[tipjar_script; scripthash; 'abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef34']; inputs_at_script[tipjar_script; 1]; outputs_at_script[tipjar_script; 1]; redeemer.required > 0; implies_accepts]
+imports:`PlutusV3;
+tip: 0xabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef34;
+TipDat: PlutusV3.constr[0; `owner`messages ! (`pkh;`data)];
+TipRed: PlutusV3.constr[0; `messages`required ! (`data;`int)];
+countScriptIn: {[tx;h] +/ tx.in.script = h};
+countScriptOut: {[tx;h] +/ tx.out.script = h};
+lovelaceScriptIn: {[tx;h] +/ tx.in.lovelace * tx.in.script = h};
+logic: {[tx;d;r;own]
+  [ fd: TipDat $ tx.out.datum @ 0;
+    (countScriptIn[tx;tip] = 1) & (r.required >= lovelaceScriptIn[tx;tip] + 5000000) & (countScriptOut[tx;tip] = 1) & ((tx.out.script @ 0) = tip) & ((tx.out.lovelace @ 0) = r.required) & (fd.owner = d.owner) & (fd.messages ~ r.messages) ]};
+validator: PlutusV3.spending[TipDat; TipRed; logic];
+PlutusV3.export[`validator; validator];

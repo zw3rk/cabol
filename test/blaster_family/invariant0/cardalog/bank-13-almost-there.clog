@@ -1,0 +1,57 @@
+% Bank 13 almost there (cheque id defect).
+% CardaLog transcription of
+% test/contracts/bank_13_almost_there_cheque_id_defect.cabol.
+%
+% The datum now carries valid cheque ids and spending consumes
+% one, but the signature authenticates only the amount, not the
+% cheque id. A signature for one id replays under another valid
+% id with the same amount: the Invariant0 defect.
+theorem(AmountSignatureCanUseDifferentChequeId, spending) :-
+    assume_valid_context,
+    const(account_script, scripthash, '63636363636363636363636363636363636363636363636363636363'),
+    const(bank_script, scripthash, 'abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef63'),
+    inputs_at_script(account_script, 1),
+    outputs_at_script(account_script, 1),
+    redeemer_field(cheque_amount, gt, 0),
+    accepts.
+
+:- module(bank_13_almost_there, [spend/1]).
+:- use_module(cardano_plutus_v3).
+
+% Wire note: the CABOL transcription carries the cheque fields in
+% Constr 0 (the Aiken original's sum tag 2 is a theorem-level
+% hypothesis there); CardaLog mirrors the CABOL wire exactly.
+
+:- data account_datum/3 = [account_datum(integer, pkh, data) -> constr(0)].
+:- data cheque_redeemer/8 = [cheque_redeemer(integer, integer, bytes, bytes, data, data, integer, data) -> constr(0)].
+
+spend(script_context(Tx, Redeemer, spending_script(_, just(RawDatum)))) :-
+    decode_data(RawDatum, account_datum(Balance, Owner, ValidIds)),
+    decode_data(Redeemer, cheque_redeemer(_, Amount, Key, Signature, IdsBefore, IdsAfter, _, _)),
+    count_at_script_in(Tx, script_hash('abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef63'), BankIns),
+    BankIns >= 1,
+    count_at_script_out(Tx, script_hash('63636363636363636363636363636363636363636363636363636363'), AccountOuts),
+    AccountOuts >= 1,
+    data_eq(ValidIds, IdsBefore),
+    tx_output(Tx, 0, First),
+    out_script_hash(First, script_hash('63636363636363636363636363636363636363636363636363636363')),
+    out_inline_datum(First, NextRaw),
+    decode_data(NextRaw, account_datum(OutBalance, Owner, OutIds)),
+    Expected is Balance - Amount,
+    OutBalance =:= Expected,
+    data_eq(OutIds, IdsAfter),
+    blake2b_224(Key, ChequeOwner),
+    ChequeOwner = Owner,
+    i_data(Amount, AmountData),
+    serialise_data(AmountData, Message),
+    verify_ed25519(Key, Message, Signature).
+
+data_eq(A, B) :-
+    serialise_data(A, SA),
+    serialise_data(B, SB),
+    SA = SB.
+
+count_at_script_in(Tx, H, N) :-
+    count_all(I, (tx_input(Tx, I, In), in_output(In, Out), out_script_hash(Out, H)), N).
+count_at_script_out(Tx, H, N) :-
+    count_all(I, (tx_output(Tx, I, Out), out_script_hash(Out, H)), N).

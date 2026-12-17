@@ -1,0 +1,35 @@
+% CTF-09 multisig treasury v3 (double satisfaction defect).
+% CardaLog transcription of
+% test/contracts/ctf_09_multisig_treasury_v3_double_satisfaction_defect.cabol.
+%
+% The validation-token minting policy checks that some multisig
+% output contains a validation token, but never proves that token
+% is the newly minted one. A Sign transaction can preserve the old
+% token in the continuation while sending the new token to an
+% attacker: the Invariant0 defect. The CABOL residual procedure
+% likewise accepts exactly this defect-shaped transaction.
+theorem(ValidationTokenMintCanBeStolen, minting) :-
+    assume_valid_context,
+    const(multisig_script, scripthash, 'abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef39'),
+    mint_current_asset(redeemer(validation_token_name), 1),
+    outputs_at_script(multisig_script, 1),
+    accepts.
+
+:- module(ctf_09_multisig_treasury_v3, [mint/1]).
+:- use_module(cardano_plutus_v3).
+
+:- data token_redeemer/3 = [token_redeemer(asset_name, data, data) -> constr(0)].
+
+mint(script_context(Tx, Redeemer, minting_script(Policy))) :-
+    decode_data(Redeemer, token_redeemer(TokenName, _, AttackerAddress)),
+    sum_all(Q, (tx_mint(Tx, _, Pol, Tok, Q), Pol = Policy, Tok = TokenName), 1),
+    count_at_script_out(Tx, script_hash('abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef39'), 1),
+    asset_at_script_out(Tx, script_hash('abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef39'), Policy, TokenName, 1),
+    asset_at_address(Tx, AttackerAddress, Policy, TokenName, 1).
+
+count_at_script_out(Tx, H, N) :-
+    count_all(I, (tx_output(Tx, I, Out), out_script_hash(Out, H)), N).
+asset_at_script_out(Tx, H, Pol, Tok, Total) :-
+    sum_all(Q, (tx_output(Tx, _, Out), out_script_hash(Out, H), out_asset(Out, Pol, Tok, Q)), Total).
+asset_at_address(Tx, Addr, Pol, Tok, Total) :-
+    sum_all(Q, (tx_output(Tx, _, Out), out_address(Out, Addr), out_asset(Out, Pol, Tok, Q)), Total).

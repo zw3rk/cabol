@@ -1,0 +1,19 @@
+/ Bank 10 transfer (negative second output defect).
+/ Karda transcription of
+/ test/contracts/bank_10_transfer_negative_second_output_defect.cabol.
+/ The non-negative check applies only to the first account output.
+/ In a two-account transfer the second output carries a negative
+/ balance while the aggregate equation passes: the defect.
+/theorem[TransferCanCreateNegativeSecondAccount; spending; assume_valid_context; const[bank_script; scripthash; 'abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef60']; const[account_script; scripthash; '60606060606060606060606060606060606060606060606060606060']; signed_by redeemer.attacker; inputs_at_script[bank_script; 1]; outputs_at_script[bank_script; 1]; inputs_at_script[account_script; 2]; outputs_at_script[account_script; 2]; redeemer.negative < 0; implies_accepts]
+imports:`PlutusV3;
+bank: 0xabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef60;
+acct: 0x60606060606060606060606060606060606060606060606060606060;
+Acct: PlutusV3.constr[0; `balance`owner ! (`int;`pkh)];
+TransferRed: PlutusV3.constr[0; `attacker`negative`x ! (`pkh;`int;`int)];
+countScriptIn: {[tx;h] +/ tx.in.script = h};
+countScriptOut: {[tx;h] +/ tx.out.script = h};
+logic: {[tx;d;r;own]
+  [ fd: Acct $ tx.out.datum @ 0;
+    (countScriptIn[tx;bank] = 1) & (countScriptOut[tx;bank] = 1) & (countScriptIn[tx;acct] = 2) & (countScriptOut[tx;acct] = 2) & (r.negative < 0) & ((tx.out.script @ 0) = acct) & (fd.balance = r.negative) & (fd.balance < 0) ]};
+validator: PlutusV3.spending[`data; TransferRed; logic];
+PlutusV3.export[`validator; validator];

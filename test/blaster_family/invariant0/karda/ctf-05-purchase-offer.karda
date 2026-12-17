@@ -1,0 +1,17 @@
+/ CTF-05 purchase offer (shared sale defect).
+/ Karda transcription of
+/ test/contracts/ctf_05_purchase_offer_shared_sale_defect.cabol.
+/ The validator accepts once an output to the seller address holds
+/ the requested NFT. One sale output can witness several spent
+/ offers in the same transaction: the Invariant0 defect. K theorem
+/ counts name constants, so the owner count predicate names a
+/ placeholder constant; the asset check lives in the body.
+/theorem[OneSaleOutputCanWitnessOffer; spending; assume_valid_context; const[owner_stub; keyaddress; '']; outputs_at_address[owner_stub; 1]; implies_accepts]
+imports:`PlutusV3;
+SoldAsset: PlutusV3.constr[0; `pol`tok ! (`bytes28;`asset)];
+OfferDat: PlutusV3.constr[0; `owner ! `data];
+OfferRed: PlutusV3.constr[0; `asset ! ,SoldAsset];
+assetAtAddress: {[tx;addr;pol;tok] +/ (tx.out.asset . (pol;tok)) * tx.out.addr = addr};
+logic: {[tx;d;r;own] assetAtAddress[tx;d.owner;r.asset.pol;r.asset.tok] >= 1};
+validator: PlutusV3.spending[OfferDat; OfferRed; logic];
+PlutusV3.export[`validator; validator];

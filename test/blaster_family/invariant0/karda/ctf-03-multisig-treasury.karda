@@ -1,0 +1,20 @@
+/ CTF-03 multisig treasury (forged multisig defect).
+/ Karda transcription of
+/ test/contracts/ctf_03_multisig_treasury_forged_multisig_defect.cabol.
+/ The treasury trusts the datum of a multisig input: once release
+/ value, beneficiary and signed users line up, the treasury
+/ releases. A forged multisig UTxO listing every owner in its
+/ signed-users field passes with one real signer: the defect.
+/theorem[ForgedMultisigInputCanUnlockTreasury; spending; assume_valid_context; const[multisig_script; scripthash; 'abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12']; inputs_at_script[multisig_script; 1]; const[beneficiary_stub; keyaddress; '']; outputs_at_address[beneficiary_stub; 1]; implies_accepts]
+imports:`PlutusV3;
+ms: 0xabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12;
+TrDat: PlutusV3.constr[0; `amount`owners ! (`int;`data)];
+MsDat: PlutusV3.constr[0; `value`beneficiary`unused`signed ! (`int;`data;`data;`data)];
+TrRed: PlutusV3.constr[0; `release`beneficiary ! (`int;`data)];
+countScriptIn: {[tx;h] +/ tx.in.script = h};
+paidCount: {[tx;addr;amt] 1 <= +/ (tx.out.lovelace >= amt) * (tx.out.addr = addr)};
+logic: {[tx;d;r;own]
+  [ matchCount: +/ tx.in.hasdatum * (tx.in.script = ms) * ({[x] [m: MsDat $ x; (m.value = r.release) & (m.beneficiary ~ r.beneficiary) & (m.signed ~ d.owners)]}' tx.in.datum);
+    (countScriptIn[tx;ms] = 1) & (matchCount = 1) & paidCount[tx;r.beneficiary;r.release] ]};
+validator: PlutusV3.spending[TrDat; TrRed; logic];
+PlutusV3.export[`validator; validator];

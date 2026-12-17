@@ -1,0 +1,18 @@
+/ Bank 01 deposit (owner takeover defect).
+/ Karda transcription of
+/ test/contracts/bank_01_deposit_owner_takeover_defect.cabol.
+/ Deposits spend the account with the unconditional increase
+/ branch, and the bank checks the balance transition but never
+/ that the account datum owner stays intact, so a deposit can
+/ reassign the victim account owner: the Invariant0 defect.
+/theorem[DepositCanReassignAccountOwner; spending; assume_valid_context; const[bank_script; scripthash; 'abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef51']; const[account_script; scripthash; '12345612345612345612345612345612345612345612345612345651']; inputs_at_script[bank_script; 1]; outputs_at_script[bank_script; 1]; inputs_at_script[account_script; 1]; outputs_at_script[account_script; 1]; redeemer.updated >= 0; implies_accepts]
+imports:`PlutusV3;
+bank: 0xabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef51;
+acct: 0x12345612345612345612345612345612345612345612345612345651;
+DepRed: PlutusV3.constr[0; `victim`attacker`updated`bankafter`before`bankbefore ! (`data;`data;`int;`int;`int;`int)];
+countScriptIn: {[tx;h] +/ tx.in.script = h};
+countScriptOut: {[tx;h] +/ tx.out.script = h};
+logic: {[tx;d;r;own]
+  (countScriptIn[tx;bank] = 1) & (countScriptOut[tx;bank] = 1) & (countScriptIn[tx;acct] = 1) & (countScriptOut[tx;acct] = 1) & (r.updated = (r.before + (r.bankafter - r.bankbefore))) & (r.updated >= 0)};
+validator: PlutusV3.spending[`data; DepRed; logic];
+PlutusV3.export[`validator; validator];

@@ -1,0 +1,15 @@
+/ CTF-01 sell NFT (shared payment defect).
+/ Karda transcription of
+/ test/contracts/ctf_01_sell_nft_shared_payment_defect.cabol.
+/ The validator accepts once some output pays the seller at least the
+/ datum price. One seller payment can witness two sale inputs in the
+/ same transaction: the Invariant0 defect. K theorem counts name
+/ constants, so the seller count predicate names a placeholder
+/ constant; the paid sum check itself lives in the body.
+/theorem[OnePaymentCanWitnessSale; spending; assume_valid_context; const[seller_stub; keyaddress; '']; outputs_at_address[seller_stub; 1]; datum.price > 0; implies_accepts]
+imports:`PlutusV3;
+SaleDat: PlutusV3.constr[0; `seller`price ! (`data;`int)];
+paidAda: {[tx;addr] +/ tx.out.lovelace * tx.out.addr = addr};
+logic: {[tx;d;r;own] paidAda[tx;d.seller] >= d.price};
+validator: PlutusV3.spending[SaleDat; `data; logic];
+PlutusV3.export[`validator; validator];

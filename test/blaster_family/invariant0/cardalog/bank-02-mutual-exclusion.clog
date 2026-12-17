@@ -1,0 +1,36 @@
+% Bank 02 mutual exclusion (increase branch defect).
+% CardaLog transcription of
+% test/contracts/bank_02_mutual_exclusion_increase_branch_defect.cabol.
+%
+% The account script preserves the owner but its IncreaseBalance
+% branch needs no owner signature, while the bank reads a negative
+% delta as a withdrawal. Spending the victim account through the
+% increase branch therefore withdraws without the owner: the
+% Invariant0 defect.
+theorem(IncreaseBranchCanSpendWithdrawal, spending) :-
+    assume_valid_context,
+    const(account_script, scripthash, '12345612345612345612345612345612345612345612345612345652'),
+    const(bank_script, scripthash, 'abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef52'),
+    inputs_at_script(account_script, 1),
+    outputs_at_script(account_script, 1),
+    datum_field(owner_pkh, eq, datum(owner_pkh)),
+    accepts.
+
+:- module(bank_02_mutual_exclusion, [spend/1]).
+:- use_module(cardano_plutus_v3).
+
+:- data account_datum/2 = [account_datum(integer, pkh) -> constr(0)].
+:- data account_redeemer/4 = [account_redeemer(data, integer, integer, integer) -> constr(0)].
+
+spend(script_context(Tx, Redeemer, spending_script(_, just(RawDatum)))) :-
+    decode_data(RawDatum, account_datum(_, Owner)),
+    decode_data(Redeemer, account_redeemer(_, _, _, BalanceAfter)),
+    count_at_script_out(Tx, script_hash('12345612345612345612345612345612345612345612345612345652'), N),
+    N >= 1,
+    tx_output(Tx, 0, First),
+    out_script_hash(First, script_hash('12345612345612345612345612345612345612345612345612345652')),
+    out_inline_datum(First, NextRaw),
+    decode_data(NextRaw, account_datum(BalanceAfter, Owner)).
+
+count_at_script_out(Tx, H, N) :-
+    count_all(I, (tx_output(Tx, I, Out), out_script_hash(Out, H)), N).

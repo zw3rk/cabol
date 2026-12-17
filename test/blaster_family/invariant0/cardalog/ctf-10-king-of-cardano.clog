@@ -1,0 +1,37 @@
+% CTF-10 king of Cardano (extra continuation defect).
+% CardaLog transcription of
+% test/contracts/ctf_10_king_of_cardano_extra_continuation_defect.cabol.
+%
+% The overthrow branch finds one continuing king output and checks
+% it, but never requires exactly one king-script output. A second
+% king output with the attacker's datum rides along in the same
+% transaction: the Invariant0 defect.
+theorem(OverthrowCanCreateExtraKingContinuation, spending) :-
+    assume_valid_context,
+    const(king_script, scripthash, 'abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef40'),
+    outputs_at_script(king_script, 2),
+    outputs_at_address(redeemer(previous_king_address), at_least(1)),
+    datum_field(competition_closed, eq, 0),
+    accepts.
+
+:- module(ctf_10_king_of_cardano, [spend/1]).
+:- use_module(cardano_plutus_v3).
+
+:- data king_datum/2 = [king_datum(data, integer) -> constr(0)].
+:- data king_redeemer/5 = [king_redeemer(data, integer, data, policy_id, asset_name) -> constr(0)].
+
+spend(script_context(Tx, Redeemer, spending_script(_, just(RawDatum)))) :-
+    decode_data(RawDatum, king_datum(_, _)),
+    decode_data(Redeemer, king_redeemer(PreviousKing, PreviousBid, _, UniquePolicy, UniqueToken)),
+    count_at_script_out(Tx, script_hash('abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef40'), 2),
+    asset_at_script_out(Tx, script_hash('abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef40'), UniquePolicy, UniqueToken, 1),
+    paid_count(Tx, PreviousKing, PreviousBid).
+
+count_at_script_out(Tx, H, N) :-
+    count_all(I, (tx_output(Tx, I, Out), out_script_hash(Out, H)), N).
+asset_at_script_out(Tx, H, Pol, Tok, Total) :-
+    sum_all(Q, (tx_output(Tx, _, Out), out_script_hash(Out, H), out_asset(Out, Pol, Tok, Q)), Total).
+paid_count(Tx, Addr, Amount) :-
+    count_all(I, (tx_output(Tx, I, Out), out_address(Out, Addr),
+                  out_lovelace(Out, Ada), Ada >= Amount), N),
+    N >= 1.

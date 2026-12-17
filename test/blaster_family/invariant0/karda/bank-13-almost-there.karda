@@ -1,0 +1,20 @@
+/ Bank 13 almost there (cheque id defect).
+/ Karda transcription of
+/ test/contracts/bank_13_almost_there_cheque_id_defect.cabol.
+/ The datum carries valid cheque ids and spending consumes one,
+/ but the signature authenticates only the amount, not the cheque
+/ id. A signature made for one id replays under another valid id
+/ at the same amount: the Invariant0 defect.
+/theorem[AmountSignatureCanUseDifferentChequeId; spending; assume_valid_context; const[account_script; scripthash; '63636363636363636363636363636363636363636363636363636363']; const[bank_script; scripthash; 'abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef63']; inputs_at_script[account_script; 1]; outputs_at_script[account_script; 1]; redeemer.amount > 0; implies_accepts]
+imports:`PlutusV3;
+bank: 0xabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef63;
+acct: 0x63636363636363636363636363636363636363636363636363636363;
+Acct3: PlutusV3.constr[0; `balance`owner`validids ! (`int;`pkh;`data)];
+CheqRed: PlutusV3.constr[0; `chequeid`amount`key`signature`before`after`x`y ! (`int;`int;`bytes;`bytes;`data;`data;`int;`data)];
+countScriptIn: {[tx;h] +/ tx.in.script = h};
+countScriptOut: {[tx;h] +/ tx.out.script = h};
+logic: {[tx;d;r;own]
+  [ fd: Acct3 $ tx.out.datum @ 0;
+    (countScriptIn[tx;bank] >= 1) & (countScriptOut[tx;acct] >= 1) & (d.validids ~ r.before) & ((tx.out.script @ 0) = acct) & (fd.owner = d.owner) & (fd.balance = (d.balance - r.amount)) & (fd.validids ~ r.after) & (PlutusV3.blake2b224[r.key] = d.owner) & PlutusV3.verifyEd25519[r.key; PlutusV3.serialise[PlutusV3.iData[r.amount]]; r.signature] ]};
+validator: PlutusV3.spending[Acct3; CheqRed; logic];
+PlutusV3.export[`validator; validator];

@@ -1,0 +1,19 @@
+/ Bank 11 cheques (unbound key defect).
+/ Karda transcription of
+/ test/contracts/bank_11_cheques_unbound_key_defect.cabol.
+/ The cheque branch verifies some key signed the amount, but never
+/ binds that key to the account datum owner. An attacker-signed
+/ cheque spends a victim account: the Invariant0 defect.
+/theorem[AttackerChequeKeyCanSpendVictimAccount; spending; assume_valid_context; const[account_script; scripthash; '61616161616161616161616161616161616161616161616161616161']; const[bank_script; scripthash; 'abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef61']; inputs_at_script[account_script; 1]; outputs_at_script[account_script; 1]; redeemer.amount > 0; implies_accepts]
+imports:`PlutusV3;
+bank: 0xabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef61;
+acct: 0x61616161616161616161616161616161616161616161616161616161;
+Acct: PlutusV3.constr[0; `balance`owner ! (`int;`pkh)];
+CheqRed: PlutusV3.constr[0; `amount`key`signature`x`y ! (`int;`bytes;`bytes;`int;`data)];
+countScriptIn: {[tx;h] +/ tx.in.script = h};
+countScriptOut: {[tx;h] +/ tx.out.script = h};
+logic: {[tx;d;r;own]
+  [ fd: Acct $ tx.out.datum @ 0;
+    (countScriptIn[tx;bank] >= 1) & (countScriptOut[tx;acct] >= 1) & ((tx.out.script @ 0) = acct) & (fd.owner = d.owner) & (fd.balance = (d.balance - r.amount)) & PlutusV3.verifyEd25519[r.key; PlutusV3.serialise[PlutusV3.iData[r.amount]]; r.signature] ]};
+validator: PlutusV3.spending[Acct; CheqRed; logic];
+PlutusV3.export[`validator; validator];

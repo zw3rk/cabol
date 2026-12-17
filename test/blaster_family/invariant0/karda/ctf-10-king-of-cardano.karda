@@ -1,0 +1,19 @@
+/ CTF-10 king of Cardano (extra continuation defect).
+/ Karda transcription of
+/ test/contracts/ctf_10_king_of_cardano_extra_continuation_defect.cabol.
+/ The overthrow branch finds one continuing king output holding
+/ the unique token and checks the refund, but never requires
+/ exactly one king output, so a second king output rides along:
+/ the Invariant0 defect.
+/theorem[OverthrowCanCreateExtraKingContinuation; spending; assume_valid_context; const[king_script; scripthash; 'abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef40']; outputs_at_script[king_script; 2]; const[prev_stub; keyaddress; '']; outputs_at_address[prev_stub; 1]; datum.closed = 0; implies_accepts]
+imports:`PlutusV3;
+king: 0xabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef40;
+KingDat: PlutusV3.constr[0; `prev`closed ! (`data;`int)];
+KingRed: PlutusV3.constr[0; `prev`prevbid`attacker`uniqpol`uniqtok ! (`data;`int;`data;`bytes28;`asset)];
+countScriptOut: {[tx;h] +/ tx.out.script = h};
+assetScriptOut: {[tx;h;pol;tok] +/ (tx.out.asset . (pol;tok)) * tx.out.script = h};
+paidCount: {[tx;addr;amt] 1 <= +/ (tx.out.lovelace >= amt) * (tx.out.addr = addr)};
+logic: {[tx;d;r;own]
+  (countScriptOut[tx;king] = 2) & (assetScriptOut[tx;king;r.uniqpol;r.uniqtok] = 1) & paidCount[tx;r.prev;r.prevbid]};
+validator: PlutusV3.spending[KingDat; KingRed; logic];
+PlutusV3.export[`validator; validator];

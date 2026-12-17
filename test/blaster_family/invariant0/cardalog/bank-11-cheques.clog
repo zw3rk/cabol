@@ -1,0 +1,47 @@
+% Bank 11 cheques (unbound key defect).
+% CardaLog transcription of
+% test/contracts/bank_11_cheques_unbound_key_defect.cabol.
+%
+% The cheque branch verifies some key signed the amount, but never
+% binds that key to the account datum owner. An attacker-signed
+% cheque therefore spends a victim account: the Invariant0 defect.
+theorem(AttackerChequeKeyCanSpendVictimAccount, spending) :-
+    assume_valid_context,
+    const(account_script, scripthash, '61616161616161616161616161616161616161616161616161616161'),
+    const(bank_script, scripthash, 'abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef61'),
+    inputs_at_script(account_script, 1),
+    outputs_at_script(account_script, 1),
+    redeemer_field(cheque_amount, gt, 0),
+    accepts.
+
+:- module(bank_11_cheques, [spend/1]).
+:- use_module(cardano_plutus_v3).
+
+% Wire note: the CABOL transcription carries the cheque fields in
+% Constr 0 (the Aiken original's sum tag 2 is a theorem-level
+% hypothesis there); CardaLog mirrors the CABOL wire exactly.
+
+:- data account_datum/2 = [account_datum(integer, pkh) -> constr(0)].
+:- data cheque_redeemer/5 = [cheque_redeemer(integer, bytes, bytes, integer, data) -> constr(0)].
+
+spend(script_context(Tx, Redeemer, spending_script(_, just(RawDatum)))) :-
+    decode_data(RawDatum, account_datum(Balance, Owner)),
+    decode_data(Redeemer, cheque_redeemer(Amount, Key, Signature, _, _)),
+    count_at_script_in(Tx, script_hash('abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef61'), BankIns),
+    BankIns >= 1,
+    count_at_script_out(Tx, script_hash('61616161616161616161616161616161616161616161616161616161'), AccountOuts),
+    AccountOuts >= 1,
+    tx_output(Tx, 0, First),
+    out_script_hash(First, script_hash('61616161616161616161616161616161616161616161616161616161')),
+    out_inline_datum(First, NextRaw),
+    decode_data(NextRaw, account_datum(OutBalance, Owner)),
+    Expected is Balance - Amount,
+    OutBalance =:= Expected,
+    i_data(Amount, AmountData),
+    serialise_data(AmountData, Message),
+    verify_ed25519(Key, Message, Signature).
+
+count_at_script_in(Tx, H, N) :-
+    count_all(I, (tx_input(Tx, I, In), in_output(In, Out), out_script_hash(Out, H)), N).
+count_at_script_out(Tx, H, N) :-
+    count_all(I, (tx_output(Tx, I, Out), out_script_hash(Out, H)), N).
