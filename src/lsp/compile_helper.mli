@@ -51,6 +51,13 @@ type error =
       check or lowering failure, dispatched by filename through
       [Frontend_adapter]; the payload concatenates the backend
       diagnostics. Machine stage ["frontend"]. *)
+  | Midnight_diagnostics_error of
+      Cabol_midnight.Checked_input.diagnostic list
+  (** Sibling-frontend Midnight admission failure (source claiming
+      no MIDNIGHT-ZKIR-V1 target, or failing its family's Midnight
+      checker), dispatched by filename through [Frontend_adapter].
+      Machine stage ["frontend"] with the first diagnostic's
+      file/line/column/code populated. *)
 
 (** The Target_error payload produced when a MIDNIGHT-ZKIR-V1 document is
     compiled through the UPLC path; names the Midnight command to use. *)

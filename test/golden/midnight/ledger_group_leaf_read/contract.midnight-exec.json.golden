@@ -85,14 +85,6 @@
           "storage": null,
           "constant": null,
           "descriptor": "d1"
-        },
-        {
-          "id": "wire-0005",
-          "type": "Uint<64>",
-          "role": null,
-          "storage": null,
-          "constant": null,
-          "descriptor": "d1"
         }
       ],
       "body": [
@@ -110,20 +102,15 @@
           "disclosure": false
         },
         {
-          "step": "eval",
-          "into": "wire-0005",
-          "expr": { "kind": "reference", "wire": "wire-0003" }
-        },
-        {
           "step": "return",
-          "wire": "wire-0005",
+          "wire": "wire-0003",
           "returnType": "Uint<64>",
           "returnDescriptor": "d1"
         }
       ],
       "transcriptOrder": [
         { "seq": 0, "kind": "query-read", "cell": 1, "stepIndex": "body[0]" },
-        { "seq": 1, "kind": "return", "stepIndex": "body[3]" }
+        { "seq": 1, "kind": "return", "stepIndex": "body[2]" }
       ],
       "status": "ready",
       "unavailable": null

@@ -65,27 +65,14 @@
           "constant": null,
           "name": "counter",
           "descriptor": "d0"
-        },
-        {
-          "id": "wire-0003",
-          "type": "Uint<64>",
-          "role": null,
-          "storage": null,
-          "constant": null,
-          "descriptor": "d0"
         }
       ],
       "body": [
         {
-          "step": "eval",
-          "into": "wire-0003",
-          "expr": { "kind": "reference", "wire": "wire-0001" }
-        },
-        {
           "step": "query-write",
           "cell": 0,
           "descriptor": "d0",
-          "valueWire": "wire-0003"
+          "valueWire": "wire-0001"
         },
         { "step": "return", "wire": null }
       ],
@@ -100,9 +87,9 @@
           "seq": 1,
           "kind": "query-write",
           "cell": 0,
-          "stepIndex": "body[1]"
+          "stepIndex": "body[0]"
         },
-        { "seq": 2, "kind": "return", "stepIndex": "body[2]" }
+        { "seq": 2, "kind": "return", "stepIndex": "body[1]" }
       ],
       "status": "ready",
       "unavailable": null

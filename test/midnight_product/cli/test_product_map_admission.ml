@@ -1496,29 +1496,54 @@ END CONTRACT MAP-RMW-AND-INSERT-UNIT.
             let circuits = exec_circuits exec in
             let first = List.hd circuits in
             let body = circuit_body first in
+            (* Reference-copy elimination (Exec_ir_emit) makes the
+               insert keyWire the public-input wire directly, so the
+               computed-key mutation prepends a pad-bytes evaluation
+               into a fresh wire and points the insert key at it. *)
+            let pad_step =
+              `Assoc
+                [
+                  ("step", `String "eval");
+                  ("into", `String "wire-0008");
+                  ( "expr",
+                    `Assoc
+                      [ ("kind", `String "pad-bytes"); ("width", `Int 32) ] );
+                ]
+            in
+            let insert_index =
+              let indexed = List.mapi (fun i s -> (i, s)) body in
+              fst
+                (Option.get
+                   (List.find_opt
+                      (fun (_, s) ->
+                        match s with
+                        | `Assoc fields ->
+                            List.assoc_opt "step" fields
+                            = Some (`String "query-map-insert")
+                        | _ -> false)
+                      indexed))
+            in
             let computed =
-              List.map
-                (fun s ->
-                  match s with
-                  | `Assoc fields -> (
-                      match List.assoc_opt "step" fields with
-                      | Some (`String "eval") -> (
-                          match List.assoc_opt "into" fields with
-                          | Some (`String "wire-0004") ->
-                              `Assoc
-                                (List.map
-                                   (fun (k, v) ->
-                                     if k = "expr" then
-                                       (k, `Assoc [ ("kind", `String "pad-bytes"); ("width", `Int 32) ])
-                                     else (k, v))
-                                   fields)
-                          | _ -> s)
-                      | _ -> s)
-                  | _ -> s)
+              List.mapi
+                (fun i s ->
+                  if i = insert_index then
+                    set_step_field s "keyWire" (`String "wire-0008")
+                  else s)
                 body
             in
+            let computed = pad_step :: computed in
+            let with_wires =
+              set_wires first (circuit_wires first @ [ const_bytes32_wire "wire-0008" ])
+            in
+            let mutated_circuit =
+              set_transcript
+                (set_body with_wires (`List computed))
+                (transcript ~inputs:(circuit_inputs first)
+                   ~queries:[ ("query-map-insert", 0, 1); ("query-map-read", 0, 3) ]
+                   ~return_index:4)
+            in
             let mutated =
-              set_circuits exec (set_body first (`List computed) :: List.tl circuits)
+              set_circuits exec (mutated_circuit :: List.tl circuits)
             in
             assert_policy_refuses "computed key" abi mutated));
     "multiple cells refuse with flag 1" >:: (fun _ ->
@@ -1571,8 +1596,8 @@ END CONTRACT MAP-RMW-AND-INSERT-UNIT.
                the rebinding, but the narrow policy resolves each query
                at its own position under single assignment. Transcript is
                unchanged and stays truthful to the edited body. *)
-            let rebound = ref_copy ~into:"wire-0004" ~src:"wire-0008" in
-            let mutated_body = replace_step body 3 rebound in
+            let rebound = ref_copy ~into:"wire-0001" ~src:"wire-0008" in
+            let mutated_body = replace_step body 1 rebound in
             let with_wires =
               set_wires first (circuit_wires first @ [ const_bytes32_wire "wire-0008" ])
             in
@@ -1592,13 +1617,13 @@ END CONTRACT MAP-RMW-AND-INSERT-UNIT.
                single assignment refuses. Transcript rows point at the
                actual query and final-return positions. *)
             let overwrite = ref_copy ~into:"wire-0006" ~src:"wire-0002" in
-            let mutated_body = body_prefix body 5 @ [ overwrite; List.nth body 5 ] in
+            let mutated_body = body_prefix body 3 @ [ overwrite; List.nth body 3 ] in
             let mutated_circuit =
               set_transcript
                 (set_body first (`List mutated_body))
                 (transcript ~inputs:(circuit_inputs first)
-                   ~queries:[ ("query-map-insert", 0, 2); ("query-map-read", 0, 4) ]
-                   ~return_index:6)
+                   ~queries:[ ("query-map-insert", 0, 0); ("query-map-read", 0, 2) ]
+                   ~return_index:4)
             in
             let mutated = set_circuits exec (mutated_circuit :: List.tl circuits) in
             assert_audit_admits "read overwrite" abi mutated;
@@ -1618,18 +1643,18 @@ END CONTRACT MAP-RMW-AND-INSERT-UNIT.
               `Assoc
                 [
                   ("step", `String "return");
-                  ("wire", `String "wire-0005");
+                  ("wire", `String "wire-0002");
                   ("returnType", `String "Uint<64>");
                   ("returnDescriptor", `String "d1");
                 ]
             in
-            let mutated_body = body_prefix body 3 @ [ early ] @ body_from body 3 in
+            let mutated_body = body_prefix body 1 @ [ early ] @ body_from body 1 in
             let mutated_circuit =
               set_transcript
                 (set_body first (`List mutated_body))
                 (transcript ~inputs:(circuit_inputs first)
-                   ~queries:[ ("query-map-insert", 0, 2); ("query-map-read", 0, 5) ]
-                   ~return_index:6)
+                   ~queries:[ ("query-map-insert", 0, 0); ("query-map-read", 0, 3) ]
+                   ~return_index:4)
             in
             let mutated = set_circuits exec (mutated_circuit :: List.tl circuits) in
             assert_audit_admits "early return" abi mutated;
@@ -1644,8 +1669,8 @@ END CONTRACT MAP-RMW-AND-INSERT-UNIT.
                admits the bound constant wire, but the narrow policy
                requires each query origin to resolve to a public input.
                Transcript is unchanged and stays truthful. *)
-            let insert = set_step_field (List.nth body 2) "keyWire" (`String "wire-0008") in
-            let mutated_body = replace_step body 2 insert in
+            let insert = set_step_field (List.nth body 0) "keyWire" (`String "wire-0008") in
+            let mutated_body = replace_step body 0 insert in
             let with_wires =
               set_wires first (circuit_wires first @ [ const_bytes32_wire "wire-0008" ])
             in
@@ -1664,8 +1689,8 @@ END CONTRACT MAP-RMW-AND-INSERT-UNIT.
                admits the bound constant wire, but the narrow policy
                requires each query origin to resolve to a public input.
                Transcript is unchanged and stays truthful. *)
-            let insert = set_step_field (List.nth body 2) "valueWire" (`String "wire-0009") in
-            let mutated_body = replace_step body 2 insert in
+            let insert = set_step_field (List.nth body 0) "valueWire" (`String "wire-0009") in
+            let mutated_body = replace_step body 0 insert in
             let with_wires =
               set_wires first (circuit_wires first @ [ const_u64_wire "wire-0009" ])
             in

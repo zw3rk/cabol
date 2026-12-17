@@ -10,6 +10,47 @@
 > `lode/GAPS.md` / `lode/DEBT.md` track open items; family readiness lives
 > in `lode/language-family/LANGUAGE-READINESS.md`.
 
+## v0.6.0 Lane A Part 2: 5-language Midnight LSP/VS Code + exec-IR optimization (2026-12-17)
+
+- LSP (`src/lsp/`): `cabol.compileToMidnight` now dispatches all five
+  languages. CABOL keeps its byte-for-byte route; PasCard/AdaBasic/
+  CardaLog/Karda Midnight sources are admitted through their own
+  family checker in `Frontend_cli` order (bounded-vector →
+  MapPrivacy composition → Map → Privacy → Checked) via
+  `Frontend_adapter.prepare_midnight` + `Product_service`, rendered by
+  the shared `midnight_ok_of_ir`, so the preview JSON schema (backend
+  mode/policy, Compact, Midnight IR/ABI, preview summary with
+  backendReadiness/proof-adapter status, proof plan, all `directZkir*`,
+  diagnostics) is identical across languages. No-claim and
+  checker-failure sources return `Midnight_diagnostics_error` with
+  located spans in the CABOL error envelope. Live diagnostics route
+  claimed Midnight sources through the Midnight checkers, and the
+  server emits the `"$(zap) Show generated Midnight"` code lens for
+  sibling Midnight documents (UPLC lens otherwise).
+- VS Code: `showGeneratedMidnight`/`showGeneratedMidnightArtifact`
+  when-clauses cover all five languages in editor/title and palette;
+  `midnightView.ts` uses the shared `SOURCE_LANGUAGE_IDS` pattern
+  (active editor, refresh-on-save, close cleanup, hover
+  `sourceLanguage`, `sourceToMidnightSync`).
+- Optimization (measured before/after, 34 measured cells):
+  reference-copy elimination in `Exec_ir_emit` — wires 1386→1149,
+  steps 983→746, exec bytes 641807→563307 (−12.2%), Compact unchanged.
+  Three exec goldens regenerated; map-admission mutation tests and
+  the vector-boundary shape test adapted to the optimized binding
+  (same refusal/binding intent). Official direct-ZKIR bytes unchanged.
+- Tests: Midnight parity suites added in `test_sibling_lsp.ml`
+  (claims, diagnostics, code lens, full preview schema, structured
+  errors, VS Code wiring), `test_compile_helper.ml` (PasCard dispatch
+  + error envelopes), and `test_vscode_extension.ml` (wiring check).
+  Gate: full `midnight_family`/`midnight_product`/map/LSP/unit/per-language
+  runtest exit 0; uniform CLI 190 OK; ZKIR v3 ledger v9 45 OK;
+  `test_midnight` parallel run 790 tests (1 package-golden failure,
+  since blessed and re-verified) with the required sequential
+  `-runner sequential` invocation timing out at 900s with no failures
+  observed in the tests it reached; static binaries link only
+  `libSystem`. Host `cargo` is unavailable (not in PATH or the nix
+  devshell), so the Rust proof-adapter suite could not run here.
+
 ## v0.6.0 Lane A Part 1: uniform 5-language Midnight CLI (2026-12-17)
 
 - Uniform `<lang> midnight [FLAGS] FILE` across `cabol`, `pascard`,

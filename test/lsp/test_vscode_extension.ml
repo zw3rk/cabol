@@ -233,6 +233,76 @@ let () =
   let results = List.map test_file test_files in
   generate_report results;
   
+  (* VS Code Midnight wiring spans all five languages: the
+     package.json when-clauses for showGeneratedMidnight /
+     showGeneratedMidnightArtifact and the midnightView
+     SOURCE_LANGUAGE_IDS set. Located relative to the repo root;
+     skipped (with a printed note) when the extension sources are
+     not reachable from the test cwd. *)
+  (let read_upwards rel =
+     let prefixes = [""; "."; ".."; "../.."; "../../.."; "../../../.."] in
+     let rec go = function
+       | [] -> None
+       | p :: rest ->
+           let path = if p = "" then rel else Filename.concat p rel in
+           if Sys.file_exists path then
+             let ic = open_in_bin path in
+             let content = really_input_string ic (in_channel_length ic) in
+             close_in ic;
+             Some content
+           else go rest
+     in
+     go prefixes
+   in
+   match read_upwards "editors/vscode/package.json" with
+   | None ->
+       Printf.printf "\n%s (extension sources not reachable)\n"
+         (yellow "• VS Code Midnight wiring: skipped")
+   | Some pkg ->
+       let all5 =
+         "editorLangId == cabol || editorLangId == pascard || \
+          editorLangId == adabasic || editorLangId == cardalog || \
+          editorLangId == karda"
+       in
+       let count_subs haystack needle =
+         let n = String.length needle and h = String.length haystack in
+         let rec scan i acc =
+           if i + n > h then acc
+           else if String.sub haystack i n = needle then scan (i+1) (acc+1)
+           else scan (i+1) acc
+         in
+         scan 0 0
+       in
+       let when_count = count_subs pkg all5 in
+       let contains_sub haystack needle =
+         let n = String.length needle and h = String.length haystack in
+         let rec scan i =
+           if i + n > h then false
+           else if String.sub haystack i n = needle then true
+           else scan (i + 1)
+         in
+         scan 0
+       in
+       let view_ok =
+         match read_upwards "editors/vscode/src/midnightView.ts" with
+         | None -> false
+         | Some view ->
+             List.for_all
+               (fun lang -> contains_sub view ("'" ^ lang ^ "'"))
+               ["cabol"; "pascard"; "adabasic"; "cardalog"; "karda"]
+             && contains_sub view "sourceLanguage"
+       in
+       if when_count >= 4 && view_ok then
+         Printf.printf "\n%s\n"
+           (green "• VS Code Midnight wiring: all five languages ✓")
+       else begin
+         Printf.printf "\n%s\n"
+           (red (Printf.sprintf
+             "• VS Code Midnight wiring: BROKEN (when-clauses=%d view_ok=%b)"
+             when_count view_ok));
+         exit 1
+       end);
+
   (* Exit with error if any files failed to parse *)
   let failed = List.filter (fun r -> not r.parse_success) results in
   if List.length failed > 0 then

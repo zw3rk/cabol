@@ -1,7 +1,8 @@
 /**
  * "Show Generated Midnight" command — opens the LSP-compiled Midnight
  * artifacts for the active document in a side-by-side view, and wires
- * selection-sync from the Midnight IR panel back to the CABOL source.
+ * selection-sync from the Midnight IR panel back to the source
+ * (CABOL, PasCard, AdaBasic, CardaLog, or Karda).
  *
  * The LSP server exposes the compile via
  *   workspace/executeCommand("cabol.compileToMidnight", uri)
@@ -148,6 +149,17 @@ function lookupSpan(
 
 /** Reverse lookup: given a 1-based source line, find the FIRST
  *  segment whose span contains it (smallest generated position). */
+/** Source languages served by the unified cabol-lsp Midnight
+ *  side-view. The server dispatches by languageId/extension;
+ *  bidirectional midnight-ir sync applies to every entry. */
+const SOURCE_LANGUAGE_IDS = new Set([
+  'cabol',
+  'pascard',
+  'adabasic',
+  'cardalog',
+  'karda',
+]);
+
 function lookupSpanBySource(
   spans: LocatedSpan[],
   srcLine: number,
@@ -502,7 +514,7 @@ export function registerMidnightView(
     if (typeof arg === 'string') return vscode.Uri.parse(arg);
     if (arg instanceof vscode.Uri) return arg;
     const editor = vscode.window.activeTextEditor;
-    if (editor && editor.document.languageId === 'cabol')
+    if (editor && SOURCE_LANGUAGE_IDS.has(editor.document.languageId))
       return editor.document.uri;
     return undefined;
   }
@@ -512,7 +524,7 @@ export function registerMidnightView(
      UPLC view's lifecycle handling. */
   context.subscriptions.push(
     vscode.workspace.onDidCloseTextDocument((doc) => {
-      if (doc.languageId !== 'cabol') return;
+      if (!SOURCE_LANGUAGE_IDS.has(doc.languageId)) return;
       const sourceKey = doc.uri.toString();
       if (!artifacts.has(sourceKey)) return;
       artifacts.delete(sourceKey);
@@ -549,7 +561,7 @@ export function registerMidnightView(
       const sourceUri = resolveSourceUri(arg);
       if (!sourceUri) {
         vscode.window.showInformationMessage(
-          'cabol.showGeneratedMidnight: active editor must be a CABOL file',
+          'cabol.showGeneratedMidnight: active editor must be a CABOL, PasCard, AdaBasic, CardaLog, or Karda file',
         );
         return;
       }
@@ -578,7 +590,7 @@ export function registerMidnightView(
         const sourceUri = resolveSourceUri(arg);
         if (!sourceUri) {
           vscode.window.showInformationMessage(
-            'cabol.showGeneratedMidnightArtifact: active editor must be a CABOL file',
+            'cabol.showGeneratedMidnightArtifact: active editor must be a CABOL, PasCard, AdaBasic, CardaLog, or Karda file',
           );
           return;
         }
@@ -611,7 +623,7 @@ export function registerMidnightView(
      artifact document for the source. */
   context.subscriptions.push(
     vscode.workspace.onDidSaveTextDocument(async (doc) => {
-      if (doc.languageId !== 'cabol') return;
+      if (!SOURCE_LANGUAGE_IDS.has(doc.languageId)) return;
       const sourceKey = doc.uri.toString();
       if (!artifacts.has(sourceKey)) return;
       const art = await compileAndCache(doc.uri, { silent: true });
@@ -638,8 +650,10 @@ export function registerMidnightView(
           if (!seg) return;
           const sourceUri = vscode.Uri.parse(sourceKey);
           let sourceLine = '';
+          let sourceLanguage = 'cabol';
           try {
             const sourceDoc = await vscode.workspace.openTextDocument(sourceUri);
+            sourceLanguage = sourceDoc.languageId;
             const lineIdx = seg.span.lineStart - 1;
             if (lineIdx >= 0 && lineIdx < sourceDoc.lineCount) {
               sourceLine = sourceDoc.lineAt(lineIdx).text;
@@ -653,7 +667,7 @@ export function registerMidnightView(
             `**Source:** \`${sourceUri.path.split('/').pop()}:${seg.span.lineStart}:${seg.span.colStart + 1}\`\n\n`,
           );
           if (sourceLine !== '') {
-            md.appendCodeblock(sourceLine, 'cabol');
+            md.appendCodeblock(sourceLine, sourceLanguage);
           }
           return new vscode.Hover(md);
         },
@@ -707,7 +721,7 @@ export function registerMidnightView(
       }
 
       // ── source → Midnight IR (opt-in) ─────────────────────────────
-      if (doc.uri.scheme !== 'file' || doc.languageId !== 'cabol') return;
+      if (doc.uri.scheme !== 'file' || !SOURCE_LANGUAGE_IDS.has(doc.languageId)) return;
       const enabled = vscode.workspace
         .getConfiguration('cabol')
         .get<boolean>('midnightView.sourceToMidnightSync', false);

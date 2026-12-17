@@ -39,25 +39,12 @@
           "constant": null,
           "name": "input_value",
           "descriptor": "d0"
-        },
-        {
-          "id": "wire-0002",
-          "type": "Uint<64>",
-          "role": null,
-          "storage": null,
-          "constant": null,
-          "descriptor": "d0"
         }
       ],
       "body": [
         {
-          "step": "eval",
-          "into": "wire-0002",
-          "expr": { "kind": "reference", "wire": "wire-0001" }
-        },
-        {
           "step": "return",
-          "wire": "wire-0002",
+          "wire": "wire-0001",
           "returnType": "Uint<64>",
           "returnDescriptor": "d0"
         }
@@ -69,7 +56,7 @@
           "wire": "wire-0001",
           "descriptor": "d0"
         },
-        { "seq": 1, "kind": "return", "stepIndex": "body[1]" }
+        { "seq": 1, "kind": "return", "stepIndex": "body[0]" }
       ],
       "status": "ready",
       "unavailable": null

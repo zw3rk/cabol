@@ -2669,7 +2669,56 @@ support.
 
 C6 admits no vector ledger, witness or result, dynamic index, computed return,
 post-write guard or capture, or Boolean return. Across the map cases,
-unsupported shapes and unsafe ordering refuse before provider work. The
+unsupported shapes and unsafe ordering refuse before provider work.
+
+#### 5-language Midnight LSP & VS Code support
+
+`cabol-lsp` serves live Midnight support in all five languages, not only
+CABOL. `cabol.compileToMidnight` dispatches by language: CABOL keeps its
+`COMPILER-TARGET. MIDNIGHT-ZKIR-V1` route, and PasCard, AdaBasic, CardaLog
+and Karda sources claiming a Midnight target are admitted through their
+own family's checker (bounded-vector, MapPrivacy composition, Map,
+Privacy, then Checked/Boolean, in the same order as `<lang> midnight`)
+and the shared `Cabol_midnight.Product_service`, returning the identical
+preview JSON schema (`backendMode`, `backendModePolicy`, `compact`,
+`midnightIr`, `midnightAbi`, `midnightPreviewSummary` with
+`backendReadiness`/proof-adapter status, `proofPlan`, `directZkir*`,
+`diagnostics`, `diagnosticsJson`, `errors`). A sibling source claiming
+no Midnight target, or failing its checker, returns structured
+diagnostics with accurate spans in the same error envelope
+(`stage`/`message`/`file`/`line`/`column`/`code`) instead of crashing.
+Live `publishDiagnostics` likewise routes claimed Midnight sources
+through their Midnight checkers (valid Midnight is diagnostic-free),
+and the `"$(zap) Show generated Midnight"` code lens appears for
+Midnight sources in every language alongside the UPLC lens.
+
+In VS Code, `cabol.showGeneratedMidnight` and
+`cabol.showGeneratedMidnightArtifact` are enabled for `cabol`, `pascard`,
+`adabasic`, `cardalog` and `karda` (editor title and command palette,
+matching `cabol.showGeneratedUplc`); the Midnight side-view applies the
+shared `SOURCE_LANGUAGE_IDS` pattern for active-editor checks,
+refresh-on-save, close cleanup, reverse-hover codeblock language, and
+the opt-in `cabol.midnightView.sourceToMidnightSync`.
+
+#### Exec-IR reference-copy elimination (measured)
+
+`Exec_ir_emit` drops plain `eval reference` copy steps (source wire not
+in ledger role; ledger `query-read` steps and map-cell binds are kept),
+rewriting later uses to the source wire and removing the dead wire
+entries. Measured before/after on the 34-cell matrix (7 cases × 5
+languages, minus the absent CABOL `map_balance` fixture; map cases with
+`CABOL_MIDNIGHT_MAP_READS=1`) through the real `<lang> midnight --format
+zkir|compact` pipeline: exec-IR wires 1386 → 1149 (−237), exec steps
+983 → 746 (−237), exec-IR bytes 641807 → 563307 (−78500, −12.2%);
+Compact output is unchanged (32652 bytes). Per case (all languages
+summed): `boolean_transition` wires 48→37, `privacy_bulletin_board`
+216→181, `map_balance` 60→48, `map_transfer` 287→237, `map_accounting`
+245→210, `map_private_transfer` 362→292,
+`bounded_vector_working_return` 168→144. The official direct-ZKIR
+candidate bytes are unaffected (they are emitted from the unchanged
+Midnight IR, not the exec graph).
+
+The
 [capability boundaries and current qualification status](lode/MIDNIGHT_NEXT.md)
 are the maintained reference; [the canonical installed coverage index](lode/critical-review/midnight-native-product-2026-10-16/installed-public-coverage.json)
 links the immutable reports. Existing family fixtures are the source examples:

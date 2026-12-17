@@ -99,10 +99,15 @@ let test_fixed_vector_input_to_scalar_ledger () =
   let write = List.find_opt (fun row -> member "step" row = Some (`String "query-write")) body
     |> required "scalar ledger write was not emitted" in
   let write_wire = member "valueWire" write |> required "ledger write value wire is missing" in
-  let write_value = List.find_opt (fun row -> member "into" row = Some write_wire) body
-    |> required "ledger write value wire has no producer" in
-  let write_expr = member "expr" write_value |> required "ledger write value expression is missing" in
-  check (member "wire" write_expr = member "targetWire" assign)
+  (* Reference-copy elimination (Exec_ir_emit) may bind the write
+     directly to the assign target wire; otherwise the write value
+     is produced by a reference copy of that target. Either shape
+     binds the write to the working local selected from the vector. *)
+  check (Some write_wire = member "targetWire" assign
+         || (let write_value = List.find_opt (fun row -> member "into" row = Some write_wire) body
+             |> required "ledger write value wire has no producer" in
+             let write_expr = member "expr" write_value |> required "ledger write value expression is missing" in
+             member "wire" write_expr = member "targetWire" assign))
     "ledger write is not bound to the working local selected from the vector";
   let return = List.find_opt (fun row -> member "step" row = Some (`String "return")) body
     |> required "working-local return was not emitted" in

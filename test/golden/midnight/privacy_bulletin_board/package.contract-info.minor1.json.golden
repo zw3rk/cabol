@@ -9,8 +9,8 @@
     "irMinorVersion": 1
   },
   "entrypoint": "contract/index.js",
-  "entrypointDigestSha256": "5396b2e96e0173367ea26ba3998576508ef7d91d2322cc841529cb2c107fef51",
-  "execIrDigestSha256": "f745ea5564c5c6f3714c7328a4b44bd11448dbd92bceb7e07f6aefbabfafe98f",
+  "entrypointDigestSha256": "4891bf9de55b877c1a16c866a46b713c3243970dae4b7f84ee05f436288f6818",
+  "execIrDigestSha256": "d8c2d37c029116a7b99613ee6dcd23a598badb00823b9d47b26cb55f5f4389d0",
   "executor": {
     "name": "cabol-compact-executor",
     "version": "0.1.0",

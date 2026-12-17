@@ -266,22 +266,6 @@
           "descriptor": "d1"
         },
         {
-          "id": "wire-0028",
-          "type": "Uint<64>",
-          "role": null,
-          "storage": null,
-          "constant": null,
-          "descriptor": "d1"
-        },
-        {
-          "id": "wire-0029",
-          "type": "Uint<64>",
-          "role": null,
-          "storage": null,
-          "constant": null,
-          "descriptor": "d1"
-        },
-        {
           "id": "wire-0030",
           "type": "Uint<64>",
           "role": null,
@@ -306,14 +290,6 @@
           "descriptor": "d2"
         },
         {
-          "id": "wire-0033",
-          "type": "Uint<64>",
-          "role": null,
-          "storage": null,
-          "constant": null,
-          "descriptor": "d1"
-        },
-        {
           "id": "wire-0034",
           "type": "Uint<64>",
           "role": null,
@@ -328,14 +304,6 @@
           "storage": null,
           "constant": null,
           "descriptor": "d2"
-        },
-        {
-          "id": "wire-0036",
-          "type": "Uint<64>",
-          "role": null,
-          "storage": null,
-          "constant": null,
-          "descriptor": "d1"
         },
         {
           "id": "wire-0037",
@@ -354,14 +322,6 @@
           "descriptor": "d2"
         },
         {
-          "id": "wire-0039",
-          "type": "Uint<64>",
-          "role": null,
-          "storage": null,
-          "constant": null,
-          "descriptor": "d1"
-        },
-        {
           "id": "wire-0040",
           "type": "Uint<64>",
           "role": null,
@@ -376,14 +336,6 @@
           "storage": null,
           "constant": null,
           "descriptor": "d2"
-        },
-        {
-          "id": "wire-0042",
-          "type": "Uint<64>",
-          "role": null,
-          "storage": null,
-          "constant": null,
-          "descriptor": "d1"
         },
         {
           "id": "wire-0043",
@@ -402,14 +354,6 @@
           "descriptor": "d2"
         },
         {
-          "id": "wire-0045",
-          "type": "Uint<64>",
-          "role": null,
-          "storage": null,
-          "constant": null,
-          "descriptor": "d1"
-        },
-        {
           "id": "wire-0046",
           "type": "Uint<64>",
           "role": null,
@@ -424,14 +368,6 @@
           "storage": null,
           "constant": null,
           "descriptor": "d2"
-        },
-        {
-          "id": "wire-0048",
-          "type": "Uint<64>",
-          "role": null,
-          "storage": null,
-          "constant": null,
-          "descriptor": "d1"
         },
         {
           "id": "wire-0049",
@@ -450,14 +386,6 @@
           "descriptor": "d2"
         },
         {
-          "id": "wire-0051",
-          "type": "Uint<64>",
-          "role": null,
-          "storage": null,
-          "constant": null,
-          "descriptor": "d1"
-        },
-        {
           "id": "wire-0052",
           "type": "Uint<64>",
           "role": null,
@@ -472,14 +400,6 @@
           "storage": null,
           "constant": null,
           "descriptor": "d2"
-        },
-        {
-          "id": "wire-0054",
-          "type": "Uint<64>",
-          "role": null,
-          "storage": null,
-          "constant": null,
-          "descriptor": "d1"
         },
         {
           "id": "wire-0055",
@@ -498,14 +418,6 @@
           "descriptor": "d2"
         },
         {
-          "id": "wire-0057",
-          "type": "Uint<64>",
-          "role": null,
-          "storage": null,
-          "constant": null,
-          "descriptor": "d1"
-        },
-        {
           "id": "wire-0058",
           "type": "Uint<64>",
           "role": null,
@@ -520,14 +432,6 @@
           "storage": null,
           "constant": null,
           "descriptor": "d2"
-        },
-        {
-          "id": "wire-0060",
-          "type": "Uint<64>",
-          "role": null,
-          "storage": null,
-          "constant": null,
-          "descriptor": "d1"
         },
         {
           "id": "wire-0061",
@@ -546,14 +450,6 @@
           "descriptor": "d2"
         },
         {
-          "id": "wire-0063",
-          "type": "Uint<64>",
-          "role": null,
-          "storage": null,
-          "constant": null,
-          "descriptor": "d1"
-        },
-        {
           "id": "wire-0064",
           "type": "Uint<64>",
           "role": null,
@@ -568,14 +464,6 @@
           "storage": null,
           "constant": null,
           "descriptor": "d2"
-        },
-        {
-          "id": "wire-0066",
-          "type": "Bytes<1>",
-          "role": null,
-          "storage": null,
-          "constant": null,
-          "descriptor": "d0"
         },
         {
           "id": "wire-0067",
@@ -672,36 +560,18 @@
           "storage": null,
           "constant": null,
           "descriptor": "d0"
-        },
-        {
-          "id": "wire-0079",
-          "type": "Bytes<12>",
-          "role": null,
-          "storage": null,
-          "constant": null,
-          "descriptor": "d3"
         }
       ],
       "body": [
         {
           "step": "eval",
-          "into": "wire-0079",
-          "expr": { "kind": "reference", "wire": "wire-0002" }
-        },
-        {
-          "step": "eval",
           "into": "wire-0067",
           "expr": {
             "kind": "slice",
-            "source": { "wire": "wire-0079" },
+            "source": { "wire": "wire-0002" },
             "offset": 11,
             "width": 1
           }
-        },
-        {
-          "step": "eval",
-          "into": "wire-0066",
-          "expr": { "kind": "reference", "wire": "wire-0001" }
         },
         {
           "step": "eval",
@@ -711,7 +581,7 @@
             "kind": "binary-op",
             "operator": "==",
             "left": { "wire": "wire-0067" },
-            "right": { "wire": "wire-0066" }
+            "right": { "wire": "wire-0001" }
           }
         },
         {
@@ -746,7 +616,7 @@
           "into": "wire-0068",
           "expr": {
             "kind": "slice",
-            "source": { "wire": "wire-0079" },
+            "source": { "wire": "wire-0002" },
             "offset": 10,
             "width": 1
           }
@@ -759,13 +629,8 @@
             "kind": "binary-op",
             "operator": "==",
             "left": { "wire": "wire-0068" },
-            "right": { "wire": "wire-0066" }
+            "right": { "wire": "wire-0001" }
           }
-        },
-        {
-          "step": "eval",
-          "into": "wire-0033",
-          "expr": { "kind": "reference", "wire": "wire-0015" }
         },
         {
           "step": "eval",
@@ -775,7 +640,7 @@
             "kind": "binary-op",
             "operator": "+",
             "left": { "wire": "wire-0031" },
-            "right": { "wire": "wire-0033" }
+            "right": { "wire": "wire-0015" }
           }
         },
         {
@@ -785,7 +650,7 @@
             "kind": "conditional",
             "condition": { "wire": "wire-0035" },
             "then": { "wire": "wire-0034" },
-            "else": { "wire": "wire-0033" }
+            "else": { "wire": "wire-0015" }
           }
         },
         {
@@ -800,7 +665,7 @@
           "into": "wire-0069",
           "expr": {
             "kind": "slice",
-            "source": { "wire": "wire-0079" },
+            "source": { "wire": "wire-0002" },
             "offset": 9,
             "width": 1
           }
@@ -813,13 +678,8 @@
             "kind": "binary-op",
             "operator": "==",
             "left": { "wire": "wire-0069" },
-            "right": { "wire": "wire-0066" }
+            "right": { "wire": "wire-0001" }
           }
-        },
-        {
-          "step": "eval",
-          "into": "wire-0036",
-          "expr": { "kind": "reference", "wire": "wire-0014" }
         },
         {
           "step": "eval",
@@ -829,7 +689,7 @@
             "kind": "binary-op",
             "operator": "+",
             "left": { "wire": "wire-0031" },
-            "right": { "wire": "wire-0036" }
+            "right": { "wire": "wire-0014" }
           }
         },
         {
@@ -839,7 +699,7 @@
             "kind": "conditional",
             "condition": { "wire": "wire-0038" },
             "then": { "wire": "wire-0037" },
-            "else": { "wire": "wire-0036" }
+            "else": { "wire": "wire-0014" }
           }
         },
         {
@@ -854,7 +714,7 @@
           "into": "wire-0070",
           "expr": {
             "kind": "slice",
-            "source": { "wire": "wire-0079" },
+            "source": { "wire": "wire-0002" },
             "offset": 8,
             "width": 1
           }
@@ -867,13 +727,8 @@
             "kind": "binary-op",
             "operator": "==",
             "left": { "wire": "wire-0070" },
-            "right": { "wire": "wire-0066" }
+            "right": { "wire": "wire-0001" }
           }
-        },
-        {
-          "step": "eval",
-          "into": "wire-0039",
-          "expr": { "kind": "reference", "wire": "wire-0013" }
         },
         {
           "step": "eval",
@@ -883,7 +738,7 @@
             "kind": "binary-op",
             "operator": "+",
             "left": { "wire": "wire-0031" },
-            "right": { "wire": "wire-0039" }
+            "right": { "wire": "wire-0013" }
           }
         },
         {
@@ -893,7 +748,7 @@
             "kind": "conditional",
             "condition": { "wire": "wire-0041" },
             "then": { "wire": "wire-0040" },
-            "else": { "wire": "wire-0039" }
+            "else": { "wire": "wire-0013" }
           }
         },
         {
@@ -908,7 +763,7 @@
           "into": "wire-0071",
           "expr": {
             "kind": "slice",
-            "source": { "wire": "wire-0079" },
+            "source": { "wire": "wire-0002" },
             "offset": 7,
             "width": 1
           }
@@ -921,13 +776,8 @@
             "kind": "binary-op",
             "operator": "==",
             "left": { "wire": "wire-0071" },
-            "right": { "wire": "wire-0066" }
+            "right": { "wire": "wire-0001" }
           }
-        },
-        {
-          "step": "eval",
-          "into": "wire-0042",
-          "expr": { "kind": "reference", "wire": "wire-0012" }
         },
         {
           "step": "eval",
@@ -937,7 +787,7 @@
             "kind": "binary-op",
             "operator": "+",
             "left": { "wire": "wire-0031" },
-            "right": { "wire": "wire-0042" }
+            "right": { "wire": "wire-0012" }
           }
         },
         {
@@ -947,7 +797,7 @@
             "kind": "conditional",
             "condition": { "wire": "wire-0044" },
             "then": { "wire": "wire-0043" },
-            "else": { "wire": "wire-0042" }
+            "else": { "wire": "wire-0012" }
           }
         },
         {
@@ -962,7 +812,7 @@
           "into": "wire-0072",
           "expr": {
             "kind": "slice",
-            "source": { "wire": "wire-0079" },
+            "source": { "wire": "wire-0002" },
             "offset": 6,
             "width": 1
           }
@@ -975,13 +825,8 @@
             "kind": "binary-op",
             "operator": "==",
             "left": { "wire": "wire-0072" },
-            "right": { "wire": "wire-0066" }
+            "right": { "wire": "wire-0001" }
           }
-        },
-        {
-          "step": "eval",
-          "into": "wire-0045",
-          "expr": { "kind": "reference", "wire": "wire-0011" }
         },
         {
           "step": "eval",
@@ -991,7 +836,7 @@
             "kind": "binary-op",
             "operator": "+",
             "left": { "wire": "wire-0031" },
-            "right": { "wire": "wire-0045" }
+            "right": { "wire": "wire-0011" }
           }
         },
         {
@@ -1001,7 +846,7 @@
             "kind": "conditional",
             "condition": { "wire": "wire-0047" },
             "then": { "wire": "wire-0046" },
-            "else": { "wire": "wire-0045" }
+            "else": { "wire": "wire-0011" }
           }
         },
         {
@@ -1016,7 +861,7 @@
           "into": "wire-0073",
           "expr": {
             "kind": "slice",
-            "source": { "wire": "wire-0079" },
+            "source": { "wire": "wire-0002" },
             "offset": 5,
             "width": 1
           }
@@ -1029,13 +874,8 @@
             "kind": "binary-op",
             "operator": "==",
             "left": { "wire": "wire-0073" },
-            "right": { "wire": "wire-0066" }
+            "right": { "wire": "wire-0001" }
           }
-        },
-        {
-          "step": "eval",
-          "into": "wire-0048",
-          "expr": { "kind": "reference", "wire": "wire-0010" }
         },
         {
           "step": "eval",
@@ -1045,7 +885,7 @@
             "kind": "binary-op",
             "operator": "+",
             "left": { "wire": "wire-0031" },
-            "right": { "wire": "wire-0048" }
+            "right": { "wire": "wire-0010" }
           }
         },
         {
@@ -1055,7 +895,7 @@
             "kind": "conditional",
             "condition": { "wire": "wire-0050" },
             "then": { "wire": "wire-0049" },
-            "else": { "wire": "wire-0048" }
+            "else": { "wire": "wire-0010" }
           }
         },
         {
@@ -1070,7 +910,7 @@
           "into": "wire-0074",
           "expr": {
             "kind": "slice",
-            "source": { "wire": "wire-0079" },
+            "source": { "wire": "wire-0002" },
             "offset": 4,
             "width": 1
           }
@@ -1083,13 +923,8 @@
             "kind": "binary-op",
             "operator": "==",
             "left": { "wire": "wire-0074" },
-            "right": { "wire": "wire-0066" }
+            "right": { "wire": "wire-0001" }
           }
-        },
-        {
-          "step": "eval",
-          "into": "wire-0051",
-          "expr": { "kind": "reference", "wire": "wire-0009" }
         },
         {
           "step": "eval",
@@ -1099,7 +934,7 @@
             "kind": "binary-op",
             "operator": "+",
             "left": { "wire": "wire-0031" },
-            "right": { "wire": "wire-0051" }
+            "right": { "wire": "wire-0009" }
           }
         },
         {
@@ -1109,7 +944,7 @@
             "kind": "conditional",
             "condition": { "wire": "wire-0053" },
             "then": { "wire": "wire-0052" },
-            "else": { "wire": "wire-0051" }
+            "else": { "wire": "wire-0009" }
           }
         },
         {
@@ -1124,7 +959,7 @@
           "into": "wire-0075",
           "expr": {
             "kind": "slice",
-            "source": { "wire": "wire-0079" },
+            "source": { "wire": "wire-0002" },
             "offset": 3,
             "width": 1
           }
@@ -1137,13 +972,8 @@
             "kind": "binary-op",
             "operator": "==",
             "left": { "wire": "wire-0075" },
-            "right": { "wire": "wire-0066" }
+            "right": { "wire": "wire-0001" }
           }
-        },
-        {
-          "step": "eval",
-          "into": "wire-0054",
-          "expr": { "kind": "reference", "wire": "wire-0008" }
         },
         {
           "step": "eval",
@@ -1153,7 +983,7 @@
             "kind": "binary-op",
             "operator": "+",
             "left": { "wire": "wire-0031" },
-            "right": { "wire": "wire-0054" }
+            "right": { "wire": "wire-0008" }
           }
         },
         {
@@ -1163,7 +993,7 @@
             "kind": "conditional",
             "condition": { "wire": "wire-0056" },
             "then": { "wire": "wire-0055" },
-            "else": { "wire": "wire-0054" }
+            "else": { "wire": "wire-0008" }
           }
         },
         {
@@ -1178,7 +1008,7 @@
           "into": "wire-0076",
           "expr": {
             "kind": "slice",
-            "source": { "wire": "wire-0079" },
+            "source": { "wire": "wire-0002" },
             "offset": 2,
             "width": 1
           }
@@ -1191,13 +1021,8 @@
             "kind": "binary-op",
             "operator": "==",
             "left": { "wire": "wire-0076" },
-            "right": { "wire": "wire-0066" }
+            "right": { "wire": "wire-0001" }
           }
-        },
-        {
-          "step": "eval",
-          "into": "wire-0057",
-          "expr": { "kind": "reference", "wire": "wire-0007" }
         },
         {
           "step": "eval",
@@ -1207,7 +1032,7 @@
             "kind": "binary-op",
             "operator": "+",
             "left": { "wire": "wire-0031" },
-            "right": { "wire": "wire-0057" }
+            "right": { "wire": "wire-0007" }
           }
         },
         {
@@ -1217,7 +1042,7 @@
             "kind": "conditional",
             "condition": { "wire": "wire-0059" },
             "then": { "wire": "wire-0058" },
-            "else": { "wire": "wire-0057" }
+            "else": { "wire": "wire-0007" }
           }
         },
         {
@@ -1232,7 +1057,7 @@
           "into": "wire-0077",
           "expr": {
             "kind": "slice",
-            "source": { "wire": "wire-0079" },
+            "source": { "wire": "wire-0002" },
             "offset": 1,
             "width": 1
           }
@@ -1245,13 +1070,8 @@
             "kind": "binary-op",
             "operator": "==",
             "left": { "wire": "wire-0077" },
-            "right": { "wire": "wire-0066" }
+            "right": { "wire": "wire-0001" }
           }
-        },
-        {
-          "step": "eval",
-          "into": "wire-0060",
-          "expr": { "kind": "reference", "wire": "wire-0006" }
         },
         {
           "step": "eval",
@@ -1261,7 +1081,7 @@
             "kind": "binary-op",
             "operator": "+",
             "left": { "wire": "wire-0031" },
-            "right": { "wire": "wire-0060" }
+            "right": { "wire": "wire-0006" }
           }
         },
         {
@@ -1271,7 +1091,7 @@
             "kind": "conditional",
             "condition": { "wire": "wire-0062" },
             "then": { "wire": "wire-0061" },
-            "else": { "wire": "wire-0060" }
+            "else": { "wire": "wire-0006" }
           }
         },
         {
@@ -1286,7 +1106,7 @@
           "into": "wire-0078",
           "expr": {
             "kind": "slice",
-            "source": { "wire": "wire-0079" },
+            "source": { "wire": "wire-0002" },
             "offset": 0,
             "width": 1
           }
@@ -1299,13 +1119,8 @@
             "kind": "binary-op",
             "operator": "==",
             "left": { "wire": "wire-0078" },
-            "right": { "wire": "wire-0066" }
+            "right": { "wire": "wire-0001" }
           }
-        },
-        {
-          "step": "eval",
-          "into": "wire-0063",
-          "expr": { "kind": "reference", "wire": "wire-0004" }
         },
         {
           "step": "eval",
@@ -1315,7 +1130,7 @@
             "kind": "binary-op",
             "operator": "+",
             "left": { "wire": "wire-0031" },
-            "right": { "wire": "wire-0063" }
+            "right": { "wire": "wire-0004" }
           }
         },
         {
@@ -1325,7 +1140,7 @@
             "kind": "conditional",
             "condition": { "wire": "wire-0065" },
             "then": { "wire": "wire-0064" },
-            "else": { "wire": "wire-0063" }
+            "else": { "wire": "wire-0004" }
           }
         },
         {
@@ -1336,25 +1151,15 @@
           "disclosure": false
         },
         {
-          "step": "eval",
-          "into": "wire-0028",
-          "expr": { "kind": "reference", "wire": "wire-0005" }
-        },
-        {
           "step": "assign",
           "target": "hit_count",
           "targetWire": "wire-0003",
-          "valueWire": "wire-0028",
+          "valueWire": "wire-0005",
           "disclosure": false
         },
         {
-          "step": "eval",
-          "into": "wire-0029",
-          "expr": { "kind": "reference", "wire": "wire-0003" }
-        },
-        {
           "step": "return",
-          "wire": "wire-0029",
+          "wire": "wire-0003",
           "returnType": "Uint<64>",
           "returnDescriptor": "d1"
         }
@@ -1366,7 +1171,7 @@
           "wire": "wire-0001",
           "descriptor": "d0"
         },
-        { "seq": 1, "kind": "return", "stepIndex": "body[77]" }
+        { "seq": 1, "kind": "return", "stepIndex": "body[62]" }
       ],
       "status": "ready",
       "unavailable": null

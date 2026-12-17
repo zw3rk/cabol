@@ -1041,6 +1041,30 @@ class cabol_lsp_server =
           else
           match Lsp_state.get_document state uri with
           | None -> []
+          | Some doc when not (Frontend_kind.is_cabol doc.frontend) ->
+              (* Sibling frontends have no CABOL AST: one lens at the
+                 top of the document, Midnight or UPLC by target claim
+                 (see [Frontend_adapter.code_lens_command]). *)
+              let filename = DocumentUri.to_path uri in
+              let lens_title =
+                Frontend_adapter.code_lens_title doc.frontend ~filename
+                  doc.content
+              in
+              let lens_command =
+                Frontend_adapter.code_lens_command doc.frontend ~filename
+                  doc.content
+              in
+              let range =
+                Range.create
+                  ~start:(Position.create ~line:0 ~character:0)
+                  ~end_:(Position.create ~line:0 ~character:0)
+              in
+              let cmd =
+                Command.create ~title:lens_title ~command:lens_command
+                  ~arguments:[`String (DocumentUri.to_string uri)]
+                  ()
+              in
+              [ CodeLens.create ~range ~command:cmd () ]
           | Some doc ->
             match doc.ast with
             | None -> []

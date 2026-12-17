@@ -83,41 +83,15 @@
           "constant": null,
           "name": "registry",
           "descriptor": "d2"
-        },
-        {
-          "id": "wire-0004",
-          "type": "Bytes<32>",
-          "role": null,
-          "storage": null,
-          "constant": null,
-          "descriptor": "d0"
-        },
-        {
-          "id": "wire-0005",
-          "type": "Field",
-          "role": null,
-          "storage": null,
-          "constant": null,
-          "descriptor": "d1"
         }
       ],
       "body": [
         {
-          "step": "eval",
-          "into": "wire-0004",
-          "expr": { "kind": "reference", "wire": "wire-0002" }
-        },
-        {
-          "step": "eval",
-          "into": "wire-0005",
-          "expr": { "kind": "reference", "wire": "wire-0001" }
-        },
-        {
           "step": "query-map-insert",
           "cell": 0,
           "descriptor": "d2",
-          "keyWire": "wire-0004",
-          "valueWire": "wire-0005",
+          "keyWire": "wire-0002",
+          "valueWire": "wire-0001",
           "mapWrite": {
             "operation": "insert",
             "sourceOperation": "assign",
@@ -145,9 +119,9 @@
           "seq": 2,
           "kind": "query-map-insert",
           "cell": 0,
-          "stepIndex": "body[2]"
+          "stepIndex": "body[0]"
         },
-        { "seq": 3, "kind": "return", "stepIndex": "body[3]" }
+        { "seq": 3, "kind": "return", "stepIndex": "body[1]" }
       ],
       "status": "ready",
       "unavailable": null

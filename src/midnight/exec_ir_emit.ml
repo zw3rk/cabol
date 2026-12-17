@@ -1910,6 +1910,206 @@ let wire_json ctx wire =
     @ Option.to_list
         (Option.map (fun id -> ("descriptor", `String id)) desc_id))
 
+(** Reference-copy elimination over the emitted steps of one circuit.
+    A plain [eval reference] step (source wire not in ledger role —
+    the ledger [query-read] and map-cell binds keep their steps)
+    only copies its source wire into a fresh wire; every later use
+    of the copy wire can read the source wire directly. Drop such
+    steps and their wire entries and rewrite remaining wire
+    references through the (transitive) copy map. Wire ids keep
+    their original names, so surviving references stay stable.
+    Stale-duplicate wires ([_dup_], minted when a re-encountered
+    row must snapshot a value across reassignment) are exempt:
+    eliminating the snapshot copy would re-read the source at use
+    time instead of the value current at duplication time. *)
+let optimize_copy_steps ctx steps wires_json =
+  let role_of wire_id =
+    match Hashtbl.find_opt ctx.wires wire_id with
+    | Some wire -> wire.role
+    | None -> None
+  in
+  let is_dup_wire id =
+    let n = String.length id and m = String.length "_dup_" in
+    let rec go i =
+      i + m <= n && (String.sub id i m = "_dup_" || go (i + 1))
+    in
+    go 0
+  in
+  let copy_map = Hashtbl.create 16 in
+  (* A source wire bound by more than one step may have been rebound
+     between the copy and a later use; rewriting that use to the
+     source would read the later binding. Count producers first. *)
+  let producer_counts = Hashtbl.create 16 in
+  let rec count_producers steps =
+    List.iter
+      (fun step ->
+        match step with
+        | `Assoc fields ->
+            List.iter
+              (fun (k, v) ->
+                match (k, v) with
+                | "then", `List nested -> count_producers nested
+                | "else", `List nested -> count_producers nested
+                | _ -> ())
+              fields;
+            (match assoc_string "into" step with
+            | Some into ->
+                let prev =
+                  Option.value (Hashtbl.find_opt producer_counts into)
+                    ~default:0
+                in
+                Hashtbl.replace producer_counts into (prev + 1)
+            | None -> ())
+        | _ -> ())
+      steps
+  in
+  count_producers steps;
+  let single_producer wire =
+    Option.value (Hashtbl.find_opt producer_counts wire) ~default:0 <= 1
+  in
+  (* Wires read by a stale-duplicate step are the snapshot's base:
+     eliminating the copy that defines such a wire would drop its
+     declaration from under the dup. Collect those sources first. *)
+  let dup_sources = Hashtbl.create 8 in
+  let dup_bases = Hashtbl.create 8 in
+  let rec collect_dup_sources steps =
+    List.iter
+      (fun step ->
+        match step with
+        | `Assoc fields ->
+            List.iter
+              (fun (k, v) ->
+                match (k, v) with
+                | "then", `List nested -> collect_dup_sources nested
+                | "else", `List nested -> collect_dup_sources nested
+                | _ -> ())
+              fields;
+            (match assoc_string "into" step with
+            | Some into when is_dup_wire into ->
+                (* dup wire [base_dup_N]: the base wire's declaration
+                   must survive alongside the duplicate. *)
+                (match
+                   (try Some (String.index into '_') with Not_found -> None)
+                 with
+                | Some idx ->
+                    Hashtbl.replace dup_bases
+                      (String.sub into 0 idx) ()
+                | None -> ());
+                (match assoc "expr" step with
+                | Some (`Assoc expr_fields) -> (
+                    match assoc_string "wire" (`Assoc expr_fields) with
+                    | Some source -> Hashtbl.replace dup_sources source ()
+                    | None -> ())
+                | _ -> ())
+            | _ -> ())
+        | _ -> ())
+      steps
+  in
+  collect_dup_sources steps;
+  let is_dup_source wire = Hashtbl.mem dup_sources wire in
+  let rec collect steps =
+    List.iter
+      (fun step ->
+        match step with
+        | `Assoc fields ->
+            List.iter
+              (fun (k, v) ->
+                match (k, v) with
+                | "then", `List nested -> collect nested
+                | "else", `List nested -> collect nested
+                | _ -> ())
+              fields;
+            if
+            assoc_string "step" step = Some "eval"
+            && (match assoc "expr" step with
+                | Some (`Assoc expr_fields) ->
+                    assoc_string "kind" (`Assoc expr_fields)
+                    = Some "reference"
+                | _ -> false)
+          then
+            (match
+               ( assoc_string "into" step,
+                 match assoc "expr" step with
+                 | Some (`Assoc expr_fields) ->
+                     assoc_string "wire" (`Assoc expr_fields)
+                 | _ -> None )
+             with
+            | Some into, Some source
+              when into <> source
+                   && not (is_dup_wire into)
+                   && not (is_dup_source into)
+                   && not (Hashtbl.mem dup_bases into)
+                   && single_producer source
+                   && role_of source <> Some "ledger"
+                   && role_of into <> Some "ledger" ->
+                Hashtbl.replace copy_map into source
+            | _ -> ())
+        | _ -> ())
+    steps
+  in
+  collect steps;
+  if Hashtbl.length copy_map = 0 then (steps, wires_json)
+  else begin
+    let resolve wire_id =
+      let seen = Hashtbl.create 8 in
+      let rec go current =
+        match Hashtbl.find_opt copy_map current with
+        | Some next when not (Hashtbl.mem seen current) ->
+            Hashtbl.add seen current ();
+            go next
+        | _ -> current
+      in
+      go wire_id
+    in
+    (* Rewrite wire references everywhere except a step's own
+       [into] definition target, and drop copy steps at any nesting
+       depth (conditional arms included). *)
+    let rec rewrite = function
+      | `String s -> `String (resolve s)
+      | `List xs -> `List (List.map rewrite xs)
+      | `Assoc fields ->
+          `Assoc
+            (List.map
+               (fun (k, v) -> if k = "into" then (k, v) else (k, rewrite v))
+               fields)
+      | other -> other
+    in
+    let is_copy_step step =
+      match step with
+      | `Assoc _ -> (
+          match assoc_string "into" step with
+          | Some into -> Hashtbl.mem copy_map into
+          | None -> false)
+      | _ -> false
+    in
+    let rec clean_steps steps =
+      steps
+      |> List.filter (fun step -> not (is_copy_step step))
+      |> List.map (fun step ->
+             match step with
+             | `Assoc fields ->
+                 `Assoc
+                   (List.map
+                      (fun (k, v) ->
+                        match (k, v) with
+                        | "then", `List nested -> (k, `List (clean_steps nested))
+                        | "else", `List nested -> (k, `List (clean_steps nested))
+                        | k, v -> (k, if k = "into" then v else rewrite v))
+                      fields)
+             | other -> rewrite other)
+    in
+    let steps' = clean_steps steps in
+    let wires' =
+      List.filter
+        (fun wire_json ->
+          match assoc_string "id" wire_json with
+          | Some id -> not (Hashtbl.mem copy_map id)
+          | None -> true)
+        wires_json
+    in
+    (List.map rewrite steps', wires')
+  end
+
 let emit_circuit ctx (ir_circuit : circuit) wire_circuit_json =
   let wire_rows_json = assoc_list "wireTable" wire_circuit_json in
   let expr_rows_json = assoc_list "expressionProgram" wire_circuit_json in
@@ -2055,7 +2255,6 @@ let emit_circuit ctx (ir_circuit : circuit) wire_circuit_json =
                     | _ -> None)
                   public_inputs
               in
-              let transcript = transcript_entries input_wires steps in
               let wires_json =
                 Hashtbl.fold (fun _ wire acc -> wire_json ctx wire :: acc) ctx.wires []
                 |> List.sort (fun left right ->
@@ -2063,6 +2262,8 @@ let emit_circuit ctx (ir_circuit : circuit) wire_circuit_json =
                          (Option.value (assoc_string "id" left) ~default:"")
                          (Option.value (assoc_string "id" right) ~default:""))
               in
+              let steps, wires_json = optimize_copy_steps ctx steps wires_json in
+              let transcript = transcript_entries input_wires steps in
               let return_desc =
                 if ir_circuit.return_type = "[]" then Ok None
                 else

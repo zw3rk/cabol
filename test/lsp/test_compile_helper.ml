@@ -2065,6 +2065,70 @@ let cardano_rejected_by_midnight_preview _ =
   | Ok _ -> assert_failure "CARDANO-UPLC-V3 should not compile via Midnight preview"
   | Error _ -> assert_failure "expected Target_error variant"
 
+(** Sibling Midnight dispatch: a PasCard MIDNIGHT-ZKIR-V1 source goes
+    through its own checker + Product_service and returns the same
+    preview schema fields as the CABOL route; a PasCard UPLC source
+    and a broken Midnight source return located
+    [Midnight_diagnostics_error]s. *)
+let pascard_midnight_boolean = {|program BooleanLedgerTransition;
+target MidnightZkirV1;
+circuit transition;
+ledger accepting: Boolean := False;
+params proposed: Boolean;
+begin
+  require(accepting <> proposed);
+  MidnightV1.write(accepting, proposed);
+  return unit
+end.
+|}
+
+let sibling_midnight_preview _ =
+  (match
+     compile_midnight_source ~filename:"boolean_transition.pascard"
+       pascard_midnight_boolean
+   with
+  | Error _ -> assert_failure "expected PasCard Midnight preview Ok"
+  | Ok ok ->
+      assert_equal "experimental-direct-handoff" ok.backend_mode;
+      assert_bool "compact names the circuit"
+        (contains ok.compact "circuit transition");
+      assert_bool "midnightIr parses as JSON"
+        (match parse_json "midnightIr" ok.midnight_ir with
+         | `Assoc _ -> true
+         | _ -> false);
+      assert_bool "preview summary carries backendReadiness"
+        (contains ok.midnight_preview_summary "backendReadiness");
+      assert_bool "directZkirPlan non-empty"
+        (String.length ok.direct_zkir_plan > 0);
+      assert_bool "diagnosticsJson parses"
+        (match parse_json "diagnosticsJson" ok.diagnostics_json with
+         | `Assoc _ -> true
+         | _ -> false));
+  (* UPLC PasCard source: no Midnight claim -> structured error. *)
+  let uplc_src =
+    "program ProbePas;\nuses PlutusV3;\nplutus v3;\nbegin\n  accept\nend.\n"
+  in
+  (match compile_midnight_source ~filename:"probe.pascard" uplc_src with
+  | Ok _ -> assert_failure "UPLC PasCard should not compile to Midnight"
+  | Error (Cabol_lsp.Compile_helper.Midnight_diagnostics_error ds) ->
+      assert_bool "diagnostics non-empty" (ds <> []);
+      let json =
+        Cabol_lsp.Compile_helper.error_to_machine_json
+          (Cabol_lsp.Compile_helper.Midnight_diagnostics_error ds)
+      in
+      assert_bool "machine json code is MIDNIGHT-PRODUCT-INPUT"
+        (contains (Yojson.Safe.to_string json) "MIDNIGHT-PRODUCT-INPUT")
+  | Error _ -> assert_failure "expected Midnight_diagnostics_error");
+  (* Broken Midnight PasCard source: located diagnostics error. *)
+  (match
+     compile_midnight_source ~filename:"boolean_transition.pascard"
+       (pascard_midnight_boolean ^ "garbage token here\n")
+   with
+  | Ok _ -> assert_failure "broken PasCard Midnight should not compile"
+  | Error (Cabol_lsp.Compile_helper.Midnight_diagnostics_error ds) ->
+      assert_bool "broken diagnostics non-empty" (ds <> [])
+  | Error _ -> assert_failure "expected Midnight_diagnostics_error")
+
 let suite =
   "lsp_compile_helper" >::: [
     "well-formed contract compiles to non-empty UPLC+sourcemap"
@@ -2082,6 +2146,8 @@ let suite =
     >:: midnight_preview_includes_direct_zkir_plan;
     "Cardano target is rejected by Midnight preview"
     >:: cardano_rejected_by_midnight_preview;
+    "Sibling PasCard Midnight preview returns full schema"
+    >:: sibling_midnight_preview;
   ]
 
 let () = run_test_tt_main suite

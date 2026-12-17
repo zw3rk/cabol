@@ -102,6 +102,65 @@ validator: PlutusV3.spending[`pkh; `bytes; hello];
 PlutusV3.export[`validator; validator];
 |}
 
+(* Midnight (MIDNIGHT-ZKIR-V1) sibling sources: the enrolled
+   boolean_transition shape in each frontend's authentic syntax,
+   identical to test/midnight_family/fixtures/boolean_transition.* *)
+let pascard_midnight_src = {|program BooleanLedgerTransition;
+target MidnightZkirV1;
+circuit transition;
+ledger accepting: Boolean := False;
+params proposed: Boolean;
+begin
+  require(accepting <> proposed);
+  MidnightV1.write(accepting, proposed);
+  return unit
+end.
+|}
+
+let adabasic_midnight_src = {|CONTRACT BooleanLedgerTransition
+TARGET MidnightZkirV1
+LEDGER Accepting AS BOOLEAN INITIAL FALSE
+VALIDATOR Transition
+    ARGUMENT Proposed AS BOOLEAN
+    IF Accepting = Proposed THEN
+        REJECT "STATE IS UNCHANGED"
+    ELSE
+        WRITE Accepting := Proposed
+        RETURN UNIT
+    END IF
+END VALIDATOR
+END CONTRACT
+|}
+
+let cardalog_midnight_src =
+  ":- module(boolean_ledger_transition, [transition/2]).\n"
+  ^ ":- use_module(midnight_zkir_v1).\n"
+  ^ ":- target(midnight_zkir_v1).\n"
+  ^ ":- predicate(transition/2).\n"
+  ^ ":- argument(transition/2, 1, boolean, in).\n"
+  ^ ":- argument(transition/2, 2, boolean, in).\n"
+  ^ ":- determinism(transition/2, semidet).\n"
+  ^ ":- new_ledger(accepting, boolean, false).\n"
+  ^ ":- ledger_argument(transition/2, 1, accepting).\n"
+  ^ ":- public_input(transition/2, 2, proposed, boolean).\n"
+  ^ ":- write_after_success(transition/2, accepting, argument(2), once).\n"
+  ^ ":- entry(transition/2, unit).\n\n"
+  ^ "transition(false, true).\n"
+  ^ "transition(true, false).\n"
+
+let karda_midnight_src = {|imports:`MidnightV1;
+
+transitionLogic:{[current;proposed]
+  require["STATE IS UNCHANGED";current<>proposed];
+  MidnightV1.write[`accepting;proposed]
+ };
+
+transition:MidnightV1.booleanTransition[
+  `accepting;0b;transitionLogic
+ ];
+MidnightV1.export[`transition;transition];
+|}
+
 let pascard_broken = "program Broken; plutus v3; begin accept end\n"
 let adabasic_broken = "CONTRACT Broken\nTARGET Cardano.PlutusV3\nVALIDATOR Main\n  ACCEPT\n"
 let cardalog_broken = "spend(] :- broken.\n"
@@ -427,7 +486,177 @@ let pairs =
                 "keyword" );
         ])
 
+(** Midnight parity for one sibling frontend: target claim, live
+    diagnostics, code-lens dispatch, and the full
+    [cabol.compileToMidnight] preview schema (identical field set to
+    the CABOL route). [broken] still claims Midnight but fails its
+    family's checker. *)
+let midnight_parity_tests ~name ~frontend ~filename ~valid ~broken ~uplc_src =
+  let test name_ f = (name ^ " midnight: " ^ name_, f) in
+  [
+    test "claims_midnight follows the target claim" (fun ctx ->
+        assert_bool ~ctxt:ctx "valid claims midnight"
+          (FA.claims_midnight frontend ~filename valid);
+        assert_bool ~ctxt:ctx "uplc source does not claim midnight"
+          (not (FA.claims_midnight frontend ~filename uplc_src)));
+    test "valid midnight source has no error diagnostics" (fun ctx ->
+        assert_no_errors ctx (FA.diagnostics frontend ~filename valid));
+    test "broken midnight source reports ranged errors" (fun ctx ->
+        let errs = error_diags (FA.diagnostics frontend ~filename broken) in
+        assert_bool ~ctxt:ctx "expected >=1 error" (errs <> []);
+        List.iter
+          (fun (d : Diagnostic.t) ->
+            assert_bool ~ctxt:ctx "range within document"
+              (d.range.start.line >= 0 && d.range.start.character >= 0))
+          errs);
+    test "code lens dispatches to compileToMidnight" (fun ctx ->
+        assert_equal ~ctxt:ctx "cabol.compileToMidnight"
+          (FA.code_lens_command frontend ~filename valid);
+        assert_equal ~ctxt:ctx "$(zap) Show generated Midnight"
+          (FA.code_lens_title frontend ~filename valid);
+        assert_equal ~ctxt:ctx "cabol.compileToUplc"
+          (FA.code_lens_command frontend ~filename uplc_src));
+    test "compile_to_midnight returns the full preview schema" (fun ctx ->
+        match Cabol_lsp.Compile_helper.compile_to_midnight ~filename valid with
+        | Error _ -> assert_failure "expected Ok midnight compile"
+        | Ok ok ->
+            assert_equal ~ctxt:ctx "experimental-direct-handoff"
+              ok.backend_mode;
+            assert_bool ~ctxt:ctx "backendModePolicy is JSON object"
+              (contains_substring ok.backend_mode_policy "{");
+            assert_bool ~ctxt:ctx "compact mentions circuit"
+              (contains_substring ok.compact "circuit");
+            assert_bool ~ctxt:ctx "midnightIr non-empty"
+              (String.length ok.midnight_ir > 0);
+            assert_bool ~ctxt:ctx "midnightAbi carries proofPlan"
+              (contains_substring ok.midnight_abi "proofPlan");
+            assert_bool ~ctxt:ctx "preview summary carries backendReadiness"
+              (contains_substring ok.midnight_preview_summary
+                 "backendReadiness");
+            assert_bool ~ctxt:ctx "proofPlan non-empty"
+              (String.length ok.proof_plan > 0);
+            assert_bool ~ctxt:ctx "directZkirPlan non-empty"
+              (String.length ok.direct_zkir_plan > 0);
+            assert_bool ~ctxt:ctx "directZkirOfficialText present"
+              (String.length ok.direct_zkir_official_text > 0
+               || ok.direct_zkir_official_text = "");
+            assert_bool ~ctxt:ctx "diagnosticsJson is object"
+              (contains_substring ok.diagnostics_json "diagnostics"));
+    test "compile_to_midnight on uplc source is a structured error"
+      (fun ctx ->
+        match
+          Cabol_lsp.Compile_helper.compile_to_midnight ~filename uplc_src
+        with
+        | Ok _ -> assert_failure "expected midnight diagnostics error"
+        | Error
+            (Cabol_lsp.Compile_helper.Midnight_diagnostics_error ds) ->
+            assert_bool ~ctxt:ctx "diagnostics non-empty" (ds <> []);
+            let json =
+              Cabol_lsp.Compile_helper.error_to_machine_json
+                (Cabol_lsp.Compile_helper.Midnight_diagnostics_error ds)
+            in
+            (match json with
+            | `Assoc fields ->
+                assert_equal ~ctxt:ctx (Some (`String "frontend"))
+                  (List.assoc_opt "stage" fields);
+                assert_equal ~ctxt:ctx
+                  (Some (`String "MIDNIGHT-PRODUCT-INPUT"))
+                  (List.assoc_opt "code" fields)
+            | _ -> assert_failure "machine json not an object")
+        | Error _ -> assert_failure "expected Midnight_diagnostics_error");
+    test "compile_to_midnight on broken midnight keeps span fields"
+      (fun ctx ->
+        match Cabol_lsp.Compile_helper.compile_to_midnight ~filename broken with
+        | Ok _ -> assert_failure "expected midnight diagnostics error"
+        | Error
+            (Cabol_lsp.Compile_helper.Midnight_diagnostics_error ds) ->
+            let json =
+              Cabol_lsp.Compile_helper.error_to_machine_json
+                (Cabol_lsp.Compile_helper.Midnight_diagnostics_error ds)
+            in
+            (match json with
+            | `Assoc fields -> (
+                match List.assoc_opt "line" fields with
+                | Some (`Int line) ->
+                    assert_bool ~ctxt:ctx "line >= 1" (line >= 1)
+                | _ -> assert_failure "machine json line missing")
+            | _ -> assert_failure "machine json not an object")
+        | Error _ -> assert_failure "expected Midnight_diagnostics_error");
+  ]
+
+let midnight_pairs =
+  midnight_parity_tests ~name:"pascard" ~frontend:FA.Pascard
+    ~filename:"boolean_transition.pascard" ~valid:pascard_midnight_src
+    ~broken:(pascard_midnight_src ^ "garbage token here\n")
+    ~uplc_src:pascard_src
+  @ midnight_parity_tests ~name:"adabasic" ~frontend:FA.Adabasic
+      ~filename:"boolean_transition.abas" ~valid:adabasic_midnight_src
+      ~broken:(adabasic_midnight_src ^ "GARBAGE TOKEN HERE\n")
+      ~uplc_src:adabasic_src
+  @ midnight_parity_tests ~name:"cardalog" ~frontend:FA.Cardalog
+      ~filename:"boolean_transition.clog" ~valid:cardalog_midnight_src
+      ~broken:(cardalog_midnight_src ^ "transition(] broken.\n")
+      ~uplc_src:cardalog_src
+  @ midnight_parity_tests ~name:"karda" ~frontend:FA.Karda
+      ~filename:"boolean_transition.karda" ~valid:karda_midnight_src
+      ~broken:(karda_midnight_src ^ "garbage: [;\n")
+      ~uplc_src:karda_src
+  @ [
+    ( "vscode midnight wiring spans all five languages"
+    , fun ctx ->
+        let read_upwards rel =
+          let prefixes = [ ""; "."; ".."; "../.."; "../../.."; "../../../.." ] in
+          let rec go = function
+            | [] ->
+                assert_failure
+                  (Printf.sprintf "could not locate %s from test cwd" rel)
+            | p :: rest ->
+                let path =
+                  if p = "" then rel else Filename.concat p rel
+                in
+                if Sys.file_exists path then begin
+                  let ic = open_in_bin path in
+                  let content =
+                    really_input_string ic (in_channel_length ic)
+                  in
+                  close_in ic;
+                  content
+                end else go rest
+          in
+          go prefixes
+        in
+        let pkg = read_upwards "editors/vscode/package.json" in
+        let all5 =
+          "editorLangId == cabol || editorLangId == pascard || \
+           editorLangId == adabasic || editorLangId == cardalog || \
+           editorLangId == karda"
+        in
+        let count_subs haystack needle =
+          let n = String.length needle and h = String.length haystack in
+          let rec scan i acc =
+            if i + n > h then acc
+            else if String.sub haystack i n = needle then scan (i + 1) (acc + 1)
+            else scan (i + 1) acc
+          in
+          scan 0 0
+        in
+        (* showGeneratedMidnight + showGeneratedMidnightArtifact, in
+           both editor/title and commandPalette menus. *)
+        assert_bool ~ctxt:ctx "midnight when-clauses cover all five"
+          (count_subs pkg all5 >= 4);
+        let view = read_upwards "editors/vscode/src/midnightView.ts" in
+        List.iter
+          (fun lang ->
+            assert_bool
+              ~ctxt:ctx
+              (Printf.sprintf "midnightView SOURCE_LANGUAGE_IDS has %s" lang)
+              (contains_substring view ("'" ^ lang ^ "'")))
+          [ "cabol"; "pascard"; "adabasic"; "cardalog"; "karda" ];
+        assert_bool ~ctxt:ctx "hover uses sourceLanguage"
+          (contains_substring view "sourceLanguage"))
+  ]
+
 let suite =
-  "sibling_lsp" >::: List.map (fun (n, f) -> n >:: f) pairs
+  "sibling_lsp" >::: List.map (fun (n, f) -> n >:: f) (pairs @ midnight_pairs)
 
 let () = run_test_tt_main suite

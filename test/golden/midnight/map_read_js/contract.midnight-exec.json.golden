@@ -91,22 +91,6 @@
           "descriptor": "d2"
         },
         {
-          "id": "wire-0004",
-          "type": "Bytes<32>",
-          "role": null,
-          "storage": null,
-          "constant": null,
-          "descriptor": "d0"
-        },
-        {
-          "id": "wire-0005",
-          "type": "Uint<64>",
-          "role": null,
-          "storage": null,
-          "constant": null,
-          "descriptor": "d1"
-        },
-        {
           "id": "wire-0006",
           "type": "Uint<64>",
           "role": null,
@@ -125,21 +109,11 @@
       ],
       "body": [
         {
-          "step": "eval",
-          "into": "wire-0004",
-          "expr": { "kind": "reference", "wire": "wire-0001" }
-        },
-        {
-          "step": "eval",
-          "into": "wire-0005",
-          "expr": { "kind": "reference", "wire": "wire-0002" }
-        },
-        {
           "step": "query-map-insert",
           "cell": 0,
           "descriptor": "d2",
-          "keyWire": "wire-0004",
-          "valueWire": "wire-0005",
+          "keyWire": "wire-0001",
+          "valueWire": "wire-0002",
           "mapWrite": {
             "operation": "insert",
             "sourceOperation": "assign",
@@ -157,7 +131,7 @@
           "step": "query-map-read",
           "cell": 0,
           "descriptor": "d2",
-          "keyWire": "wire-0004",
+          "keyWire": "wire-0001",
           "into": "wire-0006"
         },
         {
@@ -184,15 +158,15 @@
           "seq": 2,
           "kind": "query-map-insert",
           "cell": 0,
-          "stepIndex": "body[2]"
+          "stepIndex": "body[0]"
         },
         {
           "seq": 3,
           "kind": "query-map-read",
           "cell": 0,
-          "stepIndex": "body[4]"
+          "stepIndex": "body[2]"
         },
-        { "seq": 4, "kind": "return", "stepIndex": "body[5]" }
+        { "seq": 4, "kind": "return", "stepIndex": "body[3]" }
       ],
       "status": "ready",
       "unavailable": null
@@ -248,14 +222,6 @@
           "descriptor": "d1"
         },
         {
-          "id": "wire-0005",
-          "type": "Bytes<32>",
-          "role": null,
-          "storage": null,
-          "constant": null,
-          "descriptor": "d0"
-        },
-        {
           "id": "wire-0006",
           "type": "Map<Bytes<32>, Uint<64>>",
           "role": null,
@@ -271,15 +237,10 @@
           "expr": { "kind": "reference", "wire": "wire-0002" }
         },
         {
-          "step": "eval",
-          "into": "wire-0005",
-          "expr": { "kind": "reference", "wire": "wire-0001" }
-        },
-        {
           "step": "query-map-read",
           "cell": 0,
           "descriptor": "d2",
-          "keyWire": "wire-0005",
+          "keyWire": "wire-0001",
           "into": "wire-0004"
         },
         {
@@ -300,9 +261,9 @@
           "seq": 1,
           "kind": "query-map-read",
           "cell": 0,
-          "stepIndex": "body[2]"
+          "stepIndex": "body[1]"
         },
-        { "seq": 2, "kind": "return", "stepIndex": "body[3]" }
+        { "seq": 2, "kind": "return", "stepIndex": "body[2]" }
       ],
       "status": "ready",
       "unavailable": null

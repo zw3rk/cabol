@@ -272,14 +272,6 @@
           "descriptor": "d11"
         },
         {
-          "id": "wire-0027",
-          "type": "Bytes<12>",
-          "role": null,
-          "storage": null,
-          "constant": null,
-          "descriptor": "d11"
-        },
-        {
           "id": "wire-0028",
           "type": "Bytes<12>",
           "role": null,
@@ -600,23 +592,7 @@
           "descriptor": "d0"
         },
         {
-          "id": "wire-0067",
-          "type": "Bytes<1>",
-          "role": null,
-          "storage": null,
-          "constant": null,
-          "descriptor": "d0"
-        },
-        {
           "id": "wire-0068",
-          "type": "Bytes<1>",
-          "role": null,
-          "storage": null,
-          "constant": null,
-          "descriptor": "d0"
-        },
-        {
-          "id": "wire-0069",
           "type": "Bytes<1>",
           "role": null,
           "storage": null,
@@ -632,28 +608,12 @@
           "descriptor": "d0"
         },
         {
-          "id": "wire-0071",
-          "type": "Bytes<2>",
-          "role": null,
-          "storage": null,
-          "constant": null,
-          "descriptor": "d1"
-        },
-        {
           "id": "wire-0072",
           "type": "Bytes<1>",
           "role": null,
           "storage": null,
           "constant": null,
           "descriptor": "d0"
-        },
-        {
-          "id": "wire-0073",
-          "type": "Bytes<3>",
-          "role": null,
-          "storage": null,
-          "constant": null,
-          "descriptor": "d12"
         },
         {
           "id": "wire-0074",
@@ -664,28 +624,12 @@
           "descriptor": "d0"
         },
         {
-          "id": "wire-0075",
-          "type": "Bytes<4>",
-          "role": null,
-          "storage": null,
-          "constant": null,
-          "descriptor": "d4"
-        },
-        {
           "id": "wire-0076",
           "type": "Bytes<1>",
           "role": null,
           "storage": null,
           "constant": null,
           "descriptor": "d0"
-        },
-        {
-          "id": "wire-0077",
-          "type": "Bytes<5>",
-          "role": null,
-          "storage": null,
-          "constant": null,
-          "descriptor": "d6"
         },
         {
           "id": "wire-0078",
@@ -696,28 +640,12 @@
           "descriptor": "d0"
         },
         {
-          "id": "wire-0079",
-          "type": "Bytes<6>",
-          "role": null,
-          "storage": null,
-          "constant": null,
-          "descriptor": "d10"
-        },
-        {
           "id": "wire-0080",
           "type": "Bytes<1>",
           "role": null,
           "storage": null,
           "constant": null,
           "descriptor": "d0"
-        },
-        {
-          "id": "wire-0081",
-          "type": "Bytes<7>",
-          "role": null,
-          "storage": null,
-          "constant": null,
-          "descriptor": "d3"
         },
         {
           "id": "wire-0082",
@@ -728,28 +656,12 @@
           "descriptor": "d0"
         },
         {
-          "id": "wire-0083",
-          "type": "Bytes<8>",
-          "role": null,
-          "storage": null,
-          "constant": null,
-          "descriptor": "d5"
-        },
-        {
           "id": "wire-0084",
           "type": "Bytes<1>",
           "role": null,
           "storage": null,
           "constant": null,
           "descriptor": "d0"
-        },
-        {
-          "id": "wire-0085",
-          "type": "Bytes<9>",
-          "role": null,
-          "storage": null,
-          "constant": null,
-          "descriptor": "d2"
         },
         {
           "id": "wire-0086",
@@ -760,28 +672,12 @@
           "descriptor": "d0"
         },
         {
-          "id": "wire-0087",
-          "type": "Bytes<10>",
-          "role": null,
-          "storage": null,
-          "constant": null,
-          "descriptor": "d9"
-        },
-        {
           "id": "wire-0088",
           "type": "Bytes<1>",
           "role": null,
           "storage": null,
           "constant": null,
           "descriptor": "d0"
-        },
-        {
-          "id": "wire-0089",
-          "type": "Bytes<11>",
-          "role": null,
-          "storage": null,
-          "constant": null,
-          "descriptor": "d7"
         }
       ],
       "body": [
@@ -802,18 +698,13 @@
         },
         {
           "step": "eval",
-          "into": "wire-0067",
-          "expr": { "kind": "reference", "wire": "wire-0001" }
-        },
-        {
-          "step": "eval",
           "into": "wire-0031",
           "expr": {
             "operatorKind": "equal",
             "kind": "binary-op",
             "operator": "==",
             "left": { "wire": "wire-0029" },
-            "right": { "wire": "wire-0067" }
+            "right": { "wire": "wire-0001" }
           }
         },
         {
@@ -870,20 +761,15 @@
             "kind": "binary-op",
             "operator": "==",
             "left": { "wire": "wire-0068" },
-            "right": { "wire": "wire-0067" }
+            "right": { "wire": "wire-0001" }
           }
-        },
-        {
-          "step": "eval",
-          "into": "wire-0069",
-          "expr": { "kind": "reference", "wire": "wire-0014" }
         },
         {
           "step": "eval",
           "into": "wire-0033",
           "expr": {
             "kind": "bytes-concat",
-            "parts": [ { "wire": "wire-0030" }, { "wire": "wire-0069" } ]
+            "parts": [ { "wire": "wire-0030" }, { "wire": "wire-0014" } ]
           }
         },
         {
@@ -891,7 +777,7 @@
           "into": "wire-0032",
           "expr": {
             "kind": "bytes-concat",
-            "parts": [ { "wire": "wire-0068" }, { "wire": "wire-0069" } ]
+            "parts": [ { "wire": "wire-0068" }, { "wire": "wire-0014" } ]
           }
         },
         {
@@ -929,20 +815,15 @@
             "kind": "binary-op",
             "operator": "==",
             "left": { "wire": "wire-0070" },
-            "right": { "wire": "wire-0067" }
+            "right": { "wire": "wire-0001" }
           }
-        },
-        {
-          "step": "eval",
-          "into": "wire-0071",
-          "expr": { "kind": "reference", "wire": "wire-0013" }
         },
         {
           "step": "eval",
           "into": "wire-0036",
           "expr": {
             "kind": "bytes-concat",
-            "parts": [ { "wire": "wire-0030" }, { "wire": "wire-0071" } ]
+            "parts": [ { "wire": "wire-0030" }, { "wire": "wire-0013" } ]
           }
         },
         {
@@ -950,7 +831,7 @@
           "into": "wire-0035",
           "expr": {
             "kind": "bytes-concat",
-            "parts": [ { "wire": "wire-0070" }, { "wire": "wire-0071" } ]
+            "parts": [ { "wire": "wire-0070" }, { "wire": "wire-0013" } ]
           }
         },
         {
@@ -988,20 +869,15 @@
             "kind": "binary-op",
             "operator": "==",
             "left": { "wire": "wire-0072" },
-            "right": { "wire": "wire-0067" }
+            "right": { "wire": "wire-0001" }
           }
-        },
-        {
-          "step": "eval",
-          "into": "wire-0073",
-          "expr": { "kind": "reference", "wire": "wire-0012" }
         },
         {
           "step": "eval",
           "into": "wire-0039",
           "expr": {
             "kind": "bytes-concat",
-            "parts": [ { "wire": "wire-0030" }, { "wire": "wire-0073" } ]
+            "parts": [ { "wire": "wire-0030" }, { "wire": "wire-0012" } ]
           }
         },
         {
@@ -1009,7 +885,7 @@
           "into": "wire-0038",
           "expr": {
             "kind": "bytes-concat",
-            "parts": [ { "wire": "wire-0072" }, { "wire": "wire-0073" } ]
+            "parts": [ { "wire": "wire-0072" }, { "wire": "wire-0012" } ]
           }
         },
         {
@@ -1047,20 +923,15 @@
             "kind": "binary-op",
             "operator": "==",
             "left": { "wire": "wire-0074" },
-            "right": { "wire": "wire-0067" }
+            "right": { "wire": "wire-0001" }
           }
-        },
-        {
-          "step": "eval",
-          "into": "wire-0075",
-          "expr": { "kind": "reference", "wire": "wire-0011" }
         },
         {
           "step": "eval",
           "into": "wire-0042",
           "expr": {
             "kind": "bytes-concat",
-            "parts": [ { "wire": "wire-0030" }, { "wire": "wire-0075" } ]
+            "parts": [ { "wire": "wire-0030" }, { "wire": "wire-0011" } ]
           }
         },
         {
@@ -1068,7 +939,7 @@
           "into": "wire-0041",
           "expr": {
             "kind": "bytes-concat",
-            "parts": [ { "wire": "wire-0074" }, { "wire": "wire-0075" } ]
+            "parts": [ { "wire": "wire-0074" }, { "wire": "wire-0011" } ]
           }
         },
         {
@@ -1106,20 +977,15 @@
             "kind": "binary-op",
             "operator": "==",
             "left": { "wire": "wire-0076" },
-            "right": { "wire": "wire-0067" }
+            "right": { "wire": "wire-0001" }
           }
-        },
-        {
-          "step": "eval",
-          "into": "wire-0077",
-          "expr": { "kind": "reference", "wire": "wire-0010" }
         },
         {
           "step": "eval",
           "into": "wire-0045",
           "expr": {
             "kind": "bytes-concat",
-            "parts": [ { "wire": "wire-0030" }, { "wire": "wire-0077" } ]
+            "parts": [ { "wire": "wire-0030" }, { "wire": "wire-0010" } ]
           }
         },
         {
@@ -1127,7 +993,7 @@
           "into": "wire-0044",
           "expr": {
             "kind": "bytes-concat",
-            "parts": [ { "wire": "wire-0076" }, { "wire": "wire-0077" } ]
+            "parts": [ { "wire": "wire-0076" }, { "wire": "wire-0010" } ]
           }
         },
         {
@@ -1165,20 +1031,15 @@
             "kind": "binary-op",
             "operator": "==",
             "left": { "wire": "wire-0078" },
-            "right": { "wire": "wire-0067" }
+            "right": { "wire": "wire-0001" }
           }
-        },
-        {
-          "step": "eval",
-          "into": "wire-0079",
-          "expr": { "kind": "reference", "wire": "wire-0009" }
         },
         {
           "step": "eval",
           "into": "wire-0048",
           "expr": {
             "kind": "bytes-concat",
-            "parts": [ { "wire": "wire-0030" }, { "wire": "wire-0079" } ]
+            "parts": [ { "wire": "wire-0030" }, { "wire": "wire-0009" } ]
           }
         },
         {
@@ -1186,7 +1047,7 @@
           "into": "wire-0047",
           "expr": {
             "kind": "bytes-concat",
-            "parts": [ { "wire": "wire-0078" }, { "wire": "wire-0079" } ]
+            "parts": [ { "wire": "wire-0078" }, { "wire": "wire-0009" } ]
           }
         },
         {
@@ -1224,20 +1085,15 @@
             "kind": "binary-op",
             "operator": "==",
             "left": { "wire": "wire-0080" },
-            "right": { "wire": "wire-0067" }
+            "right": { "wire": "wire-0001" }
           }
-        },
-        {
-          "step": "eval",
-          "into": "wire-0081",
-          "expr": { "kind": "reference", "wire": "wire-0008" }
         },
         {
           "step": "eval",
           "into": "wire-0051",
           "expr": {
             "kind": "bytes-concat",
-            "parts": [ { "wire": "wire-0030" }, { "wire": "wire-0081" } ]
+            "parts": [ { "wire": "wire-0030" }, { "wire": "wire-0008" } ]
           }
         },
         {
@@ -1245,7 +1101,7 @@
           "into": "wire-0050",
           "expr": {
             "kind": "bytes-concat",
-            "parts": [ { "wire": "wire-0080" }, { "wire": "wire-0081" } ]
+            "parts": [ { "wire": "wire-0080" }, { "wire": "wire-0008" } ]
           }
         },
         {
@@ -1283,20 +1139,15 @@
             "kind": "binary-op",
             "operator": "==",
             "left": { "wire": "wire-0082" },
-            "right": { "wire": "wire-0067" }
+            "right": { "wire": "wire-0001" }
           }
-        },
-        {
-          "step": "eval",
-          "into": "wire-0083",
-          "expr": { "kind": "reference", "wire": "wire-0007" }
         },
         {
           "step": "eval",
           "into": "wire-0054",
           "expr": {
             "kind": "bytes-concat",
-            "parts": [ { "wire": "wire-0030" }, { "wire": "wire-0083" } ]
+            "parts": [ { "wire": "wire-0030" }, { "wire": "wire-0007" } ]
           }
         },
         {
@@ -1304,7 +1155,7 @@
           "into": "wire-0053",
           "expr": {
             "kind": "bytes-concat",
-            "parts": [ { "wire": "wire-0082" }, { "wire": "wire-0083" } ]
+            "parts": [ { "wire": "wire-0082" }, { "wire": "wire-0007" } ]
           }
         },
         {
@@ -1342,20 +1193,15 @@
             "kind": "binary-op",
             "operator": "==",
             "left": { "wire": "wire-0084" },
-            "right": { "wire": "wire-0067" }
+            "right": { "wire": "wire-0001" }
           }
-        },
-        {
-          "step": "eval",
-          "into": "wire-0085",
-          "expr": { "kind": "reference", "wire": "wire-0006" }
         },
         {
           "step": "eval",
           "into": "wire-0057",
           "expr": {
             "kind": "bytes-concat",
-            "parts": [ { "wire": "wire-0030" }, { "wire": "wire-0085" } ]
+            "parts": [ { "wire": "wire-0030" }, { "wire": "wire-0006" } ]
           }
         },
         {
@@ -1363,7 +1209,7 @@
           "into": "wire-0056",
           "expr": {
             "kind": "bytes-concat",
-            "parts": [ { "wire": "wire-0084" }, { "wire": "wire-0085" } ]
+            "parts": [ { "wire": "wire-0084" }, { "wire": "wire-0006" } ]
           }
         },
         {
@@ -1401,20 +1247,15 @@
             "kind": "binary-op",
             "operator": "==",
             "left": { "wire": "wire-0086" },
-            "right": { "wire": "wire-0067" }
+            "right": { "wire": "wire-0001" }
           }
-        },
-        {
-          "step": "eval",
-          "into": "wire-0087",
-          "expr": { "kind": "reference", "wire": "wire-0005" }
         },
         {
           "step": "eval",
           "into": "wire-0060",
           "expr": {
             "kind": "bytes-concat",
-            "parts": [ { "wire": "wire-0030" }, { "wire": "wire-0087" } ]
+            "parts": [ { "wire": "wire-0030" }, { "wire": "wire-0005" } ]
           }
         },
         {
@@ -1422,7 +1263,7 @@
           "into": "wire-0059",
           "expr": {
             "kind": "bytes-concat",
-            "parts": [ { "wire": "wire-0086" }, { "wire": "wire-0087" } ]
+            "parts": [ { "wire": "wire-0086" }, { "wire": "wire-0005" } ]
           }
         },
         {
@@ -1460,20 +1301,15 @@
             "kind": "binary-op",
             "operator": "==",
             "left": { "wire": "wire-0088" },
-            "right": { "wire": "wire-0067" }
+            "right": { "wire": "wire-0001" }
           }
-        },
-        {
-          "step": "eval",
-          "into": "wire-0089",
-          "expr": { "kind": "reference", "wire": "wire-0003" }
         },
         {
           "step": "eval",
           "into": "wire-0063",
           "expr": {
             "kind": "bytes-concat",
-            "parts": [ { "wire": "wire-0030" }, { "wire": "wire-0089" } ]
+            "parts": [ { "wire": "wire-0030" }, { "wire": "wire-0003" } ]
           }
         },
         {
@@ -1481,7 +1317,7 @@
           "into": "wire-0062",
           "expr": {
             "kind": "bytes-concat",
-            "parts": [ { "wire": "wire-0088" }, { "wire": "wire-0089" } ]
+            "parts": [ { "wire": "wire-0088" }, { "wire": "wire-0003" } ]
           }
         },
         {
@@ -1502,15 +1338,10 @@
           "disclosure": false
         },
         {
-          "step": "eval",
-          "into": "wire-0027",
-          "expr": { "kind": "reference", "wire": "wire-0004" }
-        },
-        {
           "step": "assign",
           "target": "target_text",
           "targetWire": "wire-0002",
-          "valueWire": "wire-0027",
+          "valueWire": "wire-0004",
           "disclosure": false
         },
         {
@@ -1532,7 +1363,7 @@
           "wire": "wire-0001",
           "descriptor": "d0"
         },
-        { "seq": 1, "kind": "return", "stepIndex": "body[89]" }
+        { "seq": 1, "kind": "return", "stepIndex": "body[76]" }
       ],
       "status": "ready",
       "unavailable": null

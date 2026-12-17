@@ -61,6 +61,8 @@ type error =
   | Cps_error of string
   | Codegen_error of string
   | Frontend_error of string
+  | Midnight_diagnostics_error of
+      Cabol_midnight.Checked_input.diagnostic list
 
 let cardano_required_error =
   "cabol.compileToUplc requires COMPILER-TARGET. CARDANO-UPLC-V3; use cabol.compileToMidnight for MIDNIGHT-ZKIR-V1 documents."
@@ -92,6 +94,26 @@ let error_to_machine_json err =
     | Cps_error m -> ("cps", m, null_machine)
     | Codegen_error m -> ("codegen", m, null_machine)
     | Frontend_error m -> ("frontend", m, null_machine)
+    | Midnight_diagnostics_error ds ->
+        let msg =
+          ds
+          |> List.map (fun (d : Cabol_midnight.Checked_input.diagnostic) ->
+                 Printf.sprintf "%s:%d:%d: [%s] %s" d.span.filename
+                   d.span.line_start d.span.col_start d.code d.message)
+          |> String.concat "\n"
+        in
+        let machine =
+          match ds with
+          | [] -> null_machine
+          | d :: _ ->
+              [
+                "file", `String d.span.filename;
+                "line", `Int d.span.line_start;
+                "column", `Int d.span.col_start;
+                "code", `String d.code;
+              ]
+        in
+        ("frontend", msg, machine)
   in
   `Assoc ([ "stage", `String kind; "message", `String msg ] @ machine)
 
@@ -886,26 +908,16 @@ let compile_to_uplc ~filename content : (ok, error) result =
        | exn -> Error (Codegen_error (Printexc.to_string exn)))
     end
 
-let compile_to_midnight ~filename content : (midnight_ok, error) result =
-  match Cabol_parser.Parse.parse_string ~filename content with
-  | Error err -> Error (Parse_error err)
-  | Ok program ->
-    if program.environment.node.compiler_target <> Cabol_common.Ast.MidnightZkirV1
-    then Error (Target_error midnight_required_error)
-    else
-      try
+(** Render every LSP Midnight preview artifact from one prepared
+    [Midnight_ir.t]. Shared by the CABOL route (which lowers the
+    parsed program itself) and the sibling routes (which admit
+    through [Product_service]), so all five languages return the
+    identical preview schema. *)
+let midnight_ok_of_ir ir =
         let backend_mode = Cabol_midnight.Backend.Experimental_direct_handoff in
         let backend_mode_policy =
           Cabol_midnight.Midnight_ir.pp_json
             (Cabol_midnight.Backend.backend_mode_policy_json backend_mode)
-        in
-        let frontend_diagnostics =
-          Cabol_midnight.Backend.frontend_validation_diagnostics program
-        in
-        let lowered_ir = Cabol_midnight.Midnight_ir.lower_program program in
-        let ir =
-          { lowered_ir with
-            diagnostics = frontend_diagnostics @ lowered_ir.diagnostics }
         in
         let compact = Cabol_midnight.Compact_gen.render ir in
         let midnight_ir =
@@ -1003,8 +1015,7 @@ let compile_to_midnight ~filename content : (midnight_ok, error) result =
             ~direct_zkir_raw_artifact_maps ~direct_zkir_comparison
             ~diagnostics_json
         in
-        Ok
-          {
+  {
             backend_mode = Cabol_midnight.Backend.backend_mode_name backend_mode;
             backend_mode_policy;
             compact;
@@ -1035,8 +1046,49 @@ let compile_to_midnight ~filename content : (midnight_ok, error) result =
             diagnostics = ir.diagnostics;
             diagnostics_json;
           }
+
+let compile_to_midnight_cabol ~filename content : (midnight_ok, error) result =
+  match Cabol_parser.Parse.parse_string ~filename content with
+  | Error err -> Error (Parse_error err)
+  | Ok program ->
+    if program.environment.node.compiler_target <> Cabol_common.Ast.MidnightZkirV1
+    then Error (Target_error midnight_required_error)
+    else
+      try
+        let frontend_diagnostics =
+          Cabol_midnight.Backend.frontend_validation_diagnostics program
+        in
+        let lowered_ir = Cabol_midnight.Midnight_ir.lower_program program in
+        let ir =
+          { lowered_ir with
+            diagnostics = frontend_diagnostics @ lowered_ir.diagnostics }
+        in
+        Ok (midnight_ok_of_ir ir)
       with
       | Failure msg -> Error (Codegen_error msg)
       | exn -> Error (Codegen_error (Printexc.to_string exn))
+
+(** Dispatch is by filename extension through [Frontend_adapter]:
+    [.cabol] keeps the CABOL route byte-for-byte; the sibling
+    extensions are admitted through their own Midnight checker and
+    the shared [Product_service], then rendered by the same
+    [midnight_ok_of_ir]. A sibling source claiming no Midnight
+    target, or failing its family's checker, returns
+    [Midnight_diagnostics_error] with located diagnostics. *)
+let compile_to_midnight ~filename content : (midnight_ok, error) result =
+  let frontend = Frontend_adapter.frontend_of_filename filename in
+  if Frontend_adapter.is_cabol frontend then
+    compile_to_midnight_cabol ~filename content
+  else
+    match Frontend_adapter.prepare_midnight frontend ~filename content with
+    | Error diagnostics -> Error (Midnight_diagnostics_error diagnostics)
+    | Ok prepared ->
+        (try
+           Ok
+             (midnight_ok_of_ir
+                (Cabol_midnight.Product_service.ir prepared))
+         with
+         | Failure msg -> Error (Codegen_error msg)
+         | exn -> Error (Codegen_error (Printexc.to_string exn)))
 
 let _ = Ast.dummy_loc  (* keep Cabol_common open non-dead *)

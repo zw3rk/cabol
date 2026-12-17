@@ -151,14 +151,6 @@
           "descriptor": "d4"
         },
         {
-          "id": "wire-0009",
-          "type": "Bytes<32>",
-          "role": null,
-          "storage": null,
-          "constant": null,
-          "descriptor": "d2"
-        },
-        {
           "id": "wire-0010",
           "type": "Bytes<32>",
           "role": null,
@@ -175,36 +167,12 @@
           "descriptor": "d0"
         },
         {
-          "id": "wire-0012",
-          "type": "Bytes<64>",
-          "role": null,
-          "storage": null,
-          "constant": null,
-          "descriptor": "d1"
-        },
-        {
-          "id": "wire-0013",
-          "type": "Bytes<32>",
-          "role": null,
-          "storage": null,
-          "constant": null,
-          "descriptor": "d2"
-        },
-        {
           "id": "wire-0014",
           "type": "Boolean",
           "role": null,
           "storage": null,
           "constant": null,
           "descriptor": "d4"
-        },
-        {
-          "id": "wire-0015",
-          "type": "Bytes<10>",
-          "role": null,
-          "storage": null,
-          "constant": null,
-          "descriptor": "d3"
         },
         {
           "id": "wire-0016",
@@ -278,22 +246,12 @@
         },
         {
           "step": "eval",
-          "into": "wire-0009",
-          "expr": { "kind": "reference", "wire": "wire-0006" }
-        },
-        {
-          "step": "eval",
-          "into": "wire-0015",
-          "expr": { "kind": "reference", "wire": "wire-0002" }
-        },
-        {
-          "step": "eval",
           "into": "wire-0010",
           "expr": {
             "kind": "persistent-hash",
             "inputs": [
-              { "wire": "wire-0015", "descriptor": "d3" },
-              { "wire": "wire-0009", "descriptor": "d2" }
+              { "wire": "wire-0002", "descriptor": "d3" },
+              { "wire": "wire-0006", "descriptor": "d2" }
             ]
           }
         },
@@ -316,26 +274,16 @@
           "valueWire": "wire-0011"
         },
         {
-          "step": "eval",
-          "into": "wire-0012",
-          "expr": { "kind": "reference", "wire": "wire-0001" }
-        },
-        {
           "step": "query-write",
           "cell": 1,
           "descriptor": "d1",
-          "valueWire": "wire-0012"
-        },
-        {
-          "step": "eval",
-          "into": "wire-0013",
-          "expr": { "kind": "reference", "wire": "wire-0007" }
+          "valueWire": "wire-0001"
         },
         {
           "step": "query-write",
           "cell": 2,
           "descriptor": "d2",
-          "valueWire": "wire-0013"
+          "valueWire": "wire-0007"
         },
         { "step": "return", "wire": null }
       ],
@@ -357,21 +305,21 @@
           "seq": 3,
           "kind": "query-write",
           "cell": 0,
-          "stepIndex": "body[11]"
+          "stepIndex": "body[9]"
         },
         {
           "seq": 4,
           "kind": "query-write",
           "cell": 1,
-          "stepIndex": "body[13]"
+          "stepIndex": "body[10]"
         },
         {
           "seq": 5,
           "kind": "query-write",
           "cell": 2,
-          "stepIndex": "body[15]"
+          "stepIndex": "body[11]"
         },
-        { "seq": 6, "kind": "return", "stepIndex": "body[16]" }
+        { "seq": 6, "kind": "return", "stepIndex": "body[12]" }
       ],
       "status": "ready",
       "unavailable": null
@@ -461,14 +409,6 @@
           "descriptor": "d4"
         },
         {
-          "id": "wire-0009",
-          "type": "Bytes<32>",
-          "role": null,
-          "storage": null,
-          "constant": null,
-          "descriptor": "d2"
-        },
-        {
           "id": "wire-0010",
           "type": "Bytes<32>",
           "role": null,
@@ -517,23 +457,7 @@
           "descriptor": "d4"
         },
         {
-          "id": "wire-0016",
-          "type": "Bytes<10>",
-          "role": null,
-          "storage": null,
-          "constant": null,
-          "descriptor": "d3"
-        },
-        {
           "id": "wire-0017",
-          "type": "Bytes<32>",
-          "role": null,
-          "storage": null,
-          "constant": null,
-          "descriptor": "d2"
-        },
-        {
-          "id": "wire-0018",
           "type": "Bytes<32>",
           "role": null,
           "storage": null,
@@ -636,22 +560,12 @@
         },
         {
           "step": "eval",
-          "into": "wire-0009",
-          "expr": { "kind": "reference", "wire": "wire-0005" }
-        },
-        {
-          "step": "eval",
-          "into": "wire-0016",
-          "expr": { "kind": "reference", "wire": "wire-0001" }
-        },
-        {
-          "step": "eval",
           "into": "wire-0010",
           "expr": {
             "kind": "persistent-hash",
             "inputs": [
-              { "wire": "wire-0016", "descriptor": "d3" },
-              { "wire": "wire-0009", "descriptor": "d2" }
+              { "wire": "wire-0001", "descriptor": "d3" },
+              { "wire": "wire-0005", "descriptor": "d2" }
             ]
           }
         },
@@ -661,11 +575,6 @@
           "targetWire": "wire-0006",
           "valueWire": "wire-0010",
           "disclosure": false
-        },
-        {
-          "step": "eval",
-          "into": "wire-0018",
-          "expr": { "kind": "reference", "wire": "wire-0006" }
         },
         {
           "step": "query-read",
@@ -680,7 +589,7 @@
             "operatorKind": "not-equal",
             "kind": "binary-op",
             "operator": "!=",
-            "left": { "wire": "wire-0018" },
+            "left": { "wire": "wire-0006" },
             "right": { "wire": "wire-0017" }
           }
         },
@@ -762,31 +671,26 @@
           "compactTarget": "get_local_witness",
           "stepIndex": "body[5]"
         },
-        {
-          "seq": 2,
-          "kind": "query-read",
-          "cell": 2,
-          "stepIndex": "body[11]"
-        },
+        { "seq": 2, "kind": "query-read", "cell": 2, "stepIndex": "body[8]" },
         {
           "seq": 3,
           "kind": "query-write",
           "cell": 0,
-          "stepIndex": "body[15]"
+          "stepIndex": "body[12]"
         },
         {
           "seq": 4,
           "kind": "query-write",
           "cell": 1,
-          "stepIndex": "body[19]"
+          "stepIndex": "body[16]"
         },
         {
           "seq": 5,
           "kind": "query-write",
           "cell": 2,
-          "stepIndex": "body[22]"
+          "stepIndex": "body[19]"
         },
-        { "seq": 6, "kind": "return", "stepIndex": "body[23]" }
+        { "seq": 6, "kind": "return", "stepIndex": "body[20]" }
       ],
       "status": "ready",
       "unavailable": null

@@ -1284,13 +1284,391 @@ let frontend_diagnostics (f : frontend) ~filename content : D.t list =
     [ D.error ~code:"LSP-FRONTEND" ~message:(Printexc.to_string e)
         ~origin:D.Backend ~language_id:(language_id f) () ]
 
+(* ── Midnight admission (sibling frontends) ──────────────────────── *)
+(* Mirrors the [Frontend_cli.run] dispatch order exactly:
+   bounded-vector, then MapPrivacy composition, then Map, then
+   Privacy, then the Checked (Boolean) route. Each family's own
+   [claims_source] is the selector, so a claimed-but-invalid source
+   fails on its own route with its own located diagnostics instead
+   of falling through to another family. Prepared values come from
+   the shared [Cabol_midnight.Product_service]. *)
+
+module MCI = Cabol_midnight.Checked_input
+module PS = Cabol_midnight.Product_service
+
+let pascard_checked ~filename ~source =
+  match Cabol_pascard.Midnight_syntax.parse ~filename source with
+  | Ok program -> Cabol_pascard.Midnight_check.check program
+  | Error diagnostics ->
+      Error
+        (List.map
+           (fun (d : Cabol_pascard.Midnight_syntax.diagnostic) ->
+             let span = d.span in
+             {
+               MCI.code = d.code;
+               message = d.message;
+               span =
+                 {
+                   MCI.filename = span.file;
+                   line_start = span.start_p.line;
+                   col_start = span.start_p.col;
+                   line_end = span.end_p.line;
+                   col_end = span.end_p.col;
+                 };
+             })
+           diagnostics)
+
+let claims_midnight (f : frontend) ~filename content : bool =
+  try
+    match f with
+    | Cabol -> false
+    | Pascard ->
+        Cabol_pascard.Midnight_bounded_vector.claims_source ~filename
+          ~source:content
+        || Cabol_pascard.Midnight_map_check.claims_composition_source
+             ~filename ~source:content
+        || Cabol_pascard.Midnight_map_check.claims_source ~filename
+             ~source:content
+        || Cabol_pascard.Midnight_privacy_check.claims_source ~filename
+             ~source:content
+        || Cabol_pascard.Midnight_syntax.claims_source ~filename
+             ~source:content
+    | Adabasic ->
+        Cabol_adabasic.Midnight_bounded_vector.claims_source ~filename
+          ~source:content
+        || Cabol_adabasic.Midnight_map_check.claims_composition_source
+             ~filename ~source:content
+        || Cabol_adabasic.Midnight_map_check.claims_source ~filename
+             ~source:content
+        || Cabol_adabasic.Midnight_privacy_check.claims_source ~filename
+             ~source:content
+        || Cabol_adabasic.Midnight_syntax.claims_source ~filename
+             ~source:content
+    | Cardalog ->
+        Cabol_cardalog.Midnight_vector_check.claims_source ~filename
+          ~source:content
+        || Cabol_cardalog.Midnight_map_check.claims_composition_source
+             ~filename ~source:content
+        || Cabol_cardalog.Midnight_map_check.claims_source ~filename
+             ~source:content
+        || Cabol_cardalog.Midnight_privacy_check.claims_source ~filename
+             ~source:content
+        || Cabol_cardalog.Midnight_syntax.claims_source ~filename
+             ~source:content
+    | Karda ->
+        Cabol_karda.Midnight_vector_check.claims_source ~filename
+          ~source:content
+        || Cabol_karda.Midnight_map_check.claims_composition_source
+             ~filename ~source:content
+        || Cabol_karda.Midnight_map_check.claims_source ~filename
+             ~source:content
+        || Cabol_karda.Midnight_privacy_check.claims_source ~filename
+             ~source:content
+        || Cabol_karda.Midnight_frontend.claims_source ~filename
+             ~source:content
+  with _ -> false
+
+let midnight_not_claimed_diag (f : frontend) ~filename : MCI.diagnostic =
+  {
+    MCI.code = "MIDNIGHT-PRODUCT-INPUT";
+    message =
+      Printf.sprintf
+        "cabol.compileToMidnight requires a MIDNIGHT-ZKIR-V1 source; this \
+         %s document does not claim a Midnight target. Use \
+         cabol.compileToUplc for CARDANO-UPLC-V3 documents."
+        (language_id f);
+    span =
+      {
+        MCI.filename;
+        line_start = 1;
+        col_start = 0;
+        line_end = 1;
+        col_end = 0;
+      };
+  }
+
+let prepare_midnight (f : frontend) ~filename content :
+    (PS.prepared, MCI.diagnostic list) result =
+  try
+    match f with
+    | Cabol ->
+        Error
+          [
+            {
+              MCI.code = "LSP-FRONTEND";
+              message =
+                "CABOL Midnight route is owned by Compile_helper, not \
+                 Frontend_adapter";
+              span =
+                {
+                  MCI.filename;
+                  line_start = 1;
+                  col_start = 0;
+                  line_end = 1;
+                  col_end = 0;
+                };
+            };
+          ]
+    | Pascard ->
+        if
+          Cabol_pascard.Midnight_bounded_vector.claims_source ~filename
+            ~source:content
+        then
+          (match
+             Cabol_pascard.Midnight_bounded_vector.check_source ~filename
+               ~source:content
+           with
+          | Error ds -> Error ds
+          | Ok checked -> PS.prepare_bounded_vector checked)
+        else if
+          Cabol_pascard.Midnight_map_check.claims_composition_source
+            ~filename ~source:content
+        then
+          (match
+             Cabol_pascard.Midnight_map_check.check_composition_source
+               ~filename ~source:content
+           with
+          | Error ds -> Error ds
+          | Ok checked -> PS.prepare_map_privacy checked)
+        else if
+          Cabol_pascard.Midnight_map_check.claims_source ~filename
+            ~source:content
+        then
+          (match
+             Cabol_pascard.Midnight_map_check.check_source ~filename
+               ~source:content
+           with
+          | Error ds -> Error ds
+          | Ok checked -> PS.prepare_map checked)
+        else if
+          Cabol_pascard.Midnight_privacy_check.claims_source ~filename
+            ~source:content
+        then
+          (match
+             Cabol_pascard.Midnight_privacy_check.check_source ~filename
+               ~source:content
+           with
+          | Error ds -> Error ds
+          | Ok checked -> PS.prepare_privacy checked)
+        else if
+          Cabol_pascard.Midnight_syntax.claims_source ~filename
+            ~source:content
+        then
+          (match pascard_checked ~filename ~source:content with
+          | Error ds -> Error ds
+          | Ok checked -> PS.prepare_checked checked)
+        else Error [ midnight_not_claimed_diag f ~filename ]
+    | Adabasic ->
+        if
+          Cabol_adabasic.Midnight_bounded_vector.claims_source ~filename
+            ~source:content
+        then
+          (match
+             Cabol_adabasic.Midnight_bounded_vector.check_source ~filename
+               ~source:content
+           with
+          | Error ds -> Error ds
+          | Ok checked -> PS.prepare_bounded_vector checked)
+        else if
+          Cabol_adabasic.Midnight_map_check.claims_composition_source
+            ~filename ~source:content
+        then
+          (match
+             Cabol_adabasic.Midnight_map_check.check_composition_source
+               ~filename ~source:content
+           with
+          | Error ds -> Error ds
+          | Ok checked -> PS.prepare_map_privacy checked)
+        else if
+          Cabol_adabasic.Midnight_map_check.claims_source ~filename
+            ~source:content
+        then
+          (match
+             Cabol_adabasic.Midnight_map_check.check_source ~filename
+               ~source:content
+           with
+          | Error ds -> Error ds
+          | Ok checked -> PS.prepare_map checked)
+        else if
+          Cabol_adabasic.Midnight_privacy_check.claims_source ~filename
+            ~source:content
+        then
+          (match
+             Cabol_adabasic.Midnight_privacy_check.check_source ~filename
+               ~source:content
+           with
+          | Error ds -> Error ds
+          | Ok checked -> PS.prepare_privacy checked)
+        else if
+          Cabol_adabasic.Midnight_syntax.claims_source ~filename
+            ~source:content
+        then
+          (match Cabol_adabasic.Midnight_check.check_source ~filename
+                   ~source:content
+           with
+          | Error ds -> Error ds
+          | Ok checked -> PS.prepare_checked checked)
+        else Error [ midnight_not_claimed_diag f ~filename ]
+    | Cardalog ->
+        if
+          Cabol_cardalog.Midnight_vector_check.claims_source ~filename
+            ~source:content
+        then
+          (match
+             Cabol_cardalog.Midnight_vector_check.check_source ~filename
+               ~source:content
+           with
+          | Error ds -> Error ds
+          | Ok checked -> PS.prepare_bounded_vector checked)
+        else if
+          Cabol_cardalog.Midnight_map_check.claims_composition_source
+            ~filename ~source:content
+        then
+          (match
+             Cabol_cardalog.Midnight_map_check.check_composition_source
+               ~filename ~source:content
+           with
+          | Error ds -> Error ds
+          | Ok checked -> PS.prepare_map_privacy checked)
+        else if
+          Cabol_cardalog.Midnight_map_check.claims_source ~filename
+            ~source:content
+        then
+          (match
+             Cabol_cardalog.Midnight_map_check.check_source ~filename
+               ~source:content
+           with
+          | Error ds -> Error ds
+          | Ok checked -> PS.prepare_map checked)
+        else if
+          Cabol_cardalog.Midnight_privacy_check.claims_source ~filename
+            ~source:content
+        then
+          (match
+             Cabol_cardalog.Midnight_privacy_check.check_source ~filename
+               ~source:content
+           with
+          | Error ds -> Error ds
+          | Ok checked -> PS.prepare_privacy checked)
+        else if
+          Cabol_cardalog.Midnight_syntax.claims_source ~filename
+            ~source:content
+        then
+          (match Cabol_cardalog.Midnight_check.check_source ~filename
+                   ~source:content
+           with
+          | Error ds -> Error ds
+          | Ok checked -> PS.prepare_checked checked)
+        else Error [ midnight_not_claimed_diag f ~filename ]
+    | Karda ->
+        if
+          Cabol_karda.Midnight_vector_check.claims_source ~filename
+            ~source:content
+        then
+          (match
+             Cabol_karda.Midnight_vector_check.check_source ~filename
+               ~source:content
+           with
+          | Error ds -> Error ds
+          | Ok checked -> PS.prepare_bounded_vector checked)
+        else if
+          Cabol_karda.Midnight_map_check.claims_composition_source
+            ~filename ~source:content
+        then
+          (match
+             Cabol_karda.Midnight_map_check.check_composition_source
+               ~filename ~source:content
+           with
+          | Error ds -> Error ds
+          | Ok checked -> PS.prepare_map_privacy checked)
+        else if
+          Cabol_karda.Midnight_map_check.claims_source ~filename
+            ~source:content
+        then
+          (match
+             Cabol_karda.Midnight_map_check.check_source ~filename
+               ~source:content
+           with
+          | Error ds -> Error ds
+          | Ok checked -> PS.prepare_map checked)
+        else if
+          Cabol_karda.Midnight_privacy_check.claims_source ~filename
+            ~source:content
+        then
+          (match
+             Cabol_karda.Midnight_privacy_check.check_source ~filename
+               ~source:content
+           with
+          | Error ds -> Error ds
+          | Ok checked -> PS.prepare_privacy checked)
+        else if
+          Cabol_karda.Midnight_frontend.claims_source ~filename
+            ~source:content
+        then
+          (match Cabol_karda.Midnight_frontend.check_source ~filename
+                   ~source:content
+           with
+          | Error ds -> Error ds
+          | Ok checked -> PS.prepare_checked checked)
+        else Error [ midnight_not_claimed_diag f ~filename ]
+  with e ->
+    Error
+      [
+        {
+          MCI.code = "LSP-FRONTEND";
+          message = Printexc.to_string e;
+          span =
+            {
+              MCI.filename;
+              line_start = 1;
+              col_start = 0;
+              line_end = 1;
+              col_end = 0;
+            };
+        };
+      ]
+
+let diag_of_checked (f : frontend) (d : MCI.diagnostic) : Diagnostic.t =
+  let span = d.MCI.span in
+  Diagnostic.create ()
+    ~range:
+      (range_of_span_f f span.MCI.line_start span.MCI.col_start
+         span.MCI.line_end span.MCI.col_end)
+    ~severity:DiagnosticSeverity.Error
+    ~source:(language_id f)
+    ~code:(`String d.MCI.code)
+    ~message:d.MCI.message
+
+(** Code-lens command for a sibling document: Midnight when the
+    source claims a Midnight target, UPLC otherwise. CABOL keeps its
+    AST-target dispatch in the server ([Cabol] returns the UPLC
+    command here as a placeholder). *)
+let code_lens_command (f : frontend) ~filename content : string =
+  if claims_midnight f ~filename content
+  then "cabol.compileToMidnight"
+  else "cabol.compileToUplc"
+
+let code_lens_title (f : frontend) ~filename content : string =
+  if claims_midnight f ~filename content
+  then "$(zap) Show generated Midnight"
+  else "$(zap) Show generated UPLC"
+
 let diagnostics (f : frontend) ~filename content : Diagnostic.t list =
   try
     match f with
     | Cabol ->
         snd (Diagnostics.analyze_document ~filename content)
     | _ ->
-        List.map (diag_of_backend f) (frontend_diagnostics f ~filename content)
+        if claims_midnight f ~filename content then
+          (* Midnight sources are admitted by their Midnight checkers,
+             not the UPLC route: valid Midnight is diagnostic-free and
+             invalid Midnight reports its own located diagnostics. *)
+          (match prepare_midnight f ~filename content with
+          | Ok _ -> []
+          | Error ds -> List.map (diag_of_checked f) ds)
+        else
+          List.map (diag_of_backend f)
+            (frontend_diagnostics f ~filename content)
   with e -> [ synth_diag f (Printexc.to_string e) ]
 
 let analyze (f : frontend) ~filename content =

@@ -214,7 +214,12 @@
         },
         {
           "command": "cabol.showGeneratedMidnight",
-          "when": "editorLangId == cabol",
+          "when": "editorLangId == cabol || editorLangId == pascard || editorLangId == adabasic || editorLangId == cardalog || editorLangId == karda",
+          "group": "navigation"
+        },
+        {
+          "command": "cabol.showGeneratedMidnightArtifact",
+          "when": "editorLangId == cabol || editorLangId == pascard || editorLangId == adabasic || editorLangId == cardalog || editorLangId == karda",
           "group": "navigation"
         }
       ],
@@ -225,11 +230,11 @@
         },
         {
           "command": "cabol.showGeneratedMidnight",
-          "when": "editorLangId == cabol"
+          "when": "editorLangId == cabol || editorLangId == pascard || editorLangId == adabasic || editorLangId == cardalog || editorLangId == karda"
         },
         {
           "command": "cabol.showGeneratedMidnightArtifact",
-          "when": "editorLangId == cabol"
+          "when": "editorLangId == cabol || editorLangId == pascard || editorLangId == adabasic || editorLangId == cardalog || editorLangId == karda"
         }
       ]
     },
@@ -260,7 +265,7 @@
         "cabol.midnightView.sourceToMidnightSync": {
           "type": "boolean",
           "default": false,
-          "description": "When a Midnight IR side-view is open, moving the cursor in the CABOL source reveals the first midnight-ir location that maps back to that source line."
+          "description": "When a Midnight IR side-view is open, moving the cursor in the CABOL, PasCard, AdaBasic, CardaLog, or Karda source reveals the first midnight-ir location that maps back to that source line."
         },
         "cabol.inlayHints.pic": {
           "type": "boolean",

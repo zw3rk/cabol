@@ -60,51 +60,17 @@
           "storage": null,
           "constant": null,
           "descriptor": "d0"
-        },
-        {
-          "id": "wire-0005",
-          "type": "Bytes<32>",
-          "role": null,
-          "storage": null,
-          "constant": null,
-          "descriptor": "d0"
-        },
-        {
-          "id": "wire-0006",
-          "type": "Bytes<10>",
-          "role": null,
-          "storage": null,
-          "constant": null,
-          "descriptor": "d1"
-        },
-        {
-          "id": "wire-0007",
-          "type": "Bytes<32>",
-          "role": null,
-          "storage": null,
-          "constant": null,
-          "descriptor": "d0"
         }
       ],
       "body": [
-        {
-          "step": "eval",
-          "into": "wire-0006",
-          "expr": { "kind": "reference", "wire": "wire-0002" }
-        },
-        {
-          "step": "eval",
-          "into": "wire-0007",
-          "expr": { "kind": "reference", "wire": "wire-0001" }
-        },
         {
           "step": "eval",
           "into": "wire-0004",
           "expr": {
             "kind": "persistent-hash",
             "inputs": [
-              { "wire": "wire-0006", "descriptor": "d1" },
-              { "wire": "wire-0007", "descriptor": "d0" }
+              { "wire": "wire-0002", "descriptor": "d1" },
+              { "wire": "wire-0001", "descriptor": "d0" }
             ]
           }
         },
@@ -116,13 +82,8 @@
           "disclosure": false
         },
         {
-          "step": "eval",
-          "into": "wire-0005",
-          "expr": { "kind": "reference", "wire": "wire-0003" }
-        },
-        {
           "step": "return",
-          "wire": "wire-0005",
+          "wire": "wire-0003",
           "returnType": "Bytes<32>",
           "returnDescriptor": "d0"
         }
@@ -134,7 +95,7 @@
           "wire": "wire-0001",
           "descriptor": "d0"
         },
-        { "seq": 1, "kind": "return", "stepIndex": "body[5]" }
+        { "seq": 1, "kind": "return", "stepIndex": "body[2]" }
       ],
       "status": "ready",
       "unavailable": null

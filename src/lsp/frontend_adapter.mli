@@ -134,6 +134,33 @@ val to_ir_program :
   string ->
   (Cabol_backend.Cardano_ir.program, Cabol_backend.Diagnostic.t list) result
 
+(** True when a sibling source claims a MIDNIGHT-ZKIR-V1 target
+    through any of its family's Midnight selectors (bounded-vector,
+    MapPrivacy composition, Map, Privacy, Checked). [Cabol] is
+    [false] here — the CABOL route is owned by [Compile_helper] and
+    [Diagnostics]. Never raises. *)
+val claims_midnight : frontend -> filename:string -> string -> bool
+
+(** Admit and prepare a sibling Midnight source through its own
+    checker and the shared [Cabol_midnight.Product_service], in the
+    same dispatch order as [<lang> midnight]. A source claiming no
+    Midnight target yields one [MIDNIGHT-PRODUCT-INPUT] diagnostic;
+    a claimed-but-invalid source yields its family's located
+    diagnostics. [Cabol] yields one [LSP-FRONTEND] diagnostic. *)
+val prepare_midnight :
+  frontend ->
+  filename:string ->
+  string ->
+  (Cabol_midnight.Product_service.prepared,
+   Cabol_midnight.Checked_input.diagnostic list)
+  result
+
+(** Code-lens command/title for a sibling document:
+    [cabol.compileToMidnight] / ["$(zap) Show generated Midnight"]
+    when the source claims Midnight, the UPLC pair otherwise. *)
+val code_lens_command : frontend -> filename:string -> string -> string
+val code_lens_title : frontend -> filename:string -> string -> string
+
 (** Compile in-memory at O1 with source maps: textual UPLC plus the
     Source Map V3 JSON, through the same
     [Cardano_ir_lower.compile] path the sibling CLIs use. *)
