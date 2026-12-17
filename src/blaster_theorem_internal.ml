@@ -3289,7 +3289,8 @@ let indexed_scan_attempt ~program theorem =
     | BlasterAcceptsImplies _ -> None
   in
   let* width = linkage_record_arity program `Redeemer in
-  if inputs_occurs_bound program <> Some 2 || outputs_occurs_bound program <> Some 2
+  let* nout = outputs_occurs_bound program in
+  if (nout <> 2 && nout <> 3)
      || theorem_purpose program theorem <> Spending || width < 1 then None else
   let first name xs pred =
     List.mapi (fun i x -> name i x, x) xs
@@ -3305,14 +3306,35 @@ let indexed_scan_attempt ~program theorem =
     | BlasterOutputAtScriptHashLovelaceTotalQuantity (j,_,_) -> i = j
     | _ -> false) in
   let* i0 = input 0 in
-  let* i1 = input 1 in
   let* o0 = output 0 in
-  let* o1 = output 1 in
+  let* shape = match inputs_occurs_bound program with
+    | Some 2 when nout = 2 ->
+        let* i1 = input 1 in
+        let* o1 = output 1 in
+        Some (`Indexed (i1,o1))
+    | Some 3 ->
+        let* hd = List.find_map (function
+          | BlasterInputAtScriptHashLovelaceTotalQuantity (0,h,_) -> Some h
+          | _ -> None) predicates in
+        let* tl = List.find_map (function
+          | BlasterInputsAtScriptHashCount (h, BlasterCountExactly (OpInteger 2))
+            when hd <> h -> Some h
+          | _ -> None) predicates in
+        let* head = selected_script_hash_operand_name program hd in
+        let* rest = selected_script_hash_operand_name program tl in
+        let* ic = source (function
+          | BlasterInputsAtScriptHashCount (h, BlasterCountExactly (OpInteger 2)) -> h = tl
+          | _ -> false) in
+        let* oc = source (function
+          | BlasterOutputsAtScriptHashCount (h, BlasterCountExactly (OpInteger n)) -> h = tl && n = nout - 1
+          | _ -> false) in
+        Some (`Counted (head,rest,ic,oc))
+    | _ -> None in
   (* Prefer an arithmetic equality over a cardinality equality. The CEK
      may compare with the zero constant on the opposite side. *)
   let facts = List.mapi (fun i p ->
     let expr = predicate_expr ~program p in theorem_source_fact_name i expr,expr) predicates in
-  let* eq = List.find_map (fun (name,expr) ->
+  let eq = List.find_map (fun (name,expr) ->
     if String.starts_with ~prefix:"cabolIntegerEquals (0) " expr then Some (name ^ ".symm")
     else if String.starts_with ~prefix:"cabolIntegerEquals (cabolInteger_" expr then Some name
     else None) facts in
@@ -3334,9 +3356,28 @@ let indexed_scan_attempt ~program theorem =
   let reference = bound "txInfoReferenceInputs" in
   let fields = List.init width (fun i ->
     let guard = Printf.sprintf "(match cabolRedeemerIntegerPathField [%d] ctx with | some _ => True | none => False)" i in
-    valid (String.equal guard)) in
+    match valid (String.equal guard) with
+    | Some n -> Some ("Integer",n)
+    | None ->
+        let bytes = Printf.sprintf "(match cabolRedeemerBytesPathField [%d] ctx with | some _ => True | none => False)" i in
+        Option.map (fun n -> "Bytes",n) (valid (String.equal bytes))) in
+  let* finish =
+    if nout = 2 then Option.map (fun fact -> `Equality (fact,le)) eq
+    else
+      let* signed = bound "txInfoSignatories" in
+      let* field,number = List.find_map (function
+        | BlasterOutputAtScriptHashDatumFieldEquals (1,_,0,((OpIdentifier _ | OpQualified _ | OpQualifiedMulti _) as v)) ->
+            Some (placeholder_data_operand_name v, placeholder_integer_operand_name v)
+        | _ -> None) predicates in
+      let* datum_fact = source (function
+        | BlasterOutputAtScriptHashDatumFieldEquals (1,_,0,_) -> true
+        | _ -> false) in
+      let* lt = List.find_map (fun (name,expr) ->
+        if String.starts_with ~prefix:"cabolBoolHolds (PlutusCore.Integer.lessThanInteger " expr
+        then Some name else None) facts in
+      Some (`NegativeField (signed,field,number,datum_fact,lt)) in
   let goal = diagnostic_theorem_name theorem.theorem_name "goal" in
-  Some (Blaster_indexed_scan_internal.attempt ~goal ~i0 ~i1 ~o0 ~o1 ~eq ~le
+  Some (Blaster_indexed_scan_internal.attempt ~goal ~i0 ~o0 ~shape ~finish
     ~datum ~redeemer ~inputs ~outputs ~reference ~fields ~record:(exact_redeemer_shape width))
 
 let theorem_source ?(solver_timeout = 10) ~program applied_name theorem =

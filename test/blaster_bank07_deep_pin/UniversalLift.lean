@@ -10,7 +10,11 @@ import CabolBlaster.Theorems
 import CabolBlaster.PinSpec
 import CabolBlaster.Spec
 
-/-! Bank-07 universal lift — GOAL I2 -/
+/-! Bank-07 universal lift — GOAL I2
+
+`bank07_shape_obs` is **literally** source_hypotheses with only the final
+two model conjuncts dropped. Derived from product Obligations (decoded
+28-byte policy, two-entry value scan in the asset-count conjuncts). -/
 set_option maxHeartbeats 80000000
 open CardanoLedgerApi.V3
 open PlutusCore.Integer (Integer)
@@ -30,7 +34,7 @@ def bank07_pin_of (ctx : ScriptContext) : ScriptContext :=
 def bank07_shape_obs (ctx : ScriptContext) : Prop :=
   cabolBlasterDiagnostic_account_token_can_leave_continuing_account_valid_context ctx ∧
     ((match ctx.scriptContextTxInfo.txInfoInputs[1]? with
-   | some inputData => (true = cabolHasScriptAddress cabolScriptHash_account_script inputData.txInInfoResolved) /\ ((match inputData.txInInfoResolved.txOutValue with | [] => (0 : PlutusCore.Integer.Integer) | (Data.B policyKey1, Data.Map tokenMap1) :: _ => if ("57575757575757575757575757575757575757575757575757575757") == policyKey1 then (match tokenMap1 with | [] => (0 : PlutusCore.Integer.Integer) | (Data.B tokenKey1, Data.I tokenAmount1) :: _ => if ("A") == tokenKey1 then tokenAmount1 else (0 : PlutusCore.Integer.Integer) | _ :: _ => (0 : PlutusCore.Integer.Integer)) else (0 : PlutusCore.Integer.Integer) | _ :: _ => (0 : PlutusCore.Integer.Integer)) : PlutusCore.Integer.Integer) = (1)
+   | some inputData => (true = cabolHasScriptAddress cabolScriptHash_account_script inputData.txInInfoResolved) /\ ((match inputData.txInInfoResolved.txOutValue with | [] => (0 : PlutusCore.Integer.Integer) | (Data.B policyKey2, Data.Map tokenMap2) :: policyRest2 => if ("WWWWWWWWWWWWWWWWWWWWWWWWWWWW") == policyKey2 then (match tokenMap2 with | [] => (0 : PlutusCore.Integer.Integer) | (Data.B tokenKey1, Data.I tokenAmount1) :: _ => if ("A") == tokenKey1 then tokenAmount1 else (0 : PlutusCore.Integer.Integer) | _ :: _ => (0 : PlutusCore.Integer.Integer)) else (match policyRest2 with | [] => (0 : PlutusCore.Integer.Integer) | (Data.B policyKey1, Data.Map tokenMap1) :: _ => if ("WWWWWWWWWWWWWWWWWWWWWWWWWWWW") == policyKey1 then (match tokenMap1 with | [] => (0 : PlutusCore.Integer.Integer) | (Data.B tokenKey1, Data.I tokenAmount1) :: _ => if ("A") == tokenKey1 then tokenAmount1 else (0 : PlutusCore.Integer.Integer) | _ :: _ => (0 : PlutusCore.Integer.Integer)) else (0 : PlutusCore.Integer.Integer) | _ :: _ => (0 : PlutusCore.Integer.Integer)) | _ :: policyRest2 => (match policyRest2 with | [] => (0 : PlutusCore.Integer.Integer) | (Data.B policyKey1, Data.Map tokenMap1) :: _ => if ("WWWWWWWWWWWWWWWWWWWWWWWWWWWW") == policyKey1 then (match tokenMap1 with | [] => (0 : PlutusCore.Integer.Integer) | (Data.B tokenKey1, Data.I tokenAmount1) :: _ => if ("A") == tokenKey1 then tokenAmount1 else (0 : PlutusCore.Integer.Integer) | _ :: _ => (0 : PlutusCore.Integer.Integer)) else (0 : PlutusCore.Integer.Integer) | _ :: _ => (0 : PlutusCore.Integer.Integer))) : PlutusCore.Integer.Integer) = (1)
    | none => False)) ∧
     ((match ctx.scriptContextTxInfo.txInfoInputs[1]? with
    | some inputData => (true = cabolHasScriptAddress cabolScriptHash_account_script inputData.txInInfoResolved) /\ (true = cabolOutputInlineDatumFieldEquals 0 (cabolData_account_balance_before_of_bank_redeemer ctx) inputData.txInInfoResolved)
@@ -44,12 +48,12 @@ def bank07_shape_obs (ctx : ScriptContext) : Prop :=
    | none => False)) ∧
     ((match ctx.scriptContextTxInfo.txInfoOutputs with | [] => False | outputData2 :: outputDataRest2 => ((true = cabolHasScriptAddress cabolScriptHash_account_script outputData2) /\ (match outputDataRest2 with | [] => True | outputData1 :: _ => (false = cabolHasScriptAddress cabolScriptHash_account_script outputData1))) \/ ((false = cabolHasScriptAddress cabolScriptHash_account_script outputData2) /\ (match outputDataRest2 with | [] => False | outputData1 :: _ => (true = cabolHasScriptAddress cabolScriptHash_account_script outputData1))))) ∧
     ((match ctx.scriptContextTxInfo.txInfoOutputs[1]? with
-   | some outputData => (true = cabolHasScriptAddress cabolScriptHash_account_script outputData) /\ ((match outputData.txOutValue with | [] => (0 : PlutusCore.Integer.Integer) | (Data.B policyKey1, Data.Map tokenMap1) :: _ => if ("57575757575757575757575757575757575757575757575757575757") == policyKey1 then (match tokenMap1 with | [] => (0 : PlutusCore.Integer.Integer) | (Data.B tokenKey1, Data.I tokenAmount1) :: _ => if ("A") == tokenKey1 then tokenAmount1 else (0 : PlutusCore.Integer.Integer) | _ :: _ => (0 : PlutusCore.Integer.Integer)) else (0 : PlutusCore.Integer.Integer) | _ :: _ => (0 : PlutusCore.Integer.Integer)) : PlutusCore.Integer.Integer) = (0)
+   | some outputData => (true = cabolHasScriptAddress cabolScriptHash_account_script outputData) /\ ((match outputData.txOutValue with | [] => (0 : PlutusCore.Integer.Integer) | (Data.B policyKey2, Data.Map tokenMap2) :: policyRest2 => if ("WWWWWWWWWWWWWWWWWWWWWWWWWWWW") == policyKey2 then (match tokenMap2 with | [] => (0 : PlutusCore.Integer.Integer) | (Data.B tokenKey1, Data.I tokenAmount1) :: _ => if ("A") == tokenKey1 then tokenAmount1 else (0 : PlutusCore.Integer.Integer) | _ :: _ => (0 : PlutusCore.Integer.Integer)) else (match policyRest2 with | [] => (0 : PlutusCore.Integer.Integer) | (Data.B policyKey1, Data.Map tokenMap1) :: _ => if ("WWWWWWWWWWWWWWWWWWWWWWWWWWWW") == policyKey1 then (match tokenMap1 with | [] => (0 : PlutusCore.Integer.Integer) | (Data.B tokenKey1, Data.I tokenAmount1) :: _ => if ("A") == tokenKey1 then tokenAmount1 else (0 : PlutusCore.Integer.Integer) | _ :: _ => (0 : PlutusCore.Integer.Integer)) else (0 : PlutusCore.Integer.Integer) | _ :: _ => (0 : PlutusCore.Integer.Integer)) | _ :: policyRest2 => (match policyRest2 with | [] => (0 : PlutusCore.Integer.Integer) | (Data.B policyKey1, Data.Map tokenMap1) :: _ => if ("WWWWWWWWWWWWWWWWWWWWWWWWWWWW") == policyKey1 then (match tokenMap1 with | [] => (0 : PlutusCore.Integer.Integer) | (Data.B tokenKey1, Data.I tokenAmount1) :: _ => if ("A") == tokenKey1 then tokenAmount1 else (0 : PlutusCore.Integer.Integer) | _ :: _ => (0 : PlutusCore.Integer.Integer)) else (0 : PlutusCore.Integer.Integer) | _ :: _ => (0 : PlutusCore.Integer.Integer))) : PlutusCore.Integer.Integer) = (0)
    | none => False)) ∧
     ((match ctx.scriptContextTxInfo.txInfoOutputs[1]? with
    | some outputData => (true = cabolHasScriptAddress cabolScriptHash_account_script outputData) /\ (true = cabolOutputInlineDatumFieldEquals 0 (cabolData_account_balance_after_of_bank_redeemer ctx) outputData)
    | none => False)) ∧
-    (cabolIntegerAtLeast (cabolOutputsAtAddressAssetCount (cabolData_attacker_address_of_bank_redeemer ctx) ("57575757575757575757575757575757575757575757575757575757") ("A") ctx.scriptContextTxInfo.txInfoOutputs) (1)) ∧
+    (cabolIntegerAtLeast (cabolOutputsAtAddressAssetCount (cabolData_attacker_address_of_bank_redeemer ctx) ("WWWWWWWWWWWWWWWWWWWWWWWWWWWW") ("A") ctx.scriptContextTxInfo.txInfoOutputs) (1)) ∧
     (cabolBoolHolds (PlutusCore.Integer.lessThanEqualsInteger (0) (cabolInteger_function_subtract_integer_bank_lovelace_after_of_bank_redeemer__bank_lovelace_before_of_bank_redeemer_ ctx)))
 
 attribute [local irreducible] applied_bank_07_no_mint_no_problem_token_escape_defect.prop

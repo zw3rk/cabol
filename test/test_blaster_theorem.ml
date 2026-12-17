@@ -16740,12 +16740,16 @@ let test_generated_bank10_theorem_rewrites_indexed_script_hash_facts
   assert_not_contains lean "IndexedAsset";
   assert_contains lean
     "inputData1.txInInfoResolved.txOutDatum = CardanoLedgerApi.V2.Tx.OutputDatum.OutputDatum datum";
-  (* The bounded own-input search is two deep here, not three: the generated
-     disjunction stops at inputData2. *)
+  (* One bank input plus two account inputs. The datum premise
+     projects the first account output separately from the counts. *)
+  assert_contains lean "try have hSource11IndexedScript := hSource11.left";
+  assert_contains lean "try have hSource11IndexedDatumField := hSource11.right";
+  assert_contains lean "apply scanLt hSource12";
+  assert_contains lean "try rw [hSource11IndexedScript] at hSource10Eq hSource3 hSource9 ⊢";
   assert_contains lean
-    "inputData1.txInInfoOutRef = ownTxOutRef \\/ (match inputRest1 with | inputData2 :: _ => inputData2.txInInfoOutRef = ownTxOutRef | [] => False)";
+    "inputData1.txInInfoOutRef = ownTxOutRef \\/ (match inputRest1 with | inputData2 :: inputRest2 => inputData2.txInInfoOutRef = ownTxOutRef \\/ (match inputRest2 with | inputData3 :: _ => inputData3.txInInfoOutRef = ownTxOutRef | [] => False) | [] => False)";
   assert_contains lean
-    "cases redeemer\n  all_goals";
+    "cases redeemer\n    all_goals";
   assert_contains lean
     "try rename_i redeemerField_0 redeemerFieldRest";
   assert_contains lean
@@ -16757,7 +16761,7 @@ let test_generated_bank10_theorem_rewrites_indexed_script_hash_facts
      facts themselves; the assert_not_contains "IndexedAsset" above is what
      pins their absence. *)
   assert_contains lean
-    "try rw [hSource4IndexedScript] at hSource10Eq hSource11 hSource3 hSource9 ⊢";
+    "try rw [hSource4IndexedScript] at hSource10Eq hSource3 hSource9 ⊢";
   assert_contains lean
     "try rw [hSource5IndexedScript] at hSource2 hSource7 hSource8Eq ⊢";
   assert_contains lean
@@ -16769,13 +16773,13 @@ let test_generated_bank10_theorem_rewrites_indexed_script_hash_facts
   assert_not_contains lean
     "try clear hSource";
   assert_occurs_before lean
-    "cases redeemer\n  all_goals"
+    "cases redeemer\n    all_goals"
     "blaster (timeout: 10)";
   assert_occurs_before lean
     "try rw [hSource5IndexedScript] at hSource2 hSource7 hSource8Eq ⊢"
     "blaster (timeout: 10)";
   assert_occurs_before lean
-    "try rw [hSource4IndexedScript] at hSource10Eq hSource11 hSource3 hSource9 ⊢"
+    "try rw [hSource4IndexedScript] at hSource10Eq hSource3 hSource9 ⊢"
     "blaster (timeout: 10)";
   assert_occurs_before lean
     "try rw [← hSource6IndexedOwnInput] at ⊢"

@@ -16,15 +16,9 @@ import CabolBlaster.Spec
 
 /-! Deep pin for bank-10. Free leaf: negativeBal.
 
-The residual CEK-walks the FIRST account output datum field 0 (via
-`read-output-datum-field-int`) and ties it to the redeemer's
-negativeBal leaf. The transfer theorem pins only that AT LEAST one
-account output carries the negative datum — not which position — so
-this pin orders the negative account output FIRST (out1) and the
-1000-continuation SECOND (out2). This makes the residual's
-first-output datum read observe the negative leaf, which is a sound
-constructive witness for the reverse pin-Success transport; it is not
-a claim that the on-chain order is fixed. -/
+The redeemer and the first account output agree on the negative
+balance. Only the datum uses that amount. The ADA entry comes first
+and is strictly positive. Transport remains reverse-only. -/
 
 open CardanoLedgerApi.V3
 open CardanoLedgerApi.V3.Contexts
@@ -41,7 +35,7 @@ open PlutusCore.Integer (Integer)
 open PlutusCore.ByteString (ByteString)
 
 def bank10PolicyAscii : ByteString :=
-  { data := "60606060606060606060606060606060606060606060606060606060" }
+  { data := "````````````````````````````" }
 
 def bank10TokenA : ByteString := { data := "A" }
 
@@ -61,8 +55,7 @@ def bank10AcctInRef1 : CardanoLedgerApi.V3.TxOutRef :=
     txOutRefIdx := 1 }
 
 abbrev bank10AcctValue (lovelace qty : Integer) : Value :=
-  [ (Data.B bank10PolicyAscii, Data.Map [(Data.B bank10TokenA, Data.I qty)]),
-    (Data.B adaSymbol, Data.Map [(Data.B adaToken, Data.I lovelace)]) ]
+  lovelaceValue lovelace ++ [(Data.B bank10PolicyAscii, Data.Map [(Data.B bank10TokenA, Data.I qty)])]
 
 abbrev bank10MkScriptOut (sh : ScriptHash) (value : Value) (datum : Data) : TxOut :=
   { txOutAddress :=
@@ -89,16 +82,16 @@ def bank10DeepPinnedCtx
       (lovelaceValue bankLovelace) bankInDatum
   let acctIn0 :=
     bank10MkScriptIn bank10AcctInRef0 cabolScriptHash_account_script
-      (bank10AcctValue (0 : Integer) 1) (Data.Constr 0 [Data.I 0])
+      (bank10AcctValue (1 : Integer) 1) (Data.Constr 0 [Data.I 0])
   let acctIn1 :=
     bank10MkScriptIn bank10AcctInRef1 cabolScriptHash_account_script
-      (bank10AcctValue (0 : Integer) 1) (Data.Constr 0 [Data.I 0])
+      (bank10AcctValue (1 : Integer) 1) (Data.Constr 0 [Data.I 0])
   let out0 :=
     bank10MkScriptOut cabolScriptHash_bank_script
       (lovelaceValue bankLovelace) (Data.Constr 0 [])
   let out1 :=
     bank10MkScriptOut cabolScriptHash_account_script
-      (bank10AcctValue negativeBal 1) (Data.Constr 0 [Data.I negativeBal])
+      (bank10AcctValue (1 : Integer) 1) (Data.Constr 0 [Data.I negativeBal])
   let out2 :=
     bank10MkScriptOut cabolScriptHash_account_script
       (bank10AcctValue (1000 : Integer) 1) (Data.Constr 0 [Data.I 1000])
