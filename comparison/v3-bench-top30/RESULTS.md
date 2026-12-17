@@ -5,7 +5,7 @@ Fifteen permissive Plutus V3 contracts x five CABOL-family languages, compiled a
 - Result: **PASS**
 - Evaluator: `pluc version 0.2.0` — `/nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc`
   - sha256 `83dfbc92344eb01df30a7c4c4446cb464626dde345d74b358d030986d5654ef8`, pinned store True, rev `d35af1cca52894ca70a53b5a095fe9a1ded8cabd`
-- Git HEAD: `ad3dc8c8e0b739f70d2e9cf25d3c8fe2385bd509`
+- Git HEAD: `3904177fcf1490fe7eaa55d3fe62a62685c2762f`
 - Protocol parameters: `/Users/angerman/Projects/zw3rk/cabol/comparison/v3-bench/protocol-parameters.json` (sha256 `66eb079185333cf62ef1efe26c29efce6f32ef6ef17ae44402f67c42fee1b6a7`)
 - Compile (checked): `<exe> compile SRC -O3 -o OUT.uplc`
 - Compile (unchecked): `<exe> compile SRC --unchecked=ledger-context,fault-guards,purpose,payload-shape,purpose-tag,scriptinfo-payload,txinfo-arity,txoutref-walk,field-kinds -O3 -o OUT.uplc`

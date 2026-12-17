@@ -5,7 +5,7 @@
     "pluc_sha256": "83dfbc92344eb01df30a7c4c4446cb464626dde345d74b358d030986d5654ef8",
     "pluc_pinned_store": true,
     "pluc_rev": "d35af1cca52894ca70a53b5a095fe9a1ded8cabd",
-    "git_head": "ad3dc8c8e0b739f70d2e9cf25d3c8fe2385bd509",
+    "git_head": "3904177fcf1490fe7eaa55d3fe62a62685c2762f",
     "parameters_path": "/Users/angerman/Projects/zw3rk/cabol/comparison/v3-bench/protocol-parameters.json",
     "parameters_sha256": "66eb079185333cf62ef1efe26c29efce6f32ef6ef17ae44402f67c42fee1b6a7",
     "unchecked_flag": "--unchecked=ledger-context,fault-guards,purpose,payload-shape,purpose-tag,scriptinfo-payload,txinfo-arity,txoutref-walk,field-kinds",
@@ -50,7 +50,7 @@
         "/Users/angerman/Projects/zw3rk/cabol/comparison/v3-bench-top30/contracts/escrow3-cabol/contract.cabol",
         "-O3",
         "-o",
-        "/tmp/nix-shell.GM1UT6/top30-ldds0old/escrow3-cabol-checked.uplc"
+        "/tmp/nix-shell.OmWCVo/top30-cs6p4na5/escrow3-cabol-checked.uplc"
       ],
       "business": [
         {
@@ -222,7 +222,7 @@
         "memory": 64374,
         "fee_lovelace": "62429.0277388"
       },
-      "compile_s": 0.427
+      "compile_s": 0.256
     },
     {
       "slug": "escrow3",
@@ -243,7 +243,7 @@
         "--unchecked=ledger-context,fault-guards,purpose,payload-shape,purpose-tag,scriptinfo-payload,txinfo-arity,txoutref-walk,field-kinds",
         "-O3",
         "-o",
-        "/tmp/nix-shell.GM1UT6/top30-ldds0old/escrow3-cabol-unchecked.uplc"
+        "/tmp/nix-shell.OmWCVo/top30-cs6p4na5/escrow3-cabol-unchecked.uplc"
       ],
       "business": [
         {
@@ -415,7 +415,7 @@
         "memory": 55166,
         "fee_lovelace": "57749.0649839"
       },
-      "compile_s": 1.135
+      "compile_s": 0.375
     },
     {
       "slug": "escrow3",
@@ -435,7 +435,7 @@
         "/Users/angerman/Projects/zw3rk/cabol/comparison/v3-bench-top30/contracts/escrow3-pascard/contract.pascard",
         "-O3",
         "-o",
-        "/tmp/nix-shell.GM1UT6/top30-ldds0old/escrow3-pascard-checked.uplc"
+        "/tmp/nix-shell.OmWCVo/top30-cs6p4na5/escrow3-pascard-checked.uplc"
       ],
       "business": [
         {
@@ -607,7 +607,7 @@
         "memory": 45907,
         "fee_lovelace": "40666.0856394"
       },
-      "compile_s": 0.161
+      "compile_s": 0.098
     },
     {
       "slug": "escrow3",
@@ -628,7 +628,7 @@
         "--unchecked=ledger-context,fault-guards,purpose,payload-shape,purpose-tag,scriptinfo-payload,txinfo-arity,txoutref-walk,field-kinds",
         "-O3",
         "-o",
-        "/tmp/nix-shell.GM1UT6/top30-ldds0old/escrow3-pascard-unchecked.uplc"
+        "/tmp/nix-shell.OmWCVo/top30-cs6p4na5/escrow3-pascard-unchecked.uplc"
       ],
       "business": [
         {
@@ -800,7 +800,7 @@
         "memory": 38863,
         "fee_lovelace": "34185.3280313"
       },
-      "compile_s": 0.147
+      "compile_s": 0.121
     },
     {
       "slug": "escrow3",
@@ -820,7 +820,7 @@
         "/Users/angerman/Projects/zw3rk/cabol/comparison/v3-bench-top30/contracts/escrow3-adabasic/contract.abas",
         "-O3",
         "-o",
-        "/tmp/nix-shell.GM1UT6/top30-ldds0old/escrow3-adabasic-checked.uplc"
+        "/tmp/nix-shell.OmWCVo/top30-cs6p4na5/escrow3-adabasic-checked.uplc"
       ],
       "business": [
         {
@@ -992,7 +992,7 @@
         "memory": 47207,
         "fee_lovelace": "41548.0924394"
       },
-      "compile_s": 0.115
+      "compile_s": 0.142
     },
     {
       "slug": "escrow3",
@@ -1013,7 +1013,7 @@
         "--unchecked=ledger-context,fault-guards,purpose,payload-shape,purpose-tag,scriptinfo-payload,txinfo-arity,txoutref-walk,field-kinds",
         "-O3",
         "-o",
-        "/tmp/nix-shell.GM1UT6/top30-ldds0old/escrow3-adabasic-unchecked.uplc"
+        "/tmp/nix-shell.OmWCVo/top30-cs6p4na5/escrow3-adabasic-unchecked.uplc"
       ],
       "business": [
         {
@@ -1185,7 +1185,7 @@
         "memory": 39463,
         "fee_lovelace": "34534.8696313"
       },
-      "compile_s": 0.251
+      "compile_s": 0.11
     },
     {
       "slug": "escrow3",
@@ -1205,7 +1205,7 @@
         "/Users/angerman/Projects/zw3rk/cabol/comparison/v3-bench-top30/contracts/escrow3-cardalog/contract.clog",
         "-O3",
         "-o",
-        "/tmp/nix-shell.GM1UT6/top30-ldds0old/escrow3-cardalog-checked.uplc"
+        "/tmp/nix-shell.OmWCVo/top30-cs6p4na5/escrow3-cardalog-checked.uplc"
       ],
       "business": [
         {
@@ -1377,7 +1377,7 @@
         "memory": 56003,
         "fee_lovelace": "48536.1290738"
       },
-      "compile_s": 0.189
+      "compile_s": 0.106
     },
     {
       "slug": "escrow3",
@@ -1398,7 +1398,7 @@
         "--unchecked=ledger-context,fault-guards,purpose,payload-shape,purpose-tag,scriptinfo-payload,txinfo-arity,txoutref-walk,field-kinds",
         "-O3",
         "-o",
-        "/tmp/nix-shell.GM1UT6/top30-ldds0old/escrow3-cardalog-unchecked.uplc"
+        "/tmp/nix-shell.OmWCVo/top30-cs6p4na5/escrow3-cardalog-unchecked.uplc"
       ],
       "business": [
         {
@@ -1570,7 +1570,7 @@
         "memory": 47827,
         "fee_lovelace": "42239.8202906"
       },
-      "compile_s": 0.52
+      "compile_s": 0.242
     },
     {
       "slug": "escrow3",
@@ -1590,7 +1590,7 @@
         "/Users/angerman/Projects/zw3rk/cabol/comparison/v3-bench-top30/contracts/escrow3-karda/contract.karda",
         "-O3",
         "-o",
-        "/tmp/nix-shell.GM1UT6/top30-ldds0old/escrow3-karda-checked.uplc"
+        "/tmp/nix-shell.OmWCVo/top30-cs6p4na5/escrow3-karda-checked.uplc"
       ],
       "business": [
         {
@@ -1762,7 +1762,7 @@
         "memory": 46607,
         "fee_lovelace": "46346.5508394"
       },
-      "compile_s": 0.194
+      "compile_s": 0.113
     },
     {
       "slug": "escrow3",
@@ -1783,7 +1783,7 @@
         "--unchecked=ledger-context,fault-guards,purpose,payload-shape,purpose-tag,scriptinfo-payload,txinfo-arity,txoutref-walk,field-kinds",
         "-O3",
         "-o",
-        "/tmp/nix-shell.GM1UT6/top30-ldds0old/escrow3-karda-unchecked.uplc"
+        "/tmp/nix-shell.OmWCVo/top30-cs6p4na5/escrow3-karda-unchecked.uplc"
       ],
       "business": [
         {
@@ -1955,7 +1955,7 @@
         "memory": 39763,
         "fee_lovelace": "40715.6404313"
       },
-      "compile_s": 0.353
+      "compile_s": 0.271
     },
     {
       "slug": "propose20",
@@ -1975,7 +1975,7 @@
         "/Users/angerman/Projects/zw3rk/cabol/comparison/v3-bench-top30/contracts/propose20-cabol/contract.cabol",
         "-O3",
         "-o",
-        "/tmp/nix-shell.GM1UT6/top30-ldds0old/propose20-cabol-checked.uplc"
+        "/tmp/nix-shell.OmWCVo/top30-cs6p4na5/propose20-cabol-checked.uplc"
       ],
       "business": [
         {
@@ -2127,7 +2127,7 @@
         "memory": 57385,
         "fee_lovelace": "33387.549157"
       },
-      "compile_s": 0.108
+      "compile_s": 0.188
     },
     {
       "slug": "propose20",
@@ -2148,7 +2148,7 @@
         "--unchecked=ledger-context,fault-guards,purpose,payload-shape,purpose-tag,scriptinfo-payload,txinfo-arity,txoutref-walk,field-kinds",
         "-O3",
         "-o",
-        "/tmp/nix-shell.GM1UT6/top30-ldds0old/propose20-cabol-unchecked.uplc"
+        "/tmp/nix-shell.OmWCVo/top30-cs6p4na5/propose20-cabol-unchecked.uplc"
       ],
       "business": [
         {
@@ -2300,7 +2300,7 @@
         "memory": 48025,
         "fee_lovelace": "27553.6247904"
       },
-      "compile_s": 0.187
+      "compile_s": 0.532
     },
     {
       "slug": "propose20",
@@ -2320,7 +2320,7 @@
         "/Users/angerman/Projects/zw3rk/cabol/comparison/v3-bench-top30/contracts/propose20-pascard/contract.pascard",
         "-O3",
         "-o",
-        "/tmp/nix-shell.GM1UT6/top30-ldds0old/propose20-pascard-checked.uplc"
+        "/tmp/nix-shell.OmWCVo/top30-cs6p4na5/propose20-pascard-checked.uplc"
       ],
       "business": [
         {
@@ -2472,7 +2472,7 @@
         "memory": 64306,
         "fee_lovelace": "30140.6212552"
       },
-      "compile_s": 0.095
+      "compile_s": 0.127
     },
     {
       "slug": "propose20",
@@ -2493,7 +2493,7 @@
         "--unchecked=ledger-context,fault-guards,purpose,payload-shape,purpose-tag,scriptinfo-payload,txinfo-arity,txoutref-walk,field-kinds",
         "-O3",
         "-o",
-        "/tmp/nix-shell.GM1UT6/top30-ldds0old/propose20-pascard-unchecked.uplc"
+        "/tmp/nix-shell.OmWCVo/top30-cs6p4na5/propose20-pascard-unchecked.uplc"
       ],
       "business": [
         {
@@ -2645,7 +2645,7 @@
         "memory": 53465,
         "fee_lovelace": "26193.9480352"
       },
-      "compile_s": 0.1
+      "compile_s": 0.074
     },
     {
       "slug": "propose20",
@@ -2665,7 +2665,7 @@
         "/Users/angerman/Projects/zw3rk/cabol/comparison/v3-bench-top30/contracts/propose20-adabasic/contract.abas",
         "-O3",
         "-o",
-        "/tmp/nix-shell.GM1UT6/top30-ldds0old/propose20-adabasic-checked.uplc"
+        "/tmp/nix-shell.OmWCVo/top30-cs6p4na5/propose20-adabasic-checked.uplc"
       ],
       "business": [
         {
@@ -2817,7 +2817,7 @@
         "memory": 60720,
         "fee_lovelace": "29791.6953402"
       },
-      "compile_s": 0.107
+      "compile_s": 0.099
     },
     {
       "slug": "propose20",
@@ -2838,7 +2838,7 @@
         "--unchecked=ledger-context,fault-guards,purpose,payload-shape,purpose-tag,scriptinfo-payload,txinfo-arity,txoutref-walk,field-kinds",
         "-O3",
         "-o",
-        "/tmp/nix-shell.GM1UT6/top30-ldds0old/propose20-adabasic-unchecked.uplc"
+        "/tmp/nix-shell.OmWCVo/top30-cs6p4na5/propose20-adabasic-unchecked.uplc"
       ],
       "business": [
         {
@@ -2990,7 +2990,7 @@
         "memory": 51965,
         "fee_lovelace": "26178.0940352"
       },
-      "compile_s": 0.097
+      "compile_s": 0.075
     },
     {
       "slug": "propose20",
@@ -3010,7 +3010,7 @@
         "/Users/angerman/Projects/zw3rk/cabol/comparison/v3-bench-top30/contracts/propose20-cardalog/contract.clog",
         "-O3",
         "-o",
-        "/tmp/nix-shell.GM1UT6/top30-ldds0old/propose20-cardalog-checked.uplc"
+        "/tmp/nix-shell.OmWCVo/top30-cs6p4na5/propose20-cardalog-checked.uplc"
       ],
       "business": [
         {
@@ -3162,7 +3162,7 @@
         "memory": 96655,
         "fee_lovelace": "38328.236644"
       },
-      "compile_s": 0.093
+      "compile_s": 0.239
     },
     {
       "slug": "propose20",
@@ -3183,7 +3183,7 @@
         "--unchecked=ledger-context,fault-guards,purpose,payload-shape,purpose-tag,scriptinfo-payload,txinfo-arity,txoutref-walk,field-kinds",
         "-O3",
         "-o",
-        "/tmp/nix-shell.GM1UT6/top30-ldds0old/propose20-cardalog-unchecked.uplc"
+        "/tmp/nix-shell.OmWCVo/top30-cs6p4na5/propose20-cardalog-unchecked.uplc"
       ],
       "business": [
         {
@@ -3335,7 +3335,7 @@
         "memory": 73156,
         "fee_lovelace": "30797.0592717"
       },
-      "compile_s": 0.154
+      "compile_s": 0.088
     },
     {
       "slug": "propose20",
@@ -3355,7 +3355,7 @@
         "/Users/angerman/Projects/zw3rk/cabol/comparison/v3-bench-top30/contracts/propose20-karda/contract.karda",
         "-O3",
         "-o",
-        "/tmp/nix-shell.GM1UT6/top30-ldds0old/propose20-karda-checked.uplc"
+        "/tmp/nix-shell.OmWCVo/top30-cs6p4na5/propose20-karda-checked.uplc"
       ],
       "business": [
         {
@@ -3507,7 +3507,7 @@
         "memory": 85078,
         "fee_lovelace": "38960.1758725"
       },
-      "compile_s": 0.124
+      "compile_s": 0.165
     },
     {
       "slug": "propose20",
@@ -3528,7 +3528,7 @@
         "--unchecked=ledger-context,fault-guards,purpose,payload-shape,purpose-tag,scriptinfo-payload,txinfo-arity,txoutref-walk,field-kinds",
         "-O3",
         "-o",
-        "/tmp/nix-shell.GM1UT6/top30-ldds0old/propose20-karda-unchecked.uplc"
+        "/tmp/nix-shell.OmWCVo/top30-cs6p4na5/propose20-karda-unchecked.uplc"
       ],
       "business": [
         {
@@ -3680,7 +3680,7 @@
         "memory": 59763,
         "fee_lovelace": "29154.374881"
       },
-      "compile_s": 0.119
+      "compile_s": 0.089
     },
     {
       "slug": "oracle22",
@@ -3700,7 +3700,7 @@
         "/Users/angerman/Projects/zw3rk/cabol/comparison/v3-bench-top30/contracts/oracle22-cabol/contract.cabol",
         "-O3",
         "-o",
-        "/tmp/nix-shell.GM1UT6/top30-ldds0old/oracle22-cabol-checked.uplc"
+        "/tmp/nix-shell.OmWCVo/top30-cs6p4na5/oracle22-cabol-checked.uplc"
       ],
       "business": [
         {
@@ -3852,7 +3852,7 @@
         "memory": 177047,
         "fee_lovelace": "81404.9192934"
       },
-      "compile_s": 0.523
+      "compile_s": 0.353
     },
     {
       "slug": "oracle22",
@@ -3873,7 +3873,7 @@
         "--unchecked=ledger-context,fault-guards,purpose,payload-shape,purpose-tag,scriptinfo-payload,txinfo-arity,txoutref-walk,field-kinds",
         "-O3",
         "-o",
-        "/tmp/nix-shell.GM1UT6/top30-ldds0old/oracle22-cabol-unchecked.uplc"
+        "/tmp/nix-shell.OmWCVo/top30-cs6p4na5/oracle22-cabol-unchecked.uplc"
       ],
       "business": [
         {
@@ -4025,7 +4025,7 @@
         "memory": 168328,
         "fee_lovelace": "76539.3168871"
       },
-      "compile_s": 1.357
+      "compile_s": 0.647
     },
     {
       "slug": "oracle22",
@@ -4045,7 +4045,7 @@
         "/Users/angerman/Projects/zw3rk/cabol/comparison/v3-bench-top30/contracts/oracle22-pascard/contract.pascard",
         "-O3",
         "-o",
-        "/tmp/nix-shell.GM1UT6/top30-ldds0old/oracle22-pascard-checked.uplc"
+        "/tmp/nix-shell.OmWCVo/top30-cs6p4na5/oracle22-pascard-checked.uplc"
       ],
       "business": [
         {
@@ -4197,7 +4197,7 @@
         "memory": 113312,
         "fee_lovelace": "51767.4772253"
       },
-      "compile_s": 0.154
+      "compile_s": 0.1
     },
     {
       "slug": "oracle22",
@@ -4218,7 +4218,7 @@
         "--unchecked=ledger-context,fault-guards,purpose,payload-shape,purpose-tag,scriptinfo-payload,txinfo-arity,txoutref-walk,field-kinds",
         "-O3",
         "-o",
-        "/tmp/nix-shell.GM1UT6/top30-ldds0old/oracle22-pascard-unchecked.uplc"
+        "/tmp/nix-shell.OmWCVo/top30-cs6p4na5/oracle22-pascard-unchecked.uplc"
       ],
       "business": [
         {
@@ -4370,7 +4370,7 @@
         "memory": 106810,
         "fee_lovelace": "47491.3452177"
       },
-      "compile_s": 0.249
+      "compile_s": 0.221
     },
     {
       "slug": "oracle22",
@@ -4390,7 +4390,7 @@
         "/Users/angerman/Projects/zw3rk/cabol/comparison/v3-bench-top30/contracts/oracle22-adabasic/contract.abas",
         "-O3",
         "-o",
-        "/tmp/nix-shell.GM1UT6/top30-ldds0old/oracle22-adabasic-checked.uplc"
+        "/tmp/nix-shell.OmWCVo/top30-cs6p4na5/oracle22-adabasic-checked.uplc"
       ],
       "business": [
         {
@@ -4542,7 +4542,7 @@
         "memory": 115079,
         "fee_lovelace": "51663.3639301"
       },
-      "compile_s": 0.207
+      "compile_s": 0.1
     },
     {
       "slug": "oracle22",
@@ -4563,7 +4563,7 @@
         "--unchecked=ledger-context,fault-guards,purpose,payload-shape,purpose-tag,scriptinfo-payload,txinfo-arity,txoutref-walk,field-kinds",
         "-O3",
         "-o",
-        "/tmp/nix-shell.GM1UT6/top30-ldds0old/oracle22-adabasic-unchecked.uplc"
+        "/tmp/nix-shell.OmWCVo/top30-cs6p4na5/oracle22-adabasic-unchecked.uplc"
       ],
       "business": [
         {
@@ -4715,7 +4715,7 @@
         "memory": 108181,
         "fee_lovelace": "46660.1226578"
       },
-      "compile_s": 0.335
+      "compile_s": 0.149
     },
     {
       "slug": "oracle22",
@@ -4735,7 +4735,7 @@
         "/Users/angerman/Projects/zw3rk/cabol/comparison/v3-bench-top30/contracts/oracle22-cardalog/contract.clog",
         "-O3",
         "-o",
-        "/tmp/nix-shell.GM1UT6/top30-ldds0old/oracle22-cardalog-checked.uplc"
+        "/tmp/nix-shell.OmWCVo/top30-cs6p4na5/oracle22-cardalog-checked.uplc"
       ],
       "business": [
         {
@@ -4887,7 +4887,7 @@
         "memory": 135592,
         "fee_lovelace": "59405.4759399"
       },
-      "compile_s": 0.2
+      "compile_s": 0.136
     },
     {
       "slug": "oracle22",
@@ -4908,7 +4908,7 @@
         "--unchecked=ledger-context,fault-guards,purpose,payload-shape,purpose-tag,scriptinfo-payload,txinfo-arity,txoutref-walk,field-kinds",
         "-O3",
         "-o",
-        "/tmp/nix-shell.GM1UT6/top30-ldds0old/oracle22-cardalog-unchecked.uplc"
+        "/tmp/nix-shell.OmWCVo/top30-cs6p4na5/oracle22-cardalog-unchecked.uplc"
       ],
       "business": [
         {
@@ -5060,7 +5060,7 @@
         "memory": 127030,
         "fee_lovelace": "53466.7838889"
       },
-      "compile_s": 0.486
+      "compile_s": 0.337
     },
     {
       "slug": "oracle22",
@@ -5080,7 +5080,7 @@
         "/Users/angerman/Projects/zw3rk/cabol/comparison/v3-bench-top30/contracts/oracle22-karda/contract.karda",
         "-O3",
         "-o",
-        "/tmp/nix-shell.GM1UT6/top30-ldds0old/oracle22-karda-checked.uplc"
+        "/tmp/nix-shell.OmWCVo/top30-cs6p4na5/oracle22-karda-checked.uplc"
       ],
       "business": [
         {
@@ -5232,7 +5232,7 @@
         "memory": 144060,
         "fee_lovelace": "62314.3792219"
       },
-      "compile_s": 0.206
+      "compile_s": 0.281
     },
     {
       "slug": "oracle22",
@@ -5253,7 +5253,7 @@
         "--unchecked=ledger-context,fault-guards,purpose,payload-shape,purpose-tag,scriptinfo-payload,txinfo-arity,txoutref-walk,field-kinds",
         "-O3",
         "-o",
-        "/tmp/nix-shell.GM1UT6/top30-ldds0old/oracle22-karda-unchecked.uplc"
+        "/tmp/nix-shell.OmWCVo/top30-cs6p4na5/oracle22-karda-unchecked.uplc"
       ],
       "business": [
         {
@@ -5405,7 +5405,7 @@
         "memory": 137626,
         "fee_lovelace": "57598.1193711"
       },
-      "compile_s": 0.298
+      "compile_s": 0.449
     },
     {
       "slug": "campaign19",
@@ -5425,7 +5425,7 @@
         "/Users/angerman/Projects/zw3rk/cabol/comparison/v3-bench-top30/contracts/campaign19-cabol/contract.cabol",
         "-O3",
         "-o",
-        "/tmp/nix-shell.GM1UT6/top30-ldds0old/campaign19-cabol-checked.uplc"
+        "/tmp/nix-shell.OmWCVo/top30-cs6p4na5/campaign19-cabol-checked.uplc"
       ],
       "business": [
         {
@@ -5567,7 +5567,7 @@
         "memory": 52604,
         "fee_lovelace": "29098.5212242"
       },
-      "compile_s": 0.142
+      "compile_s": 0.062
     },
     {
       "slug": "campaign19",
@@ -5588,7 +5588,7 @@
         "--unchecked=ledger-context,fault-guards,purpose,payload-shape,purpose-tag,scriptinfo-payload,txinfo-arity,txoutref-walk,field-kinds",
         "-O3",
         "-o",
-        "/tmp/nix-shell.GM1UT6/top30-ldds0old/campaign19-cabol-unchecked.uplc"
+        "/tmp/nix-shell.OmWCVo/top30-cs6p4na5/campaign19-cabol-unchecked.uplc"
       ],
       "business": [
         {
@@ -5730,7 +5730,7 @@
         "memory": 44676,
         "fee_lovelace": "24577.9632069"
       },
-      "compile_s": 0.176
+      "compile_s": 0.127
     },
     {
       "slug": "campaign19",
@@ -5750,7 +5750,7 @@
         "/Users/angerman/Projects/zw3rk/cabol/comparison/v3-bench-top30/contracts/campaign19-pascard/contract.pascard",
         "-O3",
         "-o",
-        "/tmp/nix-shell.GM1UT6/top30-ldds0old/campaign19-pascard-checked.uplc"
+        "/tmp/nix-shell.OmWCVo/top30-cs6p4na5/campaign19-pascard-checked.uplc"
       ],
       "business": [
         {
@@ -5892,7 +5892,7 @@
         "memory": 38809,
         "fee_lovelace": "20758.1762552"
       },
-      "compile_s": 0.118
+      "compile_s": 0.048
     },
     {
       "slug": "campaign19",
@@ -5913,7 +5913,7 @@
         "--unchecked=ledger-context,fault-guards,purpose,payload-shape,purpose-tag,scriptinfo-payload,txinfo-arity,txoutref-walk,field-kinds",
         "-O3",
         "-o",
-        "/tmp/nix-shell.GM1UT6/top30-ldds0old/campaign19-pascard-unchecked.uplc"
+        "/tmp/nix-shell.OmWCVo/top30-cs6p4na5/campaign19-pascard-unchecked.uplc"
       ],
       "business": [
         {
@@ -6055,7 +6055,7 @@
         "memory": 28397,
         "fee_lovelace": "19880.4775099"
       },
-      "compile_s": 0.251
+      "compile_s": 0.076
     },
     {
       "slug": "campaign19",
@@ -6075,7 +6075,7 @@
         "/Users/angerman/Projects/zw3rk/cabol/comparison/v3-bench-top30/contracts/campaign19-adabasic/contract.abas",
         "-O3",
         "-o",
-        "/tmp/nix-shell.GM1UT6/top30-ldds0old/campaign19-adabasic-checked.uplc"
+        "/tmp/nix-shell.OmWCVo/top30-cs6p4na5/campaign19-adabasic-checked.uplc"
       ],
       "business": [
         {
@@ -6217,7 +6217,7 @@
         "memory": 38966,
         "fee_lovelace": "20850.7234977"
       },
-      "compile_s": 0.135
+      "compile_s": 0.044
     },
     {
       "slug": "campaign19",
@@ -6238,7 +6238,7 @@
         "--unchecked=ledger-context,fault-guards,purpose,payload-shape,purpose-tag,scriptinfo-payload,txinfo-arity,txoutref-walk,field-kinds",
         "-O3",
         "-o",
-        "/tmp/nix-shell.GM1UT6/top30-ldds0old/campaign19-adabasic-unchecked.uplc"
+        "/tmp/nix-shell.OmWCVo/top30-cs6p4na5/campaign19-adabasic-unchecked.uplc"
       ],
       "business": [
         {
@@ -6380,7 +6380,7 @@
         "memory": 29597,
         "fee_lovelace": "20227.5607099"
       },
-      "compile_s": 0.141
+      "compile_s": 0.067
     },
     {
       "slug": "campaign19",
@@ -6400,7 +6400,7 @@
         "/Users/angerman/Projects/zw3rk/cabol/comparison/v3-bench-top30/contracts/campaign19-cardalog/contract.clog",
         "-O3",
         "-o",
-        "/tmp/nix-shell.GM1UT6/top30-ldds0old/campaign19-cardalog-checked.uplc"
+        "/tmp/nix-shell.OmWCVo/top30-cs6p4na5/campaign19-cardalog-checked.uplc"
       ],
       "business": [
         {
@@ -6542,7 +6542,7 @@
         "memory": 63238,
         "fee_lovelace": "31281.0576566"
       },
-      "compile_s": 0.097
+      "compile_s": 0.054
     },
     {
       "slug": "campaign19",
@@ -6563,7 +6563,7 @@
         "--unchecked=ledger-context,fault-guards,purpose,payload-shape,purpose-tag,scriptinfo-payload,txinfo-arity,txoutref-walk,field-kinds",
         "-O3",
         "-o",
-        "/tmp/nix-shell.GM1UT6/top30-ldds0old/campaign19-cardalog-unchecked.uplc"
+        "/tmp/nix-shell.OmWCVo/top30-cs6p4na5/campaign19-cardalog-unchecked.uplc"
       ],
       "business": [
         {
@@ -6705,7 +6705,7 @@
         "memory": 49415,
         "fee_lovelace": "24888.4129628"
       },
-      "compile_s": 0.081
+      "compile_s": 0.077
     },
     {
       "slug": "campaign19",
@@ -6725,7 +6725,7 @@
         "/Users/angerman/Projects/zw3rk/cabol/comparison/v3-bench-top30/contracts/campaign19-karda/contract.karda",
         "-O3",
         "-o",
-        "/tmp/nix-shell.GM1UT6/top30-ldds0old/campaign19-karda-checked.uplc"
+        "/tmp/nix-shell.OmWCVo/top30-cs6p4na5/campaign19-karda-checked.uplc"
       ],
       "business": [
         {
@@ -6867,7 +6867,7 @@
         "memory": 54698,
         "fee_lovelace": "26002.0525237"
       },
-      "compile_s": 0.088
+      "compile_s": 0.051
     },
     {
       "slug": "campaign19",
@@ -6888,7 +6888,7 @@
         "--unchecked=ledger-context,fault-guards,purpose,payload-shape,purpose-tag,scriptinfo-payload,txinfo-arity,txoutref-walk,field-kinds",
         "-O3",
         "-o",
-        "/tmp/nix-shell.GM1UT6/top30-ldds0old/campaign19-karda-unchecked.uplc"
+        "/tmp/nix-shell.OmWCVo/top30-cs6p4na5/campaign19-karda-unchecked.uplc"
       ],
       "business": [
         {
@@ -7030,7 +7030,7 @@
         "memory": 42364,
         "fee_lovelace": "19506.976585"
       },
-      "compile_s": 0.167
+      "compile_s": 0.077
     },
     {
       "slug": "identity12",
@@ -7050,7 +7050,7 @@
         "/Users/angerman/Projects/zw3rk/cabol/comparison/v3-bench-top30/contracts/identity12-cabol/contract.cabol",
         "-O3",
         "-o",
-        "/tmp/nix-shell.GM1UT6/top30-ldds0old/identity12-cabol-checked.uplc"
+        "/tmp/nix-shell.OmWCVo/top30-cs6p4na5/identity12-cabol-checked.uplc"
       ],
       "business": [
         {
@@ -7212,7 +7212,7 @@
         "memory": 107197,
         "fee_lovelace": "70832.8094295"
       },
-      "compile_s": 0.376
+      "compile_s": 0.922
     },
     {
       "slug": "identity12",
@@ -7233,7 +7233,7 @@
         "--unchecked=ledger-context,fault-guards,purpose,payload-shape,purpose-tag,scriptinfo-payload,txinfo-arity,txoutref-walk,field-kinds",
         "-O3",
         "-o",
-        "/tmp/nix-shell.GM1UT6/top30-ldds0old/identity12-cabol-unchecked.uplc"
+        "/tmp/nix-shell.OmWCVo/top30-cs6p4na5/identity12-cabol-unchecked.uplc"
       ],
       "business": [
         {
@@ -7395,7 +7395,7 @@
         "memory": 99901,
         "fee_lovelace": "68577.9319424"
       },
-      "compile_s": 1.121
+      "compile_s": 1.468
     },
     {
       "slug": "identity12",
@@ -7415,7 +7415,7 @@
         "/Users/angerman/Projects/zw3rk/cabol/comparison/v3-bench-top30/contracts/identity12-pascard/contract.pascard",
         "-O3",
         "-o",
-        "/tmp/nix-shell.GM1UT6/top30-ldds0old/identity12-pascard-checked.uplc"
+        "/tmp/nix-shell.OmWCVo/top30-cs6p4na5/identity12-pascard-checked.uplc"
       ],
       "business": [
         {
@@ -7577,7 +7577,7 @@
         "memory": 76391,
         "fee_lovelace": "43337.7568853"
       },
-      "compile_s": 0.263
+      "compile_s": 0.109
     },
     {
       "slug": "identity12",
@@ -7598,7 +7598,7 @@
         "--unchecked=ledger-context,fault-guards,purpose,payload-shape,purpose-tag,scriptinfo-payload,txinfo-arity,txoutref-walk,field-kinds",
         "-O3",
         "-o",
-        "/tmp/nix-shell.GM1UT6/top30-ldds0old/identity12-pascard-unchecked.uplc"
+        "/tmp/nix-shell.OmWCVo/top30-cs6p4na5/identity12-pascard-unchecked.uplc"
       ],
       "business": [
         {
@@ -7760,7 +7760,7 @@
         "memory": 64143,
         "fee_lovelace": "37185.0533888"
       },
-      "compile_s": 0.241
+      "compile_s": 0.368
     },
     {
       "slug": "identity12",
@@ -7780,7 +7780,7 @@
         "/Users/angerman/Projects/zw3rk/cabol/comparison/v3-bench-top30/contracts/identity12-adabasic/contract.abas",
         "-O3",
         "-o",
-        "/tmp/nix-shell.GM1UT6/top30-ldds0old/identity12-adabasic-checked.uplc"
+        "/tmp/nix-shell.OmWCVo/top30-cs6p4na5/identity12-adabasic-checked.uplc"
       ],
       "business": [
         {
@@ -7942,7 +7942,7 @@
         "memory": 61654,
         "fee_lovelace": "34742.0930096"
       },
-      "compile_s": 0.332
+      "compile_s": 0.069
     },
     {
       "slug": "identity12",
@@ -7963,7 +7963,7 @@
         "--unchecked=ledger-context,fault-guards,purpose,payload-shape,purpose-tag,scriptinfo-payload,txinfo-arity,txoutref-walk,field-kinds",
         "-O3",
         "-o",
-        "/tmp/nix-shell.GM1UT6/top30-ldds0old/identity12-adabasic-unchecked.uplc"
+        "/tmp/nix-shell.OmWCVo/top30-cs6p4na5/identity12-adabasic-unchecked.uplc"
       ],
       "business": [
         {
@@ -8125,7 +8125,7 @@
         "memory": 48931,
         "fee_lovelace": "30219.610035"
       },
-      "compile_s": 0.237
+      "compile_s": 0.088
     },
     {
       "slug": "identity12",
@@ -8145,7 +8145,7 @@
         "/Users/angerman/Projects/zw3rk/cabol/comparison/v3-bench-top30/contracts/identity12-cardalog/contract.clog",
         "-O3",
         "-o",
-        "/tmp/nix-shell.GM1UT6/top30-ldds0old/identity12-cardalog-checked.uplc"
+        "/tmp/nix-shell.OmWCVo/top30-cs6p4na5/identity12-cardalog-checked.uplc"
       ],
       "business": [
         {
@@ -8307,7 +8307,7 @@
         "memory": 69882,
         "fee_lovelace": "38615.1103453"
       },
-      "compile_s": 0.134
+      "compile_s": 0.065
     },
     {
       "slug": "identity12",
@@ -8328,7 +8328,7 @@
         "--unchecked=ledger-context,fault-guards,purpose,payload-shape,purpose-tag,scriptinfo-payload,txinfo-arity,txoutref-walk,field-kinds",
         "-O3",
         "-o",
-        "/tmp/nix-shell.GM1UT6/top30-ldds0old/identity12-cardalog-unchecked.uplc"
+        "/tmp/nix-shell.OmWCVo/top30-cs6p4na5/identity12-cardalog-unchecked.uplc"
       ],
       "business": [
         {
@@ -8490,7 +8490,7 @@
         "memory": 60605,
         "fee_lovelace": "35234.5560267"
       },
-      "compile_s": 0.256
+      "compile_s": 0.096
     },
     {
       "slug": "identity12",
@@ -8510,7 +8510,7 @@
         "/Users/angerman/Projects/zw3rk/cabol/comparison/v3-bench-top30/contracts/identity12-karda/contract.karda",
         "-O3",
         "-o",
-        "/tmp/nix-shell.GM1UT6/top30-ldds0old/identity12-karda-checked.uplc"
+        "/tmp/nix-shell.OmWCVo/top30-cs6p4na5/identity12-karda-checked.uplc"
       ],
       "business": [
         {
@@ -8672,7 +8672,7 @@
         "memory": 100712,
         "fee_lovelace": "52261.3948389"
       },
-      "compile_s": 0.145
+      "compile_s": 0.121
     },
     {
       "slug": "identity12",
@@ -8693,7 +8693,7 @@
         "--unchecked=ledger-context,fault-guards,purpose,payload-shape,purpose-tag,scriptinfo-payload,txinfo-arity,txoutref-walk,field-kinds",
         "-O3",
         "-o",
-        "/tmp/nix-shell.GM1UT6/top30-ldds0old/identity12-karda-unchecked.uplc"
+        "/tmp/nix-shell.OmWCVo/top30-cs6p4na5/identity12-karda-unchecked.uplc"
       ],
       "business": [
         {
@@ -8855,7 +8855,7 @@
         "memory": 88057,
         "fee_lovelace": "47778.5848417"
       },
-      "compile_s": 0.213
+      "compile_s": 0.165
     },
     {
       "slug": "hns_sig",
@@ -8875,7 +8875,7 @@
         "/Users/angerman/Projects/zw3rk/cabol/comparison/v3-bench-top30/contracts/hns_sig-cabol/contract.cabol",
         "-O3",
         "-o",
-        "/tmp/nix-shell.GM1UT6/top30-ldds0old/hns_sig-cabol-checked.uplc"
+        "/tmp/nix-shell.OmWCVo/top30-cs6p4na5/hns_sig-cabol-checked.uplc"
       ],
       "business": [
         {
@@ -9017,7 +9017,7 @@
         "memory": 60072,
         "fee_lovelace": "39581.9623871"
       },
-      "compile_s": 0.128
+      "compile_s": 0.079
     },
     {
       "slug": "hns_sig",
@@ -9038,7 +9038,7 @@
         "--unchecked=ledger-context,fault-guards,purpose,payload-shape,purpose-tag,scriptinfo-payload,txinfo-arity,txoutref-walk,field-kinds",
         "-O3",
         "-o",
-        "/tmp/nix-shell.GM1UT6/top30-ldds0old/hns_sig-cabol-unchecked.uplc"
+        "/tmp/nix-shell.OmWCVo/top30-cs6p4na5/hns_sig-cabol-unchecked.uplc"
       ],
       "business": [
         {
@@ -9180,7 +9180,7 @@
         "memory": 51908,
         "fee_lovelace": "35684.0711382"
       },
-      "compile_s": 0.159
+      "compile_s": 0.201
     },
     {
       "slug": "hns_sig",
@@ -9200,7 +9200,7 @@
         "/Users/angerman/Projects/zw3rk/cabol/comparison/v3-bench-top30/contracts/hns_sig-pascard/contract.pascard",
         "-O3",
         "-o",
-        "/tmp/nix-shell.GM1UT6/top30-ldds0old/hns_sig-pascard-checked.uplc"
+        "/tmp/nix-shell.OmWCVo/top30-cs6p4na5/hns_sig-pascard-checked.uplc"
       ],
       "business": [
         {
@@ -9342,7 +9342,7 @@
         "memory": 47479,
         "fee_lovelace": "31369.4193165"
       },
-      "compile_s": 0.137
+      "compile_s": 0.046
     },
     {
       "slug": "hns_sig",
@@ -9363,7 +9363,7 @@
         "--unchecked=ledger-context,fault-guards,purpose,payload-shape,purpose-tag,scriptinfo-payload,txinfo-arity,txoutref-walk,field-kinds",
         "-O3",
         "-o",
-        "/tmp/nix-shell.GM1UT6/top30-ldds0old/hns_sig-pascard-unchecked.uplc"
+        "/tmp/nix-shell.OmWCVo/top30-cs6p4na5/hns_sig-pascard-unchecked.uplc"
       ],
       "business": [
         {
@@ -9505,7 +9505,7 @@
         "memory": 36503,
         "fee_lovelace": "26577.5725371"
       },
-      "compile_s": 0.127
+      "compile_s": 0.068
     },
     {
       "slug": "hns_sig",
@@ -9525,7 +9525,7 @@
         "/Users/angerman/Projects/zw3rk/cabol/comparison/v3-bench-top30/contracts/hns_sig-adabasic/contract.abas",
         "-O3",
         "-o",
-        "/tmp/nix-shell.GM1UT6/top30-ldds0old/hns_sig-adabasic-checked.uplc"
+        "/tmp/nix-shell.OmWCVo/top30-cs6p4na5/hns_sig-adabasic-checked.uplc"
       ],
       "business": [
         {
@@ -9667,7 +9667,7 @@
         "memory": 46636,
         "fee_lovelace": "31128.730559"
       },
-      "compile_s": 0.219
+      "compile_s": 0.085
     },
     {
       "slug": "hns_sig",
@@ -9688,7 +9688,7 @@
         "--unchecked=ledger-context,fault-guards,purpose,payload-shape,purpose-tag,scriptinfo-payload,txinfo-arity,txoutref-walk,field-kinds",
         "-O3",
         "-o",
-        "/tmp/nix-shell.GM1UT6/top30-ldds0old/hns_sig-adabasic-unchecked.uplc"
+        "/tmp/nix-shell.OmWCVo/top30-cs6p4na5/hns_sig-adabasic-unchecked.uplc"
       ],
       "business": [
         {
@@ -9830,7 +9830,7 @@
         "memory": 36703,
         "fee_lovelace": "26811.4197371"
       },
-      "compile_s": 0.153
+      "compile_s": 0.054
     },
     {
       "slug": "hns_sig",
@@ -9850,7 +9850,7 @@
         "/Users/angerman/Projects/zw3rk/cabol/comparison/v3-bench-top30/contracts/hns_sig-cardalog/contract.clog",
         "-O3",
         "-o",
-        "/tmp/nix-shell.GM1UT6/top30-ldds0old/hns_sig-cardalog-checked.uplc"
+        "/tmp/nix-shell.OmWCVo/top30-cs6p4na5/hns_sig-cardalog-checked.uplc"
       ],
       "business": [
         {
@@ -9992,7 +9992,7 @@
         "memory": 73496,
         "fee_lovelace": "40434.6517877"
       },
-      "compile_s": 0.132
+      "compile_s": 0.057
     },
     {
       "slug": "hns_sig",
@@ -10013,7 +10013,7 @@
         "--unchecked=ledger-context,fault-guards,purpose,payload-shape,purpose-tag,scriptinfo-payload,txinfo-arity,txoutref-walk,field-kinds",
         "-O3",
         "-o",
-        "/tmp/nix-shell.GM1UT6/top30-ldds0old/hns_sig-cardalog-unchecked.uplc"
+        "/tmp/nix-shell.OmWCVo/top30-cs6p4na5/hns_sig-cardalog-unchecked.uplc"
       ],
       "business": [
         {
@@ -10155,7 +10155,7 @@
         "memory": 66209,
         "fee_lovelace": "37027.8808218"
       },
-      "compile_s": 0.174
+      "compile_s": 0.074
     },
     {
       "slug": "hns_sig",
@@ -10175,7 +10175,7 @@
         "/Users/angerman/Projects/zw3rk/cabol/comparison/v3-bench-top30/contracts/hns_sig-karda/contract.karda",
         "-O3",
         "-o",
-        "/tmp/nix-shell.GM1UT6/top30-ldds0old/hns_sig-karda-checked.uplc"
+        "/tmp/nix-shell.OmWCVo/top30-cs6p4na5/hns_sig-karda-checked.uplc"
       ],
       "business": [
         {
@@ -10317,7 +10317,7 @@
         "memory": 67611,
         "fee_lovelace": "37915.8863041"
       },
-      "compile_s": 0.121
+      "compile_s": 0.046
     },
     {
       "slug": "hns_sig",
@@ -10338,7 +10338,7 @@
         "--unchecked=ledger-context,fault-guards,purpose,payload-shape,purpose-tag,scriptinfo-payload,txinfo-arity,txoutref-walk,field-kinds",
         "-O3",
         "-o",
-        "/tmp/nix-shell.GM1UT6/top30-ldds0old/hns_sig-karda-unchecked.uplc"
+        "/tmp/nix-shell.OmWCVo/top30-cs6p4na5/hns_sig-karda-unchecked.uplc"
       ],
       "business": [
         {
@@ -10480,7 +10480,7 @@
         "memory": 57899,
         "fee_lovelace": "33336.4392137"
       },
-      "compile_s": 0.127
+      "compile_s": 0.317
     },
     {
       "slug": "atomic_swap",
@@ -10500,7 +10500,7 @@
         "/Users/angerman/Projects/zw3rk/cabol/comparison/v3-bench-top30/contracts/atomic_swap-cabol/contract.cabol",
         "-O3",
         "-o",
-        "/tmp/nix-shell.GM1UT6/top30-ldds0old/atomic_swap-cabol-checked.uplc"
+        "/tmp/nix-shell.OmWCVo/top30-cs6p4na5/atomic_swap-cabol-checked.uplc"
       ],
       "business": [
         {
@@ -10632,7 +10632,7 @@
         "memory": 41000,
         "fee_lovelace": "26302.6750794"
       },
-      "compile_s": 0.132
+      "compile_s": 0.051
     },
     {
       "slug": "atomic_swap",
@@ -10653,7 +10653,7 @@
         "--unchecked=ledger-context,fault-guards,purpose,payload-shape,purpose-tag,scriptinfo-payload,txinfo-arity,txoutref-walk,field-kinds",
         "-O3",
         "-o",
-        "/tmp/nix-shell.GM1UT6/top30-ldds0old/atomic_swap-cabol-unchecked.uplc"
+        "/tmp/nix-shell.OmWCVo/top30-cs6p4na5/atomic_swap-cabol-unchecked.uplc"
       ],
       "business": [
         {
@@ -10785,7 +10785,7 @@
         "memory": 35056,
         "fee_lovelace": "23171.1853575"
       },
-      "compile_s": 0.194
+      "compile_s": 0.088
     },
     {
       "slug": "atomic_swap",
@@ -10805,7 +10805,7 @@
         "/Users/angerman/Projects/zw3rk/cabol/comparison/v3-bench-top30/contracts/atomic_swap-pascard/contract.pascard",
         "-O3",
         "-o",
-        "/tmp/nix-shell.GM1UT6/top30-ldds0old/atomic_swap-pascard-checked.uplc"
+        "/tmp/nix-shell.OmWCVo/top30-cs6p4na5/atomic_swap-pascard-checked.uplc"
       ],
       "business": [
         {
@@ -10937,7 +10937,7 @@
         "memory": 30243,
         "fee_lovelace": "24295.3220338"
       },
-      "compile_s": 0.102
+      "compile_s": 0.049
     },
     {
       "slug": "atomic_swap",
@@ -10958,7 +10958,7 @@
         "--unchecked=ledger-context,fault-guards,purpose,payload-shape,purpose-tag,scriptinfo-payload,txinfo-arity,txoutref-walk,field-kinds",
         "-O3",
         "-o",
-        "/tmp/nix-shell.GM1UT6/top30-ldds0old/atomic_swap-pascard-unchecked.uplc"
+        "/tmp/nix-shell.OmWCVo/top30-cs6p4na5/atomic_swap-pascard-unchecked.uplc"
       ],
       "business": [
         {
@@ -11090,7 +11090,7 @@
         "memory": 27171,
         "fee_lovelace": "21130.1029266"
       },
-      "compile_s": 0.114
+      "compile_s": 0.063
     },
     {
       "slug": "atomic_swap",
@@ -11110,7 +11110,7 @@
         "/Users/angerman/Projects/zw3rk/cabol/comparison/v3-bench-top30/contracts/atomic_swap-adabasic/contract.abas",
         "-O3",
         "-o",
-        "/tmp/nix-shell.GM1UT6/top30-ldds0old/atomic_swap-adabasic-checked.uplc"
+        "/tmp/nix-shell.OmWCVo/top30-cs6p4na5/atomic_swap-adabasic-checked.uplc"
       ],
       "business": [
         {
@@ -11242,7 +11242,7 @@
         "memory": 25413,
         "fee_lovelace": "23835.1763116"
       },
-      "compile_s": 0.154
+      "compile_s": 0.039
     },
     {
       "slug": "atomic_swap",
@@ -11263,7 +11263,7 @@
         "--unchecked=ledger-context,fault-guards,purpose,payload-shape,purpose-tag,scriptinfo-payload,txinfo-arity,txoutref-walk,field-kinds",
         "-O3",
         "-o",
-        "/tmp/nix-shell.GM1UT6/top30-ldds0old/atomic_swap-adabasic-unchecked.uplc"
+        "/tmp/nix-shell.OmWCVo/top30-cs6p4na5/atomic_swap-adabasic-unchecked.uplc"
       ],
       "business": [
         {
@@ -11395,7 +11395,7 @@
         "memory": 21230,
         "fee_lovelace": "19971.7962851"
       },
-      "compile_s": 0.111
+      "compile_s": 0.046
     },
     {
       "slug": "atomic_swap",
@@ -11415,7 +11415,7 @@
         "/Users/angerman/Projects/zw3rk/cabol/comparison/v3-bench-top30/contracts/atomic_swap-cardalog/contract.clog",
         "-O3",
         "-o",
-        "/tmp/nix-shell.GM1UT6/top30-ldds0old/atomic_swap-cardalog-checked.uplc"
+        "/tmp/nix-shell.OmWCVo/top30-cs6p4na5/atomic_swap-cardalog-checked.uplc"
       ],
       "business": [
         {
@@ -11547,7 +11547,7 @@
         "memory": 36241,
         "fee_lovelace": "25356.682964"
       },
-      "compile_s": 0.076
+      "compile_s": 0.044
     },
     {
       "slug": "atomic_swap",
@@ -11568,7 +11568,7 @@
         "--unchecked=ledger-context,fault-guards,purpose,payload-shape,purpose-tag,scriptinfo-payload,txinfo-arity,txoutref-walk,field-kinds",
         "-O3",
         "-o",
-        "/tmp/nix-shell.GM1UT6/top30-ldds0old/atomic_swap-cardalog-unchecked.uplc"
+        "/tmp/nix-shell.OmWCVo/top30-cs6p4na5/atomic_swap-cardalog-unchecked.uplc"
       ],
       "business": [
         {
@@ -11700,7 +11700,7 @@
         "memory": 30754,
         "fee_lovelace": "21476.6176134"
       },
-      "compile_s": 0.071
+      "compile_s": 0.05
     },
     {
       "slug": "atomic_swap",
@@ -11720,7 +11720,7 @@
         "/Users/angerman/Projects/zw3rk/cabol/comparison/v3-bench-top30/contracts/atomic_swap-karda/contract.karda",
         "-O3",
         "-o",
-        "/tmp/nix-shell.GM1UT6/top30-ldds0old/atomic_swap-karda-checked.uplc"
+        "/tmp/nix-shell.OmWCVo/top30-cs6p4na5/atomic_swap-karda-checked.uplc"
       ],
       "business": [
         {
@@ -11852,7 +11852,7 @@
         "memory": 34195,
         "fee_lovelace": "24332.6159836"
       },
-      "compile_s": 0.091
+      "compile_s": 0.042
     },
     {
       "slug": "atomic_swap",
@@ -11873,7 +11873,7 @@
         "--unchecked=ledger-context,fault-guards,purpose,payload-shape,purpose-tag,scriptinfo-payload,txinfo-arity,txoutref-walk,field-kinds",
         "-O3",
         "-o",
-        "/tmp/nix-shell.GM1UT6/top30-ldds0old/atomic_swap-karda-unchecked.uplc"
+        "/tmp/nix-shell.OmWCVo/top30-cs6p4na5/atomic_swap-karda-unchecked.uplc"
       ],
       "business": [
         {
@@ -12005,7 +12005,7 @@
         "memory": 28908,
         "fee_lovelace": "20599.0806921"
       },
-      "compile_s": 0.148
+      "compile_s": 0.06
     },
     {
       "slug": "dia_oracle17",
@@ -12025,7 +12025,7 @@
         "/Users/angerman/Projects/zw3rk/cabol/comparison/v3-bench-top30/contracts/dia_oracle17-cabol/contract.cabol",
         "-O3",
         "-o",
-        "/tmp/nix-shell.GM1UT6/top30-ldds0old/dia_oracle17-cabol-checked.uplc"
+        "/tmp/nix-shell.OmWCVo/top30-cs6p4na5/dia_oracle17-cabol-checked.uplc"
       ],
       "business": [
         {
@@ -12187,7 +12187,7 @@
         "memory": 142968,
         "fee_lovelace": "88315.1854658"
       },
-      "compile_s": 1.119
+      "compile_s": 1.923
     },
     {
       "slug": "dia_oracle17",
@@ -12208,7 +12208,7 @@
         "--unchecked=ledger-context,fault-guards,purpose,payload-shape,purpose-tag,scriptinfo-payload,txinfo-arity,txoutref-walk,field-kinds",
         "-O3",
         "-o",
-        "/tmp/nix-shell.GM1UT6/top30-ldds0old/dia_oracle17-cabol-unchecked.uplc"
+        "/tmp/nix-shell.OmWCVo/top30-cs6p4na5/dia_oracle17-cabol-unchecked.uplc"
       ],
       "business": [
         {
@@ -12370,7 +12370,7 @@
         "memory": 127087,
         "fee_lovelace": "79977.4912448"
       },
-      "compile_s": 4.303
+      "compile_s": 2.959
     },
     {
       "slug": "dia_oracle17",
@@ -12390,7 +12390,7 @@
         "/Users/angerman/Projects/zw3rk/cabol/comparison/v3-bench-top30/contracts/dia_oracle17-pascard/contract.pascard",
         "-O3",
         "-o",
-        "/tmp/nix-shell.GM1UT6/top30-ldds0old/dia_oracle17-pascard-checked.uplc"
+        "/tmp/nix-shell.OmWCVo/top30-cs6p4na5/dia_oracle17-pascard-checked.uplc"
       ],
       "business": [
         {
@@ -12552,7 +12552,7 @@
         "memory": 96593,
         "fee_lovelace": "63659.4543915"
       },
-      "compile_s": 0.535
+      "compile_s": 0.322
     },
     {
       "slug": "dia_oracle17",
@@ -12573,7 +12573,7 @@
         "--unchecked=ledger-context,fault-guards,purpose,payload-shape,purpose-tag,scriptinfo-payload,txinfo-arity,txoutref-walk,field-kinds",
         "-O3",
         "-o",
-        "/tmp/nix-shell.GM1UT6/top30-ldds0old/dia_oracle17-pascard-unchecked.uplc"
+        "/tmp/nix-shell.OmWCVo/top30-cs6p4na5/dia_oracle17-pascard-unchecked.uplc"
       ],
       "business": [
         {
@@ -12735,7 +12735,7 @@
         "memory": 90770,
         "fee_lovelace": "60226.5276095"
       },
-      "compile_s": 0.83
+      "compile_s": 0.776
     },
     {
       "slug": "dia_oracle17",
@@ -12755,7 +12755,7 @@
         "/Users/angerman/Projects/zw3rk/cabol/comparison/v3-bench-top30/contracts/dia_oracle17-adabasic/contract.abas",
         "-O3",
         "-o",
-        "/tmp/nix-shell.GM1UT6/top30-ldds0old/dia_oracle17-adabasic-checked.uplc"
+        "/tmp/nix-shell.OmWCVo/top30-cs6p4na5/dia_oracle17-adabasic-checked.uplc"
       ],
       "business": [
         {
@@ -12917,7 +12917,7 @@
         "memory": 93102,
         "fee_lovelace": "61727.4022097"
       },
-      "compile_s": 0.301
+      "compile_s": 0.488
     },
     {
       "slug": "dia_oracle17",
@@ -12938,7 +12938,7 @@
         "--unchecked=ledger-context,fault-guards,purpose,payload-shape,purpose-tag,scriptinfo-payload,txinfo-arity,txoutref-walk,field-kinds",
         "-O3",
         "-o",
-        "/tmp/nix-shell.GM1UT6/top30-ldds0old/dia_oracle17-adabasic-unchecked.uplc"
+        "/tmp/nix-shell.OmWCVo/top30-cs6p4na5/dia_oracle17-adabasic-unchecked.uplc"
       ],
       "business": [
         {
@@ -13100,7 +13100,7 @@
         "memory": 88283,
         "fee_lovelace": "58852.8609618"
       },
-      "compile_s": 0.65
+      "compile_s": 0.438
     },
     {
       "slug": "dia_oracle17",
@@ -13120,7 +13120,7 @@
         "/Users/angerman/Projects/zw3rk/cabol/comparison/v3-bench-top30/contracts/dia_oracle17-cardalog/contract.clog",
         "-O3",
         "-o",
-        "/tmp/nix-shell.GM1UT6/top30-ldds0old/dia_oracle17-cardalog-checked.uplc"
+        "/tmp/nix-shell.OmWCVo/top30-cs6p4na5/dia_oracle17-cardalog-checked.uplc"
       ],
       "business": [
         {
@@ -13282,7 +13282,7 @@
         "memory": 92523,
         "fee_lovelace": "62713.7469391"
       },
-      "compile_s": 0.423
+      "compile_s": 0.198
     },
     {
       "slug": "dia_oracle17",
@@ -13303,7 +13303,7 @@
         "--unchecked=ledger-context,fault-guards,purpose,payload-shape,purpose-tag,scriptinfo-payload,txinfo-arity,txoutref-walk,field-kinds",
         "-O3",
         "-o",
-        "/tmp/nix-shell.GM1UT6/top30-ldds0old/dia_oracle17-cardalog-unchecked.uplc"
+        "/tmp/nix-shell.OmWCVo/top30-cs6p4na5/dia_oracle17-cardalog-unchecked.uplc"
       ],
       "business": [
         {
@@ -13465,7 +13465,7 @@
         "memory": 86932,
         "fee_lovelace": "59297.9659953"
       },
-      "compile_s": 1.017
+      "compile_s": 0.273
     },
     {
       "slug": "dia_oracle17",
@@ -13485,7 +13485,7 @@
         "/Users/angerman/Projects/zw3rk/cabol/comparison/v3-bench-top30/contracts/dia_oracle17-karda/contract.karda",
         "-O3",
         "-o",
-        "/tmp/nix-shell.GM1UT6/top30-ldds0old/dia_oracle17-karda-checked.uplc"
+        "/tmp/nix-shell.OmWCVo/top30-cs6p4na5/dia_oracle17-karda-checked.uplc"
       ],
       "business": [
         {
@@ -13647,7 +13647,7 @@
         "memory": 100814,
         "fee_lovelace": "68174.1815541"
       },
-      "compile_s": 1.052
+      "compile_s": 0.279
     },
     {
       "slug": "dia_oracle17",
@@ -13668,7 +13668,7 @@
         "--unchecked=ledger-context,fault-guards,purpose,payload-shape,purpose-tag,scriptinfo-payload,txinfo-arity,txoutref-walk,field-kinds",
         "-O3",
         "-o",
-        "/tmp/nix-shell.GM1UT6/top30-ldds0old/dia_oracle17-karda-unchecked.uplc"
+        "/tmp/nix-shell.OmWCVo/top30-cs6p4na5/dia_oracle17-karda-unchecked.uplc"
       ],
       "business": [
         {
@@ -13830,7 +13830,7 @@
         "memory": 94791,
         "fee_lovelace": "64727.4075721"
       },
-      "compile_s": 0.749
+      "compile_s": 0.3
     },
     {
       "slug": "zk_password",
@@ -13850,7 +13850,7 @@
         "/Users/angerman/Projects/zw3rk/cabol/comparison/v3-bench-top30/contracts/zk_password-cabol/contract.cabol",
         "-O3",
         "-o",
-        "/tmp/nix-shell.GM1UT6/top30-ldds0old/zk_password-cabol-checked.uplc"
+        "/tmp/nix-shell.OmWCVo/top30-cs6p4na5/zk_password-cabol-checked.uplc"
       ],
       "business": [
         {
@@ -13992,7 +13992,7 @@
         "memory": 51677,
         "fee_lovelace": "237349.4507836"
       },
-      "compile_s": 0.254
+      "compile_s": 0.089
     },
     {
       "slug": "zk_password",
@@ -14013,7 +14013,7 @@
         "--unchecked=ledger-context,fault-guards,purpose,payload-shape,purpose-tag,scriptinfo-payload,txinfo-arity,txoutref-walk,field-kinds",
         "-O3",
         "-o",
-        "/tmp/nix-shell.GM1UT6/top30-ldds0old/zk_password-cabol-unchecked.uplc"
+        "/tmp/nix-shell.OmWCVo/top30-cs6p4na5/zk_password-cabol-unchecked.uplc"
       ],
       "business": [
         {
@@ -14155,7 +14155,7 @@
         "memory": 45877,
         "fee_lovelace": "234218.7053116"
       },
-      "compile_s": 0.295
+      "compile_s": 0.138
     },
     {
       "slug": "zk_password",
@@ -14175,7 +14175,7 @@
         "/Users/angerman/Projects/zw3rk/cabol/comparison/v3-bench-top30/contracts/zk_password-pascard/contract.pascard",
         "-O3",
         "-o",
-        "/tmp/nix-shell.GM1UT6/top30-ldds0old/zk_password-pascard-checked.uplc"
+        "/tmp/nix-shell.OmWCVo/top30-cs6p4na5/zk_password-pascard-checked.uplc"
       ],
       "business": [
         {
@@ -14317,7 +14317,7 @@
         "memory": 22783,
         "fee_lovelace": "153313.1906371"
       },
-      "compile_s": 0.052
+      "compile_s": 0.069
     },
     {
       "slug": "zk_password",
@@ -14338,7 +14338,7 @@
         "--unchecked=ledger-context,fault-guards,purpose,payload-shape,purpose-tag,scriptinfo-payload,txinfo-arity,txoutref-walk,field-kinds",
         "-O3",
         "-o",
-        "/tmp/nix-shell.GM1UT6/top30-ldds0old/zk_password-pascard-unchecked.uplc"
+        "/tmp/nix-shell.OmWCVo/top30-cs6p4na5/zk_password-pascard-unchecked.uplc"
       ],
       "business": [
         {
@@ -14480,7 +14480,7 @@
         "memory": 21279,
         "fee_lovelace": "152226.6651067"
       },
-      "compile_s": 0.061
+      "compile_s": 0.062
     },
     {
       "slug": "zk_password",
@@ -14500,7 +14500,7 @@
         "/Users/angerman/Projects/zw3rk/cabol/comparison/v3-bench-top30/contracts/zk_password-adabasic/contract.abas",
         "-O3",
         "-o",
-        "/tmp/nix-shell.GM1UT6/top30-ldds0old/zk_password-adabasic-checked.uplc"
+        "/tmp/nix-shell.OmWCVo/top30-cs6p4na5/zk_password-adabasic-checked.uplc"
       ],
       "business": [
         {
@@ -14642,7 +14642,7 @@
         "memory": 22783,
         "fee_lovelace": "153313.1906371"
       },
-      "compile_s": 0.081
+      "compile_s": 0.048
     },
     {
       "slug": "zk_password",
@@ -14663,7 +14663,7 @@
         "--unchecked=ledger-context,fault-guards,purpose,payload-shape,purpose-tag,scriptinfo-payload,txinfo-arity,txoutref-walk,field-kinds",
         "-O3",
         "-o",
-        "/tmp/nix-shell.GM1UT6/top30-ldds0old/zk_password-adabasic-unchecked.uplc"
+        "/tmp/nix-shell.OmWCVo/top30-cs6p4na5/zk_password-adabasic-unchecked.uplc"
       ],
       "business": [
         {
@@ -14805,7 +14805,7 @@
         "memory": 21279,
         "fee_lovelace": "152226.6651067"
       },
-      "compile_s": 0.114
+      "compile_s": 0.05
     },
     {
       "slug": "zk_password",
@@ -14825,7 +14825,7 @@
         "/Users/angerman/Projects/zw3rk/cabol/comparison/v3-bench-top30/contracts/zk_password-cardalog/contract.clog",
         "-O3",
         "-o",
-        "/tmp/nix-shell.GM1UT6/top30-ldds0old/zk_password-cardalog-checked.uplc"
+        "/tmp/nix-shell.OmWCVo/top30-cs6p4na5/zk_password-cardalog-checked.uplc"
       ],
       "business": [
         {
@@ -14967,7 +14967,7 @@
         "memory": 22283,
         "fee_lovelace": "154378.5726371"
       },
-      "compile_s": 0.081
+      "compile_s": 0.222
     },
     {
       "slug": "zk_password",
@@ -14988,7 +14988,7 @@
         "--unchecked=ledger-context,fault-guards,purpose,payload-shape,purpose-tag,scriptinfo-payload,txinfo-arity,txoutref-walk,field-kinds",
         "-O3",
         "-o",
-        "/tmp/nix-shell.GM1UT6/top30-ldds0old/zk_password-cardalog-unchecked.uplc"
+        "/tmp/nix-shell.OmWCVo/top30-cs6p4na5/zk_password-cardalog-unchecked.uplc"
       ],
       "business": [
         {
@@ -15130,7 +15130,7 @@
         "memory": 21279,
         "fee_lovelace": "152226.6651067"
       },
-      "compile_s": 0.051
+      "compile_s": 0.042
     },
     {
       "slug": "zk_password",
@@ -15150,7 +15150,7 @@
         "/Users/angerman/Projects/zw3rk/cabol/comparison/v3-bench-top30/contracts/zk_password-karda/contract.karda",
         "-O3",
         "-o",
-        "/tmp/nix-shell.GM1UT6/top30-ldds0old/zk_password-karda-checked.uplc"
+        "/tmp/nix-shell.OmWCVo/top30-cs6p4na5/zk_password-karda-checked.uplc"
       ],
       "business": [
         {
@@ -15292,7 +15292,7 @@
         "memory": 22783,
         "fee_lovelace": "153313.1906371"
       },
-      "compile_s": 0.042
+      "compile_s": 0.128
     },
     {
       "slug": "zk_password",
@@ -15313,7 +15313,7 @@
         "--unchecked=ledger-context,fault-guards,purpose,payload-shape,purpose-tag,scriptinfo-payload,txinfo-arity,txoutref-walk,field-kinds",
         "-O3",
         "-o",
-        "/tmp/nix-shell.GM1UT6/top30-ldds0old/zk_password-karda-unchecked.uplc"
+        "/tmp/nix-shell.OmWCVo/top30-cs6p4na5/zk_password-karda-unchecked.uplc"
       ],
       "business": [
         {
@@ -15455,7 +15455,7 @@
         "memory": 21279,
         "fee_lovelace": "152226.6651067"
       },
-      "compile_s": 0.091
+      "compile_s": 0.101
     },
     {
       "slug": "ibc_trace25",
@@ -15475,7 +15475,7 @@
         "/Users/angerman/Projects/zw3rk/cabol/comparison/v3-bench-top30/contracts/ibc_trace25-cabol/contract.cabol",
         "-O3",
         "-o",
-        "/tmp/nix-shell.GM1UT6/top30-ldds0old/ibc_trace25-cabol-checked.uplc"
+        "/tmp/nix-shell.OmWCVo/top30-cs6p4na5/ibc_trace25-cabol-checked.uplc"
       ],
       "business": [
         {
@@ -15617,7 +15617,7 @@
         "memory": 147501,
         "fee_lovelace": "69259.7353679"
       },
-      "compile_s": 1.45
+      "compile_s": 0.776
     },
     {
       "slug": "ibc_trace25",
@@ -15638,7 +15638,7 @@
         "--unchecked=ledger-context,fault-guards,purpose,payload-shape,purpose-tag,scriptinfo-payload,txinfo-arity,txoutref-walk,field-kinds",
         "-O3",
         "-o",
-        "/tmp/nix-shell.GM1UT6/top30-ldds0old/ibc_trace25-cabol-unchecked.uplc"
+        "/tmp/nix-shell.OmWCVo/top30-cs6p4na5/ibc_trace25-cabol-unchecked.uplc"
       ],
       "business": [
         {
@@ -15780,7 +15780,7 @@
         "memory": 141054,
         "fee_lovelace": "65342.2265946"
       },
-      "compile_s": 2.541
+      "compile_s": 1.452
     },
     {
       "slug": "ibc_trace25",
@@ -15800,7 +15800,7 @@
         "/Users/angerman/Projects/zw3rk/cabol/comparison/v3-bench-top30/contracts/ibc_trace25-pascard/contract.pascard",
         "-O3",
         "-o",
-        "/tmp/nix-shell.GM1UT6/top30-ldds0old/ibc_trace25-pascard-checked.uplc"
+        "/tmp/nix-shell.OmWCVo/top30-cs6p4na5/ibc_trace25-pascard-checked.uplc"
       ],
       "business": [
         {
@@ -15942,7 +15942,7 @@
         "memory": 113645,
         "fee_lovelace": "49272.0924793"
       },
-      "compile_s": 0.259
+      "compile_s": 0.194
     },
     {
       "slug": "ibc_trace25",
@@ -15963,7 +15963,7 @@
         "--unchecked=ledger-context,fault-guards,purpose,payload-shape,purpose-tag,scriptinfo-payload,txinfo-arity,txoutref-walk,field-kinds",
         "-O3",
         "-o",
-        "/tmp/nix-shell.GM1UT6/top30-ldds0old/ibc_trace25-pascard-unchecked.uplc"
+        "/tmp/nix-shell.OmWCVo/top30-cs6p4na5/ibc_trace25-pascard-unchecked.uplc"
       ],
       "business": [
         {
@@ -16105,7 +16105,7 @@
         "memory": 109558,
         "fee_lovelace": "47062.410195"
       },
-      "compile_s": 0.704
+      "compile_s": 0.271
     },
     {
       "slug": "ibc_trace25",
@@ -16125,7 +16125,7 @@
         "/Users/angerman/Projects/zw3rk/cabol/comparison/v3-bench-top30/contracts/ibc_trace25-adabasic/contract.abas",
         "-O3",
         "-o",
-        "/tmp/nix-shell.GM1UT6/top30-ldds0old/ibc_trace25-adabasic-checked.uplc"
+        "/tmp/nix-shell.OmWCVo/top30-cs6p4na5/ibc_trace25-adabasic-checked.uplc"
       ],
       "business": [
         {
@@ -16267,7 +16267,7 @@
         "memory": 109982,
         "fee_lovelace": "47377.017562"
       },
-      "compile_s": 0.24
+      "compile_s": 0.264
     },
     {
       "slug": "ibc_trace25",
@@ -16288,7 +16288,7 @@
         "--unchecked=ledger-context,fault-guards,purpose,payload-shape,purpose-tag,scriptinfo-payload,txinfo-arity,txoutref-walk,field-kinds",
         "-O3",
         "-o",
-        "/tmp/nix-shell.GM1UT6/top30-ldds0old/ibc_trace25-adabasic-unchecked.uplc"
+        "/tmp/nix-shell.OmWCVo/top30-cs6p4na5/ibc_trace25-adabasic-unchecked.uplc"
       ],
       "business": [
         {
@@ -16430,7 +16430,7 @@
         "memory": 106899,
         "fee_lovelace": "45725.2975127"
       },
-      "compile_s": 0.21
+      "compile_s": 0.284
     },
     {
       "slug": "ibc_trace25",
@@ -16450,7 +16450,7 @@
         "/Users/angerman/Projects/zw3rk/cabol/comparison/v3-bench-top30/contracts/ibc_trace25-cardalog/contract.clog",
         "-O3",
         "-o",
-        "/tmp/nix-shell.GM1UT6/top30-ldds0old/ibc_trace25-cardalog-checked.uplc"
+        "/tmp/nix-shell.OmWCVo/top30-cs6p4na5/ibc_trace25-cardalog-checked.uplc"
       ],
       "business": [
         {
@@ -16592,7 +16592,7 @@
         "memory": 232230,
         "fee_lovelace": "62954.2970753"
       },
-      "compile_s": 0.286
+      "compile_s": 0.121
     },
     {
       "slug": "ibc_trace25",
@@ -16613,7 +16613,7 @@
         "--unchecked=ledger-context,fault-guards,purpose,payload-shape,purpose-tag,scriptinfo-payload,txinfo-arity,txoutref-walk,field-kinds",
         "-O3",
         "-o",
-        "/tmp/nix-shell.GM1UT6/top30-ldds0old/ibc_trace25-cardalog-unchecked.uplc"
+        "/tmp/nix-shell.OmWCVo/top30-cs6p4na5/ibc_trace25-cardalog-unchecked.uplc"
       ],
       "business": [
         {
@@ -16755,7 +16755,7 @@
         "memory": 201895,
         "fee_lovelace": "58247.0161506"
       },
-      "compile_s": 0.749
+      "compile_s": 0.224
     },
     {
       "slug": "ibc_trace25",
@@ -16775,7 +16775,7 @@
         "/Users/angerman/Projects/zw3rk/cabol/comparison/v3-bench-top30/contracts/ibc_trace25-karda/contract.karda",
         "-O3",
         "-o",
-        "/tmp/nix-shell.GM1UT6/top30-ldds0old/ibc_trace25-karda-checked.uplc"
+        "/tmp/nix-shell.OmWCVo/top30-cs6p4na5/ibc_trace25-karda-checked.uplc"
       ],
       "business": [
         {
@@ -16917,7 +16917,7 @@
         "memory": 118113,
         "fee_lovelace": "87239.7839339"
       },
-      "compile_s": 0.737
+      "compile_s": 0.249
     },
     {
       "slug": "ibc_trace25",
@@ -16938,7 +16938,7 @@
         "--unchecked=ledger-context,fault-guards,purpose,payload-shape,purpose-tag,scriptinfo-payload,txinfo-arity,txoutref-walk,field-kinds",
         "-O3",
         "-o",
-        "/tmp/nix-shell.GM1UT6/top30-ldds0old/ibc_trace25-karda-unchecked.uplc"
+        "/tmp/nix-shell.OmWCVo/top30-cs6p4na5/ibc_trace25-karda-unchecked.uplc"
       ],
       "business": [
         {
@@ -17080,7 +17080,7 @@
         "memory": 115650,
         "fee_lovelace": "87034.9168642"
       },
-      "compile_s": 1.714
+      "compile_s": 0.622
     },
     {
       "slug": "usdcx_mint",
@@ -17100,7 +17100,7 @@
         "/Users/angerman/Projects/zw3rk/cabol/comparison/v3-bench-top30/contracts/usdcx_mint-cabol/contract.cabol",
         "-O3",
         "-o",
-        "/tmp/nix-shell.GM1UT6/top30-ldds0old/usdcx_mint-cabol-checked.uplc"
+        "/tmp/nix-shell.OmWCVo/top30-cs6p4na5/usdcx_mint-cabol-checked.uplc"
       ],
       "business": [
         {
@@ -17242,7 +17242,7 @@
         "memory": 50568,
         "fee_lovelace": "30910.7836844"
       },
-      "compile_s": 0.198
+      "compile_s": 0.105
     },
     {
       "slug": "usdcx_mint",
@@ -17263,7 +17263,7 @@
         "--unchecked=ledger-context,fault-guards,purpose,payload-shape,purpose-tag,scriptinfo-payload,txinfo-arity,txoutref-walk,field-kinds",
         "-O3",
         "-o",
-        "/tmp/nix-shell.GM1UT6/top30-ldds0old/usdcx_mint-cabol-unchecked.uplc"
+        "/tmp/nix-shell.OmWCVo/top30-cs6p4na5/usdcx_mint-cabol-unchecked.uplc"
       ],
       "business": [
         {
@@ -17405,7 +17405,7 @@
         "memory": 47496,
         "fee_lovelace": "29302.6090549"
       },
-      "compile_s": 0.691
+      "compile_s": 0.11
     },
     {
       "slug": "usdcx_mint",
@@ -17425,7 +17425,7 @@
         "/Users/angerman/Projects/zw3rk/cabol/comparison/v3-bench-top30/contracts/usdcx_mint-pascard/contract.pascard",
         "-O3",
         "-o",
-        "/tmp/nix-shell.GM1UT6/top30-ldds0old/usdcx_mint-pascard-checked.uplc"
+        "/tmp/nix-shell.OmWCVo/top30-cs6p4na5/usdcx_mint-pascard-checked.uplc"
       ],
       "business": [
         {
@@ -17567,7 +17567,7 @@
         "memory": 48322,
         "fee_lovelace": "27198.6013179"
       },
-      "compile_s": 0.306
+      "compile_s": 0.062
     },
     {
       "slug": "usdcx_mint",
@@ -17588,7 +17588,7 @@
         "--unchecked=ledger-context,fault-guards,purpose,payload-shape,purpose-tag,scriptinfo-payload,txinfo-arity,txoutref-walk,field-kinds",
         "-O3",
         "-o",
-        "/tmp/nix-shell.GM1UT6/top30-ldds0old/usdcx_mint-pascard-unchecked.uplc"
+        "/tmp/nix-shell.OmWCVo/top30-cs6p4na5/usdcx_mint-pascard-unchecked.uplc"
       ],
       "business": [
         {
@@ -17730,7 +17730,7 @@
         "memory": 42818,
         "fee_lovelace": "23021.682538"
       },
-      "compile_s": 0.22
+      "compile_s": 0.115
     },
     {
       "slug": "usdcx_mint",
@@ -17750,7 +17750,7 @@
         "/Users/angerman/Projects/zw3rk/cabol/comparison/v3-bench-top30/contracts/usdcx_mint-adabasic/contract.abas",
         "-O3",
         "-o",
-        "/tmp/nix-shell.GM1UT6/top30-ldds0old/usdcx_mint-adabasic-checked.uplc"
+        "/tmp/nix-shell.OmWCVo/top30-cs6p4na5/usdcx_mint-adabasic-checked.uplc"
       ],
       "business": [
         {
@@ -17892,7 +17892,7 @@
         "memory": 38213,
         "fee_lovelace": "20984.0998612"
       },
-      "compile_s": 0.092
+      "compile_s": 0.066
     },
     {
       "slug": "usdcx_mint",
@@ -17913,7 +17913,7 @@
         "--unchecked=ledger-context,fault-guards,purpose,payload-shape,purpose-tag,scriptinfo-payload,txinfo-arity,txoutref-walk,field-kinds",
         "-O3",
         "-o",
-        "/tmp/nix-shell.GM1UT6/top30-ldds0old/usdcx_mint-adabasic-unchecked.uplc"
+        "/tmp/nix-shell.OmWCVo/top30-cs6p4na5/usdcx_mint-adabasic-unchecked.uplc"
       ],
       "business": [
         {
@@ -18055,7 +18055,7 @@
         "memory": 35141,
         "fee_lovelace": "18732.6239489"
       },
-      "compile_s": 0.169
+      "compile_s": 0.072
     },
     {
       "slug": "usdcx_mint",
@@ -18075,7 +18075,7 @@
         "/Users/angerman/Projects/zw3rk/cabol/comparison/v3-bench-top30/contracts/usdcx_mint-cardalog/contract.clog",
         "-O3",
         "-o",
-        "/tmp/nix-shell.GM1UT6/top30-ldds0old/usdcx_mint-cardalog-checked.uplc"
+        "/tmp/nix-shell.OmWCVo/top30-cs6p4na5/usdcx_mint-cardalog-checked.uplc"
       ],
       "business": [
         {
@@ -18217,7 +18217,7 @@
         "memory": 45727,
         "fee_lovelace": "24777.497805"
       },
-      "compile_s": 0.093
+      "compile_s": 0.122
     },
     {
       "slug": "usdcx_mint",
@@ -18238,7 +18238,7 @@
         "--unchecked=ledger-context,fault-guards,purpose,payload-shape,purpose-tag,scriptinfo-payload,txinfo-arity,txoutref-walk,field-kinds",
         "-O3",
         "-o",
-        "/tmp/nix-shell.GM1UT6/top30-ldds0old/usdcx_mint-cardalog-unchecked.uplc"
+        "/tmp/nix-shell.OmWCVo/top30-cs6p4na5/usdcx_mint-cardalog-unchecked.uplc"
       ],
       "business": [
         {
@@ -18380,7 +18380,7 @@
         "memory": 40480,
         "fee_lovelace": "21541.9569518"
       },
-      "compile_s": 0.209
+      "compile_s": 0.063
     },
     {
       "slug": "usdcx_mint",
@@ -18400,7 +18400,7 @@
         "/Users/angerman/Projects/zw3rk/cabol/comparison/v3-bench-top30/contracts/usdcx_mint-karda/contract.karda",
         "-O3",
         "-o",
-        "/tmp/nix-shell.GM1UT6/top30-ldds0old/usdcx_mint-karda-checked.uplc"
+        "/tmp/nix-shell.OmWCVo/top30-cs6p4na5/usdcx_mint-karda-checked.uplc"
       ],
       "business": [
         {
@@ -18542,7 +18542,7 @@
         "memory": 65142,
         "fee_lovelace": "35600.7812606"
       },
-      "compile_s": 0.188
+      "compile_s": 0.073
     },
     {
       "slug": "usdcx_mint",
@@ -18563,7 +18563,7 @@
         "--unchecked=ledger-context,fault-guards,purpose,payload-shape,purpose-tag,scriptinfo-payload,txinfo-arity,txoutref-walk,field-kinds",
         "-O3",
         "-o",
-        "/tmp/nix-shell.GM1UT6/top30-ldds0old/usdcx_mint-karda-unchecked.uplc"
+        "/tmp/nix-shell.OmWCVo/top30-cs6p4na5/usdcx_mint-karda-unchecked.uplc"
       ],
       "business": [
         {
@@ -18705,7 +18705,7 @@
         "memory": 62798,
         "fee_lovelace": "34199.8237983"
       },
-      "compile_s": 0.41
+      "compile_s": 0.118
     },
     {
       "slug": "amm_pool",
@@ -18725,7 +18725,7 @@
         "/Users/angerman/Projects/zw3rk/cabol/comparison/v3-bench-top30/contracts/amm_pool-cabol/contract.cabol",
         "-O3",
         "-o",
-        "/tmp/nix-shell.GM1UT6/top30-ldds0old/amm_pool-cabol-checked.uplc"
+        "/tmp/nix-shell.OmWCVo/top30-cs6p4na5/amm_pool-cabol-checked.uplc"
       ],
       "business": [
         {
@@ -18887,7 +18887,7 @@
         "memory": 99605,
         "fee_lovelace": "53857.9146183"
       },
-      "compile_s": 0.897
+      "compile_s": 0.181
     },
     {
       "slug": "amm_pool",
@@ -18908,7 +18908,7 @@
         "--unchecked=ledger-context,fault-guards,purpose,payload-shape,purpose-tag,scriptinfo-payload,txinfo-arity,txoutref-walk,field-kinds",
         "-O3",
         "-o",
-        "/tmp/nix-shell.GM1UT6/top30-ldds0old/amm_pool-cabol-unchecked.uplc"
+        "/tmp/nix-shell.OmWCVo/top30-cs6p4na5/amm_pool-cabol-unchecked.uplc"
       ],
       "business": [
         {
@@ -19070,7 +19070,7 @@
         "memory": 93058,
         "fee_lovelace": "50329.482245"
       },
-      "compile_s": 1.437
+      "compile_s": 0.438
     },
     {
       "slug": "amm_pool",
@@ -19090,7 +19090,7 @@
         "/Users/angerman/Projects/zw3rk/cabol/comparison/v3-bench-top30/contracts/amm_pool-pascard/contract.pascard",
         "-O3",
         "-o",
-        "/tmp/nix-shell.GM1UT6/top30-ldds0old/amm_pool-pascard-checked.uplc"
+        "/tmp/nix-shell.OmWCVo/top30-cs6p4na5/amm_pool-pascard-checked.uplc"
       ],
       "business": [
         {
@@ -19252,7 +19252,7 @@
         "memory": 64095,
         "fee_lovelace": "38373.7607769"
       },
-      "compile_s": 0.108
+      "compile_s": 0.087
     },
     {
       "slug": "amm_pool",
@@ -19273,7 +19273,7 @@
         "--unchecked=ledger-context,fault-guards,purpose,payload-shape,purpose-tag,scriptinfo-payload,txinfo-arity,txoutref-walk,field-kinds",
         "-O3",
         "-o",
-        "/tmp/nix-shell.GM1UT6/top30-ldds0old/amm_pool-pascard-unchecked.uplc"
+        "/tmp/nix-shell.OmWCVo/top30-cs6p4na5/amm_pool-pascard-unchecked.uplc"
       ],
       "business": [
         {
@@ -19435,7 +19435,7 @@
         "memory": 60812,
         "fee_lovelace": "36420.6931504"
       },
-      "compile_s": 0.554
+      "compile_s": 0.266
     },
     {
       "slug": "amm_pool",
@@ -19455,7 +19455,7 @@
         "/Users/angerman/Projects/zw3rk/cabol/comparison/v3-bench-top30/contracts/amm_pool-adabasic/contract.abas",
         "-O3",
         "-o",
-        "/tmp/nix-shell.GM1UT6/top30-ldds0old/amm_pool-adabasic-checked.uplc"
+        "/tmp/nix-shell.OmWCVo/top30-cs6p4na5/amm_pool-adabasic-checked.uplc"
       ],
       "business": [
         {
@@ -19617,7 +19617,7 @@
         "memory": 60825,
         "fee_lovelace": "36577.2419086"
       },
-      "compile_s": 0.176
+      "compile_s": 0.065
     },
     {
       "slug": "amm_pool",
@@ -19638,7 +19638,7 @@
         "--unchecked=ledger-context,fault-guards,purpose,payload-shape,purpose-tag,scriptinfo-payload,txinfo-arity,txoutref-walk,field-kinds",
         "-O3",
         "-o",
-        "/tmp/nix-shell.GM1UT6/top30-ldds0old/amm_pool-adabasic-unchecked.uplc"
+        "/tmp/nix-shell.OmWCVo/top30-cs6p4na5/amm_pool-adabasic-unchecked.uplc"
       ],
       "business": [
         {
@@ -19800,7 +19800,7 @@
         "memory": 56742,
         "fee_lovelace": "34084.7854821"
       },
-      "compile_s": 0.398
+      "compile_s": 0.095
     },
     {
       "slug": "amm_pool",
@@ -19820,7 +19820,7 @@
         "/Users/angerman/Projects/zw3rk/cabol/comparison/v3-bench-top30/contracts/amm_pool-cardalog/contract.clog",
         "-O3",
         "-o",
-        "/tmp/nix-shell.GM1UT6/top30-ldds0old/amm_pool-cardalog-checked.uplc"
+        "/tmp/nix-shell.OmWCVo/top30-cs6p4na5/amm_pool-cardalog-checked.uplc"
       ],
       "business": [
         {
@@ -19982,7 +19982,7 @@
         "memory": 72566,
         "fee_lovelace": "39318.5907827"
       },
-      "compile_s": 0.278
+      "compile_s": 0.127
     },
     {
       "slug": "amm_pool",
@@ -20003,7 +20003,7 @@
         "--unchecked=ledger-context,fault-guards,purpose,payload-shape,purpose-tag,scriptinfo-payload,txinfo-arity,txoutref-walk,field-kinds",
         "-O3",
         "-o",
-        "/tmp/nix-shell.GM1UT6/top30-ldds0old/amm_pool-cardalog-unchecked.uplc"
+        "/tmp/nix-shell.OmWCVo/top30-cs6p4na5/amm_pool-cardalog-unchecked.uplc"
       ],
       "business": [
         {
@@ -20165,7 +20165,7 @@
         "memory": 68279,
         "fee_lovelace": "36983.7020209"
       },
-      "compile_s": 0.721
+      "compile_s": 0.174
     },
     {
       "slug": "amm_pool",
@@ -20185,7 +20185,7 @@
         "/Users/angerman/Projects/zw3rk/cabol/comparison/v3-bench-top30/contracts/amm_pool-karda/contract.karda",
         "-O3",
         "-o",
-        "/tmp/nix-shell.GM1UT6/top30-ldds0old/amm_pool-karda-checked.uplc"
+        "/tmp/nix-shell.OmWCVo/top30-cs6p4na5/amm_pool-karda-checked.uplc"
       ],
       "business": [
         {
@@ -20347,7 +20347,7 @@
         "memory": 68599,
         "fee_lovelace": "52102.6128342"
       },
-      "compile_s": 0.516
+      "compile_s": 0.118
     },
     {
       "slug": "amm_pool",
@@ -20368,7 +20368,7 @@
         "--unchecked=ledger-context,fault-guards,purpose,payload-shape,purpose-tag,scriptinfo-payload,txinfo-arity,txoutref-walk,field-kinds",
         "-O3",
         "-o",
-        "/tmp/nix-shell.GM1UT6/top30-ldds0old/amm_pool-karda-unchecked.uplc"
+        "/tmp/nix-shell.OmWCVo/top30-cs6p4na5/amm_pool-karda-unchecked.uplc"
       ],
       "business": [
         {
@@ -20530,7 +20530,7 @@
         "memory": 63516,
         "fee_lovelace": "49144.9204077"
       },
-      "compile_s": 0.849
+      "compile_s": 0.17
     },
     {
       "slug": "vault_v3",
@@ -20550,7 +20550,7 @@
         "/Users/angerman/Projects/zw3rk/cabol/comparison/v3-bench-top30/contracts/vault_v3-cabol/contract.cabol",
         "-O3",
         "-o",
-        "/tmp/nix-shell.GM1UT6/top30-ldds0old/vault_v3-cabol-checked.uplc"
+        "/tmp/nix-shell.OmWCVo/top30-cs6p4na5/vault_v3-cabol-checked.uplc"
       ],
       "business": [
         {
@@ -20712,7 +20712,7 @@
         "memory": 143105,
         "fee_lovelace": "107160.6487297"
       },
-      "compile_s": 2.01
+      "compile_s": 0.884
     },
     {
       "slug": "vault_v3",
@@ -20733,7 +20733,7 @@
         "--unchecked=ledger-context,fault-guards,purpose,payload-shape,purpose-tag,scriptinfo-payload,txinfo-arity,txoutref-walk,field-kinds",
         "-O3",
         "-o",
-        "/tmp/nix-shell.GM1UT6/top30-ldds0old/vault_v3-cabol-unchecked.uplc"
+        "/tmp/nix-shell.OmWCVo/top30-cs6p4na5/vault_v3-cabol-unchecked.uplc"
       ],
       "business": [
         {
@@ -20895,7 +20895,7 @@
         "memory": 133186,
         "fee_lovelace": "101986.2194555"
       },
-      "compile_s": 3.661
+      "compile_s": 1.146
     },
     {
       "slug": "vault_v3",
@@ -20915,7 +20915,7 @@
         "/Users/angerman/Projects/zw3rk/cabol/comparison/v3-bench-top30/contracts/vault_v3-pascard/contract.pascard",
         "-O3",
         "-o",
-        "/tmp/nix-shell.GM1UT6/top30-ldds0old/vault_v3-pascard-checked.uplc"
+        "/tmp/nix-shell.OmWCVo/top30-cs6p4na5/vault_v3-pascard-checked.uplc"
       ],
       "business": [
         {
@@ -21077,7 +21077,7 @@
         "memory": 82897,
         "fee_lovelace": "85320.5997118"
       },
-      "compile_s": 0.622
+      "compile_s": 0.328
     },
     {
       "slug": "vault_v3",
@@ -21098,7 +21098,7 @@
         "--unchecked=ledger-context,fault-guards,purpose,payload-shape,purpose-tag,scriptinfo-payload,txinfo-arity,txoutref-walk,field-kinds",
         "-O3",
         "-o",
-        "/tmp/nix-shell.GM1UT6/top30-ldds0old/vault_v3-pascard-unchecked.uplc"
+        "/tmp/nix-shell.OmWCVo/top30-cs6p4na5/vault_v3-pascard-unchecked.uplc"
       ],
       "business": [
         {
@@ -21260,7 +21260,7 @@
         "memory": 72410,
         "fee_lovelace": "65891.3111602"
       },
-      "compile_s": 0.962
+      "compile_s": 0.686
     },
     {
       "slug": "vault_v3",
@@ -21280,7 +21280,7 @@
         "/Users/angerman/Projects/zw3rk/cabol/comparison/v3-bench-top30/contracts/vault_v3-adabasic/contract.abas",
         "-O3",
         "-o",
-        "/tmp/nix-shell.GM1UT6/top30-ldds0old/vault_v3-adabasic-checked.uplc"
+        "/tmp/nix-shell.OmWCVo/top30-cs6p4na5/vault_v3-adabasic-checked.uplc"
       ],
       "business": [
         {
@@ -21442,7 +21442,7 @@
         "memory": 80033,
         "fee_lovelace": "81380.1702591"
       },
-      "compile_s": 0.695
+      "compile_s": 0.243
     },
     {
       "slug": "vault_v3",
@@ -21463,7 +21463,7 @@
         "--unchecked=ledger-context,fault-guards,purpose,payload-shape,purpose-tag,scriptinfo-payload,txinfo-arity,txoutref-walk,field-kinds",
         "-O3",
         "-o",
-        "/tmp/nix-shell.GM1UT6/top30-ldds0old/vault_v3-adabasic-unchecked.uplc"
+        "/tmp/nix-shell.OmWCVo/top30-cs6p4na5/vault_v3-adabasic-unchecked.uplc"
       ],
       "business": [
         {
@@ -21625,7 +21625,7 @@
         "memory": 69546,
         "fee_lovelace": "63578.8817075"
       },
-      "compile_s": 1.105
+      "compile_s": 0.555
     },
     {
       "slug": "vault_v3",
@@ -21645,7 +21645,7 @@
         "/Users/angerman/Projects/zw3rk/cabol/comparison/v3-bench-top30/contracts/vault_v3-cardalog/contract.clog",
         "-O3",
         "-o",
-        "/tmp/nix-shell.GM1UT6/top30-ldds0old/vault_v3-cardalog-checked.uplc"
+        "/tmp/nix-shell.OmWCVo/top30-cs6p4na5/vault_v3-cardalog-checked.uplc"
       ],
       "business": [
         {
@@ -21807,7 +21807,7 @@
         "memory": 108288,
         "fee_lovelace": "91993.0210086"
       },
-      "compile_s": 1.285
+      "compile_s": 0.551
     },
     {
       "slug": "vault_v3",
@@ -21828,7 +21828,7 @@
         "--unchecked=ledger-context,fault-guards,purpose,payload-shape,purpose-tag,scriptinfo-payload,txinfo-arity,txoutref-walk,field-kinds",
         "-O3",
         "-o",
-        "/tmp/nix-shell.GM1UT6/top30-ldds0old/vault_v3-cardalog-unchecked.uplc"
+        "/tmp/nix-shell.OmWCVo/top30-cs6p4na5/vault_v3-cardalog-unchecked.uplc"
       ],
       "business": [
         {
@@ -21990,7 +21990,7 @@
         "memory": 99965,
         "fee_lovelace": "81970.1900764"
       },
-      "compile_s": 1.771
+      "compile_s": 1.274
     },
     {
       "slug": "vault_v3",
@@ -22010,7 +22010,7 @@
         "/Users/angerman/Projects/zw3rk/cabol/comparison/v3-bench-top30/contracts/vault_v3-karda/contract.karda",
         "-O3",
         "-o",
-        "/tmp/nix-shell.GM1UT6/top30-ldds0old/vault_v3-karda-checked.uplc"
+        "/tmp/nix-shell.OmWCVo/top30-cs6p4na5/vault_v3-karda-checked.uplc"
       ],
       "business": [
         {
@@ -22172,7 +22172,7 @@
         "memory": 101390,
         "fee_lovelace": "92271.9601911"
       },
-      "compile_s": 3.394
+      "compile_s": 1.935
     },
     {
       "slug": "vault_v3",
@@ -22193,7 +22193,7 @@
         "--unchecked=ledger-context,fault-guards,purpose,payload-shape,purpose-tag,scriptinfo-payload,txinfo-arity,txoutref-walk,field-kinds",
         "-O3",
         "-o",
-        "/tmp/nix-shell.GM1UT6/top30-ldds0old/vault_v3-karda-unchecked.uplc"
+        "/tmp/nix-shell.OmWCVo/top30-cs6p4na5/vault_v3-karda-unchecked.uplc"
       ],
       "business": [
         {
@@ -22355,7 +22355,7 @@
         "memory": 101390,
         "fee_lovelace": "92271.9601911"
       },
-      "compile_s": 7.981
+      "compile_s": 5.67
     },
     {
       "slug": "pricebet",
@@ -22375,7 +22375,7 @@
         "/Users/angerman/Projects/zw3rk/cabol/comparison/v3-bench-top30/contracts/pricebet-cabol/contract.cabol",
         "-O3",
         "-o",
-        "/tmp/nix-shell.GM1UT6/top30-ldds0old/pricebet-cabol-checked.uplc"
+        "/tmp/nix-shell.OmWCVo/top30-cs6p4na5/pricebet-cabol-checked.uplc"
       ],
       "business": [
         {
@@ -22537,7 +22537,7 @@
         "memory": 123283,
         "fee_lovelace": "101649.5591505"
       },
-      "compile_s": 1.438
+      "compile_s": 0.757
     },
     {
       "slug": "pricebet",
@@ -22558,7 +22558,7 @@
         "--unchecked=ledger-context,fault-guards,purpose,payload-shape,purpose-tag,scriptinfo-payload,txinfo-arity,txoutref-walk,field-kinds",
         "-O3",
         "-o",
-        "/tmp/nix-shell.GM1UT6/top30-ldds0old/pricebet-cabol-unchecked.uplc"
+        "/tmp/nix-shell.OmWCVo/top30-cs6p4na5/pricebet-cabol-unchecked.uplc"
       ],
       "business": [
         {
@@ -22720,7 +22720,7 @@
         "memory": 116032,
         "fee_lovelace": "97133.9830531"
       },
-      "compile_s": 2.558
+      "compile_s": 1.359
     },
     {
       "slug": "pricebet",
@@ -22740,7 +22740,7 @@
         "/Users/angerman/Projects/zw3rk/cabol/comparison/v3-bench-top30/contracts/pricebet-pascard/contract.pascard",
         "-O3",
         "-o",
-        "/tmp/nix-shell.GM1UT6/top30-ldds0old/pricebet-pascard-checked.uplc"
+        "/tmp/nix-shell.OmWCVo/top30-cs6p4na5/pricebet-pascard-checked.uplc"
       ],
       "business": [
         {
@@ -22902,7 +22902,7 @@
         "memory": 80630,
         "fee_lovelace": "76096.8519689"
       },
-      "compile_s": 0.491
+      "compile_s": 0.339
     },
     {
       "slug": "pricebet",
@@ -22923,7 +22923,7 @@
         "--unchecked=ledger-context,fault-guards,purpose,payload-shape,purpose-tag,scriptinfo-payload,txinfo-arity,txoutref-walk,field-kinds",
         "-O3",
         "-o",
-        "/tmp/nix-shell.GM1UT6/top30-ldds0old/pricebet-pascard-unchecked.uplc"
+        "/tmp/nix-shell.OmWCVo/top30-cs6p4na5/pricebet-pascard-unchecked.uplc"
       ],
       "business": [
         {
@@ -23085,7 +23085,7 @@
         "memory": 70018,
         "fee_lovelace": "63575.4608458"
       },
-      "compile_s": 0.929
+      "compile_s": 0.743
     },
     {
       "slug": "pricebet",
@@ -23105,7 +23105,7 @@
         "/Users/angerman/Projects/zw3rk/cabol/comparison/v3-bench-top30/contracts/pricebet-adabasic/contract.abas",
         "-O3",
         "-o",
-        "/tmp/nix-shell.GM1UT6/top30-ldds0old/pricebet-adabasic-checked.uplc"
+        "/tmp/nix-shell.OmWCVo/top30-cs6p4na5/pricebet-adabasic-checked.uplc"
       ],
       "business": [
         {
@@ -23267,7 +23267,7 @@
         "memory": 74901,
         "fee_lovelace": "64311.8671237"
       },
-      "compile_s": 0.379
+      "compile_s": 1.028
     },
     {
       "slug": "pricebet",
@@ -23288,7 +23288,7 @@
         "--unchecked=ledger-context,fault-guards,purpose,payload-shape,purpose-tag,scriptinfo-payload,txinfo-arity,txoutref-walk,field-kinds",
         "-O3",
         "-o",
-        "/tmp/nix-shell.GM1UT6/top30-ldds0old/pricebet-adabasic-unchecked.uplc"
+        "/tmp/nix-shell.OmWCVo/top30-cs6p4na5/pricebet-adabasic-unchecked.uplc"
       ],
       "business": [
         {
@@ -23450,7 +23450,7 @@
         "memory": 65621,
         "fee_lovelace": "53996.1019954"
       },
-      "compile_s": 0.325
+      "compile_s": 0.371
     },
     {
       "slug": "pricebet",
@@ -23470,7 +23470,7 @@
         "/Users/angerman/Projects/zw3rk/cabol/comparison/v3-bench-top30/contracts/pricebet-cardalog/contract.clog",
         "-O3",
         "-o",
-        "/tmp/nix-shell.GM1UT6/top30-ldds0old/pricebet-cardalog-checked.uplc"
+        "/tmp/nix-shell.OmWCVo/top30-cs6p4na5/pricebet-cardalog-checked.uplc"
       ],
       "business": [
         {
@@ -23632,7 +23632,7 @@
         "memory": 100961,
         "fee_lovelace": "71479.8971388"
       },
-      "compile_s": 0.487
+      "compile_s": 0.763
     },
     {
       "slug": "pricebet",
@@ -23653,7 +23653,7 @@
         "--unchecked=ledger-context,fault-guards,purpose,payload-shape,purpose-tag,scriptinfo-payload,txinfo-arity,txoutref-walk,field-kinds",
         "-O3",
         "-o",
-        "/tmp/nix-shell.GM1UT6/top30-ldds0old/pricebet-cardalog-unchecked.uplc"
+        "/tmp/nix-shell.OmWCVo/top30-cs6p4na5/pricebet-cardalog-unchecked.uplc"
       ],
       "business": [
         {
@@ -23815,7 +23815,7 @@
         "memory": 91838,
         "fee_lovelace": "64339.8458473"
       },
-      "compile_s": 0.569
+      "compile_s": 0.414
     },
     {
       "slug": "pricebet",
@@ -23835,7 +23835,7 @@
         "/Users/angerman/Projects/zw3rk/cabol/comparison/v3-bench-top30/contracts/pricebet-karda/contract.karda",
         "-O3",
         "-o",
-        "/tmp/nix-shell.GM1UT6/top30-ldds0old/pricebet-karda-checked.uplc"
+        "/tmp/nix-shell.OmWCVo/top30-cs6p4na5/pricebet-karda-checked.uplc"
       ],
       "business": [
         {
@@ -23997,7 +23997,7 @@
         "memory": 88551,
         "fee_lovelace": "84932.5884402"
       },
-      "compile_s": 0.553
+      "compile_s": 0.652
     },
     {
       "slug": "pricebet",
@@ -24018,7 +24018,7 @@
         "--unchecked=ledger-context,fault-guards,purpose,payload-shape,purpose-tag,scriptinfo-payload,txinfo-arity,txoutref-walk,field-kinds",
         "-O3",
         "-o",
-        "/tmp/nix-shell.GM1UT6/top30-ldds0old/pricebet-karda-unchecked.uplc"
+        "/tmp/nix-shell.OmWCVo/top30-cs6p4na5/pricebet-karda-unchecked.uplc"
       ],
       "business": [
         {
@@ -24180,7 +24180,7 @@
         "memory": 76767,
         "fee_lovelace": "74297.5100272"
       },
-      "compile_s": 0.993
+      "compile_s": 0.851
     },
     {
       "slug": "midgard_sig",
@@ -24200,7 +24200,7 @@
         "/Users/angerman/Projects/zw3rk/cabol/comparison/v3-bench-top30/contracts/midgard_sig-cabol/contract.cabol",
         "-O3",
         "-o",
-        "/tmp/nix-shell.GM1UT6/top30-ldds0old/midgard_sig-cabol-checked.uplc"
+        "/tmp/nix-shell.OmWCVo/top30-cs6p4na5/midgard_sig-cabol-checked.uplc"
       ],
       "business": [
         {
@@ -24342,7 +24342,7 @@
         "memory": 80464,
         "fee_lovelace": "56941.8700515"
       },
-      "compile_s": 0.442
+      "compile_s": 0.223
     },
     {
       "slug": "midgard_sig",
@@ -24363,7 +24363,7 @@
         "--unchecked=ledger-context,fault-guards,purpose,payload-shape,purpose-tag,scriptinfo-payload,txinfo-arity,txoutref-walk,field-kinds",
         "-O3",
         "-o",
-        "/tmp/nix-shell.GM1UT6/top30-ldds0old/midgard_sig-cabol-unchecked.uplc"
+        "/tmp/nix-shell.OmWCVo/top30-cs6p4na5/midgard_sig-cabol-unchecked.uplc"
       ],
       "business": [
         {
@@ -24505,7 +24505,7 @@
         "memory": 73917,
         "fee_lovelace": "53369.4376782"
       },
-      "compile_s": 0.624
+      "compile_s": 0.548
     },
     {
       "slug": "midgard_sig",
@@ -24525,7 +24525,7 @@
         "/Users/angerman/Projects/zw3rk/cabol/comparison/v3-bench-top30/contracts/midgard_sig-pascard/contract.pascard",
         "-O3",
         "-o",
-        "/tmp/nix-shell.GM1UT6/top30-ldds0old/midgard_sig-pascard-checked.uplc"
+        "/tmp/nix-shell.OmWCVo/top30-cs6p4na5/midgard_sig-pascard-checked.uplc"
       ],
       "business": [
         {
@@ -24667,7 +24667,7 @@
         "memory": 63718,
         "fee_lovelace": "40797.5895148"
       },
-      "compile_s": 0.101
+      "compile_s": 0.076
     },
     {
       "slug": "midgard_sig",
@@ -24688,7 +24688,7 @@
         "--unchecked=ledger-context,fault-guards,purpose,payload-shape,purpose-tag,scriptinfo-payload,txinfo-arity,txoutref-walk,field-kinds",
         "-O3",
         "-o",
-        "/tmp/nix-shell.GM1UT6/top30-ldds0old/midgard_sig-pascard-unchecked.uplc"
+        "/tmp/nix-shell.OmWCVo/top30-cs6p4na5/midgard_sig-pascard-unchecked.uplc"
       ],
       "business": [
         {
@@ -24830,7 +24830,7 @@
         "memory": 54921,
         "fee_lovelace": "35332.1566624"
       },
-      "compile_s": 0.159
+      "compile_s": 0.165
     },
     {
       "slug": "midgard_sig",
@@ -24850,7 +24850,7 @@
         "/Users/angerman/Projects/zw3rk/cabol/comparison/v3-bench-top30/contracts/midgard_sig-adabasic/contract.abas",
         "-O3",
         "-o",
-        "/tmp/nix-shell.GM1UT6/top30-ldds0old/midgard_sig-adabasic-checked.uplc"
+        "/tmp/nix-shell.OmWCVo/top30-cs6p4na5/midgard_sig-adabasic-checked.uplc"
       ],
       "business": [
         {
@@ -24992,7 +24992,7 @@
         "memory": 60554,
         "fee_lovelace": "39872.3892621"
       },
-      "compile_s": 0.074
+      "compile_s": 0.088
     },
     {
       "slug": "midgard_sig",
@@ -25013,7 +25013,7 @@
         "--unchecked=ledger-context,fault-guards,purpose,payload-shape,purpose-tag,scriptinfo-payload,txinfo-arity,txoutref-walk,field-kinds",
         "-O3",
         "-o",
-        "/tmp/nix-shell.GM1UT6/top30-ldds0old/midgard_sig-adabasic-unchecked.uplc"
+        "/tmp/nix-shell.OmWCVo/top30-cs6p4na5/midgard_sig-adabasic-unchecked.uplc"
       ],
       "business": [
         {
@@ -25155,7 +25155,7 @@
         "memory": 51757,
         "fee_lovelace": "34670.9564097"
       },
-      "compile_s": 0.12
+      "compile_s": 0.173
     },
     {
       "slug": "midgard_sig",
@@ -25175,7 +25175,7 @@
         "/Users/angerman/Projects/zw3rk/cabol/comparison/v3-bench-top30/contracts/midgard_sig-cardalog/contract.clog",
         "-O3",
         "-o",
-        "/tmp/nix-shell.GM1UT6/top30-ldds0old/midgard_sig-cardalog-checked.uplc"
+        "/tmp/nix-shell.OmWCVo/top30-cs6p4na5/midgard_sig-cardalog-checked.uplc"
       ],
       "business": [
         {
@@ -25317,7 +25317,7 @@
         "memory": 60629,
         "fee_lovelace": "40766.7682542"
       },
-      "compile_s": 0.111
+      "compile_s": 0.069
     },
     {
       "slug": "midgard_sig",
@@ -25338,7 +25338,7 @@
         "--unchecked=ledger-context,fault-guards,purpose,payload-shape,purpose-tag,scriptinfo-payload,txinfo-arity,txoutref-walk,field-kinds",
         "-O3",
         "-o",
-        "/tmp/nix-shell.GM1UT6/top30-ldds0old/midgard_sig-cardalog-unchecked.uplc"
+        "/tmp/nix-shell.OmWCVo/top30-cs6p4na5/midgard_sig-cardalog-unchecked.uplc"
       ],
       "business": [
         {
@@ -25480,7 +25480,7 @@
         "memory": 55074,
         "fee_lovelace": "36662.7804195"
       },
-      "compile_s": 0.182
+      "compile_s": 0.153
     },
     {
       "slug": "midgard_sig",
@@ -25500,7 +25500,7 @@
         "/Users/angerman/Projects/zw3rk/cabol/comparison/v3-bench-top30/contracts/midgard_sig-karda/contract.karda",
         "-O3",
         "-o",
-        "/tmp/nix-shell.GM1UT6/top30-ldds0old/midgard_sig-karda-checked.uplc"
+        "/tmp/nix-shell.OmWCVo/top30-cs6p4na5/midgard_sig-karda-checked.uplc"
       ],
       "business": [
         {
@@ -25642,7 +25642,7 @@
         "memory": 66018,
         "fee_lovelace": "43333.5990262"
       },
-      "compile_s": 0.105
+      "compile_s": 0.088
     },
     {
       "slug": "midgard_sig",
@@ -25663,7 +25663,7 @@
         "--unchecked=ledger-context,fault-guards,purpose,payload-shape,purpose-tag,scriptinfo-payload,txinfo-arity,txoutref-walk,field-kinds",
         "-O3",
         "-o",
-        "/tmp/nix-shell.GM1UT6/top30-ldds0old/midgard_sig-karda-unchecked.uplc"
+        "/tmp/nix-shell.OmWCVo/top30-cs6p4na5/midgard_sig-karda-unchecked.uplc"
       ],
       "business": [
         {
@@ -25805,7 +25805,7 @@
         "memory": 57221,
         "fee_lovelace": "37824.1661738"
       },
-      "compile_s": 0.127
+      "compile_s": 0.151
     }
   ]
 }
