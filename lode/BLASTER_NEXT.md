@@ -1,9 +1,9 @@
 # Blaster completion plan
 
-**Updated** 2026-12-17
+**Updated** 2026-12-18
 
-**Current product state** is **13/24** at signed revision `819780af5`.
-The registry counts 7 direct proofs and 6 refinements. Earlier receipts
+**Current product state** is **15/24** at signed revision `374170a68`.
+The registry counts 9 direct proofs and 6 refinements. Earlier receipts
 are historical unless they match this campaign revision.
 
 ## Integrated verification replay
@@ -16,24 +16,45 @@ exclude lift generation and receipt verification.
 
 | Fixture | Attempt | Direct wall seconds | Product proof |
 | --- | ---: | ---: | --- |
-| nft-sale | 16 | 294.6 | Direct |
-| vesting | 14 | 1407.8 | Direct |
-| tipjar | 4 | 355.6 | Direct |
-| increase | 3 | 312.3 | Direct |
-| cheques | 2 | 2000.5 | Direct |
-| free-pass | 3 | 1281.8 | Direct |
-| almost-there | 4 | 1195.3 | Direct |
-| bank | 12 | 222.1 | UniversalLift |
-| lifecycle | 4 | 442.5 | UniversalLift |
-| misconfiguration | 3 | 240.7 | UniversalLift |
-| no-mint | 4 | 391.3 | UniversalLift |
-| self-collision | 2 | 197.0 | UniversalLift |
-| transfer | 6 | 278.2 | UniversalLift (reverse only) |
+| nft-sale | 18 | 225.5 | Direct |
+| vesting | 15 | 595.6 | Direct |
+| treasury | 2 | 286.5 | Direct |
+| tipjar | 6 | 256.7 | Direct |
+| mutual-exclusion | 2 | 265.9 | Direct |
+| increase | 4 | 289.1 | Direct |
+| cheques | 3 | 543.2 | Direct |
+| free-pass | 4 | 530.8 | Direct |
+| almost-there | 5 | 895.8 | Direct |
+| bank | 13 | 226.9 | UniversalLift |
+| lifecycle | 5 | 369.3 | UniversalLift |
+| misconfiguration | 5 | 142.5 | UniversalLift |
+| no-mint | 5 | 203.4 | UniversalLift |
+| self-collision | 3 | 193.6 | UniversalLift |
+| transfer | 7 | 364.2 | UniversalLift (reverse only) |
 
-The generator passed 479 checks and the two generated trees matched
+The generator passed 480 checks and the two generated trees matched
 for all 24 fixtures. Compared with v0.5.0, 21 Flat, UPLC and single-CBOR
 triples are identical. The three revised bounds are treasury (two inputs),
 self-collision (three inputs) and transfer (three inputs and three outputs).
+
+### Changes to proof generation
+
+* **Mutual-exclusion.** The phase trace stalled during substitution of a
+  dependent output. Destructuring the output directly and exposing the
+  bounded input spine let the kernel reach the comparison. The three
+  scans reuse one credential decision. Both Boolean branches must close.
+  The isolated build of Theorems took 47 seconds with the input split.
+  Leaving the spine opaque had exhausted the 1,200-second diagnostic run.
+* **Treasury.** Project the unique matching companion before rewriting
+  the three dependent counts. This leaves both input orders and both
+  credential constructors for the other input. Head reduction exposes
+  the pending data-list operation and continuation without changing fuel.
+  The isolated generated Theorems build took 144 seconds.
+* Against `819780af5`, only Prepared and Theorems for these two rows
+  changed. The two updated generator pins cover those proof edits. All
+  24 obligation modules and all 72 compiled artifacts match. The output
+  split, companion projection and CEK replay use kernel-checked equality.
+  Both attempts retain the original solver fallback.
 
 ### Separately qualified fixtures
 
@@ -128,10 +149,10 @@ the reference evaluator at 16 and 64 fuel. The manifest runner tests passed.
    the hypotheses for any suffix with only the standard axioms. The reference
    CEK halts with two fields and returns `State.Error` with a third. Leave
    this product open pending a decision on the nested record domain.
-2. Finish projected CEK replay on mutual-exclusion and treasury. Keep
-   arithmetic, field width, and ordered-output checks intact. Rebuild twin
-   with reverse-only transport, just as for transfer.
-3. Recheck remaining direct obligations, including multisig-v3 and king.
+2. Rebuild twin with reverse-only transport. Isolate its pin obligation
+   from product replay. Trace the remaining core and free-mint residuals
+   before extending the shared tactics.
+3. Recheck tipjar-v2, multisig-v2, lending, multisig-v3 and king.
    Assigned metavariables now instantiate before translation. A translated
    goal alone is insufficient evidence of closure.
 

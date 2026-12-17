@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-17T12:03:06Z",
+  "generatedAt": "2026-12-17T15:59:32Z",
   "corpusSize": 24,
-  "productClosedCount": 13,
+  "productClosedCount": 15,
   "fixtures": [
     {
       "id": "ctf-01-sell-nft",
@@ -20,8 +20,8 @@
       "bugInResidual": "yes",
       "pinSpecDirection": "none",
       "pinHash": null,
-      "wallClockSeconds": 294.574,
-      "evidenceDigest": "42dd02770ff44f44413d6397408d5ca7ccc7983ac042bd87e986da1a4532f9b2",
+      "wallClockSeconds": 225.495,
+      "evidenceDigest": "38b4b669c4ac6d5fc35070cfcebb139354e0cc4c92c8877eb8af7b2b21cfb4f2",
       "evidenceFormat": "sealed-v3",
       "universalLiftReceipt": null,
       "openReasons": []
@@ -42,8 +42,8 @@
       "bugInResidual": "yes",
       "pinSpecDirection": "none",
       "pinHash": null,
-      "wallClockSeconds": 1407.811,
-      "evidenceDigest": "161dc1f6d1b4c71808fa162916b45361a997f45fe6c1b41bc9b4581f8684ff53",
+      "wallClockSeconds": 595.596,
+      "evidenceDigest": "8bf0b1163fe4f3c0201058cc790da3451855cd4c25676e28df6fe20e45642de0",
       "evidenceFormat": "sealed-v3",
       "universalLiftReceipt": null,
       "openReasons": []
@@ -53,9 +53,9 @@
       "cabol": "test/contracts/ctf_03_multisig_treasury_forged_multisig_defect.cabol",
       "cabolHash": "f711bccb223e55102a525aebabcf3eebf5f426fcfa2742dd02594ddb62b7f5ad",
       "productPath": "direct",
-      "result": "stale",
-      "productClosed": false,
-      "status": "unverified",
+      "result": "Valid",
+      "productClosed": true,
+      "status": "product-closed",
       "universalLift": false,
       "vacuousModel": false,
       "pureAcceptResidual": false,
@@ -64,14 +64,11 @@
       "bugInResidual": "yes",
       "pinSpecDirection": "none",
       "pinHash": null,
-      "wallClockSeconds": 240.0,
-      "evidenceDigest": "535ffa893211eefcc850f4482deebc729c363100a52230ab9f6357ab5b17acaf",
-      "evidenceFormat": "legacy-unsealed",
+      "wallClockSeconds": 286.507,
+      "evidenceDigest": "be0c677d178462c1f6f054b8f583af0c5b3b8204806abe0911641d56d15be7ce",
+      "evidenceFormat": "sealed-v3",
       "universalLiftReceipt": null,
-      "openReasons": [
-        "legacy-unsealed receipt: source hash mismatch",
-        "result=stale"
-      ]
+      "openReasons": []
     },
     {
       "id": "ctf-04-tipjar",
@@ -89,8 +86,8 @@
       "bugInResidual": "partial",
       "pinSpecDirection": "none",
       "pinHash": null,
-      "wallClockSeconds": 355.616,
-      "evidenceDigest": "5377784302fad73ebedbf073a7252ba62d3ac0ffeaa5a0b5cd205138432dcc84",
+      "wallClockSeconds": 256.74,
+      "evidenceDigest": "353841dd5e9859d4b2f400c3d5ee2cbd3aea969bb57446b9d2603d12ae8ce04c",
       "evidenceFormat": "sealed-v3",
       "universalLiftReceipt": null,
       "openReasons": []
@@ -286,8 +283,8 @@
       "bugInResidual": "partial",
       "pinSpecDirection": "both",
       "pinHash": "869c0a393f2a3a3e43300d42f84f019d81c1afeabb2ce392ec3dbdc50f3d9548",
-      "wallClockSeconds": 222.125,
-      "evidenceDigest": "70e5852f3dddfa12ef4c76c87ec580dc23ba09872b6769b879a599a859b79509",
+      "wallClockSeconds": 226.897,
+      "evidenceDigest": "09909dd88ca0bf37179baf51304fec8d1ee55f9cd05cd620fd8c0a3bea7be1f7",
       "evidenceFormat": "sealed-v3",
       "universalLiftReceipt": "eligible",
       "openReasons": []
@@ -297,9 +294,9 @@
       "cabol": "test/contracts/bank_02_mutual_exclusion_increase_branch_defect.cabol",
       "cabolHash": "c7e3b90366969a97a3a1337612d8ecd961e35ecb7734c025aad0a0e02a1959e1",
       "productPath": "direct",
-      "result": "stale",
-      "productClosed": false,
-      "status": "unverified",
+      "result": "Valid",
+      "productClosed": true,
+      "status": "product-closed",
       "universalLift": false,
       "vacuousModel": false,
       "pureAcceptResidual": false,
@@ -308,14 +305,11 @@
       "bugInResidual": "yes",
       "pinSpecDirection": "none",
       "pinHash": null,
-      "wallClockSeconds": 615.0,
-      "evidenceDigest": "a082a4275bed662152c483608e538c9787944bba86e241467e34efff60b7b0f1",
-      "evidenceFormat": "legacy-unsealed",
+      "wallClockSeconds": 265.856,
+      "evidenceDigest": "f408b26a01fb438385018e07dcfa58ca98cdbb0d3155c0204ca6a22443e8cfc1",
+      "evidenceFormat": "sealed-v3",
       "universalLiftReceipt": null,
-      "openReasons": [
-        "legacy-unsealed receipt: source hash mismatch",
-        "result=stale"
-      ]
+      "openReasons": []
     },
     {
       "id": "bank-03-increase-balance",
@@ -333,8 +327,8 @@
       "bugInResidual": "yes",
       "pinSpecDirection": "none",
       "pinHash": null,
-      "wallClockSeconds": 312.27,
-      "evidenceDigest": "5a598d3330787d236ce94b8664234e06c01fb39142bca44d992cd3a15d69ed0a",
+      "wallClockSeconds": 289.141,
+      "evidenceDigest": "526b319f0a7f46e26164762fcf4e0aba0a2592b0a6b2a8de9394d78a1f27d5bb",
       "evidenceFormat": "sealed-v3",
       "universalLiftReceipt": null,
       "openReasons": []
@@ -355,8 +349,8 @@
       "bugInResidual": "partial",
       "pinSpecDirection": "both",
       "pinHash": "7afaa04329edb83c796763b2fa8eeb5d8a08c71d44448fbc7d1d4f5cb26944a9",
-      "wallClockSeconds": 442.533,
-      "evidenceDigest": "e9ce7c4bc6c4da163c47120ab3fa728abae8a36f2515a3fcd141ed667619010c",
+      "wallClockSeconds": 369.271,
+      "evidenceDigest": "7bd4c9c67cb396f475be8333e0b6214bff36d3f47512580ff1f77a6ba01935fc",
       "evidenceFormat": "sealed-v3",
       "universalLiftReceipt": "eligible",
       "openReasons": []
@@ -377,8 +371,8 @@
       "bugInResidual": "partial",
       "pinSpecDirection": "both",
       "pinHash": "bebdef0f0814271403cbd180451fd9554968573e0d16ae6223714078f9221eb2",
-      "wallClockSeconds": 240.725,
-      "evidenceDigest": "f2803f24a680d7a4f946f8160e697e537a6f647bb3978419fea0a92434259989",
+      "wallClockSeconds": 142.525,
+      "evidenceDigest": "9a2f7927f400f88fb61669a1ef6e7fc335b907b040296d3b26cc267a08594760",
       "evidenceFormat": "sealed-v3",
       "universalLiftReceipt": "eligible",
       "openReasons": []
@@ -424,8 +418,8 @@
       "bugInResidual": "partial",
       "pinSpecDirection": "both",
       "pinHash": "798ddd795c8829fa5bd6ff2a997ef63c905fb9c03b9e34163470b3de46ac4a0c",
-      "wallClockSeconds": 391.336,
-      "evidenceDigest": "15f70afa103365018852ccf895043f25c8fadfb0acd6058f1126d5ede9c1af9f",
+      "wallClockSeconds": 203.401,
+      "evidenceDigest": "6c296005143a054bd5cd017c3096af3c9ca7c4eaa8c7788d9263d95d6269902f",
       "evidenceFormat": "sealed-v3",
       "universalLiftReceipt": "eligible",
       "openReasons": []
@@ -446,8 +440,8 @@
       "bugInResidual": "partial",
       "pinSpecDirection": "both",
       "pinHash": "e51b0a5e1f9f9d0889de46f76840b05c88ae10a9b4ec45076f3466ed5ea38074",
-      "wallClockSeconds": 196.977,
-      "evidenceDigest": "e90b4397e8ee39172ca0f330b7a0eb35d4b4118d3b0ac310e6017500aa47b63b",
+      "wallClockSeconds": 193.619,
+      "evidenceDigest": "8c7d456dfe0da80885712d77313dc57ff39aa83f503f71293478eb7b29cba5c8",
       "evidenceFormat": "sealed-v3",
       "universalLiftReceipt": "eligible",
       "openReasons": []
@@ -496,8 +490,8 @@
       "bugInResidual": "partial",
       "pinSpecDirection": "reverse-only",
       "pinHash": "f2efc032c24a989498784ec6db6003b17e2ef99571099bb49a26dcc66c130f4f",
-      "wallClockSeconds": 278.166,
-      "evidenceDigest": "de6b8079ec966957b48b71afa433540d1160add2401f070cef09f458b2b8d97f",
+      "wallClockSeconds": 364.226,
+      "evidenceDigest": "3dfb6ddcc897d78dff5221e07556f9a5ae954563a2527e1aad274580f694c6c4",
       "evidenceFormat": "sealed-v3",
       "universalLiftReceipt": "eligible",
       "openReasons": []
@@ -518,8 +512,8 @@
       "bugInResidual": "yes",
       "pinSpecDirection": "none",
       "pinHash": null,
-      "wallClockSeconds": 2000.513,
-      "evidenceDigest": "2b4e2d9f756cfdd62ff5a9a6aaf2fe49e8ca19f9247ada76999c1ec6f12139c7",
+      "wallClockSeconds": 543.226,
+      "evidenceDigest": "455d4ccd81585db0e24fc4abbac701967068f45d0cc1f6e640ea8c31ecb82777",
       "evidenceFormat": "sealed-v3",
       "universalLiftReceipt": null,
       "openReasons": []
@@ -540,8 +534,8 @@
       "bugInResidual": "yes",
       "pinSpecDirection": "none",
       "pinHash": null,
-      "wallClockSeconds": 1281.781,
-      "evidenceDigest": "a822b4e9de4bb4b167850dc316f2c75644557fdfc85fb58409aed58e6dc3c528",
+      "wallClockSeconds": 530.784,
+      "evidenceDigest": "6fe12e32246a2f2ab53c7d0be21cc0ddec1bb7ee51a5d4b6eadf0f6a292dcc8a",
       "evidenceFormat": "sealed-v3",
       "universalLiftReceipt": null,
       "openReasons": []
@@ -562,8 +556,8 @@
       "bugInResidual": "partial",
       "pinSpecDirection": "none",
       "pinHash": null,
-      "wallClockSeconds": 1195.285,
-      "evidenceDigest": "6890c235f5595dfcbf555259b7899b9d34799fd88f12902ba0791a24c4078c78",
+      "wallClockSeconds": 895.76,
+      "evidenceDigest": "244c05bf783f4005e8bb159b948f72f67a706d0ecd87aebf82c776b17df15b53",
       "evidenceFormat": "sealed-v3",
       "universalLiftReceipt": null,
       "openReasons": []

@@ -1,12 +1,12 @@
 {
   "campaign": "campaign-v03",
-  "proofRevision": "819780af593a576786e820754ad0f596f916e144",
+  "proofRevision": "374170a68dbc0773c3d1b01e26d226178d76391b",
   "rows": [
     {
       "row": "ctf-01-sell-nft",
       "path": "direct",
       "status": "closed",
-      "baseRevision": "819780af593a576786e820754ad0f596f916e144",
+      "baseRevision": "374170a68dbc0773c3d1b01e26d226178d76391b",
       "attempts": [
         {
           "n": 1,
@@ -183,11 +183,33 @@
           "outcome": "Valid",
           "logPath": "test/blaster_evidence/campaign-v03/ctf-01-sell-nft/attempt-16/bounded.log",
           "receiptPath": "test/blaster_evidence/ctf-01-sell-nft.json"
+        },
+        {
+          "n": 17,
+          "startedAt": "2026-12-17T13:57:14Z",
+          "command": "BLASTER_GENERATOR=\"$CABOL\" BLASTER_LAKE_TIMEOUT_SECONDS=3600 scripts/run_lake_timeout.sh 3600 -- scripts/run_blaster_manifest.sh \"$PWD/test/blaster_evidence/campaign-v03/ctf-01-sell-nft/attempt-17/workspace/ctf-01-sell-nft.blaster\" CabalBlaster.Prepared CabolBlaster.Obligations CabolBlaster.Theorems CabolBlaster.Diagnostics",
+          "profile": "plain",
+          "capSeconds": 3600,
+          "exitCode": 1,
+          "outcome": "error",
+          "logPath": "test/blaster_evidence/campaign-v03/ctf-01-sell-nft/attempt-17/bounded.log",
+          "receiptPath": null
+        },
+        {
+          "n": 18,
+          "startedAt": "2026-12-17T14:00:44Z",
+          "command": "BLASTER_GENERATOR=\"$CABOL\" BLASTER_LAKE_TIMEOUT_SECONDS=3600 scripts/run_lake_timeout.sh 3600 -- scripts/run_blaster_manifest.sh \"$PWD/test/blaster_evidence/campaign-v03/ctf-01-sell-nft/attempt-18/workspace/ctf-01-sell-nft.blaster\" CabalBlaster.Prepared CabolBlaster.Obligations CabolBlaster.Theorems CabolBlaster.Diagnostics",
+          "profile": "plain",
+          "capSeconds": 3600,
+          "exitCode": 0,
+          "outcome": "Valid",
+          "logPath": "test/blaster_evidence/campaign-v03/ctf-01-sell-nft/attempt-18/bounded.log",
+          "receiptPath": "test/blaster_evidence/ctf-01-sell-nft.json"
         }
       ],
       "acceptedReceipt": "test/blaster_evidence/ctf-01-sell-nft.json",
-      "evidenceDigest": "42dd02770ff44f44413d6397408d5ca7ccc7983ac042bd87e986da1a4532f9b2",
-      "axiomLog": "test/blaster_evidence/campaign-v03/ctf-01-sell-nft/attempt-16/axiom.log",
+      "evidenceDigest": "38b4b669c4ac6d5fc35070cfcebb139354e0cc4c92c8877eb8af7b2b21cfb4f2",
+      "axiomLog": "test/blaster_evidence/campaign-v03/ctf-01-sell-nft/attempt-18/axiom.log",
       "notes": [
         "2026-12-15T03:50:16Z ok: archived failed attempt test/blaster_evidence/attempts/ctf-01-sell-nft/93f8d0e63b1726bdacdaeb398cf2911b23a93f64c9d2521344928679e6882639.json result=timeout; canonical receipt unchanged",
         "2026-12-15T03:50:16Z Pilot with a 1000 s limit per Lake target. Prepared and Obligations built successfully.",
@@ -213,14 +235,17 @@
         "2026-12-17T05:50:48Z Previous closure 2c3dab0b8 retained in history. Requalifying on c2b6705fc.",
         "2026-12-17T06:02:16Z c2b6705fc attempt 15 (288.4 s). Theorems, Diagnostics and product axiom checks passed. Status confirmed closure.",
         "2026-12-17T07:26:15Z Previous closure c2b6705fc retained in history. Requalifying on 819780af5.",
-        "2026-12-17T08:57:08Z 819780af5 attempt 16 (294.6 s). Theorems, Diagnostics and product axiom checks passed. Status confirmed closure."
+        "2026-12-17T08:57:08Z 819780af5 attempt 16 (294.6 s). Theorems, Diagnostics and product axiom checks passed. Status confirmed closure.",
+        "2026-12-17T12:15:03Z Previous closure 819780af5 retained in history. Requalifying on 374170a68.",
+        "2026-12-17T14:00:15Z 374170a68 attempt 17 (180.6 s). Setup failed before stamping. No verdict.",
+        "2026-12-17T14:07:56Z 374170a68 attempt 18 (225.5 s). Theorems, Diagnostics and product axiom checks passed. Status confirmed closure."
       ]
     },
     {
       "row": "ctf-02-vesting",
       "path": "direct",
       "status": "closed",
-      "baseRevision": "819780af593a576786e820754ad0f596f916e144",
+      "baseRevision": "374170a68dbc0773c3d1b01e26d226178d76391b",
       "attempts": [
         {
           "n": 1,
@@ -364,11 +389,22 @@
           "outcome": "Valid",
           "logPath": "test/blaster_evidence/campaign-v03/ctf-02-vesting/attempt-14/bounded.log",
           "receiptPath": "test/blaster_evidence/ctf-02-vesting.json"
+        },
+        {
+          "n": 15,
+          "startedAt": "2026-12-17T14:08:06Z",
+          "command": "BLASTER_GENERATOR=\"$CABOL\" BLASTER_LAKE_TIMEOUT_SECONDS=3600 scripts/run_lake_timeout.sh 3600 -- scripts/run_blaster_manifest.sh \"$PWD/test/blaster_evidence/campaign-v03/ctf-02-vesting/attempt-15/workspace/ctf-02-vesting.blaster\" CabalBlaster.Prepared CabolBlaster.Obligations CabolBlaster.Theorems CabolBlaster.Diagnostics",
+          "profile": "plain",
+          "capSeconds": 3600,
+          "exitCode": 0,
+          "outcome": "Valid",
+          "logPath": "test/blaster_evidence/campaign-v03/ctf-02-vesting/attempt-15/bounded.log",
+          "receiptPath": "test/blaster_evidence/ctf-02-vesting.json"
         }
       ],
       "acceptedReceipt": "test/blaster_evidence/ctf-02-vesting.json",
-      "evidenceDigest": "161dc1f6d1b4c71808fa162916b45361a997f45fe6c1b41bc9b4581f8684ff53",
-      "axiomLog": "test/blaster_evidence/campaign-v03/ctf-02-vesting/attempt-14/axiom.log",
+      "evidenceDigest": "8bf0b1163fe4f3c0201058cc790da3451855cd4c25676e28df6fe20e45642de0",
+      "axiomLog": "test/blaster_evidence/campaign-v03/ctf-02-vesting/attempt-15/axiom.log",
       "notes": [
         "2026-12-15T03:47:44Z ok: archived failed attempt test/blaster_evidence/attempts/ctf-02-vesting/8aa5212fb7c4bf18c8504344132d0c29cf02ca4cfa1fbf83a82dda95a2a4aa1e.json result=timeout; canonical receipt unchanged",
         "2026-12-15T03:47:44Z Pilot with a 1000 s limit per Lake target. Prepared and Obligations built successfully.",
@@ -392,14 +428,16 @@
         "2026-12-17T05:50:48Z Previous closure 2c3dab0b8 retained in history. Requalifying on c2b6705fc.",
         "2026-12-17T06:20:31Z c2b6705fc attempt 13 (442.0 s). Theorems, Diagnostics and product axiom checks passed. Status confirmed closure.",
         "2026-12-17T07:26:15Z Previous closure c2b6705fc retained in history. Requalifying on 819780af5.",
-        "2026-12-17T09:23:48Z 819780af5 attempt 14 (1407.8 s). Theorems, Diagnostics and product axiom checks passed. Status confirmed closure."
+        "2026-12-17T09:23:48Z 819780af5 attempt 14 (1407.8 s). Theorems, Diagnostics and product axiom checks passed. Status confirmed closure.",
+        "2026-12-17T12:15:03Z Previous closure 819780af5 retained in history. Requalifying on 374170a68.",
+        "2026-12-17T14:23:10Z 374170a68 attempt 15 (595.6 s). Theorems, Diagnostics and product axiom checks passed. Status confirmed closure."
       ]
     },
     {
       "row": "ctf-03-multisig-treasury",
       "path": "direct",
-      "status": "open",
-      "baseRevision": null,
+      "status": "closed",
+      "baseRevision": "374170a68dbc0773c3d1b01e26d226178d76391b",
       "attempts": [
         {
           "n": 1,
@@ -411,22 +449,34 @@
           "outcome": "timeout",
           "logPath": "test/blaster_evidence/campaign-v03/ctf-03-multisig-treasury/attempt-1/bounded.log",
           "receiptPath": null
+        },
+        {
+          "n": 2,
+          "startedAt": "2026-12-17T12:22:13Z",
+          "command": "BLASTER_GENERATOR=\"$CABOL\" BLASTER_LAKE_TIMEOUT_SECONDS=3600 scripts/run_lake_timeout.sh 3600 -- scripts/run_blaster_manifest.sh \"$PWD/test/blaster_evidence/campaign-v03/ctf-03-multisig-treasury/attempt-2/workspace/ctf-03-multisig-treasury.blaster\" CabalBlaster.Prepared CabolBlaster.Obligations CabolBlaster.Theorems CabolBlaster.Diagnostics",
+          "profile": "plain",
+          "capSeconds": 3600,
+          "exitCode": 0,
+          "outcome": "Valid",
+          "logPath": "test/blaster_evidence/campaign-v03/ctf-03-multisig-treasury/attempt-2/bounded.log",
+          "receiptPath": "test/blaster_evidence/ctf-03-multisig-treasury.json"
         }
       ],
-      "acceptedReceipt": null,
-      "evidenceDigest": null,
-      "axiomLog": null,
+      "acceptedReceipt": "test/blaster_evidence/ctf-03-multisig-treasury.json",
+      "evidenceDigest": "be0c677d178462c1f6f054b8f583af0c5b3b8204806abe0911641d56d15be7ce",
+      "axiomLog": "test/blaster_evidence/campaign-v03/ctf-03-multisig-treasury/attempt-2/axiom.log",
       "notes": [
         "2026-12-15T04:49:30Z d687b6449 checked -O3, plain: Prepared and Obligations built via the bounded manifest runner. Manifest, artifacts and generated modules match the reviewed tree.",
         "2026-12-16T13:23:16Z 2c3dab0b8 attempt 1 (3600.3 s). timeout. No product receipt. ok: archived failed attempt test/blaster_evidence/attempts/ctf-03-multisig-treasury/108545d5ceed047e659b2fbc52582896a2e3f0abf9d05dadb499b32df8a4cae0.json result=timeout; canonical receipt unchanged",
-        "2026-12-16T18:27:53Z Integrated replay: Outer timeout during Theorems. No solver verdict."
+        "2026-12-16T18:27:53Z Integrated replay: Outer timeout during Theorems. No solver verdict.",
+        "2026-12-17T12:29:45Z 374170a68 attempt 2 (286.5 s). Theorems, Diagnostics and product axiom checks passed. Status confirmed closure."
       ]
     },
     {
       "row": "ctf-04-tipjar",
       "path": "direct",
       "status": "closed",
-      "baseRevision": "819780af593a576786e820754ad0f596f916e144",
+      "baseRevision": "374170a68dbc0773c3d1b01e26d226178d76391b",
       "attempts": [
         {
           "n": 1,
@@ -471,11 +521,33 @@
           "outcome": "Valid",
           "logPath": "test/blaster_evidence/campaign-v03/ctf-04-tipjar/attempt-4/bounded.log",
           "receiptPath": "test/blaster_evidence/ctf-04-tipjar.json"
+        },
+        {
+          "n": 5,
+          "startedAt": "2026-12-17T14:23:27Z",
+          "command": "BLASTER_GENERATOR=\"$CABOL\" BLASTER_LAKE_TIMEOUT_SECONDS=3600 scripts/run_lake_timeout.sh 3600 -- scripts/run_blaster_manifest.sh \"$PWD/test/blaster_evidence/campaign-v03/ctf-04-tipjar/attempt-5/workspace/ctf-04-tipjar.blaster\" CabalBlaster.Prepared CabolBlaster.Obligations CabolBlaster.Theorems CabolBlaster.Diagnostics",
+          "profile": "plain",
+          "capSeconds": 3600,
+          "exitCode": 1,
+          "outcome": "error",
+          "logPath": "test/blaster_evidence/campaign-v03/ctf-04-tipjar/attempt-5/bounded.log",
+          "receiptPath": null
+        },
+        {
+          "n": 6,
+          "startedAt": "2026-12-17T14:26:33Z",
+          "command": "BLASTER_GENERATOR=\"$CABOL\" BLASTER_LAKE_TIMEOUT_SECONDS=3600 scripts/run_lake_timeout.sh 3600 -- scripts/run_blaster_manifest.sh \"$PWD/test/blaster_evidence/campaign-v03/ctf-04-tipjar/attempt-6/workspace/ctf-04-tipjar.blaster\" CabalBlaster.Prepared CabolBlaster.Obligations CabolBlaster.Theorems CabolBlaster.Diagnostics",
+          "profile": "plain",
+          "capSeconds": 3600,
+          "exitCode": 0,
+          "outcome": "Valid",
+          "logPath": "test/blaster_evidence/campaign-v03/ctf-04-tipjar/attempt-6/bounded.log",
+          "receiptPath": "test/blaster_evidence/ctf-04-tipjar.json"
         }
       ],
       "acceptedReceipt": "test/blaster_evidence/ctf-04-tipjar.json",
-      "evidenceDigest": "5377784302fad73ebedbf073a7252ba62d3ac0ffeaa5a0b5cd205138432dcc84",
-      "axiomLog": "test/blaster_evidence/campaign-v03/ctf-04-tipjar/attempt-4/axiom.log",
+      "evidenceDigest": "353841dd5e9859d4b2f400c3d5ee2cbd3aea969bb57446b9d2603d12ae8ce04c",
+      "axiomLog": "test/blaster_evidence/campaign-v03/ctf-04-tipjar/attempt-6/axiom.log",
       "notes": [
         "2026-12-15T04:49:30Z d687b6449 checked -O3, plain: Prepared and Obligations built via the bounded manifest runner. Manifest, artifacts and generated modules match the reviewed tree.",
         "2026-12-16T10:14:04Z 2c3dab0b8 attempt 1 (180.5 s). Setup failed before stamping. No verdict.",
@@ -483,7 +555,10 @@
         "2026-12-16T18:27:53Z Integrated replay: Outer timeout during Theorems. No solver verdict.",
         "2026-12-17T06:26:44Z c2b6705fc attempt 3 (271.3 s). Theorems, Diagnostics and product axiom checks passed. Status confirmed closure.",
         "2026-12-17T07:26:15Z Previous closure c2b6705fc retained in history. Requalifying on 819780af5.",
-        "2026-12-17T10:01:45Z 819780af5 attempt 4 (355.6 s). Theorems, Diagnostics and product axiom checks passed. Status confirmed closure."
+        "2026-12-17T10:01:45Z 819780af5 attempt 4 (355.6 s). Theorems, Diagnostics and product axiom checks passed. Status confirmed closure.",
+        "2026-12-17T12:15:03Z Previous closure 819780af5 retained in history. Requalifying on 374170a68.",
+        "2026-12-17T14:26:28Z 374170a68 attempt 5 (180.5 s). Setup failed before stamping. No verdict.",
+        "2026-12-17T14:35:54Z 374170a68 attempt 6 (256.7 s). Theorems, Diagnostics and product axiom checks passed. Status confirmed closure."
       ]
     },
     {
@@ -691,8 +766,8 @@
     {
       "row": "bank-02-mutual-exclusion",
       "path": "direct",
-      "status": "open",
-      "baseRevision": null,
+      "status": "closed",
+      "baseRevision": "374170a68dbc0773c3d1b01e26d226178d76391b",
       "attempts": [
         {
           "n": 1,
@@ -704,22 +779,34 @@
           "outcome": "timeout",
           "logPath": "test/blaster_evidence/campaign-v03/bank-02-mutual-exclusion/attempt-1/bounded.log",
           "receiptPath": null
+        },
+        {
+          "n": 2,
+          "startedAt": "2026-12-17T12:15:05Z",
+          "command": "BLASTER_GENERATOR=\"$CABOL\" BLASTER_LAKE_TIMEOUT_SECONDS=3600 scripts/run_lake_timeout.sh 3600 -- scripts/run_blaster_manifest.sh \"$PWD/test/blaster_evidence/campaign-v03/bank-02-mutual-exclusion/attempt-2/workspace/bank-02-mutual-exclusion.blaster\" CabalBlaster.Prepared CabolBlaster.Obligations CabolBlaster.Theorems CabolBlaster.Diagnostics",
+          "profile": "plain",
+          "capSeconds": 3600,
+          "exitCode": 0,
+          "outcome": "Valid",
+          "logPath": "test/blaster_evidence/campaign-v03/bank-02-mutual-exclusion/attempt-2/bounded.log",
+          "receiptPath": "test/blaster_evidence/bank-02-mutual-exclusion.json"
         }
       ],
-      "acceptedReceipt": null,
-      "evidenceDigest": null,
-      "axiomLog": null,
+      "acceptedReceipt": "test/blaster_evidence/bank-02-mutual-exclusion.json",
+      "evidenceDigest": "f408b26a01fb438385018e07dcfa58ca98cdbb0d3155c0204ca6a22443e8cfc1",
+      "axiomLog": "test/blaster_evidence/campaign-v03/bank-02-mutual-exclusion/attempt-2/axiom.log",
       "notes": [
         "2026-12-15T04:49:30Z d687b6449 checked -O3, plain: Prepared and Obligations built via the bounded manifest runner. Manifest, artifacts and generated modules match the reviewed tree.",
         "2026-12-16T09:07:28Z 2c3dab0b8 attempt 1 (3598.2 s). timeout. No product receipt. ok: archived failed attempt test/blaster_evidence/attempts/bank-02-mutual-exclusion/f2fb1f19e42141994251f143ff88a7bf07d8458f0fd87740264c02308716afe4.json result=timeout; canonical receipt unchanged",
-        "2026-12-16T18:27:53Z Integrated replay: Outer timeout during Theorems. No solver verdict."
+        "2026-12-16T18:27:53Z Integrated replay: Outer timeout during Theorems. No solver verdict.",
+        "2026-12-17T12:22:09Z 374170a68 attempt 2 (265.9 s). Theorems, Diagnostics and product axiom checks passed. Status confirmed closure."
       ]
     },
     {
       "row": "bank-03-increase-balance",
       "path": "direct",
       "status": "closed",
-      "baseRevision": "819780af593a576786e820754ad0f596f916e144",
+      "baseRevision": "374170a68dbc0773c3d1b01e26d226178d76391b",
       "attempts": [
         {
           "n": 1,
@@ -753,18 +840,31 @@
           "outcome": "Valid",
           "logPath": "test/blaster_evidence/campaign-v03/bank-03-increase-balance/attempt-3/bounded.log",
           "receiptPath": "test/blaster_evidence/bank-03-increase-balance.json"
+        },
+        {
+          "n": 4,
+          "startedAt": "2026-12-17T14:36:35Z",
+          "command": "BLASTER_GENERATOR=\"$CABOL\" BLASTER_LAKE_TIMEOUT_SECONDS=3600 scripts/run_lake_timeout.sh 3600 -- scripts/run_blaster_manifest.sh \"$PWD/test/blaster_evidence/campaign-v03/bank-03-increase-balance/attempt-4/workspace/bank-03-increase-balance.blaster\" CabalBlaster.Prepared CabolBlaster.Obligations CabolBlaster.Theorems CabolBlaster.Diagnostics",
+          "profile": "plain",
+          "capSeconds": 3600,
+          "exitCode": 0,
+          "outcome": "Valid",
+          "logPath": "test/blaster_evidence/campaign-v03/bank-03-increase-balance/attempt-4/bounded.log",
+          "receiptPath": "test/blaster_evidence/bank-03-increase-balance.json"
         }
       ],
       "acceptedReceipt": "test/blaster_evidence/bank-03-increase-balance.json",
-      "evidenceDigest": "5a598d3330787d236ce94b8664234e06c01fb39142bca44d992cd3a15d69ed0a",
-      "axiomLog": "test/blaster_evidence/campaign-v03/bank-03-increase-balance/attempt-3/axiom.log",
+      "evidenceDigest": "526b319f0a7f46e26164762fcf4e0aba0a2592b0a6b2a8de9394d78a1f27d5bb",
+      "axiomLog": "test/blaster_evidence/campaign-v03/bank-03-increase-balance/attempt-4/axiom.log",
       "notes": [
         "2026-12-15T04:49:30Z d687b6449 checked -O3, plain: Prepared and Obligations built via the bounded manifest runner. Manifest, artifacts and generated modules match the reviewed tree.",
         "2026-12-16T08:05:22Z 2c3dab0b8 attempt 1 (3600.2 s). timeout. No product receipt. ok: archived failed attempt test/blaster_evidence/attempts/bank-03-increase-balance/cd23bd1d00b80bd645dc1c010343efee825666d81c5cba14ed1dab9cc7464627.json result=timeout; canonical receipt unchanged",
         "2026-12-16T18:27:53Z Integrated replay: Outer timeout during Theorems. No solver verdict.",
         "2026-12-17T06:31:08Z c2b6705fc attempt 2 (204.1 s). Theorems, Diagnostics and product axiom checks passed. Status confirmed closure.",
         "2026-12-17T07:26:15Z Previous closure c2b6705fc retained in history. Requalifying on 819780af5.",
-        "2026-12-17T10:18:06Z 819780af5 attempt 3 (312.3 s). Theorems, Diagnostics and product axiom checks passed. Status confirmed closure."
+        "2026-12-17T10:18:06Z 819780af5 attempt 3 (312.3 s). Theorems, Diagnostics and product axiom checks passed. Status confirmed closure.",
+        "2026-12-17T12:15:03Z Previous closure 819780af5 retained in history. Requalifying on 374170a68.",
+        "2026-12-17T14:43:49Z 374170a68 attempt 4 (289.1 s). Theorems, Diagnostics and product axiom checks passed. Status confirmed closure."
       ]
     },
     {
@@ -798,7 +898,7 @@
       "row": "bank-11-cheques",
       "path": "direct",
       "status": "closed",
-      "baseRevision": "819780af593a576786e820754ad0f596f916e144",
+      "baseRevision": "374170a68dbc0773c3d1b01e26d226178d76391b",
       "attempts": [
         {
           "n": 1,
@@ -821,23 +921,36 @@
           "outcome": "Valid",
           "logPath": "test/blaster_evidence/campaign-v03/bank-11-cheques/attempt-2/bounded.log",
           "receiptPath": "test/blaster_evidence/bank-11-cheques.json"
+        },
+        {
+          "n": 3,
+          "startedAt": "2026-12-17T14:43:51Z",
+          "command": "BLASTER_GENERATOR=\"$CABOL\" BLASTER_LAKE_TIMEOUT_SECONDS=3600 scripts/run_lake_timeout.sh 3600 -- scripts/run_blaster_manifest.sh \"$PWD/test/blaster_evidence/campaign-v03/bank-11-cheques/attempt-3/workspace/bank-11-cheques.blaster\" CabalBlaster.Prepared CabolBlaster.Obligations CabolBlaster.Theorems CabolBlaster.Diagnostics",
+          "profile": "plain",
+          "capSeconds": 3600,
+          "exitCode": 0,
+          "outcome": "Valid",
+          "logPath": "test/blaster_evidence/campaign-v03/bank-11-cheques/attempt-3/bounded.log",
+          "receiptPath": "test/blaster_evidence/bank-11-cheques.json"
         }
       ],
       "acceptedReceipt": "test/blaster_evidence/bank-11-cheques.json",
-      "evidenceDigest": "2b4e2d9f756cfdd62ff5a9a6aaf2fe49e8ca19f9247ada76999c1ec6f12139c7",
-      "axiomLog": "test/blaster_evidence/campaign-v03/bank-11-cheques/attempt-2/axiom.log",
+      "evidenceDigest": "455d4ccd81585db0e24fc4abbac701967068f45d0cc1f6e640ea8c31ecb82777",
+      "axiomLog": "test/blaster_evidence/campaign-v03/bank-11-cheques/attempt-3/axiom.log",
       "notes": [
         "2026-12-15T04:49:30Z d687b6449 checked -O3, plain: Prepared and Obligations built via the bounded manifest runner. Manifest, artifacts and generated modules match the reviewed tree.",
         "2026-12-16T09:20:00Z 2c3dab0b8 attempt 1 (456.9 s). Theorems, Diagnostics and product axiom checks passed. Status confirmed closure.",
         "2026-12-17T05:50:48Z Previous closure 2c3dab0b8 retained in history. Requalifying on c2b6705fc.",
-        "2026-12-17T10:52:50Z 819780af5 attempt 2 (2000.5 s). Theorems, Diagnostics and product axiom checks passed. Status confirmed closure."
+        "2026-12-17T10:52:50Z 819780af5 attempt 2 (2000.5 s). Theorems, Diagnostics and product axiom checks passed. Status confirmed closure.",
+        "2026-12-17T12:15:03Z Previous closure 819780af5 retained in history. Requalifying on 374170a68.",
+        "2026-12-17T14:56:03Z 374170a68 attempt 3 (543.2 s). Theorems, Diagnostics and product axiom checks passed. Status confirmed closure."
       ]
     },
     {
       "row": "bank-12-free-pass",
       "path": "direct",
       "status": "closed",
-      "baseRevision": "819780af593a576786e820754ad0f596f916e144",
+      "baseRevision": "374170a68dbc0773c3d1b01e26d226178d76391b",
       "attempts": [
         {
           "n": 1,
@@ -871,24 +984,37 @@
           "outcome": "Valid",
           "logPath": "test/blaster_evidence/campaign-v03/bank-12-free-pass/attempt-3/bounded.log",
           "receiptPath": "test/blaster_evidence/bank-12-free-pass.json"
+        },
+        {
+          "n": 4,
+          "startedAt": "2026-12-17T14:56:09Z",
+          "command": "BLASTER_GENERATOR=\"$CABOL\" BLASTER_LAKE_TIMEOUT_SECONDS=3600 scripts/run_lake_timeout.sh 3600 -- scripts/run_blaster_manifest.sh \"$PWD/test/blaster_evidence/campaign-v03/bank-12-free-pass/attempt-4/workspace/bank-12-free-pass.blaster\" CabalBlaster.Prepared CabolBlaster.Obligations CabolBlaster.Theorems CabolBlaster.Diagnostics",
+          "profile": "plain",
+          "capSeconds": 3600,
+          "exitCode": 0,
+          "outcome": "Valid",
+          "logPath": "test/blaster_evidence/campaign-v03/bank-12-free-pass/attempt-4/bounded.log",
+          "receiptPath": "test/blaster_evidence/bank-12-free-pass.json"
         }
       ],
       "acceptedReceipt": "test/blaster_evidence/bank-12-free-pass.json",
-      "evidenceDigest": "a822b4e9de4bb4b167850dc316f2c75644557fdfc85fb58409aed58e6dc3c528",
-      "axiomLog": "test/blaster_evidence/campaign-v03/bank-12-free-pass/attempt-3/axiom.log",
+      "evidenceDigest": "6fe12e32246a2f2ab53c7d0be21cc0ddec1bb7ee51a5d4b6eadf0f6a292dcc8a",
+      "axiomLog": "test/blaster_evidence/campaign-v03/bank-12-free-pass/attempt-4/axiom.log",
       "notes": [
         "2026-12-15T04:49:30Z d687b6449 checked -O3, plain: Prepared and Obligations built via the bounded manifest runner. Manifest, artifacts and generated modules match the reviewed tree.",
         "2026-12-16T10:10:51Z 2c3dab0b8 attempt 1 (180.5 s). Setup failed before stamping. No verdict.",
         "2026-12-16T12:08:19Z 2c3dab0b8 attempt 2 (1823.4 s). Theorems, Diagnostics and product axiom checks passed. Status confirmed closure.",
         "2026-12-17T05:50:48Z Previous closure 2c3dab0b8 retained in history. Requalifying on c2b6705fc.",
-        "2026-12-17T11:16:19Z 819780af5 attempt 3 (1281.8 s). Theorems, Diagnostics and product axiom checks passed. Status confirmed closure."
+        "2026-12-17T11:16:19Z 819780af5 attempt 3 (1281.8 s). Theorems, Diagnostics and product axiom checks passed. Status confirmed closure.",
+        "2026-12-17T12:15:03Z Previous closure 819780af5 retained in history. Requalifying on 374170a68.",
+        "2026-12-17T15:07:13Z 374170a68 attempt 4 (530.8 s). Theorems, Diagnostics and product axiom checks passed. Status confirmed closure."
       ]
     },
     {
       "row": "bank-13-almost-there",
       "path": "direct",
       "status": "closed",
-      "baseRevision": "819780af593a576786e820754ad0f596f916e144",
+      "baseRevision": "374170a68dbc0773c3d1b01e26d226178d76391b",
       "attempts": [
         {
           "n": 1,
@@ -933,25 +1059,38 @@
           "outcome": "Valid",
           "logPath": "test/blaster_evidence/campaign-v03/bank-13-almost-there/attempt-4/bounded.log",
           "receiptPath": "test/blaster_evidence/bank-13-almost-there.json"
+        },
+        {
+          "n": 5,
+          "startedAt": "2026-12-17T15:07:16Z",
+          "command": "BLASTER_GENERATOR=\"$CABOL\" BLASTER_LAKE_TIMEOUT_SECONDS=3600 scripts/run_lake_timeout.sh 3600 -- scripts/run_blaster_manifest.sh \"$PWD/test/blaster_evidence/campaign-v03/bank-13-almost-there/attempt-5/workspace/bank-13-almost-there.blaster\" CabalBlaster.Prepared CabolBlaster.Obligations CabolBlaster.Theorems CabolBlaster.Diagnostics",
+          "profile": "plain",
+          "capSeconds": 3600,
+          "exitCode": 0,
+          "outcome": "Valid",
+          "logPath": "test/blaster_evidence/campaign-v03/bank-13-almost-there/attempt-5/bounded.log",
+          "receiptPath": "test/blaster_evidence/bank-13-almost-there.json"
         }
       ],
       "acceptedReceipt": "test/blaster_evidence/bank-13-almost-there.json",
-      "evidenceDigest": "6890c235f5595dfcbf555259b7899b9d34799fd88f12902ba0791a24c4078c78",
-      "axiomLog": "test/blaster_evidence/campaign-v03/bank-13-almost-there/attempt-4/axiom.log",
+      "evidenceDigest": "244c05bf783f4005e8bb159b948f72f67a706d0ecd87aebf82c776b17df15b53",
+      "axiomLog": "test/blaster_evidence/campaign-v03/bank-13-almost-there/attempt-5/axiom.log",
       "notes": [
         "2026-12-15T04:49:30Z d687b6449 checked -O3, plain: Prepared and Obligations built via the bounded manifest runner. Manifest, artifacts and generated modules match the reviewed tree.",
         "2026-12-16T10:17:11Z 2c3dab0b8 attempt 1 (176.4 s). Setup failed before stamping. No verdict.",
         "2026-12-16T14:20:33Z 2c3dab0b8 attempt 2 (3597.4 s). error. No product receipt. ok: archived failed attempt test/blaster_evidence/attempts/bank-13-almost-there/2dadae8cc23c7729e74feb29b87700e11e53ff6e3abebedfd1361201bd101e02.json result=error; canonical receipt unchanged",
         "2026-12-16T18:26:52Z 2c3dab0b8 attempt 3 (1677.4 s). Theorems, Diagnostics and product axiom checks passed. Status confirmed closure.",
         "2026-12-17T05:50:48Z Previous closure 2c3dab0b8 retained in history. Requalifying on c2b6705fc.",
-        "2026-12-17T11:37:10Z 819780af5 attempt 4 (1195.3 s). Theorems, Diagnostics and product axiom checks passed. Status confirmed closure."
+        "2026-12-17T11:37:10Z 819780af5 attempt 4 (1195.3 s). Theorems, Diagnostics and product axiom checks passed. Status confirmed closure.",
+        "2026-12-17T12:15:03Z Previous closure 819780af5 retained in history. Requalifying on 374170a68.",
+        "2026-12-17T15:35:57Z 374170a68 attempt 5 (895.8 s). Theorems, Diagnostics and product axiom checks passed. Status confirmed closure."
       ]
     },
     {
       "row": "bank-01-deposit",
       "path": "refinement",
       "status": "closed",
-      "baseRevision": "819780af593a576786e820754ad0f596f916e144",
+      "baseRevision": "374170a68dbc0773c3d1b01e26d226178d76391b",
       "attempts": [
         {
           "n": 1,
@@ -1073,11 +1212,22 @@
           "outcome": "Valid",
           "logPath": "test/blaster_evidence/campaign-v03/bank-01-deposit/attempt-12/bounded.log",
           "receiptPath": "test/blaster_evidence/bank-01-deposit.json"
+        },
+        {
+          "n": 13,
+          "startedAt": "2026-12-17T13:48:11Z",
+          "command": "BLASTER_GENERATOR=\"$CABOL\" BLASTER_LAKE_TIMEOUT_SECONDS=3600 scripts/run_lake_timeout.sh 3600 -- scripts/run_blaster_manifest.sh \"$PWD/test/blaster_evidence/campaign-v03/bank-01-deposit/attempt-13/workspace/bank-01-deposit.blaster\" CabalBlaster.Prepared CabolBlaster.Obligations CabolBlaster.Theorems CabolBlaster.Diagnostics",
+          "profile": "plain",
+          "capSeconds": 3600,
+          "exitCode": 0,
+          "outcome": "Valid",
+          "logPath": "test/blaster_evidence/campaign-v03/bank-01-deposit/attempt-13/bounded.log",
+          "receiptPath": "test/blaster_evidence/bank-01-deposit.json"
         }
       ],
       "acceptedReceipt": "test/blaster_evidence/bank-01-deposit.json",
-      "evidenceDigest": "70e5852f3dddfa12ef4c76c87ec580dc23ba09872b6769b879a599a859b79509",
-      "axiomLog": "test/blaster_evidence/campaign-v03/bank-01-deposit/attempt-12/axiom.log",
+      "evidenceDigest": "09909dd88ca0bf37179baf51304fec8d1ee55f9cd05cd620fd8c0a3bea7be1f7",
+      "axiomLog": "test/blaster_evidence/campaign-v03/bank-01-deposit/attempt-13/axiom.log",
       "notes": [
         "2026-12-15T03:52:05Z ok: archived failed attempt test/blaster_evidence/attempts/bank-01-deposit/afe34fc1f3705eba988774b0e54fdf283ec2fa2dc1cb84e06ce0823984e359ba.json result=timeout; canonical receipt unchanged",
         "2026-12-15T03:52:05Z Pilot with a 1000 s limit per Lake target. Prepared and Obligations built successfully.",
@@ -1106,14 +1256,16 @@
         "2026-12-17T06:11:17Z c2b6705fc attempt 10 (254.9 s). Theorems, Diagnostics and product axiom checks passed. Status confirmed closure. UniversalLift rebuilt and verified at test/blaster_evidence/bank-01-deposit-universallift.json.",
         "2026-12-17T07:26:15Z Previous closure c2b6705fc retained in history. Requalifying on 819780af5.",
         "2026-12-17T09:35:58Z 819780af5 attempt 11 (180.6 s). Setup failed before stamping. No verdict.",
-        "2026-12-17T09:47:54Z 819780af5 attempt 12 (222.1 s). Theorems, Diagnostics and product axiom checks passed. Status confirmed closure. UniversalLift rebuilt and verified at test/blaster_evidence/bank-01-deposit-universallift.json."
+        "2026-12-17T09:47:54Z 819780af5 attempt 12 (222.1 s). Theorems, Diagnostics and product axiom checks passed. Status confirmed closure. UniversalLift rebuilt and verified at test/blaster_evidence/bank-01-deposit-universallift.json.",
+        "2026-12-17T12:15:03Z Previous closure 819780af5 retained in history. Requalifying on 374170a68.",
+        "2026-12-17T13:56:50Z 374170a68 attempt 13 (226.9 s). Theorems, Diagnostics and product axiom checks passed. Status confirmed closure. UniversalLift rebuilt and verified at test/blaster_evidence/bank-01-deposit-universallift.json."
       ]
     },
     {
       "row": "bank-04-lifecycle",
       "path": "refinement",
       "status": "closed",
-      "baseRevision": "819780af593a576786e820754ad0f596f916e144",
+      "baseRevision": "374170a68dbc0773c3d1b01e26d226178d76391b",
       "attempts": [
         {
           "n": 1,
@@ -1158,11 +1310,22 @@
           "outcome": "Valid",
           "logPath": "test/blaster_evidence/campaign-v03/bank-04-lifecycle/attempt-4/bounded.log",
           "receiptPath": "test/blaster_evidence/bank-04-lifecycle.json"
+        },
+        {
+          "n": 5,
+          "startedAt": "2026-12-17T12:52:58Z",
+          "command": "BLASTER_GENERATOR=\"$CABOL\" BLASTER_LAKE_TIMEOUT_SECONDS=3600 scripts/run_lake_timeout.sh 3600 -- scripts/run_blaster_manifest.sh \"$PWD/test/blaster_evidence/campaign-v03/bank-04-lifecycle/attempt-5/workspace/bank-04-lifecycle.blaster\" CabalBlaster.Prepared CabolBlaster.Obligations CabolBlaster.Theorems CabolBlaster.Diagnostics",
+          "profile": "legacy-list-data-only",
+          "capSeconds": 3600,
+          "exitCode": 0,
+          "outcome": "Valid",
+          "logPath": "test/blaster_evidence/campaign-v03/bank-04-lifecycle/attempt-5/bounded.log",
+          "receiptPath": "test/blaster_evidence/bank-04-lifecycle.json"
         }
       ],
       "acceptedReceipt": "test/blaster_evidence/bank-04-lifecycle.json",
-      "evidenceDigest": "e9ce7c4bc6c4da163c47120ab3fa728abae8a36f2515a3fcd141ed667619010c",
-      "axiomLog": "test/blaster_evidence/campaign-v03/bank-04-lifecycle/attempt-4/axiom.log",
+      "evidenceDigest": "7bd4c9c67cb396f475be8333e0b6214bff36d3f47512580ff1f77a6ba01935fc",
+      "axiomLog": "test/blaster_evidence/campaign-v03/bank-04-lifecycle/attempt-5/axiom.log",
       "notes": [
         "2026-12-15T04:49:30Z d687b6449 checked -O3, legacy-list-data-only: Prepared and Obligations built via the bounded manifest runner. Manifest, artifacts and generated modules match the reviewed tree.",
         "2026-12-16T09:07:28Z UL rebuild failed (rc=124, sealed=False); log retained at test/blaster_evidence/campaign-v03/bank-04-lifecycle/attempt-1/ul-rebuild.log; product step skipped",
@@ -1170,14 +1333,16 @@
         "2026-12-17T06:38:22Z c2b6705fc attempt 2 (180.5 s). Setup failed before stamping. No verdict.",
         "2026-12-17T07:03:17Z c2b6705fc: UniversalLift rebuilt. Direct runner stopped during Nix resolution before stamping.",
         "2026-12-17T08:44:54Z UL rebuild failed (rc=1, sealed=False); log retained at test/blaster_evidence/campaign-v03/bank-04-lifecycle/attempt-3/ul-rebuild.log; product step skipped",
-        "2026-12-17T11:59:57Z 819780af5 attempt 4 (442.5 s). Theorems, Diagnostics and product axiom checks passed. Status confirmed closure. UniversalLift rebuilt and verified at test/blaster_evidence/bank-04-lifecycle-universallift.json."
+        "2026-12-17T11:59:57Z 819780af5 attempt 4 (442.5 s). Theorems, Diagnostics and product axiom checks passed. Status confirmed closure. UniversalLift rebuilt and verified at test/blaster_evidence/bank-04-lifecycle-universallift.json.",
+        "2026-12-17T12:15:03Z Previous closure 819780af5 retained in history. Requalifying on 374170a68.",
+        "2026-12-17T13:03:55Z 374170a68 attempt 5 (369.3 s). Theorems, Diagnostics and product axiom checks passed. Status confirmed closure. UniversalLift rebuilt and verified at test/blaster_evidence/bank-04-lifecycle-universallift.json."
       ]
     },
     {
       "row": "bank-05-misconfiguration",
       "path": "refinement",
       "status": "closed",
-      "baseRevision": "819780af593a576786e820754ad0f596f916e144",
+      "baseRevision": "374170a68dbc0773c3d1b01e26d226178d76391b",
       "attempts": [
         {
           "n": 1,
@@ -1200,24 +1365,49 @@
           "outcome": "Valid",
           "logPath": "test/blaster_evidence/campaign-v03/bank-05-misconfiguration/attempt-3/bounded.log",
           "receiptPath": "test/blaster_evidence/bank-05-misconfiguration.json"
+        },
+        {
+          "n": 4,
+          "startedAt": "2026-12-17T13:09:34Z",
+          "command": "BLASTER_GENERATOR=\"$CABOL\" BLASTER_LAKE_TIMEOUT_SECONDS=3600 scripts/run_lake_timeout.sh 3600 -- scripts/run_blaster_manifest.sh \"$PWD/test/blaster_evidence/campaign-v03/bank-05-misconfiguration/attempt-4/workspace/bank-05-misconfiguration.blaster\" CabalBlaster.Prepared CabolBlaster.Obligations CabolBlaster.Theorems CabolBlaster.Diagnostics",
+          "profile": "plain",
+          "capSeconds": 3600,
+          "exitCode": 1,
+          "outcome": "error",
+          "logPath": "test/blaster_evidence/campaign-v03/bank-05-misconfiguration/attempt-4/bounded.log",
+          "receiptPath": null
+        },
+        {
+          "n": 5,
+          "startedAt": "2026-12-17T13:15:48Z",
+          "command": "BLASTER_GENERATOR=\"$CABOL\" BLASTER_LAKE_TIMEOUT_SECONDS=3600 scripts/run_lake_timeout.sh 3600 -- scripts/run_blaster_manifest.sh \"$PWD/test/blaster_evidence/campaign-v03/bank-05-misconfiguration/attempt-5/workspace/bank-05-misconfiguration.blaster\" CabalBlaster.Prepared CabolBlaster.Obligations CabolBlaster.Theorems CabolBlaster.Diagnostics",
+          "profile": "plain",
+          "capSeconds": 3600,
+          "exitCode": 0,
+          "outcome": "Valid",
+          "logPath": "test/blaster_evidence/campaign-v03/bank-05-misconfiguration/attempt-5/bounded.log",
+          "receiptPath": "test/blaster_evidence/bank-05-misconfiguration.json"
         }
       ],
       "acceptedReceipt": "test/blaster_evidence/bank-05-misconfiguration.json",
-      "evidenceDigest": "f2803f24a680d7a4f946f8160e697e537a6f647bb3978419fea0a92434259989",
-      "axiomLog": "test/blaster_evidence/campaign-v03/bank-05-misconfiguration/attempt-3/axiom.log",
+      "evidenceDigest": "9a2f7927f400f88fb61669a1ef6e7fc335b907b040296d3b26cc267a08594760",
+      "axiomLog": "test/blaster_evidence/campaign-v03/bank-05-misconfiguration/attempt-5/axiom.log",
       "notes": [
         "2026-12-15T04:49:30Z d687b6449 checked -O3, plain: Prepared and Obligations built via the bounded manifest runner. Manifest, artifacts and generated modules match the reviewed tree.",
         "2026-12-16T10:10:31Z UL rebuild failed (rc=124, sealed=False); log retained at test/blaster_evidence/campaign-v03/bank-05-misconfiguration/attempt-1/ul-rebuild.log; product step skipped",
         "2026-12-16T18:27:53Z Integrated replay: UniversalLift reached the outer limit. No lift completion or product run. Deep-pin log test/blaster_evidence/campaign-v03/bank-05-misconfiguration/attempt-1/workspace/ul/bank-05-misconfiguration-universallift.log (SHA-256 920971b5f6525a00899e58cb253dda6c5f4bc5d8a20f4e9dfef8c24b7f6ade12).",
         "2026-12-17T07:03:17Z c2b6705fc: UniversalLift rebuilt. Direct attempt 2 exited 0. No receipt requested: superseded raw policy literal.",
-        "2026-12-17T07:48:17Z 819780af5 attempt 3 (240.7 s). Theorems, Diagnostics and product axiom checks passed. Status confirmed closure. UniversalLift rebuilt and verified at test/blaster_evidence/bank-05-misconfiguration-universallift.json."
+        "2026-12-17T07:48:17Z 819780af5 attempt 3 (240.7 s). Theorems, Diagnostics and product axiom checks passed. Status confirmed closure. UniversalLift rebuilt and verified at test/blaster_evidence/bank-05-misconfiguration-universallift.json.",
+        "2026-12-17T12:15:03Z Previous closure 819780af5 retained in history. Requalifying on 374170a68.",
+        "2026-12-17T13:12:35Z 374170a68 attempt 4 (180.3 s). Setup failed before stamping. No verdict.",
+        "2026-12-17T13:21:00Z 374170a68 attempt 5 (142.5 s). Theorems, Diagnostics and product axiom checks passed. Status confirmed closure. UniversalLift rebuilt and verified at test/blaster_evidence/bank-05-misconfiguration-universallift.json."
       ]
     },
     {
       "row": "bank-07-no-mint-no-problem",
       "path": "refinement",
       "status": "closed",
-      "baseRevision": "819780af593a576786e820754ad0f596f916e144",
+      "baseRevision": "374170a68dbc0773c3d1b01e26d226178d76391b",
       "attempts": [
         {
           "n": 1,
@@ -1262,11 +1452,22 @@
           "outcome": "Valid",
           "logPath": "test/blaster_evidence/campaign-v03/bank-07-no-mint-no-problem/attempt-4/bounded.log",
           "receiptPath": "test/blaster_evidence/bank-07-no-mint-no-problem.json"
+        },
+        {
+          "n": 5,
+          "startedAt": "2026-12-17T13:26:31Z",
+          "command": "BLASTER_GENERATOR=\"$CABOL\" BLASTER_LAKE_TIMEOUT_SECONDS=3600 scripts/run_lake_timeout.sh 3600 -- scripts/run_blaster_manifest.sh \"$PWD/test/blaster_evidence/campaign-v03/bank-07-no-mint-no-problem/attempt-5/workspace/bank-07-no-mint-no-problem.blaster\" CabalBlaster.Prepared CabolBlaster.Obligations CabolBlaster.Theorems CabolBlaster.Diagnostics",
+          "profile": "plain",
+          "capSeconds": 3600,
+          "exitCode": 0,
+          "outcome": "Valid",
+          "logPath": "test/blaster_evidence/campaign-v03/bank-07-no-mint-no-problem/attempt-5/bounded.log",
+          "receiptPath": "test/blaster_evidence/bank-07-no-mint-no-problem.json"
         }
       ],
       "acceptedReceipt": "test/blaster_evidence/bank-07-no-mint-no-problem.json",
-      "evidenceDigest": "15f70afa103365018852ccf895043f25c8fadfb0acd6058f1126d5ede9c1af9f",
-      "axiomLog": "test/blaster_evidence/campaign-v03/bank-07-no-mint-no-problem/attempt-4/axiom.log",
+      "evidenceDigest": "6c296005143a054bd5cd017c3096af3c9ca7c4eaa8c7788d9263d95d6269902f",
+      "axiomLog": "test/blaster_evidence/campaign-v03/bank-07-no-mint-no-problem/attempt-5/axiom.log",
       "notes": [
         "2026-12-15T04:49:30Z d687b6449 checked -O3, plain: Prepared and Obligations built via the bounded manifest runner. Manifest, artifacts and generated modules match the reviewed tree.",
         "2026-12-16T09:10:29Z UL rebuild failed (rc=1, sealed=False); log retained at test/blaster_evidence/campaign-v03/bank-07-no-mint-no-problem/attempt-1/ul-rebuild.log; product step skipped",
@@ -1274,14 +1475,16 @@
         "2026-12-16T18:27:53Z Integrated replay: UniversalLift reached the outer limit. No lift completion or product run. Deep-pin log test/blaster_evidence/campaign-v03/bank-07-no-mint-no-problem/attempt-2/workspace/ul/bank-07-no-mint-no-problem-universallift.log (SHA-256 721c416ccdda85c2b62ed8577ea087552312bfeabb61573e37d3b4beee21cb1d).",
         "2026-12-17T06:47:26Z c2b6705fc attempt 3 (180.5 s). Setup failed before stamping. No verdict.",
         "2026-12-17T07:03:17Z c2b6705fc: UniversalLift rebuilt. Direct runner stopped during Nix resolution before stamping.",
-        "2026-12-17T08:07:21Z 819780af5 attempt 4 (391.3 s). Theorems, Diagnostics and product axiom checks passed. Status confirmed closure. UniversalLift rebuilt and verified at test/blaster_evidence/bank-07-no-mint-no-problem-universallift.json."
+        "2026-12-17T08:07:21Z 819780af5 attempt 4 (391.3 s). Theorems, Diagnostics and product axiom checks passed. Status confirmed closure. UniversalLift rebuilt and verified at test/blaster_evidence/bank-07-no-mint-no-problem-universallift.json.",
+        "2026-12-17T12:15:03Z Previous closure 819780af5 retained in history. Requalifying on 374170a68.",
+        "2026-12-17T13:32:09Z 374170a68 attempt 5 (203.4 s). Theorems, Diagnostics and product axiom checks passed. Status confirmed closure. UniversalLift rebuilt and verified at test/blaster_evidence/bank-07-no-mint-no-problem-universallift.json."
       ]
     },
     {
       "row": "bank-08-self-collision",
       "path": "refinement",
       "status": "closed",
-      "baseRevision": "819780af593a576786e820754ad0f596f916e144",
+      "baseRevision": "374170a68dbc0773c3d1b01e26d226178d76391b",
       "attempts": [
         {
           "n": 1,
@@ -1304,16 +1507,29 @@
           "outcome": "Valid",
           "logPath": "test/blaster_evidence/campaign-v03/bank-08-self-collision/attempt-2/bounded.log",
           "receiptPath": "test/blaster_evidence/bank-08-self-collision.json"
+        },
+        {
+          "n": 3,
+          "startedAt": "2026-12-17T13:38:27Z",
+          "command": "BLASTER_GENERATOR=\"$CABOL\" BLASTER_LAKE_TIMEOUT_SECONDS=3600 scripts/run_lake_timeout.sh 3600 -- scripts/run_blaster_manifest.sh \"$PWD/test/blaster_evidence/campaign-v03/bank-08-self-collision/attempt-3/workspace/bank-08-self-collision.blaster\" CabalBlaster.Prepared CabolBlaster.Obligations CabolBlaster.Theorems CabolBlaster.Diagnostics",
+          "profile": "plain",
+          "capSeconds": 3600,
+          "exitCode": 0,
+          "outcome": "Valid",
+          "logPath": "test/blaster_evidence/campaign-v03/bank-08-self-collision/attempt-3/bounded.log",
+          "receiptPath": "test/blaster_evidence/bank-08-self-collision.json"
         }
       ],
       "acceptedReceipt": "test/blaster_evidence/bank-08-self-collision.json",
-      "evidenceDigest": "e90b4397e8ee39172ca0f330b7a0eb35d4b4118d3b0ac310e6017500aa47b63b",
-      "axiomLog": "test/blaster_evidence/campaign-v03/bank-08-self-collision/attempt-2/axiom.log",
+      "evidenceDigest": "8c7d456dfe0da80885712d77313dc57ff39aa83f503f71293478eb7b29cba5c8",
+      "axiomLog": "test/blaster_evidence/campaign-v03/bank-08-self-collision/attempt-3/axiom.log",
       "notes": [
         "2026-12-15T04:49:30Z d687b6449 checked -O3, plain: Prepared and Obligations built via the bounded manifest runner. Manifest, artifacts and generated modules match the reviewed tree.",
         "2026-12-16T10:07:30Z UL rebuild failed (rc=124, sealed=False); log retained at test/blaster_evidence/campaign-v03/bank-08-self-collision/attempt-1/ul-rebuild.log; product step skipped",
         "2026-12-16T18:27:53Z Integrated replay: UniversalLift reached the outer limit. No lift completion or product run. Deep-pin log test/blaster_evidence/campaign-v03/bank-08-self-collision/attempt-1/workspace/ul/bank-08-self-collision-universallift.log (SHA-256 5fc367080f02b42bb07ceb5f6ee1703384e8bab8c3896eb2f0f945089a9c72ea).",
-        "2026-12-17T07:33:41Z 819780af5 attempt 2 (197.0 s). Theorems, Diagnostics and product axiom checks passed. Status confirmed closure. UniversalLift rebuilt and verified at test/blaster_evidence/bank-08-self-collision-universallift.json."
+        "2026-12-17T07:33:41Z 819780af5 attempt 2 (197.0 s). Theorems, Diagnostics and product axiom checks passed. Status confirmed closure. UniversalLift rebuilt and verified at test/blaster_evidence/bank-08-self-collision-universallift.json.",
+        "2026-12-17T12:15:03Z Previous closure 819780af5 retained in history. Requalifying on 374170a68.",
+        "2026-12-17T13:44:11Z 374170a68 attempt 3 (193.6 s). Theorems, Diagnostics and product axiom checks passed. Status confirmed closure. UniversalLift rebuilt and verified at test/blaster_evidence/bank-08-self-collision-universallift.json."
       ]
     },
     {
@@ -1359,7 +1575,7 @@
       "row": "bank-10-transfer",
       "path": "refinement",
       "status": "closed",
-      "baseRevision": "819780af593a576786e820754ad0f596f916e144",
+      "baseRevision": "374170a68dbc0773c3d1b01e26d226178d76391b",
       "attempts": [
         {
           "n": 1,
@@ -1426,11 +1642,22 @@
           "outcome": "Valid",
           "logPath": "test/blaster_evidence/campaign-v03/bank-10-transfer/attempt-6/bounded.log",
           "receiptPath": "test/blaster_evidence/bank-10-transfer.json"
+        },
+        {
+          "n": 7,
+          "startedAt": "2026-12-17T12:38:08Z",
+          "command": "BLASTER_GENERATOR=\"$CABOL\" BLASTER_LAKE_TIMEOUT_SECONDS=3600 scripts/run_lake_timeout.sh 3600 -- scripts/run_blaster_manifest.sh \"$PWD/test/blaster_evidence/campaign-v03/bank-10-transfer/attempt-7/workspace/bank-10-transfer.blaster\" CabalBlaster.Prepared CabolBlaster.Obligations CabolBlaster.Theorems CabolBlaster.Diagnostics",
+          "profile": "plain",
+          "capSeconds": 3600,
+          "exitCode": 0,
+          "outcome": "Valid",
+          "logPath": "test/blaster_evidence/campaign-v03/bank-10-transfer/attempt-7/bounded.log",
+          "receiptPath": "test/blaster_evidence/bank-10-transfer.json"
         }
       ],
       "acceptedReceipt": "test/blaster_evidence/bank-10-transfer.json",
-      "evidenceDigest": "de6b8079ec966957b48b71afa433540d1160add2401f070cef09f458b2b8d97f",
-      "axiomLog": "test/blaster_evidence/campaign-v03/bank-10-transfer/attempt-6/axiom.log",
+      "evidenceDigest": "3dfb6ddcc897d78dff5221e07556f9a5ae954563a2527e1aad274580f694c6c4",
+      "axiomLog": "test/blaster_evidence/campaign-v03/bank-10-transfer/attempt-7/axiom.log",
       "notes": [
         "2026-12-15T04:49:30Z d687b6449 checked -O3, plain: Prepared and Obligations built via the bounded manifest runner. Manifest, artifacts and generated modules match the reviewed tree.",
         "2026-12-16T10:13:54Z UL rebuild failed (rc=1, sealed=False); log retained at test/blaster_evidence/campaign-v03/bank-10-transfer/attempt-1/ul-rebuild.log; product step skipped",
@@ -1439,7 +1666,9 @@
         "2026-12-17T05:50:48Z Previous closure 2c3dab0b8 retained in history. Requalifying on c2b6705fc.",
         "2026-12-17T08:28:49Z 819780af5 attempt 4 (180.7 s). Setup failed before stamping. No verdict.",
         "2026-12-17T08:36:52Z UL rebuild failed (rc=1, sealed=False); log retained at test/blaster_evidence/campaign-v03/bank-10-transfer/attempt-5/ul-rebuild.log; product step skipped",
-        "2026-12-17T11:45:09Z 819780af5 attempt 6 (278.2 s). Theorems, Diagnostics and product axiom checks passed. Status confirmed closure. UniversalLift rebuilt and verified at test/blaster_evidence/bank-10-transfer-universallift.json."
+        "2026-12-17T11:45:09Z 819780af5 attempt 6 (278.2 s). Theorems, Diagnostics and product axiom checks passed. Status confirmed closure. UniversalLift rebuilt and verified at test/blaster_evidence/bank-10-transfer-universallift.json.",
+        "2026-12-17T12:15:03Z Previous closure 819780af5 retained in history. Requalifying on 374170a68.",
+        "2026-12-17T12:47:28Z 374170a68 attempt 7 (364.2 s). Theorems, Diagnostics and product axiom checks passed. Status confirmed closure. UniversalLift rebuilt and verified at test/blaster_evidence/bank-10-transfer-universallift.json."
       ]
     }
   ]

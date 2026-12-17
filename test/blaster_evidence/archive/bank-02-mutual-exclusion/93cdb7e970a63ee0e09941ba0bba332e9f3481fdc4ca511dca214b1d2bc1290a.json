@@ -1,0 +1,12 @@
+{
+  "id": "bank-02-mutual-exclusion",
+  "result": "Valid",
+  "cabol": "test/contracts/bank_02_mutual_exclusion_increase_branch_defect.cabol",
+  "cabolHash": "04acf2acfb2ede72a994b718d296967e5e78426ab98d38d6f7a07805365f4237",
+  "wallClockSeconds": 615.0,
+  "logDigest": "a082a4275bed662152c483608e538c9787944bba86e241467e34efff60b7b0f1",
+  "digest": "a082a4275bed662152c483608e538c9787944bba86e241467e34efff60b7b0f1",
+  "recordedAt": "2026-07-30T11:04:19Z",
+  "note": "direct-matrix reclass 2026-07-30T11:04:19Z",
+  "formalMethodsOnly": true
+}

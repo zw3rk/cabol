@@ -1,0 +1,123 @@
+{
+  "contract": "CTF-01-SELL-NFT-SHARED-PAYMENT-DEFECT",
+  "purpose": "SPENDING",
+  "source": {
+    "filename": "test/contracts/ctf_01_sell_nft_shared_payment_defect.cabol"
+  },
+  "artifacts": {
+    "uplc": "artifacts/ctf_01_sell_nft_shared_payment_defect.uplc",
+    "flat": "artifacts/ctf_01_sell_nft_shared_payment_defect.flat",
+    "singleCborHex": "artifacts/ctf_01_sell_nft_shared_payment_defect.single-cbor.hex"
+  },
+  "lean": {
+    "toolchain": "leanprover/lean4:v4.24.0",
+    "root": "CabolBlaster.lean",
+    "rootTarget": "CabolBlaster",
+    "spec": "CabolBlaster/Spec.lean",
+    "prepared": "CabolBlaster/Prepared.lean",
+    "obligations": "CabolBlaster/Obligations.lean",
+    "theorems": "CabolBlaster/Theorems.lean",
+    "diagnostics": "CabolBlaster/Diagnostics.lean",
+    "optimize": "CabolBlaster/Optimize.lean",
+    "buildTargets": [
+      "CabolBlaster.Spec",
+      "CabolBlaster.Prepared",
+      "CabolBlaster.Obligations",
+      "CabolBlaster.Theorems",
+      "CabolBlaster.Diagnostics",
+      "CabolBlaster.Optimize"
+    ],
+    "prepFuel": 10000,
+    "solverTimeoutSeconds": 10
+  },
+  "requirements": {
+    "runner": "scripts/run_blaster_manifest.sh",
+    "requiredCommands": ["lake", "git", "cvc5", "z3"],
+    "nixFallback": "nix develop . --command lake",
+    "wallClockTimeoutEnv": "BLASTER_LAKE_TIMEOUT_SECONDS"
+  },
+  "proofPreparation": {
+    "recursiveUplc": true,
+    "recursiveListWalker": false,
+    "preparedPhase": "recursive-uplc",
+    "uplcTextBytes": 7910,
+    "uplcTextLines": 72,
+    "uplcBuiltinCount": 24
+  },
+  "blasterDependencies": {
+    "PlutusCoreBlaster": {
+      "url": "https://github.com/input-output-hk/PlutusCoreBlaster",
+      "rev": "0cc9b4604afc33eb3df9c1d44faeeadf63044869"
+    },
+    "CardanoLedgerApiBlaster": {
+      "url": "https://github.com/input-output-hk/CardanoLedgerApiBlaster",
+      "rev": "577e3eb03b5be09354cfdb1c0d0c12e9e16541a0"
+    },
+    "Lean-blaster": {
+      "url": "https://github.com/input-output-hk/Lean-blaster",
+      "rev": "402f6d22c1fc42e6e26255faac77e15b2450e4ab"
+    }
+  },
+  "theorems": ["ONE-PAYMENT-CAN-WITNESS-SALE"],
+  "theoremParameters": [],
+  "sourceTheorems": [{
+      "theorem": "ONE-PAYMENT-CAN-WITNESS-SALE",
+      "leanName": "one_payment_can_witness_sale",
+      "leanTheorem": {
+        "module": "CabolBlaster.Theorems",
+        "name": "one_payment_can_witness_sale"
+      },
+      "diagnostics": {
+        "module": "CabolBlaster.Obligations",
+        "validContext": "cabolBlasterDiagnostic_one_payment_can_witness_sale_valid_context",
+        "sourceHypotheses": "cabolBlasterDiagnostic_one_payment_can_witness_sale_source_hypotheses",
+        "hypotheses": "cabolBlasterDiagnostic_one_payment_can_witness_sale_hypotheses",
+        "goal": "cabolBlasterDiagnostic_one_payment_can_witness_sale_goal",
+        "obligation": "cabolBlasterDiagnostic_one_payment_can_witness_sale_obligation"
+      },
+      "forPurpose": "SPENDING",
+      "forPurposeSource": "explicit",
+      "sourceLocation": {
+        "filename": "test/contracts/ctf_01_sell_nft_shared_payment_defect.cabol",
+        "lineStart": 36,
+        "lineEnd": 43,
+        "columnStart": 7,
+        "columnEnd": 19
+      },
+      "assumeValidLedgerContext": true,
+      "assumptions": ["VALID LEDGER CONTEXT"],
+      "parameters": [],
+      "direction": "predicates-imply-accepts",
+      "conclusion": "OUTPUTS AT ADDRESS SELLER-ADDRESS OF SALE-DATUM WITH LOVELACE AT LEAST PRICE-LOVELACE OF SALE-DATUM COUNT 1 THEN SCRIPT ACCEPTS",
+      "predicates": ["OUTPUTS AT ADDRESS SELLER-ADDRESS OF SALE-DATUM WITH LOVELACE AT LEAST PRICE-LOVELACE OF SALE-DATUM COUNT 1"]
+    }],
+  "theoremDeclarations": [{
+      "theorem": "ONE-PAYMENT-CAN-WITNESS-SALE",
+      "sourceLocation": {
+        "filename": "test/contracts/ctf_01_sell_nft_shared_payment_defect.cabol",
+        "lineStart": 36,
+        "lineEnd": 43,
+        "columnStart": 7,
+        "columnEnd": 19
+      },
+      "module": "CabolBlaster.Theorems",
+      "name": "one_payment_can_witness_sale",
+      "leanName": "one_payment_can_witness_sale"
+    }],
+  "theoremDiagnostics": [{
+      "theorem": "ONE-PAYMENT-CAN-WITNESS-SALE",
+      "sourceLocation": {
+        "filename": "test/contracts/ctf_01_sell_nft_shared_payment_defect.cabol",
+        "lineStart": 36,
+        "lineEnd": 43,
+        "columnStart": 7,
+        "columnEnd": 19
+      },
+      "module": "CabolBlaster.Obligations",
+      "validContext": "cabolBlasterDiagnostic_one_payment_can_witness_sale_valid_context",
+      "sourceHypotheses": "cabolBlasterDiagnostic_one_payment_can_witness_sale_source_hypotheses",
+      "hypotheses": "cabolBlasterDiagnostic_one_payment_can_witness_sale_hypotheses",
+      "goal": "cabolBlasterDiagnostic_one_payment_can_witness_sale_goal",
+      "obligation": "cabolBlasterDiagnostic_one_payment_can_witness_sale_obligation"
+    }]
+}

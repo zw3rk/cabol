@@ -1,0 +1,123 @@
+{
+  "contract": "CTF-03-MULTISIG-TREASURY-FORGED-MULTISIG-DEFECT",
+  "purpose": "SPENDING",
+  "source": {
+    "filename": "test/contracts/ctf_03_multisig_treasury_forged_multisig_defect.cabol"
+  },
+  "artifacts": {
+    "uplc": "artifacts/ctf_03_multisig_treasury_forged_multisig_defect.uplc",
+    "flat": "artifacts/ctf_03_multisig_treasury_forged_multisig_defect.flat",
+    "singleCborHex": "artifacts/ctf_03_multisig_treasury_forged_multisig_defect.single-cbor.hex"
+  },
+  "lean": {
+    "toolchain": "leanprover/lean4:v4.24.0",
+    "root": "CabolBlaster.lean",
+    "rootTarget": "CabolBlaster",
+    "spec": "CabolBlaster/Spec.lean",
+    "prepared": "CabolBlaster/Prepared.lean",
+    "obligations": "CabolBlaster/Obligations.lean",
+    "theorems": "CabolBlaster/Theorems.lean",
+    "diagnostics": "CabolBlaster/Diagnostics.lean",
+    "optimize": "CabolBlaster/Optimize.lean",
+    "buildTargets": [
+      "CabolBlaster.Spec",
+      "CabolBlaster.Prepared",
+      "CabolBlaster.Obligations",
+      "CabolBlaster.Theorems",
+      "CabolBlaster.Diagnostics",
+      "CabolBlaster.Optimize"
+    ],
+    "prepFuel": 10000,
+    "solverTimeoutSeconds": 10
+  },
+  "requirements": {
+    "runner": "scripts/run_blaster_manifest.sh",
+    "requiredCommands": ["lake", "git", "cvc5", "z3"],
+    "nixFallback": "nix develop . --command lake",
+    "wallClockTimeoutEnv": "BLASTER_LAKE_TIMEOUT_SECONDS"
+  },
+  "proofPreparation": {
+    "recursiveUplc": true,
+    "recursiveListWalker": false,
+    "preparedPhase": "recursive-uplc",
+    "uplcTextBytes": 41738,
+    "uplcTextLines": 231,
+    "uplcBuiltinCount": 57
+  },
+  "blasterDependencies": {
+    "PlutusCoreBlaster": {
+      "url": "https://github.com/input-output-hk/PlutusCoreBlaster",
+      "rev": "0cc9b4604afc33eb3df9c1d44faeeadf63044869"
+    },
+    "CardanoLedgerApiBlaster": {
+      "url": "https://github.com/input-output-hk/CardanoLedgerApiBlaster",
+      "rev": "577e3eb03b5be09354cfdb1c0d0c12e9e16541a0"
+    },
+    "Lean-blaster": {
+      "url": "https://github.com/input-output-hk/Lean-blaster",
+      "rev": "402f6d22c1fc42e6e26255faac77e15b2450e4ab"
+    }
+  },
+  "theorems": ["FORGED-MULTISIG-INPUT-CAN-UNLOCK-TREASURY"],
+  "theoremParameters": [],
+  "sourceTheorems": [{
+      "theorem": "FORGED-MULTISIG-INPUT-CAN-UNLOCK-TREASURY",
+      "leanName": "forged_multisig_input_can_unlock_treasury",
+      "leanTheorem": {
+        "module": "CabolBlaster.Theorems",
+        "name": "forged_multisig_input_can_unlock_treasury"
+      },
+      "diagnostics": {
+        "module": "CabolBlaster.Obligations",
+        "validContext": "cabolBlasterDiagnostic_forged_multisig_input_can_unlock_treasury_valid_context",
+        "sourceHypotheses": "cabolBlasterDiagnostic_forged_multisig_input_can_unlock_treasury_source_hypotheses",
+        "hypotheses": "cabolBlasterDiagnostic_forged_multisig_input_can_unlock_treasury_hypotheses",
+        "goal": "cabolBlasterDiagnostic_forged_multisig_input_can_unlock_treasury_goal",
+        "obligation": "cabolBlasterDiagnostic_forged_multisig_input_can_unlock_treasury_obligation"
+      },
+      "forPurpose": "SPENDING",
+      "forPurposeSource": "explicit",
+      "sourceLocation": {
+        "filename": "test/contracts/ctf_03_multisig_treasury_forged_multisig_defect.cabol",
+        "lineStart": 52,
+        "lineEnd": 70,
+        "columnStart": 7,
+        "columnEnd": 19
+      },
+      "assumeValidLedgerContext": true,
+      "assumptions": ["VALID LEDGER CONTEXT"],
+      "parameters": [],
+      "direction": "predicates-imply-accepts",
+      "conclusion": "INPUTS AT SCRIPT-HASH MULTISIG-SCRIPT COUNT 1 AND INPUTS AT SCRIPT-HASH MULTISIG-SCRIPT WITH DATUM-FIELD 0 EQUAL TO RELEASE-VALUE OF TREASURY-REDEEMER COUNT 1 AND INPUTS AT SCRIPT-HASH MULTISIG-SCRIPT WITH DATUM-FIELD 1 EQUAL TO BENEFICIARY-ADDRESS OF TREASURY-REDEEMER COUNT 1 AND INPUTS AT SCRIPT-HASH MULTISIG-SCRIPT WITH DATUM-FIELD 3 EQUAL TO OWNERS OF TREASURY-DATUM COUNT 1 AND OUTPUTS AT ADDRESS BENEFICIARY-ADDRESS OF TREASURY-REDEEMER WITH LOVELACE AT LEAST RELEASE-VALUE OF TREASURY-REDEEMER COUNT 1 THEN SCRIPT ACCEPTS",
+      "predicates": ["INPUTS AT SCRIPT-HASH MULTISIG-SCRIPT COUNT 1", "INPUTS AT SCRIPT-HASH MULTISIG-SCRIPT WITH DATUM-FIELD 0 EQUAL TO RELEASE-VALUE OF TREASURY-REDEEMER COUNT 1", "INPUTS AT SCRIPT-HASH MULTISIG-SCRIPT WITH DATUM-FIELD 1 EQUAL TO BENEFICIARY-ADDRESS OF TREASURY-REDEEMER COUNT 1", "INPUTS AT SCRIPT-HASH MULTISIG-SCRIPT WITH DATUM-FIELD 3 EQUAL TO OWNERS OF TREASURY-DATUM COUNT 1", "OUTPUTS AT ADDRESS BENEFICIARY-ADDRESS OF TREASURY-REDEEMER WITH LOVELACE AT LEAST RELEASE-VALUE OF TREASURY-REDEEMER COUNT 1"]
+    }],
+  "theoremDeclarations": [{
+      "theorem": "FORGED-MULTISIG-INPUT-CAN-UNLOCK-TREASURY",
+      "sourceLocation": {
+        "filename": "test/contracts/ctf_03_multisig_treasury_forged_multisig_defect.cabol",
+        "lineStart": 52,
+        "lineEnd": 70,
+        "columnStart": 7,
+        "columnEnd": 19
+      },
+      "module": "CabolBlaster.Theorems",
+      "name": "forged_multisig_input_can_unlock_treasury",
+      "leanName": "forged_multisig_input_can_unlock_treasury"
+    }],
+  "theoremDiagnostics": [{
+      "theorem": "FORGED-MULTISIG-INPUT-CAN-UNLOCK-TREASURY",
+      "sourceLocation": {
+        "filename": "test/contracts/ctf_03_multisig_treasury_forged_multisig_defect.cabol",
+        "lineStart": 52,
+        "lineEnd": 70,
+        "columnStart": 7,
+        "columnEnd": 19
+      },
+      "module": "CabolBlaster.Obligations",
+      "validContext": "cabolBlasterDiagnostic_forged_multisig_input_can_unlock_treasury_valid_context",
+      "sourceHypotheses": "cabolBlasterDiagnostic_forged_multisig_input_can_unlock_treasury_source_hypotheses",
+      "hypotheses": "cabolBlasterDiagnostic_forged_multisig_input_can_unlock_treasury_hypotheses",
+      "goal": "cabolBlasterDiagnostic_forged_multisig_input_can_unlock_treasury_goal",
+      "obligation": "cabolBlasterDiagnostic_forged_multisig_input_can_unlock_treasury_obligation"
+    }]
+}
