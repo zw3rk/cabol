@@ -22,6 +22,8 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import base64
+import hashlib
 import html
 import json
 import re
@@ -205,6 +207,11 @@ def render_html(data: dict) -> str:
                 f'{src["lines"]} lines</p>'
                 f'<pre class="src">{highlighted[w][lang]}</pre></div>')
     page = page.replace("__SOURCE_TABS__", "\n".join(panels))
+    m = re.search(r"<script>(.*?)</script>", page, re.DOTALL)
+    if not m:
+        raise ValueError("inline <script> block not found for CSP hash")
+    csp_hash = "'sha256-" + base64.b64encode(hashlib.sha256(m.group(1).encode("utf-8")).digest()).decode("ascii") + "'"
+    page = page.replace("__CSP_SCRIPT_HASH__", csp_hash)
     return page
 
 
@@ -214,6 +221,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>CABOL Midnight Performance Shootout</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' __CSP_SCRIPT_HASH__; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <style>
   :root {
     --bg: #101418; --surface: #171d24; --surface-2: #1f2731; --border: #2e3947;
@@ -241,6 +249,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
   .btn { background: var(--surface-2); color: var(--muted); border: 1px solid var(--border); padding: 6px 12px; border-radius: 7px; cursor: pointer; font-size: 0.83rem; font-weight: 600; }
   .btn:hover { color: var(--text); border-color: var(--accent); }
   .btn.active { background: rgba(76,194,165,0.16); color: var(--text); border-color: var(--accent); }
+  .btn:focus-visible, select:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
   .bar-list { display: flex; flex-direction: column; gap: 9px; margin-top: 6px; }
   .bar-item { display: grid; grid-template-columns: 130px 1fr 110px; align-items: center; gap: 10px; font-size: 0.86rem; }
   .bar-name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -270,6 +279,13 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
   select { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); border-radius: 7px; padding: 6px 10px; font-size: 0.83rem; }
   footer { margin-top: 30px; padding-top: 16px; border-top: 1px solid var(--border); color: var(--muted); font-size: 0.82rem; }
   .hidden { display: none; }
+  @media (max-width: 560px) {
+    .bar-item { grid-template-columns: 1fr; gap: 4px; }
+    .bar-name { white-space: normal; }
+    .bar-val { text-align: left; }
+    footer, footer code { overflow-wrap: anywhere; }
+    .wrap { padding: 20px 14px 56px; }
+  }
 </style>
 </head>
 <body>
@@ -304,9 +320,9 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
   <div class="card">
     <div class="card-head">
       <h2>2. Metric comparison</h2>
-      <div class="controls" id="metric-controls"></div>
+      <div class="controls" id="metric-controls" role="group" aria-label="Metric"></div>
     </div>
-    <div class="controls" id="workload-controls" style="margin-bottom:12px;"></div>
+    <div class="controls" id="workload-controls" role="group" aria-label="Workload" style="margin-bottom:12px;"></div>
     <div id="chart-note" class="note"></div>
     <div class="bar-list" id="chart"></div>
     <div class="table-wrap"><table>
@@ -343,9 +359,9 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
   <div class="card">
     <div class="card-head">
       <h2>4. Sources — all languages, all workloads</h2>
-      <div class="controls" id="src-workload-controls"></div>
+      <div class="controls" id="src-workload-controls" role="group" aria-label="Source workload"></div>
     </div>
-    <div class="controls" id="src-lang-controls" style="margin-bottom:12px;"></div>
+    <div class="controls" id="src-lang-controls" role="group" aria-label="Source language" style="margin-bottom:12px;"></div>
     <div id="src-panels">__SOURCE_TABS__</div>
   </div>
 
@@ -374,8 +390,8 @@ const METRICS = [
   ["checkMs", "Check time (median ms)", 1],
   ["bundleMs", "Bundle compile ms", 1],
   ["bundleBytes", "Bundle bytes", 0],
-  ["wires", "Exec-IR wires (total)", 0],
-  ["bodySteps", "Exec-IR body steps (total)", 0],
+  ["wires", "Generated execution-code wires (total)", 0],
+  ["bodySteps", "Generated execution-code body steps (total)", 0],
   ["zkirBytes", "ZKIR bytes (total)", 0],
   ["bzkirBytes", "BZKIR bytes (total)", 0]
 ];
@@ -388,7 +404,8 @@ function fmt(v, dec) {
 }
 function esc(s) {
   return String(s === null || s === undefined ? "" : s)
-    .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 }
 function badge(status) {
   if (status === "available" || status === "compiled_bundle" || status === "checked" || status === "measured") return '<span class="badge-ok">' + esc(status) + "</span>";
@@ -502,15 +519,31 @@ function renderProving() {
       (c.outputTail ? " · output: " + c.outputTail : "")
     : "Certified commit attempt: not recorded in this bench run.";
 }
-function buttonRow(elId, items, active, onClick) {
+const builtRows = {};
+function buttonRow(elId, items, active, onClick, groupLabel) {
   const el = document.getElementById(elId);
-  el.innerHTML = "";
+  el.setAttribute("role", "group");
+  if (groupLabel) el.setAttribute("aria-label", groupLabel);
+  let built = builtRows[elId];
+  if (!built) {
+    built = {};
+    el.innerHTML = "";
+    items.forEach(function (it) {
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "btn"; b.textContent = it.label;
+      b.dataset.key = it.key;
+      b.setAttribute("aria-pressed", "false");
+      b.addEventListener("click", function () { onClick(it.key); });
+      el.appendChild(b);
+      built[it.key] = b;
+    });
+    builtRows[elId] = built;
+  }
   items.forEach(function (it) {
-    const b = document.createElement("button");
-    b.type = "button"; b.className = "btn" + (it.key === active ? " active" : "");
-    b.textContent = it.label;
-    b.addEventListener("click", function () { onClick(it.key); });
-    el.appendChild(b);
+    const b = built[it.key];
+    const on = it.key === active;
+    b.classList.toggle("active", on);
+    b.setAttribute("aria-pressed", String(on));
   });
 }
 function renderSources() {
@@ -519,16 +552,16 @@ function renderSources() {
     p.classList.toggle("hidden", !show);
   });
   buttonRow("src-workload-controls", WORKLOADS.map(function (w) { return {key: w, label: w}; }), state.srcWorkload,
-    function (k) { state.srcWorkload = k; renderSources(); });
+    function (k) { state.srcWorkload = k; renderSources(); }, "Source workload");
   buttonRow("src-lang-controls", ORDER.map(function (l) { return {key: l, label: LANG_LABELS[l]}; }), state.srcLang,
-    function (k) { state.srcLang = k; renderSources(); });
+    function (k) { state.srcLang = k; renderSources(); }, "Source language");
 }
 function renderParity() {
   const sel = document.getElementById("parity-filter");
   const current = sel.value || "all";
-  sel.innerHTML = '<option value="all">All workloads</option>' + WORKLOADS.map(function (w) {
-    return '<option value="' + esc(w) + '">' + esc(w) + "</option>";
-  }).join("");
+  sel.innerHTML = "";
+  sel.appendChild(new Option("All workloads", "all"));
+  WORKLOADS.forEach(function (w) { sel.appendChild(new Option(w, w)); });
   sel.value = current;
   const ps = DATA.results.parity_summary || {};
   document.getElementById("parity-summary").textContent =
@@ -548,9 +581,9 @@ function renderParity() {
 }
 function renderControls() {
   buttonRow("metric-controls", METRICS.map(function (m) { return {key: m[0], label: m[1]}; }), state.metric,
-    function (k) { state.metric = k; renderControls(); renderChart(); });
+    function (k) { state.metric = k; renderControls(); renderChart(); }, "Metric");
   buttonRow("workload-controls", WORKLOADS.map(function (w) { return {key: w, label: w}; }), state.workload,
-    function (k) { state.workload = k; renderControls(); renderChart(); });
+    function (k) { state.workload = k; renderControls(); renderChart(); }, "Workload");
 }
 function init() {
   renderKpis(); renderProvenance(); renderControls(); renderChart(); renderMetrics(); renderProving(); renderSources(); renderParity();
@@ -614,6 +647,25 @@ def self_test() -> int:
             check(True, "embedded JSON parses")
     except Exception as e:  # noqa: BLE001
         check(False, f"embedded JSON parses ({e})")
+    check("__CSP_SCRIPT_HASH__" not in page, "CSP hash placeholder replaced")
+    try:
+        csp_m = re.search(r'http-equiv="Content-Security-Policy" content="([^"]*)"', page)
+        check(csp_m is not None, "CSP meta present")
+        if csp_m:
+            csp = csp_m.group(1)
+            script_src = re.search(r"script-src ([^;]*)", csp)
+            check(script_src is not None and "'unsafe-inline'" not in script_src.group(1), "script-src has no 'unsafe-inline'")
+            sm = re.search(r"<script>(.*?)</script>", page, re.DOTALL)
+            digest = "'sha256-" + base64.b64encode(hashlib.sha256(sm.group(1).encode("utf-8")).digest()).decode("ascii") + "'"
+            check(sm is not None and digest in csp, "CSP sha256 hash matches inline script")
+            check("''sha256-" not in csp, "CSP hash token is singly quoted")
+    except Exception as e:  # noqa: BLE001
+        check(False, f"CSP hash check ({e})")
+    check('role="group"' in page and 'aria-label="Metric"' in page, "control groups carry role=group + aria-label")
+    check("builtRows" in page and 'aria-pressed' in page, "control buttons preserved with aria-pressed")
+    check("@media (max-width: 560px)" in page, "mobile chart stacking rule present")
+    check("new Option(" in page, "parity options built with new Option()")
+    check("&quot;" in page and "&#39;" in page, "esc() escapes double and single quotes")
     print("self-test:", "OK" if ok else "FAILED")
     return 0 if ok else 1
 
