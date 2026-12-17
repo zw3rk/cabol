@@ -10,6 +10,30 @@
 > `lode/GAPS.md` / `lode/DEBT.md` track open items; family readiness lives
 > in `lode/language-family/LANGUAGE-READINESS.md`.
 
+## v0.6.0 integrated Lane A + Lane C: Midnight shootout refresh (2026-12-17)
+
+- Lane C `1244c8c08` (Moriarty 9th shootout language) merged `--no-ff -S`
+  onto Lane A `920a3a906`; zero overlapping files, clean merge.
+- Shootout re-run (`--runs 3`, fresh `_build` binaries): parity 25/25
+  executed passed (75 not executed), unchanged. Exec-IR copy elimination
+  shows in the 20 ours-language cells: wires 975→815, steps 677→517
+  (−160 each), bundle bytes −135,081. `docs/midnight-shootout.html`
+  regenerated (generator self-test OK, embedded JS `node --check` OK).
+- Tools live in this run: 5 compilers, `zkir` 2.1.0 (nix midnight-tools
+  store path), `cabol-midnight-proof-adapter` (built `--release` locally;
+  `cargo test` 133+2 OK after re-enrolling exec digests to the blessed
+  post-optimization goldens — `920a3a906` had left them stale).
+  Reference-only/unavailable here: `compactc` (no local binary; the Lane C
+  run had it via the sibling bench worktree, not touched here), `damp`,
+  `minocrab`, `moriarty` (no runnable CLI). Adapter probe still
+  `request-boundary-unsupported` for shootout circuits; proving stays
+  boundary-only, no live proof claim added.
+- Gate (serial `-j 1`): `git diff --check` 0; `dune build -j 2 @install` 0;
+  uniform CLI 190/190 OK; `test/lsp/` 0; midnight family/product/map
+  suites 0; ZKIR v3 ledger v9 45 OK; `test_midnight -runner sequential`
+  timed out at 600s (157 progress chars, no FAIL observed); static
+  `.#cabol-static` binaries link only `libSystem`.
+
 ## v0.6.0 Lane A Part 2: 5-language Midnight LSP/VS Code + exec-IR optimization (2026-12-17)
 
 - LSP (`src/lsp/`): `cabol.compileToMidnight` now dispatches all five
