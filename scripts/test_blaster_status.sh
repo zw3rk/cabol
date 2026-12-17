@@ -26,8 +26,8 @@ before_status=$(status_digest)
 echo "== self-test =="
 python3 scripts/blaster_status.py --self-test | tee "$SCRATCH/status-self-test.log"
 
-echo "== drift (committed == regeneration) =="
-python3 scripts/blaster_status.py --check-drift | tee "$SCRATCH/drift.log"
+echo "== recorded drift (tracked proof bundle and ledger) =="
+python3 scripts/blaster_status.py --check-recorded | tee "$SCRATCH/drift.log"
 test -f lode/BLASTER_STATUS.json
 test -f lode/BLASTER_STATUS.md
 

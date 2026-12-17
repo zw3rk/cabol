@@ -247,7 +247,9 @@ receipt = {
     "proofTool": full_provenance["proofTool"],
     "toolIdentity": tool_identity,
     "commandTarget": blaster_status.UNIVERSAL_LIFT_TARGET,
-    "logPath": str(Path(stable_log)),
+    "logPath": (str(Path(stable_log).resolve().relative_to(Path(repo_root).resolve()))
+                if Path(stable_log).resolve().is_relative_to(Path(repo_root).resolve())
+                else str(Path(stable_log))),
     "logDigest": sha256(stable_log),
     "completion": full_completion,
     "theoremObject": olean_sha,
