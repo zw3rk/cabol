@@ -1,0 +1,17 @@
+/ Bank 03 increase balance (without deposit defect).
+/ Karda transcription of
+/ test/contracts/bank_03_increase_balance_without_deposit_defect.cabol.
+/ The increase branch checks only that the balance grows and the
+/ owner stays intact; it never requires a bank input or a matching
+/ deposit, so a zero-balance account can gain a large artificial
+/ balance: the Invariant0 defect.
+/theorem[IncreaseBranchCanMintAccountBalance; spending; assume_valid_context; const[account_script; scripthash; '12345612345612345612345612345612345612345612345612345653']; const[bank_script; scripthash; 'abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef53']; inputs_at_script[bank_script; 0]; outputs_at_script[bank_script; 0]; inputs_at_script[account_script; 1]; outputs_at_script[account_script; 1]; datum.balance = 0; datum.owner = datum.owner; implies_accepts]
+imports:`PlutusV3;
+acct: 0x12345612345612345612345612345612345612345612345612345653;
+Acct: PlutusV3.constr[0; `balance`owner ! (`int;`pkh)];
+countScriptOut: {[tx;h] +/ tx.out.script = h};
+logic: {[tx;d;r;own]
+  [ fd: Acct $ tx.out.datum @ 0;
+    (countScriptOut[tx;acct] >= 1) & ((tx.out.script @ 0) = acct) & (fd.owner = d.owner) & (fd.balance > d.balance) ]};
+validator: PlutusV3.spending[Acct; `data; logic];
+PlutusV3.export[`validator; validator];

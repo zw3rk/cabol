@@ -1,0 +1,19 @@
+/ Bank 00 core invariant (overdraw defect).
+/ Karda transcription of
+/ test/contracts/bank_00_core_invariant_overdraw_defect.cabol.
+/ The bank reconciles the continuing bank value but never bounds a
+/ withdrawal against the starting balance nor keeps the resulting
+/ balance non-negative, so a signed owner overdraws: the defect.
+/theorem[SignedOwnerCanOverdrawAccount; spending; assume_valid_context; const[bank_script; scripthash; 'abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef50']; const[account_script; scripthash; '12345612345612345612345612345612345612345612345612345650']; signed_by redeemer.owner; outputs_at_script[bank_script; 1]; outputs_at_script[account_script; 1]; redeemer.negative < 0; redeemer.withdrawn > 0; implies_accepts]
+imports:`PlutusV3;
+bank: 0xabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef50;
+acct: 0x12345612345612345612345612345612345612345612345612345650;
+BankRed: PlutusV3.constr[0; `owner`attacker`negative`remaining`withdrawn ! (`pkh;`data;`int;`int;`int)];
+hasSig: {[tx;who] (tx.sigs ? who) < #tx.sigs};
+countScriptOut: {[tx;h] +/ tx.out.script = h};
+lovelaceScriptOut: {[tx;h] +/ tx.out.lovelace * tx.out.script = h};
+paidCount: {[tx;addr;amt] 1 <= +/ (tx.out.lovelace >= amt) * (tx.out.addr = addr)};
+logic: {[tx;d;r;own]
+  hasSig[tx;r.owner] & (countScriptOut[tx;bank] = 1) & (countScriptOut[tx;acct] = 1) & (lovelaceScriptOut[tx;bank] = r.remaining) & paidCount[tx;r.attacker;r.withdrawn]};
+validator: PlutusV3.spending[`data; BankRed; logic];
+PlutusV3.export[`validator; validator];

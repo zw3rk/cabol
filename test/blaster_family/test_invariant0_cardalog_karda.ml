@@ -1,4 +1,5 @@
-(** Lane F2 Wave 1: all 24 Invariant0 contracts in CardaLog.
+(** Lane F2: all 24 Invariant0 contracts in CardaLog (Wave 1) and
+    all 24 in Karda (Wave 2) — 48 contracts in total.
 
     Each [*.clog] under [invariant0/cardalog/] mirrors the PROCEDURE
     DIVISION of its CABOL fixture (accept legitimate transactions,
@@ -12,11 +13,13 @@
     3. compiles the CABOL fixture with the real [cabol] executable
        and evaluates the same contexts under [pluc]; the accept /
        reject class must match the CardaLog class exactly;
-    4. runs [cardalog blaster] and checks the emitted Lean 4 project
-       (lakefile, manifest, theorem module, [.uplc]/.flat artifacts).
+    4. runs [cardalog blaster] / [karda blaster] and checks the emitted
+       Lean 4 project (lakefile, manifest, theorem module,
+       [.uplc]/.flat artifacts).
 
-    Wave 2 plugs the 24 Karda contracts into [karda_cases] below with
-    the same case record and checks. *)
+    Wave 2: the 24 Karda contracts ([*.karda] under [invariant0/karda/],
+    same basename as their CardaLog twins) run the same checks through
+    [karda_cases] below. *)
 
 open OUnit2
 
@@ -24,6 +27,7 @@ module U = Cabol_uplc.Uplc_ast
 module O = Cabol_common.Optimization_level
 module SC = Cabol_kernel.Script_context
 module Clog = Cabol_cardalog.Cardalog
+module Karda = Cabol_karda.Karda
 module BF = Cabol_blaster.Blaster_family
 module Eval = Cabol_backend.Eval_reference
 module Pluc = Cabol_backend.Pluc_process
@@ -178,6 +182,12 @@ type fixture = {
 }
 
 let clog_path f = "test/blaster_family/invariant0/cardalog/" ^ f.clog_src
+
+let karda_src f =
+  let s = f.clog_src and n = String.length f.clog_src in
+  String.sub s 0 (n - 5) ^ ".karda"
+
+let karda_path f = "test/blaster_family/invariant0/karda/" ^ karda_src f
 let cabol_path f = "test/contracts/" ^ f.cabol_src
 
 let diag_text ds =
@@ -195,6 +205,23 @@ let eval_clog f level ctx =
            ~filename:(clog_path f) surface.BF.stripped
        with
       | Error ds -> assert_failure (f.id ^ ": CardaLog compile failed: " ^ diag_text ds)
+      | Ok out -> (
+          match out.Cabol_backend.Compile.artifacts with
+          | None -> assert_failure (f.id ^ ": no artifacts")
+          | Some arts -> Eval.evaluate_validator_with_data arts ctx.data))
+
+let eval_karda f level ctx =
+  let source = read_file (karda_path f) in
+  match BF.extract_surface ~language:BF.Karda ~filename:(karda_path f) source with
+  | Error msg -> assert_failure (f.id ^ ": theorem surface refused: " ^ msg)
+  | Ok surface ->
+      assert_bool (f.id ^ ": empty Blaster theorem surface")
+        (surface.BF.theorems <> []);
+      (match
+         Karda.compile_source ~requested_optimization:level
+           ~path:(karda_path f) surface.BF.stripped
+       with
+      | Error ds -> assert_failure (f.id ^ ": Karda compile failed: " ^ diag_text ds)
       | Ok out -> (
           match out.Cabol_backend.Compile.artifacts with
           | None -> assert_failure (f.id ^ ": no artifacts")
@@ -264,16 +291,16 @@ let project_files =
     "CabolBlaster/Optimize.lean";
   ]
 
-let check_blaster f =
-  let exe = env "INV0_CARDALOG" in
-  let dir = Filename.concat work_root (f.id ^ "-blaster") in
+let check_blaster ~exe_realm ~source ~dir_tag f =
+  let exe = env exe_realm in
+  let dir = Filename.concat work_root (f.id ^ dir_tag) in
   let _ =
-    run_cmd ("cardalog blaster " ^ f.id)
+    run_cmd ("blaster " ^ f.id)
       (String.concat " "
          [
            quote exe;
            "blaster";
-           quote (clog_path f);
+           quote source;
            "-o";
            quote dir;
            "--blaster-solver-timeout";
@@ -1156,20 +1183,21 @@ let cardalog_cases =
     fx_bank13;
   ]
 
-(** Wave 2: the 24 Karda fixtures plug in here with the same record
-    shape ([karda_src] + contexts) and the same three checks. *)
-let karda_cases : fixture list = []
+(** Wave 2: the 24 Karda fixtures share the CardaLog case records and
+    contexts ([invariant0/karda/<basename>.karda]) and run the same
+    three checks. *)
+let karda_cases = cardalog_cases
 
-let check_fixture f =
+let check_fixture ~label ~eval ~blaster f =
   mkdir_p work_root;
   let cabol = cabol_uplc f in
   List.iter
     (fun ctx ->
       List.iter
         (fun level ->
-          let got = class_of_eval (eval_clog f level ctx) in
+          let got = class_of_eval (eval f level ctx) in
           assert_bool
-            (Printf.sprintf "%s %s CardaLog -O%d class mismatch" f.id ctx.label
+            (Printf.sprintf "%s %s %s -O%d class mismatch" f.id ctx.label label
                (match level with O.O0 -> 0 | O.O1 -> 1 | O.O2 -> 2 | O.O3 -> 3))
             (got = ctx.accept))
         [ O.O1; O.O3 ];
@@ -1187,15 +1215,27 @@ let check_fixture f =
           (cabol_got = ctx.accept));
       Printf.printf "parity %s %s=%b\n%!" f.id ctx.label ctx.accept)
     f.ctxs;
-  check_blaster f
+  blaster f
+
+let check_cardalog f =
+  check_fixture ~label:"CardaLog" ~eval:eval_clog
+    ~blaster:
+      (check_blaster ~exe_realm:"INV0_CARDALOG" ~source:(clog_path f)
+         ~dir_tag:"-blaster")
+    f
+
+let check_karda f =
+  check_fixture ~label:"Karda" ~eval:eval_karda
+    ~blaster:
+      (check_blaster ~exe_realm:"INV0_KARDA" ~source:(karda_path f)
+         ~dir_tag:"-karda-blaster")
+    f
 
 let suite =
-  "invariant0-cardalog"
-  >::: (List.map
-          (fun f -> f.id >:: fun _ -> check_fixture f)
-          cardalog_cases
+  "invariant0-cardalog-karda"
+  >::: (List.map (fun f -> f.id >:: fun _ -> check_cardalog f) cardalog_cases
         @ List.map
-            (fun f -> "karda-" ^ f.id >:: fun _ -> check_fixture f)
+            (fun f -> "karda-" ^ f.id >:: fun _ -> check_karda f)
             karda_cases)
 
 let () =

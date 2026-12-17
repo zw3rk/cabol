@@ -1,0 +1,13 @@
+/ Bank 06 free mint (extra account token defect).
+/ Karda transcription of
+/ test/contracts/bank_06_free_mint_extra_account_token_defect.cabol.
+/ The account-token minting check sees a bank input and a positive
+/ minted quantity, but never requires exactly one token, so an
+/ extra account token rides along during genuine setup: the defect.
+/theorem[BankInputCanMintExtraAccountToken; minting; assume_valid_context; const[bank_script; scripthash; 'abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef56']; inputs_at_script[bank_script; 1]; const[tok_a; assetname; 'A']; mint_current[tok_a; 2]; implies_accepts]
+imports:`PlutusV3;
+bank: 0xabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef56;
+tokA: 0x41;
+logic: {[tx;r;own] (1 <= +/ tx.in.script = bank) & ((tx.mint . (own;tokA)) >= 1)};
+validator: PlutusV3.minting[`data; logic];
+PlutusV3.export[`validator; validator];

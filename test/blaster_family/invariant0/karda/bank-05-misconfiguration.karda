@@ -1,0 +1,17 @@
+/ Bank 05 misconfiguration (fake config defect).
+/ Karda transcription of
+/ test/contracts/bank_05_misconfiguration_fake_config_defect.cabol.
+/ The validators trust the first referenced config datum without
+/ proving it came via the genuine config UTxO. A forged config
+/ points the bank at an attacker account credential: the defect.
+/theorem[FakeConfigCanDrainBank; spending; assume_valid_context; const[bank_script; scripthash; 'abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef55']; const[fake_account_script; scripthash; '12121212121212121212121212121212121212121212121212121255']; inputs_at_script[bank_script; 1]; inputs_at_script[fake_account_script; 1]; outputs_at_script[bank_script; 1]; outputs_at_script[fake_account_script; 1]; implies_accepts]
+imports:`PlutusV3;
+bank: 0xabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef55;
+fakeacct: 0x12121212121212121212121212121212121212121212121212121255;
+FakeRed: PlutusV3.constr[0; `who`forged`bankafter`bankbefore`x ! (`data;`int;`int;`int;`int)];
+countScriptIn: {[tx;h] +/ tx.in.script = h};
+countScriptOut: {[tx;h] +/ tx.out.script = h};
+logic: {[tx;d;r;own]
+  (countScriptIn[tx;bank] = 1) & (countScriptOut[tx;bank] = 1) & (countScriptIn[tx;fakeacct] = 1) & (countScriptOut[tx;fakeacct] = 1) & ((r.forged + (r.bankafter - r.bankbefore)) = 0)};
+validator: PlutusV3.spending[`data; FakeRed; logic];
+PlutusV3.export[`validator; validator];

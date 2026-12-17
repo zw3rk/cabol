@@ -1,0 +1,17 @@
+/ Bank 08 self collision (token escape defect).
+/ Karda transcription of
+/ test/contracts/bank_08_self_collision_token_escape_defect.cabol.
+/ The bank locates one account input/output pair with unconstrained
+/ finds. The attacker own pair passes while a second account input
+/ loses its token into an attacker output: the Invariant0 defect.
+/theorem[SelfCollisionCanEscapeAccountToken; spending; assume_valid_context; const[bank_script; scripthash; 'abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef58']; const[account_script; scripthash; '58585858585858585858585858585858585858585858585858585858']; inputs_at_script[bank_script; 1]; outputs_at_script[bank_script; 1]; inputs_at_script[account_script; 2]; outputs_at_script[account_script; 1]; redeemer.after >= 0; implies_accepts]
+imports:`PlutusV3;
+bank: 0xabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef58;
+acct: 0x58585858585858585858585858585858585858585858585858585858;
+TokRed: PlutusV3.constr[0; `before`after`who`bankafter`bankbefore ! (`int;`int;`data;`int;`int)];
+countScriptIn: {[tx;h] +/ tx.in.script = h};
+countScriptOut: {[tx;h] +/ tx.out.script = h};
+logic: {[tx;d;r;own]
+  (countScriptIn[tx;bank] = 1) & (countScriptOut[tx;bank] = 1) & (countScriptIn[tx;acct] >= 1) & (countScriptOut[tx;acct] >= 1) & (r.after = (r.before + (r.bankafter - r.bankbefore))) & (r.after >= 0)};
+validator: PlutusV3.spending[`data; TokRed; logic];
+PlutusV3.export[`validator; validator];

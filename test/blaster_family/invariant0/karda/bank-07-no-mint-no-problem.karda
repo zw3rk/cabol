@@ -1,0 +1,18 @@
+/ Bank 07 no mint no problem (token escape defect).
+/ Karda transcription of
+/ test/contracts/bank_07_no_mint_no_problem_token_escape_defect.cabol.
+/ The bank checks counts and the balance transition but never
+/ requires the account validity token inside the continuing
+/ account UTxO, so the token escapes to an attacker output: the
+/ Invariant0 defect.
+/theorem[AccountTokenCanLeaveContinuingAccount; spending; assume_valid_context; const[bank_script; scripthash; 'abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef57']; const[account_script; scripthash; '57575757575757575757575757575757575757575757575757575757']; inputs_at_script[bank_script; 1]; outputs_at_script[bank_script; 1]; inputs_at_script[account_script; 1]; outputs_at_script[account_script; 1]; redeemer.after >= 0; implies_accepts]
+imports:`PlutusV3;
+bank: 0xabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef57;
+acct: 0x57575757575757575757575757575757575757575757575757575757;
+TokRed: PlutusV3.constr[0; `before`after`who`bankafter`bankbefore ! (`int;`int;`data;`int;`int)];
+countScriptIn: {[tx;h] +/ tx.in.script = h};
+countScriptOut: {[tx;h] +/ tx.out.script = h};
+logic: {[tx;d;r;own]
+  (countScriptIn[tx;bank] = 1) & (countScriptOut[tx;bank] = 1) & (countScriptIn[tx;acct] = 1) & (countScriptOut[tx;acct] = 1) & (r.after = (r.before + (r.bankafter - r.bankbefore))) & (r.after >= 0)};
+validator: PlutusV3.spending[`data; TokRed; logic];
+PlutusV3.export[`validator; validator];

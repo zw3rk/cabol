@@ -1,0 +1,19 @@
+/ Bank 12 free pass (replay defect).
+/ Karda transcription of
+/ test/contracts/bank_12_free_pass_replay_defect.cabol.
+/ The cheque key binds to the owner, but the signed payload covers
+/ only the amount: no cheque id, nonce or consumed state. The same
+/ cheque tuple replays whenever the balance covers it: the defect.
+/theorem[ReplayedChequeCanWithdrawAgain; spending; assume_valid_context; const[account_script; scripthash; '62626262626262626262626262626262626262626262626262626262']; const[bank_script; scripthash; 'abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef62']; inputs_at_script[account_script; 1]; outputs_at_script[account_script; 1]; redeemer.amount > 0; implies_accepts]
+imports:`PlutusV3;
+bank: 0xabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef62;
+acct: 0x62626262626262626262626262626262626262626262626262626262;
+Acct: PlutusV3.constr[0; `balance`owner ! (`int;`pkh)];
+CheqRed: PlutusV3.constr[0; `amount`key`signature`x`y ! (`int;`bytes;`bytes;`int;`data)];
+countScriptIn: {[tx;h] +/ tx.in.script = h};
+countScriptOut: {[tx;h] +/ tx.out.script = h};
+logic: {[tx;d;r;own]
+  [ fd: Acct $ tx.out.datum @ 0;
+    (countScriptIn[tx;bank] >= 1) & (countScriptOut[tx;acct] >= 1) & ((tx.out.script @ 0) = acct) & (fd.owner = d.owner) & (fd.balance = (d.balance - r.amount)) & (PlutusV3.blake2b224[r.key] = d.owner) & PlutusV3.verifyEd25519[r.key; PlutusV3.serialise[PlutusV3.iData[r.amount]]; r.signature] ]};
+validator: PlutusV3.spending[Acct; CheqRed; logic];
+PlutusV3.export[`validator; validator];

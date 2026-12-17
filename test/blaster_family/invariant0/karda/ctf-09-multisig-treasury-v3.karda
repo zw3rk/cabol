@@ -1,0 +1,18 @@
+/ CTF-09 multisig treasury v3 (double satisfaction defect).
+/ Karda transcription of
+/ test/contracts/ctf_09_multisig_treasury_v3_double_satisfaction_defect.cabol.
+/ The minting check sees some multisig output holding a validation
+/ token, but never proves that token is the newly minted one. The
+/ new token can escape to an attacker while an old token rides in
+/ the continuation: the Invariant0 defect.
+/theorem[ValidationTokenMintCanBeStolen; minting; assume_valid_context; const[multisig_script; scripthash; 'abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef39']; mint_count[1]; outputs_at_script[multisig_script; 1]; implies_accepts]
+imports:`PlutusV3;
+ms: 0xabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef39;
+TokRed: PlutusV3.constr[0; `token`unused`attacker ! (`asset;`data;`data)];
+countScriptOut: {[tx;h] +/ tx.out.script = h};
+assetScriptOut: {[tx;h;pol;tok] +/ (tx.out.asset . (pol;tok)) * tx.out.script = h};
+assetAtAddress: {[tx;addr;pol;tok] +/ (tx.out.asset . (pol;tok)) * tx.out.addr = addr};
+logic: {[tx;r;own]
+  (countScriptOut[tx;ms] = 1) & ((tx.mint . (own;r.token)) = 1) & (assetScriptOut[tx;ms;own;r.token] = 1) & (assetAtAddress[tx;r.attacker;own;r.token] = 1)};
+validator: PlutusV3.minting[TokRed; logic];
+PlutusV3.export[`validator; validator];

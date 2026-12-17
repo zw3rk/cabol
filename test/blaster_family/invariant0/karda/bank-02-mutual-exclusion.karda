@@ -1,0 +1,18 @@
+/ Bank 02 mutual exclusion (increase branch defect).
+/ Karda transcription of
+/ test/contracts/bank_02_mutual_exclusion_increase_branch_defect.cabol.
+/ The account script preserves the owner but its increase branch
+/ needs no owner signature, while the bank reads a negative delta
+/ as a withdrawal. Spending a victim account through the increase
+/ branch withdraws without the owner: the Invariant0 defect.
+/theorem[IncreaseBranchCanSpendWithdrawal; spending; assume_valid_context; const[account_script; scripthash; '12345612345612345612345612345612345612345612345612345652']; const[bank_script; scripthash; 'abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef52']; inputs_at_script[account_script; 1]; outputs_at_script[account_script; 1]; datum.owner = datum.owner; implies_accepts]
+imports:`PlutusV3;
+acct: 0x12345612345612345612345612345612345612345612345612345652;
+Acct: PlutusV3.constr[0; `balance`owner ! (`int;`pkh)];
+AccRed: PlutusV3.constr[0; `who`x`y`after ! (`data;`int;`int;`int)];
+countScriptOut: {[tx;h] +/ tx.out.script = h};
+logic: {[tx;d;r;own]
+  [ fd: Acct $ tx.out.datum @ 0;
+    (countScriptOut[tx;acct] >= 1) & ((tx.out.script @ 0) = acct) & (fd.balance = r.after) & (fd.owner = d.owner) ]};
+validator: PlutusV3.spending[Acct; AccRed; logic];
+PlutusV3.export[`validator; validator];

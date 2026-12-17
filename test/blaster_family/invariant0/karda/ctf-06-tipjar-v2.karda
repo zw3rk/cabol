@@ -1,0 +1,20 @@
+/ CTF-06 tipjar v2 (token bloat defect).
+/ Karda transcription of
+/ test/contracts/ctf_06_tipjar_v2_token_bloat_defect.cabol.
+/ The v2 tipjar bounds the message and requires non-negative value
+/ deltas, but still accepts arbitrary extra native assets in the
+/ continuing UTxO: the Invariant0 defect.
+/theorem[TokenBloatCanContinueTipjar; spending; assume_valid_context; const[tipjar_script; scripthash; 'abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef36']; inputs_at_script[tipjar_script; 1]; outputs_at_script[tipjar_script; 1]; redeemer.junkqty >= 1; implies_accepts]
+imports:`PlutusV3;
+tip: 0xabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef36;
+TipDat: PlutusV3.constr[0; `owner`messages ! (`pkh;`data)];
+TipRed: PlutusV3.constr[0; `messages`required`junkpol`junktok`junkqty ! (`data;`int;`bytes28;`asset;`int)];
+countScriptIn: {[tx;h] +/ tx.in.script = h};
+countScriptOut: {[tx;h] +/ tx.out.script = h};
+lovelaceScriptIn: {[tx;h] +/ tx.in.lovelace * tx.in.script = h};
+assetScriptIn: {[tx;h;pol;tok] +/ (tx.in.asset . (pol;tok)) * tx.in.script = h};
+assetScriptOut: {[tx;h;pol;tok] +/ (tx.out.asset . (pol;tok)) * tx.out.script = h};
+logic: {[tx;d;r;own]
+  (countScriptIn[tx;tip] = 1) & (countScriptOut[tx;tip] = 1) & (r.required >= lovelaceScriptIn[tx;tip] + 5000000) & (assetScriptOut[tx;tip;r.junkpol;r.junktok] >= assetScriptIn[tx;tip;r.junkpol;r.junktok])};
+validator: PlutusV3.spending[TipDat; TipRed; logic];
+PlutusV3.export[`validator; validator];

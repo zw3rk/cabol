@@ -1,0 +1,18 @@
+/ CTF-08 lending (missing borrower payment defect).
+/ Karda transcription of
+/ test/contracts/ctf_08_lending_missing_borrower_payment_defect.cabol.
+/ The borrower payment check guards only the first script input. A
+/ second lending input creates its continuing output while omitting
+/ the ADA payment due to that borrower: the Invariant0 defect.
+/theorem[NonFirstLendInputCanSkipBorrowerPayment; spending; assume_valid_context; const[lending_script; scripthash; 'abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef38']; inputs_at_script[lending_script; 2]; outputs_at_script[lending_script; 2]; const[first_stub; keyaddress; '']; outputs_at_address[first_stub; 1]; redeemer.firstamount > 0; redeemer.skippedamount > 0; implies_accepts]
+imports:`PlutusV3;
+lend: 0xabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef38;
+LendDat: PlutusV3.constr[0; `first`lender`a`b`c`d`unused`e`f ! (`data;`data;`int;`int;`int;`int;`data;`int;`int)];
+LendRed: PlutusV3.constr[0; `first`firstamount`skipped`skippedamount ! (`data;`int;`data;`int)];
+countScriptIn: {[tx;h] +/ tx.in.script = h};
+countScriptOut: {[tx;h] +/ tx.out.script = h};
+paidCount: {[tx;addr;amt] 1 <= +/ (tx.out.lovelace >= amt) * (tx.out.addr = addr)};
+logic: {[tx;d;r;own]
+  (countScriptIn[tx;lend] = 2) & (countScriptOut[tx;lend] = 2) & paidCount[tx;r.first;r.firstamount]};
+validator: PlutusV3.spending[LendDat; LendRed; logic];
+PlutusV3.export[`validator; validator];

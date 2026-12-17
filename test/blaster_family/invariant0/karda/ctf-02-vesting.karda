@@ -1,0 +1,13 @@
+/ CTF-02 vesting (early-window defect).
+/ Karda transcription of test/contracts/ctf_02_vesting_defect.cabol.
+/ The body checks the validity end is after the lock time but never
+/ checks the start, so funds unlock inside a far-future window: the
+/ Invariant0 defect. K validity bounds compare only as fences, so
+/ the end check is the negation of the at-or-before fence.
+/theorem[EarlyWindowCanUnlock; spending; assume_valid_context; occurs[SIGNATORIES; 0; 10]; occurs[INPUTS; 0; 1]; signed_by datum.beneficiary; validity_start_before datum.lock; validity_end_after datum.lock; implies_accepts]
+imports:`PlutusV3;
+Vesting: PlutusV3.constr[0; `lock`beneficiary ! (`int;`pkh)];
+hasSig: {[tx;who] (tx.sigs ? who) < #tx.sigs};
+logic: {[tx;d;r;own] ((#tx.sigs) >= 1) & hasSig[tx;d.beneficiary] & ~ (tx.valid.before <= d.lock)};
+validator: PlutusV3.spending[Vesting; `data; logic];
+PlutusV3.export[`validator; validator];

@@ -1,0 +1,22 @@
+/ CTF-07 multisig treasury v2 (token escape defect).
+/ Karda transcription of
+/ test/contracts/ctf_07_multisig_treasury_v2_token_escape_defect.cabol.
+/ The Use branch checks the validation token sits in the consumed
+/ multisig input, yet neither burns it nor forces it into a checked
+/ continuation, so the token escapes to an attacker address: the
+/ Invariant0 defect.
+/theorem[ValidationTokenCanEscapeMultisig; spending; assume_valid_context; const[multisig_script; scripthash; 'abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef37']; const[treasury_script; scripthash; '12345612345612345612345612345612345612345612345612345612']; signed_by redeemer.attacker; inputs_at_script[multisig_script; 1]; inputs_at_script[treasury_script; 1]; outputs_at_script[multisig_script; 0]; implies_accepts]
+imports:`PlutusV3;
+ms: 0xabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef37;
+tr: 0x12345612345612345612345612345612345612345612345612345612;
+MsDat: PlutusV3.constr[0; `value`beneficiary`unused`signed ! (`int;`data;`data;`data)];
+EscRed: PlutusV3.constr[0; `valpol`valtok`attacker`attackeraddr ! (`bytes28;`asset;`pkh;`data)];
+hasSig: {[tx;who] (tx.sigs ? who) < #tx.sigs};
+countScriptIn: {[tx;h] +/ tx.in.script = h};
+countScriptOut: {[tx;h] +/ tx.out.script = h};
+assetScriptIn: {[tx;h;pol;tok] +/ (tx.in.asset . (pol;tok)) * tx.in.script = h};
+assetAtAddress: {[tx;addr;pol;tok] +/ (tx.out.asset . (pol;tok)) * tx.out.addr = addr};
+logic: {[tx;d;r;own]
+  (countScriptIn[tx;ms] = 1) & (countScriptIn[tx;tr] = 1) & (countScriptOut[tx;ms] = 0) & (assetScriptIn[tx;ms;r.valpol;r.valtok] = 1) & (assetAtAddress[tx;r.attackeraddr;r.valpol;r.valtok] = 1) & hasSig[tx;r.attacker]};
+validator: PlutusV3.spending[MsDat; EscRed; logic];
+PlutusV3.export[`validator; validator];

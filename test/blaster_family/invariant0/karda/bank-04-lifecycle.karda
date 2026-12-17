@@ -1,0 +1,18 @@
+/ Bank 04 lifecycle (forged account defect).
+/ Karda transcription of
+/ test/contracts/bank_04_lifecycle_forged_account_defect.cabol.
+/ Anyone can create an account-script UTxO carrying an arbitrary
+/ datum balance at birth. The bank accepts such a forged account
+/ input as a genuine account and lets the attacker withdraw
+/ against it: the Invariant0 defect.
+/theorem[ForgedAccountCanDrainBank; spending; assume_valid_context; const[bank_script; scripthash; 'abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef54']; const[account_script; scripthash; '12345612345612345612345612345612345612345612345612345654']; inputs_at_script[bank_script; 1]; inputs_at_script[account_script; 1]; outputs_at_script[bank_script; 1]; outputs_at_script[account_script; 1]; implies_accepts]
+imports:`PlutusV3;
+bank: 0xabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef54;
+acct: 0x12345612345612345612345612345612345612345612345612345654;
+ForgedRed: PlutusV3.constr[0; `who`forged`bankafter`bankbefore`x ! (`data;`int;`int;`int;`int)];
+countScriptIn: {[tx;h] +/ tx.in.script = h};
+countScriptOut: {[tx;h] +/ tx.out.script = h};
+logic: {[tx;d;r;own]
+  (countScriptIn[tx;bank] = 1) & (countScriptOut[tx;bank] = 1) & (countScriptIn[tx;acct] = 1) & (countScriptOut[tx;acct] = 1) & ((r.forged + (r.bankafter - r.bankbefore)) = 0)};
+validator: PlutusV3.spending[`data; ForgedRed; logic];
+PlutusV3.export[`validator; validator];
