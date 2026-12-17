@@ -2,28 +2,51 @@
 
 **Updated** 2026-12-17
 
-**Current product state** is **5/24** at signed revision `c2b6705fc`.
-The registry counts four direct proofs and one refinement. Earlier closures
-are historical until their receipts match this campaign revision.
+**Current product state** is **13/24** at signed revision `819780af5`.
+The registry counts 7 direct proofs and 6 refinements. Earlier receipts
+are historical unless they match this campaign revision.
 
 ## Integrated verification replay
 
-The bounded runner checked Prepared, Obligations, Theorems, Diagnostics
-and the product axiom listing. Each closure uses only the three standard
-Lean axioms. The original limits remain 10,000 CEK steps, a 10-second
-direct solver cap and 3,600 seconds per manifest or lift.
+Each row below passed Prepared, Obligations, Theorems, Diagnostics and
+the product axiom check. The allowlist remains `propext`, `Classical.choice`
+and `Quot.sound`. The limits remain 10,000 CEK steps, 10 seconds per
+direct solver call and 3,600 seconds per manifest or lift. Wall times
+exclude lift generation and receipt verification.
 
-| Fixture | Attempt | Direct wall seconds | Product |
+| Fixture | Attempt | Direct wall seconds | Product proof |
 | --- | ---: | ---: | --- |
-| vesting | 13 | 442.0 | Closed |
-| nft-sale | 15 | 288.4 | Closed after retrying Nix verification |
-| bank | 10 | 254.9 | Closed with UniversalLift |
-| tipjar | 3 | 271.3 | Closed |
-| increase | 2 | 204.1 | Closed |
+| nft-sale | 16 | 294.6 | Direct |
+| vesting | 14 | 1407.8 | Direct |
+| tipjar | 4 | 355.6 | Direct |
+| increase | 3 | 312.3 | Direct |
+| cheques | 2 | 2000.5 | Direct |
+| free-pass | 3 | 1281.8 | Direct |
+| almost-there | 4 | 1195.3 | Direct |
+| bank | 12 | 222.1 | UniversalLift |
+| lifecycle | 4 | 442.5 | UniversalLift |
+| misconfiguration | 3 | 240.7 | UniversalLift |
+| no-mint | 4 | 391.3 | UniversalLift |
+| self-collision | 2 | 197.0 | UniversalLift |
+| transfer | 6 | 278.2 | UniversalLift (reverse only) |
 
-The 479 generator checks passed. Compared with v0.5.0, treasury and
-self-collision have revised input counts. The other 22 Flat, UPLC and
-single-CBOR triples match the baseline.
+The generator passed 479 checks and the two generated trees matched
+for all 24 fixtures. Compared with v0.5.0, 21 Flat, UPLC and single-CBOR
+triples are identical. The three revised bounds are treasury (two inputs),
+self-collision (three inputs) and transfer (three inputs and three outputs).
+
+### Separately qualified fixtures
+
+* Treasury has one spending input and one matching companion input.
+  Self-collision has two account inputs and a distinct input.
+* Misconfiguration, no-mint, self-collision and transfer use 28-byte
+  policy keys. Bounded searches include the non-ADA entry where required.
+* Transfer requires a negative datum on the first account output. Moving
+  it to the second output fails both the reference and prepared evaluations.
+  The ordering premise alone leaves all three compiled artifacts identical.
+* Each of the five revised domains has a concrete Lean inhabitant and a
+  successful reference CEK replay. These checks establish non-vacuity.
+  Only the admitted receipts above count toward product closure.
 
 ### Model and compiler checks
 
@@ -101,18 +124,16 @@ the reference evaluator at 16 and 64 fuel. The manifest runner tests passed.
 
 ### Next verification steps
 
-The lifecycle and no-mint lifts rebuilt. The direct runs stopped before
-stamping when Nix resolution exceeded 180 seconds. Misconfiguration
-rebuilt both targets but its policy literal is superseded. None counts
-as a closed product. The other rows await requalification.
-
-1. Check the four policy IDs as 28 bytes, with room for ADA before
-   the non-ADA policy. Check concrete inhabitants against the current
-   generated hypotheses and replay each through the reference CEK.
-2. Rebuild both transfer and twin with reverse-only transport. Keep the
-   product statement separate from each pin implication.
-3. Re-seal on one signed revision. Recheck the two translation failures
-   after instantiating assigned metavariables and replay the open rows.
+1. Purchase-offer admits a nested asset with trailing fields. Lean checked
+   the hypotheses for any suffix with only the standard axioms. The reference
+   CEK halts with two fields and returns `State.Error` with a third. Leave
+   this product open pending a decision on the nested record domain.
+2. Finish projected CEK replay on mutual-exclusion and treasury. Keep
+   arithmetic, field width, and ordered-output checks intact. Rebuild twin
+   with reverse-only transport, just as for transfer.
+3. Recheck remaining direct obligations, including multisig-v3 and king.
+   Assigned metavariables now instantiate before translation. A translated
+   goal alone is insufficient evidence of closure.
 
 ## Non-negotiable boundaries
 

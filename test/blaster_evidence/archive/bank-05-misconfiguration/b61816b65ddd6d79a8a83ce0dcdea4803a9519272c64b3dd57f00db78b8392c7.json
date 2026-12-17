@@ -1,0 +1,12 @@
+{
+  "id": "bank-05-misconfiguration",
+  "result": "Valid",
+  "cabol": "test/contracts/bank_05_misconfiguration_fake_config_defect.cabol",
+  "cabolHash": "15c04a5a94d957302b19c1ec5b5001546a37ac25330478f2303b71a529e7e468",
+  "wallClockSeconds": 120.0,
+  "logDigest": "3e2e32fb0e53e5d34c3a2a112a01c9c326429aa912bb206d50db22752021e4db",
+  "digest": "3e2e32fb0e53e5d34c3a2a112a01c9c326429aa912bb206d50db22752021e4db",
+  "recordedAt": "2026-08-06T05:12:56Z",
+  "note": "OCCURS-2 hybrid residual + redeemer conservation. Theorems Valid. G_pin non-vacuous. bank05_pinned_to_original. formalMethodsOnly.",
+  "formalMethodsOnly": true
+}

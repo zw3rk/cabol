@@ -1,20 +1,20 @@
 {
   "axiomCheck": {
     "declarationSetDigest": "deac1971abc774adfc7514e94bdb6290d3bb2c3167886e3ec923479ac3d75869",
-    "logPath": "test/blaster_evidence/campaign-v03/bank-03-increase-balance/attempt-2/axiom.log",
+    "logPath": "test/blaster_evidence/campaign-v03/bank-03-increase-balance/attempt-3/axiom.log",
     "outcome": "pass",
     "policyVersion": "cabol.blaster.axiom-policy/v2"
   },
   "cabol": "test/contracts/bank_03_increase_balance_without_deposit_defect.cabol",
   "cabolHash": "dc9f336c1240d128fc0266f018dfb32c5f97731c19cfe2857049308cf5edf93d",
-  "digest": "47346598c028bc2f2a4346a9bfd9604d11c59ec923adbb130b9118d044500211",
+  "digest": "5a598d3330787d236ce94b8664234e06c01fb39142bca44d992cd3a15d69ed0a",
   "evidenceFormat": "proof-run-v3",
   "formalMethodsOnly": true,
   "id": "bank-03-increase-balance",
-  "logDigest": "47346598c028bc2f2a4346a9bfd9604d11c59ec923adbb130b9118d044500211",
-  "logPath": "test/blaster_evidence/campaign-v03/bank-03-increase-balance/attempt-2/bounded.log",
-  "note": "campaign-v03 attempt 2",
-  "recordedAt": "2026-12-17T06:30:18Z",
+  "logDigest": "5a598d3330787d236ce94b8664234e06c01fb39142bca44d992cd3a15d69ed0a",
+  "logPath": "test/blaster_evidence/campaign-v03/bank-03-increase-balance/attempt-3/bounded.log",
+  "note": "campaign-v03 attempt 3",
+  "recordedAt": "2026-12-17T10:07:12Z",
   "result": "Valid",
   "runnerExit": 0,
   "schemaVersion": 3,
@@ -23,7 +23,7 @@
     "outcome": "Valid",
     "phase": "terminal-proof",
     "proofToolDigest": "9347d07b3fcda51ea3878f2b8969ff976ac9136b3123654d52195f5be0ab24b2",
-    "provenanceDigest": "e4ea9f80efd3f4ae314f78d4cb72845f102aa228e4a4e002eb27ace6cdb179ca",
+    "provenanceDigest": "e52915e8f6e78d137b57ebf6e0ba366a3fd24fd1a6911227ef7debc477c756b8",
     "runnerExit": 0,
     "schema": "cabol.blaster.proof-completion/v1",
     "targets": [
@@ -33,39 +33,39 @@
       "CabolBlaster.Diagnostics"
     ],
     "theoremObject": {
-      "path": "test/blaster_evidence/campaign-v03/bank-03-increase-balance/attempt-2/workspace/bank-03-increase-balance.blaster/.lake/build/lib/lean/CabolBlaster/Theorems.olean",
-      "sha256": "390a276f499857cd6131acdc4b03deae28b9c9039139b533c1500a0c9a49406d"
+      "path": "test/blaster_evidence/campaign-v03/bank-03-increase-balance/attempt-3/workspace/bank-03-increase-balance.blaster/.lake/build/lib/lean/CabolBlaster/Theorems.olean",
+      "sha256": "b28dc0db988f909e8d646ee08968f9ddad622cdf0e18965b176944fa6c1626f0"
     },
-    "toolIdentityDigest": "5bc4b30d7c0ec79f92e581db857781a488ff695906a3af785604298a8f9ee190",
+    "toolIdentityDigest": "54447d014872eacc8c5ad67de8517ee95a24d63f8220d27fa9a367dc93a0dadb",
     "toolMode": "nix-flake"
   },
-  "sealedCompletionDigest": "15565f5b8c6b77189153e8999d175ec94fba27dbed154b9c28012938102231de",
+  "sealedCompletionDigest": "eb9b17350f986fc7abddd4b36cd76ddb9196c495b18d9ed16663268ef554342e",
   "sealedProvenance": {
     "artifacts": {
       "flat": {
-        "path": "test/blaster_evidence/campaign-v03/bank-03-increase-balance/attempt-2/workspace/bank-03-increase-balance.blaster/artifacts/bank_03_increase_balance_without_deposit_defect.flat",
+        "path": "test/blaster_evidence/campaign-v03/bank-03-increase-balance/attempt-3/workspace/bank-03-increase-balance.blaster/artifacts/bank_03_increase_balance_without_deposit_defect.flat",
         "sha256": "6b2be05a77ecfed6471bb60ba48e6325a610fcc48772471ad6354b140948356e"
       },
       "singleCborHex": {
-        "path": "test/blaster_evidence/campaign-v03/bank-03-increase-balance/attempt-2/workspace/bank-03-increase-balance.blaster/artifacts/bank_03_increase_balance_without_deposit_defect.single-cbor.hex",
+        "path": "test/blaster_evidence/campaign-v03/bank-03-increase-balance/attempt-3/workspace/bank-03-increase-balance.blaster/artifacts/bank_03_increase_balance_without_deposit_defect.single-cbor.hex",
         "sha256": "55c2c29e5424d4327067bd28e755059c3cb674dcc7ce86406f5d00b61599d17d"
       },
       "uplc": {
-        "path": "test/blaster_evidence/campaign-v03/bank-03-increase-balance/attempt-2/workspace/bank-03-increase-balance.blaster/artifacts/bank_03_increase_balance_without_deposit_defect.uplc",
+        "path": "test/blaster_evidence/campaign-v03/bank-03-increase-balance/attempt-3/workspace/bank-03-increase-balance.blaster/artifacts/bank_03_increase_balance_without_deposit_defect.uplc",
         "sha256": "eb2a210190208775ed45392019b63c614cd2ab47ad26d88ffc5ad4dc44852bcf"
       }
     },
     "buildInputs": {
       "lakeManifest": {
-        "path": "test/blaster_evidence/campaign-v03/bank-03-increase-balance/attempt-2/workspace/bank-03-increase-balance.blaster/lake-manifest.json",
+        "path": "test/blaster_evidence/campaign-v03/bank-03-increase-balance/attempt-3/workspace/bank-03-increase-balance.blaster/lake-manifest.json",
         "sha256": "374fde587bf18be7b38f053cae16d71c4157069ce22966e972e3f8263885643a"
       },
       "lakefile": {
-        "path": "test/blaster_evidence/campaign-v03/bank-03-increase-balance/attempt-2/workspace/bank-03-increase-balance.blaster/lakefile.lean",
+        "path": "test/blaster_evidence/campaign-v03/bank-03-increase-balance/attempt-3/workspace/bank-03-increase-balance.blaster/lakefile.lean",
         "sha256": "dbef3a91c46b1ec4f818bc212441cae8b950ea4834bd8b72504dbe82166299d9"
       },
       "leanToolchain": {
-        "path": "test/blaster_evidence/campaign-v03/bank-03-increase-balance/attempt-2/workspace/bank-03-increase-balance.blaster/lean-toolchain",
+        "path": "test/blaster_evidence/campaign-v03/bank-03-increase-balance/attempt-3/workspace/bank-03-increase-balance.blaster/lean-toolchain",
         "sha256": "42779d67b81608af8a12aa4328d2ab47ca201925b3b2bd68369587b5340bb434"
       }
     },
@@ -112,7 +112,7 @@
         "schema": "cabol.blaster.dependency-tree/v1",
         "symlinks": "reject"
       },
-      "treeSetDigest": "5b3a7bc5cbeab2cea1f73af0c4010dd90920026f8c5cac6148aee0f0da236eeb",
+      "treeSetDigest": "d9d7bc27ec537349132dbdf81de557eaca842e83116f63fe1f0c36ee6f79f5c9",
       "trees": [
         {
           "byteCount": 2110304,
@@ -120,7 +120,7 @@
           "fileCount": 214,
           "lockType": "path",
           "name": "Blaster",
-          "path": "test/blaster_evidence/campaign-v03/bank-03-increase-balance/attempt-2/workspace/bank-03-increase-balance.blaster/.lake/packages/Blaster",
+          "path": "test/blaster_evidence/campaign-v03/bank-03-increase-balance/attempt-3/workspace/bank-03-increase-balance.blaster/.lake/packages/Blaster",
           "rev": "402f6d22c1fc42e6e26255faac77e15b2450e4ab",
           "sha256": "694bfbc7503e38d151aafc3cdf5171dc80aee8835b4f1062aa78c4c50de55f34",
           "url": "https://github.com/input-output-hk/Lean-blaster"
@@ -131,7 +131,7 @@
           "fileCount": 53,
           "lockType": "path",
           "name": "CardanoLedgerApi",
-          "path": "test/blaster_evidence/campaign-v03/bank-03-increase-balance/attempt-2/workspace/bank-03-increase-balance.blaster/.lake/packages/CardanoLedgerApi",
+          "path": "test/blaster_evidence/campaign-v03/bank-03-increase-balance/attempt-3/workspace/bank-03-increase-balance.blaster/.lake/packages/CardanoLedgerApi",
           "rev": "577e3eb03b5be09354cfdb1c0d0c12e9e16541a0",
           "sha256": "9c380ce7cae63e45f63a93079307abe63b6dbc168ee2033763ce5734f437e01c",
           "url": "https://github.com/input-output-hk/CardanoLedgerApiBlaster"
@@ -142,7 +142,7 @@
           "fileCount": 1187,
           "lockType": "path",
           "name": "PlutusCore",
-          "path": "test/blaster_evidence/campaign-v03/bank-03-increase-balance/attempt-2/workspace/bank-03-increase-balance.blaster/.lake/packages/PlutusCore",
+          "path": "test/blaster_evidence/campaign-v03/bank-03-increase-balance/attempt-3/workspace/bank-03-increase-balance.blaster/.lake/packages/PlutusCore",
           "rev": "0cc9b4604afc33eb3df9c1d44faeeadf63044869",
           "sha256": "01fb8aa18313b119f6b33941b10e34f15fa703e06d50986ab1a69674df4ca6fe",
           "url": "https://github.com/input-output-hk/PlutusCoreBlaster"
@@ -151,32 +151,32 @@
     },
     "leanSources": {
       "diagnostics": {
-        "path": "test/blaster_evidence/campaign-v03/bank-03-increase-balance/attempt-2/workspace/bank-03-increase-balance.blaster/CabolBlaster/Diagnostics.lean",
+        "path": "test/blaster_evidence/campaign-v03/bank-03-increase-balance/attempt-3/workspace/bank-03-increase-balance.blaster/CabolBlaster/Diagnostics.lean",
         "sha256": "541620287a3b7dbc8a25eafcfc97ee6a5919e823be40350a78a8ea83cd190cb7"
       },
       "obligations": {
-        "path": "test/blaster_evidence/campaign-v03/bank-03-increase-balance/attempt-2/workspace/bank-03-increase-balance.blaster/CabolBlaster/Obligations.lean",
+        "path": "test/blaster_evidence/campaign-v03/bank-03-increase-balance/attempt-3/workspace/bank-03-increase-balance.blaster/CabolBlaster/Obligations.lean",
         "sha256": "1da8c9f71ee43781dd6128880f25b6fa559e81b33e9d75885fd3e828b23696f5"
       },
       "optimize": {
-        "path": "test/blaster_evidence/campaign-v03/bank-03-increase-balance/attempt-2/workspace/bank-03-increase-balance.blaster/CabolBlaster/Optimize.lean",
+        "path": "test/blaster_evidence/campaign-v03/bank-03-increase-balance/attempt-3/workspace/bank-03-increase-balance.blaster/CabolBlaster/Optimize.lean",
         "sha256": "f864aaba35d5281536a0de6a3291b3c8e151cf7ee97dc66d00e982af6fe1c70b"
       },
       "prepared": {
-        "path": "test/blaster_evidence/campaign-v03/bank-03-increase-balance/attempt-2/workspace/bank-03-increase-balance.blaster/CabolBlaster/Prepared.lean",
+        "path": "test/blaster_evidence/campaign-v03/bank-03-increase-balance/attempt-3/workspace/bank-03-increase-balance.blaster/CabolBlaster/Prepared.lean",
         "sha256": "8e134f6f4cf82cf0ffe1e44d47bb179e2cbc5c81a991d3732b605de28881fb41"
       },
       "root": {
-        "path": "test/blaster_evidence/campaign-v03/bank-03-increase-balance/attempt-2/workspace/bank-03-increase-balance.blaster/CabolBlaster.lean",
+        "path": "test/blaster_evidence/campaign-v03/bank-03-increase-balance/attempt-3/workspace/bank-03-increase-balance.blaster/CabolBlaster.lean",
         "sha256": "314f2a26e53af6bdb72388157d9cee7b32ba6a220f129da32c232839c2219709"
       },
       "spec": {
-        "path": "test/blaster_evidence/campaign-v03/bank-03-increase-balance/attempt-2/workspace/bank-03-increase-balance.blaster/CabolBlaster/Spec.lean",
+        "path": "test/blaster_evidence/campaign-v03/bank-03-increase-balance/attempt-3/workspace/bank-03-increase-balance.blaster/CabolBlaster/Spec.lean",
         "sha256": "200780c509946c9b43e079a1cde7036d7f6f326ffe5f4f92ae0eac52ac5d13c0"
       },
       "theorems": {
-        "path": "test/blaster_evidence/campaign-v03/bank-03-increase-balance/attempt-2/workspace/bank-03-increase-balance.blaster/CabolBlaster/Theorems.lean",
-        "sha256": "7f4fccd3bc7b44df5ae17955d2a090aa463e42979fa36ccb0372bf7bf5f15e08"
+        "path": "test/blaster_evidence/campaign-v03/bank-03-increase-balance/attempt-3/workspace/bank-03-increase-balance.blaster/CabolBlaster/Theorems.lean",
+        "sha256": "d77f476e91bc17404de5a5f9b403a15bc0fbc97f87f61e6865bd4b222fab08f0"
       }
     },
     "phase": "post-generation-post-patch",
@@ -184,11 +184,11 @@
       "path": "scripts/blaster_prep_cek.patch",
       "sha256": "e16ba44a3cbaf005a8755c414623c56f3ea55b06de44eaf5cbe99b77235d105b",
       "state": "applied",
-      "targetPath": "test/blaster_evidence/campaign-v03/bank-03-increase-balance/attempt-2/workspace/bank-03-increase-balance.blaster/.lake/packages/PlutusCore/PlutusCore/UPLC/PreProcess.lean",
+      "targetPath": "test/blaster_evidence/campaign-v03/bank-03-increase-balance/attempt-3/workspace/bank-03-increase-balance.blaster/.lake/packages/PlutusCore/PlutusCore/UPLC/PreProcess.lean",
       "targetSha256": "c26279b78875dbbc2e4dbd2fa9b49d9ac7dbb1f22d0c6aae71c1b9509e3e984d"
     },
     "projectManifest": {
-      "path": "test/blaster_evidence/campaign-v03/bank-03-increase-balance/attempt-2/workspace/bank-03-increase-balance.blaster/manifest.json",
+      "path": "test/blaster_evidence/campaign-v03/bank-03-increase-balance/attempt-3/workspace/bank-03-increase-balance.blaster/manifest.json",
       "sha256": "199496955b1a5632c2e7f4daf5d290b21d622e958640fd17df9630c6875df03d"
     },
     "proofTool": {
@@ -214,11 +214,11 @@
     "toolIdentity": {
       "generator": {
         "path": "/Users/angerman/Projects/zw3rk/cabol-wt-v04-blaster/.blaster-lake-cache/repair/v06/build/default/src/cabol.exe",
-        "sha256": "5686708ebf2de19210691b5f736783ebac50a3d471e903f5a0e10dd0d643a570"
+        "sha256": "4b61813df063199f9b103343309675e289d88f776ae6e14fd17aac3c74e5a3ee"
       },
       "generatorRevision": {
         "dirty": false,
-        "gitRevision": "c2b6705fc688e6d3eaea22dc0569f916c907914c"
+        "gitRevision": "819780af593a576786e820754ad0f596f916e144"
       },
       "provenance": {
         "path": "scripts/blaster_provenance.py",
@@ -230,16 +230,16 @@
       }
     }
   },
-  "sealedProvenanceDigest": "e4ea9f80efd3f4ae314f78d4cb72845f102aa228e4a4e002eb27ace6cdb179ca",
+  "sealedProvenanceDigest": "e52915e8f6e78d137b57ebf6e0ba366a3fd24fd1a6911227ef7debc477c756b8",
   "theoremRole": "product-final",
   "toolIdentity": {
     "generator": {
       "path": "/Users/angerman/Projects/zw3rk/cabol-wt-v04-blaster/.blaster-lake-cache/repair/v06/build/default/src/cabol.exe",
-      "sha256": "5686708ebf2de19210691b5f736783ebac50a3d471e903f5a0e10dd0d643a570"
+      "sha256": "4b61813df063199f9b103343309675e289d88f776ae6e14fd17aac3c74e5a3ee"
     },
     "generatorRevision": {
       "dirty": false,
-      "gitRevision": "c2b6705fc688e6d3eaea22dc0569f916c907914c"
+      "gitRevision": "819780af593a576786e820754ad0f596f916e144"
     },
     "provenance": {
       "path": "scripts/blaster_provenance.py",
@@ -250,6 +250,6 @@
       "sha256": "a96238986830bd5668c12fbb9bb7dd52154c90bfc215ef68a7237e746a6ecfe5"
     }
   },
-  "toolIdentityDigest": "5bc4b30d7c0ec79f92e581db857781a488ff695906a3af785604298a8f9ee190",
-  "wallClockSeconds": 204.097
+  "toolIdentityDigest": "54447d014872eacc8c5ad67de8517ee95a24d63f8220d27fa9a367dc93a0dadb",
+  "wallClockSeconds": 312.27
 }

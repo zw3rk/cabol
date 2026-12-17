@@ -1,20 +1,20 @@
 {
   "axiomCheck": {
     "declarationSetDigest": "deac1971abc774adfc7514e94bdb6290d3bb2c3167886e3ec923479ac3d75869",
-    "logPath": "test/blaster_evidence/campaign-v03/bank-11-cheques/attempt-1/axiom.log",
+    "logPath": "test/blaster_evidence/campaign-v03/bank-11-cheques/attempt-2/axiom.log",
     "outcome": "pass",
     "policyVersion": "cabol.blaster.axiom-policy/v2"
   },
   "cabol": "test/contracts/bank_11_cheques_unbound_key_defect.cabol",
   "cabolHash": "4e04273d2ab1a845f41985408112c0e717302461f0c9d02b2523846db6805b17",
-  "digest": "ae30b0792129e306a113b43a988b792edbe325c3a4c451468fa6db50e5df49ab",
+  "digest": "2b4e2d9f756cfdd62ff5a9a6aaf2fe49e8ca19f9247ada76999c1ec6f12139c7",
   "evidenceFormat": "proof-run-v3",
   "formalMethodsOnly": true,
   "id": "bank-11-cheques",
-  "logDigest": "ae30b0792129e306a113b43a988b792edbe325c3a4c451468fa6db50e5df49ab",
-  "logPath": "test/blaster_evidence/campaign-v03/bank-11-cheques/attempt-1/bounded.log",
-  "note": "campaign-v03 attempt 1",
-  "recordedAt": "2026-12-16T09:19:24Z",
+  "logDigest": "2b4e2d9f756cfdd62ff5a9a6aaf2fe49e8ca19f9247ada76999c1ec6f12139c7",
+  "logPath": "test/blaster_evidence/campaign-v03/bank-11-cheques/attempt-2/bounded.log",
+  "note": "campaign-v03 attempt 2",
+  "recordedAt": "2026-12-17T10:51:46Z",
   "result": "Valid",
   "runnerExit": 0,
   "schemaVersion": 3,
@@ -22,8 +22,8 @@
     "evidenceEligible": true,
     "outcome": "Valid",
     "phase": "terminal-proof",
-    "proofToolDigest": "0ea9d5e66af3d6f6c32113a8b46477b7a571670aa796403b0ae6337721b7f0e8",
-    "provenanceDigest": "aa89fb7a09d54736282b69fa5b82dd69310c6a68fd7b7d475fda6f07b5bb4173",
+    "proofToolDigest": "9347d07b3fcda51ea3878f2b8969ff976ac9136b3123654d52195f5be0ab24b2",
+    "provenanceDigest": "9f7909aeb908c95d9a9a2387ec4289753000239e07bcb3bf8c9de6072bfe7f34",
     "runnerExit": 0,
     "schema": "cabol.blaster.proof-completion/v1",
     "targets": [
@@ -33,39 +33,39 @@
       "CabolBlaster.Diagnostics"
     ],
     "theoremObject": {
-      "path": "test/blaster_evidence/campaign-v03/bank-11-cheques/attempt-1/workspace/bank-11-cheques.blaster/.lake/build/lib/lean/CabolBlaster/Theorems.olean",
+      "path": "test/blaster_evidence/campaign-v03/bank-11-cheques/attempt-2/workspace/bank-11-cheques.blaster/.lake/build/lib/lean/CabolBlaster/Theorems.olean",
       "sha256": "f764beddfd2eb99b6858c9301c01b16f3f8b08f21abb79ef7859a09cc1fe6f4a"
     },
-    "toolIdentityDigest": "c16bfd5593a664d1bc8c915a0e9401821913a197c0994c983966fe968dc6282e",
+    "toolIdentityDigest": "54447d014872eacc8c5ad67de8517ee95a24d63f8220d27fa9a367dc93a0dadb",
     "toolMode": "nix-flake"
   },
-  "sealedCompletionDigest": "f76eae22f3f59fcd8d8b7e166b7fb746ff1d2184782d574e596da3f80cc1f0cc",
+  "sealedCompletionDigest": "b4cc5b3fe17abc408d7a3c0201b076d6ff692219302fe6810acafb4a725ad85d",
   "sealedProvenance": {
     "artifacts": {
       "flat": {
-        "path": "test/blaster_evidence/campaign-v03/bank-11-cheques/attempt-1/workspace/bank-11-cheques.blaster/artifacts/bank_11_cheques_unbound_key_defect.flat",
-        "sha256": "66d197d9d315ccc3ce6dba743bfffe300c650c7a6694cce27b9c32aa772b8894"
+        "path": "test/blaster_evidence/campaign-v03/bank-11-cheques/attempt-2/workspace/bank-11-cheques.blaster/artifacts/bank_11_cheques_unbound_key_defect.flat",
+        "sha256": "f9bea47ed26be091d5c32050019c48d50a07801c8ff88fa2d1bc0c1e955dcaf0"
       },
       "singleCborHex": {
-        "path": "test/blaster_evidence/campaign-v03/bank-11-cheques/attempt-1/workspace/bank-11-cheques.blaster/artifacts/bank_11_cheques_unbound_key_defect.single-cbor.hex",
-        "sha256": "823aca8be6caf0e3286f7bbbc69ef8588386ef430f848ffd7be52ddb11b0b845"
+        "path": "test/blaster_evidence/campaign-v03/bank-11-cheques/attempt-2/workspace/bank-11-cheques.blaster/artifacts/bank_11_cheques_unbound_key_defect.single-cbor.hex",
+        "sha256": "0f5373ffa076c08571384e7b829644a0b64d9f74bebd27da849df8b7fbe85841"
       },
       "uplc": {
-        "path": "test/blaster_evidence/campaign-v03/bank-11-cheques/attempt-1/workspace/bank-11-cheques.blaster/artifacts/bank_11_cheques_unbound_key_defect.uplc",
-        "sha256": "e2d417f209cf8a6f8df4b7a7b50eeb54b9a1c61b49fa3586ed20ef29b92355cc"
+        "path": "test/blaster_evidence/campaign-v03/bank-11-cheques/attempt-2/workspace/bank-11-cheques.blaster/artifacts/bank_11_cheques_unbound_key_defect.uplc",
+        "sha256": "56a79587a7a4478905f5201b379d282ad4817c3c3a30d7e57fd93360b43a2648"
       }
     },
     "buildInputs": {
       "lakeManifest": {
-        "path": "test/blaster_evidence/campaign-v03/bank-11-cheques/attempt-1/workspace/bank-11-cheques.blaster/lake-manifest.json",
+        "path": "test/blaster_evidence/campaign-v03/bank-11-cheques/attempt-2/workspace/bank-11-cheques.blaster/lake-manifest.json",
         "sha256": "374fde587bf18be7b38f053cae16d71c4157069ce22966e972e3f8263885643a"
       },
       "lakefile": {
-        "path": "test/blaster_evidence/campaign-v03/bank-11-cheques/attempt-1/workspace/bank-11-cheques.blaster/lakefile.lean",
+        "path": "test/blaster_evidence/campaign-v03/bank-11-cheques/attempt-2/workspace/bank-11-cheques.blaster/lakefile.lean",
         "sha256": "dbef3a91c46b1ec4f818bc212441cae8b950ea4834bd8b72504dbe82166299d9"
       },
       "leanToolchain": {
-        "path": "test/blaster_evidence/campaign-v03/bank-11-cheques/attempt-1/workspace/bank-11-cheques.blaster/lean-toolchain",
+        "path": "test/blaster_evidence/campaign-v03/bank-11-cheques/attempt-2/workspace/bank-11-cheques.blaster/lean-toolchain",
         "sha256": "42779d67b81608af8a12aa4328d2ab47ca201925b3b2bd68369587b5340bb434"
       }
     },
@@ -112,17 +112,17 @@
         "schema": "cabol.blaster.dependency-tree/v1",
         "symlinks": "reject"
       },
-      "treeSetDigest": "bb8acd4429fcab3dda3fa6ba678b05d321f01f552384fc928bfe2c4d10868136",
+      "treeSetDigest": "d13045fb490ec1b8637a870d9b8978b2c490de4bfb7c05fd6c911f7f917974a0",
       "trees": [
         {
-          "byteCount": 2110281,
+          "byteCount": 2110304,
           "declaredName": "Lean-blaster",
           "fileCount": 214,
           "lockType": "path",
           "name": "Blaster",
-          "path": "test/blaster_evidence/campaign-v03/bank-11-cheques/attempt-1/workspace/bank-11-cheques.blaster/.lake/packages/Blaster",
+          "path": "test/blaster_evidence/campaign-v03/bank-11-cheques/attempt-2/workspace/bank-11-cheques.blaster/.lake/packages/Blaster",
           "rev": "402f6d22c1fc42e6e26255faac77e15b2450e4ab",
-          "sha256": "ab819807cab97e5ddb22837745ea5aae37c2a367c3d1ee2e89527f818931ed92",
+          "sha256": "694bfbc7503e38d151aafc3cdf5171dc80aee8835b4f1062aa78c4c50de55f34",
           "url": "https://github.com/input-output-hk/Lean-blaster"
         },
         {
@@ -131,7 +131,7 @@
           "fileCount": 53,
           "lockType": "path",
           "name": "CardanoLedgerApi",
-          "path": "test/blaster_evidence/campaign-v03/bank-11-cheques/attempt-1/workspace/bank-11-cheques.blaster/.lake/packages/CardanoLedgerApi",
+          "path": "test/blaster_evidence/campaign-v03/bank-11-cheques/attempt-2/workspace/bank-11-cheques.blaster/.lake/packages/CardanoLedgerApi",
           "rev": "577e3eb03b5be09354cfdb1c0d0c12e9e16541a0",
           "sha256": "9c380ce7cae63e45f63a93079307abe63b6dbc168ee2033763ce5734f437e01c",
           "url": "https://github.com/input-output-hk/CardanoLedgerApiBlaster"
@@ -142,7 +142,7 @@
           "fileCount": 1187,
           "lockType": "path",
           "name": "PlutusCore",
-          "path": "test/blaster_evidence/campaign-v03/bank-11-cheques/attempt-1/workspace/bank-11-cheques.blaster/.lake/packages/PlutusCore",
+          "path": "test/blaster_evidence/campaign-v03/bank-11-cheques/attempt-2/workspace/bank-11-cheques.blaster/.lake/packages/PlutusCore",
           "rev": "0cc9b4604afc33eb3df9c1d44faeeadf63044869",
           "sha256": "01fb8aa18313b119f6b33941b10e34f15fa703e06d50986ab1a69674df4ca6fe",
           "url": "https://github.com/input-output-hk/PlutusCoreBlaster"
@@ -151,31 +151,31 @@
     },
     "leanSources": {
       "diagnostics": {
-        "path": "test/blaster_evidence/campaign-v03/bank-11-cheques/attempt-1/workspace/bank-11-cheques.blaster/CabolBlaster/Diagnostics.lean",
+        "path": "test/blaster_evidence/campaign-v03/bank-11-cheques/attempt-2/workspace/bank-11-cheques.blaster/CabolBlaster/Diagnostics.lean",
         "sha256": "0679e14b7bc203a0e09968e16e625d7b29703c87113f752b22bfb5571174ff6a"
       },
       "obligations": {
-        "path": "test/blaster_evidence/campaign-v03/bank-11-cheques/attempt-1/workspace/bank-11-cheques.blaster/CabolBlaster/Obligations.lean",
+        "path": "test/blaster_evidence/campaign-v03/bank-11-cheques/attempt-2/workspace/bank-11-cheques.blaster/CabolBlaster/Obligations.lean",
         "sha256": "4acf7c1d1c5e4d55705c746bf0cc2d07c87c72ae0d1c3764f7b52d6a75f9e43e"
       },
       "optimize": {
-        "path": "test/blaster_evidence/campaign-v03/bank-11-cheques/attempt-1/workspace/bank-11-cheques.blaster/CabolBlaster/Optimize.lean",
+        "path": "test/blaster_evidence/campaign-v03/bank-11-cheques/attempt-2/workspace/bank-11-cheques.blaster/CabolBlaster/Optimize.lean",
         "sha256": "1c968222ab7679a1165c65b67fd176f225e35d1ea598eedff85b021fb6f10ad1"
       },
       "prepared": {
-        "path": "test/blaster_evidence/campaign-v03/bank-11-cheques/attempt-1/workspace/bank-11-cheques.blaster/CabolBlaster/Prepared.lean",
+        "path": "test/blaster_evidence/campaign-v03/bank-11-cheques/attempt-2/workspace/bank-11-cheques.blaster/CabolBlaster/Prepared.lean",
         "sha256": "8dce0da1e48927c65cdf26656c976622281029c779d2fd2b23bbba6c6021b1c1"
       },
       "root": {
-        "path": "test/blaster_evidence/campaign-v03/bank-11-cheques/attempt-1/workspace/bank-11-cheques.blaster/CabolBlaster.lean",
+        "path": "test/blaster_evidence/campaign-v03/bank-11-cheques/attempt-2/workspace/bank-11-cheques.blaster/CabolBlaster.lean",
         "sha256": "314f2a26e53af6bdb72388157d9cee7b32ba6a220f129da32c232839c2219709"
       },
       "spec": {
-        "path": "test/blaster_evidence/campaign-v03/bank-11-cheques/attempt-1/workspace/bank-11-cheques.blaster/CabolBlaster/Spec.lean",
+        "path": "test/blaster_evidence/campaign-v03/bank-11-cheques/attempt-2/workspace/bank-11-cheques.blaster/CabolBlaster/Spec.lean",
         "sha256": "f017d63c1efc19c6b9555ae141e119db25cc05b9fe23cdeed06152b76f15c81d"
       },
       "theorems": {
-        "path": "test/blaster_evidence/campaign-v03/bank-11-cheques/attempt-1/workspace/bank-11-cheques.blaster/CabolBlaster/Theorems.lean",
+        "path": "test/blaster_evidence/campaign-v03/bank-11-cheques/attempt-2/workspace/bank-11-cheques.blaster/CabolBlaster/Theorems.lean",
         "sha256": "d5cd74bfdd4fe19a189481062373ee50cd61f908ccc65f8916b4ebc369b5ae6e"
       }
     },
@@ -184,12 +184,12 @@
       "path": "scripts/blaster_prep_cek.patch",
       "sha256": "e16ba44a3cbaf005a8755c414623c56f3ea55b06de44eaf5cbe99b77235d105b",
       "state": "applied",
-      "targetPath": "test/blaster_evidence/campaign-v03/bank-11-cheques/attempt-1/workspace/bank-11-cheques.blaster/.lake/packages/PlutusCore/PlutusCore/UPLC/PreProcess.lean",
+      "targetPath": "test/blaster_evidence/campaign-v03/bank-11-cheques/attempt-2/workspace/bank-11-cheques.blaster/.lake/packages/PlutusCore/PlutusCore/UPLC/PreProcess.lean",
       "targetSha256": "c26279b78875dbbc2e4dbd2fa9b49d9ac7dbb1f22d0c6aae71c1b9509e3e984d"
     },
     "projectManifest": {
-      "path": "test/blaster_evidence/campaign-v03/bank-11-cheques/attempt-1/workspace/bank-11-cheques.blaster/manifest.json",
-      "sha256": "94656c48600b0133aaf7018c33580040fcdb0917c7ab071d68d95e06462885d7"
+      "path": "test/blaster_evidence/campaign-v03/bank-11-cheques/attempt-2/workspace/bank-11-cheques.blaster/manifest.json",
+      "sha256": "14d16c6a7835ef3ae3efc0107bb6cbc881376d4ff797346e7ec21145c9bd38cb"
     },
     "proofTool": {
       "authority": "nix-flake",
@@ -199,7 +199,7 @@
       },
       "flakeNix": {
         "path": "/Users/angerman/Projects/zw3rk/cabol-wt-v04-blaster/flake.nix",
-        "sha256": "fd91ba74cc1d493b7eaecad485abde7226e22f11f7cf75c9e82f2667eb9ed9d8"
+        "sha256": "9be9e229f0e71ff0d5be3b911fc6fcf13552bd789641497d50bb9591ac14a63b"
       },
       "lakePath": "/nix/store/9yqfk4j4ax9npy258c7sf0jmwipz36dv-cabol-blaster-proof-tools/bin/lake",
       "lakeResolvedPath": "/nix/store/qarsig4d3j17yidjqa8rnigvkijr131z-lean/bin/lake",
@@ -213,12 +213,12 @@
     },
     "toolIdentity": {
       "generator": {
-        "path": "/Users/angerman/Projects/zw3rk/cabol-wt-v04-blaster/.blaster-lake-cache/repair/v05/build/default/src/cabol.exe",
-        "sha256": "5dcc0aa01e3aa09718a50579339a0683779cbda599207db649388dce13ed614c"
+        "path": "/Users/angerman/Projects/zw3rk/cabol-wt-v04-blaster/.blaster-lake-cache/repair/v06/build/default/src/cabol.exe",
+        "sha256": "4b61813df063199f9b103343309675e289d88f776ae6e14fd17aac3c74e5a3ee"
       },
       "generatorRevision": {
         "dirty": false,
-        "gitRevision": "2c3dab0b8cea30b87bcfd70890b7b04bce1dab74"
+        "gitRevision": "819780af593a576786e820754ad0f596f916e144"
       },
       "provenance": {
         "path": "scripts/blaster_provenance.py",
@@ -226,20 +226,20 @@
       },
       "runner": {
         "path": "scripts/run_blaster_manifest.sh",
-        "sha256": "65c41a5fc70d9c34e44ee2411240f5ca3b6b1609ab2682e725634f6930429906"
+        "sha256": "a96238986830bd5668c12fbb9bb7dd52154c90bfc215ef68a7237e746a6ecfe5"
       }
     }
   },
-  "sealedProvenanceDigest": "aa89fb7a09d54736282b69fa5b82dd69310c6a68fd7b7d475fda6f07b5bb4173",
+  "sealedProvenanceDigest": "9f7909aeb908c95d9a9a2387ec4289753000239e07bcb3bf8c9de6072bfe7f34",
   "theoremRole": "product-final",
   "toolIdentity": {
     "generator": {
-      "path": "/Users/angerman/Projects/zw3rk/cabol-wt-v04-blaster/.blaster-lake-cache/repair/v05/build/default/src/cabol.exe",
-      "sha256": "5dcc0aa01e3aa09718a50579339a0683779cbda599207db649388dce13ed614c"
+      "path": "/Users/angerman/Projects/zw3rk/cabol-wt-v04-blaster/.blaster-lake-cache/repair/v06/build/default/src/cabol.exe",
+      "sha256": "4b61813df063199f9b103343309675e289d88f776ae6e14fd17aac3c74e5a3ee"
     },
     "generatorRevision": {
       "dirty": false,
-      "gitRevision": "2c3dab0b8cea30b87bcfd70890b7b04bce1dab74"
+      "gitRevision": "819780af593a576786e820754ad0f596f916e144"
     },
     "provenance": {
       "path": "scripts/blaster_provenance.py",
@@ -247,9 +247,9 @@
     },
     "runner": {
       "path": "scripts/run_blaster_manifest.sh",
-      "sha256": "65c41a5fc70d9c34e44ee2411240f5ca3b6b1609ab2682e725634f6930429906"
+      "sha256": "a96238986830bd5668c12fbb9bb7dd52154c90bfc215ef68a7237e746a6ecfe5"
     }
   },
-  "toolIdentityDigest": "c16bfd5593a664d1bc8c915a0e9401821913a197c0994c983966fe968dc6282e",
-  "wallClockSeconds": 456.944
+  "toolIdentityDigest": "54447d014872eacc8c5ad67de8517ee95a24d63f8220d27fa9a367dc93a0dadb",
+  "wallClockSeconds": 2000.513
 }

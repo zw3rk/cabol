@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-17T07:02:19Z",
+  "generatedAt": "2026-12-17T12:03:06Z",
   "corpusSize": 24,
-  "productClosedCount": 5,
+  "productClosedCount": 13,
   "fixtures": [
     {
       "id": "ctf-01-sell-nft",
@@ -20,8 +20,8 @@
       "bugInResidual": "yes",
       "pinSpecDirection": "none",
       "pinHash": null,
-      "wallClockSeconds": 288.41,
-      "evidenceDigest": "17b1499ae032ec87ee20e0406b603afc183f4d518f3ee6b2d77a0fb3693cb988",
+      "wallClockSeconds": 294.574,
+      "evidenceDigest": "42dd02770ff44f44413d6397408d5ca7ccc7983ac042bd87e986da1a4532f9b2",
       "evidenceFormat": "sealed-v3",
       "universalLiftReceipt": null,
       "openReasons": []
@@ -42,8 +42,8 @@
       "bugInResidual": "yes",
       "pinSpecDirection": "none",
       "pinHash": null,
-      "wallClockSeconds": 441.983,
-      "evidenceDigest": "37cd03025511c7da51ac0f6e8109b57bd60e8590397f1dabfb8c50331dd75d0d",
+      "wallClockSeconds": 1407.811,
+      "evidenceDigest": "161dc1f6d1b4c71808fa162916b45361a997f45fe6c1b41bc9b4581f8684ff53",
       "evidenceFormat": "sealed-v3",
       "universalLiftReceipt": null,
       "openReasons": []
@@ -89,8 +89,8 @@
       "bugInResidual": "partial",
       "pinSpecDirection": "none",
       "pinHash": null,
-      "wallClockSeconds": 271.267,
-      "evidenceDigest": "8f5d8e293a6f12f8a91a096d480e82958463bb75dbf6b8179ce1ae8bfe80f652",
+      "wallClockSeconds": 355.616,
+      "evidenceDigest": "5377784302fad73ebedbf073a7252ba62d3ac0ffeaa5a0b5cd205138432dcc84",
       "evidenceFormat": "sealed-v3",
       "universalLiftReceipt": null,
       "openReasons": []
@@ -286,8 +286,8 @@
       "bugInResidual": "partial",
       "pinSpecDirection": "both",
       "pinHash": "869c0a393f2a3a3e43300d42f84f019d81c1afeabb2ce392ec3dbdc50f3d9548",
-      "wallClockSeconds": 254.918,
-      "evidenceDigest": "7434f5b4924601d574a75f2e23bd88745726ceef5818ed4506f8cd5f7a3c1e5d",
+      "wallClockSeconds": 222.125,
+      "evidenceDigest": "70e5852f3dddfa12ef4c76c87ec580dc23ba09872b6769b879a599a859b79509",
       "evidenceFormat": "sealed-v3",
       "universalLiftReceipt": "eligible",
       "openReasons": []
@@ -333,8 +333,8 @@
       "bugInResidual": "yes",
       "pinSpecDirection": "none",
       "pinHash": null,
-      "wallClockSeconds": 204.097,
-      "evidenceDigest": "47346598c028bc2f2a4346a9bfd9604d11c59ec923adbb130b9118d044500211",
+      "wallClockSeconds": 312.27,
+      "evidenceDigest": "5a598d3330787d236ce94b8664234e06c01fb39142bca44d992cd3a15d69ed0a",
       "evidenceFormat": "sealed-v3",
       "universalLiftReceipt": null,
       "openReasons": []
@@ -344,9 +344,9 @@
       "cabol": "test/contracts/bank_04_lifecycle_forged_account_defect.cabol",
       "cabolHash": "859b522e7424259baa210211cebc0b2ed890071b4bf062c7b3920c2af5f40a38",
       "productPath": "refinement",
-      "result": "stale",
-      "productClosed": false,
-      "status": "pattern-closed",
+      "result": "Valid",
+      "productClosed": true,
+      "status": "product-closed",
       "universalLift": true,
       "vacuousModel": false,
       "pureAcceptResidual": false,
@@ -355,23 +355,20 @@
       "bugInResidual": "partial",
       "pinSpecDirection": "both",
       "pinHash": "7afaa04329edb83c796763b2fa8eeb5d8a08c71d44448fbc7d1d4f5cb26944a9",
-      "wallClockSeconds": 240.0,
-      "evidenceDigest": "19582c4b535f8054e46ff071f915972a69771bbfaafae8493734802c4e8aa54b",
-      "evidenceFormat": "legacy-unsealed",
+      "wallClockSeconds": 442.533,
+      "evidenceDigest": "e9ce7c4bc6c4da163c47120ab3fa728abae8a36f2515a3fcd141ed667619010c",
+      "evidenceFormat": "sealed-v3",
       "universalLiftReceipt": "eligible",
-      "openReasons": [
-        "legacy-unsealed receipt: source hash mismatch",
-        "result=stale"
-      ]
+      "openReasons": []
     },
     {
       "id": "bank-05-misconfiguration",
       "cabol": "test/contracts/bank_05_misconfiguration_fake_config_defect.cabol",
-      "cabolHash": "7f9615dc1153c4a4fa40016f6f15ef33703af33e91f0c4b0c610c9a2dd461878",
+      "cabolHash": "01df044b30f32b3f2a058d8b33a75cda37c58efdbb8c3f252a1761373be26b83",
       "productPath": "refinement",
-      "result": "stale",
-      "productClosed": false,
-      "status": "pattern-closed",
+      "result": "Valid",
+      "productClosed": true,
+      "status": "product-closed",
       "universalLift": true,
       "vacuousModel": false,
       "pureAcceptResidual": false,
@@ -379,15 +376,12 @@
       "residualFidelity": "moderate",
       "bugInResidual": "partial",
       "pinSpecDirection": "both",
-      "pinHash": "ab44833b9612e4f5aa881c2abe57803651bd7df646b4e6befa191dd21f7353b6",
-      "wallClockSeconds": 120.0,
-      "evidenceDigest": "3e2e32fb0e53e5d34c3a2a112a01c9c326429aa912bb206d50db22752021e4db",
-      "evidenceFormat": "legacy-unsealed",
+      "pinHash": "bebdef0f0814271403cbd180451fd9554968573e0d16ae6223714078f9221eb2",
+      "wallClockSeconds": 240.725,
+      "evidenceDigest": "f2803f24a680d7a4f946f8160e697e537a6f647bb3978419fea0a92434259989",
+      "evidenceFormat": "sealed-v3",
       "universalLiftReceipt": "eligible",
-      "openReasons": [
-        "legacy-unsealed receipt: source hash mismatch",
-        "result=stale"
-      ]
+      "openReasons": []
     },
     {
       "id": "bank-06-free-mint",
@@ -417,11 +411,11 @@
     {
       "id": "bank-07-no-mint-no-problem",
       "cabol": "test/contracts/bank_07_no_mint_no_problem_token_escape_defect.cabol",
-      "cabolHash": "3fe11feb814c994604dd4cb3ec828ceeb8626cbc50651c8c77346de9a7679f5c",
+      "cabolHash": "2dcac0e2967f8e0ddc478adc5509624e47ca1b188304683b4458b8d9e0b6d634",
       "productPath": "refinement",
-      "result": "stale",
-      "productClosed": false,
-      "status": "pattern-closed",
+      "result": "Valid",
+      "productClosed": true,
+      "status": "product-closed",
       "universalLift": true,
       "vacuousModel": false,
       "pureAcceptResidual": false,
@@ -429,24 +423,21 @@
       "residualFidelity": "moderate",
       "bugInResidual": "partial",
       "pinSpecDirection": "both",
-      "pinHash": "944e306db16c0c44ec14c75050697e2b26ae427797d1f19d88e20e03af389960",
-      "wallClockSeconds": 200.0,
-      "evidenceDigest": "a845635c978b56e60b3a20343fabdcdaa2c9afd3af696902d81a81bcd0eaa794",
-      "evidenceFormat": "legacy-unsealed",
+      "pinHash": "798ddd795c8829fa5bd6ff2a997ef63c905fb9c03b9e34163470b3de46ac4a0c",
+      "wallClockSeconds": 391.336,
+      "evidenceDigest": "15f70afa103365018852ccf895043f25c8fadfb0acd6058f1126d5ede9c1af9f",
+      "evidenceFormat": "sealed-v3",
       "universalLiftReceipt": "eligible",
-      "openReasons": [
-        "legacy-unsealed receipt: source hash mismatch",
-        "result=stale"
-      ]
+      "openReasons": []
     },
     {
       "id": "bank-08-self-collision",
       "cabol": "test/contracts/bank_08_self_collision_token_escape_defect.cabol",
-      "cabolHash": "7f50cea4d3009b234d815a3b0f0175e73b8dfa577dfa2eb95f6158df9d3b12ff",
+      "cabolHash": "02a3b92f1a623945c3e386f0140bb82104d57c08f0a0c1c4fa59ed67966ffa83",
       "productPath": "refinement",
-      "result": "stale",
-      "productClosed": false,
-      "status": "pattern-closed",
+      "result": "Valid",
+      "productClosed": true,
+      "status": "product-closed",
       "universalLift": true,
       "vacuousModel": false,
       "pureAcceptResidual": false,
@@ -454,15 +445,12 @@
       "residualFidelity": "moderate",
       "bugInResidual": "partial",
       "pinSpecDirection": "both",
-      "pinHash": "6c3c2724373234b1eac9aa4fcde656d6578aec06ea499292cbc8a6050ebe41f1",
-      "wallClockSeconds": 300.0,
-      "evidenceDigest": "6e0fa11b8406af122d5c67e660ac6d5ca13ac8ab7805c61da192b50775553e77",
-      "evidenceFormat": "legacy-unsealed",
-      "universalLiftReceipt": "legacy-unsealed",
-      "openReasons": [
-        "legacy-unsealed receipt: source hash mismatch",
-        "result=stale"
-      ]
+      "pinHash": "e51b0a5e1f9f9d0889de46f76840b05c88ae10a9b4ec45076f3466ed5ea38074",
+      "wallClockSeconds": 196.977,
+      "evidenceDigest": "e90b4397e8ee39172ca0f330b7a0eb35d4b4118d3b0ac310e6017500aa47b63b",
+      "evidenceFormat": "sealed-v3",
+      "universalLiftReceipt": "eligible",
+      "openReasons": []
     },
     {
       "id": "bank-09-twin-bank",
@@ -495,38 +483,33 @@
     {
       "id": "bank-10-transfer",
       "cabol": "test/contracts/bank_10_transfer_negative_second_output_defect.cabol",
-      "cabolHash": "abe388f19aef4fd863e03cd38a5f38cb5eebc706b41b0c48c08709011803f0b7",
+      "cabolHash": "0a65431ecee80b767f39ec57a6e07f6cd9c33b5948f6df1496041e05f78de99c",
       "productPath": "refinement",
-      "result": "stale",
-      "productClosed": false,
-      "status": "pattern-closed",
-      "universalLift": false,
+      "result": "Valid",
+      "productClosed": true,
+      "status": "product-closed",
+      "universalLift": true,
       "vacuousModel": false,
       "pureAcceptResidual": false,
       "residualRejectCount": 7,
       "residualFidelity": "moderate",
       "bugInResidual": "partial",
       "pinSpecDirection": "reverse-only",
-      "pinHash": "ec09c0b2da825d83431866f2a580fd2b8a336d670cf30c5836216a2b742df4b4",
-      "wallClockSeconds": 804.886,
-      "evidenceDigest": null,
+      "pinHash": "f2efc032c24a989498784ec6db6003b17e2ef99571099bb49a26dcc66c130f4f",
+      "wallClockSeconds": 278.166,
+      "evidenceDigest": "de6b8079ec966957b48b71afa433540d1160add2401f070cef09f458b2b8d97f",
       "evidenceFormat": "sealed-v3",
-      "universalLiftReceipt": "stale",
-      "openReasons": [
-        "sealed provenance hash mismatch: proofTool.flakeNix",
-        "no universal_lift (anti-fake-close)",
-        "result=stale",
-        "no evidence digest"
-      ]
+      "universalLiftReceipt": "eligible",
+      "openReasons": []
     },
     {
       "id": "bank-11-cheques",
       "cabol": "test/contracts/bank_11_cheques_unbound_key_defect.cabol",
       "cabolHash": "4e04273d2ab1a845f41985408112c0e717302461f0c9d02b2523846db6805b17",
       "productPath": "direct",
-      "result": "stale",
-      "productClosed": false,
-      "status": "unverified",
+      "result": "Valid",
+      "productClosed": true,
+      "status": "product-closed",
       "universalLift": false,
       "vacuousModel": false,
       "pureAcceptResidual": false,
@@ -535,24 +518,20 @@
       "bugInResidual": "yes",
       "pinSpecDirection": "none",
       "pinHash": null,
-      "wallClockSeconds": 456.944,
-      "evidenceDigest": null,
+      "wallClockSeconds": 2000.513,
+      "evidenceDigest": "2b4e2d9f756cfdd62ff5a9a6aaf2fe49e8ca19f9247ada76999c1ec6f12139c7",
       "evidenceFormat": "sealed-v3",
       "universalLiftReceipt": null,
-      "openReasons": [
-        "sealed provenance hash mismatch: proofTool.flakeNix",
-        "result=stale",
-        "no evidence digest"
-      ]
+      "openReasons": []
     },
     {
       "id": "bank-12-free-pass",
       "cabol": "test/contracts/bank_12_free_pass_replay_defect.cabol",
       "cabolHash": "458bab060b356146f3b53585e1459408e3c3d15f64f6c03b53fec8606f147a22",
       "productPath": "direct",
-      "result": "stale",
-      "productClosed": false,
-      "status": "unverified",
+      "result": "Valid",
+      "productClosed": true,
+      "status": "product-closed",
       "universalLift": false,
       "vacuousModel": false,
       "pureAcceptResidual": false,
@@ -561,24 +540,20 @@
       "bugInResidual": "yes",
       "pinSpecDirection": "none",
       "pinHash": null,
-      "wallClockSeconds": 1823.362,
-      "evidenceDigest": null,
+      "wallClockSeconds": 1281.781,
+      "evidenceDigest": "a822b4e9de4bb4b167850dc316f2c75644557fdfc85fb58409aed58e6dc3c528",
       "evidenceFormat": "sealed-v3",
       "universalLiftReceipt": null,
-      "openReasons": [
-        "sealed provenance hash mismatch: proofTool.flakeNix",
-        "result=stale",
-        "no evidence digest"
-      ]
+      "openReasons": []
     },
     {
       "id": "bank-13-almost-there",
       "cabol": "test/contracts/bank_13_almost_there_cheque_id_defect.cabol",
       "cabolHash": "36436b5ecd9ec5020597b924d3d2ae097faf973533809d6167cc66fec9720ce2",
       "productPath": "direct",
-      "result": "stale",
-      "productClosed": false,
-      "status": "unverified",
+      "result": "Valid",
+      "productClosed": true,
+      "status": "product-closed",
       "universalLift": false,
       "vacuousModel": false,
       "pureAcceptResidual": false,
@@ -587,15 +562,11 @@
       "bugInResidual": "partial",
       "pinSpecDirection": "none",
       "pinHash": null,
-      "wallClockSeconds": 1677.401,
-      "evidenceDigest": null,
+      "wallClockSeconds": 1195.285,
+      "evidenceDigest": "6890c235f5595dfcbf555259b7899b9d34799fd88f12902ba0791a24c4078c78",
       "evidenceFormat": "sealed-v3",
       "universalLiftReceipt": null,
-      "openReasons": [
-        "sealed provenance hash mismatch: proofTool.flakeNix",
-        "result=stale",
-        "no evidence digest"
-      ]
+      "openReasons": []
     }
   ],
   "policy": {

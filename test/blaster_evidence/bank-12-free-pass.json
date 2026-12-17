@@ -1,20 +1,20 @@
 {
   "axiomCheck": {
     "declarationSetDigest": "deac1971abc774adfc7514e94bdb6290d3bb2c3167886e3ec923479ac3d75869",
-    "logPath": "test/blaster_evidence/campaign-v03/bank-12-free-pass/attempt-2/axiom.log",
+    "logPath": "test/blaster_evidence/campaign-v03/bank-12-free-pass/attempt-3/axiom.log",
     "outcome": "pass",
     "policyVersion": "cabol.blaster.axiom-policy/v2"
   },
   "cabol": "test/contracts/bank_12_free_pass_replay_defect.cabol",
   "cabolHash": "458bab060b356146f3b53585e1459408e3c3d15f64f6c03b53fec8606f147a22",
-  "digest": "200277d8f65c25f346985dbcec669a861e776a207ebe8c73d46e5b32f9c27232",
+  "digest": "a822b4e9de4bb4b167850dc316f2c75644557fdfc85fb58409aed58e6dc3c528",
   "evidenceFormat": "proof-run-v3",
   "formalMethodsOnly": true,
   "id": "bank-12-free-pass",
-  "logDigest": "200277d8f65c25f346985dbcec669a861e776a207ebe8c73d46e5b32f9c27232",
-  "logPath": "test/blaster_evidence/campaign-v03/bank-12-free-pass/attempt-2/bounded.log",
-  "note": "campaign-v03 attempt 2",
-  "recordedAt": "2026-12-16T12:07:00Z",
+  "logDigest": "a822b4e9de4bb4b167850dc316f2c75644557fdfc85fb58409aed58e6dc3c528",
+  "logPath": "test/blaster_evidence/campaign-v03/bank-12-free-pass/attempt-3/bounded.log",
+  "note": "campaign-v03 attempt 3",
+  "recordedAt": "2026-12-17T11:14:28Z",
   "result": "Valid",
   "runnerExit": 0,
   "schemaVersion": 3,
@@ -22,8 +22,8 @@
     "evidenceEligible": true,
     "outcome": "Valid",
     "phase": "terminal-proof",
-    "proofToolDigest": "0ea9d5e66af3d6f6c32113a8b46477b7a571670aa796403b0ae6337721b7f0e8",
-    "provenanceDigest": "d51dc2d22c36c68f6c2dbb3aa8ac477eb56affed373720c1b36cf82570137940",
+    "proofToolDigest": "9347d07b3fcda51ea3878f2b8969ff976ac9136b3123654d52195f5be0ab24b2",
+    "provenanceDigest": "93fa9e53c69ea78baa98c728d520f86f2219d844bde1b6972806e0acd1e44816",
     "runnerExit": 0,
     "schema": "cabol.blaster.proof-completion/v1",
     "targets": [
@@ -33,39 +33,39 @@
       "CabolBlaster.Diagnostics"
     ],
     "theoremObject": {
-      "path": "test/blaster_evidence/campaign-v03/bank-12-free-pass/attempt-2/workspace/bank-12-free-pass.blaster/.lake/build/lib/lean/CabolBlaster/Theorems.olean",
+      "path": "test/blaster_evidence/campaign-v03/bank-12-free-pass/attempt-3/workspace/bank-12-free-pass.blaster/.lake/build/lib/lean/CabolBlaster/Theorems.olean",
       "sha256": "5667b9fe4680354257ced3fe1a98e464b9601f6a243efa02ee06bc51d2c1412c"
     },
-    "toolIdentityDigest": "c16bfd5593a664d1bc8c915a0e9401821913a197c0994c983966fe968dc6282e",
+    "toolIdentityDigest": "54447d014872eacc8c5ad67de8517ee95a24d63f8220d27fa9a367dc93a0dadb",
     "toolMode": "nix-flake"
   },
-  "sealedCompletionDigest": "48935b9f5f4207a2467d77782a4ab0b150d7c8d09e5319ce49d41d0f18873562",
+  "sealedCompletionDigest": "abf7f2c955f1d95ed449ef90c2c7d90c32e83fff62b196367c573834a51118c5",
   "sealedProvenance": {
     "artifacts": {
       "flat": {
-        "path": "test/blaster_evidence/campaign-v03/bank-12-free-pass/attempt-2/workspace/bank-12-free-pass.blaster/artifacts/bank_12_free_pass_replay_defect.flat",
-        "sha256": "8ab1dcc2f953f198d53adcf9d5540cc14e300a72d92c4abaa9f5e01599d12938"
+        "path": "test/blaster_evidence/campaign-v03/bank-12-free-pass/attempt-3/workspace/bank-12-free-pass.blaster/artifacts/bank_12_free_pass_replay_defect.flat",
+        "sha256": "2a03d989172ed97b165d3ec5fddbfaa4d0dc89106efbf358770bef5147c81e06"
       },
       "singleCborHex": {
-        "path": "test/blaster_evidence/campaign-v03/bank-12-free-pass/attempt-2/workspace/bank-12-free-pass.blaster/artifacts/bank_12_free_pass_replay_defect.single-cbor.hex",
-        "sha256": "4b77aa26b0d4d8c297999747094e41b98dede64e7eb22e48d8d10ba4a04a80eb"
+        "path": "test/blaster_evidence/campaign-v03/bank-12-free-pass/attempt-3/workspace/bank-12-free-pass.blaster/artifacts/bank_12_free_pass_replay_defect.single-cbor.hex",
+        "sha256": "8a8ff1876a7288c77cd912cda5b295fbb696c35c94981226afffc15106bf896a"
       },
       "uplc": {
-        "path": "test/blaster_evidence/campaign-v03/bank-12-free-pass/attempt-2/workspace/bank-12-free-pass.blaster/artifacts/bank_12_free_pass_replay_defect.uplc",
-        "sha256": "e1129354dc3f868ce33d4beb173f38bb516dcf6dfb144cbbf9b2418adf7aa2b4"
+        "path": "test/blaster_evidence/campaign-v03/bank-12-free-pass/attempt-3/workspace/bank-12-free-pass.blaster/artifacts/bank_12_free_pass_replay_defect.uplc",
+        "sha256": "dad57ce2ce5000ef289d459ddb036199433dde89f570d579ba319376d3211d11"
       }
     },
     "buildInputs": {
       "lakeManifest": {
-        "path": "test/blaster_evidence/campaign-v03/bank-12-free-pass/attempt-2/workspace/bank-12-free-pass.blaster/lake-manifest.json",
+        "path": "test/blaster_evidence/campaign-v03/bank-12-free-pass/attempt-3/workspace/bank-12-free-pass.blaster/lake-manifest.json",
         "sha256": "374fde587bf18be7b38f053cae16d71c4157069ce22966e972e3f8263885643a"
       },
       "lakefile": {
-        "path": "test/blaster_evidence/campaign-v03/bank-12-free-pass/attempt-2/workspace/bank-12-free-pass.blaster/lakefile.lean",
+        "path": "test/blaster_evidence/campaign-v03/bank-12-free-pass/attempt-3/workspace/bank-12-free-pass.blaster/lakefile.lean",
         "sha256": "dbef3a91c46b1ec4f818bc212441cae8b950ea4834bd8b72504dbe82166299d9"
       },
       "leanToolchain": {
-        "path": "test/blaster_evidence/campaign-v03/bank-12-free-pass/attempt-2/workspace/bank-12-free-pass.blaster/lean-toolchain",
+        "path": "test/blaster_evidence/campaign-v03/bank-12-free-pass/attempt-3/workspace/bank-12-free-pass.blaster/lean-toolchain",
         "sha256": "42779d67b81608af8a12aa4328d2ab47ca201925b3b2bd68369587b5340bb434"
       }
     },
@@ -112,17 +112,17 @@
         "schema": "cabol.blaster.dependency-tree/v1",
         "symlinks": "reject"
       },
-      "treeSetDigest": "f666cf47128c418e9ec4e575ad7d7f10fdb19e0fa4c68c63ba26a90962863fdb",
+      "treeSetDigest": "63d1d728b0415f1022081dc1fe20ba339a968fa01d065964a71bcd8d4a0c27b7",
       "trees": [
         {
-          "byteCount": 2110281,
+          "byteCount": 2110304,
           "declaredName": "Lean-blaster",
           "fileCount": 214,
           "lockType": "path",
           "name": "Blaster",
-          "path": "test/blaster_evidence/campaign-v03/bank-12-free-pass/attempt-2/workspace/bank-12-free-pass.blaster/.lake/packages/Blaster",
+          "path": "test/blaster_evidence/campaign-v03/bank-12-free-pass/attempt-3/workspace/bank-12-free-pass.blaster/.lake/packages/Blaster",
           "rev": "402f6d22c1fc42e6e26255faac77e15b2450e4ab",
-          "sha256": "ab819807cab97e5ddb22837745ea5aae37c2a367c3d1ee2e89527f818931ed92",
+          "sha256": "694bfbc7503e38d151aafc3cdf5171dc80aee8835b4f1062aa78c4c50de55f34",
           "url": "https://github.com/input-output-hk/Lean-blaster"
         },
         {
@@ -131,7 +131,7 @@
           "fileCount": 53,
           "lockType": "path",
           "name": "CardanoLedgerApi",
-          "path": "test/blaster_evidence/campaign-v03/bank-12-free-pass/attempt-2/workspace/bank-12-free-pass.blaster/.lake/packages/CardanoLedgerApi",
+          "path": "test/blaster_evidence/campaign-v03/bank-12-free-pass/attempt-3/workspace/bank-12-free-pass.blaster/.lake/packages/CardanoLedgerApi",
           "rev": "577e3eb03b5be09354cfdb1c0d0c12e9e16541a0",
           "sha256": "9c380ce7cae63e45f63a93079307abe63b6dbc168ee2033763ce5734f437e01c",
           "url": "https://github.com/input-output-hk/CardanoLedgerApiBlaster"
@@ -142,7 +142,7 @@
           "fileCount": 1187,
           "lockType": "path",
           "name": "PlutusCore",
-          "path": "test/blaster_evidence/campaign-v03/bank-12-free-pass/attempt-2/workspace/bank-12-free-pass.blaster/.lake/packages/PlutusCore",
+          "path": "test/blaster_evidence/campaign-v03/bank-12-free-pass/attempt-3/workspace/bank-12-free-pass.blaster/.lake/packages/PlutusCore",
           "rev": "0cc9b4604afc33eb3df9c1d44faeeadf63044869",
           "sha256": "01fb8aa18313b119f6b33941b10e34f15fa703e06d50986ab1a69674df4ca6fe",
           "url": "https://github.com/input-output-hk/PlutusCoreBlaster"
@@ -151,31 +151,31 @@
     },
     "leanSources": {
       "diagnostics": {
-        "path": "test/blaster_evidence/campaign-v03/bank-12-free-pass/attempt-2/workspace/bank-12-free-pass.blaster/CabolBlaster/Diagnostics.lean",
+        "path": "test/blaster_evidence/campaign-v03/bank-12-free-pass/attempt-3/workspace/bank-12-free-pass.blaster/CabolBlaster/Diagnostics.lean",
         "sha256": "2570f6fb42df9db98925ebf1a8224e8d1a00d26b10a8f3573b79be18f7494c3c"
       },
       "obligations": {
-        "path": "test/blaster_evidence/campaign-v03/bank-12-free-pass/attempt-2/workspace/bank-12-free-pass.blaster/CabolBlaster/Obligations.lean",
+        "path": "test/blaster_evidence/campaign-v03/bank-12-free-pass/attempt-3/workspace/bank-12-free-pass.blaster/CabolBlaster/Obligations.lean",
         "sha256": "f659734c18b2a282c8d22058a3d74f3b014694743526d6bccc7fc727f2b2e363"
       },
       "optimize": {
-        "path": "test/blaster_evidence/campaign-v03/bank-12-free-pass/attempt-2/workspace/bank-12-free-pass.blaster/CabolBlaster/Optimize.lean",
+        "path": "test/blaster_evidence/campaign-v03/bank-12-free-pass/attempt-3/workspace/bank-12-free-pass.blaster/CabolBlaster/Optimize.lean",
         "sha256": "1ec1e03bfaf55600fc5afd406f9002b2d5efb15eb311b96a73b780a6e5cb2a77"
       },
       "prepared": {
-        "path": "test/blaster_evidence/campaign-v03/bank-12-free-pass/attempt-2/workspace/bank-12-free-pass.blaster/CabolBlaster/Prepared.lean",
+        "path": "test/blaster_evidence/campaign-v03/bank-12-free-pass/attempt-3/workspace/bank-12-free-pass.blaster/CabolBlaster/Prepared.lean",
         "sha256": "0bbdf457e07fe7bb2bce63271d5f40dd052a15ae4b2c52f2c8739156dd2870ea"
       },
       "root": {
-        "path": "test/blaster_evidence/campaign-v03/bank-12-free-pass/attempt-2/workspace/bank-12-free-pass.blaster/CabolBlaster.lean",
+        "path": "test/blaster_evidence/campaign-v03/bank-12-free-pass/attempt-3/workspace/bank-12-free-pass.blaster/CabolBlaster.lean",
         "sha256": "314f2a26e53af6bdb72388157d9cee7b32ba6a220f129da32c232839c2219709"
       },
       "spec": {
-        "path": "test/blaster_evidence/campaign-v03/bank-12-free-pass/attempt-2/workspace/bank-12-free-pass.blaster/CabolBlaster/Spec.lean",
+        "path": "test/blaster_evidence/campaign-v03/bank-12-free-pass/attempt-3/workspace/bank-12-free-pass.blaster/CabolBlaster/Spec.lean",
         "sha256": "9fdb2360b141877e93fd585e5ce6266371fd953e86ce4fa6663fadda1b1b34b8"
       },
       "theorems": {
-        "path": "test/blaster_evidence/campaign-v03/bank-12-free-pass/attempt-2/workspace/bank-12-free-pass.blaster/CabolBlaster/Theorems.lean",
+        "path": "test/blaster_evidence/campaign-v03/bank-12-free-pass/attempt-3/workspace/bank-12-free-pass.blaster/CabolBlaster/Theorems.lean",
         "sha256": "4b5dad89cf460fb189924aa2de8a62b03152bf9569611705d907757cc786ce06"
       }
     },
@@ -184,12 +184,12 @@
       "path": "scripts/blaster_prep_cek.patch",
       "sha256": "e16ba44a3cbaf005a8755c414623c56f3ea55b06de44eaf5cbe99b77235d105b",
       "state": "applied",
-      "targetPath": "test/blaster_evidence/campaign-v03/bank-12-free-pass/attempt-2/workspace/bank-12-free-pass.blaster/.lake/packages/PlutusCore/PlutusCore/UPLC/PreProcess.lean",
+      "targetPath": "test/blaster_evidence/campaign-v03/bank-12-free-pass/attempt-3/workspace/bank-12-free-pass.blaster/.lake/packages/PlutusCore/PlutusCore/UPLC/PreProcess.lean",
       "targetSha256": "c26279b78875dbbc2e4dbd2fa9b49d9ac7dbb1f22d0c6aae71c1b9509e3e984d"
     },
     "projectManifest": {
-      "path": "test/blaster_evidence/campaign-v03/bank-12-free-pass/attempt-2/workspace/bank-12-free-pass.blaster/manifest.json",
-      "sha256": "d361a32127a660f91e039f8813a13671b4af5371db52677401a2f96fd36477e0"
+      "path": "test/blaster_evidence/campaign-v03/bank-12-free-pass/attempt-3/workspace/bank-12-free-pass.blaster/manifest.json",
+      "sha256": "b5bc250a472bca823b0a85162c20c713e6ff785c3323eab1181c72201031017e"
     },
     "proofTool": {
       "authority": "nix-flake",
@@ -199,7 +199,7 @@
       },
       "flakeNix": {
         "path": "/Users/angerman/Projects/zw3rk/cabol-wt-v04-blaster/flake.nix",
-        "sha256": "fd91ba74cc1d493b7eaecad485abde7226e22f11f7cf75c9e82f2667eb9ed9d8"
+        "sha256": "9be9e229f0e71ff0d5be3b911fc6fcf13552bd789641497d50bb9591ac14a63b"
       },
       "lakePath": "/nix/store/9yqfk4j4ax9npy258c7sf0jmwipz36dv-cabol-blaster-proof-tools/bin/lake",
       "lakeResolvedPath": "/nix/store/qarsig4d3j17yidjqa8rnigvkijr131z-lean/bin/lake",
@@ -213,12 +213,12 @@
     },
     "toolIdentity": {
       "generator": {
-        "path": "/Users/angerman/Projects/zw3rk/cabol-wt-v04-blaster/.blaster-lake-cache/repair/v05/build/default/src/cabol.exe",
-        "sha256": "5dcc0aa01e3aa09718a50579339a0683779cbda599207db649388dce13ed614c"
+        "path": "/Users/angerman/Projects/zw3rk/cabol-wt-v04-blaster/.blaster-lake-cache/repair/v06/build/default/src/cabol.exe",
+        "sha256": "4b61813df063199f9b103343309675e289d88f776ae6e14fd17aac3c74e5a3ee"
       },
       "generatorRevision": {
         "dirty": false,
-        "gitRevision": "2c3dab0b8cea30b87bcfd70890b7b04bce1dab74"
+        "gitRevision": "819780af593a576786e820754ad0f596f916e144"
       },
       "provenance": {
         "path": "scripts/blaster_provenance.py",
@@ -226,20 +226,20 @@
       },
       "runner": {
         "path": "scripts/run_blaster_manifest.sh",
-        "sha256": "65c41a5fc70d9c34e44ee2411240f5ca3b6b1609ab2682e725634f6930429906"
+        "sha256": "a96238986830bd5668c12fbb9bb7dd52154c90bfc215ef68a7237e746a6ecfe5"
       }
     }
   },
-  "sealedProvenanceDigest": "d51dc2d22c36c68f6c2dbb3aa8ac477eb56affed373720c1b36cf82570137940",
+  "sealedProvenanceDigest": "93fa9e53c69ea78baa98c728d520f86f2219d844bde1b6972806e0acd1e44816",
   "theoremRole": "product-final",
   "toolIdentity": {
     "generator": {
-      "path": "/Users/angerman/Projects/zw3rk/cabol-wt-v04-blaster/.blaster-lake-cache/repair/v05/build/default/src/cabol.exe",
-      "sha256": "5dcc0aa01e3aa09718a50579339a0683779cbda599207db649388dce13ed614c"
+      "path": "/Users/angerman/Projects/zw3rk/cabol-wt-v04-blaster/.blaster-lake-cache/repair/v06/build/default/src/cabol.exe",
+      "sha256": "4b61813df063199f9b103343309675e289d88f776ae6e14fd17aac3c74e5a3ee"
     },
     "generatorRevision": {
       "dirty": false,
-      "gitRevision": "2c3dab0b8cea30b87bcfd70890b7b04bce1dab74"
+      "gitRevision": "819780af593a576786e820754ad0f596f916e144"
     },
     "provenance": {
       "path": "scripts/blaster_provenance.py",
@@ -247,9 +247,9 @@
     },
     "runner": {
       "path": "scripts/run_blaster_manifest.sh",
-      "sha256": "65c41a5fc70d9c34e44ee2411240f5ca3b6b1609ab2682e725634f6930429906"
+      "sha256": "a96238986830bd5668c12fbb9bb7dd52154c90bfc215ef68a7237e746a6ecfe5"
     }
   },
-  "toolIdentityDigest": "c16bfd5593a664d1bc8c915a0e9401821913a197c0994c983966fe968dc6282e",
-  "wallClockSeconds": 1823.362
+  "toolIdentityDigest": "54447d014872eacc8c5ad67de8517ee95a24d63f8220d27fa9a367dc93a0dadb",
+  "wallClockSeconds": 1281.781
 }

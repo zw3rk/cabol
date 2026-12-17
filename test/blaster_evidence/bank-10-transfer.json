@@ -1,20 +1,20 @@
 {
   "axiomCheck": {
     "declarationSetDigest": "deac1971abc774adfc7514e94bdb6290d3bb2c3167886e3ec923479ac3d75869",
-    "logPath": "test/blaster_evidence/campaign-v03/bank-10-transfer/attempt-3/axiom.log",
+    "logPath": "test/blaster_evidence/campaign-v03/bank-10-transfer/attempt-6/axiom.log",
     "outcome": "pass",
     "policyVersion": "cabol.blaster.axiom-policy/v2"
   },
   "cabol": "test/contracts/bank_10_transfer_negative_second_output_defect.cabol",
-  "cabolHash": "abe388f19aef4fd863e03cd38a5f38cb5eebc706b41b0c48c08709011803f0b7",
-  "digest": "ca5d8a385c2e5a62ad8e0b2ade241ef75058656d396c33122bfdb3da7c649fa5",
+  "cabolHash": "0a65431ecee80b767f39ec57a6e07f6cd9c33b5948f6df1496041e05f78de99c",
+  "digest": "de6b8079ec966957b48b71afa433540d1160add2401f070cef09f458b2b8d97f",
   "evidenceFormat": "proof-run-v3",
   "formalMethodsOnly": true,
   "id": "bank-10-transfer",
-  "logDigest": "ca5d8a385c2e5a62ad8e0b2ade241ef75058656d396c33122bfdb3da7c649fa5",
-  "logPath": "test/blaster_evidence/campaign-v03/bank-10-transfer/attempt-3/bounded.log",
-  "note": "campaign-v03 attempt 3",
-  "recordedAt": "2026-12-16T17:50:52Z",
+  "logDigest": "de6b8079ec966957b48b71afa433540d1160add2401f070cef09f458b2b8d97f",
+  "logPath": "test/blaster_evidence/campaign-v03/bank-10-transfer/attempt-6/bounded.log",
+  "note": "campaign-v03 attempt 6",
+  "recordedAt": "2026-12-17T11:43:35Z",
   "result": "Valid",
   "runnerExit": 0,
   "schemaVersion": 3,
@@ -22,8 +22,8 @@
     "evidenceEligible": true,
     "outcome": "Valid",
     "phase": "terminal-proof",
-    "proofToolDigest": "0ea9d5e66af3d6f6c32113a8b46477b7a571670aa796403b0ae6337721b7f0e8",
-    "provenanceDigest": "11795747907de7f4eabee0fe085ccf5a4759b7a036796774556e15e74e21b8e0",
+    "proofToolDigest": "9347d07b3fcda51ea3878f2b8969ff976ac9136b3123654d52195f5be0ab24b2",
+    "provenanceDigest": "fb52ca013fe62268628cbb6bd4d71e0d2d46a591077f44645d3762cfc4f55fd4",
     "runnerExit": 0,
     "schema": "cabol.blaster.proof-completion/v1",
     "targets": [
@@ -33,39 +33,39 @@
       "CabolBlaster.Diagnostics"
     ],
     "theoremObject": {
-      "path": "test/blaster_evidence/campaign-v03/bank-10-transfer/attempt-3/workspace/bank-10-transfer.blaster/.lake/build/lib/lean/CabolBlaster/Theorems.olean",
-      "sha256": "19b469fcbc9e6291cbf2128092603fd8116be355b4984f8c4c2f3ee168070191"
+      "path": "test/blaster_evidence/campaign-v03/bank-10-transfer/attempt-6/workspace/bank-10-transfer.blaster/.lake/build/lib/lean/CabolBlaster/Theorems.olean",
+      "sha256": "b424fc9c431485cabb93fc9fbb358a483f2f1aee6ff92dbf734bc4be1d266e5a"
     },
-    "toolIdentityDigest": "c16bfd5593a664d1bc8c915a0e9401821913a197c0994c983966fe968dc6282e",
+    "toolIdentityDigest": "54447d014872eacc8c5ad67de8517ee95a24d63f8220d27fa9a367dc93a0dadb",
     "toolMode": "nix-flake"
   },
-  "sealedCompletionDigest": "458fa42e9288d84083159af124f39da3482b8927ddb23eb9b842e45ac3bdde90",
+  "sealedCompletionDigest": "1851f9ef132de0be5f6e8b2bb75705b18ffca6e211f0cfa7377b398740fdd942",
   "sealedProvenance": {
     "artifacts": {
       "flat": {
-        "path": "test/blaster_evidence/campaign-v03/bank-10-transfer/attempt-3/workspace/bank-10-transfer.blaster/artifacts/bank_10_transfer_negative_second_output_defect.flat",
-        "sha256": "c6651f6f7ad79edb0b0980f7e17f49be28ff52af932c35f2bec35e2e3bbfde7b"
+        "path": "test/blaster_evidence/campaign-v03/bank-10-transfer/attempt-6/workspace/bank-10-transfer.blaster/artifacts/bank_10_transfer_negative_second_output_defect.flat",
+        "sha256": "d3fbb5552031ad29c143d90f30e422a60d5dd59c0d0ccecdef17f499ed97c458"
       },
       "singleCborHex": {
-        "path": "test/blaster_evidence/campaign-v03/bank-10-transfer/attempt-3/workspace/bank-10-transfer.blaster/artifacts/bank_10_transfer_negative_second_output_defect.single-cbor.hex",
-        "sha256": "eb6fad58da9267a11f9acba0e08ec1dc324e5e924a7b5ee4cd2913289565db9a"
+        "path": "test/blaster_evidence/campaign-v03/bank-10-transfer/attempt-6/workspace/bank-10-transfer.blaster/artifacts/bank_10_transfer_negative_second_output_defect.single-cbor.hex",
+        "sha256": "4a219c25e0ee034daa684f89ed43d509e5785f0b445a906eacdedb1db730e4e4"
       },
       "uplc": {
-        "path": "test/blaster_evidence/campaign-v03/bank-10-transfer/attempt-3/workspace/bank-10-transfer.blaster/artifacts/bank_10_transfer_negative_second_output_defect.uplc",
-        "sha256": "b3fc750b45140f5c94d050f007c9d40b5d5ba43743e3e8825c880e387a8d638c"
+        "path": "test/blaster_evidence/campaign-v03/bank-10-transfer/attempt-6/workspace/bank-10-transfer.blaster/artifacts/bank_10_transfer_negative_second_output_defect.uplc",
+        "sha256": "6d84362add894b7d7568b613e920c64f5983746b6710f2cb2e0c0c7f7933605f"
       }
     },
     "buildInputs": {
       "lakeManifest": {
-        "path": "test/blaster_evidence/campaign-v03/bank-10-transfer/attempt-3/workspace/bank-10-transfer.blaster/lake-manifest.json",
+        "path": "test/blaster_evidence/campaign-v03/bank-10-transfer/attempt-6/workspace/bank-10-transfer.blaster/lake-manifest.json",
         "sha256": "374fde587bf18be7b38f053cae16d71c4157069ce22966e972e3f8263885643a"
       },
       "lakefile": {
-        "path": "test/blaster_evidence/campaign-v03/bank-10-transfer/attempt-3/workspace/bank-10-transfer.blaster/lakefile.lean",
+        "path": "test/blaster_evidence/campaign-v03/bank-10-transfer/attempt-6/workspace/bank-10-transfer.blaster/lakefile.lean",
         "sha256": "dbef3a91c46b1ec4f818bc212441cae8b950ea4834bd8b72504dbe82166299d9"
       },
       "leanToolchain": {
-        "path": "test/blaster_evidence/campaign-v03/bank-10-transfer/attempt-3/workspace/bank-10-transfer.blaster/lean-toolchain",
+        "path": "test/blaster_evidence/campaign-v03/bank-10-transfer/attempt-6/workspace/bank-10-transfer.blaster/lean-toolchain",
         "sha256": "42779d67b81608af8a12aa4328d2ab47ca201925b3b2bd68369587b5340bb434"
       }
     },
@@ -112,17 +112,17 @@
         "schema": "cabol.blaster.dependency-tree/v1",
         "symlinks": "reject"
       },
-      "treeSetDigest": "9a8aceaa2c33b1ee6134df5c185136f61d185b9f05386adcc70642397c93318f",
+      "treeSetDigest": "50d2a5d67b436c6b74c9d3610776e5e47c7af662a32ea4eec62eb162e4d98aae",
       "trees": [
         {
-          "byteCount": 2110281,
+          "byteCount": 2110304,
           "declaredName": "Lean-blaster",
           "fileCount": 214,
           "lockType": "path",
           "name": "Blaster",
-          "path": "test/blaster_evidence/campaign-v03/bank-10-transfer/attempt-3/workspace/bank-10-transfer.blaster/.lake/packages/Blaster",
+          "path": "test/blaster_evidence/campaign-v03/bank-10-transfer/attempt-6/workspace/bank-10-transfer.blaster/.lake/packages/Blaster",
           "rev": "402f6d22c1fc42e6e26255faac77e15b2450e4ab",
-          "sha256": "ab819807cab97e5ddb22837745ea5aae37c2a367c3d1ee2e89527f818931ed92",
+          "sha256": "694bfbc7503e38d151aafc3cdf5171dc80aee8835b4f1062aa78c4c50de55f34",
           "url": "https://github.com/input-output-hk/Lean-blaster"
         },
         {
@@ -131,7 +131,7 @@
           "fileCount": 53,
           "lockType": "path",
           "name": "CardanoLedgerApi",
-          "path": "test/blaster_evidence/campaign-v03/bank-10-transfer/attempt-3/workspace/bank-10-transfer.blaster/.lake/packages/CardanoLedgerApi",
+          "path": "test/blaster_evidence/campaign-v03/bank-10-transfer/attempt-6/workspace/bank-10-transfer.blaster/.lake/packages/CardanoLedgerApi",
           "rev": "577e3eb03b5be09354cfdb1c0d0c12e9e16541a0",
           "sha256": "9c380ce7cae63e45f63a93079307abe63b6dbc168ee2033763ce5734f437e01c",
           "url": "https://github.com/input-output-hk/CardanoLedgerApiBlaster"
@@ -142,7 +142,7 @@
           "fileCount": 1187,
           "lockType": "path",
           "name": "PlutusCore",
-          "path": "test/blaster_evidence/campaign-v03/bank-10-transfer/attempt-3/workspace/bank-10-transfer.blaster/.lake/packages/PlutusCore",
+          "path": "test/blaster_evidence/campaign-v03/bank-10-transfer/attempt-6/workspace/bank-10-transfer.blaster/.lake/packages/PlutusCore",
           "rev": "0cc9b4604afc33eb3df9c1d44faeeadf63044869",
           "sha256": "01fb8aa18313b119f6b33941b10e34f15fa703e06d50986ab1a69674df4ca6fe",
           "url": "https://github.com/input-output-hk/PlutusCoreBlaster"
@@ -151,32 +151,32 @@
     },
     "leanSources": {
       "diagnostics": {
-        "path": "test/blaster_evidence/campaign-v03/bank-10-transfer/attempt-3/workspace/bank-10-transfer.blaster/CabolBlaster/Diagnostics.lean",
+        "path": "test/blaster_evidence/campaign-v03/bank-10-transfer/attempt-6/workspace/bank-10-transfer.blaster/CabolBlaster/Diagnostics.lean",
         "sha256": "4f4af6fbd0b25779eaf342efad441a988db1ee6e18459d35a2c9207f87e299dd"
       },
       "obligations": {
-        "path": "test/blaster_evidence/campaign-v03/bank-10-transfer/attempt-3/workspace/bank-10-transfer.blaster/CabolBlaster/Obligations.lean",
-        "sha256": "e123e2f78365f6bc2b2096b8b139026ec128dfc0ee72cceed03089d55153fd23"
+        "path": "test/blaster_evidence/campaign-v03/bank-10-transfer/attempt-6/workspace/bank-10-transfer.blaster/CabolBlaster/Obligations.lean",
+        "sha256": "3a7f2c117058c6dd3c3398f5db644572ad730ff7a0d9b96ddc4d188ccc7e569f"
       },
       "optimize": {
-        "path": "test/blaster_evidence/campaign-v03/bank-10-transfer/attempt-3/workspace/bank-10-transfer.blaster/CabolBlaster/Optimize.lean",
+        "path": "test/blaster_evidence/campaign-v03/bank-10-transfer/attempt-6/workspace/bank-10-transfer.blaster/CabolBlaster/Optimize.lean",
         "sha256": "7ab97ab31c010536803fe24a8f972ecde1b774cbfaf681d62bb4758914f7736f"
       },
       "prepared": {
-        "path": "test/blaster_evidence/campaign-v03/bank-10-transfer/attempt-3/workspace/bank-10-transfer.blaster/CabolBlaster/Prepared.lean",
-        "sha256": "d5309dc84f5f71620abb3740d5b2ce05e6197de3b835e79796598678df983545"
+        "path": "test/blaster_evidence/campaign-v03/bank-10-transfer/attempt-6/workspace/bank-10-transfer.blaster/CabolBlaster/Prepared.lean",
+        "sha256": "fc81d8ae011e5b1afdd570f936ff49d7198716cdc567f3608794db52079668c6"
       },
       "root": {
-        "path": "test/blaster_evidence/campaign-v03/bank-10-transfer/attempt-3/workspace/bank-10-transfer.blaster/CabolBlaster.lean",
+        "path": "test/blaster_evidence/campaign-v03/bank-10-transfer/attempt-6/workspace/bank-10-transfer.blaster/CabolBlaster.lean",
         "sha256": "314f2a26e53af6bdb72388157d9cee7b32ba6a220f129da32c232839c2219709"
       },
       "spec": {
-        "path": "test/blaster_evidence/campaign-v03/bank-10-transfer/attempt-3/workspace/bank-10-transfer.blaster/CabolBlaster/Spec.lean",
+        "path": "test/blaster_evidence/campaign-v03/bank-10-transfer/attempt-6/workspace/bank-10-transfer.blaster/CabolBlaster/Spec.lean",
         "sha256": "e93acef0972f31b20abad5f68fc5dc59c4dbc53576ab9131ed4923a2c13e9f4b"
       },
       "theorems": {
-        "path": "test/blaster_evidence/campaign-v03/bank-10-transfer/attempt-3/workspace/bank-10-transfer.blaster/CabolBlaster/Theorems.lean",
-        "sha256": "bd66671afa248d4912c09b0566a82ef381d6b07da9a6483f28ae52c77b5d4a94"
+        "path": "test/blaster_evidence/campaign-v03/bank-10-transfer/attempt-6/workspace/bank-10-transfer.blaster/CabolBlaster/Theorems.lean",
+        "sha256": "d7d50eed9842e672e6e744f6f763449149453abc4033c8a31323ceea937a20fa"
       }
     },
     "phase": "post-generation-post-patch",
@@ -184,12 +184,12 @@
       "path": "scripts/blaster_prep_cek.patch",
       "sha256": "e16ba44a3cbaf005a8755c414623c56f3ea55b06de44eaf5cbe99b77235d105b",
       "state": "applied",
-      "targetPath": "test/blaster_evidence/campaign-v03/bank-10-transfer/attempt-3/workspace/bank-10-transfer.blaster/.lake/packages/PlutusCore/PlutusCore/UPLC/PreProcess.lean",
+      "targetPath": "test/blaster_evidence/campaign-v03/bank-10-transfer/attempt-6/workspace/bank-10-transfer.blaster/.lake/packages/PlutusCore/PlutusCore/UPLC/PreProcess.lean",
       "targetSha256": "c26279b78875dbbc2e4dbd2fa9b49d9ac7dbb1f22d0c6aae71c1b9509e3e984d"
     },
     "projectManifest": {
-      "path": "test/blaster_evidence/campaign-v03/bank-10-transfer/attempt-3/workspace/bank-10-transfer.blaster/manifest.json",
-      "sha256": "e132b5bd216d6cdf1a051941dbdd7d3c91617315c12558cd2d39734868985fef"
+      "path": "test/blaster_evidence/campaign-v03/bank-10-transfer/attempt-6/workspace/bank-10-transfer.blaster/manifest.json",
+      "sha256": "9eb067d4a042f47d8f368d36bcb8ee613a2ce74509eed42e04aa6c8e0684c6dd"
     },
     "proofTool": {
       "authority": "nix-flake",
@@ -199,7 +199,7 @@
       },
       "flakeNix": {
         "path": "/Users/angerman/Projects/zw3rk/cabol-wt-v04-blaster/flake.nix",
-        "sha256": "fd91ba74cc1d493b7eaecad485abde7226e22f11f7cf75c9e82f2667eb9ed9d8"
+        "sha256": "9be9e229f0e71ff0d5be3b911fc6fcf13552bd789641497d50bb9591ac14a63b"
       },
       "lakePath": "/nix/store/9yqfk4j4ax9npy258c7sf0jmwipz36dv-cabol-blaster-proof-tools/bin/lake",
       "lakeResolvedPath": "/nix/store/qarsig4d3j17yidjqa8rnigvkijr131z-lean/bin/lake",
@@ -209,16 +209,16 @@
     "schema": "cabol.blaster.provenance/v1",
     "source": {
       "path": "test/contracts/bank_10_transfer_negative_second_output_defect.cabol",
-      "sha256": "abe388f19aef4fd863e03cd38a5f38cb5eebc706b41b0c48c08709011803f0b7"
+      "sha256": "0a65431ecee80b767f39ec57a6e07f6cd9c33b5948f6df1496041e05f78de99c"
     },
     "toolIdentity": {
       "generator": {
-        "path": "/Users/angerman/Projects/zw3rk/cabol-wt-v04-blaster/.blaster-lake-cache/repair/v05/build/default/src/cabol.exe",
-        "sha256": "5dcc0aa01e3aa09718a50579339a0683779cbda599207db649388dce13ed614c"
+        "path": "/Users/angerman/Projects/zw3rk/cabol-wt-v04-blaster/.blaster-lake-cache/repair/v06/build/default/src/cabol.exe",
+        "sha256": "4b61813df063199f9b103343309675e289d88f776ae6e14fd17aac3c74e5a3ee"
       },
       "generatorRevision": {
         "dirty": false,
-        "gitRevision": "2c3dab0b8cea30b87bcfd70890b7b04bce1dab74"
+        "gitRevision": "819780af593a576786e820754ad0f596f916e144"
       },
       "provenance": {
         "path": "scripts/blaster_provenance.py",
@@ -226,20 +226,20 @@
       },
       "runner": {
         "path": "scripts/run_blaster_manifest.sh",
-        "sha256": "65c41a5fc70d9c34e44ee2411240f5ca3b6b1609ab2682e725634f6930429906"
+        "sha256": "a96238986830bd5668c12fbb9bb7dd52154c90bfc215ef68a7237e746a6ecfe5"
       }
     }
   },
-  "sealedProvenanceDigest": "11795747907de7f4eabee0fe085ccf5a4759b7a036796774556e15e74e21b8e0",
+  "sealedProvenanceDigest": "fb52ca013fe62268628cbb6bd4d71e0d2d46a591077f44645d3762cfc4f55fd4",
   "theoremRole": "product-final",
   "toolIdentity": {
     "generator": {
-      "path": "/Users/angerman/Projects/zw3rk/cabol-wt-v04-blaster/.blaster-lake-cache/repair/v05/build/default/src/cabol.exe",
-      "sha256": "5dcc0aa01e3aa09718a50579339a0683779cbda599207db649388dce13ed614c"
+      "path": "/Users/angerman/Projects/zw3rk/cabol-wt-v04-blaster/.blaster-lake-cache/repair/v06/build/default/src/cabol.exe",
+      "sha256": "4b61813df063199f9b103343309675e289d88f776ae6e14fd17aac3c74e5a3ee"
     },
     "generatorRevision": {
       "dirty": false,
-      "gitRevision": "2c3dab0b8cea30b87bcfd70890b7b04bce1dab74"
+      "gitRevision": "819780af593a576786e820754ad0f596f916e144"
     },
     "provenance": {
       "path": "scripts/blaster_provenance.py",
@@ -247,9 +247,9 @@
     },
     "runner": {
       "path": "scripts/run_blaster_manifest.sh",
-      "sha256": "65c41a5fc70d9c34e44ee2411240f5ca3b6b1609ab2682e725634f6930429906"
+      "sha256": "a96238986830bd5668c12fbb9bb7dd52154c90bfc215ef68a7237e746a6ecfe5"
     }
   },
-  "toolIdentityDigest": "c16bfd5593a664d1bc8c915a0e9401821913a197c0994c983966fe968dc6282e",
-  "wallClockSeconds": 804.886
+  "toolIdentityDigest": "54447d014872eacc8c5ad67de8517ee95a24d63f8220d27fa9a367dc93a0dadb",
+  "wallClockSeconds": 278.166
 }

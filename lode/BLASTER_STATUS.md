@@ -1,9 +1,9 @@
 # Blaster fixture status (machine-derived)
 
-Generated: `2026-12-17T07:02:19Z` — **do not hand-edit**.
+Generated: `2026-12-17T12:03:06Z` — **do not hand-edit**.
 Regenerate: `make blaster-status` / `python3 scripts/blaster_status.py --write`.
 
-Corpus: **24** fixtures; **product-closed: 5**.
+Corpus: **24** fixtures; **product-closed: 13**.
 
 Only the rows marked product-closed count toward the current total.
 The registry lists direct proofs and refinement proofs separately.
@@ -44,16 +44,16 @@ residual bank.
 | `bank-01-deposit` | refinement | 6 | moderate | partial | both | Valid | yes | product-closed |
 | `bank-02-mutual-exclusion` | direct | 3 | thin | yes | none | stale | no | unverified |
 | `bank-03-increase-balance` | direct | 3 | thin | yes | none | Valid | yes | product-closed |
-| `bank-04-lifecycle` | refinement | 5 | moderate | partial | both | stale | no | pattern-closed |
-| `bank-05-misconfiguration` | refinement | 5 | moderate | partial | both | stale | no | pattern-closed |
+| `bank-04-lifecycle` | refinement | 5 | moderate | partial | both | Valid | yes | product-closed |
+| `bank-05-misconfiguration` | refinement | 5 | moderate | partial | both | Valid | yes | product-closed |
 | `bank-06-free-mint` | direct | 2 | thin | partial | none | stale | no | unverified |
-| `bank-07-no-mint-no-problem` | refinement | 6 | moderate | partial | both | stale | no | pattern-closed |
-| `bank-08-self-collision` | refinement | 6 | moderate | partial | both | stale | no | pattern-closed |
+| `bank-07-no-mint-no-problem` | refinement | 6 | moderate | partial | both | Valid | yes | product-closed |
+| `bank-08-self-collision` | refinement | 6 | moderate | partial | both | Valid | yes | product-closed |
 | `bank-09-twin-bank` | refinement | 10 | strong | yes | reverse-only | stale | no | pattern-closed |
-| `bank-10-transfer` | refinement | 7 | moderate | partial | reverse-only | stale | no | pattern-closed |
-| `bank-11-cheques` | direct | 5 | moderate | yes | none | stale | no | unverified |
-| `bank-12-free-pass` | direct | 6 | moderate | yes | none | stale | no | unverified |
-| `bank-13-almost-there` | direct | 8 | strong | partial | none | stale | no | unverified |
+| `bank-10-transfer` | refinement | 7 | moderate | partial | reverse-only | Valid | yes | product-closed |
+| `bank-11-cheques` | direct | 5 | moderate | yes | none | Valid | yes | product-closed |
+| `bank-12-free-pass` | direct | 6 | moderate | yes | none | Valid | yes | product-closed |
+| `bank-13-almost-there` | direct | 8 | strong | partial | none | Valid | yes | product-closed |
 
 ## Open residual rows
 
@@ -66,16 +66,8 @@ residual bank.
 - `ctf-10-king-of-cardano`: legacy-unsealed receipt: source hash mismatch, result=stale
 - `bank-00-core-invariant`: legacy-unsealed receipt: source hash mismatch, result=stale
 - `bank-02-mutual-exclusion`: legacy-unsealed receipt: source hash mismatch, result=stale
-- `bank-04-lifecycle`: legacy-unsealed receipt: source hash mismatch, result=stale
-- `bank-05-misconfiguration`: legacy-unsealed receipt: source hash mismatch, result=stale
 - `bank-06-free-mint`: legacy-unsealed receipt: source hash mismatch, result=stale
-- `bank-07-no-mint-no-problem`: legacy-unsealed receipt: source hash mismatch, result=stale
-- `bank-08-self-collision`: legacy-unsealed receipt: source hash mismatch, result=stale
 - `bank-09-twin-bank`: legacy-unsealed receipt: source hash mismatch, result=stale
-- `bank-10-transfer`: sealed provenance hash mismatch: proofTool.flakeNix, no universal_lift (anti-fake-close), result=stale, no evidence digest
-- `bank-11-cheques`: sealed provenance hash mismatch: proofTool.flakeNix, result=stale, no evidence digest
-- `bank-12-free-pass`: sealed provenance hash mismatch: proofTool.flakeNix, result=stale, no evidence digest
-- `bank-13-almost-there`: sealed provenance hash mismatch: proofTool.flakeNix, result=stale, no evidence digest
 
 ## Residual strength (REJECT-count proxy)
 

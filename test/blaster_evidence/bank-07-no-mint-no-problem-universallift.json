@@ -1,39 +1,39 @@
 {
   "buildInputs": {
     "lakeManifest": {
-      "path": "test/blaster_evidence/campaign-v03/bank-07-no-mint-no-problem/attempt-3/workspace/ul/bank-07-no-mint-no-problem.blaster/lake-manifest.json",
+      "path": "test/blaster_evidence/campaign-v03/bank-07-no-mint-no-problem/attempt-4/workspace/ul/bank-07-no-mint-no-problem.blaster/lake-manifest.json",
       "sha256": "374fde587bf18be7b38f053cae16d71c4157069ce22966e972e3f8263885643a"
     },
     "lakefile": {
-      "path": "test/blaster_evidence/campaign-v03/bank-07-no-mint-no-problem/attempt-3/workspace/ul/bank-07-no-mint-no-problem.blaster/lakefile.lean",
+      "path": "test/blaster_evidence/campaign-v03/bank-07-no-mint-no-problem/attempt-4/workspace/ul/bank-07-no-mint-no-problem.blaster/lakefile.lean",
       "sha256": "dbef3a91c46b1ec4f818bc212441cae8b950ea4834bd8b72504dbe82166299d9"
     },
     "leanToolchain": {
-      "path": "test/blaster_evidence/campaign-v03/bank-07-no-mint-no-problem/attempt-3/workspace/ul/bank-07-no-mint-no-problem.blaster/lean-toolchain",
+      "path": "test/blaster_evidence/campaign-v03/bank-07-no-mint-no-problem/attempt-4/workspace/ul/bank-07-no-mint-no-problem.blaster/lean-toolchain",
       "sha256": "42779d67b81608af8a12aa4328d2ab47ca201925b3b2bd68369587b5340bb434"
     }
   },
-  "cabolHash": "3fe11feb814c994604dd4cb3ec828ceeb8626cbc50651c8c77346de9a7679f5c",
+  "cabolHash": "2dcac0e2967f8e0ddc478adc5509624e47ca1b188304683b4458b8d9e0b6d634",
   "commandTarget": "CabolBlaster.UniversalLift",
   "completion": {
     "evidenceEligible": true,
     "outcome": "Valid",
     "phase": "terminal-proof",
     "proofToolDigest": "9347d07b3fcda51ea3878f2b8969ff976ac9136b3123654d52195f5be0ab24b2",
-    "provenanceDigest": "c8ad939bbf0dc1da7338b984d57494dbfb74e32cff7f1d6919c7b9d7225d7894",
+    "provenanceDigest": "5aa1c702449ff544649fe5f724e4c2cd99edcd4b2a711332479dc9004481908e",
     "runnerExit": 0,
     "schema": "cabol.blaster.proof-completion/v1",
     "targets": [
       "CabolBlaster.UniversalLift"
     ],
     "theoremObject": {
-      "path": "test/blaster_evidence/campaign-v03/bank-07-no-mint-no-problem/attempt-3/workspace/ul/bank-07-no-mint-no-problem.blaster/.lake/build/lib/lean/CabolBlaster/UniversalLift.olean",
-      "sha256": "e45c9382182514c77619b4328a50c5adf446da20fde097ebe14b7eb56e709eb5"
+      "path": "test/blaster_evidence/campaign-v03/bank-07-no-mint-no-problem/attempt-4/workspace/ul/bank-07-no-mint-no-problem.blaster/.lake/build/lib/lean/CabolBlaster/UniversalLift.olean",
+      "sha256": "161ffa34c195e8f0bec676add4b7484fefefa441bc91719b53450e6efb3c06a5"
     },
-    "toolIdentityDigest": "5bc4b30d7c0ec79f92e581db857781a488ff695906a3af785604298a8f9ee190",
+    "toolIdentityDigest": "54447d014872eacc8c5ad67de8517ee95a24d63f8220d27fa9a367dc93a0dadb",
     "toolMode": "nix-flake"
   },
-  "deepPinClosure": "98770333ed49c1ae86a5ca317ead67b25c4066455f5695e37864e8f7409264e5",
+  "deepPinClosure": "2027419df8be2f76cce2a1df49b827d17333ace0c5a32a428ee6bfdcdb26e8e1",
   "dependencies": {
     "declared": {
       "CardanoLedgerApiBlaster": {
@@ -77,7 +77,7 @@
       "schema": "cabol.blaster.dependency-tree/v1",
       "symlinks": "reject"
     },
-    "treeSetDigest": "242580e2d103ad812f7d65b0459f1e78bb71dc791e25dc0db8907e38f60bd0e5",
+    "treeSetDigest": "2f69e239a45e3679c35c6b2de2b4f12c575d183af3356df27810fe69068c1d32",
     "trees": [
       {
         "byteCount": 2110304,
@@ -85,7 +85,7 @@
         "fileCount": 214,
         "lockType": "path",
         "name": "Blaster",
-        "path": "test/blaster_evidence/campaign-v03/bank-07-no-mint-no-problem/attempt-3/workspace/ul/bank-07-no-mint-no-problem.blaster/.lake/packages/Blaster",
+        "path": "test/blaster_evidence/campaign-v03/bank-07-no-mint-no-problem/attempt-4/workspace/ul/bank-07-no-mint-no-problem.blaster/.lake/packages/Blaster",
         "rev": "402f6d22c1fc42e6e26255faac77e15b2450e4ab",
         "sha256": "694bfbc7503e38d151aafc3cdf5171dc80aee8835b4f1062aa78c4c50de55f34",
         "url": "https://github.com/input-output-hk/Lean-blaster"
@@ -96,7 +96,7 @@
         "fileCount": 53,
         "lockType": "path",
         "name": "CardanoLedgerApi",
-        "path": "test/blaster_evidence/campaign-v03/bank-07-no-mint-no-problem/attempt-3/workspace/ul/bank-07-no-mint-no-problem.blaster/.lake/packages/CardanoLedgerApi",
+        "path": "test/blaster_evidence/campaign-v03/bank-07-no-mint-no-problem/attempt-4/workspace/ul/bank-07-no-mint-no-problem.blaster/.lake/packages/CardanoLedgerApi",
         "rev": "577e3eb03b5be09354cfdb1c0d0c12e9e16541a0",
         "sha256": "9c380ce7cae63e45f63a93079307abe63b6dbc168ee2033763ce5734f437e01c",
         "url": "https://github.com/input-output-hk/CardanoLedgerApiBlaster"
@@ -107,7 +107,7 @@
         "fileCount": 1187,
         "lockType": "path",
         "name": "PlutusCore",
-        "path": "test/blaster_evidence/campaign-v03/bank-07-no-mint-no-problem/attempt-3/workspace/ul/bank-07-no-mint-no-problem.blaster/.lake/packages/PlutusCore",
+        "path": "test/blaster_evidence/campaign-v03/bank-07-no-mint-no-problem/attempt-4/workspace/ul/bank-07-no-mint-no-problem.blaster/.lake/packages/PlutusCore",
         "rev": "0cc9b4604afc33eb3df9c1d44faeeadf63044869",
         "sha256": "01fb8aa18313b119f6b33941b10e34f15fa703e06d50986ab1a69674df4ca6fe",
         "url": "https://github.com/input-output-hk/PlutusCoreBlaster"
@@ -119,42 +119,42 @@
   "generatedInputs": {
     "leanSources": {
       "diagnostics": {
-        "path": "test/blaster_evidence/campaign-v03/bank-07-no-mint-no-problem/attempt-3/workspace/ul/bank-07-no-mint-no-problem.blaster/CabolBlaster/Diagnostics.lean",
+        "path": "test/blaster_evidence/campaign-v03/bank-07-no-mint-no-problem/attempt-4/workspace/ul/bank-07-no-mint-no-problem.blaster/CabolBlaster/Diagnostics.lean",
         "sha256": "dea8c8788925cd4cd869834473f8e1a3a8e399dfc3a70ee249e90361c992d7b0"
       },
       "obligations": {
-        "path": "test/blaster_evidence/campaign-v03/bank-07-no-mint-no-problem/attempt-3/workspace/ul/bank-07-no-mint-no-problem.blaster/CabolBlaster/Obligations.lean",
-        "sha256": "7431af112e159090eb0adaea530be65d70d9ea2fba0b3145c726eab4d68591bb"
+        "path": "test/blaster_evidence/campaign-v03/bank-07-no-mint-no-problem/attempt-4/workspace/ul/bank-07-no-mint-no-problem.blaster/CabolBlaster/Obligations.lean",
+        "sha256": "b4e46c971614b7c7153b6f4a81e14580294602d6bafc38529c2509804e2c1621"
       },
       "optimize": {
-        "path": "test/blaster_evidence/campaign-v03/bank-07-no-mint-no-problem/attempt-3/workspace/ul/bank-07-no-mint-no-problem.blaster/CabolBlaster/Optimize.lean",
+        "path": "test/blaster_evidence/campaign-v03/bank-07-no-mint-no-problem/attempt-4/workspace/ul/bank-07-no-mint-no-problem.blaster/CabolBlaster/Optimize.lean",
         "sha256": "d3498ec0231a12ca4946775892e4f3340aefb48edfbdc3a9fa6bf66bc667f5fd"
       },
       "prepared": {
-        "path": "test/blaster_evidence/campaign-v03/bank-07-no-mint-no-problem/attempt-3/workspace/ul/bank-07-no-mint-no-problem.blaster/CabolBlaster/Prepared.lean",
+        "path": "test/blaster_evidence/campaign-v03/bank-07-no-mint-no-problem/attempt-4/workspace/ul/bank-07-no-mint-no-problem.blaster/CabolBlaster/Prepared.lean",
         "sha256": "f82d92776b975eb3d0bc3de1a9b7ef7a79293715243aabc28a2026ec7bb6d446"
       },
       "root": {
-        "path": "test/blaster_evidence/campaign-v03/bank-07-no-mint-no-problem/attempt-3/workspace/ul/bank-07-no-mint-no-problem.blaster/CabolBlaster.lean",
+        "path": "test/blaster_evidence/campaign-v03/bank-07-no-mint-no-problem/attempt-4/workspace/ul/bank-07-no-mint-no-problem.blaster/CabolBlaster.lean",
         "sha256": "314f2a26e53af6bdb72388157d9cee7b32ba6a220f129da32c232839c2219709"
       },
       "spec": {
-        "path": "test/blaster_evidence/campaign-v03/bank-07-no-mint-no-problem/attempt-3/workspace/ul/bank-07-no-mint-no-problem.blaster/CabolBlaster/Spec.lean",
+        "path": "test/blaster_evidence/campaign-v03/bank-07-no-mint-no-problem/attempt-4/workspace/ul/bank-07-no-mint-no-problem.blaster/CabolBlaster/Spec.lean",
         "sha256": "8e5fdae8184a98ca82cbfff7dba1091381ff25102fa32b3af53e08a491377cdc"
       },
       "theorems": {
-        "path": "test/blaster_evidence/campaign-v03/bank-07-no-mint-no-problem/attempt-3/workspace/ul/bank-07-no-mint-no-problem.blaster/CabolBlaster/Theorems.lean",
-        "sha256": "6250ecc7971de8d8027635c4a36885bf35cbe8c996905b78999ae6480bd867dc"
+        "path": "test/blaster_evidence/campaign-v03/bank-07-no-mint-no-problem/attempt-4/workspace/ul/bank-07-no-mint-no-problem.blaster/CabolBlaster/Theorems.lean",
+        "sha256": "4676e4b39ad38e6a7c74eb11ebce5a4d300b6d880385de062cc32d992d500173"
       }
     },
     "manifest": {
-      "path": "test/blaster_evidence/campaign-v03/bank-07-no-mint-no-problem/attempt-3/workspace/ul/bank-07-no-mint-no-problem.blaster/manifest.json",
-      "sha256": "d68a5056a4c1e7cbac79a0e2b92e060134919b77dfae36a0da0de377ccf9703a"
+      "path": "test/blaster_evidence/campaign-v03/bank-07-no-mint-no-problem/attempt-4/workspace/ul/bank-07-no-mint-no-problem.blaster/manifest.json",
+      "sha256": "9f815c1cdac2ee881441044c013335af1d4fb374d58ae69c3fa7c8a04839dd52"
     }
   },
   "id": "bank-07-no-mint-no-problem",
-  "logDigest": "a62fc9f632aa15304acea04edc9bfcf7daeffe742bc2cf6394bd49a2ba3b943b",
-  "logPath": "test/blaster_evidence/campaign-v03/bank-07-no-mint-no-problem/attempt-3/workspace/ul/oleans/bank-07-no-mint-no-problem-universallift.log",
+  "logDigest": "b51d7e16ce975b208cbb609b76ebf3b3f450e7b229ff61d01283f85ecd78ccc7",
+  "logPath": "test/blaster_evidence/campaign-v03/bank-07-no-mint-no-problem/attempt-4/workspace/ul/oleans/bank-07-no-mint-no-problem-universallift.log",
   "proofTool": {
     "authority": "nix-flake",
     "flakeLock": {
@@ -170,18 +170,18 @@
     "lakeSha256": "e31f24a67f16a10b9f1a296831e73426d27bc482bc411e13d2e8849be749729d",
     "proofToolsPath": "/nix/store/9yqfk4j4ax9npy258c7sf0jmwipz36dv-cabol-blaster-proof-tools"
   },
-  "recordedAt": "2026-12-17T06:44:08Z",
+  "recordedAt": "2026-12-17T07:58:22Z",
   "schemaVersion": 2,
-  "theoremObject": "e45c9382182514c77619b4328a50c5adf446da20fde097ebe14b7eb56e709eb5",
+  "theoremObject": "161ffa34c195e8f0bec676add4b7484fefefa441bc91719b53450e6efb3c06a5",
   "theoremRole": "universal-lift",
   "toolIdentity": {
     "generator": {
       "path": "/Users/angerman/Projects/zw3rk/cabol-wt-v04-blaster/.blaster-lake-cache/repair/v06/build/default/src/cabol.exe",
-      "sha256": "5686708ebf2de19210691b5f736783ebac50a3d471e903f5a0e10dd0d643a570"
+      "sha256": "4b61813df063199f9b103343309675e289d88f776ae6e14fd17aac3c74e5a3ee"
     },
     "generatorRevision": {
       "dirty": false,
-      "gitRevision": "c2b6705fc688e6d3eaea22dc0569f916c907914c"
+      "gitRevision": "819780af593a576786e820754ad0f596f916e144"
     },
     "provenance": {
       "path": "scripts/blaster_provenance.py",
