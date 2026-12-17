@@ -1589,6 +1589,22 @@ patch_proof_fastpath() {
 
   # Also repair existing proof workspaces before the warm-cache check.
   "$PYTHON3" "$SCRIPT_DIR/patch_blaster_match.py" "$normalize_match" || return 1
+  # A reverted tactic goal can contain assigned metavariables referencing
+  # the old local context. Resolve them before the translator's type check,
+  # including in an already patched workspace.
+  "$PYTHON3" - "$translate" <<'PY' || return 1
+import sys
+from pathlib import Path
+
+path = Path(sys.argv[1])
+text = path.read_text(encoding="utf-8")
+old = "let e' ← addAxioms (← toPropExpr e) (← findLocalAxioms)"
+new = "let e' ← addAxioms (← toPropExpr (← instantiateMVars e)) (← findLocalAxioms)"
+if text.count(old) + text.count(new) != 1:
+    raise SystemExit(f"unable to patch {path}: unexpected Translate.main input")
+if old in text:
+    path.write_text(text.replace(old, new), encoding="utf-8")
+PY
 
   if grep -qF "def cabolOptimizeSuccessState?" "$opt_app" && \
      grep -qF "def cabolRunDataListOpResidualSuccess?" "$opt_app" && \
