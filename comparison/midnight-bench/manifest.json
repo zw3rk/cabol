@@ -1,6 +1,6 @@
 {
   "generatedBy": "run_midnight_bench.py inventory (real host probes)",
-  "repoHead": "d96517e774ba8584ff9c9e6912ffc30903b44d5d",
+  "repoHead": "bda417da651e5ddf8cdb39e37c30c206ef3b2167",
   "tools": {
     "cabol": {
       "status": "available",
@@ -45,12 +45,16 @@
       "provenance": "nix midnight-tools (compactc-v0.31.1 archive, zkir 2.1.0)"
     },
     "compactc": {
-      "status": "unavailable",
-      "path": null,
-      "sha256": null,
-      "version": null,
+      "status": "available",
+      "path": "/Users/angerman/Projects/zw3rk/cabol/.scratch/midnight-tools/compactc/compactc",
+      "sha256": "d226e593b843772298b82804b106586b58023fd16fa4447c907ad2a6236b3434",
+      "version": "0.31.1",
+      "provenance": ".scratch/midnight-tools/compactc (compactc-v0.31.1 archive) or PATH/env COMPACTC_BIN",
       "rev": null,
-      "instructions": "Not found at .scratch/midnight-tools/compactc/compactc, on PATH, or via COMPACTC_BIN. Reproducible fetch (pinned by nix/midnight-tools.nix): download https://github.com/midnightntwrk/compact/releases/download/compactc-v0.31.1/compactc_v0.31.1_<platform>.zip, unpack under .scratch/midnight-tools/compactc/ (wrapper compactc execs the bundled compactc.bin; version 0.31.1), or set COMPACTC_BIN. Note: this repo's flake packages.midnight-tools installs only the zkir binary from that archive (2.1.0, serializer b3551952...), by design."
+      "wrapperPath": "/Users/angerman/Projects/zw3rk/cabol/.scratch/midnight-tools/compactc/compactc",
+      "wrapperSha256": "15646793d3ff7f36cd81aa63419163e29d9893538bb4a6911a21012e8735b537",
+      "realBinaryPath": "/Users/angerman/Projects/zw3rk/cabol/.scratch/midnight-tools/compactc/compactc.bin",
+      "archiveSha256": "57af9b0449aa96b2905ea3d7a175b6b42ab38d725612a9cb2d73eb4ef253cce2"
     },
     "cabol-midnight-proof-adapter": {
       "status": "available",
@@ -64,9 +68,9 @@
       "path": null,
       "sha256": null,
       "version": null,
-      "rev": null,
-      "checkoutPath": null,
-      "buildStatus": "no checkout at .scratch/midnight-tools/damp",
+      "rev": "96afe52f7e24a7ab43288ff2fbb398c4fd4dfe16",
+      "checkoutPath": "/Users/angerman/Projects/zw3rk/cabol/.scratch/midnight-tools/damp",
+      "buildStatus": "checkout present, no .lake/build/bin/damp-examples (120s lake probe 2026-12-17 reached 295/860 jobs, timeout)",
       "instructions": "Checkout present at .scratch/midnight-tools/damp (SeungheonOh/damp, rev pinned in manifest.json tools.damp.rev) but `lake build damp-examples` did not finish within a 120s probe on this host (2026-12-17: reached job 295/860, exit 124 timeout; no .lake/build/bin/damp-examples emitted). Full build: cd .scratch/midnight-tools/damp && lake build damp-examples (emits zkir/<circuit>.zkir + contract.json for its OWN Examples contracts; it is not a CLI that compiles arbitrary bench .lean sources), or set DAMP_BIN to an existing binary. Until a finished build exists the .lean files under contracts/*/damp are reference-only and carry no metrics."
     },
     "minocrab": {
@@ -74,9 +78,9 @@
       "path": null,
       "sha256": null,
       "version": null,
-      "rev": null,
-      "checkoutPath": null,
-      "buildStatus": "no checkout at .scratch/midnight-tools/minocrab/src",
+      "rev": "258ec945b6c38e94d6152971dab3da1ba8435adf",
+      "checkoutPath": "/Users/angerman/Projects/zw3rk/cabol/.scratch/midnight-tools/minocrab/src",
+      "buildStatus": "checkout present, target/release holds no minocrab executable (library crate, no [[bin]] target)",
       "instructions": "Checkout present at .scratch/midnight-tools/minocrab/src (sig-net/minocrab, rev pinned in manifest.json tools.minocrab.rev) but no runnable CLI binary is built: the minocrab crate is a library (no [[bin]] target) and target/release contains no minocrab executable. Build a runner/examples binary upstream or set MINOCRAB_BIN to an existing binary to measure it; until then the .rs files under contracts/*/minocrab are reference-only and carry no metrics."
     },
     "moriarty": {
@@ -84,10 +88,10 @@
       "path": null,
       "sha256": null,
       "version": null,
-      "rev": null,
+      "rev": "875666133b80e2fc21ec2312fdd2350819bc675c",
       "repoUrl": "https://github.com/CharlesHoskinson/Moriarty",
-      "checkoutPath": null,
-      "buildStatus": "no checkout at .scratch/midnight-tools/moriarty",
+      "checkoutPath": "/Users/angerman/Projects/zw3rk/cabol/.scratch/midnight-tools/moriarty",
+      "buildStatus": "checkout present, no target/{release,debug}/mori binary (2026-12-17 bounded 300s probe: rustc 1.95.0 < required 1.99; --ignore-rust-version retry timed out exit 124)",
       "instructions": "Public provenance checked 2026-12-17: CharlesHoskinson/Moriarty https://github.com/CharlesHoskinson/Moriarty (project page https://charleshoskinson.github.io/Moriarty/, Apache-2.0), rev 875666133b80e2fc21ec2312fdd2350819bc675c pinned in manifest.json tools.moriarty.rev; a private mirror exists at input-output-hk/Moriarty. GitHub queries run: `gh search repos moriarty`, `--owner midnightntwrk moriarty` (none), `--owner input-output-hk moriarty` (private only), `--owner IntersectMBO moriarty` (none), `\"moriarty\" midnight` (CharlesHoskinson/Moriarty). Checkout present at .scratch/midnight-tools/moriarty but no `mori` binary built on this host: the bounded build `cargo build -p mori --locked --no-default-features --bin mori` (timeout 300, nix develop .#midnight-proof-adapter = rustc 1.95.0) failed with 'rustc 1.95.0 is not supported: mori@0.1.0 requires rustc 1.99' (workspace rust-version 1.99, rust-toolchain.toml pins 1.99.0); a `--ignore-rust-version` retry also timed out at 300s (exit 124) with no binary emitted. Full build with Rust 1.99: cd .scratch/midnight-tools/moriarty && cargo build -p mori --locked --bin mori (native feature supplies `mori compile` to pinned ZKIRv3; --no-default-features supplies `mori check`/`simulate` for language \"moriarty/1\"), or set MORIARTY_BIN to an existing mori binary. Until a finished build exists the .mori files under contracts/*/moriarty are reference-only and carry no metrics."
     },
     "node": {

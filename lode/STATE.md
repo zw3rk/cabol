@@ -20,14 +20,13 @@
   (−160 each), bundle bytes −135,081. `docs/midnight-shootout.html`
   regenerated (generator self-test OK, embedded JS `node --check` OK).
 - Tools live in this run: 5 compilers, `zkir` 2.1.0 (nix midnight-tools
-  store path), `cabol-midnight-proof-adapter` (built `--release` locally;
-  `cargo test` 133+2 OK after re-enrolling exec digests to the blessed
-  post-optimization goldens — `920a3a906` had left them stale).
-  Reference-only/unavailable here: `compactc` (no local binary; the Lane C
-  run had it via the sibling bench worktree, not touched here), `damp`,
-  `minocrab`, `moriarty` (no runnable CLI). Adapter probe still
-  `request-boundary-unsupported` for shootout circuits; proving stays
-  boundary-only, no live proof claim added.
+  store path), `compactc` 0.31.1 (`.scratch/midnight-tools/compactc/compactc`,
+  all 4 Compact workloads live `compiled_bundle`), and `cabol-midnight-proof-adapter`
+  (built `--release` locally; `cargo test` 133+2 OK after re-enrolling exec
+  digests to the blessed post-optimization goldens — `920a3a906` had left them
+  stale). Reference-only/unavailable here: `damp`, `minocrab`, `moriarty` (no
+  runnable CLI). Adapter probe still `request-boundary-unsupported` for shootout
+  circuits; proving stays boundary-only, no live proof claim added.
 - Gate (serial `-j 1`): `git diff --check` 0; `dune build -j 2 @install` 0;
   uniform CLI 190/190 OK; `test/lsp/` 0; midnight family/product/map
   suites 0; ZKIR v3 ledger v9 45 OK; `test_midnight -runner sequential`
