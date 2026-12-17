@@ -1,0 +1,63 @@
+{ Invariant0 ctf-04-tipjar defect, PasCard transcription of the CABOL fixture.
+  The theorem states the defect scenario; the body checks only
+  what the CABOL procedure checks (the vulnerable path). }
+theorem UnboundedMessageCanContinueTipjar for spending
+  assume valid context
+  const tipjar_script scripthash "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef34"
+  occurs inputs 0 to 1
+  occurs outputs 0 to 1
+  when outputs at script tipjar_script count = 1
+   and inputs at script tipjar_script count = 1
+   and inputs at script tipjar_script containing asset "" "" total quantity (required_lovelace of redeemer - 5000000)
+   and outputs at script tipjar_script with datum from datum replacing messages by updated_messages of redeemer count = 1
+   and outputs at script tipjar_script containing asset "" "" total quantity required_lovelace of redeemer
+  accepts;
+
+program TipjarUnboundedMessageDefect;
+plutus v3;
+
+type
+  TTipDatum = record [constr 0]
+    OwnerPkh : TPubKeyHash;
+    Messages : Data;
+  end;
+  TTipRedeemer = record [constr 0]
+    UpdatedMessages : Data;
+    RequiredLovelace : Integer;
+  end;
+
+params Ctx: TScriptContext;
+
+var
+  Spend : TSpendingScript;
+  Datum : TTipDatum;
+  Red : TTipRedeemer;
+  In : Data;
+  Out : TTxOut;
+  N, Found : Integer;
+  Expected : TTipDatum;
+
+begin
+  Spend := Ctx.ScriptInfo as TSpendingScript;
+  Datum := Spend.Datum as TTipDatum;
+  Red := Ctx.Redeemer as TTipRedeemer;
+N := 0;
+for In in Ctx.TxInfo.Inputs do
+  if InPaysscript(In, Hex('abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef34')) then N := N + 1;
+require(N = 1);
+N := 0;
+for In in Ctx.TxInfo.Inputs do
+  if InPaysscript(In, Hex('abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef34')) then N := N + InLovelace(In);
+require(Red.RequiredLovelace >= N + 5000000);
+N := 0; Found := 0;
+for Out in Ctx.TxInfo.Outputs do
+  if Out.ScriptHash = SomeScript(Hex('abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef34')) then
+  begin
+    N := N + 1;
+    Expected := TTipDatum(Datum.OwnerPkh, Red.UpdatedMessages);
+    if Out.InlineDatum = Expected then Found := 1;
+    require(Out.Lovelace = Red.RequiredLovelace)
+  end;
+require((N = 1) and (Found = 1));
+  accept
+end.

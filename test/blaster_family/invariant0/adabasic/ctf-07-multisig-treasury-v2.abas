@@ -1,0 +1,80 @@
+' Invariant0 ctf-07-multisig-treasury-v2 defect, AdaBasic transcription of the CABOL fixture.
+' The theorem states the defect scenario; the body checks only
+' what the CABOL procedure checks (the vulnerable path).
+THEOREM ValidationTokenCanEscapeMultisig
+FOR SPENDING
+ASSUME VALID CONTEXT
+CONST multisig_script scripthash "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef37"
+CONST treasury_script scripthash "12345612345612345612345612345612345612345612345612345612"
+OCCURS inputs 0 TO 2
+OCCURS outputs 0 TO 1
+OCCURS signatories 0 TO 1
+WHEN SIGNED BY ATTACKER_PKH OF REDEEMER
+ AND INPUTS AT SCRIPT MULTISIG_SCRIPT COUNT = 1
+ AND INPUTS AT SCRIPT MULTISIG_SCRIPT CONTAINING ASSET VALIDATION_POLICY_ID OF REDEEMER VALIDATION_TOKEN_NAME OF REDEEMER TOTAL QUANTITY 1
+ AND INPUTS AT SCRIPT TREASURY_SCRIPT COUNT = 1
+ AND OUTPUTS AT SCRIPT MULTISIG_SCRIPT COUNT = 0
+ AND OUTPUTS AT ADDRESS ATTACKER_ADDRESS OF REDEEMER CONTAINING ASSET VALIDATION_POLICY_ID OF REDEEMER VALIDATION_TOKEN_NAME OF REDEEMER TOTAL QUANTITY 1
+ACCEPTS
+END THEOREM
+
+CONTRACT MultisigV2TokenEscapeDefect
+TARGET Cardano.PlutusV3
+
+TYPE MultisigDatum CONSTR 0
+  ReleaseValue AS Integer
+  BeneficiaryAddress AS Data
+  RequiredSigners AS Data
+  SignedUsers AS Data
+END TYPE
+
+TYPE MultisigRedeemer CONSTR 0
+  ValidationPolicyId AS PolicyId
+  ValidationTokenName AS AssetName
+  AttackerPkh AS PaymentKeyHash
+  AttackerAddress AS Data
+END TYPE
+
+VALIDATOR Main SPENDING CONTEXT Ctx
+  DIM Datum AS MultisigDatum = Ctx.Datum
+  DIM Red AS MultisigRedeemer = Ctx.Redeemer
+  DIM N AS Integer = 0
+N = 0
+FOR EACH Inp IN Ctx.Inputs
+  IF IN_AT_SCRIPT(Inp, ScriptHash("abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef37")) THEN
+    N = N + 1
+  END IF
+NEXT Inp
+REQUIRE N = 1
+N = 0
+FOR EACH Inp IN Ctx.Inputs
+  IF IN_AT_SCRIPT(Inp, ScriptHash("12345612345612345612345612345612345612345612345612345612")) THEN
+    N = N + 1
+  END IF
+NEXT Inp
+REQUIRE N = 1
+N = 0
+FOR EACH Out IN Ctx.Outputs
+  IF OUTPUT_AT_SCRIPT(Out, ScriptHash("abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef37")) THEN
+    N = N + 1
+  END IF
+NEXT Out
+REQUIRE N = 0
+N = 0
+FOR EACH Inp IN Ctx.Inputs
+  IF IN_AT_SCRIPT(Inp, ScriptHash("abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef37")) THEN
+    N = N + IN_ASSET(Inp, Red.ValidationPolicyId, Red.ValidationTokenName)
+  END IF
+NEXT Inp
+REQUIRE N = 1
+N = 0
+FOR EACH Out IN Ctx.Outputs
+  IF Out.Address = Red.AttackerAddress THEN
+    N = N + OUTPUT_ASSET(Out, Red.ValidationPolicyId, Red.ValidationTokenName)
+  END IF
+NEXT Out
+REQUIRE N = 1
+REQUIRE Red.AttackerPkh IN Ctx.Signers
+  ACCEPT
+END VALIDATOR
+END CONTRACT

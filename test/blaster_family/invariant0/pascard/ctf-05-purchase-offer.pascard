@@ -1,0 +1,43 @@
+{ Invariant0 ctf-05-purchase-offer defect, PasCard transcription of the CABOL fixture.
+  The theorem states the defect scenario; the body checks only
+  what the CABOL procedure checks (the vulnerable path). }
+theorem OneSaleOutputCanWitnessOffer for spending
+  assume valid context
+  occurs outputs 0 to 1
+  when outputs at address owner_address of datum containing asset sold_policy_id of redeemer sold_asset_name of redeemer total quantity 1
+  accepts;
+
+program PurchaseOfferSharedSaleDefect;
+plutus v3;
+
+type
+  TSoldAsset = record [constr 0]
+    SoldPolicyId: TPolicyId;
+    SoldAssetName: TAssetName;
+  end;
+  TOfferDatum = record [constr 0]
+    OwnerAddress : Data;
+  end;
+  TOfferRedeemer = record [constr 0]
+    SoldAsset : TSoldAsset;
+  end;
+
+params Ctx: TScriptContext;
+
+var
+  Spend : TSpendingScript;
+  Datum : TOfferDatum;
+  Red : TOfferRedeemer;
+  Out : TTxOut;
+  N : Integer;
+
+begin
+  Spend := Ctx.ScriptInfo as TSpendingScript;
+  Datum := Spend.Datum as TOfferDatum;
+  Red := Ctx.Redeemer as TOfferRedeemer;
+N := 0;
+for Out in Ctx.TxInfo.Outputs do
+  if Out.Address = Datum.OwnerAddress then N := N + AssetOf(Out.Value, Red.SoldAsset.SoldPolicyId, Red.SoldAsset.SoldAssetName);
+require(N >= 1);
+  accept
+end.

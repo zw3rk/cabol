@@ -1,0 +1,70 @@
+{ Invariant0 ctf-06-tipjar-v2 defect, PasCard transcription of the CABOL fixture.
+  The theorem states the defect scenario; the body checks only
+  what the CABOL procedure checks (the vulnerable path). }
+theorem TokenBloatCanContinueTipjar for spending
+  assume valid context
+  const tipjar_script scripthash "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef36"
+  occurs inputs 0 to 1
+  occurs outputs 0 to 1
+  when inputs at script tipjar_script count = 1
+   and outputs at script tipjar_script count = 1
+   and inputs at script tipjar_script containing asset "" "" total quantity (required_lovelace of redeemer - 5000000)
+   and inputs at script tipjar_script with datum from datum count = 1
+   and outputs at script tipjar_script with datum from datum replacing messages by updated_messages of redeemer count = 1
+   and outputs at script tipjar_script containing asset "" "" total quantity required_lovelace of redeemer
+   and outputs at script tipjar_script containing asset junk_policy_id of redeemer junk_asset_name of redeemer total quantity 1
+   and inputs at script tipjar_script containing asset junk_policy_id of redeemer junk_asset_name of redeemer total quantity 1
+   and function le_integer(28, length_bytestring(junk_policy_id of redeemer)) is true
+  accepts;
+
+program TipjarV2TokenBloatDefect;
+plutus v3;
+
+type
+  TTipDatum = record [constr 0]
+    OwnerPkh : TPubKeyHash;
+    Messages : Data;
+  end;
+  TTipRedeemer = record [constr 0]
+    UpdatedMessages : Data;
+    RequiredLovelace : Integer;
+    JunkPolicyId : TPolicyId;
+    JunkAssetName : TAssetName;
+    JunkQuantity : Integer;
+  end;
+
+params Ctx: TScriptContext;
+
+var
+  Spend : TSpendingScript;
+  Datum : TTipDatum;
+  Red : TTipRedeemer;
+  In : Data;
+  Out : TTxOut;
+  N, InSum, OutSum : Integer;
+
+begin
+  Spend := Ctx.ScriptInfo as TSpendingScript;
+  Datum := Spend.Datum as TTipDatum;
+  Red := Ctx.Redeemer as TTipRedeemer;
+N := 0;
+for In in Ctx.TxInfo.Inputs do
+  if InPaysscript(In, Hex('abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef36')) then N := N + 1;
+require(N = 1);
+N := 0;
+for Out in Ctx.TxInfo.Outputs do
+  if Out.ScriptHash = SomeScript(Hex('abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef36')) then N := N + 1;
+require(N = 1);
+N := 0;
+for In in Ctx.TxInfo.Inputs do
+  if InPaysscript(In, Hex('abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef36')) then N := N + InLovelace(In);
+require(Red.RequiredLovelace >= N + 5000000);
+InSum := 0;
+for In in Ctx.TxInfo.Inputs do
+  if InPaysscript(In, Hex('abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef36')) then InSum := InSum + InAsset(In, Red.JunkPolicyId, Red.JunkAssetName);
+OutSum := 0;
+for Out in Ctx.TxInfo.Outputs do
+  if Out.ScriptHash = SomeScript(Hex('abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef36')) then OutSum := OutSum + AssetOf(Out.Value, Red.JunkPolicyId, Red.JunkAssetName);
+require(OutSum >= InSum);
+  accept
+end.

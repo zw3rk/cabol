@@ -1,0 +1,72 @@
+{ Invariant0 bank-07-no-mint-no-problem defect, PasCard transcription of the CABOL fixture.
+  The theorem states the defect scenario; the body checks only
+  what the CABOL procedure checks (the vulnerable path). }
+theorem AccountTokenCanLeaveContinuingAccount for spending
+  assume valid context
+  const bank_script scripthash "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef57"
+  const account_script scripthash "57575757575757575757575757575757575757575757575757575757"
+  occurs inputs 0 to 2
+  occurs outputs 0 to 2
+  when input 1 at script account_script containing asset "57575757575757575757575757575757575757575757575757575757" "A" total quantity 1
+   and input 1 at script account_script with datum field 0 = account_balance_before of redeemer
+   and outputs at script bank_script count = 1
+   and output 0 at script bank_script with lovelace total quantity bank_lovelace_after of redeemer
+   and input 0 at script bank_script with lovelace total quantity bank_lovelace_before of redeemer
+   and outputs at script account_script count = 1
+   and output 1 at script account_script containing asset "57575757575757575757575757575757575757575757575757575757" "A" total quantity 0
+   and output 1 at script account_script with datum field 0 = account_balance_after of redeemer
+   and outputs at address attacker_address of redeemer containing asset "57575757575757575757575757575757575757575757575757575757" "A" count >= 1
+   and function le_integer(0, subtract_integer(bank_lovelace_after of redeemer, bank_lovelace_before of redeemer)) is true
+   and function eq_integer(account_balance_after of redeemer, add_integer(account_balance_before of redeemer, subtract_integer(bank_lovelace_after of redeemer, bank_lovelace_before of redeemer))) is true
+   and function le_integer(0, account_balance_after of redeemer) is true
+  accepts;
+
+program Bank07TokenEscapeDefect;
+plutus v3;
+
+type
+  TBankDatum = record [constr 0]
+    Filler : Bytes;
+  end;
+  TBankRedeemer = record [constr 0]
+    AccountBalanceBefore : Integer;
+    AccountBalanceAfter : Integer;
+    AttackerAddress : Data;
+    BankLovelaceAfter : Integer;
+    BankLovelaceBefore : Integer;
+  end;
+
+params Ctx: TScriptContext;
+
+var
+  Spend : TSpendingScript;
+  Datum : TBankDatum;
+  Red : TBankRedeemer;
+  In : Data;
+  Out : TTxOut;
+  N : Integer;
+
+begin
+  Spend := Ctx.ScriptInfo as TSpendingScript;
+  Datum := Spend.Datum as TBankDatum;
+  Red := Ctx.Redeemer as TBankRedeemer;
+N := 0;
+for In in Ctx.TxInfo.Inputs do
+  if InPaysscript(In, Hex('abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef57')) then N := N + 1;
+require(N = 1);
+N := 0;
+for Out in Ctx.TxInfo.Outputs do
+  if Out.ScriptHash = SomeScript(Hex('abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef57')) then N := N + 1;
+require(N = 1);
+N := 0;
+for In in Ctx.TxInfo.Inputs do
+  if InPaysscript(In, Hex('57575757575757575757575757575757575757575757575757575757')) then N := N + 1;
+require(N = 1);
+N := 0;
+for Out in Ctx.TxInfo.Outputs do
+  if Out.ScriptHash = SomeScript(Hex('57575757575757575757575757575757575757575757575757575757')) then N := N + 1;
+require(N = 1);
+require(Red.AccountBalanceAfter = Red.AccountBalanceBefore + (Red.BankLovelaceAfter - Red.BankLovelaceBefore));
+require(Red.AccountBalanceAfter >= 0);
+  accept
+end.

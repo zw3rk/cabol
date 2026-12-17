@@ -1,0 +1,66 @@
+{ Invariant0 bank-00-core-invariant defect, PasCard transcription of the CABOL fixture.
+  The theorem states the defect scenario; the body checks only
+  what the CABOL procedure checks (the vulnerable path). }
+theorem SignedOwnerCanOverdrawAccount for spending
+  assume valid context
+  const bank_script scripthash "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef50"
+  const account_script scripthash "12345612345612345612345612345612345612345612345612345650"
+  occurs signatories 0 to 1
+  occurs outputs 0 to 3
+  when signed by account_owner_pkh of redeemer
+   and outputs at script bank_script count = 1
+   and output 0 at script bank_script with lovelace total quantity remaining_bank_lovelace of redeemer
+   and outputs at script account_script count = 1
+   and output 1 at script account_script with datum field 0 = negative_balance of redeemer
+   and redeemer field 2 < 0
+   and outputs at address attacker_address of redeemer with lovelace at least withdrawn_lovelace of redeemer count >= 1
+   and redeemer field 4 > 0
+  accepts;
+
+program Bank00OverdrawDefect;
+plutus v3;
+
+type
+  TBankDatum = record [constr 0]
+    Filler : Bytes;
+  end;
+  TBankRedeemer = record [constr 0]
+    AccountOwnerPkh : TPubKeyHash;
+    AttackerAddress : Data;
+    NegativeBalance : Integer;
+    RemainingBankLovelace : Integer;
+    WithdrawnLovelace : Integer;
+  end;
+
+params Ctx: TScriptContext;
+
+var
+  Spend : TSpendingScript;
+  Datum : TBankDatum;
+  Red : TBankRedeemer;
+  Out : TTxOut;
+  N : Integer;
+
+begin
+  Spend := Ctx.ScriptInfo as TSpendingScript;
+  Datum := Spend.Datum as TBankDatum;
+  Red := Ctx.Redeemer as TBankRedeemer;
+require(SignedBy(Ctx.TxInfo, Red.AccountOwnerPkh));
+N := 0;
+for Out in Ctx.TxInfo.Outputs do
+  if Out.ScriptHash = SomeScript(Hex('abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef50')) then N := N + 1;
+require(N = 1);
+N := 0;
+for Out in Ctx.TxInfo.Outputs do
+  if Out.ScriptHash = SomeScript(Hex('12345612345612345612345612345612345612345612345612345650')) then N := N + 1;
+require(N = 1);
+N := 0;
+for Out in Ctx.TxInfo.Outputs do
+  if Out.ScriptHash = SomeScript(Hex('abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef50')) then N := N + Out.Lovelace;
+require(N = Red.RemainingBankLovelace);
+N := 0;
+for Out in Ctx.TxInfo.Outputs do
+  if (Out.Address = Red.AttackerAddress) and (Out.Lovelace >= Red.WithdrawnLovelace) then N := N + 1;
+require(N >= 1);
+  accept
+end.

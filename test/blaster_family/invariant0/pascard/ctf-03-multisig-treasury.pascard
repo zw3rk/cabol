@@ -1,0 +1,73 @@
+{ Invariant0 ctf-03-multisig-treasury defect, PasCard transcription of the CABOL fixture.
+  The theorem states the defect scenario; the body checks only
+  what the CABOL procedure checks (the vulnerable path). }
+theorem ForgedMultisigInputCanUnlockTreasury for spending
+  assume valid context
+  const multisig_script scripthash "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12"
+  occurs inputs 0 to 1
+  occurs outputs 0 to 1
+  when inputs at script multisig_script with datum field 0 = release_value of redeemer count = 1
+   and inputs at script multisig_script with datum field 1 = beneficiary_address of redeemer count = 1
+   and inputs at script multisig_script with datum field 3 = owners of datum count = 1
+   and outputs at address beneficiary_address of redeemer with lovelace at least release_value of redeemer count = 1
+  accepts;
+
+program ForgedMultisigDefect;
+plutus v3;
+
+type
+  TMultisigDatum = record [constr 0]
+    ReleaseValue: Integer;
+    BeneficiaryAddress: Data;
+    RequiredSigners: Data;
+    SignedUsers: Data;
+  end;
+  TTreasuryDatum = record [constr 0]
+    TreasuryValue : Integer;
+    Owners : Data;
+  end;
+  TTreasuryRedeemer = record [constr 0]
+    ReleaseValue : Integer;
+    BeneficiaryAddress : Data;
+  end;
+
+params Ctx: TScriptContext;
+
+var
+  Spend : TSpendingScript;
+  Datum : TTreasuryDatum;
+  Red : TTreasuryRedeemer;
+  In : Data;
+  Out : TTxOut;
+  N, Found, Got : Integer;
+  GotD : Data;
+
+begin
+  Spend := Ctx.ScriptInfo as TSpendingScript;
+  Datum := Spend.Datum as TTreasuryDatum;
+  Red := Ctx.Redeemer as TTreasuryRedeemer;
+N := 0;
+for In in Ctx.TxInfo.Inputs do
+  if InPaysscript(In, Hex('abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12')) then N := N + 1;
+require(N = 1);
+Found := 0; Got := 0;
+for In in Ctx.TxInfo.Inputs do
+  if InPaysscript(In, Hex('abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12')) and (Found = 0) then
+  begin Found := 1; Got := (In.InlineDatum as TMultisigDatum).ReleaseValue end;
+require((Found = 1) and (Got = Red.ReleaseValue));
+Found := 0;
+for In in Ctx.TxInfo.Inputs do
+  if InPaysscript(In, Hex('abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12')) and (Found = 0) then
+  begin Found := 1; GotD := (In.InlineDatum as TMultisigDatum).BeneficiaryAddress end;
+require((Found = 1) and (GotD = Red.BeneficiaryAddress));
+Found := 0;
+for In in Ctx.TxInfo.Inputs do
+  if InPaysscript(In, Hex('abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12')) and (Found = 0) then
+  begin Found := 1; GotD := (In.InlineDatum as TMultisigDatum).SignedUsers end;
+require((Found = 1) and (GotD = Datum.Owners));
+N := 0;
+for Out in Ctx.TxInfo.Outputs do
+  if (Out.Address = Red.BeneficiaryAddress) and (Out.Lovelace >= Red.ReleaseValue) then N := N + 1;
+require(N >= 1);
+  accept
+end.

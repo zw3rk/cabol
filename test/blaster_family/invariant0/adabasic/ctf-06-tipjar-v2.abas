@@ -1,0 +1,80 @@
+' Invariant0 ctf-06-tipjar-v2 defect, AdaBasic transcription of the CABOL fixture.
+' The theorem states the defect scenario; the body checks only
+' what the CABOL procedure checks (the vulnerable path).
+THEOREM TokenBloatCanContinueTipjar
+FOR SPENDING
+ASSUME VALID CONTEXT
+CONST tipjar_script scripthash "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef36"
+OCCURS inputs 0 TO 1
+OCCURS outputs 0 TO 1
+WHEN INPUTS AT SCRIPT TIPJAR_SCRIPT COUNT = 1
+ AND OUTPUTS AT SCRIPT TIPJAR_SCRIPT COUNT = 1
+ AND INPUTS AT SCRIPT TIPJAR_SCRIPT CONTAINING ASSET "" "" TOTAL QUANTITY (REQUIRED_LOVELACE OF REDEEMER - 5000000)
+ AND INPUTS AT SCRIPT TIPJAR_SCRIPT WITH DATUM FROM DATUM COUNT = 1
+ AND OUTPUTS AT SCRIPT TIPJAR_SCRIPT WITH DATUM FROM DATUM REPLACING MESSAGES BY UPDATED_MESSAGES OF REDEEMER COUNT = 1
+ AND OUTPUTS AT SCRIPT TIPJAR_SCRIPT CONTAINING ASSET "" "" TOTAL QUANTITY REQUIRED_LOVELACE OF REDEEMER
+ AND OUTPUTS AT SCRIPT TIPJAR_SCRIPT CONTAINING ASSET JUNK_POLICY_ID OF REDEEMER JUNK_ASSET_NAME OF REDEEMER TOTAL QUANTITY 1
+ AND INPUTS AT SCRIPT TIPJAR_SCRIPT CONTAINING ASSET JUNK_POLICY_ID OF REDEEMER JUNK_ASSET_NAME OF REDEEMER TOTAL QUANTITY 1
+ AND FUNCTION LE_INTEGER(28, LENGTH_BYTESTRING(JUNK_POLICY_ID OF REDEEMER)) IS TRUE
+ACCEPTS
+END THEOREM
+
+CONTRACT TipjarV2TokenBloatDefect
+TARGET Cardano.PlutusV3
+
+TYPE TipDatum CONSTR 0
+  OwnerPkh AS PaymentKeyHash
+  Messages AS Data
+END TYPE
+
+TYPE TipRedeemer CONSTR 0
+  UpdatedMessages AS Data
+  RequiredLovelace AS Integer
+  JunkPolicyId AS PolicyId
+  JunkAssetName AS AssetName
+  JunkQuantity AS Integer
+END TYPE
+
+VALIDATOR Main SPENDING CONTEXT Ctx
+  DIM Datum AS TipDatum = Ctx.Datum
+  DIM Red AS TipRedeemer = Ctx.Redeemer
+  DIM N AS Integer = 0
+  DIM InSum AS Integer = 0
+  DIM OutSum AS Integer = 0
+N = 0
+FOR EACH Inp IN Ctx.Inputs
+  IF IN_AT_SCRIPT(Inp, ScriptHash("abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef36")) THEN
+    N = N + 1
+  END IF
+NEXT Inp
+REQUIRE N = 1
+N = 0
+FOR EACH Out IN Ctx.Outputs
+  IF OUTPUT_AT_SCRIPT(Out, ScriptHash("abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef36")) THEN
+    N = N + 1
+  END IF
+NEXT Out
+REQUIRE N = 1
+N = 0
+FOR EACH Inp IN Ctx.Inputs
+  IF IN_AT_SCRIPT(Inp, ScriptHash("abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef36")) THEN
+    N = N + IN_LOVELACE(Inp)
+  END IF
+NEXT Inp
+REQUIRE Red.RequiredLovelace >= N + 5000000
+InSum = 0
+FOR EACH Inp IN Ctx.Inputs
+  IF IN_AT_SCRIPT(Inp, ScriptHash("abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef36")) THEN
+    InSum = InSum + IN_ASSET(Inp, Red.JunkPolicyId, Red.JunkAssetName)
+  END IF
+NEXT Inp
+OutSum = 0
+FOR EACH Out IN Ctx.Outputs
+  IF OUTPUT_AT_SCRIPT(Out, ScriptHash("abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef36")) THEN
+    OutSum = OutSum + OUTPUT_ASSET(Out, Red.JunkPolicyId, Red.JunkAssetName)
+  END IF
+NEXT Out
+REQUIRE OutSum >= InSum
+  ACCEPT
+END VALIDATOR
+END CONTRACT

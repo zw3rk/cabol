@@ -1,0 +1,61 @@
+' Invariant0 ctf-02-vesting defect, AdaBasic transcription of the CABOL fixture.
+' The theorem states the defect scenario; the body checks only
+' what the CABOL procedure checks (the vulnerable path).
+THEOREM EarlyWindowCanUnlock
+FOR SPENDING
+ASSUME VALID CONTEXT
+OCCURS inputs 0 TO 1
+OCCURS signatories 0 TO 10
+WHEN SIGNED BY BENEFICIARY_PKH OF DATUM
+ AND VALIDITY START BEFORE LOCK_UNTIL_TIMESTAMP OF DATUM
+ AND VALIDITY END AFTER LOCK_UNTIL_TIMESTAMP OF DATUM
+ACCEPTS
+END THEOREM
+
+CONTRACT VestingEarWindowDefect
+TARGET Cardano.PlutusV3
+
+CHOICE InvExt
+  CASE NegInfV CONSTR 0
+  CASE FiniteV(T AS Integer) CONSTR 1
+  CASE PosInfV CONSTR 2
+END CHOICE
+
+TYPE InvBound CONSTR 0
+  Pos AS InvExt
+  Closed AS Boolean
+END TYPE
+
+TYPE InvInterval CONSTR 0
+  Lower AS InvBound
+  Upper AS InvBound
+END TYPE
+
+TYPE VestingDatum CONSTR 0
+  LockUntilTimestamp AS PosixTime
+  BeneficiaryPkh AS PaymentKeyHash
+END TYPE
+
+VALIDATOR Main SPENDING CONTEXT Ctx
+  DIM Datum AS VestingDatum = Ctx.Datum
+  DIM SigN AS Integer = 0
+SigN = 0
+FOR EACH S IN Ctx.Signers
+  SigN = SigN + 1
+NEXT S
+REQUIRE SigN >= 1
+REQUIRE Datum.BeneficiaryPkh IN Ctx.Signers
+  DIM Iv AS InvInterval = Ctx.RawValidity
+  DIM RawEnd AS Integer = -1
+  SELECT CASE Iv.Upper.Pos
+    CASE FiniteV(T)
+      RawEnd = T
+    CASE PosInfV
+      RawEnd = 9223372036854775807
+    CASE NegInfV
+      RawEnd = -1
+  END SELECT
+  REQUIRE RawEnd > Datum.LockUntilTimestamp
+  ACCEPT
+END VALIDATOR
+END CONTRACT

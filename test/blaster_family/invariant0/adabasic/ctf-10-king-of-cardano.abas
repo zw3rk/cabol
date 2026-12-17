@@ -1,0 +1,60 @@
+' Invariant0 ctf-10-king-of-cardano defect, AdaBasic transcription of the CABOL fixture.
+' The theorem states the defect scenario; the body checks only
+' what the CABOL procedure checks (the vulnerable path).
+THEOREM OverthrowCanCreateExtraKingContinuation
+FOR SPENDING
+ASSUME VALID CONTEXT
+CONST king_script scripthash "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef40"
+OCCURS outputs 0 TO 2
+WHEN OUTPUTS AT SCRIPT KING_SCRIPT COUNT = 2
+ AND OUTPUTS AT SCRIPT KING_SCRIPT WITH DATUM FIELD 0 = ATTACKER_ADDRESS OF REDEEMER COUNT = 2
+ AND OUTPUTS AT SCRIPT KING_SCRIPT CONTAINING ASSET UNIQUE_POLICY_ID OF REDEEMER UNIQUE_TOKEN_NAME OF REDEEMER TOTAL QUANTITY 1
+ AND OUTPUTS AT ADDRESS PREVIOUS_KING_ADDRESS OF REDEEMER WITH LOVELACE AT LEAST PREVIOUS_BID OF REDEEMER COUNT = 1
+ AND DATUM FIELD 1 = 0
+ACCEPTS
+END THEOREM
+
+CONTRACT KingExtraContinuationDefect
+TARGET Cardano.PlutusV3
+
+TYPE KingDatum CONSTR 0
+  CurrentKingAddress AS Data
+  CompetitionClosed AS Integer
+END TYPE
+
+TYPE KingRedeemer CONSTR 0
+  PreviousKingAddress AS Data
+  PreviousBid AS Integer
+  AttackerAddress AS Data
+  UniquePolicyId AS PolicyId
+  UniqueTokenName AS AssetName
+END TYPE
+
+VALIDATOR Main SPENDING CONTEXT Ctx
+  DIM Datum AS KingDatum = Ctx.Datum
+  DIM Red AS KingRedeemer = Ctx.Redeemer
+  DIM N AS Integer = 0
+N = 0
+FOR EACH Out IN Ctx.Outputs
+  IF OUTPUT_AT_SCRIPT(Out, ScriptHash("abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef40")) THEN
+    N = N + 1
+  END IF
+NEXT Out
+REQUIRE N = 2
+N = 0
+FOR EACH Out IN Ctx.Outputs
+  IF OUTPUT_AT_SCRIPT(Out, ScriptHash("abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef40")) THEN
+    N = N + OUTPUT_ASSET(Out, Red.UniquePolicyId, Red.UniqueTokenName)
+  END IF
+NEXT Out
+REQUIRE N = 1
+N = 0
+FOR EACH Out IN Ctx.Outputs
+  IF Out.Address = Red.PreviousKingAddress AND Out.Lovelace >= Red.PreviousBid THEN
+    N = N + 1
+  END IF
+NEXT Out
+REQUIRE N >= 1
+  ACCEPT
+END VALIDATOR
+END CONTRACT

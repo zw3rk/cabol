@@ -1,0 +1,64 @@
+' Invariant0 ctf-04-tipjar defect, AdaBasic transcription of the CABOL fixture.
+' The theorem states the defect scenario; the body checks only
+' what the CABOL procedure checks (the vulnerable path).
+THEOREM UnboundedMessageCanContinueTipjar
+FOR SPENDING
+ASSUME VALID CONTEXT
+CONST tipjar_script scripthash "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef34"
+OCCURS inputs 0 TO 1
+OCCURS outputs 0 TO 1
+WHEN OUTPUTS AT SCRIPT TIPJAR_SCRIPT COUNT = 1
+ AND INPUTS AT SCRIPT TIPJAR_SCRIPT COUNT = 1
+ AND INPUTS AT SCRIPT TIPJAR_SCRIPT CONTAINING ASSET "" "" TOTAL QUANTITY (REQUIRED_LOVELACE OF REDEEMER - 5000000)
+ AND OUTPUTS AT SCRIPT TIPJAR_SCRIPT WITH DATUM FROM DATUM REPLACING MESSAGES BY UPDATED_MESSAGES OF REDEEMER COUNT = 1
+ AND OUTPUTS AT SCRIPT TIPJAR_SCRIPT CONTAINING ASSET "" "" TOTAL QUANTITY REQUIRED_LOVELACE OF REDEEMER
+ACCEPTS
+END THEOREM
+
+CONTRACT TipjarUnboundedMessageDefect
+TARGET Cardano.PlutusV3
+
+TYPE TipDatum CONSTR 0
+  OwnerPkh AS PaymentKeyHash
+  Messages AS Data
+END TYPE
+
+TYPE TipRedeemer CONSTR 0
+  UpdatedMessages AS Data
+  RequiredLovelace AS Integer
+END TYPE
+
+VALIDATOR Main SPENDING CONTEXT Ctx
+  DIM Datum AS TipDatum = Ctx.Datum
+  DIM Red AS TipRedeemer = Ctx.Redeemer
+  DIM N AS Integer = 0
+  DIM Found AS Integer = 0
+N = 0
+FOR EACH Inp IN Ctx.Inputs
+  IF IN_AT_SCRIPT(Inp, ScriptHash("abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef34")) THEN
+    N = N + 1
+  END IF
+NEXT Inp
+REQUIRE N = 1
+N = 0
+FOR EACH Inp IN Ctx.Inputs
+  IF IN_AT_SCRIPT(Inp, ScriptHash("abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef34")) THEN
+    N = N + IN_LOVELACE(Inp)
+  END IF
+NEXT Inp
+REQUIRE Red.RequiredLovelace >= N + 5000000
+N = 0
+Found = 0
+FOR EACH Out IN Ctx.Outputs
+  IF OUTPUT_AT_SCRIPT(Out, ScriptHash("abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef34")) THEN
+    N = N + 1
+    IF OUTPUT_INLINE_DATUM(Out, TipDatum) = TipDatum(Datum.OwnerPkh, Red.UpdatedMessages) THEN
+      Found = 1
+    END IF
+    REQUIRE Out.Lovelace = Red.RequiredLovelace
+  END IF
+NEXT Out
+REQUIRE N = 1 AND Found = 1
+  ACCEPT
+END VALIDATOR
+END CONTRACT

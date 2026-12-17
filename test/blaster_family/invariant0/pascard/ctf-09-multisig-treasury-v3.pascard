@@ -1,0 +1,49 @@
+{ Invariant0 ctf-09-multisig-treasury-v3 defect, PasCard transcription of the CABOL fixture.
+  The theorem states the defect scenario; the body checks only
+  what the CABOL procedure checks (the vulnerable path). }
+theorem ValidationTokenMintCanBeStolen for minting
+  assume valid context
+  const multisig_script scripthash "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef39"
+  occurs outputs 0 to 2
+  when mint containing asset current policy validation_token_name of redeemer total quantity 1
+   and outputs at script multisig_script with datum field 3 = updated_signed_users of redeemer count = 1
+   and outputs at script multisig_script containing asset current_policy_id validation_token_name of redeemer total quantity 1
+   and outputs at address attacker_address of redeemer containing asset current_policy_id validation_token_name of redeemer total quantity 1
+  accepts;
+
+program MultisigV3TokenMintDefect;
+plutus v3;
+
+type
+  TTokenRedeemer = record [constr 0]
+    ValidationTokenName : TAssetName;
+    UpdatedSignedUsers : Data;
+    AttackerAddress : Data;
+  end;
+
+params Ctx: TScriptContext;
+
+var
+  Mnt : TMintingScript;
+  Red : TTokenRedeemer;
+  Out : TTxOut;
+  N : Integer;
+
+begin
+  Mnt := Ctx.ScriptInfo as TMintingScript;
+  Red := Ctx.Redeemer as TTokenRedeemer;
+require(MintQty(Ctx.TxInfo, Mnt.Policy, Red.ValidationTokenName) = 1);
+N := 0;
+for Out in Ctx.TxInfo.Outputs do
+  if Out.ScriptHash = SomeScript(Hex('abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef39')) then N := N + 1;
+require(N = 1);
+N := 0;
+for Out in Ctx.TxInfo.Outputs do
+  if Out.ScriptHash = SomeScript(Hex('abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef39')) then N := N + AssetOf(Out.Value, Mnt.Policy, Red.ValidationTokenName);
+require(N = 1);
+N := 0;
+for Out in Ctx.TxInfo.Outputs do
+  if Out.Address = Red.AttackerAddress then N := N + AssetOf(Out.Value, Mnt.Policy, Red.ValidationTokenName);
+require(N = 1);
+  accept
+end.
