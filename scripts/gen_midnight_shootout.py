@@ -5,12 +5,12 @@ Reads comparison/midnight-bench/manifest.json, results.json and the
 contract sources under contracts/ (all produced by run_midnight_bench.py
 from real executions) and emits a self-contained docs/midnight-shootout.html
 with toolchain provenance, metric comparison charts, tabbed syntax-
-highlighted sources for all 8 languages x 4 workloads, the semantic
+highlighted sources for all 9 languages x 4 workloads, the semantic
 verdict parity table, and a live-proving section (every workload x
 language x vector attempted through cabol-midnight-proof-adapter
 prove-and-verify in the bench run, plus the certified commit-boundary
 attempt verbatim). Live external compilers (compactc on every workload;
-damp/minocrab when a runnable binary exists) appear as measured rows;
+damp/minocrab/moriarty when a runnable binary exists) appear as measured rows;
 unavailable toolchains are shown with their exact rev/build instructions.
 No metric is estimated for any toolchain.
 
@@ -43,25 +43,30 @@ LANGS = [
     ("compact", "Compact", "counter.compact"),
     ("minocrab", "MinoCrab", "counter.rs"),
     ("damp", "Damp", "counter.lean"),
+    ("moriarty", "Moriarty", "counter.mori"),
 ]
 # Per-workload source basenames differ; resolve from the runner's table.
 SRC_BY_WORKLOAD = {
     "01-counter": {"cabol": "counter.cabol", "pascard": "counter.pascard",
                    "adabasic": "counter.abas", "cardalog": "counter.clog",
                    "karda": "counter.karda", "compact": "counter.compact",
-                   "minocrab": "counter.rs", "damp": "counter.lean"},
+                   "minocrab": "counter.rs", "damp": "counter.lean",
+                   "moriarty": "counter.mori"},
     "02-witness-auth": {"cabol": "witness_auth.cabol", "pascard": "witness_auth.pascard",
                         "adabasic": "witness_auth.abas", "cardalog": "witness_auth.clog",
                         "karda": "witness_auth.karda", "compact": "witness_auth.compact",
-                        "minocrab": "witness_auth.rs", "damp": "witness_auth.lean"},
+                        "minocrab": "witness_auth.rs", "damp": "witness_auth.lean",
+                        "moriarty": "witness_auth.mori"},
     "03-map-vault": {"cabol": "map_vault.cabol", "pascard": "map_vault.pascard",
                      "adabasic": "map_vault.abas", "cardalog": "map_vault.clog",
                      "karda": "map_vault.karda", "compact": "map_vault.compact",
-                     "minocrab": "map_vault.rs", "damp": "map_vault.lean"},
+                     "minocrab": "map_vault.rs", "damp": "map_vault.lean",
+                     "moriarty": "map_vault.mori"},
     "04-shielded-escrow": {"cabol": "shielded_escrow.cabol", "pascard": "shielded_escrow.pascard",
                            "adabasic": "shielded_escrow.abas", "cardalog": "shielded_escrow.clog",
                            "karda": "shielded_escrow.karda", "compact": "shielded_escrow.compact",
-                           "minocrab": "shielded_escrow.rs", "damp": "shielded_escrow.lean"},
+                           "minocrab": "shielded_escrow.rs", "damp": "shielded_escrow.lean",
+                           "moriarty": "shielded_escrow.mori"},
 }
 
 
@@ -147,6 +152,7 @@ KEYWORDS = {
                 "include", "import", "type", "Vector", "Uint", "Bytes"],
     "minocrab": ["pub", "fn", "struct", "use", "let", "mut", "return", "impl"],
     "damp": ["import", "def", "theorem", "namespace", "end", "private"],
+    "moriarty": ["language", "agreement", "state", "action", "requires", "let", "next", "ensures", "emit", "asset", "transfer", "liability"],
 }
 TOKEN_RE = re.compile(
     r"(?P<comment>:-.*$|//.*$|/\*.*?\*/|#[^\n]*|--)"
@@ -361,8 +367,8 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 "use strict";
 const DATA = __SHOOTOUT_JSON__;
 const LANG_LABELS = {cabol: "CABOL", pascard: "PasCard", adabasic: "AdaBasic",
-  cardalog: "CardaLog", karda: "Karda", compact: "Compact", minocrab: "MinoCrab", damp: "Damp"};
-const ORDER = ["cabol", "pascard", "adabasic", "cardalog", "karda", "compact", "minocrab", "damp"];
+  cardalog: "CardaLog", karda: "Karda", compact: "Compact", minocrab: "MinoCrab", damp: "Damp", moriarty: "Moriarty"};
+const ORDER = ["cabol", "pascard", "adabasic", "cardalog", "karda", "compact", "minocrab", "damp", "moriarty"];
 const WORKLOADS = Object.keys(DATA.sources);
 const METRICS = [
   ["checkMs", "Check time (median ms)", 1],
@@ -598,7 +604,7 @@ def self_test() -> int:
     page = render_html(data)
     check("__SHOOTOUT_JSON__" not in page and "__SOURCE_TABS__" not in page, "template tokens replaced")
     check("<script>" in page and "</html>" in page, "HTML structure present")
-    check(page.count('class="src-panel') == len(WORKLOADS) * len(LANGS), "32 source panels rendered")
+    check(page.count('class="src-panel') == len(WORKLOADS) * len(LANGS), f"{len(WORKLOADS) * len(LANGS)} source panels rendered")
     check('id="proving-body"' in page and "renderProving" in page, "live proving section rendered")
     try:
         m = re.search(r"const DATA = (\{.*?\});\nconst LANG_LABELS", page, re.DOTALL)

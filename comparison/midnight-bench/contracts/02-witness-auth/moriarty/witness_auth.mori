@@ -1,0 +1,39 @@
+// Moriarty (language "moriarty/1") reference for workload 02-witness-auth.
+// STATUS: reference_only_toolchain_unavailable -- NOT compiled or measured
+// by the runner. Public provenance: CharlesHoskinson/Moriarty
+// @ 875666133b80e2fc21ec2312fdd2350819bc675c (Apache-2.0); see
+// ../../../../moriarty/README.md and ../../../../manifest.json.
+//
+// Mapping gap (honest): Core/1 states/inputs are UInt or Bool only -- there
+// is no Bytes<32> witness, GET-LOCAL-WITNESS, or persistentHash in the
+// pinned profile (docs/NATIVE-CORE.md). The shared workload's
+// persistentHash("bboard:pk:", secret) disclosure is therefore sketched
+// here as a UInt derivedKey input standing for that hash; post requires
+// the derived key to be present, clear requires the same derived key.
+// This sketch was never checked by a mori binary.
+language "moriarty/1";
+agreement ShootoutBulletinBoard {
+  state occupied: Bool = false;
+  state authorKey: UInt = 0;
+  state message: UInt = 0;
+
+  action post_message(postedMessage: UInt, derivedKey: UInt) {
+    requires not occupied;
+    requires derivedKey > 0;
+    next occupied = true;
+    next authorKey = derivedKey;
+    next message = postedMessage;
+    ensures occupied and authorKey == derivedKey;
+    emit "posted"(message);
+  }
+
+  action clear_message(derivedKey: UInt) {
+    requires occupied;
+    requires derivedKey == authorKey;
+    next occupied = false;
+    next authorKey = 0;
+    next message = 0;
+    ensures not occupied;
+    emit "cleared"(message);
+  }
+}

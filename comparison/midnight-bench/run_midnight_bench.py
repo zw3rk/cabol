@@ -26,9 +26,9 @@ Zero-fake-evidence rules (v0.6.0 Lane C):
   runs the adapter on replay.valid.json, recording its verbatim outcome.
 - Live external compilers: compactc (when the pinned 0.31.1 binary is
   present under .scratch/midnight-tools/compactc or COMPACTC_BIN) is
-  executed live on every workload .compact source; damp/minocrab are
-  measured only when a runnable binary exists, otherwise recorded with
-  exact rev + honest build status. No metrics are fabricated.
+  executed live on every workload .compact source; damp/minocrab/moriarty
+  are measured only when a runnable binary exists, otherwise recorded
+  with exact rev + honest build status. No metrics are fabricated.
 - Semantic parity: when the proof adapter is available, every vector in
   contracts/<workload>/vectors.json is replayed through the real
   prove-and-verify pipeline and must match its expected verdict.
@@ -77,20 +77,25 @@ SRC_BY_WORKLOAD = {
     "01-counter": {"cabol": "counter.cabol", "pascard": "counter.pascard",
                    "adabasic": "counter.abas", "cardalog": "counter.clog",
                    "karda": "counter.karda", "compact": "counter.compact",
-                   "minocrab": "counter.rs", "damp": "counter.lean"},
+                   "minocrab": "counter.rs", "damp": "counter.lean",
+                   "moriarty": "counter.mori"},
     "02-witness-auth": {"cabol": "witness_auth.cabol", "pascard": "witness_auth.pascard",
                         "adabasic": "witness_auth.abas", "cardalog": "witness_auth.clog",
                         "karda": "witness_auth.karda", "compact": "witness_auth.compact",
-                        "minocrab": "witness_auth.rs", "damp": "witness_auth.lean"},
+                        "minocrab": "witness_auth.rs", "damp": "witness_auth.lean",
+                        "moriarty": "witness_auth.mori"},
     "03-map-vault": {"cabol": "map_vault.cabol", "pascard": "map_vault.pascard",
                      "adabasic": "map_vault.abas", "cardalog": "map_vault.clog",
                      "karda": "map_vault.karda", "compact": "map_vault.compact",
-                     "minocrab": "map_vault.rs", "damp": "map_vault.lean"},
+                     "minocrab": "map_vault.rs", "damp": "map_vault.lean",
+                     "moriarty": "map_vault.mori"},
     "04-shielded-escrow": {"cabol": "shielded_escrow.cabol", "pascard": "shielded_escrow.pascard",
                            "adabasic": "shielded_escrow.abas", "cardalog": "shielded_escrow.clog",
                            "karda": "shielded_escrow.karda", "compact": "shielded_escrow.compact",
-                           "minocrab": "shielded_escrow.rs", "damp": "shielded_escrow.lean"},
+                           "minocrab": "shielded_escrow.rs", "damp": "shielded_escrow.lean",
+                           "moriarty": "shielded_escrow.mori"},
 }
+LANGUAGES = list(SRC_BY_WORKLOAD["01-counter"].keys())
 
 SCRATCH_TOOLS = REPO / ".scratch" / "midnight-tools"
 
@@ -135,6 +140,32 @@ UNAVAILABLE_INSTRUCTIONS = {
         "contracts; it is not a CLI that compiles arbitrary bench .lean "
         "sources), or set DAMP_BIN to an existing binary. Until a finished "
         "build exists the .lean files under contracts/*/damp are "
+        "reference-only and carry no metrics."
+    ),
+    "moriarty": (
+        "Public provenance checked 2026-12-17: CharlesHoskinson/Moriarty "
+        "https://github.com/CharlesHoskinson/Moriarty (project page "
+        "https://charleshoskinson.github.io/Moriarty/, Apache-2.0), rev "
+        "875666133b80e2fc21ec2312fdd2350819bc675c pinned in manifest.json "
+        "tools.moriarty.rev; a private mirror exists at "
+        "input-output-hk/Moriarty. GitHub queries run: `gh search repos "
+        "moriarty`, `--owner midnightntwrk moriarty` (none), `--owner "
+        "input-output-hk moriarty` (private only), `--owner IntersectMBO "
+        "moriarty` (none), `\"moriarty\" midnight` (CharlesHoskinson/"
+        "Moriarty). Checkout present at .scratch/midnight-tools/moriarty "
+        "but no `mori` binary built on this host: the bounded build "
+        "`cargo build -p mori --locked --no-default-features --bin mori` "
+        "(timeout 300, nix develop .#midnight-proof-adapter = rustc "
+        "1.95.0) failed with 'rustc 1.95.0 is not supported: mori@0.1.0 "
+        "requires rustc 1.99' (workspace rust-version 1.99, "
+        "rust-toolchain.toml pins 1.99.0); a `--ignore-rust-version` "
+        "retry also timed out at 300s (exit 124) with no binary emitted. "
+        "Full build with Rust 1.99: cd .scratch/midnight-tools/moriarty "
+        "&& cargo build -p mori --locked --bin mori (native feature "
+        "supplies `mori compile` to pinned ZKIRv3; --no-default-features "
+        "supplies `mori check`/`simulate` for language \"moriarty/1\"), "
+        "or set MORIARTY_BIN to an existing mori binary. Until a finished "
+        "build exists the .mori files under contracts/*/moriarty are "
         "reference-only and carry no metrics."
     ),
     "zkir": (
@@ -377,6 +408,34 @@ def inventory(timeout):
                                              "executable (library crate, no [[bin]] target)"
                                              if minocrab_dir.is_dir() else "no checkout at .scratch/midnight-tools/minocrab/src"),
                              "instructions": UNAVAILABLE_INSTRUCTIONS["minocrab"]}
+    # moriarty: `mori` Rust CLI from the CharlesHoskinson/Moriarty checkout.
+    moriarty_bin = None
+    for cand_rel in (".scratch/midnight-tools/moriarty/target/release/mori",
+                     ".scratch/midnight-tools/moriarty/target/debug/mori"):
+        cand = REPO / cand_rel
+        if cand.is_file() and os.access(cand, os.X_OK):
+            moriarty_bin = cand
+            break
+    if not moriarty_bin:
+        moriarty_bin = locate_tool("mori", "MORIARTY_BIN", "*moriarty*/bin/mori")
+    moriarty_dir = SCRATCH_TOOLS / "moriarty"
+    if moriarty_bin:
+        tools["moriarty"] = {"status": "available", "path": str(moriarty_bin),
+                             "sha256": sha256_file(moriarty_bin),
+                             "version": version_of(moriarty_bin, timeout),
+                             "rev": git_rev_of(moriarty_dir),
+                             "provenance": "CharlesHoskinson/Moriarty checkout cargo build (cargo build -p mori --locked --bin mori) or MORIARTY_BIN",
+                             "repoUrl": "https://github.com/CharlesHoskinson/Moriarty"}
+    else:
+        tools["moriarty"] = {"status": "unavailable", "path": None, "sha256": None,
+                             "version": None, "rev": git_rev_of(moriarty_dir),
+                             "repoUrl": "https://github.com/CharlesHoskinson/Moriarty",
+                             "checkoutPath": str(moriarty_dir) if moriarty_dir.is_dir() else None,
+                             "buildStatus": ("checkout present, no target/{release,debug}/mori binary "
+                                             "(2026-12-17 bounded 300s probe: rustc 1.95.0 < required 1.99; "
+                                             "--ignore-rust-version retry timed out exit 124)"
+                                             if moriarty_dir.is_dir() else "no checkout at .scratch/midnight-tools/moriarty"),
+                             "instructions": UNAVAILABLE_INSTRUCTIONS["moriarty"]}
     import shutil
     node = shutil.which("node")
     tools["node"] = {"status": "available" if node else "unavailable",
@@ -615,6 +674,45 @@ def measure_compactc_cell(workload, binpath, workroot, runs_n, timeout):
         cell["artifact"] = compact_metrics(first_bundle)
         cell["_bundleDir"] = str(first_bundle)
     cell["note"] = "live compactc --skip-zk compile in this run (proving keys skipped; .zkir emitted)"
+    return cell
+
+
+def measure_moriarty_cell(workload, binpath, runs_n, timeout):
+    """Live `mori check` of one workload .mori source (Core/1 profile).
+
+    Only runs when a real `mori` binary exists; the median wall time of
+    real `check --json` invocations is the metric. Artifact metrics stay
+    null: `mori compile` needs the native feature plus a pinned target
+    descriptor and is not claimed by a check-only run.
+    """
+    src = CONTRACTS / workload / "moriarty" / SRC_BY_WORKLOAD[workload]["moriarty"]
+    cell = {"workload": workload, "language": "moriarty",
+            "source": str(src.relative_to(REPO)), "status": "unavailable_compiler",
+            "compileCheckMedianMs": None, "bundleCompileMs": None,
+            "artifact": None, "checkCommand": None, "compileCommand": None,
+            "errorTail": None}
+    if binpath is None or not src.is_file():
+        cell["errorTail"] = f"mori missing={binpath is None} source missing={not src.is_file()}"
+        return cell
+    runs = []
+    used_argv = None
+    for _ in range(max(1, runs_n)):
+        argv = [str(binpath), "check", str(src), "--json"]
+        r = run_cmd(argv, timeout, env=dict(os.environ))
+        used_argv = argv
+        runs.append(r)
+        if r["exitCode"] != 0:
+            break
+    cell["checkCommand"] = [str(a) for a in used_argv] if used_argv else None
+    cell["compileCommand"] = cell["checkCommand"]
+    if not runs or runs[0]["exitCode"] != 0:
+        cell["status"] = "check_failed"
+        cell["errorTail"] = ((runs[0]["stderrTail"] if runs else "") + "|" +
+                             (runs[0]["stdoutTail"] if runs else ""))[-1500:]
+        return cell
+    cell["status"] = "checked"
+    cell["compileCheckMedianMs"] = median_ms(runs)
+    cell["note"] = "live mori check --json in this run (Core/1 source check; no ZKIR bundle claimed)"
     return cell
 
 
@@ -970,6 +1068,11 @@ def render_md(results):
                      f"{cell.get('compileCheckMedianMs')} | {cell.get('bundleCompileMs')} | "
                      f"{art.get('bundleBytes')} | {circ} |")
             continue
+        if cell["language"] == "moriarty" and cell["status"] != "reference_only_toolchain_unavailable":
+            L.append(f"| {cell['workload']} | {cell['language']} | {cell['status']} | "
+                     f"{cell.get('compileCheckMedianMs')} | {cell.get('bundleCompileMs')} | "
+                     f"- | - |")
+            continue
         if cell["language"] not in FAMILY:
             continue
         art = cell.get("artifact") or {}
@@ -1077,18 +1180,21 @@ def self_test(timeout):
     else:
         print("[SKIP] cabol not built; source-check self-test skipped (build: nix develop -c dune build -j 1 src/cabol.exe)")
     # Unavailable tools must be honestly unavailable with instructions.
-    for name in ("compactc", "minocrab", "damp", "cabol-midnight-proof-adapter"):
+    for name in ("compactc", "minocrab", "damp", "moriarty", "cabol-midnight-proof-adapter"):
         t = tools[name]
         if t["status"] != "available":
             check(bool(t.get("instructions")), f"{name} unavailable with instructions")
     # Lane C2 wiring: every available external binary is pinned (sha+rev),
     # compactc compiles a workload live, adapter reports its upstream pin.
-    for name in ("compactc", "minocrab", "damp", "cabol-midnight-proof-adapter"):
+    for name in ("compactc", "minocrab", "damp", "moriarty", "cabol-midnight-proof-adapter"):
         t = tools[name]
         if t["status"] == "available":
             check(bool(t.get("sha256")), f"{name} available with sha256 pin")
             check(bool(t.get("version")), f"{name} available with version pin")
+    check("moriarty" in LANGUAGES and len(LANGUAGES) == 9,
+          f"9 languages wired incl. moriarty (got {len(LANGUAGES)})")
     for name, checkout in (("damp", SCRATCH_TOOLS / "damp"),
+                           ("moriarty", SCRATCH_TOOLS / "moriarty"),
                            ("minocrab", SCRATCH_TOOLS / "minocrab" / "src")):
         if checkout.is_dir():
             rev = git_rev_of(checkout)
@@ -1103,6 +1209,12 @@ def self_test(timeout):
             r = run_cmd([tools["compactc"]["path"], "--skip-zk", str(src), str(out)], timeout)
             check(r["exitCode"] == 0, "compactc live-compiles 01-counter (--skip-zk)")
             check(any(out.rglob("*.zkir")), "compactc live compile emits .zkir artifacts")
+    if tools["moriarty"]["status"] == "available":
+        check(bool(tools["moriarty"].get("rev")), "moriarty available with checkout rev pin")
+        check(tools["moriarty"].get("repoUrl") == "https://github.com/CharlesHoskinson/Moriarty",
+              "moriarty repo URL pinned (CharlesHoskinson/Moriarty)")
+        mcell = measure_moriarty_cell("01-counter", Path(tools["moriarty"]["path"]), 1, timeout)
+        check(mcell["status"] == "checked", "mori live-checks 01-counter (mori check)")
     if tools["cabol-midnight-proof-adapter"]["status"] == "available":
         ver = tools["cabol-midnight-proof-adapter"].get("version") or ""
         check("b3551952593f44e82308ca4802bfb849453ea199" in ver,
@@ -1202,8 +1314,21 @@ def main(argv=None):
                           "compileCheckMedianMs": None, "bundleCompileMs": None,
                           "artifact": None, "checkCommand": None, "compileCommand": None,
                           "errorTail": None, "note": UNAVAILABLE_INSTRUCTIONS["compactc"]})
+        moriarty_bin = tools["moriarty"]["path"]
+        if moriarty_bin and tools["moriarty"]["status"] == "available":
+            mcell = measure_moriarty_cell(workload, Path(moriarty_bin),
+                                          args.runs, args.timeout)
+            cells.append(strip_private(mcell))
+        else:
+            msrc = CONTRACTS / workload / "moriarty" / SRC_BY_WORKLOAD[workload]["moriarty"]
+            cells.append({"workload": workload, "language": "moriarty",
+                          "source": str(msrc.relative_to(REPO)),
+                          "status": "reference_only_toolchain_unavailable",
+                          "compileCheckMedianMs": None, "bundleCompileMs": None,
+                          "artifact": None, "checkCommand": None, "compileCommand": None,
+                          "errorTail": None, "note": UNAVAILABLE_INSTRUCTIONS["moriarty"]})
         for lang, srcname in SRC_BY_WORKLOAD[workload].items():
-            if lang in FAMILY or lang == "compact":
+            if lang in FAMILY or lang == "compact" or lang == "moriarty":
                 continue
             src = CONTRACTS / workload / lang / srcname
             st = "reference_only_toolchain_unavailable"

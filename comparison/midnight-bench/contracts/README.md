@@ -3,13 +3,15 @@
 Four shared workloads, each implemented in every CABOL-family language that
 targets Midnight ZKIR in v0.5.0 (`cabol`, `pascard`, `adabasic`, `cardalog`,
 `karda` — all five already support Midnight; see `test/midnight_family/`), plus
-Compact, MinoCrab, and Damp references. Layout per workload:
+Compact, MinoCrab, Damp, and Moriarty references (nine languages in all).
+Layout per workload:
 
 ```
 <workload>/
   cabol/<name>.cabol        pascard/<name>.pascard   adabasic/<name>.abas
   cardalog/<name>.clog      karda/<name>.karda
   compact/<name>.compact    minocrab/<name>.rs       damp/<name>.lean
+  moriarty/<name>.mori
   vectors.json              (positive + negative accept/reject vectors)
 ```
 
@@ -37,3 +39,13 @@ MinoCrab (`.rs`) and Damp (`.lean`) files are **reference only**:
 are never compiled or measured here; each file carries its status header and
 the manifest records the exact build/fetch path. Nothing about them is
 counted in any metric.
+
+Moriarty (`.mori`) files are likewise **reference only** on this host:
+the public `CharlesHoskinson/Moriarty` compiler was checked out under
+`.scratch/midnight-tools/moriarty` but its `mori` binary could not be
+built here within the bounded probe (requires rustc 1.99; host shell
+provides 1.95.0 — see [`../moriarty/README.md`](../moriarty/README.md)).
+Each `.mori` file carries that status header in authentic Core/1 syntax
+and names the constructs (Bytes witnesses, `Map` keys) the pinned
+profile does not yet admit. Nothing about Moriarty is counted in any
+metric until a real `mori` binary is built and run.

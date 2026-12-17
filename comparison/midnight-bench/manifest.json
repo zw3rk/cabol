@@ -1,6 +1,6 @@
 {
   "generatedBy": "run_midnight_bench.py inventory (real host probes)",
-  "repoHead": "36602e828be9e9cee6bb4ff2320fcf3f7b976fa2",
+  "repoHead": "3b0891c27a4c9c3a8d2086d2e5d8f768bf6a7744",
   "tools": {
     "cabol": {
       "status": "available",
@@ -82,6 +82,17 @@
       "checkoutPath": "/Users/angerman/Projects/zw3rk/cabol-wt-v06-midnight-bench/.scratch/midnight-tools/minocrab/src",
       "buildStatus": "checkout present, target/release holds no minocrab executable (library crate, no [[bin]] target)",
       "instructions": "Checkout present at .scratch/midnight-tools/minocrab/src (sig-net/minocrab, rev pinned in manifest.json tools.minocrab.rev) but no runnable CLI binary is built: the minocrab crate is a library (no [[bin]] target) and target/release contains no minocrab executable. Build a runner/examples binary upstream or set MINOCRAB_BIN to an existing binary to measure it; until then the .rs files under contracts/*/minocrab are reference-only and carry no metrics."
+    },
+    "moriarty": {
+      "status": "unavailable",
+      "path": null,
+      "sha256": null,
+      "version": null,
+      "rev": "875666133b80e2fc21ec2312fdd2350819bc675c",
+      "repoUrl": "https://github.com/CharlesHoskinson/Moriarty",
+      "checkoutPath": "/Users/angerman/Projects/zw3rk/cabol-wt-v06-midnight-bench/.scratch/midnight-tools/moriarty",
+      "buildStatus": "checkout present, no target/{release,debug}/mori binary (2026-12-17 bounded 300s probe: rustc 1.95.0 < required 1.99; --ignore-rust-version retry timed out exit 124)",
+      "instructions": "Public provenance checked 2026-12-17: CharlesHoskinson/Moriarty https://github.com/CharlesHoskinson/Moriarty (project page https://charleshoskinson.github.io/Moriarty/, Apache-2.0), rev 875666133b80e2fc21ec2312fdd2350819bc675c pinned in manifest.json tools.moriarty.rev; a private mirror exists at input-output-hk/Moriarty. GitHub queries run: `gh search repos moriarty`, `--owner midnightntwrk moriarty` (none), `--owner input-output-hk moriarty` (private only), `--owner IntersectMBO moriarty` (none), `\"moriarty\" midnight` (CharlesHoskinson/Moriarty). Checkout present at .scratch/midnight-tools/moriarty but no `mori` binary built on this host: the bounded build `cargo build -p mori --locked --no-default-features --bin mori` (timeout 300, nix develop .#midnight-proof-adapter = rustc 1.95.0) failed with 'rustc 1.95.0 is not supported: mori@0.1.0 requires rustc 1.99' (workspace rust-version 1.99, rust-toolchain.toml pins 1.99.0); a `--ignore-rust-version` retry also timed out at 300s (exit 124) with no binary emitted. Full build with Rust 1.99: cd .scratch/midnight-tools/moriarty && cargo build -p mori --locked --bin mori (native feature supplies `mori compile` to pinned ZKIRv3; --no-default-features supplies `mori check`/`simulate` for language \"moriarty/1\"), or set MORIARTY_BIN to an existing mori binary. Until a finished build exists the .mori files under contracts/*/moriarty are reference-only and carry no metrics."
     },
     "node": {
       "status": "available",

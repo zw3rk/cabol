@@ -1,0 +1,49 @@
+// Moriarty (language "moriarty/1") reference for workload 03-map-vault.
+// STATUS: reference_only_toolchain_unavailable -- NOT compiled or measured
+// by the runner. Public provenance: CharlesHoskinson/Moriarty
+// @ 875666133b80e2fc21ec2312fdd2350819bc675c (Apache-2.0); see
+// ../../../../moriarty/README.md and ../../../../manifest.json.
+//
+// Mapping gap (honest): Core/1 admits no Map type and no dynamic account
+// selection (docs/NATIVE-CORE.md: "No loops, branch statements, division,
+// records or dynamic account selection are admitted"). The shared
+// workload's Map<Bytes<32>, Uint<64>> is therefore sketched here as one
+// enrolled account (accountKey/balance state); every action requires the
+// supplied key to be the enrolled key, and a missing key reads as the
+// zero balance of an unenrolled account. This sketch was never checked
+// by a mori binary.
+language "moriarty/1";
+agreement ShootoutMapVault {
+  state accountKey: UInt = 0;
+  state balance: UInt = 0;
+
+  action initialize(key: UInt, amount: UInt) {
+    requires accountKey == 0;
+    next accountKey = key;
+    next balance = amount;
+    ensures balance == amount;
+    emit "balance"(balance);
+  }
+
+  action credit(key: UInt, amount: UInt) {
+    requires key == accountKey;
+    let total = balance + amount;
+    next balance = total;
+    ensures balance == total;
+    emit "balance"(balance);
+  }
+
+  action debit(key: UInt, amount: UInt) {
+    requires key == accountKey;
+    requires amount <= balance;
+    let total = balance - amount;
+    next balance = total;
+    ensures balance == total;
+    emit "balance"(balance);
+  }
+
+  action read_balance(key: UInt) {
+    requires key == accountKey;
+    emit "balance"(balance);
+  }
+}
