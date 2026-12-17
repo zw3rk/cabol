@@ -37,6 +37,22 @@ for all 24 fixtures. Compared with v0.5.0, 21 Flat, UPLC and single-CBOR
 triples are identical. The three revised bounds are treasury (two inputs),
 self-collision (three inputs) and transfer (three inputs and three outputs).
 
+### Verification checks
+
+* The live status and drift checks agreed on 15 products at the proof
+  revision. Under host load, Nix resolution sometimes timed out before a
+  proof started or while recording a successful run. For the final registry
+  check, resolve the pinned tools once in the status process before
+  classifying the rows. A failed resolution is inconclusive.
+* A clean local clone of `c8bd15eb3` passed both `make test-blaster-status`
+  and `make test-blaster-fast`. It verified 15 recorded products and had
+  zero live workspaces. The latter gate built the local compiler and passed
+  all 480 generator tests, 69 receipt tests, the 70-module structural check
+  and the 24-project identity check. Neither gate constitutes a proof run.
+* Nine rows are open. Only the 15 rows in the table above were resealed
+  for this revision. Earlier failures in the ledger describe their original
+  runs, not new solver verdicts.
+
 ### Changes to proof generation
 
 * **Mutual-exclusion.** The phase trace stalled during substitution of a
@@ -147,7 +163,9 @@ the reference evaluator at 16 and 64 fuel. The manifest runner tests passed.
 
 1. Purchase-offer admits a nested asset with trailing fields. Lean checked
    the hypotheses for any suffix with only the standard axioms. The reference
-   CEK halts with two fields and returns `State.Error` with a third. Leave
+   CEK halts with two fields and returns `State.Error` with a third.
+   Run `test/blaster_witness/run.sh` on the generated purchase-offer
+   project after building Prepared and Obligations to reproduce it. Leave
    this product open pending a decision on the nested record domain.
 2. Rebuild twin with reverse-only transport. Isolate its pin obligation
    from product replay. Trace the remaining core and free-mint residuals
@@ -321,8 +339,8 @@ mutation tests demonstrate this property.
 
 ### B2.2 One fast aggregate
 
-- [ ] Add a self-documenting `test-blaster-fast` Make target.
-- [ ] Include the OCaml generator suite, status drift, vacuity, status self-test,
+- [x] Add a self-documenting `test-blaster-fast` Make target.
+- [x] Include the OCaml generator suite, status drift, vacuity, status self-test,
       selector tests, manifest validator and runner,
       workspace lock, prep-CEK qualification and matrix unit checks, structural
       integrity, pin fidelity, residual structural checks, and axiom policy.
@@ -336,7 +354,7 @@ mutation tests demonstrate this property.
 - [ ] Keep tests that need realized Nix outputs in a clearly named integration
       subtarget rather than disguising them as hermetic unit tests.
 - [ ] Run the fast aggregate in CI.
-- [ ] Label structural checks as structural; do not describe them as live Lean
+- [x] Label structural checks as structural; do not describe them as live Lean
       proofs.
 
 **Exit:** the implemented hermetic gates are green from a documented clean

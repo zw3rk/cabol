@@ -5,6 +5,7 @@ here=$(cd "$(dirname "$0")" && pwd)
 cd "${1:?expected a generated Blaster project}"
 case "$(awk '/^#import_uplc / {print $2; exit}' CabolBlaster/Prepared.lean)" in
   ctf_03_*)   name=Treasury ;;
+  ctf_05_*)   name=PurchaseOffer ;;
   bank_05_*)  name=Misconfiguration ;;
   bank_07_*)  name=NoMint ;;
   bank_08_*)  name=SelfCollision ;;
