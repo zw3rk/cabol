@@ -16564,6 +16564,29 @@ let test_generated_bank01_theorem_projects_indexed_input_slots _ =
   assert_not_contains lean
     "INPUTS AT SCRIPT-HASH ACCOUNT-SCRIPT WITH DATUM-FIELD 1 EQUAL TO VICTIM-OWNER-DATA OF BANK-REDEEMER COUNT AT LEAST 1"
 
+let test_nested_constructor_width _ =
+  let src = read_file "contracts/ctf_05_purchase_offer_shared_sale_defect.cabol" in
+  let generate text =
+    Cabol_blaster.Blaster_gen.lean_source ~program:(parse text)
+      ~artifact_hex:"artifacts/nested.single-cbor.hex" in
+  let guard n =
+    Printf.sprintf
+      "match cabolRedeemerPathField [0] ctx with | some (Data.Constr 0 fields) => fields.length = %d | _ => False" n in
+  let lean = generate src in
+  assert_contains lean (guard 2);
+  assert_not_contains lean
+    "match cabolRedeemerPathField [0] ctx with | some (Data.Constr 0 _) => True";
+  (* The same two observed leaves do not imply the same physical width. *)
+  let i = match string_index_of src "       05 SCRIPT-INFO." with
+    | Some i -> i | None -> assert_failure "missing SCRIPT-INFO" in
+  let wider = generate (String.sub src 0 i ^
+      "             15 FILLER PIC X(1).\n" ^
+      String.sub src i (String.length src - i)) in
+  assert_contains wider (guard 3);
+  assert_not_contains wider (guard 2);
+  assert_contains wider
+    "match ctx.scriptContextRedeemer with | Data.Constr 0 fields => fields.length = 1"
+
 let test_companion_input_projection _ =
   let src = read_file "contracts/ctf_03_multisig_treasury_forged_multisig_defect.cabol" in
   let generate text =
@@ -24057,6 +24080,7 @@ let suite =
       test_generated_bank04_theorem_splits_typed_redeemer_helpers;
     "generated_bank01_theorem_projects_indexed_input_slots" >::
       test_generated_bank01_theorem_projects_indexed_input_slots;
+    "nested_constructor_width" >:: test_nested_constructor_width;
     "companion_input_projection" >:: test_companion_input_projection;
     "generated_bank02_theorem_splits_indexed_output_datum_fields" >::
       test_generated_bank02_theorem_splits_indexed_output_datum_fields;

@@ -161,12 +161,17 @@ the reference evaluator at 16 and 64 fuel. The manifest runner tests passed.
 
 ### Next verification steps
 
-1. Purchase-offer admits a nested asset with trailing fields. Lean checked
-   the hypotheses for any suffix with only the standard axioms. The reference
-   CEK halts with two fields and returns `State.Error` with a third.
-   Run `test/blaster_witness/run.sh` on the generated purchase-offer
-   project after building Prepared and Obligations to reproduce it. Leave
-   this product open pending a decision on the nested record domain.
+1. Purchase-offer now checks the nested asset width against the declared
+   record. Lean proves that the example satisfies the hypotheses exactly
+   when the two asset fields have no suffix, both with ADA alone and with
+   100 additional sorted policies. The reference CEK halts on the small
+   example and rejects a third field. On the wider output it is still
+   evaluating at 10,000 steps. The source predicate inspects one policy
+   and one token, but the compiled fold continues through the entire Value.
+   Run `test/blaster_witness/run.sh` after Prepared and Obligations to
+   reproduce both checks. All compiled scripts are unchanged.
+   Keep this row open pending an output-domain decision. Enforcing the
+   declared singleton counts would restrict canonical outputs to ADA.
 2. Rebuild twin with reverse-only transport. Isolate its pin obligation
    from product replay. Trace the remaining core and free-mint residuals
    before extending the shared tactics.
