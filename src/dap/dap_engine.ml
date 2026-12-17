@@ -1,9 +1,10 @@
 (** Steppable CEK debugger engine for [cabol-dap] (see [.mli]).
 
-    The machine mirrors [Eval_reference.eval] transition-for-transition
-    (strict application, the observed-mode lazy [ifThenElse] branch
-    carrying, PV11 [Case] selection including pair/list/constr
-    component application) with an explicit continuation stack, so
+    The machine mirrors the legacy (strict) [Eval_reference.eval]
+    transition-for-transition (strict application including
+    [ifThenElse] branch arguments, PV11 [Case] selection including
+    pair/list/constr component application) with an explicit
+    continuation stack, so
     breakpoints, stepping, lexical inspection and per-step ExBudget
     deltas are all observable between transitions. *)
 
@@ -136,6 +137,15 @@ let apply_value t fv xv =
         :: t.cont;
       t.state <- Enter (body, fenv)
   | ER.VBuiltin (b, acc, fc) -> (
+      let needed = Cabol_uplc.Codegen_textual.builtin_force_count b in
+      if fc < needed then
+        t.state <-
+          Failed
+            (Printf.sprintf
+               "Cannot apply polymorphic builtin %s: expects %d force(s) \
+                before arguments (got %d)"
+               (U.string_of_builtin b) needed fc)
+      else
       let acc' = acc @ [ xv ] in
       if List.length acc' < ER.builtin_arity b then
         t.state <- ReturnV (ER.VBuiltin (b, acc', fc))
@@ -143,26 +153,11 @@ let apply_value t fv xv =
         charge t (ER.step_name ER.KBuiltin);
         match ER.saturate_builtin b acc' with
         | ER.Success v ->
-            (* Mirror the observed evaluator's ifThenElse: the chosen
-               branch was carried as a delay; entering its body here
-               (one force charge) matches its accounting, and any
-               surrounding Force then forces a Delay-wrapped body. *)
-            if b = U.IfThenElse then
-              match v with
-              | ER.VDelay (env', body) ->
-                  charge t (ER.step_name ER.KForce);
-                  t.cont <-
-                    CCall
-                      {
-                        name = "<delay>";
-                        loc = t.cur_loc;
-                        env = env';
-                        is_top = false;
-                      }
-                    :: t.cont;
-                  t.state <- Enter (body, env')
-              | _ -> t.state <- ReturnV v
-            else t.state <- ReturnV v
+            (* Strict, like the legacy reference evaluator and the
+               CEK: branch arguments were evaluated before saturation
+               (compiled code delay-wraps them; a surrounding Force
+               then enters the chosen delay). *)
+            t.state <- ReturnV v
         | ER.Failure msg -> t.state <- Failed msg
         | ER.Unsupported msg -> t.state <- Failed msg
       end
@@ -174,10 +169,6 @@ let apply_value t fv xv =
 
 let is_function_value = function
   | ER.VClosure _ | ER.VBuiltin _ -> true
-  | _ -> false
-
-let is_lazy_ifthenelse_branch = function
-  | ER.VBuiltin (U.IfThenElse, acc, _) -> List.length acc >= 1
   | _ -> false
 
 let name_string = function U.Name (s, _) -> s | U.DeBruijn i -> Printf.sprintf "$%d" i
@@ -298,13 +289,10 @@ let step_return t v =
       match frame with
       | CCall _ -> t.state <- ReturnV v
       | CApplyFun (x, env) ->
-          if is_function_value v then
-            if is_lazy_ifthenelse_branch v then
-              apply_value t v (ER.VDelay (env, x))
-            else begin
-              t.cont <- CApplyArg v :: t.cont;
-              t.state <- Enter (x, env)
-            end
+          if is_function_value v then begin
+            t.cont <- CApplyArg v :: t.cont;
+            t.state <- Enter (x, env)
+          end
           else begin
             match v with
             | ER.VConst _ | ER.VValue _ | ER.VBlsG1 _ | ER.VBlsG2 _

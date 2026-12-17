@@ -1637,6 +1637,15 @@
  (libraries cir_fixture cabol.cir cabol_parser cabol_common cabol_cps cabol.backend cabol.uplc cabol.kernel ounit2 unix)
  (modules test_v04_crypto_bitwise))
 
+; Lane D: differential UPLC evaluator fuzz suite — Eval_reference and
+; Dap_engine against pluc 0.2.0 (and aiken 1.1.17 where supported) on
+; exact normalized values. Needs the nix oracles on PATH (pluc, aiken);
+; set UPLC_FUZZ_NO_EXTERNAL=1 for internal-only comparison.
+(test
+ (name test_uplc_eval_diff_fuzz)
+ (libraries cabol.backend cabol.dap cabol.uplc cabol.common ounit2 unix zarith bls12-381)
+ (modules test_uplc_eval_diff_fuzz))
+
 (test
  (name test_copy_origin)
  (libraries cabol_parser cabol_preprocessor ounit2 unix)
