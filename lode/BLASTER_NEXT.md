@@ -2,45 +2,28 @@
 
 **Updated** 2026-12-17
 
-**Authoritative product state** is **7/24 product-closed** on proof revision
-`2c3dab0b8`. The machine registry in
-`lode/BLASTER_STATUS.{json,md}` determines closure. The campaign ledger
-retains the attempt history. Older results predate the current compiler.
+**Current product state** is **5/24** at signed revision `c2b6705fc`.
+The registry counts four direct proofs and one refinement. Earlier closures
+are historical until their receipts match this campaign revision.
 
 ## Integrated verification replay
 
-The pilot gate passed. Current coverage is 5/17 direct and
-2/7 refinement proofs. Both reverse-only transport cases retain
-their original direction. A successful lift alone cannot close a product.
+The bounded runner checked Prepared, Obligations, Theorems, Diagnostics
+and the product axiom listing. Each closure uses only the three standard
+Lean axioms. The original limits remain 10,000 CEK steps, a 10-second
+direct solver cap and 3,600 seconds per manifest or lift.
 
-### Sealed bounded replay
-
-Each direct run targets Prepared, Obligations, Theorems and Diagnostics.
-The matrix uses 10,000 CEK steps, 10 seconds per direct solver goal and
-a 3,600-second outer limit per run. The lift has its own 3,600-second
-limit. The new pin proof uses Lean without a solver call. Each successful
-pilot has a proof-run-v3 receipt, a terminal stamp and a live product
-axiom check listing only `propext`, `Classical.choice` and `Quot.sound`.
-
-| Pilot | Attempt | Wall seconds | Result |
+| Fixture | Attempt | Direct wall seconds | Product |
 | --- | ---: | ---: | --- |
-| vesting | 12 | 286.6 | Product-closed |
-| nft-sale | 14 | 24.7 | Product-closed |
-| bank | 9 | 52.4 | Product-closed with lift |
-| bank UniversalLift | 9 | 62.4 | universallift-rebuild-v2 verified |
+| vesting | 13 | 442.0 | Closed |
+| nft-sale | 15 | 288.4 | Closed after retrying Nix verification |
+| bank | 10 | 254.9 | Closed with UniversalLift |
+| tipjar | 3 | 271.3 | Closed |
+| increase | 2 | 204.1 | Closed |
 
-The earlier host restart left two direct attempts and a lift without
-exit records. The ledger records the partial logs separately. A superseded
-vesting run was stopped when the generator changed. No interrupted run
-counts as a timeout or as proof. A cold dependency rebuild hit its cap.
-The integrated runs used the pinned proof tools and local copies of the
-warmed dependency trees sealed by the runner.
-
-All 24 generated trees match the new identity pins. Comparing against
-the post-OCCURS baseline, only Prepared and Theorems modules changed.
-The 72 compiled Flat, UPLC and single-CBOR files and every generated
-Spec and Obligations module remain byte-identical. The generator suite
-passed 479/479.
+The 479 generator checks passed. Compared with v0.5.0, treasury and
+self-collision have revised input counts. The other 22 Flat, UPLC and
+single-CBOR triples match the baseline.
 
 ### Model and compiler checks
 
@@ -116,51 +99,20 @@ On warmed dependencies, 51 base checks, the symbolic checks and both
 six-cell legacy profiles passed. The repeated-spine regression compares
 the reference evaluator at 16 and 64 fuel. The manifest runner tests passed.
 
-### Final matrix results
-
-All 24 rows reached Lean on this revision. Each refinement row runs
-UniversalLift first. Five lifts hit their outer cap, so those rows did
-not run a separate product check. The ledger records all attempts,
-including setup errors followed by a successful retry. The status registry
-reports proof eligibility, which is separate from the last attempt outcome.
-
-| Last outcome | Count | Rows |
-| --- | ---: | --- |
-| Closed | 7 | vesting, nft-sale, bank, bank-10 through bank-13 |
-| Prepared timeout | 1 | ctf-07 |
-| Theorems timeout | 9 | ctf-03 through ctf-06, ctf-08, bank-00, bank-02, bank-03, bank-06 |
-| Translation error | 2 | ctf-09, ctf-10 |
-| Lift timeout | 5 | bank-04, bank-05, bank-07, bank-08, bank-09 |
-
-The two direct translation errors report `is not well-formed` on lines
-175 and 272 respectively. The bank-09 lift logged the same diagnostic
-on line 326 before its outer timeout. Neither translation errors nor
-timeouts establish a counterexample. Bank-10 closed with reverse-only
-transport. Bank-09 still requires the same direction.
-
-The final live check matched all 24 latest provenance stamps to their
-inputs. Each of the seven closures passed the live product axiom policy.
-The 67 status tests passed, along with registry drift, anti-fake-close,
-vacuity and the campaign ledger identity check. The retained workspaces
-are local evidence. A checkout without those inputs must revalidate or
-rebuild before claiming the same closures.
-
-The shared host was heavily loaded. Nix tool resolution failed before
-several attempts started, and once after all Lean targets had built.
-Only fresh, fully stamped replays count. The recorded times describe these
-runs and should not be used as a speed comparison.
-
 ### Next verification steps
 
-1. Reduce the ill-formed translation on ctf-09 and ctf-10 to its first
-   rejected expression, then compare with the bank-09 lift trace.
-2. Isolate ctf-07 preparation under its legacy list profile. For the
-   theorem timeouts, start with ctf-05, bank-03 and bank-06. Ten-minute
-   samples found `optimizeExprAux` and `normOpaqueAndRecFun` on each stack.
-   Use phase windows to identify which residuals block translation.
-3. Recheck each open lift under its existing direction. Preserve the
-   matrix profiles, fuel, solver caps, hypotheses, axiom and vacuity gates.
-   Run the product check only after a valid lift.
+The lifecycle and no-mint lifts rebuilt. The direct runs stopped before
+stamping when Nix resolution exceeded 180 seconds. Misconfiguration
+rebuilt both targets but its policy literal is superseded. None counts
+as a closed product. The other rows await requalification.
+
+1. Check the four policy IDs as 28 bytes, with room for ADA before
+   the non-ADA policy. Check concrete inhabitants against the current
+   generated hypotheses and replay each through the reference CEK.
+2. Rebuild both transfer and twin with reverse-only transport. Keep the
+   product statement separate from each pin implication.
+3. Re-seal on one signed revision. Recheck the two translation failures
+   after instantiating assigned metavariables and replay the open rows.
 
 ## Non-negotiable boundaries
 

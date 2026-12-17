@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-16T18:30:58Z",
+  "generatedAt": "2026-12-17T07:02:19Z",
   "corpusSize": 24,
-  "productClosedCount": 7,
+  "productClosedCount": 5,
   "fixtures": [
     {
       "id": "ctf-01-sell-nft",
@@ -20,8 +20,8 @@
       "bugInResidual": "yes",
       "pinSpecDirection": "none",
       "pinHash": null,
-      "wallClockSeconds": 24.738,
-      "evidenceDigest": "8e8683445619c2ba275030e27373f65bdb99234cafe4cdac0cfe021143af3fe2",
+      "wallClockSeconds": 288.41,
+      "evidenceDigest": "17b1499ae032ec87ee20e0406b603afc183f4d518f3ee6b2d77a0fb3693cb988",
       "evidenceFormat": "sealed-v3",
       "universalLiftReceipt": null,
       "openReasons": []
@@ -42,8 +42,8 @@
       "bugInResidual": "yes",
       "pinSpecDirection": "none",
       "pinHash": null,
-      "wallClockSeconds": 286.576,
-      "evidenceDigest": "597539e5c3e34222ddc1cb372bf970bf9339c51355d8c4f2ecd4de2b78f1035c",
+      "wallClockSeconds": 441.983,
+      "evidenceDigest": "37cd03025511c7da51ac0f6e8109b57bd60e8590397f1dabfb8c50331dd75d0d",
       "evidenceFormat": "sealed-v3",
       "universalLiftReceipt": null,
       "openReasons": []
@@ -51,7 +51,7 @@
     {
       "id": "ctf-03-multisig-treasury",
       "cabol": "test/contracts/ctf_03_multisig_treasury_forged_multisig_defect.cabol",
-      "cabolHash": "40051619a9fae05ac5034c10c43830007ecb5a32d9e17cd463c300ba8fb94561",
+      "cabolHash": "f711bccb223e55102a525aebabcf3eebf5f426fcfa2742dd02594ddb62b7f5ad",
       "productPath": "direct",
       "result": "stale",
       "productClosed": false,
@@ -78,9 +78,9 @@
       "cabol": "test/contracts/ctf_04_tipjar_unbounded_message_defect.cabol",
       "cabolHash": "587805f4adc17bd622028b4cb050587741c6529fa9977325429b3ee8eaa8426f",
       "productPath": "direct",
-      "result": "stale",
-      "productClosed": false,
-      "status": "unverified",
+      "result": "Valid",
+      "productClosed": true,
+      "status": "product-closed",
       "universalLift": false,
       "vacuousModel": false,
       "pureAcceptResidual": false,
@@ -89,14 +89,11 @@
       "bugInResidual": "partial",
       "pinSpecDirection": "none",
       "pinHash": null,
-      "wallClockSeconds": 220.0,
-      "evidenceDigest": "0a9a6a99276dafcf4fb371c451d64a1a6e040ff37e8e665091b946225420e163",
-      "evidenceFormat": "legacy-unsealed",
+      "wallClockSeconds": 271.267,
+      "evidenceDigest": "8f5d8e293a6f12f8a91a096d480e82958463bb75dbf6b8179ce1ae8bfe80f652",
+      "evidenceFormat": "sealed-v3",
       "universalLiftReceipt": null,
-      "openReasons": [
-        "legacy-unsealed receipt: source hash mismatch",
-        "result=stale"
-      ]
+      "openReasons": []
     },
     {
       "id": "ctf-05-purchase-offer",
@@ -289,8 +286,8 @@
       "bugInResidual": "partial",
       "pinSpecDirection": "both",
       "pinHash": "869c0a393f2a3a3e43300d42f84f019d81c1afeabb2ce392ec3dbdc50f3d9548",
-      "wallClockSeconds": 52.413,
-      "evidenceDigest": "21da7a265d119dc2b4d9cfe693c86acf0397093c11fc093a904da03e1aada94a",
+      "wallClockSeconds": 254.918,
+      "evidenceDigest": "7434f5b4924601d574a75f2e23bd88745726ceef5818ed4506f8cd5f7a3c1e5d",
       "evidenceFormat": "sealed-v3",
       "universalLiftReceipt": "eligible",
       "openReasons": []
@@ -325,9 +322,9 @@
       "cabol": "test/contracts/bank_03_increase_balance_without_deposit_defect.cabol",
       "cabolHash": "dc9f336c1240d128fc0266f018dfb32c5f97731c19cfe2857049308cf5edf93d",
       "productPath": "direct",
-      "result": "stale",
-      "productClosed": false,
-      "status": "unverified",
+      "result": "Valid",
+      "productClosed": true,
+      "status": "product-closed",
       "universalLift": false,
       "vacuousModel": false,
       "pureAcceptResidual": false,
@@ -336,14 +333,11 @@
       "bugInResidual": "yes",
       "pinSpecDirection": "none",
       "pinHash": null,
-      "wallClockSeconds": 504.0,
-      "evidenceDigest": "721818075f2908fb1bc90d106efb461a2f100bc3655f00f9e9f0f37a0031390a",
-      "evidenceFormat": "legacy-unsealed",
+      "wallClockSeconds": 204.097,
+      "evidenceDigest": "47346598c028bc2f2a4346a9bfd9604d11c59ec923adbb130b9118d044500211",
+      "evidenceFormat": "sealed-v3",
       "universalLiftReceipt": null,
-      "openReasons": [
-        "legacy-unsealed receipt: source hash mismatch",
-        "result=stale"
-      ]
+      "openReasons": []
     },
     {
       "id": "bank-04-lifecycle",
@@ -360,11 +354,11 @@
       "residualFidelity": "moderate",
       "bugInResidual": "partial",
       "pinSpecDirection": "both",
-      "pinHash": "7ee5b83cd6e289013fc09b9bcdbda9d480fd29580a65292558c4ba9b262ec284",
+      "pinHash": "7afaa04329edb83c796763b2fa8eeb5d8a08c71d44448fbc7d1d4f5cb26944a9",
       "wallClockSeconds": 240.0,
       "evidenceDigest": "19582c4b535f8054e46ff071f915972a69771bbfaafae8493734802c4e8aa54b",
       "evidenceFormat": "legacy-unsealed",
-      "universalLiftReceipt": "legacy-unsealed",
+      "universalLiftReceipt": "eligible",
       "openReasons": [
         "legacy-unsealed receipt: source hash mismatch",
         "result=stale"
@@ -385,11 +379,11 @@
       "residualFidelity": "moderate",
       "bugInResidual": "partial",
       "pinSpecDirection": "both",
-      "pinHash": "74721072ad7e4e849bcb0dfe97737ae0c30478572c47093d7301207f6e6077cb",
+      "pinHash": "ab44833b9612e4f5aa881c2abe57803651bd7df646b4e6befa191dd21f7353b6",
       "wallClockSeconds": 120.0,
       "evidenceDigest": "3e2e32fb0e53e5d34c3a2a112a01c9c326429aa912bb206d50db22752021e4db",
       "evidenceFormat": "legacy-unsealed",
-      "universalLiftReceipt": "legacy-unsealed",
+      "universalLiftReceipt": "eligible",
       "openReasons": [
         "legacy-unsealed receipt: source hash mismatch",
         "result=stale"
@@ -435,11 +429,11 @@
       "residualFidelity": "moderate",
       "bugInResidual": "partial",
       "pinSpecDirection": "both",
-      "pinHash": "d9d61aba4d68ce62390641d9980833e4fa60b8aba9914aa0b8fb6cec1268511e",
+      "pinHash": "944e306db16c0c44ec14c75050697e2b26ae427797d1f19d88e20e03af389960",
       "wallClockSeconds": 200.0,
       "evidenceDigest": "a845635c978b56e60b3a20343fabdcdaa2c9afd3af696902d81a81bcd0eaa794",
       "evidenceFormat": "legacy-unsealed",
-      "universalLiftReceipt": "legacy-unsealed",
+      "universalLiftReceipt": "eligible",
       "openReasons": [
         "legacy-unsealed receipt: source hash mismatch",
         "result=stale"
@@ -448,7 +442,7 @@
     {
       "id": "bank-08-self-collision",
       "cabol": "test/contracts/bank_08_self_collision_token_escape_defect.cabol",
-      "cabolHash": "8d714311710b7f1c9bc975dd65940fce4830f316998934fecf081871a69404bb",
+      "cabolHash": "7f50cea4d3009b234d815a3b0f0175e73b8dfa577dfa2eb95f6158df9d3b12ff",
       "productPath": "refinement",
       "result": "stale",
       "productClosed": false,
@@ -503,10 +497,10 @@
       "cabol": "test/contracts/bank_10_transfer_negative_second_output_defect.cabol",
       "cabolHash": "abe388f19aef4fd863e03cd38a5f38cb5eebc706b41b0c48c08709011803f0b7",
       "productPath": "refinement",
-      "result": "Valid",
-      "productClosed": true,
-      "status": "product-closed",
-      "universalLift": true,
+      "result": "stale",
+      "productClosed": false,
+      "status": "pattern-closed",
+      "universalLift": false,
       "vacuousModel": false,
       "pureAcceptResidual": false,
       "residualRejectCount": 7,
@@ -515,19 +509,24 @@
       "pinSpecDirection": "reverse-only",
       "pinHash": "ec09c0b2da825d83431866f2a580fd2b8a336d670cf30c5836216a2b742df4b4",
       "wallClockSeconds": 804.886,
-      "evidenceDigest": "ca5d8a385c2e5a62ad8e0b2ade241ef75058656d396c33122bfdb3da7c649fa5",
+      "evidenceDigest": null,
       "evidenceFormat": "sealed-v3",
-      "universalLiftReceipt": "eligible",
-      "openReasons": []
+      "universalLiftReceipt": "stale",
+      "openReasons": [
+        "sealed provenance hash mismatch: proofTool.flakeNix",
+        "no universal_lift (anti-fake-close)",
+        "result=stale",
+        "no evidence digest"
+      ]
     },
     {
       "id": "bank-11-cheques",
       "cabol": "test/contracts/bank_11_cheques_unbound_key_defect.cabol",
       "cabolHash": "4e04273d2ab1a845f41985408112c0e717302461f0c9d02b2523846db6805b17",
       "productPath": "direct",
-      "result": "Valid",
-      "productClosed": true,
-      "status": "product-closed",
+      "result": "stale",
+      "productClosed": false,
+      "status": "unverified",
       "universalLift": false,
       "vacuousModel": false,
       "pureAcceptResidual": false,
@@ -537,19 +536,23 @@
       "pinSpecDirection": "none",
       "pinHash": null,
       "wallClockSeconds": 456.944,
-      "evidenceDigest": "ae30b0792129e306a113b43a988b792edbe325c3a4c451468fa6db50e5df49ab",
+      "evidenceDigest": null,
       "evidenceFormat": "sealed-v3",
       "universalLiftReceipt": null,
-      "openReasons": []
+      "openReasons": [
+        "sealed provenance hash mismatch: proofTool.flakeNix",
+        "result=stale",
+        "no evidence digest"
+      ]
     },
     {
       "id": "bank-12-free-pass",
       "cabol": "test/contracts/bank_12_free_pass_replay_defect.cabol",
       "cabolHash": "458bab060b356146f3b53585e1459408e3c3d15f64f6c03b53fec8606f147a22",
       "productPath": "direct",
-      "result": "Valid",
-      "productClosed": true,
-      "status": "product-closed",
+      "result": "stale",
+      "productClosed": false,
+      "status": "unverified",
       "universalLift": false,
       "vacuousModel": false,
       "pureAcceptResidual": false,
@@ -559,19 +562,23 @@
       "pinSpecDirection": "none",
       "pinHash": null,
       "wallClockSeconds": 1823.362,
-      "evidenceDigest": "200277d8f65c25f346985dbcec669a861e776a207ebe8c73d46e5b32f9c27232",
+      "evidenceDigest": null,
       "evidenceFormat": "sealed-v3",
       "universalLiftReceipt": null,
-      "openReasons": []
+      "openReasons": [
+        "sealed provenance hash mismatch: proofTool.flakeNix",
+        "result=stale",
+        "no evidence digest"
+      ]
     },
     {
       "id": "bank-13-almost-there",
       "cabol": "test/contracts/bank_13_almost_there_cheque_id_defect.cabol",
       "cabolHash": "36436b5ecd9ec5020597b924d3d2ae097faf973533809d6167cc66fec9720ce2",
       "productPath": "direct",
-      "result": "Valid",
-      "productClosed": true,
-      "status": "product-closed",
+      "result": "stale",
+      "productClosed": false,
+      "status": "unverified",
       "universalLift": false,
       "vacuousModel": false,
       "pureAcceptResidual": false,
@@ -581,10 +588,14 @@
       "pinSpecDirection": "none",
       "pinHash": null,
       "wallClockSeconds": 1677.401,
-      "evidenceDigest": "5e670a9a3f52dd70257f680ef8d5a5d20e497f2474600b2adc0b5c43683c3f96",
+      "evidenceDigest": null,
       "evidenceFormat": "sealed-v3",
       "universalLiftReceipt": null,
-      "openReasons": []
+      "openReasons": [
+        "sealed provenance hash mismatch: proofTool.flakeNix",
+        "result=stale",
+        "no evidence digest"
+      ]
     }
   ],
   "policy": {
