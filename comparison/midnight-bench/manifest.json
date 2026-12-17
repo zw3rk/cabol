@@ -1,6 +1,6 @@
 {
   "generatedBy": "run_midnight_bench.py inventory (real host probes)",
-  "repoHead": "ffb04a6b761e96a65630b9ed9ae467079d571d86",
+  "repoHead": "36602e828be9e9cee6bb4ff2320fcf3f7b976fa2",
   "tools": {
     "cabol": {
       "status": "available",
@@ -45,32 +45,43 @@
       "provenance": "nix midnight-tools (compactc-v0.31.1 archive, zkir 2.1.0)"
     },
     "compactc": {
-      "status": "unavailable",
-      "path": null,
-      "sha256": null,
-      "version": null,
-      "instructions": "Not on PATH and no realized compactc binary in /nix/store (only a wrapper-stub derivation referencing COMPACTC_REAL_BIN was found). Reproducible fetch (pinned by nix/midnight-tools.nix): download https://github.com/midnightntwrk/compact/releases/download/compactc-v0.31.1/compactc_v0.31.1_<platform>.zip, unpack, and put the bundled compactc on PATH (or set COMPACTC_BIN). Note: this repo's flake packages.midnight-tools installs only the zkir binary from that archive (2.1.0, serializer b3551952...), by design."
+      "status": "available",
+      "path": "/Users/angerman/Projects/zw3rk/cabol-wt-v06-midnight-bench/.scratch/midnight-tools/compactc/compactc",
+      "sha256": "d226e593b843772298b82804b106586b58023fd16fa4447c907ad2a6236b3434",
+      "version": "0.31.1",
+      "provenance": ".scratch/midnight-tools/compactc (compactc-v0.31.1 archive) or PATH/env COMPACTC_BIN",
+      "rev": null,
+      "wrapperPath": "/Users/angerman/Projects/zw3rk/cabol-wt-v06-midnight-bench/.scratch/midnight-tools/compactc/compactc",
+      "wrapperSha256": "15646793d3ff7f36cd81aa63419163e29d9893538bb4a6911a21012e8735b537",
+      "realBinaryPath": "/Users/angerman/Projects/zw3rk/cabol-wt-v06-midnight-bench/.scratch/midnight-tools/compactc/compactc.bin",
+      "archiveSha256": "57af9b0449aa96b2905ea3d7a175b6b42ab38d725612a9cb2d73eb4ef253cce2"
     },
     "cabol-midnight-proof-adapter": {
-      "status": "unavailable",
-      "path": null,
-      "sha256": null,
-      "version": null,
-      "instructions": "Not built on this host. Build with the pinned Rust 1.95 shell: nix develop .#midnight-proof-adapter --command cargo build --release --manifest-path src/midnight_audit/proof_adapter/Cargo.toml (binary: src/midnight_audit/proof_adapter/target/release/cabol-midnight-proof-adapter, version 0.7.0, upstream midnight-ledger rev b3551952593f44e82308ca4802bfb849453ea199), or set CABOL_MIDNIGHT_PROOF_ADAPTER to an existing binary."
-    },
-    "minocrab": {
-      "status": "unavailable",
-      "path": null,
-      "sha256": null,
-      "version": null,
-      "instructions": "No minocrab binary in PATH or /nix/store and no minocrab checkout under /Users/angerman/Projects (searched 2026-12-17). Provide the upstream MinoCrab binary on PATH (or MINOCRAB_BIN) to measure it; until then the .rs files under contracts/*/minocrab are reference-only and carry no metrics."
+      "status": "available",
+      "path": "/Users/angerman/Projects/zw3rk/cabol-wt-v06-midnight-bench/src/midnight_audit/proof_adapter/target/release/cabol-midnight-proof-adapter",
+      "sha256": "2f7138d801876f035d6bc9d62ffe67b8695e7ba377c8cd78a56c5aeacadff6e6",
+      "version": "cabol-midnight-proof-adapter 0.7.0\npinned upstream snapshot\nselectedSourceRef: b3551952593f44e82308ca4802bfb849453ea199\nselectedZkirVersion: 2.1.0\nselectedLedgerLine: 8\ntarget: MIDNIGHT-ZKIR-V1",
+      "provenance": "src/midnight_audit/proof_adapter (Cargo.toml 0.7.0, midnight-ledger b3551952593f44e82308ca4802bfb849453ea199)"
     },
     "damp": {
       "status": "unavailable",
       "path": null,
       "sha256": null,
       "version": null,
-      "instructions": "No damp binary in PATH or /nix/store and no damp checkout under /Users/angerman/Projects (searched 2026-12-17). Provenance: SeungheonOh/damp @ 96afe52f7e24a7ab43288ff2fbb398c4fd4dfe16 builds via `lake exe damp-examples` (emits zkir/<circuit>.zkir + contract.json). Clone that repo, build it, and put the binary on PATH (or DAMP_BIN); until then the .lean files under contracts/*/damp are reference-only and carry no metrics."
+      "rev": "96afe52f7e24a7ab43288ff2fbb398c4fd4dfe16",
+      "checkoutPath": "/Users/angerman/Projects/zw3rk/cabol-wt-v06-midnight-bench/.scratch/midnight-tools/damp",
+      "buildStatus": "checkout present, no .lake/build/bin/damp-examples (120s lake probe 2026-12-17 reached 295/860 jobs, timeout)",
+      "instructions": "Checkout present at .scratch/midnight-tools/damp (SeungheonOh/damp, rev pinned in manifest.json tools.damp.rev) but `lake build damp-examples` did not finish within a 120s probe on this host (2026-12-17: reached job 295/860, exit 124 timeout; no .lake/build/bin/damp-examples emitted). Full build: cd .scratch/midnight-tools/damp && lake build damp-examples (emits zkir/<circuit>.zkir + contract.json for its OWN Examples contracts; it is not a CLI that compiles arbitrary bench .lean sources), or set DAMP_BIN to an existing binary. Until a finished build exists the .lean files under contracts/*/damp are reference-only and carry no metrics."
+    },
+    "minocrab": {
+      "status": "unavailable",
+      "path": null,
+      "sha256": null,
+      "version": null,
+      "rev": "258ec945b6c38e94d6152971dab3da1ba8435adf",
+      "checkoutPath": "/Users/angerman/Projects/zw3rk/cabol-wt-v06-midnight-bench/.scratch/midnight-tools/minocrab/src",
+      "buildStatus": "checkout present, target/release holds no minocrab executable (library crate, no [[bin]] target)",
+      "instructions": "Checkout present at .scratch/midnight-tools/minocrab/src (sig-net/minocrab, rev pinned in manifest.json tools.minocrab.rev) but no runnable CLI binary is built: the minocrab crate is a library (no [[bin]] target) and target/release contains no minocrab executable. Build a runner/examples binary upstream or set MINOCRAB_BIN to an existing binary to measure it; until then the .rs files under contracts/*/minocrab are reference-only and carry no metrics."
     },
     "node": {
       "status": "available",

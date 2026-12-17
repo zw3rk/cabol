@@ -20,7 +20,7 @@ export circuit increment(): Uint<64> {
   if (!(counter < 1000)) {
     assert(false, "CTR-MAX-001: COUNTER AT MAX");
   }
-  counter = disclose(counter + 1);
+  counter = disclose((counter + 1) as Uint<64>);
   return counter;
 }
 
@@ -28,7 +28,8 @@ export circuit decrement(): Uint<64> {
   if (!(0 < counter)) {
     assert(false, "CTR-MIN-001: COUNTER AT MIN");
   }
-  counter = disclose(counter - 1);
+  const next_value: Uint<64> = counter - 1;
+  counter = disclose(next_value);
   return counter;
 }
 

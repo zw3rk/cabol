@@ -15,7 +15,20 @@ Zero-fake-evidence rules (v0.6.0 Lane C):
   this run (exec-IR wires/body steps, ABI circuits/public inputs, and
   .zkir/.bzkir byte sizes when the bundle contains them).
 - Prove/verify metrics only come from cabol-midnight-proof-adapter
-  `prove-and-verify` runs against bundles compiled in this run.
+  `prove-and-verify` runs against bundles compiled in this run. Every
+  workload x language x vector is attempted live through the adapter and
+  the verbatim outcome (ms, exit code, adapter error code, proof bytes
+  when emitted) is recorded in adapterAttempts[]. The adapter enrolls
+  only the certified PURE-HASH-COMMITMENT/commit boundary (lib.rs), so
+  shootout circuits fail closed there; those attempts are evidence of
+  the boundary, never semantic verdicts. A separate in-run certified
+  commit attempt compiles test/golden/midnight/pure_hash_commitment and
+  runs the adapter on replay.valid.json, recording its verbatim outcome.
+- Live external compilers: compactc (when the pinned 0.31.1 binary is
+  present under .scratch/midnight-tools/compactc or COMPACTC_BIN) is
+  executed live on every workload .compact source; damp/minocrab are
+  measured only when a runnable binary exists, otherwise recorded with
+  exact rev + honest build status. No metrics are fabricated.
 - Semantic parity: when the proof adapter is available, every vector in
   contracts/<workload>/vectors.json is replayed through the real
   prove-and-verify pipeline and must match its expected verdict.
@@ -79,15 +92,19 @@ SRC_BY_WORKLOAD = {
                            "minocrab": "shielded_escrow.rs", "damp": "shielded_escrow.lean"},
 }
 
+SCRATCH_TOOLS = REPO / ".scratch" / "midnight-tools"
+
 UNAVAILABLE_INSTRUCTIONS = {
     "compactc": (
-        "Not on PATH and no realized compactc binary in /nix/store (only a "
-        "wrapper-stub derivation referencing COMPACTC_REAL_BIN was found). "
-        "Reproducible fetch (pinned by nix/midnight-tools.nix): download "
+        "Not found at .scratch/midnight-tools/compactc/compactc, on PATH, "
+        "or via COMPACTC_BIN. Reproducible fetch (pinned by "
+        "nix/midnight-tools.nix): download "
         "https://github.com/midnightntwrk/compact/releases/download/compactc-v0.31.1/compactc_v0.31.1_<platform>.zip, "
-        "unpack, and put the bundled compactc on PATH (or set COMPACTC_BIN). "
-        "Note: this repo's flake packages.midnight-tools installs only the "
-        "zkir binary from that archive (2.1.0, serializer b3551952...), by design."
+        "unpack under .scratch/midnight-tools/compactc/ (wrapper compactc "
+        "execs the bundled compactc.bin; version 0.31.1), or set "
+        "COMPACTC_BIN. Note: this repo's flake packages.midnight-tools "
+        "installs only the zkir binary from that archive (2.1.0, "
+        "serializer b3551952...), by design."
     ),
     "cabol-midnight-proof-adapter": (
         "Not built on this host. Build with the pinned Rust 1.95 shell: "
@@ -98,20 +115,27 @@ UNAVAILABLE_INSTRUCTIONS = {
         "or set CABOL_MIDNIGHT_PROOF_ADAPTER to an existing binary."
     ),
     "minocrab": (
-        "No minocrab binary in PATH or /nix/store and no minocrab checkout "
-        "under /Users/angerman/Projects (searched 2026-12-17). Provide the "
-        "upstream MinoCrab binary on PATH (or MINOCRAB_BIN) to measure it; "
-        "until then the .rs files under contracts/*/minocrab are "
-        "reference-only and carry no metrics."
+        "Checkout present at .scratch/midnight-tools/minocrab/src "
+        "(sig-net/minocrab, rev pinned in manifest.json tools.minocrab.rev) "
+        "but no runnable CLI binary is built: the minocrab crate is a "
+        "library (no [[bin]] target) and target/release contains no "
+        "minocrab executable. Build a runner/examples binary upstream or "
+        "set MINOCRAB_BIN to an existing binary to measure it; until then "
+        "the .rs files under contracts/*/minocrab are reference-only and "
+        "carry no metrics."
     ),
     "damp": (
-        "No damp binary in PATH or /nix/store and no damp checkout under "
-        "/Users/angerman/Projects (searched 2026-12-17). Provenance: "
-        "SeungheonOh/damp @ 96afe52f7e24a7ab43288ff2fbb398c4fd4dfe16 builds "
-        "via `lake exe damp-examples` (emits zkir/<circuit>.zkir + "
-        "contract.json). Clone that repo, build it, and put the binary on "
-        "PATH (or DAMP_BIN); until then the .lean files under "
-        "contracts/*/damp are reference-only and carry no metrics."
+        "Checkout present at .scratch/midnight-tools/damp "
+        "(SeungheonOh/damp, rev pinned in manifest.json tools.damp.rev) "
+        "but `lake build damp-examples` did not finish within a 120s probe "
+        "on this host (2026-12-17: reached job 295/860, exit 124 timeout; "
+        "no .lake/build/bin/damp-examples emitted). Full build: cd "
+        ".scratch/midnight-tools/damp && lake build damp-examples "
+        "(emits zkir/<circuit>.zkir + contract.json for its OWN Examples "
+        "contracts; it is not a CLI that compiles arbitrary bench .lean "
+        "sources), or set DAMP_BIN to an existing binary. Until a finished "
+        "build exists the .lean files under contracts/*/damp are "
+        "reference-only and carry no metrics."
     ),
     "zkir": (
         "Build the pinned closure serially: "
@@ -151,6 +175,43 @@ def version_of(path, timeout=30):
         if r["exitCode"] == 0 and (r["stdoutTail"].strip() or r["stderrTail"].strip()):
             text = (r["stdoutTail"] or r["stderrTail"]).strip().splitlines()
             return text[0].strip()[:300] if text else None
+    return None
+
+
+def full_version_of(path, timeout=30):
+    """Full multi-line --version text (adapter pins source ref/zkin ver)."""
+    r = run_cmd([path, "--version"], timeout)
+    if r["exitCode"] == 0 and r["stdoutTail"].strip():
+        return r["stdoutTail"].strip()[:1000]
+    return version_of(path, timeout)
+
+
+def git_rev_of(path):
+    """HEAD rev of a nested git checkout, else None.
+
+    Only honours a checkout with its own .git entry; never walks up to the
+    parent repo (which would mis-attribute e.g. the compactc archive dir).
+    """
+    p = Path(path)
+    if not (p / ".git").exists():
+        return None
+    r = run_cmd(["git", "-C", str(p), "rev-parse", "HEAD"], 30)
+    return r["stdoutTail"].strip()[:80] if r["exitCode"] == 0 else None
+
+
+def parse_adapter_error(text):
+    """Extract the adapter error code from its JSON error envelope."""
+    for line in (text or "").splitlines():
+        line = line.strip()
+        if line.startswith("{"):
+            try:
+                doc = json.loads(line)
+            except ValueError:
+                continue
+            if doc.get("format") == "cabol-midnight-proof-adapter-error":
+                return doc.get("code")
+            if doc.get("format") == "cabol-midnight-proof-adapter-run-summary":
+                return "verified"
     return None
 
 
@@ -226,18 +287,35 @@ def inventory(timeout):
                      if zkir else
                      {"status": "unavailable", "path": None, "sha256": None, "version": None,
                       "instructions": UNAVAILABLE_INSTRUCTIONS["zkir"]})
-    compactc = locate_tool("compactc", "COMPACTC_BIN", "*compactc*/bin/compactc")
+    compactc = locate_tool("compactc", "COMPACTC_BIN", "*compactc*/bin/compactc",
+                           ".scratch/midnight-tools/compactc/compactc")
     if compactc and is_stub_script(compactc):
         compactc = None
     real_env = os.environ.get("COMPACTC_REAL_BIN")
     if real_env and Path(real_env).is_file():
         compactc = Path(real_env)
-    tools["compactc"] = ({"status": "available", "path": str(compactc),
-                          "sha256": sha256_file(compactc), "version": version_of(compactc, timeout),
-                          "provenance": "PATH/env COMPACTC_BIN"}
-                         if compactc else
-                         {"status": "unavailable", "path": None, "sha256": None, "version": None,
-                          "instructions": UNAVAILABLE_INSTRUCTIONS["compactc"]})
+    if compactc:
+        # The .scratch entry is a bash wrapper exec'ing compactc.bin; pin
+        # the real Mach-O binary's digest (and the wrapper's) so the entry
+        # is reproducible, not the 115-byte script alone.
+        real_bin = compactc.parent / "compactc.bin"
+        entry = {"status": "available", "path": str(compactc),
+                 "sha256": sha256_file(real_bin) if real_bin.is_file() else sha256_file(compactc),
+                 "version": version_of(compactc, timeout),
+                 "provenance": ".scratch/midnight-tools/compactc (compactc-v0.31.1 archive) or PATH/env COMPACTC_BIN",
+                 "rev": git_rev_of(compactc.parent)}
+        if real_bin.is_file() and compactc.name == "compactc":
+            entry["wrapperPath"] = str(compactc)
+            entry["wrapperSha256"] = sha256_file(compactc)
+            entry["realBinaryPath"] = str(real_bin)
+        zip_path = compactc.parent / "compactc_v0.31.1_aarch64-darwin.zip"
+        if zip_path.is_file():
+            entry["archiveSha256"] = sha256_file(zip_path)
+        tools["compactc"] = entry
+    else:
+        tools["compactc"] = {"status": "unavailable", "path": None, "sha256": None,
+                             "version": None, "rev": None,
+                             "instructions": UNAVAILABLE_INSTRUCTIONS["compactc"]}
     adapter = locate_tool("cabol-midnight-proof-adapter", "CABOL_MIDNIGHT_PROOF_ADAPTER",
                           "*proof-adapter*/bin/cabol-midnight-proof-adapter",
                           "src/midnight_audit/proof_adapter/target/release/cabol-midnight-proof-adapter")
@@ -249,19 +327,56 @@ def inventory(timeout):
             adapter = sibling
     tools["cabol-midnight-proof-adapter"] = (
         {"status": "available", "path": str(adapter), "sha256": sha256_file(adapter),
-         "version": version_of(adapter, timeout),
+         "version": full_version_of(adapter, timeout),
          "provenance": "src/midnight_audit/proof_adapter (Cargo.toml 0.7.0, midnight-ledger b3551952593f44e82308ca4802bfb849453ea199)"}
         if adapter else
-        {"status": "unavailable", "path": None, "sha256": None, "version": None,
+        {"status": "unavailable", "path": None, "sha256": None, "version": None, "rev": None,
          "instructions": UNAVAILABLE_INSTRUCTIONS["cabol-midnight-proof-adapter"]})
-    for name, env_name, key in (("minocrab", "MINOCRAB_BIN", "minocrab"),
-                                ("damp", "DAMP_BIN", "damp")):
-        p = locate_tool(name, env_name, f"*{name}*/bin/{name}")
-        tools[key] = ({"status": "available", "path": str(p), "sha256": sha256_file(p),
-                       "version": version_of(p, timeout), "provenance": "PATH/env/store"}
-                      if p else
-                      {"status": "unavailable", "path": None, "sha256": None, "version": None,
-                       "instructions": UNAVAILABLE_INSTRUCTIONS[key]})
+    # damp: `damp-examples` exe built into the checkout's .lake tree.
+    damp_bin = locate_tool("damp-examples", "DAMP_BIN", "*damp*/bin/damp-examples",
+                           ".scratch/midnight-tools/damp/.lake/build/bin/damp-examples")
+    damp_dir = SCRATCH_TOOLS / "damp"
+    if damp_bin:
+        tools["damp"] = {"status": "available", "path": str(damp_bin),
+                         "sha256": sha256_file(damp_bin), "version": version_of(damp_bin, timeout),
+                         "rev": git_rev_of(damp_dir),
+                         "provenance": "SeungheonOh/damp checkout .lake build (lake build damp-examples)",
+                         "workloadCli": False,
+                         "workloadCliNote": "damp-examples compiles upstream Examples contracts only; it does not accept bench .lean workload sources, so damp workload cells stay reference-only"}
+    else:
+        tools["damp"] = {"status": "unavailable", "path": None, "sha256": None, "version": None,
+                         "rev": git_rev_of(damp_dir),
+                         "checkoutPath": str(damp_dir) if damp_dir.is_dir() else None,
+                         "buildStatus": ("checkout present, no .lake/build/bin/damp-examples "
+                                         "(120s lake probe 2026-12-17 reached 295/860 jobs, timeout)"
+                                         if damp_dir.is_dir() else "no checkout at .scratch/midnight-tools/damp"),
+                         "instructions": UNAVAILABLE_INSTRUCTIONS["damp"]}
+    # minocrab: library crate; probe every plausible release-binary path.
+    minocrab_bin = None
+    for cand_rel in (".scratch/midnight-tools/minocrab/src/target/release/minocrab",
+                     ".scratch/midnight-tools/minocrab/target/release/minocrab"):
+        cand = REPO / cand_rel
+        if cand.is_file() and os.access(cand, os.X_OK):
+            minocrab_bin = cand
+            break
+    if not minocrab_bin:
+        p = locate_tool("minocrab", "MINOCRAB_BIN", "*minocrab*/bin/minocrab")
+        minocrab_bin = p
+    minocrab_dir = SCRATCH_TOOLS / "minocrab" / "src"
+    if minocrab_bin:
+        tools["minocrab"] = {"status": "available", "path": str(minocrab_bin),
+                             "sha256": sha256_file(minocrab_bin),
+                             "version": version_of(minocrab_bin, timeout),
+                             "rev": git_rev_of(minocrab_dir),
+                             "provenance": "PATH/env/store or .scratch checkout target/release"}
+    else:
+        tools["minocrab"] = {"status": "unavailable", "path": None, "sha256": None, "version": None,
+                             "rev": git_rev_of(minocrab_dir),
+                             "checkoutPath": str(minocrab_dir) if minocrab_dir.is_dir() else None,
+                             "buildStatus": ("checkout present, target/release holds no minocrab "
+                                             "executable (library crate, no [[bin]] target)"
+                                             if minocrab_dir.is_dir() else "no checkout at .scratch/midnight-tools/minocrab/src"),
+                             "instructions": UNAVAILABLE_INSTRUCTIONS["minocrab"]}
     import shutil
     node = shutil.which("node")
     tools["node"] = {"status": "available" if node else "unavailable",
@@ -428,6 +543,185 @@ def measure_family_cell(lang, workload, binpath, profile, workroot, runs_n, time
         else:
             cell["errorTail"] = (r["stderrTail"] + "|" + r["stdoutTail"])[-1500:]
     return cell
+
+
+def compact_metrics(out_dir):
+    """Artifact totals from a real compactc output directory."""
+    out = Path(out_dir)
+    result = {"bundleBytes": None, "circuits": [], "jsBytes": None, "contractInfoBytes": None}
+    if not out.is_dir():
+        return result
+    total = 0
+    zkir_sizes = {}
+    js_bytes = 0
+    info_bytes = None
+    for f in out.rglob("*"):
+        if not f.is_file():
+            continue
+        size = f.stat().st_size
+        total += size
+        if f.suffix == ".zkir":
+            zkir_sizes[f.stem] = size
+        if f.name == "index.js":
+            js_bytes += size
+        if f.name == "contract-info.json":
+            info_bytes = size
+    result["bundleBytes"] = total
+    result["jsBytes"] = js_bytes or None
+    result["contractInfoBytes"] = info_bytes
+    for name in sorted(zkir_sizes):
+        result["circuits"].append({
+            "compactName": name, "abi": None, "execIr": None,
+            "zkirBytes": zkir_sizes[name], "bzkirBytes": None,
+        })
+    return result
+
+
+def measure_compactc_cell(workload, binpath, workroot, runs_n, timeout):
+    """Live compactc compile of one workload .compact source (--skip-zk)."""
+    src = CONTRACTS / workload / "compact" / SRC_BY_WORKLOAD[workload]["compact"]
+    cell = {"workload": workload, "language": "compact",
+            "source": str(src.relative_to(REPO)), "status": "unavailable_compiler",
+            "compileCheckMedianMs": None, "bundleCompileMs": None,
+            "artifact": None, "checkCommand": None, "compileCommand": None,
+            "errorTail": None}
+    if binpath is None or not src.is_file():
+        cell["errorTail"] = f"compactc missing={binpath is None} source missing={not src.is_file()}"
+        return cell
+    runs = []
+    used_argv = None
+    first_bundle = None
+    for i in range(max(1, runs_n)):
+        outdir = Path(workroot) / f"compact-{workload}-{i}"
+        argv = [str(binpath), "--skip-zk", str(src), str(outdir)]
+        r = run_cmd(argv, timeout, env=dict(os.environ))
+        used_argv = argv
+        runs.append(r)
+        if r["exitCode"] == 0 and first_bundle is None:
+            first_bundle = outdir
+        if r["exitCode"] != 0:
+            break
+    cell["compileCommand"] = [str(a) for a in used_argv] if used_argv else None
+    cell["checkCommand"] = cell["compileCommand"]
+    if not runs or runs[0]["exitCode"] != 0:
+        cell["status"] = "compile_failed"
+        cell["errorTail"] = ((runs[0]["stderrTail"] if runs else "") + "|" +
+                             (runs[0]["stdoutTail"] if runs else ""))[-1500:]
+        return cell
+    cell["status"] = "compiled_bundle"
+    cell["compileCheckMedianMs"] = median_ms(runs)
+    cell["bundleCompileMs"] = median_ms(runs)
+    if first_bundle is not None:
+        cell["artifact"] = compact_metrics(first_bundle)
+        cell["_bundleDir"] = str(first_bundle)
+    cell["note"] = "live compactc --skip-zk compile in this run (proving keys skipped; .zkir emitted)"
+    return cell
+
+
+def adapter_attempts(workload, cells_by_lang, adapter_path, timeout, workroot):
+    """Live prove-and-verify attempt for every vector x family language.
+
+    Evidence only: the adapter enrolls just the certified commit
+    boundary, so shootout attempts fail closed with a machine-readable
+    error code. Verbatim ms/exit/error/proofBytes are recorded; no
+    attempt is ever presented as a semantic verdict or a proof metric
+    unless the adapter actually emitted a verified proof.
+    """
+    if not adapter_path:
+        return []
+    vdoc = json.loads((CONTRACTS / workload / "vectors.json").read_text())
+    attempts = []
+    for lang, cell in cells_by_lang.items():
+        bundle = cell.get("_bundleDir")
+        if not bundle:
+            continue
+        hits = list(Path(bundle).rglob("*.midnight-abi.json"))
+        if not hits:
+            continue
+        abi_path = hits[0]
+        try:
+            contract_id = json.loads(abi_path.read_text()).get("contract") or cell.get("_contractId")
+        except (ValueError, OSError):
+            contract_id = cell.get("_contractId")
+        for v in vdoc["vectors"]:
+            replay = {"format": "cabol-midnight-replay-input", "version": 1,
+                      "target": "MIDNIGHT-ZKIR-V1", "contract": contract_id,
+                      "backendMode": "official-direct-zkir", "circuit": v["circuit"],
+                      "entryArguments": v.get("entryArguments", []),
+                      "ledgerSnapshots": v.get("ledgerSnapshots", []),
+                      "witnessReturns": v.get("witnessReturns", [])}
+            rp = Path(workroot) / f"adapter-attempt-{workload}-{lang}-{v['id']}.json"
+            rp.write_text(json.dumps(replay))
+            proof_out = Path(workroot) / f"adapter-proof-{workload}-{lang}-{v['id']}.out"
+            verify_out = Path(workroot) / f"adapter-verify-{workload}-{lang}-{v['id']}.out"
+            argv = [str(adapter_path), "prove-and-verify", str(abi_path), str(bundle),
+                    str(rp), str(proof_out), str(verify_out)]
+            r = run_cmd(argv, timeout)
+            combined = (r["stdoutTail"] or "") + "\n" + (r["stderrTail"] or "")
+            attempts.append({
+                "workload": workload, "language": lang, "vectorId": v["id"],
+                "circuit": v["circuit"], "expected": v["expected"],
+                "exitCode": r["exitCode"], "ms": r["ms"],
+                "errorCode": parse_adapter_error(combined),
+                "proofBytes": proof_out.stat().st_size if proof_out.is_file() else None,
+                "proofOutputPresent": proof_out.is_file(),
+                "command": [str(a) for a in argv],
+                "outputTail": combined.strip()[-500:] or None,
+            })
+    return attempts
+
+
+def certified_commit_attempt(adapter_path, cabol_bin, profile, timeout, workroot):
+    """In-run compile of the certified commit contract + live adapter run.
+
+    Compiles test/golden/midnight/pure_hash_commitment with cabol, then
+    runs the adapter prove-and-verify on replay.valid.json verbatim.
+    Whatever the adapter returns (verified proof, or a fail-closed
+    boundary error) is recorded exactly; nothing is inferred.
+    """
+    if not adapter_path or not cabol_bin or not profile:
+        return None
+    src = REPO / "test/golden/midnight/pure_hash_commitment/pure_hash_commitment.cabol"
+    replay = REPO / "test/golden/midnight/replay_schema_freeze/replay.valid.json"
+    if not src.is_file() or not replay.is_file():
+        return {"status": "prerequisites_missing", "source": str(src), "replay": str(replay)}
+    bundle = Path(workroot) / "certified-commit-bundle"
+    argv, r = try_cmds(family_compile_cmds(str(cabol_bin), "cabol", str(src), str(bundle), str(profile)),
+                       timeout, env=family_env())
+    record = {"status": "compiled" if r["exitCode"] == 0 else "compile_failed",
+              "compileCommand": [str(a) for a in argv], "compileMs": r["ms"]}
+    if r["exitCode"] != 0 or not bundle.is_dir():
+        record["errorTail"] = ((r["stderrTail"] or "") + "|" + (r["stdoutTail"] or ""))[-1000:]
+        return record
+    abi_hits = list(bundle.rglob("*.midnight-abi.json"))
+    info_hits = list(bundle.rglob("contract-info.json"))
+    if not abi_hits or not info_hits:
+        record["status"] = "bundle_incomplete"
+        record["bundleFiles"] = sorted(str(p.relative_to(bundle)) for p in bundle.rglob("*") if p.is_file())
+        return record
+    proof_out = Path(workroot) / "certified-commit-proof.out"
+    verify_out = Path(workroot) / "certified-commit-verify.out"
+    env = dict(os.environ)
+    srs = env.get("CABOL_MIDNIGHT_SRS_PARAMS") or str(Path.home() / ".cache/midnight/zk-params")
+    if Path(srs).is_dir():
+        env["CABOL_MIDNIGHT_SRS_PARAMS"] = srs
+        record["srsParamsDir"] = srs
+    argv2 = [str(adapter_path), "prove-and-verify", str(abi_hits[0]), str(info_hits[0]),
+             str(replay), str(proof_out), str(verify_out)]
+    r2 = run_cmd(argv2, timeout, env=env)
+    combined = (r2["stdoutTail"] or "") + "\n" + (r2["stderrTail"] or "")
+    record.update({
+        "status": "verified" if r2["exitCode"] == 0 else "adapter_rejected",
+        "adapterCommand": [str(a) for a in argv2],
+        "adapterExitCode": r2["exitCode"],
+        "proveAndVerifyMs": r2["ms"],
+        "errorCode": parse_adapter_error(combined),
+        "proofBytes": proof_out.stat().st_size if proof_out.is_file() else None,
+        "outputTail": combined.strip()[-800:] or None,
+        "interpretation": ("live adapter prove-and-verify against the in-run compiled "
+                           "PURE-HASH-COMMITMENT bundle; outcome recorded verbatim"),
+    })
+    return record
 
 
 def boundary_valid(vector_value, boundary):
@@ -663,11 +957,19 @@ def render_md(results):
             continue
         L.append(f"| {name} | {t.get('status')} | {t.get('version')} | {t.get('path')} |")
     L.append("")
-    L.append("## Measured cells (CABOL family)")
+    L.append("## Measured cells (CABOL family + live external compilers)")
     L.append("")
     L.append("| Workload | Language | Status | Check median ms | Bundle compile ms | Bundle bytes | Circuits (wires/bodySteps) |")
     L.append("|---|---|---|---|---|---|---|")
     for cell in results["cells"]:
+        if cell["language"] == "compact":
+            art = cell.get("artifact") or {}
+            circ = "; ".join(f"{c['compactName']}:{c.get('zkirBytes')}B-zkir"
+                             for c in art.get("circuits", [])) or "-"
+            L.append(f"| {cell['workload']} | {cell['language']} | {cell['status']} | "
+                     f"{cell.get('compileCheckMedianMs')} | {cell.get('bundleCompileMs')} | "
+                     f"{art.get('bundleBytes')} | {circ} |")
+            continue
         if cell["language"] not in FAMILY:
             continue
         art = cell.get("artifact") or {}
@@ -684,7 +986,7 @@ def render_md(results):
     L.append("| Workload | Language | Status | Note |")
     L.append("|---|---|---|---|")
     for cell in results["cells"]:
-        if cell["language"] in FAMILY:
+        if cell["language"] in FAMILY or cell["language"] == "compact":
             continue
         L.append(f"| {cell['workload']} | {cell['language']} | {cell['status']} | "
                  f"{(cell.get('note') or '')[:160]} |")
@@ -709,8 +1011,22 @@ def render_md(results):
     else:
         L.append("## Proving")
         L.append("")
-        L.append("No prover metrics for shootout circuits. " + (results.get("provingNote") or "")
-                 + " Witness-generation / proving / verification times and proof sizes are null, not estimated.")
+        L.append("No verified prover metrics for shootout circuits. " + (results.get("provingNote") or "")
+                 + " Witness-generation / proving / verification times and proof sizes for shootout circuits are null, not estimated.")
+        summ = results.get("adapterAttemptSummary")
+        if summ:
+            L.append("")
+            L.append(f"Live adapter attempts (prove-and-verify, this run): "
+                     f"{summ.get('attempted')} attempted, {summ.get('verified')} verified, "
+                     f"{summ.get('rejected')} rejected, {summ.get('withProofBytes')} with proof bytes; "
+                     f"error codes: {summ.get('errorCodes')}.")
+        cert = results.get("certifiedCommitProof")
+        if cert:
+            L.append("")
+            L.append(f"Certified commit boundary attempt: status={cert.get('status')}, "
+                     f"adapter exit={cert.get('adapterExitCode')}, "
+                     f"prove+verify={cert.get('proveAndVerifyMs')} ms, "
+                     f"errorCode={cert.get('errorCode')}, proofBytes={cert.get('proofBytes')}.")
         probe = results.get("adapterProbe")
         if probe:
             L.append("")
@@ -765,6 +1081,36 @@ def self_test(timeout):
         t = tools[name]
         if t["status"] != "available":
             check(bool(t.get("instructions")), f"{name} unavailable with instructions")
+    # Lane C2 wiring: every available external binary is pinned (sha+rev),
+    # compactc compiles a workload live, adapter reports its upstream pin.
+    for name in ("compactc", "minocrab", "damp", "cabol-midnight-proof-adapter"):
+        t = tools[name]
+        if t["status"] == "available":
+            check(bool(t.get("sha256")), f"{name} available with sha256 pin")
+            check(bool(t.get("version")), f"{name} available with version pin")
+    for name, checkout in (("damp", SCRATCH_TOOLS / "damp"),
+                           ("minocrab", SCRATCH_TOOLS / "minocrab" / "src")):
+        if checkout.is_dir():
+            rev = git_rev_of(checkout)
+            check(bool(rev), f"{name} checkout rev pinned ({rev})")
+            check(tools[name].get("rev") == rev, f"{name} manifest rev matches checkout")
+    if tools["compactc"]["status"] == "available":
+        check(tools["compactc"].get("version") == "0.31.1",
+              f"compactc version pinned 0.31.1 (got {tools['compactc'].get('version')})")
+        with tempfile.TemporaryDirectory(prefix="midnight-bench-selftest-") as td:
+            src = CONTRACTS / "01-counter" / "compact" / "counter.compact"
+            out = Path(td) / "out"
+            r = run_cmd([tools["compactc"]["path"], "--skip-zk", str(src), str(out)], timeout)
+            check(r["exitCode"] == 0, "compactc live-compiles 01-counter (--skip-zk)")
+            check(any(out.rglob("*.zkir")), "compactc live compile emits .zkir artifacts")
+    if tools["cabol-midnight-proof-adapter"]["status"] == "available":
+        ver = tools["cabol-midnight-proof-adapter"].get("version") or ""
+        check("b3551952593f44e82308ca4802bfb849453ea199" in ver,
+              "proof adapter --version pins upstream source ref")
+        check(parse_adapter_error('{"format":"cabol-midnight-proof-adapter-error","code":"request-boundary-unsupported"}')
+              == "request-boundary-unsupported", "adapter error envelope parses")
+        check(parse_adapter_error('{"format":"cabol-midnight-proof-adapter-run-summary","verified":true}')
+              == "verified", "adapter run-summary envelope parses as verified")
     print("self-test:", "OK" if ok else "FAILED")
     return 0 if ok else 1
 
@@ -822,6 +1168,7 @@ def main(argv=None):
     cells = []
     parity_all = []
     proving = []
+    attempts_all = []
     for workload in WORKLOADS:
         by_lang = {}
         for lang in FAMILY:
@@ -842,21 +1189,39 @@ def main(argv=None):
                 probe_cell = cell
             by_lang[lang] = cell
             cells.append(strip_private(cell))
+        compact_bin = tools["compactc"]["path"]
+        if compact_bin and tools["compactc"]["status"] == "available":
+            ccell = measure_compactc_cell(workload, Path(compact_bin), workroot,
+                                          args.runs, args.timeout)
+            cells.append(strip_private(ccell))
+        else:
+            csrc = CONTRACTS / workload / "compact" / SRC_BY_WORKLOAD[workload]["compact"]
+            cells.append({"workload": workload, "language": "compact",
+                          "source": str(csrc.relative_to(REPO)),
+                          "status": "reference_only_toolchain_unavailable",
+                          "compileCheckMedianMs": None, "bundleCompileMs": None,
+                          "artifact": None, "checkCommand": None, "compileCommand": None,
+                          "errorTail": None, "note": UNAVAILABLE_INSTRUCTIONS["compactc"]})
         for lang, srcname in SRC_BY_WORKLOAD[workload].items():
-            if lang in FAMILY:
+            if lang in FAMILY or lang == "compact":
                 continue
             src = CONTRACTS / workload / lang / srcname
-            if lang == "compact":
-                st = "measured" if tools["compactc"]["status"] == "available" else "reference_only_toolchain_unavailable"
-                note = ("compactc invoked" if st == "measured" else UNAVAILABLE_INSTRUCTIONS["compactc"])
+            st = "reference_only_toolchain_unavailable"
+            if lang == "damp" and tools["damp"]["status"] == "available":
+                note = tools["damp"].get("workloadCliNote") or UNAVAILABLE_INSTRUCTIONS["damp"]
+            elif lang == "minocrab" and tools["minocrab"]["status"] == "available":
+                st = "toolchain_available"
+                note = "minocrab binary present (see manifest); no workload compile harness wired"
             else:
-                st = "reference_only_toolchain_unavailable"
                 note = UNAVAILABLE_INSTRUCTIONS.get(lang, UNAVAILABLE_INSTRUCTIONS.get("compactc", ""))
             cells.append({"workload": workload, "language": lang,
                           "source": str(src.relative_to(REPO)), "status": st,
                           "compileCheckMedianMs": None, "bundleCompileMs": None,
                           "artifact": None, "checkCommand": None, "compileCommand": None,
                           "errorTail": None, "note": note})
+        if adapter_path:
+            attempts_all.extend(adapter_attempts(workload, by_lang, adapter_path,
+                                                 args.timeout, workroot))
         mode, pres = run_parity(workload, by_lang, adapter_path if mode_adapter_ok(tools) else None,
                                 args.timeout, workroot)
         for p in pres:
@@ -867,16 +1232,35 @@ def main(argv=None):
                 proving.append(p)
 
     probe = adapter_probe(adapter_path, probe_cell, args.timeout, workroot) if adapter_path else None
+    certified = certified_commit_attempt(
+        adapter_path, locate_family("cabol") if tools["cabol"]["status"] == "available" else None,
+        profile, args.timeout, workroot) if adapter_path else None
+    attempt_summary = {
+        "attempted": len(attempts_all),
+        "verified": sum(1 for a in attempts_all if a["exitCode"] == 0),
+        "rejected": sum(1 for a in attempts_all if a["exitCode"] not in (0, None)),
+        "withProofBytes": sum(1 for a in attempts_all if a.get("proofBytes") is not None),
+        "errorCodes": {},
+    }
+    for a in attempts_all:
+        attempt_summary["errorCodes"][a.get("errorCode")] = \
+            attempt_summary["errorCodes"].get(a.get("errorCode"), 0) + 1
     executed = [p for p in parity_all if p.get("pass") is not None]
     failed = [p for p in executed if not p["pass"]]
     results = {
         "generatedBy": "run_midnight_bench.py (all metrics from real executions in this run)",
         "repoHead": repo_head,
         "manifest": manifest,
-        "parityMode": ("abi-boundary+source-check (proof adapter available but boundary-inapplicable "
-                       "to shootout circuits; see adapterProbe)" if adapter_path else
+        "parityMode": ("abi-boundary+source-check (proof adapter available live: every "
+                       "workload x language x vector attempted through prove-and-verify, "
+                       "see adapterAttempts; adapter enrolls only the certified commit "
+                       "boundary so shootout attempts fail closed and are not verdicts)"
+                       if adapter_path else
                        "abi-boundary+source-check (proof adapter unavailable)"),
         "adapterProbe": probe,
+        "adapterAttempts": attempts_all,
+        "adapterAttemptSummary": attempt_summary,
+        "certifiedCommitProof": certified,
         "paritySummary": {"executed": len(executed), "passed": len(executed) - len(failed),
                           "failed": len(failed),
                           "notExecuted": len(parity_all) - len(executed)},
@@ -884,11 +1268,14 @@ def main(argv=None):
         "parity": parity_all,
         "proving": proving if proving else None,
         "provingNote": (None if proving else (
-            "cabol-midnight-proof-adapter available on this host but its prove-and-verify "
-            "only enrolls the certified PURE-HASH-COMMITMENT/commit boundary and "
-            "prove-map-and-verify only six golden map circuits with private SDK /check "
-            "bodies; shootout witness/prove/verify times and proof sizes are therefore "
-            "null. See adapterProbe for the empirical boundary outcome."
+            "cabol-midnight-proof-adapter available and executed live on this host: "
+            "every workload x language x vector was attempted through prove-and-verify "
+            "(see adapterAttempts/adapterAttemptSummary) and fails closed at the "
+            "certified PURE-HASH-COMMITMENT/commit boundary (lib.rs enrolls only that "
+            "boundary; prove-map-and-verify enrolls only six golden map circuits with "
+            "private SDK /check bodies), so shootout witness/prove/verify times and "
+            "proof sizes are null, not estimated. The separate certifiedCommitProof "
+            "record holds the verbatim in-run certified-boundary attempt."
             if adapter_path else
             "cabol-midnight-proof-adapter unavailable on this host; witness/prove/verify "
             "times and proof sizes are null. Build: " + UNAVAILABLE_INSTRUCTIONS["cabol-midnight-proof-adapter"])),

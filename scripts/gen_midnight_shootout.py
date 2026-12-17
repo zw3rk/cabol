@@ -5,10 +5,14 @@ Reads comparison/midnight-bench/manifest.json, results.json and the
 contract sources under contracts/ (all produced by run_midnight_bench.py
 from real executions) and emits a self-contained docs/midnight-shootout.html
 with toolchain provenance, metric comparison charts, tabbed syntax-
-highlighted sources for all 8 languages x 4 workloads, and the semantic
-verdict parity table. Reference-only toolchains (Compact/MinoCrab/Damp,
-and the proof adapter when unavailable) are shown as unavailable with
-their build instructions; no metric is estimated for them.
+highlighted sources for all 8 languages x 4 workloads, the semantic
+verdict parity table, and a live-proving section (every workload x
+language x vector attempted through cabol-midnight-proof-adapter
+prove-and-verify in the bench run, plus the certified commit-boundary
+attempt verbatim). Live external compilers (compactc on every workload;
+damp/minocrab when a runnable binary exists) appear as measured rows;
+unavailable toolchains are shown with their exact rev/build instructions.
+No metric is estimated for any toolchain.
 
 Usage:
     python3 scripts/gen_midnight_shootout.py [--out PATH]
@@ -113,6 +117,9 @@ def collect_data() -> dict:
             "proving": results.get("proving"),
             "proving_note": results.get("provingNote"),
             "adapter_probe": results.get("adapterProbe"),
+            "adapter_attempts": results.get("adapterAttempts") or [],
+            "adapter_attempt_summary": results.get("adapterAttemptSummary"),
+            "certified_commit_proof": results.get("certifiedCommitProof"),
         },
         "cells": cells,
         "parity": results.get("parity") or [],
@@ -265,8 +272,10 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
     <div>
       <h1>Midnight Performance Shootout</h1>
       <p class="sub">CABOL family (CABOL, PasCard, AdaBasic, CardaLog, Karda) measured by real
-      compiler and <code>zkir</code> executions in <code>comparison/midnight-bench/</code>, against
-      reference-only Compact / MinoCrab / Damp sources. Unavailable toolchains carry no metrics.</p>
+      compiler and <code>zkir</code> executions in <code>comparison/midnight-bench/</code>, with live
+      Compact (<code>compactc</code>) compiles per workload, live
+      proof-adapter <code>prove-and-verify</code> attempts per vector, and MinoCrab / Damp
+      shown at their exact pinned revs. Unavailable toolchains carry no metrics.</p>
     </div>
     <div class="pill" id="gen-stamp"></div>
   </header>
@@ -309,7 +318,25 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 
   <div class="card">
     <div class="card-head">
-      <h2>3. Sources — all languages, all workloads</h2>
+      <h2>3. Live proving — cabol-midnight-proof-adapter</h2>
+      <span class="note" id="proving-summary"></span>
+    </div>
+    <p class="sub" id="proving-sub">Every workload × language × vector was executed live through
+    <code>prove-and-verify</code> in the bench run. The adapter enrolls only the certified
+    <code>PURE-HASH-COMMITMENT/commit</code> boundary, so shootout attempts fail closed with a
+    machine-readable error code — recorded verbatim below, never dressed up as a proof or a verdict.
+    The certified-boundary attempt (in-run compiled commit bundle + adapter) is reported as recorded.</p>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Workload</th><th>Language</th><th>Vector</th><th>Expected</th>
+      <th class="num">Attempt ms</th><th>Exit</th><th>Adapter error</th><th class="num">Proof bytes</th></tr></thead>
+      <tbody id="proving-body"></tbody>
+    </table></div>
+    <p class="note" id="certified-note"></p>
+  </div>
+
+  <div class="card">
+    <div class="card-head">
+      <h2>4. Sources — all languages, all workloads</h2>
       <div class="controls" id="src-workload-controls"></div>
     </div>
     <div class="controls" id="src-lang-controls" style="margin-bottom:12px;"></div>
@@ -318,7 +345,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 
   <div class="card">
     <div class="card-head">
-      <h2>4. Semantic verdict parity</h2>
+      <h2>5. Semantic verdict parity</h2>
       <select id="parity-filter" aria-label="Filter parity by workload"></select>
     </div>
     <p class="sub" id="parity-summary"></p>
@@ -373,9 +400,11 @@ function renderKpis() {
   WORKLOADS.forEach(function (w) { ORDER.forEach(function (l) { if (DATA.cells[w] && DATA.cells[w][l]) cells.push(DATA.cells[w][l]); }); });
   const measured = cells.filter(function (c) { return c.checkMs !== null && c.checkMs !== undefined; }).length;
   const ps = DATA.results.parity_summary || {};
+  const as = DATA.results.adapter_attempt_summary || {};
   document.getElementById("kpi-row").innerHTML =
-    kpi("Measured cells", measured + " / " + cells.length, "family compilers with real executions") +
+    kpi("Measured cells", measured + " / " + cells.length, "compilers with real executions (incl. live compactc)") +
     kpi("Toolchains available", avail + " / " + tools.length, "real host probes (manifest.json)") +
+    kpi("Adapter attempts", (as.verified || 0) + " / " + (as.attempted || 0), "verified of live prove-and-verify attempts") +
     kpi("Parity executed", (ps.passed || 0) + " / " + (ps.executed || 0), "passed of executed verdict checks") +
     kpi("Not executed", ps.notExecuted || 0, "no prover / circuit not enrolled in that ABI") +
     kpi("Workloads", WORKLOADS.length, ORDER.length + " languages each");
@@ -388,8 +417,10 @@ function renderProvenance() {
   Object.keys(DATA.manifest.tools).sort().forEach(function (name) {
     const t = DATA.manifest.tools[name];
     if (t.status === "available") avail += 1;
-    const detail = t.path ? '<span class="mono">' + esc(t.path) + "</span>"
-      : '<span class="note">' + esc(t.instructions || t.provenance || "") + "</span>";
+    const rev = t.rev ? ' <span class="mono">rev ' + esc(String(t.rev).slice(0, 12)) + "</span>" : "";
+    const buildStatus = t.buildStatus ? '<div class="note">' + esc(t.buildStatus) + "</div>" : "";
+    const detail = (t.path ? '<span class="mono">' + esc(t.path) + "</span>"
+      : '<span class="note">' + esc(t.instructions || t.provenance || "") + "</span>") + rev + buildStatus;
     rows.push("<tr><td><strong>" + esc(name) + "</strong></td><td>" + badge(t.status) +
       "</td><td>" + esc(t.version || "—") + '</td><td class="mono">' + esc(t.sha256 || "—") +
       "</td><td>" + detail + "</td></tr>");
@@ -408,11 +439,13 @@ function renderChart() {
     return {lang: l, cell: cell, value: metricOf(cell, state.metric)};
   });
   const max = rows.reduce(function (a, r) { return r.value !== null && r.value > a ? r.value : a; }, 0);
+  const as = DATA.results.adapter_attempt_summary || {};
   document.getElementById("chart-note").textContent =
-    state.workload + " · " + spec[1] + (DATA.results.proving ? " · prove/verify metrics in results.json" : " · no prover metrics (proof adapter unavailable — see provenance)");
+    state.workload + " · " + spec[1] + " · live adapter attempts: " + (as.verified || 0) + "/" + (as.attempted || 0) + " verified (see §3)";
   document.getElementById("chart").innerHTML = rows.map(function (r) {
     const pct = (r.value !== null && max > 0) ? Math.max(1, Math.round(100 * r.value / max)) : 0;
-    const isRef = r.lang === "compact" || r.lang === "minocrab" || r.lang === "damp";
+    const st = r.cell ? r.cell.status : null;
+    const isRef = st === "reference_only_toolchain_unavailable" || st === "unavailable" || st === "unavailable_compiler";
     const valText = r.value !== null ? fmt(r.value, spec[2]) : (isRef ? "reference only" : "—");
     return '<div class="bar-item"><div class="bar-name">' + esc(LANG_LABELS[r.lang]) +
       '</div><div class="bar-track"><div class="bar-fill' + (isRef ? " ref" : "") +
@@ -435,8 +468,33 @@ function renderMetrics() {
   });
   document.getElementById("metrics-body").innerHTML = rows.join("");
   document.getElementById("proving-note").textContent =
-    DATA.results.proving ? "Prove/verify metrics: see results.json proving[] (adapter executions in this run)."
-      : "Proving: " + (DATA.results.proving_note || "no prover metrics recorded");
+    "Live proving: see §3 (adapterAttempts in results.json) — every vector attempted in this run; "
+    "Compact rows above are live compactc compiles when status is compiled_bundle.";
+}
+function renderProving() {
+  const as = DATA.results.adapter_attempt_summary || {};
+  const codes = Object.keys(as.errorCodes || {}).map(function (k) { return k + ": " + as.errorCodes[k]; }).join(" · ");
+  document.getElementById("proving-summary").textContent =
+    (as.attempted || 0) + " attempted · " + (as.verified || 0) + " verified · " +
+    (as.withProofBytes || 0) + " with proof bytes" + (codes ? " · " + codes : "");
+  const rows = (DATA.results.adapter_attempts || []).map(function (a) {
+    const res = a.exitCode === 0 ? '<span class="badge-ok">verified</span>'
+      : '<span class="badge-na">' + esc(a.errorCode || "rejected") + "</span>";
+    return "<tr><td>" + esc(a.workload) + "</td><td>" + esc(LANG_LABELS[a.language] || a.language) +
+      "</td><td>" + esc(a.vectorId) + "</td><td>" + esc(a.expected) +
+      '</td><td class="num">' + fmt(a.ms, 1) + "</td><td>" + res +
+      '</td><td class="mono">' + esc(a.errorCode || "—") +
+      '</td><td class="num">' + fmt(a.proofBytes, 0) + "</td></tr>";
+  });
+  document.getElementById("proving-body").innerHTML =
+    rows.join("") || '<tr><td colspan="8" class="note">No live adapter attempts recorded (adapter unavailable in bench run).</td></tr>';
+  const c = DATA.results.certified_commit_proof;
+  document.getElementById("certified-note").textContent = c
+    ? "Certified PURE-HASH-COMMITMENT/commit attempt (in-run compile + live adapter): status=" + c.status +
+      ", adapter exit=" + c.adapterExitCode + ", prove+verify=" + fmt(c.proveAndVerifyMs, 1) +
+      " ms, errorCode=" + (c.errorCode || "—") + ", proofBytes=" + fmt(c.proofBytes, 0) +
+      (c.outputTail ? " · output: " + c.outputTail : "")
+    : "Certified commit attempt: not recorded in this bench run.";
 }
 function buttonRow(elId, items, active, onClick) {
   const el = document.getElementById(elId);
@@ -489,7 +547,7 @@ function renderControls() {
     function (k) { state.workload = k; renderControls(); renderChart(); });
 }
 function init() {
-  renderKpis(); renderProvenance(); renderControls(); renderChart(); renderMetrics(); renderSources(); renderParity();
+  renderKpis(); renderProvenance(); renderControls(); renderChart(); renderMetrics(); renderProving(); renderSources(); renderParity();
   document.getElementById("parity-filter").addEventListener("change", renderParity);
 }
 if (document.readyState === "loading") { document.addEventListener("DOMContentLoaded", init); } else { init(); }
@@ -523,10 +581,25 @@ def self_test() -> int:
             check(len(src["text"].strip()) > 0, f"{w}/{lang} source non-empty")
             check(bool(data["cells"].get(w, {}).get(lang)), f"{w}/{lang} cell present")
     check(len(data["parity"]) > 0, "parity rows present")
+    res = data["results"]
+    check("adapter_attempts" in res and "adapter_attempt_summary" in res
+          and "certified_commit_proof" in res, "live proving payload keys present")
+    summ = res.get("adapter_attempt_summary")
+    if summ and summ.get("attempted"):
+        check(summ["attempted"] == len(res["adapter_attempts"]),
+              "adapter attempt summary count matches attempts list")
+        check(all(("ms" in a and "errorCode" in a and "proofBytes" in a)
+                  for a in res["adapter_attempts"]),
+              "every adapter attempt carries ms/errorCode/proofBytes fields")
+        cert = res.get("certified_commit_proof")
+        check(bool(cert) and "status" in cert, "certified commit attempt recorded")
+    compact_cells = [data["cells"][w]["compact"] for w in WORKLOADS if "compact" in data["cells"].get(w, {})]
+    check(len(compact_cells) == len(WORKLOADS), "compact cell present for every workload")
     page = render_html(data)
     check("__SHOOTOUT_JSON__" not in page and "__SOURCE_TABS__" not in page, "template tokens replaced")
     check("<script>" in page and "</html>" in page, "HTML structure present")
     check(page.count('class="src-panel') == len(WORKLOADS) * len(LANGS), "32 source panels rendered")
+    check('id="proving-body"' in page and "renderProving" in page, "live proving section rendered")
     try:
         m = re.search(r"const DATA = (\{.*?\});\nconst LANG_LABELS", page, re.DOTALL)
         check(m is not None, "embedded JSON assignment present")

@@ -10,8 +10,8 @@ constructor() {
 }
 
 export circuit seed_account(account_key: Bytes<32>, amount: Uint<64>): Uint<64> {
-  balances[disclose(account_key)] = disclose(amount);
-  return balances[account_key];
+  balances.insert(disclose(account_key), disclose(amount));
+  return balances.lookup(disclose(account_key));
 }
 
 export circuit transfer(source_key: Bytes<32>, target_key: Bytes<32>, transfer_amount: Uint<64>): Uint<64> {
@@ -24,11 +24,15 @@ export circuit transfer(source_key: Bytes<32>, target_key: Bytes<32>, transfer_a
   if (source_key == target_key) {
     assert(false, "MAP-XFER-001: SOURCE AND TARGET MUST DIFFER");
   }
-  balances[disclose(source_key)] = disclose(balances[source_key] - transfer_amount);
-  balances[disclose(target_key)] = disclose(balances[target_key] + transfer_amount);
-  return balances[target_key];
+  const source_balance: Uint<64> = balances.lookup(disclose(source_key));
+  const target_balance: Uint<64> = balances.lookup(disclose(target_key));
+  const next_source: Uint<64> = (source_balance - transfer_amount) as Uint<64>;
+  const next_target: Uint<64> = (target_balance + transfer_amount) as Uint<64>;
+  balances.insert(disclose(source_key), disclose(next_source));
+  balances.insert(disclose(target_key), disclose(next_target));
+  return balances.lookup(disclose(target_key));
 }
 
 export circuit read_balance(account_key: Bytes<32>): Uint<64> {
-  return balances[account_key];
+  return balances.lookup(disclose(account_key));
 }
