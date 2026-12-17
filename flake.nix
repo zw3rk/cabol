@@ -440,13 +440,33 @@
             (ocamlPackages.zarith_stubs_js or null)
             binaryen
             nodejs
+            # Standalone-Wasm C crypto toolchain for
+            # src/wasm/crypto_wasm/cabol_crypto.wasm (zero JS glue):
+            # unwrapped clang --target=wasm32 + wasm-ld -nostdlib is
+            # the primary path in build.sh (truly zero imports; the
+            # nix cc-wrapper clang injects flags wasm32 rejects, hence
+            # *unwrapped*, exported as CABOL_CRYPTO_CLANG below); emcc
+            # -sSTANDALONE_WASM=1 with a writable seeded EM_CACHE is
+            # the fallback.
+            # Sources are the locked
+            # nixpkgs derivations below (bls12-381/blst, secp256k1,
+            # hacl-star-raw, digestif), so the build needs no network.
+            emscripten
+            llvmPackages.clang-unwrapped
+            llvmPackages.lld
           ]);
           shellHook = config.devShells.default.shellHook + ''
+            export CABOL_CRYPTO_BLST_SRC="${pkgs.ocamlPackages.bls12-381.src}"
+            export CABOL_CRYPTO_SECP256K1_SRC="${pkgs.secp256k1.src}"
+            export CABOL_CRYPTO_HACL_SRC="${pkgs.ocamlPackages.hacl-star-raw.src}"
+            export CABOL_CRYPTO_DIGESTIF_SRC="${pkgs.ocamlPackages.digestif.src}"
+            export CABOL_CRYPTO_CLANG="${pkgs.llvmPackages.clang-unwrapped}/bin/clang"
             echo "CABOL browser-engine environment (src/wasm)"
             echo "  wasm_of_ocaml: $(command -v wasm_of_ocaml || echo MISSING)"
             echo "  js_of_ocaml:   $(command -v js_of_ocaml || echo MISSING)"
             echo "  node:          $(node --version)"
             echo "Build: dune build --profile=browser -j 1 src/wasm/cabol_browser_worker.bc.js"
+            echo "Crypto: bash src/wasm/crypto_wasm/build.sh && node src/wasm/crypto_wasm/test_crypto_wasm.mjs"
           '';
         };
 

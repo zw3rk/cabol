@@ -36,7 +36,8 @@
  (modules cabol_browser_worker)
  (modes byte)
  (enabled_if (= %{profile} "browser"))
- (libraries cabol_browser_core js_of_ocaml))
+ (libraries cabol_browser_core cabol.backend js_of_ocaml)
+ (link_flags (:standard -no-check-prims)))
 
 ; Browser bundles are produced by explicit rules invoking the
 ; compilers directly. (The (js_of_ocaml ...) stanza is only known in a
@@ -46,10 +47,44 @@
 ; which rule links cleanly — see README.md.
 ; js_of_ocaml rejects the ocamlrun shebang line dune prefixes to .bc
 ; files ("Unexpected token ILLEGAL" at line 2), so strip it first.
+; Standalone crypto module (Wave 2): cabol_crypto.wasm is built from
+; crypto_wasm/cabol_crypto.c over the same established C libraries the
+; native evaluator links (blst, libsecp256k1, HACL* Ed25519, digestif),
+; with zero imports. build.sh cd's to its own directory, so pass an
+; absolute output path ($PWD/%{target} under the dune action cwd).
+; wasm-opt -Os (binaryen, devShells.wasm) is applied opportunistically:
+; on any failure the unoptimized module is kept (it is verified
+; 149/149 either way by crypto_wasm/test_crypto_wasm.mjs).
+(rule
+ (target cabol_crypto.wasm)
+ (deps crypto_wasm/build.sh crypto_wasm/cabol_crypto.c)
+ (enabled_if (= %{profile} "browser"))
+ (action
+  (run
+   sh
+   -c
+   "bash crypto_wasm/build.sh $PWD/%{target} && (wasm-opt -Os $PWD/%{target} -o $PWD/%{target}.opt && mv $PWD/%{target}.opt $PWD/%{target} || true)")))
+
+; Embed cabol_crypto.wasm as base64 so browser_stubs.js can instantiate
+; it synchronously (new WebAssembly.Instance) at bundle load in both
+; Node and Web Workers — no async/race, no sibling fetch. A host may
+; still preset globalThis.__CABOL_CRYPTO_WASM_BYTES__ (Uint8Array) to
+; override the embedded copy; see browser_stubs.js.
+(rule
+ (targets cabol_crypto_wasm_embed.js)
+ (deps cabol_crypto.wasm)
+ (enabled_if (= %{profile} "browser"))
+ (action
+  (run
+   sh
+   -c
+   "{ printf 'globalThis.__CABOL_CRYPTO_WASM_BASE64__=\"'; base64 < cabol_crypto.wasm | tr -d '\\n'; printf '\";\\n'; } > cabol_crypto_wasm_embed.js")))
+
 (rule
  (targets cabol_browser_worker.bc.js)
  (deps
   cabol_browser_worker.bc
+  cabol_crypto_wasm_embed.js
   browser_stubs.js
   %{lib:zarith_stubs_js:runtime.js})
  (enabled_if (= %{profile} "browser"))
@@ -57,7 +92,7 @@
   (run
    sh
    -c
-   "tail -n +2 cabol_browser_worker.bc > cabol_browser_worker.noshebang.bc && js_of_ocaml compile browser_stubs.js %{lib:zarith_stubs_js:runtime.js} cabol_browser_worker.noshebang.bc -o cabol_browser_worker.bc.js")))
+   "tail -n +2 cabol_browser_worker.bc > cabol_browser_worker.noshebang.bc && js_of_ocaml compile cabol_crypto_wasm_embed.js browser_stubs.js %{lib:zarith_stubs_js:runtime.js} cabol_browser_worker.noshebang.bc -o cabol_browser_worker.bc.js")))
 
 (rule
  (targets cabol_browser_worker.bc.wasm.js cabol_browser_worker.bc.wasm)

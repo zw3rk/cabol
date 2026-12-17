@@ -11,14 +11,20 @@
 //     (BigInt-backed runtime.js), passed to js_of_ocaml alongside
 //     this file (see the dune rule in src/wasm/dune).
 //   - caml_blit_string_to_bigstring is implemented for real below.
-//   - Every remaining primitive (bls12-381, HACL* Ed25519/P256/K256/
-//     SHA-2/Blake2/Keccak, digestif C, libsecp256k1, ctypes/Integers)
-//     fails closed with a structured Unsupported_in_browser error,
-//     which Cabol_browser_core.dispatch maps to
+//   - Plutus V3/PV11 crypto executed by Eval_reference no longer goes
+//     through the per-primitive C stubs below: Crypto_provider's
+//     browser override (cabol_wasm_crypto_* hooks at the end of this
+//     file) runs the standalone cabol_crypto.wasm module, so hashes,
+//     Ed25519/ECDSA/Schnorr verification, and all 17 BLS12-381
+//     builtins execute at full fidelity. The historical per-primitive
+//     throws remain only for library-internal primitives the
+//     evaluator's provider seam never calls (plus load-time no-ops).
+//   - Every remaining primitive (HACL* P256/K256 internals, digestif
+//     C beyond the evaluator's digests, libsecp256k1 stubs reached
+//     outside Crypto_provider, ctypes/Integers) fails closed with a
+//     structured Unsupported_in_browser error, which
+//     Cabol_browser_core.dispatch maps to
 //     {ok:false, error:{kind:"unsupported_in_browser", ...}}.
-//     Compile/check/eval/test/dap of programs that do not execute a
-//     BLS12-381, Ed25519 (HACL*), secp256k1, or C-digest builtin at
-//     compile/run time are unaffected and run at full fidelity.
 //
 // The Provides table below was generated from js_of_ocaml's
 // "Missing primitives" report for cabol_browser_worker.bc; regenerate
@@ -1255,3 +1261,222 @@ function integers_ushort_size() { return 2; } // ctypes/Integers type size (32-b
 //Provides: mallocate_fr_stubs
 //Requires: _cabol_bls_buffer
 function mallocate_fr_stubs() { return _cabol_bls_buffer(); } // allocate-family (see allocate_fp_stubs): dummy buffer for load-time constants; Fr operations throw
+
+// =====================================================================
+// cabol_crypto.wasm provider (Wave 2) — real Plutus V3/PV11 crypto.
+//
+// The standalone zero-import Wasm module (crypto_wasm/cabol_crypto.c:
+// blst + libsecp256k1 + HACL* Ed25519 + digestif C) is embedded as
+// base64 by cabol_crypto_wasm_embed.js (loaded before this file) and
+// instantiated synchronously below, so there is no async race in
+// Node or Web Workers. A host may preset
+// globalThis.__CABOL_CRYPTO_WASM_BYTES__ (Uint8Array) before loading
+// the bundle to override the embedded sibling copy. If instantiation
+// fails, hooks throw Unsupported_in_browser-style errors and the rest
+// of the engine (compile/check of non-crypto programs) is unaffected.
+//
+// OCaml bytes arrive as JS strings (charCode = byte). Hooks marshal
+// them into cabol_crypto.wasm scratch memory, call the exported
+// function, and marshal results back. BLS point hooks return the
+// empty string on invalid encoding (the OCaml wrapper maps wrong
+// lengths to Invalid_encoding); equal/finalVerify return the Wasm
+// integer code (1/0/-1) directly.
+// =====================================================================
+var __cabolCrypto = null;
+var __cabolCryptoError = null;
+(function () {
+  try {
+    var bytes = null;
+    if (typeof globalThis !== "undefined" &&
+        globalThis.__CABOL_CRYPTO_WASM_BYTES__ instanceof Uint8Array) {
+      bytes = globalThis.__CABOL_CRYPTO_WASM_BYTES__;
+    } else if (typeof globalThis !== "undefined" &&
+               globalThis.__CABOL_CRYPTO_WASM_BASE64__) {
+      var bin = atob(globalThis.__CABOL_CRYPTO_WASM_BASE64__);
+      bytes = new Uint8Array(bin.length);
+      for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i) & 0xff;
+    }
+    if (bytes) {
+      var mod = new WebAssembly.Module(bytes);
+      __cabolCrypto = new WebAssembly.Instance(mod, {}).exports;
+    }
+  } catch (e) {
+    __cabolCryptoError = e;
+  }
+})();
+
+function __cabolCryptoOrThrow() {
+  if (!__cabolCrypto) {
+    throw new Error("Unsupported_in_browser: cabol_crypto.wasm unavailable" +
+      (__cabolCryptoError ? " (" + __cabolCryptoError + ")" : ""));
+  }
+  return __cabolCrypto;
+}
+function __cabolOcamlBytes(s) {
+  var out = new Uint8Array(s.length);
+  for (var i = 0; i < s.length; i++) out[i] = s.charCodeAt(i) & 0xff;
+  return out;
+}
+function __cabolToOcamlBytes(u8) {
+  var s = "";
+  var CH = 0x8000;
+  for (var i = 0; i < u8.length; i += CH) {
+    s += String.fromCharCode.apply(null, u8.subarray(i, i + CH));
+  }
+  return s;
+}
+function __cabolMem() { return new Uint8Array(__cabolCrypto.memory.buffer); }
+function __cabolAllocWrite(u8) {
+  var p = __cabolCrypto.cabol_crypto_scratch_alloc(u8.length);
+  if (p < 0) throw new Error("Unsupported_in_browser: cabol_crypto scratch exhausted");
+  __cabolMem().set(u8, p);
+  return p;
+}
+function __cabolRead(ptr, len) { return __cabolMem().slice(ptr, ptr + len); }
+function __cabolHash1(fn, outlen, dataOcaml) {
+  var ex = __cabolCryptoOrThrow();
+  ex.cabol_crypto_scratch_reset();
+  var data = __cabolOcamlBytes(dataOcaml);
+  var m = __cabolAllocWrite(data);
+  var o = ex.cabol_crypto_scratch_alloc(outlen);
+  ex[fn](m, data.length, o);
+  return __cabolToOcamlBytes(__cabolRead(o, outlen));
+}
+function __cabolVerify3(fn, pkO, msgO, sigO) {
+  var ex = __cabolCryptoOrThrow();
+  ex.cabol_crypto_scratch_reset();
+  var pk = __cabolOcamlBytes(pkO), msg = __cabolOcamlBytes(msgO), sig = __cabolOcamlBytes(sigO);
+  var p = __cabolAllocWrite(pk), m = __cabolAllocWrite(msg), s = __cabolAllocWrite(sig);
+  return ex[fn](p, pk.length, m, msg.length, s, sig.length);
+}
+
+//Provides: cabol_wasm_crypto_sha2_256
+function cabol_wasm_crypto_sha2_256(data) { return __cabolHash1("cabol_sha2_256", 32, data); }
+//Provides: cabol_wasm_crypto_sha3_256
+function cabol_wasm_crypto_sha3_256(data) { return __cabolHash1("cabol_sha3_256", 32, data); }
+//Provides: cabol_wasm_crypto_keccak_256
+function cabol_wasm_crypto_keccak_256(data) { return __cabolHash1("cabol_keccak_256", 32, data); }
+//Provides: cabol_wasm_crypto_blake2b_256
+function cabol_wasm_crypto_blake2b_256(data) { return __cabolHash1("cabol_blake2b_256", 32, data); }
+//Provides: cabol_wasm_crypto_blake2b_224
+function cabol_wasm_crypto_blake2b_224(data) { return __cabolHash1("cabol_blake2b_224", 28, data); }
+//Provides: cabol_wasm_crypto_ripemd_160
+function cabol_wasm_crypto_ripemd_160(data) { return __cabolHash1("cabol_ripemd_160", 20, data); }
+//Provides: cabol_wasm_crypto_verify_ed25519
+function cabol_wasm_crypto_verify_ed25519(pk, msg, sig) { return __cabolVerify3("cabol_verify_ed25519", pk, msg, sig); }
+//Provides: cabol_wasm_crypto_verify_ecdsa_secp256k1
+function cabol_wasm_crypto_verify_ecdsa_secp256k1(pk, msg, sig) { return __cabolVerify3("cabol_verify_ecdsa_secp256k1", pk, msg, sig); }
+//Provides: cabol_wasm_crypto_verify_schnorr_secp256k1
+function cabol_wasm_crypto_verify_schnorr_secp256k1(pk, msg, sig) { return __cabolVerify3("cabol_verify_schnorr_secp256k1", pk, msg, sig); }
+
+function __cabolG1Bin(fn, aO, bO) {
+  var ex = __cabolCryptoOrThrow();
+  var a = __cabolOcamlBytes(aO), b = __cabolOcamlBytes(bO);
+  if (a.length !== 48 || b.length !== 48) return "";
+  ex.cabol_crypto_scratch_reset();
+  var pa = __cabolAllocWrite(a), pb = __cabolAllocWrite(b);
+  var o = ex.cabol_crypto_scratch_alloc(48);
+  return ex[fn](pa, pb, o) === 0 ? __cabolToOcamlBytes(__cabolRead(o, 48)) : "";
+}
+function __cabolG2Bin(fn, aO, bO) {
+  var ex = __cabolCryptoOrThrow();
+  var a = __cabolOcamlBytes(aO), b = __cabolOcamlBytes(bO);
+  if (a.length !== 96 || b.length !== 96) return "";
+  ex.cabol_crypto_scratch_reset();
+  var pa = __cabolAllocWrite(a), pb = __cabolAllocWrite(b);
+  var o = ex.cabol_crypto_scratch_alloc(96);
+  return ex[fn](pa, pb, o) === 0 ? __cabolToOcamlBytes(__cabolRead(o, 96)) : "";
+}
+function __cabolGUnary(fn, ptO, ptlen) {
+  var ex = __cabolCryptoOrThrow();
+  var a = __cabolOcamlBytes(ptO);
+  if (a.length !== ptlen) return "";
+  ex.cabol_crypto_scratch_reset();
+  var pa = __cabolAllocWrite(a);
+  var o = ex.cabol_crypto_scratch_alloc(ptlen);
+  return ex[fn](pa, o) === 0 ? __cabolToOcamlBytes(__cabolRead(o, ptlen)) : "";
+}
+function __cabolGScalarMul(fn, scalarO, ptO, ptlen) {
+  var ex = __cabolCryptoOrThrow();
+  var s = __cabolOcamlBytes(scalarO), a = __cabolOcamlBytes(ptO);
+  if (s.length !== 32 || a.length !== ptlen) return "";
+  ex.cabol_crypto_scratch_reset();
+  var ps = __cabolAllocWrite(s), pa = __cabolAllocWrite(a);
+  var o = ex.cabol_crypto_scratch_alloc(ptlen);
+  return ex[fn](ps, pa, o) === 0 ? __cabolToOcamlBytes(__cabolRead(o, ptlen)) : "";
+}
+function __cabolGHash(fn, msgO, dstO, ptlen) {
+  var ex = __cabolCryptoOrThrow();
+  var msg = __cabolOcamlBytes(msgO), dst = __cabolOcamlBytes(dstO);
+  if (dst.length > 255) return "";
+  ex.cabol_crypto_scratch_reset();
+  var pm = __cabolAllocWrite(msg), pd = __cabolAllocWrite(dst);
+  var o = ex.cabol_crypto_scratch_alloc(ptlen);
+  return ex[fn](pm, msg.length, pd, dst.length, o) === 0
+    ? __cabolToOcamlBytes(__cabolRead(o, ptlen)) : "";
+}
+
+//Provides: cabol_wasm_crypto_bls_g1_add
+function cabol_wasm_crypto_bls_g1_add(a, b) { return __cabolG1Bin("cabol_bls_g1_add", a, b); }
+//Provides: cabol_wasm_crypto_bls_g1_neg
+function cabol_wasm_crypto_bls_g1_neg(a) { return __cabolGUnary("cabol_bls_g1_neg", a, 48); }
+//Provides: cabol_wasm_crypto_bls_g1_scalar_mul
+function cabol_wasm_crypto_bls_g1_scalar_mul(s, a) { return __cabolGScalarMul("cabol_bls_g1_scalar_mul", s, a, 48); }
+//Provides: cabol_wasm_crypto_bls_g1_canonical
+function cabol_wasm_crypto_bls_g1_canonical(a) { return __cabolGUnary("cabol_bls_g1_compress", a, 48); }
+//Provides: cabol_wasm_crypto_bls_g1_hash_to_group
+function cabol_wasm_crypto_bls_g1_hash_to_group(m, d) { return __cabolGHash("cabol_bls_g1_hash_to_group", m, d, 48); }
+//Provides: cabol_wasm_crypto_bls_g2_add
+function cabol_wasm_crypto_bls_g2_add(a, b) { return __cabolG2Bin("cabol_bls_g2_add", a, b); }
+//Provides: cabol_wasm_crypto_bls_g2_neg
+function cabol_wasm_crypto_bls_g2_neg(a) { return __cabolGUnary("cabol_bls_g2_neg", a, 96); }
+//Provides: cabol_wasm_crypto_bls_g2_scalar_mul
+function cabol_wasm_crypto_bls_g2_scalar_mul(s, a) { return __cabolGScalarMul("cabol_bls_g2_scalar_mul", s, a, 96); }
+//Provides: cabol_wasm_crypto_bls_g2_canonical
+function cabol_wasm_crypto_bls_g2_canonical(a) { return __cabolGUnary("cabol_bls_g2_compress", a, 96); }
+//Provides: cabol_wasm_crypto_bls_g2_hash_to_group
+function cabol_wasm_crypto_bls_g2_hash_to_group(m, d) { return __cabolGHash("cabol_bls_g2_hash_to_group", m, d, 96); }
+
+//Provides: cabol_wasm_crypto_bls_equal
+function cabol_wasm_crypto_bls_equal(aO, bO) {
+  var ex = __cabolCryptoOrThrow();
+  var a = __cabolOcamlBytes(aO), b = __cabolOcamlBytes(bO);
+  var fn = a.length === 48 ? "cabol_bls_g1_equal"
+    : a.length === 96 ? "cabol_bls_g2_equal" : null;
+  if (!fn || b.length !== a.length) return -1;
+  ex.cabol_crypto_scratch_reset();
+  return ex[fn](__cabolAllocWrite(a), __cabolAllocWrite(b));
+}
+//Provides: cabol_wasm_crypto_bls_miller_loop
+function cabol_wasm_crypto_bls_miller_loop(g1O, g2O) {
+  var ex = __cabolCryptoOrThrow();
+  var g1 = __cabolOcamlBytes(g1O), g2 = __cabolOcamlBytes(g2O);
+  if (g1.length !== 48 || g2.length !== 96) return "";
+  ex.cabol_crypto_scratch_reset();
+  var p1 = __cabolAllocWrite(g1), p2 = __cabolAllocWrite(g2);
+  var n = ex.cabol_bls_fp12_size();
+  var o = ex.cabol_crypto_scratch_alloc(n);
+  return ex.cabol_bls_miller_loop(p1, p2, o) === 0
+    ? __cabolToOcamlBytes(__cabolRead(o, n)) : "";
+}
+//Provides: cabol_wasm_crypto_bls_mul_ml_result
+function cabol_wasm_crypto_bls_mul_ml_result(aO, bO) {
+  var ex = __cabolCryptoOrThrow();
+  var n = ex.cabol_bls_fp12_size();
+  var a = __cabolOcamlBytes(aO), b = __cabolOcamlBytes(bO);
+  if (a.length !== n || b.length !== n) return "";
+  ex.cabol_crypto_scratch_reset();
+  var pa = __cabolAllocWrite(a), pb = __cabolAllocWrite(b);
+  var o = ex.cabol_crypto_scratch_alloc(n);
+  return ex.cabol_bls_mul_ml_result(pa, pb, o) === 0
+    ? __cabolToOcamlBytes(__cabolRead(o, n)) : "";
+}
+//Provides: cabol_wasm_crypto_bls_final_verify
+function cabol_wasm_crypto_bls_final_verify(aO, bO) {
+  var ex = __cabolCryptoOrThrow();
+  var n = ex.cabol_bls_fp12_size();
+  var a = __cabolOcamlBytes(aO), b = __cabolOcamlBytes(bO);
+  if (a.length !== n || b.length !== n) return -1;
+  ex.cabol_crypto_scratch_reset();
+  return ex.cabol_bls_final_verify(__cabolAllocWrite(a), __cabolAllocWrite(b));
+}

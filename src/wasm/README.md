@@ -17,10 +17,12 @@ default shell never needs a JS toolchain.
 | File | Role |
 | --- | --- |
 | `cabol_browser_core.ml` | Pure dispatch core (`Cabol_browser_core`): JSON request → JSON response for `ping` / `compile` / `check` / `eval` / `test` / `dapStep`. No `Js` dependency, so the identical code runs natively (harness + tests) and in the browser bundle. |
-| `cabol_browser_worker.ml` | js_of_ocaml binding layer only: installs `globalThis.CabolWasmEngine`, `module.exports`, and the Web Worker `self.onmessage` handler. |
+| `cabol_browser_worker.ml` | js_of_ocaml binding layer: installs the `cabol_crypto.wasm`-backed `Crypto_provider` override, `globalThis.CabolWasmEngine`, `module.exports`, and the Web Worker `self.onmessage` handler. |
 | `cabol_browser_worker_native.ml` | Native harness: one JSON request per line on stdin, one JSON response per line on stdout. |
-| `browser_stubs.js` | JS implementations/stubs for the C primitives the bundle cannot link (see “Browser crypto stubs”). |
-| `test_worker.mjs` | Node smoke test over the built bundle for all five languages. |
+| `browser_stubs.js` | JS implementations/stubs for the C primitives the bundle cannot link, plus the `cabol_crypto.wasm` provider hooks (see “Browser crypto”). |
+| `crypto_wasm/cabol_crypto.c` + `build.sh` | Standalone zero-import Wasm crypto module over blst/libsecp256k1/HACL\*/digestif-C, built to `cabol_crypto.wasm` by a `dune` rule under `--profile=browser` (optional `wasm-opt -Os` step). |
+| `crypto_wasm/test_crypto_wasm.mjs` | Direct Node test of `cabol_crypto.wasm` (149 checks, zero imports). |
+| `test_worker.mjs` | Node smoke test over the built bundle for all five languages, plus full Plutus V3/PV11 crypto parity via `evalUplc`. |
 | `dune` | Library, browser executable (profile-gated), explicit `js_of_ocaml` / `wasm_of_ocaml` bundle rules, native harness. |
 
 ## Build
@@ -43,6 +45,19 @@ the bundle lands under `_build/default/`, not `_build/browser/`.)
 The `devShells.wasm` shell in `flake.nix` is the default native shell
 plus `js_of_ocaml{-compiler,-ppx}`, `zarith_stubs_js`, `wasm_of_ocaml`,
 `binaryen`, and `nodejs`. Nothing in the default shell changes.
+
+Building the bundle also builds `cabol_crypto.wasm` (rule in `dune`:
+`bash crypto_wasm/build.sh` over the locked nixpkgs sources exported
+as `CABOL_CRYPTO_*_SRC`, then an opportunistic `wasm-opt -Os`) and
+embeds it as base64 in `cabol_crypto_wasm_embed.js`, which is linked
+into `cabol_browser_worker.bc.js` ahead of `browser_stubs.js`. To
+build/test the crypto module on its own:
+
+```sh
+nix develop .#wasm -c bash src/wasm/crypto_wasm/build.sh
+nix develop .#wasm -c node src/wasm/crypto_wasm/test_crypto_wasm.mjs
+# cabol_crypto.wasm: 149 passed, 0 failed (…, 0 imports)
+```
 
 ### js_of_ocaml + `zarith_stubs_js` vs `wasm_of_ocaml`
 
@@ -75,6 +90,7 @@ globalThis.CabolWasmEngine = {
   eval(lang, source, opts?) -> responseObject,
   test(lang, source, opts?) -> responseObject,
   dapStep(req) -> responseObject,          // req is the params object
+  evalUplc(uplcText) -> responseObject,    // raw UPLC parity surface (below)
 }
 ```
 
@@ -111,7 +127,7 @@ A request is a JSON object in either shape (`params` wins on conflicts):
 {"method": "compile", "lang": "cabol", "source": "...", "optLevel": 3}
 ```
 
-Methods: `ping`, `compile`, `check`, `eval` (alias `evaluate`),
+Methods: `ping`, `compile`, `check`, `eval` (alias `evaluate`), `evalUplc`,
 `test`, `dapStep` (alias `dap`; a request carrying only `op` is also
 treated as `dapStep`). An `id` field, when present, is echoed in the
 response.
@@ -143,6 +159,11 @@ Every response is a JSON object carrying `ok`. Shapes:
   string or `null`, `flatBytes` the flat-serialised size or `null`).
 - `check` → `{ok, diagnostics, symbols}` (`symbols` are the names from
   the source map).
+- `evalUplc` → `{ok: true, kind: "bool" | "bytes" | "int" | "string" | "unit" | "other" | "failure" | "unsupported", value? | hex? | message?}`
+  for a raw textual UPLC program in `params.uplc` (prefix grammar:
+  `(program 1.1.0 (apply (builtin sha2_256) (con bytestring #616263)))`),
+  evaluated by the same `Eval_reference` as `eval` — the surface
+  `test_worker.mjs` uses for Plutus V3/PV11 crypto parity.
 - `eval` → `{ok: true, verdict: "accept" | "reject" | "unsupported", cpu, mem, trace, diagnostics: []}`
   (`cpu`/`mem` are the DAP CEK ExBudget estimate; `trace` is the
   evaluator outcome string).
@@ -163,30 +184,75 @@ Every response is a JSON object carrying `ok`. Shapes:
   `{ok: false, error: {kind, message}}` with `kind` one of `"error"`,
   `"unsupported_in_browser"`, or `"dap_evaluate"`.
 
-## Browser crypto stubs
+## Browser crypto (`cabol_crypto.wasm`)
 
 Native builds link the real C libraries (blst, hacl-star,
-libsecp256k1, digestif.c) and are 100% untouched by this lane:
-`browser_stubs.js` is only ever passed to `js_of_ocaml` in the dune
-bundle rule, never linked into a native binary.
+libsecp256k1, digestif.c) through `Crypto_provider.native` and are
+unaffected in behaviour: the provider seam is the exact historical
+wiring (digestif via `Cabol_common.Sha256`, HACL\* Ed25519,
+`Secp256k1_verify`, `Bls12_381`), and `Eval_reference`'s length/range
+`Step_fail` pre-checks are unchanged.
 
-In the bundle:
+In the browser, `cabol_browser_worker.ml` installs a
+`Crypto_provider` override at startup whose 23 `cabol_wasm_crypto_*`
+JS hooks (in `browser_stubs.js`) marshal OCaml bytes into the
+standalone `cabol_crypto.wasm` module's scratch memory
+(`cabol_crypto_scratch_ptr`/`alloc`/`reset`) and call its exports.
+That module is built from `crypto_wasm/cabol_crypto.c` over the same
+established C libraries — blst (`-D__BLST_NO_ASM__`) for all 17
+BLS12-381 builtins, libsecp256k1 0.6.0 (schnorrsig+extrakeys) for
+ECDSA/BIP-340 Schnorr, HACL\* for Ed25519, digestif C primitives for
+SHA-2/SHA-3/Keccak/BLAKE2b/RIPEMD-160 — with **zero imports**, so it
+instantiates synchronously (`new WebAssembly.Instance(module, {})`)
+with no async race in Node or Web Workers. The bundle embeds it as
+base64 (`cabol_crypto_wasm_embed.js`, generated by the `dune` rule);
+a host may instead preset
+`globalThis.__CABOL_CRYPTO_WASM_BYTES__` (a `Uint8Array`) before
+loading the bundle to override the embedded copy. BLS points cross
+the provider seam as canonical compressed bytes (G1 48 B, G2 96 B);
+`MlResult` values stay inside one provider's Fp12 encoding (576 B
+under Wasm), which is unobservable externally.
 
-- **Zarith is real**, via `zarith_stubs_js` (BigInt).
-- `caml_blit_string_to_bigstring` is implemented for real.
-- `EverCrypt_AutoConfig2_init` is a no-op (it runs at load time).
-- Every other C primitive (BLS12-381, HACL* Ed25519/P256/K256,
-  SHA-2/Blake2/Keccak, digestif-C digests, libsecp256k1, ctypes
-  integers) **fails closed**: it throws
-  `Unsupported_in_browser: <primitive>`, which the dispatcher maps to
-  `{ok: false, error: {kind: "unsupported_in_browser", ...}}`.
+Full Plutus V3 / PV11 crypto support in the browser bundle:
 
-So compile/check/eval/test/DAP run at full fidelity for programs that
-do not execute those crypto builtins at compile/run time; a program
-that does gets a structured error, never a silent wrong answer. The
-`Provides:` table in `browser_stubs.js` was generated from
-js_of_ocaml's “Missing primitives” report; regenerate it the same way
-(minus `ml_z_*`, which `zarith_stubs_js` provides).
+- hashes: `sha2_256`, `sha3_256`, `keccak_256`, `blake2b_256`,
+  `blake2b_224`, `ripemd_160`;
+- signatures: `verifyEd25519Signature`,
+  `verifyEcdsaSecp256k1Signature`, `verifySchnorrSecp256k1Signature`
+  (valid and invalid/malformed cases, matching native `Step_fail`
+  vs `false` semantics exactly);
+- BLS12-381: `bls12_381_G1_{add,neg,scalarMul,equal,hashToGroup,compress,uncompress}`,
+  `bls12_381_G2_{add,neg,scalarMul,equal,hashToGroup,compress,uncompress}`,
+  `bls12_381_millerLoop`, `bls12_381_mulMlResult`,
+  `bls12_381_finalVerify` (including post-final-exponentiation
+  equality and the zero-`MlResult` failure).
+
+`test_worker.mjs` pins all of the above end-to-end through
+`cabol_browser_worker.bc.js` via the `evalUplc` method (raw textual
+UPLC → normalized `bool`/`bytes`/`int`/`failure` outcome), with
+expected values taken from the native `Eval_reference` (the same
+vectors as `test/backend/test_eval_crypto_parity.ml`, itself pinned
+against `pluc`).
+
+Final built sizes (serial `-j 1` build, `wasm-opt -Os` applied):
+`cabol_crypto.wasm` is 1,725,218 bytes and `cabol_browser_worker.bc.js`
+is 4,791,129 bytes (`_build/default/src/wasm/`). Test counts at this
+revision: `test_worker.mjs` passes all 146 checks (all five languages
+plus the 69-case PV11 crypto section, valid and invalid), the direct
+`crypto_wasm/test_crypto_wasm.mjs` passes 149/149 checks with zero
+imports, and natively `test_eval_crypto_parity.exe` passes 10/10 and
+`test_v04_crypto_bitwise.exe` passes 6/6 with `@install` clean.
+
+Remaining per-primitive C stubs in `browser_stubs.js` (library
+internals the provider seam never calls: HACL\* P256/K256 internals,
+extra digestif/libsecp256k1 entry points, ctypes/Integers) still
+**fail closed** with `Unsupported_in_browser: <primitive>`, mapped
+to `{ok: false, error: {kind: "unsupported_in_browser", ...}}`.
+Zarith is real via `zarith_stubs_js` (BigInt), and
+`caml_blit_string_to_bigstring` / `EverCrypt_AutoConfig2_init` are
+implemented/no-op as before. The historical `Provides:` table was
+generated from js_of_ocaml's “Missing primitives” report; regenerate
+it the same way (minus `ml_z_*`, which `zarith_stubs_js` provides).
 
 ### Stack note
 
@@ -214,8 +280,11 @@ This builds nothing; build the bundle first (above). The test loads
 invalid/located diagnostics), `eval` (verdict + cpu/mem), `test`
 (passing inline unit/property tests, and a buggy property that must
 fail and shrink to a counterexample), plus the `dapStep`
-init/stepIn/continue/close hook on `cabol`. It exits 0 only if every
-check passes.
+init/stepIn/continue/close hook on `cabol`, plus a Plutus V3/PV11
+crypto parity section (69 `evalUplc` cases: all hashes, Ed25519/
+ECDSA/Schnorr verification, all 17 BLS12-381 builtins and pairing,
+valid and invalid — expected outcomes pinned from the native
+`Eval_reference`). It exits 0 only if every check passes.
 
 The same dispatch logic is also available natively, one JSON request
 per line:

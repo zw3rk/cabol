@@ -19,12 +19,12 @@
       as delays for pluc step accounting on such compiled terms.
       Some non-load-bearing error wordings still differ from pluc.
     - Cryptographic builtins via established libraries (Wave 2 Part B;
-      no hand-rolled curve math): RIPEMD-160 and the hashes via
-      [digestif], all 17 BLS12-381 builtins via [bls12-381] (blst),
-      ECDSA-secp256k1 and Schnorr BIP-340 verification via
-      [Secp256k1_verify] (thin stubs over Bitcoin Core
-      [libsecp256k1] 0.6.0), and Ed25519 via HACL*
-      ([Hacl_star.Hacl.Ed25519.verify], formally verified C).
+      no hand-rolled curve math), behind [Crypto_provider]: the
+      native provider wires RIPEMD-160/hashes via [digestif], all 17
+      BLS12-381 builtins via [bls12-381] (blst), ECDSA-secp256k1 and
+      Schnorr BIP-340 via [Secp256k1_verify] (libsecp256k1 0.6.0), and
+      Ed25519 via HACL*; the browser worker installs a
+      [cabol_crypto.wasm]-backed provider instead.
       Failure semantics (length checks, DST bound, subgroup checks,
       low-S, …) are pinned differentially against pinned [pluc] in
       [test_eval_crypto_parity].
@@ -62,14 +62,19 @@ and value =
   | VConstr of int * value list
       (** CIP-85 constructor value: tag and strict field values,
           evaluated left-to-right. *)
-  | VBlsG1 of Bls12_381.G1.t
-      (** Opaque BLS12-381 G1 element (Wave 2 Part B). [Uplc_ast] has
-          no BLS constant constructors — points arise only from
-          builtins — so they live as dedicated evaluator values. *)
-  | VBlsG2 of Bls12_381.G2.t
-  | VBlsMl of Bls12_381.Fq12.t
-      (** Miller-loop result ([MlResult], an [Fq12] element before
-          final exponentiation). *)
+  | VBlsG1 of bytes
+      (** BLS12-381 G1 element as its canonical compressed encoding
+          (48 bytes). [Uplc_ast] has no BLS constant constructors —
+          points arise only from builtins — so they live as dedicated
+          evaluator values. Bytes (not an opaque library point) keep
+          the evaluator provider-agnostic: [Crypto_provider]'s native
+          provider decodes them via [Bls12_381], the browser provider
+          passes them straight to [cabol_crypto.wasm]. *)
+  | VBlsG2 of bytes (** Compressed G2 encoding (96 bytes). *)
+  | VBlsMl of bytes
+      (** Miller-loop result ([MlResult], an Fp12 element before
+          final exponentiation) in the current provider's encoding
+          (576 bytes under the Wasm provider). *)
 
 type t =
   | Success of value
@@ -313,6 +318,18 @@ let as_bls_ml = function VBlsMl p -> Some p | _ -> None
 let bool_value b = Ok (VConst (Uplc_ast.Bool b))
 let bytes_value b = Ok (VConst (Uplc_ast.ByteString b))
 
+(** All crypto reductions go through the installed [Crypto_provider]
+    (native libraries by default; [cabol_crypto.wasm] in the browser).
+    Provider exceptions (e.g. a JS trap in the browser) become
+    [Library_failure], exactly like the historical library-exception
+    mapping, so no exception escapes a builtin. *)
+let bls_try f =
+  try f () with _ -> Error Crypto_provider.Library_failure
+
+let bls_wrap wrap fail_msg = function
+  | Ok b -> Ok (wrap b)
+  | Error _ -> Error (Step_fail fail_msg)
+
 let z_of_bytes_be bs =
   let acc = ref Z.zero in
   for i = 0 to Bytes.length bs - 1 do
@@ -333,19 +350,19 @@ let secp_n =
     [pluc] failure message for a malformed public key. Signature-side
     malformations are [Ok false], matching [pluc]. *)
 let schnorr_verify pk msg signature =
-  let module S = Secp256k1_verify in
+  let p = Crypto_provider.current () in
   if Bytes.length pk <> 32 then
     Error "Schnorr public key must be 32 bytes"
   else if Bytes.length signature <> 64 then
     Error "Schnorr signature must be 64 bytes"
   else
-    match S.schnorr_verify ~pk ~msg ~signature with
-    | S.Valid -> Ok true
-    | S.Invalid | S.Invalid_signature -> Ok false
-    | S.Invalid_pubkey -> Error "Invalid Schnorr public key"
+    match p.verify_schnorr_secp256k1 ~pk ~msg ~signature with
+    | Crypto_provider.Valid -> Ok true
+    | Crypto_provider.Invalid | Crypto_provider.Invalid_signature -> Ok false
+    | Crypto_provider.Invalid_pubkey -> Error "Invalid Schnorr public key"
 
 let ecdsa_verify pk msg signature =
-  let module S = Secp256k1_verify in
+  let p = Crypto_provider.current () in
   if Bytes.length pk <> 33 then
     Error "Invalid secp256k1 public key length"
   else if Bytes.length msg <> 32 then
@@ -359,11 +376,11 @@ let ecdsa_verify pk msg signature =
     else if Z.sign r = 0 || Z.sign s = 0 then Ok false
     else if Z.gt s (Z.div secp_n (Z.of_int 2)) then Ok false
     else
-      match S.ecdsa_verify ~pk ~msg ~signature with
-      | S.Valid -> Ok true
-      | S.Invalid -> Ok false
-      | S.Invalid_pubkey -> Error "Invalid secp256k1 public key"
-      | S.Invalid_signature -> Error "Invalid ECDSA signature"
+      match p.verify_ecdsa_secp256k1 ~pk ~msg ~signature with
+      | Crypto_provider.Valid -> Ok true
+      | Crypto_provider.Invalid -> Ok false
+      | Crypto_provider.Invalid_pubkey -> Error "Invalid secp256k1 public key"
+      | Crypto_provider.Invalid_signature -> Error "Invalid ECDSA signature"
 
 (* -------------------------------------------------------------------------- *)
 (* UPLC small-value helpers                                                   *)
@@ -843,45 +860,55 @@ let reduce_builtin (b : Uplc_ast.default_fun) (args : value list) :
   (* W6-001/003: byte and Data equality for SC address/signer residual walks. *)
   (* W10-D004: the hashlock residuals need a real digest here, or every FC06
      program evaluates to Unsupported and its semantics cannot be observed.
-     Digests delegate to Cabol_common.Sha256, which wraps digestif; no
-     hand-rolled cryptography. Keccak-256 is the pre-SHA3 padding variant
-     and differs from sha3_256. *)
+     Digests go through the installed [Crypto_provider] (digestif
+     natively, digestif C inside [cabol_crypto.wasm] in the browser);
+     no hand-rolled cryptography. Keccak-256 is the pre-SHA3 padding
+     variant and differs from sha3_256. *)
   | Uplc_ast.Sha2_256, [ a ] -> (
       match as_bytestring a with
       | Some x ->
-          Ok (VConst (Uplc_ast.ByteString (Cabol_common.Sha256.sha256_bytes x)))
+          Ok
+            (VConst
+               (Uplc_ast.ByteString ((Crypto_provider.current ()).sha2_256 x)))
       | _ -> Error (Step_fail "sha2_256: non-bytestring arg"))
   | Uplc_ast.Sha3_256, [ a ] -> (
       match as_bytestring a with
       | Some x ->
-          Ok (VConst (Uplc_ast.ByteString (Cabol_common.Sha256.sha3_256_bytes x)))
+          Ok
+            (VConst
+               (Uplc_ast.ByteString ((Crypto_provider.current ()).sha3_256 x)))
       | _ -> Error (Step_fail "sha3_256: non-bytestring arg"))
   | Uplc_ast.Keccak_256, [ a ] -> (
       match as_bytestring a with
       | Some x ->
           Ok
-            (VConst (Uplc_ast.ByteString (Cabol_common.Sha256.keccak_256_bytes x)))
+            (VConst
+               (Uplc_ast.ByteString
+                  ((Crypto_provider.current ()).keccak_256 x)))
       | _ -> Error (Step_fail "keccak_256: non-bytestring arg"))
   | Uplc_ast.Blake2b_256, [ a ] -> (
       match as_bytestring a with
       | Some x ->
           Ok
             (VConst
-               (Uplc_ast.ByteString (Cabol_common.Sha256.blake2b_256_bytes x)))
+               (Uplc_ast.ByteString
+                  ((Crypto_provider.current ()).blake2b_256 x)))
       | _ -> Error (Step_fail "blake2b_256: non-bytestring arg"))
   | Uplc_ast.Blake2b_224, [ a ] -> (
       match as_bytestring a with
       | Some x ->
           Ok
             (VConst
-               (Uplc_ast.ByteString (Cabol_common.Sha256.blake2b_224_bytes x)))
+               (Uplc_ast.ByteString
+                  ((Crypto_provider.current ()).blake2b_224 x)))
       | _ -> Error (Step_fail "blake2b_224: non-bytestring arg"))
   | Uplc_ast.Ripemd_160, [ a ] -> (
       match as_bytestring a with
       | Some x ->
           Ok
             (VConst
-               (Uplc_ast.ByteString (Cabol_common.Sha256.ripemd160_bytes x)))
+               (Uplc_ast.ByteString
+                  ((Crypto_provider.current ()).ripemd_160 x)))
       | _ -> Error (Step_fail "ripemd_160: non-bytestring arg"))
   | Uplc_ast.VerifyEd25519Signature, [ pk; m; sig_ ] -> (
       match (as_bytestring pk, as_bytestring m, as_bytestring sig_) with
@@ -892,7 +919,8 @@ let reduce_builtin (b : Uplc_ast.default_fun) (args : value list) :
             Error (Step_fail "Ed25519 signature must be 64 bytes")
           else
             bool_value
-              (Hacl_star.Hacl.Ed25519.verify ~pk ~msg:m ~signature:sig_)
+              ((Crypto_provider.current ()).verify_ed25519 ~pk ~msg:m
+                 ~signature:sig_)
       | _ -> Error (Step_fail "verifyEd25519Signature: non-bytestring args"))
   | Uplc_ast.VerifyEcdsaSecp256k1Signature, [ pk; m; sig_ ] -> (
       match (as_bytestring pk, as_bytestring m, as_bytestring sig_) with
@@ -1305,38 +1333,46 @@ let reduce_builtin (b : Uplc_ast.default_fun) (args : value list) :
           else Ok (VConst (Uplc_ast.Integer (Z.powm base exp m)))
       | _ ->
           Error (Step_fail "expModInteger: expected three integers"))
-  (* ---- BLS12-381 (Wave 2 Part B, via [bls12-381]/blst).
+  (* ---- BLS12-381 (Wave 2 Part B; native [bls12-381]/blst via
+     [Crypto_provider], blst inside [cabol_crypto.wasm] in the browser).
      Argument orders are UPLC's, probed against [pluc]:
      [scalarMul(scalar, point)], [hashToGroup(msg, dst)] with the DST
      capped at 255 bytes, [millerLoop(g1, g2)], [finalVerify] comparing
      after final exponentiation. Scalars wrap modulo the group order
-     ([Fr.of_z] reduces), matching [pluc] on 0, negatives, r and > r.
-     Library exceptions become [Step_fail], never uncaught. ---- *)
+     ([Fr.of_z] reduces natively; the Wasm provider reduces via
+     [Crypto_provider.scalar_to_be32]), matching [pluc] on 0,
+     negatives, r and > r. Provider failures become [Step_fail],
+     never uncaught. Points are canonical compressed bytes. ---- *)
   | Uplc_ast.Bls12_381_G1_add, [ a; c ] -> (
       match (as_bls_g1 a, as_bls_g1 c) with
       | Some x, Some y ->
-          (try Ok (VBlsG1 (Bls12_381.G1.add x y))
-           with _ -> Error (Step_fail "bls12_381_G1_add: library failure"))
+          bls_wrap (fun b -> VBlsG1 b) "bls12_381_G1_add: library failure"
+            (bls_try (fun () -> (Crypto_provider.current ()).bls_g1_add x y))
       | _ -> Error (Step_fail "bls12_381_G1_add: non-G1 args"))
   | Uplc_ast.Bls12_381_G1_neg, [ a ] -> (
       match as_bls_g1 a with
       | Some x ->
-          (try Ok (VBlsG1 (Bls12_381.G1.negate x))
-           with _ -> Error (Step_fail "bls12_381_G1_neg: library failure"))
+          bls_wrap (fun b -> VBlsG1 b) "bls12_381_G1_neg: library failure"
+            (bls_try (fun () -> (Crypto_provider.current ()).bls_g1_neg x))
       | _ -> Error (Step_fail "bls12_381_G1_neg: non-G1 arg"))
   | Uplc_ast.Bls12_381_G1_scalarMul, [ a; c ] -> (
       match (as_integer a, as_bls_g1 c) with
       | Some n, Some x ->
-          (try Ok (VBlsG1 (Bls12_381.G1.mul x (Bls12_381.Fr.of_z n)))
-           with _ ->
-             Error (Step_fail "bls12_381_G1_scalarMul: library failure"))
+          bls_wrap (fun b -> VBlsG1 b)
+            "bls12_381_G1_scalarMul: library failure"
+            (bls_try
+               (fun () -> (Crypto_provider.current ()).bls_g1_scalar_mul n x))
       | _ ->
           Error (Step_fail "bls12_381_G1_scalarMul: expected integer and G1"))
   | Uplc_ast.Bls12_381_G1_equal, [ a; c ] -> (
       match (as_bls_g1 a, as_bls_g1 c) with
-      | Some x, Some y -> (try bool_value (Bls12_381.G1.eq x y)
-                            with _ ->
-                              Error (Step_fail "bls12_381_G1_equal: library failure"))
+      | Some x, Some y -> (
+          match
+            bls_try (fun () -> (Crypto_provider.current ()).bls_g1_equal x y)
+          with
+          | Ok b -> bool_value b
+          | Error _ ->
+              Error (Step_fail "bls12_381_G1_equal: library failure"))
       | _ -> Error (Step_fail "bls12_381_G1_equal: non-G1 args"))
   | Uplc_ast.Bls12_381_G1_hashToGroup, [ a; c ] -> (
       match (as_bytestring a, as_bytestring c) with
@@ -1344,16 +1380,22 @@ let reduce_builtin (b : Uplc_ast.default_fun) (args : value list) :
           if Bytes.length dst > 255 then
             Error (Step_fail "bls12_381_G1_hashToGroup: DST too long (max 255 bytes)")
           else
-            (try Ok (VBlsG1 (Bls12_381.G1.hash_to_curve msg dst))
-             with _ ->
-               Error (Step_fail "bls12_381_G1_hashToGroup: library failure"))
+            bls_wrap (fun b -> VBlsG1 b)
+              "bls12_381_G1_hashToGroup: library failure"
+              (bls_try
+                 (fun () ->
+                   (Crypto_provider.current ()).bls_g1_hash_to_group msg dst))
       | _ ->
           Error (Step_fail "bls12_381_G1_hashToGroup: non-bytestring args"))
   | Uplc_ast.Bls12_381_G1_compress, [ a ] -> (
       match as_bls_g1 a with
-      | Some x ->
-          (try bytes_value (Bls12_381.G1.to_compressed_bytes x)
-           with _ -> Error (Step_fail "bls12_381_G1_compress: library failure"))
+      | Some x -> (
+          match
+            bls_try (fun () -> (Crypto_provider.current ()).bls_g1_canonical x)
+          with
+          | Ok b -> bytes_value b
+          | Error _ ->
+              Error (Step_fail "bls12_381_G1_compress: library failure"))
       | _ -> Error (Step_fail "bls12_381_G1_compress: non-G1 arg"))
   | Uplc_ast.Bls12_381_G1_uncompress, [ a ] -> (
       match as_bytestring a with
@@ -1361,40 +1403,46 @@ let reduce_builtin (b : Uplc_ast.default_fun) (args : value list) :
           if Bytes.length x <> 48 then
             Error (Step_fail "bls12_381_G1_uncompress: Invalid compressed G1 size")
           else
-            (try
-               match Bls12_381.G1.of_compressed_bytes_opt x with
-               | Some p -> Ok (VBlsG1 p)
-               | None ->
-                   Error
-                     (Step_fail "bls12_381_G1_uncompress: Failed to uncompress G1 point")
-             with _ ->
-               Error (Step_fail "bls12_381_G1_uncompress: Failed to uncompress G1 point"))
+            (match
+               bls_try
+                 (fun () -> (Crypto_provider.current ()).bls_g1_canonical x)
+             with
+             | Ok b -> Ok (VBlsG1 b)
+             | Error _ ->
+                 Error
+                   (Step_fail
+                      "bls12_381_G1_uncompress: Failed to uncompress G1 point"))
       | _ -> Error (Step_fail "bls12_381_G1_uncompress: non-bytestring arg"))
   | Uplc_ast.Bls12_381_G2_add, [ a; c ] -> (
       match (as_bls_g2 a, as_bls_g2 c) with
       | Some x, Some y ->
-          (try Ok (VBlsG2 (Bls12_381.G2.add x y))
-           with _ -> Error (Step_fail "bls12_381_G2_add: library failure"))
+          bls_wrap (fun b -> VBlsG2 b) "bls12_381_G2_add: library failure"
+            (bls_try (fun () -> (Crypto_provider.current ()).bls_g2_add x y))
       | _ -> Error (Step_fail "bls12_381_G2_add: non-G2 args"))
   | Uplc_ast.Bls12_381_G2_neg, [ a ] -> (
       match as_bls_g2 a with
       | Some x ->
-          (try Ok (VBlsG2 (Bls12_381.G2.negate x))
-           with _ -> Error (Step_fail "bls12_381_G2_neg: library failure"))
+          bls_wrap (fun b -> VBlsG2 b) "bls12_381_G2_neg: library failure"
+            (bls_try (fun () -> (Crypto_provider.current ()).bls_g2_neg x))
       | _ -> Error (Step_fail "bls12_381_G2_neg: non-G2 arg"))
   | Uplc_ast.Bls12_381_G2_scalarMul, [ a; c ] -> (
       match (as_integer a, as_bls_g2 c) with
       | Some n, Some x ->
-          (try Ok (VBlsG2 (Bls12_381.G2.mul x (Bls12_381.Fr.of_z n)))
-           with _ ->
-             Error (Step_fail "bls12_381_G2_scalarMul: library failure"))
+          bls_wrap (fun b -> VBlsG2 b)
+            "bls12_381_G2_scalarMul: library failure"
+            (bls_try
+               (fun () -> (Crypto_provider.current ()).bls_g2_scalar_mul n x))
       | _ ->
           Error (Step_fail "bls12_381_G2_scalarMul: expected integer and G2"))
   | Uplc_ast.Bls12_381_G2_equal, [ a; c ] -> (
       match (as_bls_g2 a, as_bls_g2 c) with
-      | Some x, Some y -> (try bool_value (Bls12_381.G2.eq x y)
-                            with _ ->
-                              Error (Step_fail "bls12_381_G2_equal: library failure"))
+      | Some x, Some y -> (
+          match
+            bls_try (fun () -> (Crypto_provider.current ()).bls_g2_equal x y)
+          with
+          | Ok b -> bool_value b
+          | Error _ ->
+              Error (Step_fail "bls12_381_G2_equal: library failure"))
       | _ -> Error (Step_fail "bls12_381_G2_equal: non-G2 args"))
   | Uplc_ast.Bls12_381_G2_hashToGroup, [ a; c ] -> (
       match (as_bytestring a, as_bytestring c) with
@@ -1402,16 +1450,22 @@ let reduce_builtin (b : Uplc_ast.default_fun) (args : value list) :
           if Bytes.length dst > 255 then
             Error (Step_fail "bls12_381_G2_hashToGroup: DST too long (max 255 bytes)")
           else
-            (try Ok (VBlsG2 (Bls12_381.G2.hash_to_curve msg dst))
-             with _ ->
-               Error (Step_fail "bls12_381_G2_hashToGroup: library failure"))
+            bls_wrap (fun b -> VBlsG2 b)
+              "bls12_381_G2_hashToGroup: library failure"
+              (bls_try
+                 (fun () ->
+                   (Crypto_provider.current ()).bls_g2_hash_to_group msg dst))
       | _ ->
           Error (Step_fail "bls12_381_G2_hashToGroup: non-bytestring args"))
   | Uplc_ast.Bls12_381_G2_compress, [ a ] -> (
       match as_bls_g2 a with
-      | Some x ->
-          (try bytes_value (Bls12_381.G2.to_compressed_bytes x)
-           with _ -> Error (Step_fail "bls12_381_G2_compress: library failure"))
+      | Some x -> (
+          match
+            bls_try (fun () -> (Crypto_provider.current ()).bls_g2_canonical x)
+          with
+          | Ok b -> bytes_value b
+          | Error _ ->
+              Error (Step_fail "bls12_381_G2_compress: library failure"))
       | _ -> Error (Step_fail "bls12_381_G2_compress: non-G2 arg"))
   | Uplc_ast.Bls12_381_G2_uncompress, [ a ] -> (
       match as_bytestring a with
@@ -1419,40 +1473,42 @@ let reduce_builtin (b : Uplc_ast.default_fun) (args : value list) :
           if Bytes.length x <> 96 then
             Error (Step_fail "bls12_381_G2_uncompress: Invalid compressed G2 size")
           else
-            (try
-               match Bls12_381.G2.of_compressed_bytes_opt x with
-               | Some p -> Ok (VBlsG2 p)
-               | None ->
-                   Error
-                     (Step_fail "bls12_381_G2_uncompress: Failed to uncompress G2 point")
-             with _ ->
-               Error (Step_fail "bls12_381_G2_uncompress: Failed to uncompress G2 point"))
+            (match
+               bls_try
+                 (fun () -> (Crypto_provider.current ()).bls_g2_canonical x)
+             with
+             | Ok b -> Ok (VBlsG2 b)
+             | Error _ ->
+                 Error
+                   (Step_fail
+                      "bls12_381_G2_uncompress: Failed to uncompress G2 point"))
       | _ -> Error (Step_fail "bls12_381_G2_uncompress: non-bytestring arg"))
   | Uplc_ast.Bls12_381_millerLoop, [ a; c ] -> (
       match (as_bls_g1 a, as_bls_g2 c) with
       | Some x, Some y ->
-          (try Ok (VBlsMl (Bls12_381.Pairing.miller_loop_simple x y))
-           with _ -> Error (Step_fail "bls12_381_millerLoop: library failure"))
+          bls_wrap (fun b -> VBlsMl b) "bls12_381_millerLoop: library failure"
+            (bls_try
+               (fun () -> (Crypto_provider.current ()).bls_miller_loop x y))
       | _ -> Error (Step_fail "bls12_381_millerLoop: expected G1 and G2"))
   | Uplc_ast.Bls12_381_mulMlResult, [ a; c ] -> (
       match (as_bls_ml a, as_bls_ml c) with
       | Some x, Some y ->
-          (try Ok (VBlsMl (Bls12_381.Fq12.mul x y))
-           with _ -> Error (Step_fail "bls12_381_mulMlResult: library failure"))
+          bls_wrap (fun b -> VBlsMl b)
+            "bls12_381_mulMlResult: library failure"
+            (bls_try
+               (fun () -> (Crypto_provider.current ()).bls_mul_ml_result x y))
       | _ -> Error (Step_fail "bls12_381_mulMlResult: non-MlResult args"))
   | Uplc_ast.Bls12_381_finalVerify, [ a; c ] -> (
       match (as_bls_ml a, as_bls_ml c) with
       | Some x, Some y -> (
-          try
-            match
-              ( Bls12_381.Pairing.final_exponentiation_opt x,
-                Bls12_381.Pairing.final_exponentiation_opt y )
-            with
-            | Some gx, Some gy -> bool_value (Bls12_381.GT.eq gx gy)
-            | _ ->
-                Error (Step_fail "bls12_381_finalVerify: zero MlResult")
-          with _ ->
-            Error (Step_fail "bls12_381_finalVerify: library failure"))
+          match
+            bls_try (fun () -> (Crypto_provider.current ()).bls_final_verify x y)
+          with
+          | Ok b -> bool_value b
+          | Error Crypto_provider.Zero_ml_result ->
+              Error (Step_fail "bls12_381_finalVerify: zero MlResult")
+          | Error _ ->
+              Error (Step_fail "bls12_381_finalVerify: library failure"))
       | _ -> Error (Step_fail "bls12_381_finalVerify: non-MlResult args"))
   (* ---- String family. The AST stores UPLC strings as their UTF-8
      bytes (OCaml string), so encode is the identity and decode is

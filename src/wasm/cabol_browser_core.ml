@@ -667,6 +667,270 @@ let dap_step_json fields =
       dap_state_json id sess (Cabol_dap.Dap_engine.continue_run sess)
   | other -> failwith ("unknown dapStep op: " ^ other)
 
+(* ── Raw UPLC evaluation ([evalUplc]) ─────────────────────────────── *)
+
+(** Test/parity surface: evaluate a textual UPLC term through the same
+    [Eval_reference] the validators use and return the normalized
+    outcome ([bool] / [bytes] hex / [int] decimal string / [failure] /
+    [unsupported]). Grammar (prefix, fully parenthesized):
+
+    [(program VERSION term)] with
+    [term ::= (con integer DEC) | (con bool True|False)
+            | (con bytestring #HEX) | (con string "...") | (con unit ())
+            | (builtin NAME) | (lam VAR term) | (var VAR)
+            | (apply term term) | (delay term) | (force term)
+            | (error)]
+
+    Builtin names follow [Uplc_ast.string_of_builtin] for the crypto
+    and common builtins in [builtin_of_name]. This is how
+    [test_worker.mjs] pins full Plutus V3/PV11 crypto parity between
+    the browser bundle ([cabol_crypto.wasm] provider) and the native
+    evaluator without going through a source language. *)
+
+module U = Cabol_uplc.Uplc_ast
+
+let builtin_of_name = function
+  | "sha2_256" -> Some U.Sha2_256
+  | "sha3_256" -> Some U.Sha3_256
+  | "keccak_256" -> Some U.Keccak_256
+  | "blake2b_256" -> Some U.Blake2b_256
+  | "blake2b_224" -> Some U.Blake2b_224
+  | "ripemd_160" -> Some U.Ripemd_160
+  | "verifyEd25519Signature" -> Some U.VerifyEd25519Signature
+  | "verifyEcdsaSecp256k1Signature" -> Some U.VerifyEcdsaSecp256k1Signature
+  | "verifySchnorrSecp256k1Signature" -> Some U.VerifySchnorrSecp256k1Signature
+  | "bls12_381_G1_add" -> Some U.Bls12_381_G1_add
+  | "bls12_381_G1_neg" -> Some U.Bls12_381_G1_neg
+  | "bls12_381_G1_scalarMul" -> Some U.Bls12_381_G1_scalarMul
+  | "bls12_381_G1_equal" -> Some U.Bls12_381_G1_equal
+  | "bls12_381_G1_hashToGroup" -> Some U.Bls12_381_G1_hashToGroup
+  | "bls12_381_G1_compress" -> Some U.Bls12_381_G1_compress
+  | "bls12_381_G1_uncompress" -> Some U.Bls12_381_G1_uncompress
+  | "bls12_381_G2_add" -> Some U.Bls12_381_G2_add
+  | "bls12_381_G2_neg" -> Some U.Bls12_381_G2_neg
+  | "bls12_381_G2_scalarMul" -> Some U.Bls12_381_G2_scalarMul
+  | "bls12_381_G2_equal" -> Some U.Bls12_381_G2_equal
+  | "bls12_381_G2_hashToGroup" -> Some U.Bls12_381_G2_hashToGroup
+  | "bls12_381_G2_compress" -> Some U.Bls12_381_G2_compress
+  | "bls12_381_G2_uncompress" -> Some U.Bls12_381_G2_uncompress
+  | "bls12_381_millerLoop" -> Some U.Bls12_381_millerLoop
+  | "bls12_381_mulMlResult" -> Some U.Bls12_381_mulMlResult
+  | "bls12_381_finalVerify" -> Some U.Bls12_381_finalVerify
+  | "equalsByteString" -> Some U.EqualsByteString
+  | "appendByteString" -> Some U.AppendByteString
+  | "lengthOfByteString" -> Some U.LengthOfByteString
+  | "countSetBits" -> Some U.CountSetBits
+  | "findFirstSetBit" -> Some U.FindFirstSetBit
+  | "expModInteger" -> Some U.ExpModInteger
+  | "andByteString" -> Some U.AndByteString
+  | "orByteString" -> Some U.OrByteString
+  | "xorByteString" -> Some U.XorByteString
+  | "complementByteString" -> Some U.ComplementByteString
+  | "shiftByteString" -> Some U.ShiftByteString
+  | "rotateByteString" -> Some U.RotateByteString
+  | "readBit" -> Some U.TestBitByteString
+  | "writeBits" -> Some U.WriteBitByteString
+  | "replicateByte" -> Some U.ReplicateByte
+  | "integerToByteString" -> Some U.IntegerToByteString
+  | "byteStringToInteger" -> Some U.ByteStringToInteger
+  | "addInteger" -> Some U.AddInteger
+  | "subtractInteger" -> Some U.SubtractInteger
+  | "multiplyInteger" -> Some U.MultiplyInteger
+  | "equalsInteger" -> Some U.EqualsInteger
+  | "lessThanInteger" -> Some U.LessThanInteger
+  | "lessThanEqualsInteger" -> Some U.LessThanEqualsInteger
+  | "ifThenElse" -> Some U.IfThenElse
+  | _ -> None
+
+type uplc_tok = UL | UR | UAtom of string | UStr of string
+
+let lex_uplc s =
+  let n = String.length s in
+  let is_sep c =
+    c = ' ' || c = '\t' || c = '\n' || c = '\r' || c = '(' || c = ')'
+  in
+  let rec go i acc =
+    if i >= n then List.rev acc
+    else
+      match s.[i] with
+      | ' ' | '\t' | '\n' | '\r' -> go (i + 1) acc
+      | '(' -> go (i + 1) (UL :: acc)
+      | ')' -> go (i + 1) (UR :: acc)
+      | '"' ->
+          let buf = Buffer.create 16 in
+          let rec str j =
+            if j >= n then failwith "evalUplc: unterminated string"
+            else
+              match s.[j] with
+              | '"' -> (Buffer.contents buf, j + 1)
+              | '\\' when j + 1 < n -> (
+                  (match s.[j + 1] with
+                   | 'n' -> Buffer.add_char buf '\n'
+                   | 't' -> Buffer.add_char buf '\t'
+                   | c -> Buffer.add_char buf c);
+                  str (j + 2))
+              | c ->
+                  Buffer.add_char buf c;
+                  str (j + 1)
+          in
+          let value, j = str (i + 1) in
+          go j (UStr value :: acc)
+      | _ ->
+          let j = ref i in
+          while !j < n && not (is_sep s.[!j]) do
+            incr j
+          done;
+          go !j (UAtom (String.sub s i (!j - i)) :: acc)
+  in
+  go 0 []
+
+let parse_uplc_program text =
+  let toks = Array.of_list (lex_uplc text) in
+  let pos = ref 0 in
+  let next () =
+    if !pos >= Array.length toks then failwith "evalUplc: unexpected end of input"
+    else
+      let t = toks.(!pos) in
+      incr pos;
+      t
+  in
+  let expect_l () =
+    match next () with UL -> () | _ -> failwith "evalUplc: expected ("
+  in
+  let expect_r () =
+    match next () with UR -> () | _ -> failwith "evalUplc: expected )"
+  in
+  let atom () =
+    match next () with
+    | UAtom a -> a
+    | _ -> failwith "evalUplc: expected atom"
+  in
+  let fresh = ref 0 in
+  let hex_bytes hex =
+    let len = String.length hex in
+    if len mod 2 <> 0 then failwith "evalUplc: odd-length bytestring";
+    let digit c =
+      match c with
+      | '0' .. '9' -> Char.code c - Char.code '0'
+      | 'a' .. 'f' -> 10 + Char.code c - Char.code 'a'
+      | 'A' .. 'F' -> 10 + Char.code c - Char.code 'A'
+      | _ -> failwith "evalUplc: bad hex digit"
+    in
+    Bytes.init (len / 2) (fun i ->
+        Char.chr ((digit hex.[2 * i] * 16) + digit hex.[(2 * i) + 1]))
+  in
+  let const_of () : U.constant =
+    match atom () with
+    | "integer" -> U.Integer (Z.of_string (atom ()))
+    | "bool" -> (
+        match atom () with
+        | "True" -> U.Bool true
+        | "False" -> U.Bool false
+        | other -> failwith ("evalUplc: bad bool " ^ other))
+    | "bytestring" -> (
+        match atom () with
+        | a when String.length a >= 1 && a.[0] = '#' ->
+            U.ByteString (hex_bytes (String.sub a 1 (String.length a - 1)))
+        | _ -> failwith "evalUplc: bytestring must be #hex")
+    | "string" -> (
+        match next () with
+        | UStr s -> U.String s
+        | _ -> failwith "evalUplc: expected string literal")
+    | "unit" ->
+        expect_l ();
+        expect_r ();
+        U.Unit
+    | other -> failwith ("evalUplc: unsupported const type " ^ other)
+  in
+  let rec term_of env : U.term =
+    expect_l ();
+    match atom () with
+    | "con" ->
+        let c = const_of () in
+        expect_r ();
+        U.Constant c
+    | "builtin" -> (
+        let name = atom () in
+        expect_r ();
+        match builtin_of_name name with
+        | Some b -> U.Builtin b
+        | None -> failwith ("evalUplc: unknown builtin " ^ name))
+    | "lam" ->
+        let var = atom () in
+        incr fresh;
+        let unique = !fresh in
+        let body = term_of ((var, unique) :: env) in
+        expect_r ();
+        U.Lambda (U.Name (var, unique), body)
+    | "var" -> (
+        let var = atom () in
+        expect_r ();
+        match List.assoc_opt var env with
+        | Some unique -> U.Var (U.Name (var, unique))
+        | None -> failwith ("evalUplc: unbound var " ^ var))
+    | "apply" ->
+        let f = term_of env in
+        let a = term_of env in
+        expect_r ();
+        U.Apply (f, a)
+    | "delay" ->
+        let t = term_of env in
+        expect_r ();
+        U.Delay t
+    | "force" ->
+        let t = term_of env in
+        expect_r ();
+        U.Force t
+    | "error" ->
+        expect_r ();
+        U.Error
+    | other -> failwith ("evalUplc: unknown term head " ^ other)
+  in
+  expect_l ();
+  (match atom () with
+   | "program" -> ()
+   | other -> failwith ("evalUplc: expected program, got " ^ other));
+  let _version = atom () in
+  let term = term_of [] in
+  expect_r ();
+  if !pos <> Array.length toks then failwith "evalUplc: trailing tokens";
+  U.mk_program ~version:(1, 1, 0) term
+
+let hex_of_bytes bs =
+  let buf = Buffer.create (Bytes.length bs * 2) in
+  Bytes.iter
+    (fun c -> Buffer.add_string buf (Printf.sprintf "%02x" (Char.code c)))
+    bs;
+  Buffer.contents buf
+
+let eval_uplc_json fields =
+  let text =
+    match str_field fields "uplc" with
+    | Some s -> s
+    | None -> (
+        match str_field fields "source" with
+        | Some s -> s
+        | None -> failwith "missing required field: uplc")
+  in
+  let program = parse_uplc_program text in
+  let base kind fields' = `Assoc (("ok", `Bool true) :: ("kind", `String kind) :: fields') in
+  match Eval_reference.run program with
+  | Eval_reference.Success (Eval_reference.VConst (U.Bool b)) ->
+      base "bool" [ ("value", `Bool b) ]
+  | Eval_reference.Success (Eval_reference.VConst (U.ByteString bs)) ->
+      base "bytes" [ ("hex", `String (hex_of_bytes bs)) ]
+  | Eval_reference.Success (Eval_reference.VConst (U.Integer z)) ->
+      base "int" [ ("value", `String (Z.to_string z)) ]
+  | Eval_reference.Success (Eval_reference.VConst (U.String s)) ->
+      base "string" [ ("value", `String s) ]
+  | Eval_reference.Success (Eval_reference.VConst U.Unit) -> base "unit" []
+  | Eval_reference.Success v ->
+      base "other"
+        [ ("value", `String (Eval_reference.string_of_outcome (Eval_reference.Success v))) ]
+  | Eval_reference.Failure msg -> base "failure" [ ("message", `String msg) ]
+  | Eval_reference.Unsupported msg ->
+      base "unsupported" [ ("message", `String msg) ]
+
 (* ── Dispatcher ───────────────────────────────────────────────────── *)
 
 let dispatch_json (request : J.t) : J.t =
@@ -684,6 +948,7 @@ let dispatch_json (request : J.t) : J.t =
     | "compile" -> compile_json fields
     | "check" -> check_json fields
     | "eval" | "evaluate" -> eval_json fields
+    | "evaluplc" -> eval_uplc_json fields
     | "test" -> test_json fields
     | "dapstep" | "dap" -> dap_step_json fields
     | "ping" ->
