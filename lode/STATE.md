@@ -399,6 +399,52 @@ Checked O1 totals 31,731 Flat B in `after-o1.json`, also 62/62 per language.
   `test/karda/`, `test_v04_crypto_bitwise.exe`, `97/97` `test-golden-uplc`,
   and `86/86` `test-golden-sourcemaps`.
 
+## Lane D: differential UPLC evaluator fuzz suite (2026-12-17)
+
+- **New suite `test/test_uplc_eval_diff_fuzz.ml`** (`make test-uplc-diff-fuzz`):
+  compares `Eval_reference` and `Dap_engine` against pinned `pluc` 0.2.0
+  (per-case contained subprocess, ~25 ms/case) and `aiken uplc eval` 1.1.17
+  where supported, on **exact normalized values** (ints, bytestrings, strings
+  via codepoint-canonical keys, Data trees, lists/pairs, partial-builtin and
+  closure/delay/constr classifications, bare BLS points by compressed bytes;
+  bare `MlResult` by class — tower-basis encodings differ across
+  implementations, exactness is pinned through `finalVerify`). Coverage:
+  **375 targeted battery cases** (lambda/shadowing/capture, `Delay`/`Force`,
+  `Constr`/`Case` over all scrutinee shapes and branch counts, integer
+  division sign matrix + div-by-zero + `expModInteger` edges, ByteString/
+  String/UTF-8 edges, PV11 bitwise incl. 64-bit amount bounds, Data/Value
+  builtins, hashes, Ed25519/ECDSA/Schnorr malformed inputs, all 17 BLS
+  builtins, partial/over-application and wrong-type arguments) plus a
+  **seeded random generator** (default **500** cases; `UPLC_FUZZ_CASES` /
+  `UPLC_FUZZ_SEED` overrides, default seed 20261217) producing well-typed and
+  adversarial terms over every builtin, and a **structural shrinker**
+  (unit-tested in-suite) that minimizes every counterexample before reporting.
+  Deep verification: 2000 cases (default seed), 1500 (seed 1337), 800 (seed
+  777) — all passing. `UPLC_FUZZ_NO_EXTERNAL=1` runs internal-only.
+- **`Dap_engine` vs budget:** `Dap_engine` charges a flat per-step ExBudget
+  (16 000 CPU / 100 mem per entered node, startup 100/100); comparisons assert
+  verdicts and exact final values only, never budget equality with `pluc`.
+- **Evaluator bugs found and fixed** (each pinned by labelled regression
+  cases): (1) apply-time force-count check for polymorphic builtins in both
+  evaluators (DEBT-DEFECTS-2; `pluc` message wording); (2) `serialiseData`
+  implemented (ledger CBOR: indefinite lists/64-byte chunks, definite maps,
+  constr tags 121+/1280+/102, RFC bignums) replacing `Unsupported`, incl. a
+  `Z.Overflow` in the header writer for values ≥ 2^32; (3) `trace` requires a
+  String message; (4) `shiftByteString`/`rotateByteString` reject amounts
+  outside signed 64-bit; (5) `constrData` rejects tags < 0 or > 2^64−1;
+  (6) `mkCons` checks the head constant against the list element type;
+  (7) `Dap_engine` made strict like legacy `Eval_reference`/CEK for
+  `ifThenElse` arguments (compiled code delay-wraps branches, so compiled
+  semantics are unchanged; the observed cost mode keeps its delay-carry
+  accounting for compiled terms).
+- **Known oracle divergences (not evaluator bugs):** pinned `pluc` returns
+  infinity for `G1_add(P,P)`/`G2_add(P,P)` instead of `2P` (bucketed by
+  pattern; canonical via blst); `pluc` segfaults on `mkCons` with a closure
+  head (both internal evaluators fail cleanly); `aiken uplc eval` rejects
+  `Case` on constants, panics on `dropList`/`expModInteger`, fails to unlift
+  bare `Value`/`MlResult` finals, and wraps out-of-i64 slice/shift/rotate
+  amounts (all bucketed as aiken-unsupported).
+
 ## v0.4.0 Wave 1: M1/M2 --unchecked fixes & 735-deployment reclamation (2026-12-15)
 
 Two `--unchecked` size-regression causes identified in the post-v0.3.0 corpus

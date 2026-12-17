@@ -551,7 +551,7 @@ let test_eval_if_then_else _ =
   let term =
     Apply
       ( Apply
-          ( Apply (Builtin IfThenElse, Constant (Bool true)),
+          ( Apply (Force (Builtin IfThenElse), Constant (Bool true)),
             Constant Unit ),
         Constant (Bool false) )
   in
@@ -822,19 +822,19 @@ let test_eval_list_null_head_tail_cons _ =
   let open Cabol_uplc.Uplc_ast in
   let empty = Constant (List (TyInteger, [])) in
   let one = Constant (List (TyInteger, [ Integer (Z.of_int 7) ])) in
-  (match Eval_reference.run (mk_program (Apply (Builtin NullList, empty))) with
+  (match Eval_reference.run (mk_program (Apply (Force (Builtin NullList), empty))) with
   | Eval_reference.Success (Eval_reference.VConst (Bool true)) -> ()
   | other ->
       assert_failure
         (Printf.sprintf "nullList [] → true; got %s"
            (Eval_reference.string_of_outcome other)));
-  (match Eval_reference.run (mk_program (Apply (Builtin NullList, one))) with
+  (match Eval_reference.run (mk_program (Apply (Force (Builtin NullList), one))) with
   | Eval_reference.Success (Eval_reference.VConst (Bool false)) -> ()
   | other ->
       assert_failure
         (Printf.sprintf "nullList [7] → false; got %s"
            (Eval_reference.string_of_outcome other)));
-  (match Eval_reference.run (mk_program (Apply (Builtin HeadList, one))) with
+  (match Eval_reference.run (mk_program (Apply (Force (Builtin HeadList), one))) with
   | Eval_reference.Success (Eval_reference.VConst (Integer z))
     when Z.equal z (Z.of_int 7) ->
       ()
@@ -842,7 +842,7 @@ let test_eval_list_null_head_tail_cons _ =
       assert_failure
         (Printf.sprintf "headList [7] → 7; got %s"
            (Eval_reference.string_of_outcome other)));
-  (match Eval_reference.run (mk_program (Apply (Builtin TailList, one))) with
+  (match Eval_reference.run (mk_program (Apply (Force (Builtin TailList), one))) with
   | Eval_reference.Success (Eval_reference.VConst (List (_, []))) -> ()
   | other ->
       assert_failure
@@ -850,7 +850,7 @@ let test_eval_list_null_head_tail_cons _ =
            (Eval_reference.string_of_outcome other)));
   let cons_term =
     Apply
-      ( Apply (Builtin MkCons, Constant (Integer (Z.of_int 1))),
+      ( Apply (Force (Builtin MkCons), Constant (Integer (Z.of_int 1))),
         empty )
   in
   match Eval_reference.run (mk_program cons_term) with
@@ -1098,7 +1098,7 @@ let test_def027_choose_list _ =
   let nil_branch = Constant (Integer (Z.of_int 10)) in
   let cons_branch = Constant (Integer (Z.of_int 20)) in
   let choose xs =
-    Apply (Apply (Apply (Builtin ChooseList, xs), nil_branch), cons_branch)
+    Apply (Apply (Apply (Force (Force (Builtin ChooseList)), xs), nil_branch), cons_branch)
   in
   (match Eval_reference.run (mk_program (choose empty)) with
   | Eval_reference.Success (Eval_reference.VConst (Integer z))
@@ -1123,9 +1123,9 @@ let test_def002_unmap_data _ =
   let map_v = Cabol_kernel.Sc_fixture.data_map_value_ada ~lovelace:99 in
   let term =
     Apply
-      ( Builtin SndPair,
+      ( Force (Force (Builtin SndPair)),
         Apply
-          ( Builtin HeadList,
+          ( Force (Builtin HeadList),
             Apply (Builtin UnMapData, Constant (Data map_v)) ) )
   in
   match Eval_reference.run (mk_program term) with
@@ -1246,25 +1246,6 @@ let expect_bytes_length ?msg term expected =
         (Printf.sprintf "%s: expected %d bytes; got %s" label expected
            (Eval_reference.string_of_outcome other))
 
-let expect_unsupported_naming ?msg term needle =
-  let label = match msg with Some m -> m | None -> "eval" in
-  match run_term term with
-  | Eval_reference.Unsupported reason when String.length reason >= 4 ->
-      (* the reason names the builtin and why it cannot run *)
-      let contains =
-        try
-          ignore (Str.search_forward (Str.regexp_string needle) reason 0);
-          true
-        with Not_found -> false
-      in
-      if not contains then
-        assert_failure
-          (Printf.sprintf "%s: reason %S must name %S" label reason needle)
-  | other ->
-      assert_failure
-        (Printf.sprintf "%s: expected Unsupported naming %S; got %s" label needle
-           (Eval_reference.string_of_outcome other))
-
 (** UPLC integer division follows Haskell's two pairs: divide/mod are
     floor and sign-of-divisor (PlutusTx divideInteger = coerce div);
     quotient/rem truncate toward zero with sign-of-dividend remainders.
@@ -1344,7 +1325,7 @@ let test_eval_bytestring_family _ =
      of the last byte); AND pads missing bytes with 0xff, OR/XOR with
      0x00; fill_right keeps the longer length. *)
 let test_eval_bitwise_family _ =
-  let huge = Z.shift_left Z.one 256 in
+  let huge = Z.sub (Z.shift_left Z.one 63) (Z.of_int 8) in (* largest i64-resident huge: pluc rejects shift/rotate amounts outside signed 64-bit *)
   (* AND 0xf0 0x0f with fill_right=true: shorter padded with 0xff *)
   (* xs = f0, ys = 0f 12: out[0] = f0 AND 0f = 00; out[1] = ff(pad) AND 12 = 12 *)
   expect_bytes_hex ~msg:"and true pads missing byte with 0xff"
@@ -1521,14 +1502,14 @@ let test_eval_string_unit_trace _ =
   expect_failure ~msg:"decodeUtf8 rejects invalid sequence"
     (U.Apply (U.Builtin U.DecodeUtf8, bytes "\xff\xfe"));
   expect_int ~msg:"trace yields payload"
-    (app2 U.Trace (str "note") (int 7)) 7;
+    (U.Apply (U.Apply (U.Force (U.Builtin U.Trace), str "note"), int 7)) 7;
   (* H5 fix: chooseUnit :: unit -> a -> a (arity 2, strict second arg);
      the old pin applied a third argument under the former wrong
      arity-3 evaluator table. *)
   expect_int ~msg:"chooseUnit takes unit branch"
-    (app2 U.ChooseUnit (U.Constant U.Unit) (int 1)) 1;
+    (U.Apply (U.Apply (U.Force (U.Builtin U.ChooseUnit), U.Constant U.Unit), int 1)) 1;
   expect_failure ~msg:"chooseUnit rejects non-unit first argument"
-    (app2 U.ChooseUnit (int 0) (int 1))
+    (U.Apply (U.Apply (U.Force (U.Builtin U.ChooseUnit), int 0), int 1))
 
 let test_eval_data_misc_builtins _ =
   let open U in
@@ -1559,7 +1540,7 @@ let test_eval_data_misc_builtins _ =
   expect_int ~msg:"chooseData b → 4" (choose d_b) 4;
   (* mkPairData yields a Data/Data pair; fst/snd round-trip *)
   let pair = app2 U.MkPairData (U.Constant d_i) (U.Constant d_b) in
-  (match run_term (U.Apply (U.Builtin U.FstPair, pair)) with
+  (match run_term (U.Apply (U.Force (U.Force (U.Builtin U.FstPair)), pair)) with
    | Eval_reference.Success (Eval_reference.VConst (U.Data (U.I z)))
      when Z.equal z (Z.of_int 5) -> ()
    | other ->
@@ -1577,8 +1558,8 @@ let test_eval_data_misc_builtins _ =
 
 (** Wave 2 Part B: crypto/BLS builtins now reduce through established
      libraries ([test_eval_crypto_parity] pins full [pluc] parity);
-     [serialiseData] remains [Unsupported] naming the reason — never
-     faked. *)
+     malformed inputs are located Failures. [serialiseData] reduces
+     to ledger CBOR (Lane D differential suite pins the encoding). *)
 let test_eval_unsupported_crypto _ =
   let vk32 = U.Constant (U.ByteString (Bytes.make 32 '\x01')) in
   let msg32 = U.Constant (U.ByteString (Bytes.make 32 '\x02')) in
@@ -1608,9 +1589,14 @@ let test_eval_unsupported_crypto _ =
        assert_failure
          (Printf.sprintf "bls12_381_G1_add must fail on byte args; got %s"
             (Eval_reference.string_of_outcome other)));
-  expect_unsupported_naming ~msg:"serialiseData unsupported"
-    (U.Apply (U.Builtin U.SerialiseData, U.Constant (U.Data (U.I Z.one))))
-    "serialiseData"
+  (* serialiseData reduces (ledger CBOR): I 1 -> #01 *)
+  (match run_term (U.Apply (U.Builtin U.SerialiseData, U.Constant (U.Data (U.I Z.one)))) with
+   | Eval_reference.Success (Eval_reference.VConst (U.ByteString bs))
+     when Bytes.equal bs (Bytes.of_string "\x01") -> ()
+   | other ->
+       assert_failure
+         (Printf.sprintf "serialiseData I 1 -> #01; got %s"
+            (Eval_reference.string_of_outcome other)))
 
 (** BE-OPT-FORCE: residual artifacts without a source map are force-raised
     to O3+ — the policy is deliberate (constant residuals fold only at

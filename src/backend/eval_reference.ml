@@ -11,8 +11,13 @@
       0.2.0 on forcing values (CORRECTNESS-5/COMMENT-5): Delay bodies
       evaluate, polymorphic builtins instantiate within their force
       count, and forcing a constant, a lambda, a monomorphic builtin,
-      or past the count fails. The apply-time force-count check
-      (DEBT-DEFECTS-2) and some error wordings still differ from pluc.
+      or past the count fails. Applying a polymorphic builtin before
+      its full force count fails with pluc's message. Legacy mode is
+      strict (like the CEK: [ifThenElse] branch arguments evaluate
+      before saturation; compiled code delay-wraps its branches for
+      laziness); the observed cost mode carries [ifThenElse] branches
+      as delays for pluc step accounting on such compiled terms.
+      Some non-load-bearing error wordings still differ from pluc.
     - Cryptographic builtins via established libraries (Wave 2 Part B;
       no hand-rolled curve math): RIPEMD-160 and the hashes via
       [digestif], all 17 BLS12-381 builtins via [bls12-381] (blst),
@@ -23,8 +28,10 @@
       Failure semantics (length checks, DST bound, subgroup checks,
       low-S, …) are pinned differentially against pinned [pluc] in
       [test_eval_crypto_parity].
-    - [serialiseData] → [Unsupported] (needs a ledger-conformant CBOR
-      serialiser; not faked).
+    - [serialiseData] → ledger-conformant CBOR (indefinite-length
+      lists/byte-string chunks, definite maps, constr tags
+      121+/1280+/102 per the ledger encoding), pinned differentially
+      against [pluc] in [test_uplc_eval_diff_fuzz].
 
     Uncosted; step-bounded; not a full Plutus conformance oracle. See
     [lode/language-family/m1/BE-009-CONF.md]. *)
@@ -263,16 +270,7 @@ let builtin_arity = function
     saturated application is attempted — never faked, never silently
     wrong. Everything else in the arity table reduces in
     [reduce_builtin]. *)
-let unsupported_reason (b : Uplc_ast.default_fun) : string option =
-  let name = Uplc_ast.string_of_builtin b in
-  match b with
-  | Uplc_ast.SerialiseData ->
-      Some
-        (name
-       ^ ": needs a Plutus-conformant CBOR serialiser (indefinite-length \
-          encodings per the ledger spec); not implemented in the reference \
-          evaluator")
-  | _ -> None
+let unsupported_reason (_b : Uplc_ast.default_fun) : string option = None
 
 let as_integer = function
   | VConst (Uplc_ast.Integer z) -> Some z
@@ -389,6 +387,7 @@ let signed_int64_min = Z.neg (Z.shift_left Z.one 63)
 let signed_int64_max = Z.pred (Z.shift_left Z.one 63)
 let max_bytestring_output_length = 8192
 let max_bytestring_output = Z.of_int max_bytestring_output_length
+let uint64_max = Z.pred (Z.shift_left Z.one 64)
 
 let fits_signed_int64 value =
   Z.geq value signed_int64_min && Z.leq value signed_int64_max
@@ -584,6 +583,163 @@ let valid_utf8 s =
   in
   go 0
 
+(** Whether a constant inhabits the given builtin type. Used by
+    [mkCons] (pluc rejects a head whose type differs from the list
+    element type). Nested list/pair constants must be homogeneous. *)
+let rec constant_matches_type (ty : Uplc_ast.builtin_type)
+    (c : Uplc_ast.constant) : bool =
+  match (ty, c) with
+  | Uplc_ast.TyInteger, Uplc_ast.Integer _ -> true
+  | Uplc_ast.TyByteString, Uplc_ast.ByteString _ -> true
+  | Uplc_ast.TyString, Uplc_ast.String _ -> true
+  | Uplc_ast.TyUnit, Uplc_ast.Unit -> true
+  | Uplc_ast.TyBool, Uplc_ast.Bool _ -> true
+  | Uplc_ast.TyData, Uplc_ast.Data _ -> true
+  | Uplc_ast.TyList elem_ty, Uplc_ast.List (elem_ty', xs) ->
+      elem_ty = elem_ty'
+      && List.for_all (constant_matches_type elem_ty) xs
+  | Uplc_ast.TyPair (a_ty, b_ty), Uplc_ast.Pair (a_ty', b_ty', x, y) ->
+      a_ty = a_ty' && b_ty = b_ty'
+      && constant_matches_type a_ty x
+      && constant_matches_type b_ty y
+  | _ -> false
+
+(** Ledger-conformant CBOR for [serialiseData] (the encoding pinned by
+    the ledger spec and probed against [pluc]/[aiken]): integers are
+    CBOR ints with RFC bignum (tags 2/3) beyond 64 bits; byte strings
+    of at most 64 bytes are definite, longer ones are indefinite with
+    64-byte chunks; lists are indefinite (empty is [0x80]); maps are
+    definite-length; a constructor tag [n] is CBOR tag [121+n] for
+    [n <= 6], tag [1280+(n-7)] for [7 <= n <= 127], and tag 102 with
+    [[n, fields]] for [n >= 128]. Field lists inside a constructor use
+    the list encoding. A negative constructor tag (unreachable from
+    text) fails. *)
+module Serialise_data = struct
+  let put_byte buf b = Buffer.add_char buf (Char.chr b)
+
+  let put_uint_header buf major value =
+    let base = major lsl 5 in
+    if Z.fits_int value then begin
+      let v = Z.to_int value in
+      if v < 24 then put_byte buf (base lor v)
+      else if v < 256 then (
+        put_byte buf (base lor 24);
+        put_byte buf v)
+      else if v < 65536 then (
+        put_byte buf (base lor 25);
+        put_byte buf ((v lsr 8) land 0xff);
+        put_byte buf (v land 0xff))
+      else if Z.leq value (Z.of_int 0xffffffff) then (
+        put_byte buf (base lor 26);
+        put_byte buf (Z.to_int (Z.logand (Z.shift_right value 24) (Z.of_int 0xff)));
+        put_byte buf (Z.to_int (Z.logand (Z.shift_right value 16) (Z.of_int 0xff)));
+        put_byte buf (Z.to_int (Z.logand (Z.shift_right value 8) (Z.of_int 0xff)));
+        put_byte buf (Z.to_int (Z.logand value (Z.of_int 0xff))))
+      else (
+        put_byte buf (base lor 27);
+        for i = 7 downto 0 do
+          put_byte buf
+            (Z.to_int (Z.logand (Z.shift_right value (8 * i)) (Z.of_int 0xff)))
+        done)
+    end
+    else (
+      put_byte buf (base lor 27);
+      for i = 7 downto 0 do
+        put_byte buf (Z.to_int (Z.logand (Z.shift_right value (8 * i)) (Z.of_int 0xff)))
+      done)
+
+  let minimal_bytes_be z =
+    let rec go acc z =
+      if Z.equal z Z.zero then acc
+      else
+        go (byte_of_zint (Z.rem z (Z.of_int 256)) :: acc)
+          (Z.div z (Z.of_int 256))
+    in
+    match go [] z with
+    | [] -> Bytes.make 1 '\000'
+    | chars ->
+        let bs = Bytes.create (List.length chars) in
+        List.iteri (fun i c -> Bytes.set bs i c) chars;
+        bs
+
+  let put_int buf z =
+    if Z.sign z >= 0 then
+      if Z.leq z uint64_max then put_uint_header buf 0 z
+      else (
+        put_uint_header buf 6 (Z.of_int 2);
+        let bs = minimal_bytes_be z in
+        put_uint_header buf 2 (Z.of_int (Bytes.length bs));
+        Buffer.add_bytes buf bs)
+    else
+      let m = Z.pred (Z.neg z) in
+      if Z.leq m uint64_max then put_uint_header buf 1 m
+      else (
+        put_uint_header buf 6 (Z.of_int 3);
+        let bs = minimal_bytes_be m in
+        put_uint_header buf 2 (Z.of_int (Bytes.length bs));
+        Buffer.add_bytes buf bs)
+
+  let put_bytes buf bs =
+    let len = Bytes.length bs in
+    if len <= 64 then (
+      put_uint_header buf 2 (Z.of_int len);
+      Buffer.add_bytes buf bs)
+    else (
+      put_byte buf 0x5f;
+      let rec chunks i =
+        if i < len then (
+          let n = min 64 (len - i) in
+          put_uint_header buf 2 (Z.of_int n);
+          Buffer.add_bytes buf (Bytes.sub bs i n);
+          chunks (i + n))
+      in
+      chunks 0;
+      put_byte buf 0xff)
+
+  exception Negative_tag
+
+  let rec put_data buf = function
+    | Uplc_ast.I z -> put_int buf z
+    | Uplc_ast.B bs -> put_bytes buf bs
+    | Uplc_ast.DataList ds -> put_data_list buf ds
+    | Uplc_ast.Map pairs ->
+        put_uint_header buf 5 (Z.of_int (List.length pairs));
+        List.iter
+          (fun (k, v) ->
+            put_data buf k;
+            put_data buf v)
+          pairs
+    | Uplc_ast.Constr (tag, fields) ->
+        if Z.sign tag < 0 then raise Negative_tag
+        else (
+          if Z.leq tag (Z.of_int 6) then
+            put_uint_header buf 6 (Z.add tag (Z.of_int 121))
+          else if Z.leq tag (Z.of_int 127) then
+            put_uint_header buf 6
+              (Z.add (Z.of_int 1280) (Z.sub tag (Z.of_int 7)))
+          else (
+            put_uint_header buf 6 (Z.of_int 102);
+            put_uint_header buf 4 (Z.of_int 2);
+            put_uint_header buf 0 tag);
+          put_data_list buf fields)
+
+  and put_data_list buf ds =
+    match ds with
+    | [] -> put_uint_header buf 4 Z.zero
+    | _ ->
+        put_byte buf 0x9f;
+        List.iter (put_data buf) ds;
+        put_byte buf 0xff
+
+  let serialise d =
+    let buf = Buffer.create 64 in
+    try
+      put_data buf d;
+      Ok (VConst (Uplc_ast.ByteString (Buffer.to_bytes buf)))
+    with Negative_tag ->
+      Error (Step_fail "serialiseData: negative constructor tag")
+end
+
 let reduce_builtin (b : Uplc_ast.default_fun) (args : value list) :
     (value, step_err) result =
   match (b, args) with
@@ -665,7 +821,12 @@ let reduce_builtin (b : Uplc_ast.default_fun) (args : value list) :
   | Uplc_ast.MkCons, [ h; t ] -> (
       match (h, as_const_list t) with
       | VConst hc, Some (ty, xs) ->
-          Ok (VConst (Uplc_ast.List (ty, hc :: xs)))
+          if constant_matches_type ty hc then
+            Ok (VConst (Uplc_ast.List (ty, hc :: xs)))
+          else
+            Error
+              (Step_fail
+                 "mkCons: element type does not match list element type")
       | _ -> Error (Step_fail "mkCons: head not const or tail not list"))
   | Uplc_ast.MkNilData, [ VConst Uplc_ast.Unit ] ->
       Ok (VConst (Uplc_ast.List (Uplc_ast.TyData, [])))
@@ -816,10 +977,14 @@ let reduce_builtin (b : Uplc_ast.default_fun) (args : value list) :
             | Uplc_ast.Data d :: rest -> to_data (d :: acc) rest
             | _ -> Error (Step_fail "constrData: field list not all Data")
           in
-          (match to_data [] xs with
-          | Error e -> Error e
-          | Ok fields ->
-              Ok (VConst (Uplc_ast.Data (Uplc_ast.Constr (tag, fields)))))
+          if Z.sign tag < 0 || Z.gt tag uint64_max then
+            Error
+              (Step_fail "constrData: constructor tag too large or negative")
+          else
+            (match to_data [] xs with
+            | Error e -> Error e
+            | Ok fields ->
+                Ok (VConst (Uplc_ast.Data (Uplc_ast.Constr (tag, fields)))))
       | Some _, Some _ ->
           Error (Step_fail "constrData: expected list of Data")
       | _ -> Error (Step_fail "constrData: expected integer tag and list"))
@@ -1003,12 +1168,25 @@ let reduce_builtin (b : Uplc_ast.default_fun) (args : value list) :
       | _ -> Error (Step_fail "complementByteString: non-bytestring arg"))
   | Uplc_ast.ShiftByteString, [ a; c ] -> (
       match (as_bytestring a, as_integer c) with
-      | Some xs, Some k -> Ok (bs_shift xs k)
+      | Some xs, Some k ->
+          if fits_signed_int64 k then Ok (bs_shift xs k)
+          else
+            Error
+              (Step_fail
+                 "shiftByteString: shift amount does not fit in a 64-bit \
+                  integer")
       | _ -> Error (Step_fail "shiftByteString: expected bytestring and integer"))
   | Uplc_ast.RotateByteString, [ a; c ] -> (
       match (as_bytestring a, as_integer c) with
-      | Some xs, Some k -> Ok (bs_rotate xs k)
-      | _ -> Error (Step_fail "rotateByteString: expected bytestring and integer"))
+      | Some xs, Some k ->
+          if fits_signed_int64 k then Ok (bs_rotate xs k)
+          else
+            Error
+              (Step_fail
+                 "rotateByteString: rotation amount does not fit in a \
+                  64-bit integer")
+      | _ ->
+          Error (Step_fail "rotateByteString: expected bytestring and integer"))
   | Uplc_ast.TestBitByteString, [ a; c ] -> (
       match (as_bytestring a, as_integer c) with
       | Some xs, Some i when Z.sign i >= 0 ->
@@ -1302,10 +1480,13 @@ let reduce_builtin (b : Uplc_ast.default_fun) (args : value list) :
       match u with
       | VConst Uplc_ast.Unit -> Ok a
       | _ -> Error (Step_fail "chooseUnit: non-unit arg"))
-  | Uplc_ast.Trace, [ _msg; a ] ->
+  | Uplc_ast.Trace, [ msg; a ] -> (
       (* Traces are diagnostics; the reference evaluator drops them and
-         yields the payload. No output is produced. *)
-      Ok a
+         yields the payload. No output is produced. The message must
+         be a String constant (pluc: "Expected string constant"). *)
+      match msg with
+      | VConst (Uplc_ast.String _) -> Ok a
+      | _ -> Error (Step_fail "trace: expected string message"))
   (* ---- Data constructors / selectors still missing above ---- *)
   | Uplc_ast.MkNilPairData, [ VConst Uplc_ast.Unit ] ->
       Ok (VConst (Uplc_ast.List (Uplc_ast.TyPair (Uplc_ast.TyData, Uplc_ast.TyData), [])))
@@ -1333,6 +1514,10 @@ let reduce_builtin (b : Uplc_ast.default_fun) (args : value list) :
       | VConst (Uplc_ast.Data (Uplc_ast.I _)) -> Ok i
       | VConst (Uplc_ast.Data (Uplc_ast.B _)) -> Ok by
       | _ -> Error (Step_fail "chooseData: non-Data scrutinee"))
+  | Uplc_ast.SerialiseData, [ VConst (Uplc_ast.Data d) ] ->
+      Serialise_data.serialise d
+  | Uplc_ast.SerialiseData, _ ->
+      Error (Step_fail "serialiseData: expected Data argument")
   | _ ->
       (* Unreachable for the builtins implemented above; arity support is
          total, so landing here means an implemented builtin met an
@@ -1367,6 +1552,15 @@ let rec eval (obs : observer option) (steps : int) (env : env)
           with_scope obs (scope_name n) (fun () ->
               eval obs steps (extend env' n xv) body)
       | VBuiltin (b, acc, f) -> (
+          let needed = Codegen_textual.builtin_force_count b in
+          if f < needed then
+            Error
+              (Step_fail
+                 (Printf.sprintf
+                    "Cannot apply polymorphic builtin %s: expects %d \
+                     force(s) before arguments (got %d)"
+                    (Uplc_ast.string_of_builtin b) needed f))
+          else
           let acc' = acc @ [ xv ] in
           let ar = builtin_arity b in
           if List.length acc' < ar then Ok (VBuiltin (b, acc', f))

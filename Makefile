@@ -758,6 +758,10 @@ test-backend: ## Run cabol.backend tests (Mock + compile_from_cps fixtures)
 	@echo "Running backend tests (test/backend)..."
 	@dune build @test/backend/runtest --force
 
+.PHONY: test-uplc-diff-fuzz
+test-uplc-diff-fuzz: ## Differential UPLC evaluator fuzz vs pluc/aiken (UPLC_FUZZ_CASES/UPLC_FUZZ_SEED overrides)
+	@timeout 900 nix develop -c dune exec -j 1 -- test/test_uplc_eval_diff_fuzz.exe -runner sequential
+
 test-common-findlib-link: ## Verify installed common/CPS/UPLC/backend/Midnight APIs externally
 	@timeout 600 bash scripts/test/family/test_common_findlib_link.sh
 
