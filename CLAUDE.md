@@ -59,6 +59,17 @@ The user approved this Build/Harden policy on 2026-10-12.
 - Keep accept/reject behavior distinct from corpus status. HOLD can mean an
   unchanged rejection; a recorded gap is not shipped capability. Prepared
   artifacts are not completed proofs.
+- **Blaster defect-detection formulation (Safety-Invariant Falsification)**:
+  When using Blaster to expose defects in smart contracts (such as the 24
+  Invariant0 CTF/Bank benchmarks), formulate the theorem as the **intended
+  security invariant** that *should* hold (`∀ ctx, Accepts(ctx) → Safe(ctx)`),
+  NOT as a hand-encoded universal exploit proof (`∀ ctx, Attack(ctx) → Accepts(ctx)`).
+  Blaster falsifies the safety invariant on a defective contract by synthesizing
+  a concrete counterexample transaction `ctx*` (`Accepts(ctx*) ∧ ¬Safe(ctx*)`),
+  which avoids fixed-fuel universal quantification blowups over unbounded
+  `Value`/`Mint` maps, can be independently replayed on real `pluc` /
+  `Eval_reference`, and flips cleanly from `Falsified` to `Valid` once the
+  contract bug is fixed.
 - Measure on-chain optimization in execution CPU/memory units with the relevant
   evaluator/cost model. Compiler/tool latency is a separate metric. Follow the
   shared measure-before-optimization policy and report comparable results.
