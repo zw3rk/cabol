@@ -882,14 +882,14 @@ a.go{text-decoration:none}
             <li><b>24/24</b><span>Blaster safety-invariant falsifications verified on <code>pluc</code></span></li>
             <li><b data-blaster-closed>15/24</b><span>verified Lean 4 product closures</span></li>
             <li><b>120/120</b><span>5-language safety-invariant falsifications verified on <code>pluc</code> + <code>Eval_reference</code></span></li>
-            <li><b>7</b><span>repaired Invariant0 contracts · Lean <code>safety_holds</code> QED proofs + <code>pluc</code> exploit-rejection receipts</span></li>
+            <li><b>7</b><span>repaired <a href="https://github.com/Invariant-0/cardano-ctf" target="_blank" rel="noopener noreferrer">Invariant0 contracts</a> · Lean <code>safety_holds</code> QED proofs + <code>pluc</code> exploit-rejection receipts</span></li>
             <li class="open"><b>&lt;lang&gt; blaster</b><span>all five CLIs emit Lean 4 projects</span></li>
           </ul>
           <ul class="bs-list">
             <li><b>Checks</b><span>exact <code>OCCURS</code> cardinality · PV11 <code>Int128</code> &amp; byte bounds</span></li>
             <li><b>Target</b><span>compiled UPLC through a symbolic CEK machine</span></li>
           </ul>
-          <p class="bs-fine">Scope: all five languages (<code>&lt;lang&gt; blaster</code>), with all 120 Invariant0 contracts (<code>24 × 5</code>) across CABOL, PasCard, AdaBasic, CardaLog and Karda. Only closures recorded in <code>lode/BLASTER_STATUS.json</code> count as proven — preparing an obligation suite does not prove it. Separately, all 24 safety invariants (10 CTF + 14 Bank) are falsified with Lean 4 kernel proofs using only the standard axioms, replayed on Haskell <code>pluc</code> and <code>Eval_reference</code> (see <code>lode/BLASTER_SAFETY_STATUS.md</code>); a falsification exhibits a concrete counterexample transaction each defective contract wrongly accepts. The 120/120 five-language falsifications (<code>lode/BLASTER_FAMILY_SAFETY_STATUS.md</code>) and 7 repaired contracts with universal Lean <code>safety_holds</code> proofs (<code>lode/BLASTER_FIXED_SAFETY_STATUS.md</code>) extend this coverage.</p>
+          <p class="bs-fine">Scope: all five languages (<code>&lt;lang&gt; blaster</code>), with all 120 <a href="https://github.com/Invariant-0/cardano-ctf" target="_blank" rel="noopener noreferrer">Invariant0 contracts</a> (<code>24 × 5</code>) across CABOL, PasCard, AdaBasic, CardaLog and Karda. Only closures recorded in <code>lode/BLASTER_STATUS.json</code> count as proven — preparing an obligation suite does not prove it. Separately, all 24 safety invariants (10 CTF + 14 Bank) are falsified with Lean 4 kernel proofs using only the standard axioms, replayed on Haskell <code>pluc</code> and <code>Eval_reference</code> (see <code>lode/BLASTER_SAFETY_STATUS.md</code>); a falsification exhibits a concrete counterexample transaction each defective contract wrongly accepts. The 120/120 five-language falsifications (<code>lode/BLASTER_FAMILY_SAFETY_STATUS.md</code>) and 7 repaired contracts with universal Lean <code>safety_holds</code> proofs (<code>lode/BLASTER_FIXED_SAFETY_STATUS.md</code>) extend this coverage.</p>
         </div>
       </article>
     </div>
