@@ -1,0 +1,83 @@
+% English auction settlement (Top-30 #18,
+% Batch Wave 2A). SPENDING. Datum Constr 0 [seller,
+% reserve, deadline, highBid, highBidder, locked].
+% Redeemer Constr 0 [amt, bidder] Bid | Constr 1 []
+% Settle | Constr 2 [] Cancel. Exactly one input at
+% this script, its lovelace equals locked. Bid needs the
+% bidder signature, amt at least reserve and above the
+% high bid, a closed finite validity upper bound at or
+% before the deadline, the previous high bidder repaid
+% at least the high bid, and one continuation locking
+% amt as the new high bid. Settle needs the seller
+% signature, validity starting after the deadline, a
+% high bid at least reserve, nothing back here, and the
+% seller paid at least the high bid. Cancel (no bids)
+% needs the seller signature, validity after the
+% deadline, and the seller repaid at least locked.
+:- module(auction_bid, [spend/1]).
+:- use_module(cardano_plutus_v3).
+
+:- data auction_state/6 = [
+     auction_state(bytes, integer, integer, integer, bytes, integer) -> constr(0)
+   ].
+:- data auction_action/0 = [
+     bid(integer, bytes) -> constr(0),
+     settle -> constr(1),
+     cancel -> constr(2)
+   ].
+:- data time_ext/0 = [
+     neg_inf -> constr(0),
+     finite(integer) -> constr(1),
+     pos_inf -> constr(2)
+   ].
+:- data time_closure/0 = [open_b -> constr(0), closed_b -> constr(1)].
+:- data time_bound/2 = [time_bound(time_ext, time_closure) -> constr(0)].
+:- data time_interval/2 = [time_interval(time_bound, time_bound) -> constr(0)].
+
+:- mode(spend(in), semidet).
+spend(script_context(Tx, Redeemer, spending_script(OwnRef, just(Raw)))) :-
+    decode_data(Raw, Datum),
+    decode_data(Redeemer, Action),
+    own_script_hash(Tx, OwnRef, Own),
+    own_out_ref(Tx, OwnRef, OwnRefData),
+    count_all(I, (tx_input(Tx, I, In), in_output(In, InOut), out_script_hash(InOut, Own)), 1),
+    tx_input(Tx, _, OwnIn),
+    in_out_ref(OwnIn, OwnRefData),
+    in_output(OwnIn, OwnOut),
+    out_lovelace(OwnOut, InAda),
+    Datum = auction_state(_Seller, _Reserve, _Deadline, _High, _Bidder, Locked),
+    InAda =:= Locked,
+    auction_arm(Tx, Own, Datum, Action).
+
+auction_arm(Tx, Own, auction_state(Seller, Reserve, Deadline, HighBid, HighBidder, _Locked), bid(Amt, Who)) :-
+    tx_signed_by(Tx, Who),
+    Amt >= Reserve,
+    Amt > HighBid,
+    tx_validity(Tx, Iv),
+    decode_data(Iv, time_interval(_, time_bound(finite(Upper), closed_b))),
+    Upper =< Deadline,
+    sum_all(Ada, (tx_output(Tx, _, Out), out_pkh(Out, HighBidder), out_lovelace(Out, Ada)), Paid),
+    Paid >= HighBid,
+    count_all(I, (tx_output(Tx, I, O), out_script_hash(O, Own)), 1),
+    tx_output(Tx, _, Cont),
+    out_script_hash(Cont, Own),
+    out_lovelace(Cont, Amt),
+    out_inline_datum(Cont, RawNext),
+    decode_data(RawNext, Next),
+    Next = auction_state(Seller, Reserve, Deadline, Amt, Who, Amt).
+
+auction_arm(Tx, Own, auction_state(Seller, Reserve, Deadline, HighBid, _Bidder, _Locked), settle) :-
+    tx_signed_by(Tx, Seller),
+    validity_starts_after(Tx, Deadline),
+    HighBid >= Reserve,
+    count_all(I, (tx_output(Tx, I, O), out_script_hash(O, Own)), 0),
+    sum_all(Ada, (tx_output(Tx, _, Out), out_pkh(Out, Seller), out_lovelace(Out, Ada)), Paid),
+    Paid >= HighBid.
+
+auction_arm(Tx, Own, auction_state(Seller, _Reserve, Deadline, HighBid, _Bidder, Locked), cancel) :-
+    tx_signed_by(Tx, Seller),
+    validity_starts_after(Tx, Deadline),
+    HighBid =:= 0,
+    count_all(I, (tx_output(Tx, I, O), out_script_hash(O, Own)), 0),
+    sum_all(Ada, (tx_output(Tx, _, Out), out_pkh(Out, Seller), out_lovelace(Out, Ada)), Paid),
+    Paid >= Locked.

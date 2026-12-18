@@ -1,0 +1,85 @@
+% Collateralized lending and liquidation
+% (Top-30 #16, Batch Wave 2A). SPENDING. Datum
+% Constr 0 [borrower, lender, collateral, debt,
+% ratioNum, ratioDen, deadline]. Redeemer Constr 0
+% [amt] Borrow | Constr 1 [amt] Repay | Constr 2 []
+% Liquidate. Exactly one input at this script, its
+% lovelace equals collateral. Borrow needs the borrower
+% signature, a positive amount paid to the borrower, and
+% collateral*ratioDen at least the new debt times
+% ratioNum, with one continuation holding collateral
+% minus amt and the increased debt. Repay needs the
+% borrower signature, a positive amount not above the
+% debt paid to the lender, and one continuation holding
+% collateral plus amt and the decreased debt. Liquidate
+% needs a positive unhealthy debt (collateral*ratioDen
+% below debt*ratioNum), validity starting after the
+% deadline, nothing back here, and the lender paid at
+% least the debt.
+:- module(lend_liquid, [spend/1]).
+:- use_module(cardano_plutus_v3).
+
+:- data lend_state/7 = [
+     lend_state(bytes, bytes, integer, integer, integer, integer, integer) -> constr(0)
+   ].
+:- data lend_action/0 = [
+     borrow(integer) -> constr(0),
+     repay(integer) -> constr(1),
+     liquidate -> constr(2)
+   ].
+
+:- mode(spend(in), semidet).
+spend(script_context(Tx, Redeemer, spending_script(OwnRef, just(Raw)))) :-
+    decode_data(Raw, Datum),
+    decode_data(Redeemer, Action),
+    own_script_hash(Tx, OwnRef, Own),
+    own_out_ref(Tx, OwnRef, OwnRefData),
+    count_all(I, (tx_input(Tx, I, In), in_output(In, InOut), out_script_hash(InOut, Own)), 1),
+    tx_input(Tx, _, OwnIn),
+    in_out_ref(OwnIn, OwnRefData),
+    in_output(OwnIn, OwnOut),
+    out_lovelace(OwnOut, InAda),
+    Datum = lend_state(_Bor, _Len, Collateral, _Debt, _Num, RatioDen, _Dl),
+    RatioDen > 0,
+    InAda =:= Collateral,
+    lend_arm(Tx, Own, Datum, Action).
+
+lend_arm(Tx, Own, lend_state(Borrower, Lender, Collateral, Debt, Num, Den, Dl), borrow(Amt)) :-
+    tx_signed_by(Tx, Borrower),
+    Amt > 0,
+    Collateral * Den >= (Debt + Amt) * Num,
+    sum_all(Ada, (tx_output(Tx, _, Out), out_pkh(Out, Borrower), out_lovelace(Out, Ada)), Paid),
+    Paid >= Amt,
+    count_all(I, (tx_output(Tx, I, O), out_script_hash(O, Own)), 1),
+    tx_output(Tx, _, Cont),
+    out_script_hash(Cont, Own),
+    out_lovelace(Cont, Remain),
+    Remain =:= Collateral - Amt,
+    out_inline_datum(Cont, RawNext),
+    decode_data(RawNext, Next),
+    Next = lend_state(Borrower, Lender, Collateral, Debt2, Num, Den, Dl),
+    Debt2 =:= Debt + Amt.
+
+lend_arm(Tx, Own, lend_state(Borrower, Lender, Collateral, Debt, Num, Den, Dl), repay(Amt)) :-
+    tx_signed_by(Tx, Borrower),
+    Amt > 0,
+    Amt =< Debt,
+    sum_all(Ada, (tx_output(Tx, _, Out), out_pkh(Out, Lender), out_lovelace(Out, Ada)), Paid),
+    Paid >= Amt,
+    count_all(I, (tx_output(Tx, I, O), out_script_hash(O, Own)), 1),
+    tx_output(Tx, _, Cont),
+    out_script_hash(Cont, Own),
+    out_lovelace(Cont, Grown),
+    Grown =:= Collateral + Amt,
+    out_inline_datum(Cont, RawNext),
+    decode_data(RawNext, Next),
+    Next = lend_state(Borrower, Lender, Collateral, Debt2, Num, Den, Dl),
+    Debt2 =:= Debt - Amt.
+
+lend_arm(Tx, Own, lend_state(_Borrower, Lender, Collateral, Debt, Num, Den, Dl), liquidate) :-
+    Debt > 0,
+    Collateral * Den < Debt * Num,
+    validity_starts_after(Tx, Dl),
+    count_all(I, (tx_output(Tx, I, O), out_script_hash(O, Own)), 0),
+    sum_all(Ada, (tx_output(Tx, _, Out), out_pkh(Out, Lender), out_lovelace(Out, Ada)), Paid),
+    Paid >= Debt.

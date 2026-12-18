@@ -1,0 +1,70 @@
+% Subscription recurring payment (Top-30 #20, Batch Wave 2A).
+% SPENDING. Datum Constr 0 [subscriber, merchant, amount,
+% period, nextDue, rounds, locked]. Redeemer Constr 0 []
+% Pay | Constr 1 [] Cancel. Exactly one input at this
+% script, its lovelace equals locked. Pay needs the
+% subscriber signature, a finite validity lower bound at
+% or after nextDue, at least amount paid to the merchant,
+% and one continuation with locked minus amount,
+% nextDue plus period, and rounds plus one. Cancel needs
+% the subscriber signature, nothing back here, and at
+% least locked paid to the subscriber.
+:- module(subs_pay, [spend/1]).
+:- use_module(cardano_plutus_v3).
+
+:- data sub_state/7 = [
+     sub_state(bytes, bytes, integer, integer, integer, integer, integer) -> constr(0)
+   ].
+:- data sub_action/0 = [
+     pay -> constr(0),
+     cancel -> constr(1)
+   ].
+:- data time_ext/0 = [
+     neg_inf -> constr(0),
+     finite(integer) -> constr(1),
+     pos_inf -> constr(2)
+   ].
+:- data time_closure/0 = [open_b -> constr(0), closed_b -> constr(1)].
+:- data time_bound/2 = [time_bound(time_ext, time_closure) -> constr(0)].
+:- data time_interval/2 = [time_interval(time_bound, time_bound) -> constr(0)].
+
+:- mode(spend(in), semidet).
+spend(script_context(Tx, Redeemer, spending_script(OwnRef, just(Raw)))) :-
+    decode_data(Raw, Datum),
+    decode_data(Redeemer, Action),
+    own_script_hash(Tx, OwnRef, Own),
+    own_out_ref(Tx, OwnRef, OwnRefData),
+    count_all(I, (tx_input(Tx, I, In), in_output(In, InOut), out_script_hash(InOut, Own)), 1),
+    tx_input(Tx, _, OwnIn),
+    in_out_ref(OwnIn, OwnRefData),
+    in_output(OwnIn, OwnOut),
+    out_lovelace(OwnOut, InAda),
+    Datum = sub_state(_Sub, _Mer, Amount, _Per, _Due, _Rnd, Locked),
+    InAda =:= Locked,
+    subs_arm(Tx, Own, Datum, Action).
+
+subs_arm(Tx, Own, sub_state(Sub, Mer, Amount, Period, NextDue, Rounds, Locked), pay) :-
+    tx_signed_by(Tx, Sub),
+    tx_validity(Tx, Iv),
+    decode_data(Iv, time_interval(time_bound(finite(Lower), _), _)),
+    Lower >= NextDue,
+    Locked >= Amount,
+    sum_all(Ada, (tx_output(Tx, _, Out), out_pkh(Out, Mer), out_lovelace(Out, Ada)), Paid),
+    Paid >= Amount,
+    count_all(I, (tx_output(Tx, I, O), out_script_hash(O, Own)), 1),
+    tx_output(Tx, _, Cont),
+    out_script_hash(Cont, Own),
+    out_lovelace(Cont, Remain),
+    Remain =:= Locked - Amount,
+    out_inline_datum(Cont, Raw),
+    decode_data(Raw, Next),
+    Next = sub_state(Sub, Mer, Amount, Period, Due2, Rounds2, Locked2),
+    Due2 =:= NextDue + Period,
+    Rounds2 =:= Rounds + 1,
+    Locked2 =:= Locked - Amount.
+
+subs_arm(Tx, Own, sub_state(Sub, _Mer, _Amount, _Period, _Due, _Rounds, Locked), cancel) :-
+    tx_signed_by(Tx, Sub),
+    count_all(I, (tx_output(Tx, I, O), out_script_hash(O, Own)), 0),
+    sum_all(Ada, (tx_output(Tx, _, Out), out_pkh(Out, Sub), out_lovelace(Out, Ada)), Paid),
+    Paid >= Locked.

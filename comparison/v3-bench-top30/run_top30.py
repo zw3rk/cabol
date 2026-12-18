@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Top-30 Batches 1-3 shootout runner (v0.5.0).
+"""Top-30 Batches 1-3 + Wave 2A shootout runner (v0.7.0).
 
-Compiles all 15 contracts x 5 CABOL-family languages at BOTH `-O3`
+Compiles all 20 contracts x 5 CABOL-family languages at BOTH `-O3`
 (checked) and `-O3 --unchecked` (full nine-class list, as in
 comparison/v3-bench/run_bench.py), checks the Flat size envelope
 (< 16,384 B), evaluates every scenario in vectors.py through the
@@ -178,8 +178,8 @@ def build_report(cells, env, failures) -> str:
     by = {(c["slug"], c["lang"], c["mode"]): c for c in cells}
     lines = []
     w = lines.append
-    w("# Top-30 Batches 1-3 shootout results (v0.5.0, 15/30)\n")
-    w("Fifteen permissive Plutus V3 contracts x five CABOL-family languages, "
+    w("# Top-30 Batches 1-3 + Wave 2A shootout results (v0.7.0, 20/30)\n")
+    w("Twenty permissive Plutus V3 contracts x five CABOL-family languages, "
       "compiled at `-O3` (checked) and `-O3 --unchecked`, evaluated through "
       "pinned `pluc` on the shared wire vectors in `vectors.py`.\n")
     w(f"- Result: **{'PASS' if not failures else 'FAIL'}**"

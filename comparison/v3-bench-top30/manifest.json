@@ -1,6 +1,6 @@
 {
-  "suite": "v3-bench-top30 Batches 1-3 (v0.4.0 Wave 1 Part 2 + v0.5.0 Top-30 Batches 2 and 3)",
-  "description": "Fifteen permissive Plutus V3 contracts (15/30) translated into all five CABOL-family languages (cabol, pascard, adabasic, cardalog, karda), measured through pinned pluc at -O3 checked and -O3 --unchecked with 100% verdict parity required in both modes. Batch 2 adds crypto/bitwise contracts (hns_sig, atomic_swap, dia_oracle17, zk_password, ibc_trace25). Batch 3 adds usdcx_mint, amm_pool, vault_v3, pricebet (scalus3/scalus) and midgard_sig (Anastasia-Labs/midgard).",
+  "suite": "v3-bench-top30 Batches 1-3 + Wave 2A (v0.7.0)",
+  "description": "Twenty permissive Plutus V3 contracts (20/30) translated into all five CABOL-family languages (cabol, pascard, adabasic, cardalog, karda), measured through pinned pluc at -O3 checked and -O3 --unchecked with 100% verdict parity required in both modes. Batch 2 adds crypto/bitwise contracts (hns_sig, atomic_swap, dia_oracle17, zk_password, ibc_trace25). Batch 3 adds usdcx_mint, amm_pool, vault_v3, pricebet (scalus3/scalus) and midgard_sig (Anastasia-Labs/midgard). Wave 2A Batch 1 adds five original SPENDING translations of classic real-world Cardano protocol shapes (lend_liquid, order_fill, auction_bid, stream_pay, subs_pay); these are CABOL-family originals with no pinned upstream file, documented per contract below.",
   "source_of_ranking": "/tmp/cabol-corpus-study/IN_DEPTH_STUDY.md section 5 (Top-30 blueprint) and study_data.json top30 picks; cached sources in /tmp/cabol-v04-w1/srcs/",
   "contracts": [
     {
@@ -352,6 +352,116 @@
         "semantics": "Continue: vkey length 32, sig length 64, preimage = vkey || sig, blake2b-256(preimage) equals witsHash, verifyEd25519Signature is false, step is 0, and exactly one continuation has step 1 with the same tx id, hash and prover. Cancel: the prover signs, step is 0, and no output pays this script. Keys and signatures in the battery come from PyNaCl.",
         "narrowing": "Invalid-signature fraud-proof step 02 only. External finalize/cancel helpers are not in the cached file and are out of scope. Same wire for all five languages."
       }
+    },
+    {
+      "repo": "cabol-wt-v07-top30 (Wave 2A originals)",
+      "commit_sha": "",
+      "raw_url": "",
+      "file_path": "comparison/v3-bench-top30/contracts/lend_liquid-<lang>/contract.<ext>",
+      "license": "Apache-2.0",
+      "category": "lending-liquidation",
+      "size_tier": "small",
+      "loc": 0,
+      "rank": 16,
+      "slug": "lend_liquid",
+      "upstream_language": "native (Wave 2A original)",
+      "bytes": 0,
+      "wire_abi": {
+        "purpose": "SPENDING",
+        "script_parameters": "none; borrower/lender/ratio/deadline live in the datum (vectors: collateral 30 ADA, debt 10 ADA, ratio 150/100, deadline 1_000_000 ms)",
+        "datum": "Constr 0 [borrower, lender, collateral, debt, ratioNum, ratioDen, deadline]",
+        "redeemer": "Constr 0 [amt] Borrow | Constr 1 [amt] Repay | Constr 2 [] Liquidate",
+        "semantics": "Exactly one script input holding collateral lovelace. Borrow: borrower signs, amt>0, borrower paid >= amt, collateral*den >= (debt+amt)*num, one continuation (collateral-amt, debt+amt). Repay: borrower signs, 0<amt<=debt, lender paid >= amt, one continuation (collateral+amt, debt-amt). Liquidate: debt>0 and collateral*den < debt*num, validity starts after deadline, no continuation, lender paid >= debt.",
+        "narrowing": "Original Wave 2A translation of the classic collateralized-lending shape; interest accrual and oracle pricing are out of scope (ratio terms live in the datum)."
+      }
+    },
+    {
+      "repo": "cabol-wt-v07-top30 (Wave 2A originals)",
+      "commit_sha": "",
+      "raw_url": "",
+      "file_path": "comparison/v3-bench-top30/contracts/order_fill-<lang>/contract.<ext>",
+      "license": "Apache-2.0",
+      "category": "orderbook",
+      "size_tier": "small",
+      "loc": 0,
+      "rank": 17,
+      "slug": "order_fill",
+      "upstream_language": "native (Wave 2A original)",
+      "bytes": 0,
+      "wire_abi": {
+        "purpose": "SPENDING",
+        "script_parameters": "baked token policy 0xA3*28, token name ORD; price terms live in the datum (vectors: 300_000/1 lovelace per token, remaining 100, expiry 1_000_000 ms)",
+        "datum": "Constr 0 [maker, priceNum, priceDen, remaining, expiry]",
+        "redeemer": "Constr 0 [fillAmt] Fill | Constr 1 [] Cancel",
+        "semantics": "Exactly one script input. Fill: 0<fillAmt<=remaining, priceDen>0, closed finite validity upper <= expiry, maker paid >= floor(fillAmt*priceNum/priceDen) lovelace, one continuation holding remaining-fillAmt tokens with reduced remaining. Cancel: maker signs, validity starts after expiry, no continuation, maker receives >= remaining tokens.",
+        "narrowing": "Original Wave 2A translation of a single limit-order maker position; matching engine and partial-fill fees are out of scope. Input token quantity is not re-checked (amm_pool precedent)."
+      }
+    },
+    {
+      "repo": "cabol-wt-v07-top30 (Wave 2A originals)",
+      "commit_sha": "",
+      "raw_url": "",
+      "file_path": "comparison/v3-bench-top30/contracts/auction_bid-<lang>/contract.<ext>",
+      "license": "Apache-2.0",
+      "category": "auction",
+      "size_tier": "small",
+      "loc": 0,
+      "rank": 18,
+      "slug": "auction_bid",
+      "upstream_language": "native (Wave 2A original)",
+      "bytes": 0,
+      "wire_abi": {
+        "purpose": "SPENDING",
+        "script_parameters": "none; seller/reserve/deadline live in the datum (vectors: reserve 10 ADA, deadline 1_000_000 ms)",
+        "datum": "Constr 0 [seller, reserve, deadline, highBid, highBidder, locked] (initial highBidder is the zero hash)",
+        "redeemer": "Constr 0 [amt, bidder] Bid | Constr 1 [] Settle | Constr 2 [] Cancel",
+        "semantics": "Exactly one script input holding locked lovelace. Bid: bidder signs, amt>=reserve and amt>highBid, closed finite validity upper <= deadline, previous high bidder repaid >= highBid, one continuation locking amt as new high bid. Settle: seller signs, validity starts after deadline, highBid>=reserve, no continuation, seller paid >= highBid. Cancel (highBid=0): seller signs, validity after deadline, seller repaid >= locked.",
+        "narrowing": "Original Wave 2A translation of an English auction; the NFT/lot being sold is represented only by the locked bid pot, and anti-sniping extensions are out of scope."
+      }
+    },
+    {
+      "repo": "cabol-wt-v07-top30 (Wave 2A originals)",
+      "commit_sha": "",
+      "raw_url": "",
+      "file_path": "comparison/v3-bench-top30/contracts/stream_pay-<lang>/contract.<ext>",
+      "license": "Apache-2.0",
+      "category": "payment-streaming",
+      "size_tier": "small",
+      "loc": 0,
+      "rank": 19,
+      "slug": "stream_pay",
+      "upstream_language": "native (Wave 2A original)",
+      "bytes": 0,
+      "wire_abi": {
+        "purpose": "SPENDING",
+        "script_parameters": "none; stream terms live in the datum (vectors: rate 10 lovelace/ms, start 100_000 ms, cap 10 ADA)",
+        "datum": "Constr 0 [sender, receiver, rate (lovelace/ms), start, cap, claimed]",
+        "redeemer": "Constr 0 [] Claim | Constr 1 [] Close",
+        "semantics": "Exactly one script input holding cap lovelace, rate>0. Claim: receiver signs, finite validity lower >= start, vested=min(cap, rate*(lower-start)) strictly above claimed, receiver paid >= vested-claimed, one continuation holding cap-payable with claimed advanced. Close: sender signs, lower >= start+cap/rate, no continuation, receiver paid >= cap-claimed.",
+        "narrowing": "Original Wave 2A translation of a linear payment stream; sender clawback of the unvested remainder before full vesting is out of scope (Close requires full vesting)."
+      }
+    },
+    {
+      "repo": "cabol-wt-v07-top30 (Wave 2A originals)",
+      "commit_sha": "",
+      "raw_url": "",
+      "file_path": "comparison/v3-bench-top30/contracts/subs_pay-<lang>/contract.<ext>",
+      "license": "Apache-2.0",
+      "category": "subscription",
+      "size_tier": "small",
+      "loc": 0,
+      "rank": 20,
+      "slug": "subs_pay",
+      "upstream_language": "native (Wave 2A original)",
+      "bytes": 0,
+      "wire_abi": {
+        "purpose": "SPENDING",
+        "script_parameters": "none; subscription terms live in the datum (vectors: amount 2 ADA, period 1_000_000 ms, nextDue 500_000 ms, locked 10 ADA)",
+        "datum": "Constr 0 [subscriber, merchant, amount, period, nextDue, rounds, locked]",
+        "redeemer": "Constr 0 [] Pay | Constr 1 [] Cancel",
+        "semantics": "Exactly one script input holding locked lovelace. Pay: subscriber signs, finite validity lower >= nextDue, locked>=amount, merchant paid >= amount, one continuation (locked-amount, nextDue+period, rounds+1). Cancel: subscriber signs, no continuation, subscriber repaid >= locked.",
+        "narrowing": "Original Wave 2A translation of a prepaid subscription pot; failed-payment grace and token-denominated billing are out of scope."
+      }
     }
   ],
   "substitutions": [
@@ -379,6 +489,7 @@
   "notes": [
     "The three earlier-run PasCard drafts (escrow3-pascard, oracle22-pascard, propose20-pascard) were kept and verified; one literal fix was needed (propose20 intent asset name must use the ASCII literal form 'INTENT1' on the PasCard surface).",
     "Arm narrowing (propose20, campaign19, identity12) follows the earlier drafts' precedent for oracle22: each Batch-1 contract translates one live upstream arm faithfully and rejects the out-of-scope arms; the narrowing and baked-parameter encodings are recorded per contract above and in every source header.",
-    "Batch 3 (15/30) pins scalus3/scalus fe73cb07da (Apache-2.0) for usdcx_mint, amm_pool, vault_v3 and pricebet, and Anastasia-Labs/midgard 41284d897456 (Apache-2.0) for midgard_sig. Swap is the only AMM arm; the midgard cell is invalid-signature step 02 only."
+    "Batch 3 (15/30) pins scalus3/scalus fe73cb07da (Apache-2.0) for usdcx_mint, amm_pool, vault_v3 and pricebet, and Anastasia-Labs/midgard 41284d897456 (Apache-2.0) for midgard_sig. Swap is the only AMM arm; the midgard cell is invalid-signature step 02 only.",
+    "Wave 2A Batch 1 (20/30, 200/200 cells) adds lend_liquid (#16), order_fill (#17), auction_bid (#18), stream_pay (#19) and subs_pay (#20) as original SPENDING translations in all five languages; no pinned upstream files exist for these five shapes and the per-contract wire ABIs above are normative."
   ]
 }

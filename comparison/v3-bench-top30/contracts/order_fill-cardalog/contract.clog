@@ -1,0 +1,70 @@
+% Orderbook limit-order fill (Top-30 #17,
+% Batch Wave 2A). SPENDING. Baked token policy
+% 0xA3*28, token name ORD. Datum Constr 0 [maker,
+% priceNum, priceDen, remaining, expiry]. Redeemer
+% Constr 0 [fillAmt] Fill | Constr 1 [] Cancel.
+% Exactly one input at this script. Fill needs a
+% positive fill amount not above remaining, a positive
+% price denominator, a closed finite validity upper
+% bound at or before expiry, the maker paid at least
+% floor(fillAmt*priceNum/priceDen) lovelace, and one
+% continuation holding the remaining token quantity
+% with the reduced remaining in its datum. Cancel
+% needs the maker signature, validity starting after
+% expiry, nothing back here, and the maker receiving
+% at least the remaining tokens.
+:- module(order_fill, [spend/1]).
+:- use_module(cardano_plutus_v3).
+
+:- data order_state/5 = [
+     order_state(bytes, integer, integer, integer, integer) -> constr(0)
+   ].
+:- data order_action/0 = [
+     fill(integer) -> constr(0),
+     cancel -> constr(1)
+   ].
+:- data time_ext/0 = [
+     neg_inf -> constr(0),
+     finite(integer) -> constr(1),
+     pos_inf -> constr(2)
+   ].
+:- data time_closure/0 = [open_b -> constr(0), closed_b -> constr(1)].
+:- data time_bound/2 = [time_bound(time_ext, time_closure) -> constr(0)].
+:- data time_interval/2 = [time_interval(time_bound, time_bound) -> constr(0)].
+
+:- mode(spend(in), semidet).
+spend(script_context(Tx, Redeemer, spending_script(OwnRef, just(Raw)))) :-
+    decode_data(Raw, Datum),
+    decode_data(Redeemer, Action),
+    own_script_hash(Tx, OwnRef, Own),
+    count_all(I, (tx_input(Tx, I, In), in_output(In, InOut), out_script_hash(InOut, Own)), 1),
+    Datum = order_state(_Maker, _Num, PriceDen, _Rem, _Expiry),
+    PriceDen > 0,
+    order_arm(Tx, Own, Datum, Action).
+
+order_arm(Tx, Own, order_state(Maker, PriceNum, PriceDen, Remaining, Expiry), fill(Amt)) :-
+    Amt > 0,
+    Amt =< Remaining,
+    tx_validity(Tx, Iv),
+    decode_data(Iv, time_interval(_, time_bound(finite(Upper), closed_b))),
+    Upper =< Expiry,
+    Cost is (Amt * PriceNum) div PriceDen,
+    sum_all(Ada, (tx_output(Tx, _, Out), out_pkh(Out, Maker), out_lovelace(Out, Ada)), Paid),
+    Paid >= Cost,
+    count_all(I, (tx_output(Tx, I, O), out_script_hash(O, Own)), 1),
+    tx_output(Tx, _, Cont),
+    out_script_hash(Cont, Own),
+    out_asset(Cont, policy_id('a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3'), asset_name('4f5244'), Qty),
+    Left is Remaining - Amt,
+    Qty =:= Left,
+    out_inline_datum(Cont, RawNext),
+    decode_data(RawNext, Next),
+    Next = order_state(Maker, PriceNum, PriceDen, Left, Expiry).
+
+order_arm(Tx, Own, order_state(Maker, _PriceNum, _PriceDen, Remaining, Expiry), cancel) :-
+    tx_signed_by(Tx, Maker),
+    validity_starts_after(Tx, Expiry),
+    count_all(I, (tx_output(Tx, I, O), out_script_hash(O, Own)), 0),
+    sum_all(Qty, (tx_output(Tx, _, Out), out_pkh(Out, Maker),
+                  out_asset(Out, policy_id('a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3'), asset_name('4f5244'), Qty)), PaidTok),
+    PaidTok >= Remaining.

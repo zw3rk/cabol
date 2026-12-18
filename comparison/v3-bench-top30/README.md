@@ -1,11 +1,13 @@
-# v3-bench-top30: Top-30 next-gen shootout, Batches 1–3 (15/30)
+# v3-bench-top30: Top-30 next-gen shootout, Batches 1–3 + Wave 2A (20/30)
 
-Fifteen permissive-licensed Plutus V3 contracts from the Top-30
-blueprint (`/tmp/cabol-corpus-study/IN_DEPTH_STUDY.md` section 5)
-and the Batch 2–3 additions, each translated into all five
-CABOL-family languages and measured through pinned `pluc` at
-`-O3` checked **and** `-O3 --unchecked`. That is 75 translations
-and 150 cells (15 contracts × 5 languages × 2 modes).
+Twenty permissive-licensed Plutus V3 contracts from the Top-30
+blueprint (`/tmp/cabol-corpus-study/IN_DEPTH_STUDY.md` section 5),
+the Batch 2–3 additions, and the Wave 2A Batch 1 originals
+(`lend_liquid`, `order_fill`, `auction_bid`, `stream_pay`,
+`subs_pay`), each translated into all five CABOL-family
+languages and measured through pinned `pluc` at `-O3` checked
+**and** `-O3 --unchecked`. That is 100 translations and 200
+cells (20 contracts × 5 languages × 2 modes).
 
 | Batch | Slug | Category | Upstream | Purpose (translated arm) |
 |---|---|---|---|---|
@@ -24,6 +26,11 @@ and 150 cells (15 contracts × 5 languages × 2 modes).
 | 3 | `vault_v3` | vault | scalus | SPENDING (four arms) |
 | 3 | `pricebet` | oracle-bet | scalus | SPENDING (Join, Win, Timeout) |
 | 3 | `midgard_sig` | l2-fraud-proof | aiken | SPENDING (invalid-signature step 02) |
+| 2A | `lend_liquid` (#16) | lending-liquidation | native | SPENDING (Borrow, Repay, Liquidate) |
+| 2A | `order_fill` (#17) | orderbook | native | SPENDING (Fill, Cancel) |
+| 2A | `auction_bid` (#18) | auction | native | SPENDING (Bid, Settle, Cancel) |
+| 2A | `stream_pay` (#19) | payment-streaming | native | SPENDING (Claim, Close) |
+| 2A | `subs_pay` (#20) | subscription | native | SPENDING (Pay, Cancel) |
 
 Provenance (pinned commit, raw URL, license, wire ABI, and the
 per-contract narrowing / baked-parameter encoding) is in
@@ -72,7 +79,7 @@ verdicts in all five languages at both `-O3` checked and
 ## Layout
 
 ```
-contracts/<slug>-<lang>/contract.<ext>   75 translations (15/30)
+contracts/<slug>-<lang>/contract.<ext>   100 translations (20/30)
   cabol (.cabol)  pascard (.pascard)  adabasic (.abas)
   cardalog (.clog)  karda (.karda)
 vectors.py        wire ABIs + scenario batteries

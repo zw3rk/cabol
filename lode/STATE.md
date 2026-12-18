@@ -278,6 +278,29 @@ passed at `05ebb984b`. See `lode/BLASTER_NEXT.md` for evidence and limits.
   script checks are clean, and `gen_benchmark_dashboard.py --self-test`
   passes.
 
+## v0.7.0 Wave 2A Batch 1: Top-30 contracts 16-20 (2026-12-18)
+
+- `comparison/v3-bench-top30` is at **20/30** contracts,
+  **200/200** cells. Every cell compiles at `-O3` checked and
+  `-O3 --unchecked`, Flat stays under 16,384 B (largest 2,184 B),
+  and business-vector verdicts match across all five languages in
+  both modes (`run_top30.py` PASS, `failures: []`, 2,510/2,510
+  business verdicts).
+- Wave 2A Batch 1 adds five original SPENDING translations of
+  classic real-world Cardano protocol shapes, each in all five
+  languages with accept/reject `ScriptContext` batteries in
+  `vectors.py`: `lend_liquid` (#16, collateralized
+  borrow/repay/liquidate), `order_fill` (#17, limit-order
+  fill/cancel), `auction_bid` (#18, English auction
+  bid/settle/cancel), `stream_pay` (#19, linear payment-stream
+  claim/close), and `subs_pay` (#20, subscription pay/cancel).
+  No pinned upstream files exist for these five shapes; the
+  per-contract wire ABIs in `manifest.json` are normative.
+- No `src/` changes were needed: the existing surfaces (guarded
+  validity lower/upper-bound reads, paid-to-key sums, token
+  asset checks, continuation datum binding) cover all five
+  contracts compositionally in every language.
+
 ## v0.5.0 Lane A Part 1: Vesting & Minting shootout sweep (2026-12-16)
 
 - General UPLC / `Cardano_ir` optimizations (`expose_lambda` under

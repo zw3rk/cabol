@@ -1,0 +1,136 @@
+{ Subscription recurring payment (Top-30 #20, Batch Wave 2A).
+  SPENDING. Datum Constr 0 [subscriber, merchant, amount,
+  period, nextDue, rounds, locked]. Redeemer Constr 0 []
+  Pay | Constr 1 [] Cancel. Exactly one input at this
+  script, its lovelace equals locked. Pay needs the
+  subscriber signature, a finite validity lower bound at
+  or after nextDue, at least amount paid to the merchant,
+  and one continuation with locked minus amount,
+  nextDue plus period, and rounds plus one. Cancel needs
+  the subscriber signature, nothing back here, and at
+  least locked paid to the subscriber. }
+program SubsPay;
+uses PlutusV3;
+plutus v3;
+
+type
+  TState = record [constr 0]
+    Subscriber : TPubKeyHash;
+    Merchant   : TPubKeyHash;
+    Amount     : Integer;
+    Period     : Integer;
+    NextDue    : Integer;
+    Rounds     : Integer;
+    Locked     : Integer;
+  end;
+
+  TAction = (
+    Pay    [constr 0],
+    Cancel [constr 1]
+  );
+
+  TExt = (
+    NegInf [constr 0],
+    Finite [constr 1] (T : Integer),
+    PosInf [constr 2]
+  );
+
+  TBound = record [constr 0]
+    Ext    : TExt;
+    Closed : Boolean;
+  end;
+
+  TInterval = record [constr 0]
+    Lo : TBound;
+    Hi : TBound;
+  end;
+
+params Ctx: TScriptContext;
+
+var
+  Spend  : TSpendingScript;
+  Datum  : TState;
+  Action : TAction;
+  Own    : TScriptHash;
+  Inp    : Data;
+  Out    : TTxOut;
+  NIn    : Integer;
+  InAda  : Integer;
+  NOut   : Integer;
+  Cont   : TTxOut;
+  Next   : TState;
+  Paid   : Integer;
+  Iv     : TInterval;
+  Lower  : Integer;
+
+begin
+  Spend  := Ctx.ScriptInfo as TSpendingScript;
+  Datum  := Spend.Datum as TState;
+  Action := Ctx.Redeemer as TAction;
+  Own    := OwnScriptHash(Ctx.TxInfo, Spend.TxOutRef);
+
+  NIn := 0;
+  InAda := 0;
+  for Inp in Ctx.TxInfo.Inputs do
+    if Inp.Output.ScriptHash = SomeScript(Own) then
+    begin
+      NIn := NIn + 1;
+      InAda := Inp.Output.Lovelace
+    end;
+  require(NIn = 1);
+  require(InAda = Datum.Locked);
+
+  case Action of
+    Pay:
+      begin
+        require(SignedBy(Ctx.TxInfo, Datum.Subscriber));
+        Iv := Ctx.TxInfo.Validity as TInterval;
+        Lower := 0;
+        case Iv.Lo.Ext of
+          Finite(T):
+            Lower := T
+          else
+            require(false)
+        end;
+        require(Lower >= Datum.NextDue);
+        require(Datum.Locked >= Datum.Amount);
+        Paid := 0;
+        for Out in Ctx.TxInfo.Outputs do
+          if Out.PaymentKey = SomeKey(Datum.Merchant) then
+            Paid := Paid + Out.Lovelace;
+        require(Paid >= Datum.Amount);
+        NOut := 0;
+        for Out in Ctx.TxInfo.Outputs do
+          if Out.ScriptHash = SomeScript(Own) then
+          begin
+            NOut := NOut + 1;
+            Cont := Out
+          end;
+        require(NOut = 1);
+        require(Cont.Lovelace = Datum.Locked - Datum.Amount);
+        Next := Cont.InlineDatum as TState;
+        require(Next.Subscriber = Datum.Subscriber);
+        require(Next.Merchant = Datum.Merchant);
+        require(Next.Amount = Datum.Amount);
+        require(Next.Period = Datum.Period);
+        require(Next.NextDue = Datum.NextDue + Datum.Period);
+        require(Next.Rounds = Datum.Rounds + 1);
+        require(Next.Locked = Datum.Locked - Datum.Amount);
+        accept
+      end;
+
+    Cancel:
+      begin
+        require(SignedBy(Ctx.TxInfo, Datum.Subscriber));
+        Paid := 0;
+        for Out in Ctx.TxInfo.Outputs do
+        begin
+          require(Out.ScriptHash <> SomeScript(Own));
+          if Out.PaymentKey = SomeKey(Datum.Subscriber) then
+            Paid := Paid + Out.Lovelace
+        end;
+        require(Paid >= Datum.Locked);
+        accept
+      end
+  end
+end.

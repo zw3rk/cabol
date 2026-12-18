@@ -1,0 +1,76 @@
+/ Streaming linear payment channel (Top-30 #19,
+/ Batch Wave 2A). SPENDING. Datum Constr 0 [sender,
+/ receiver, rate, start, cap, claimed], rate in lovelace
+/ per millisecond. Redeemer Constr 0 [] Claim |
+/ Constr 1 [] Close. Exactly one input at this script,
+/ its lovelace equals cap. Claim needs the receiver
+/ signature, the validity lower bound at or after start,
+/ vested = min(cap, rate*(lower-start)) strictly above
+/ claimed, at least the newly vested amount paid to the
+/ receiver, and one continuation holding the unclaimed
+/ remainder with claimed advanced. Close needs the
+/ sender signature, a lower bound at or after the
+/ full-vesting end, nothing back here, and the receiver
+/ paid at least cap minus claimed.
+imports:`PlutusV3;
+
+State: PlutusV3.constr[0; `sender`receiver`rate`start`cap`claimed ! (
+         `pkh;`pkh;`int;`int;`int;`int)];
+Action: PlutusV3.variant[`Claim`Close ! (
+          PlutusV3.constr[0; ()!()];
+          PlutusV3.constr[1; ()!()])];
+
+Flag: PlutusV3.variant[`No`Yes ! (
+        PlutusV3.constr[0; ()!()];
+        PlutusV3.constr[1; ()!()])];
+Ext: PlutusV3.variant[`NegInf`Finite`PosInf ! (
+       PlutusV3.constr[0; ()!()];
+       PlutusV3.constr[1; `t ! ,`int];
+       PlutusV3.constr[2; ()!()])];
+Bound: PlutusV3.constr[0; `ext`closed ! (Ext;Flag)];
+Iv: PlutusV3.constr[0; `lo`hi ! (Bound;Bound)];
+
+hasSig: {[tx;who] (tx.sigs ? who) < #tx.sigs};
+paidKey: {[tx;who] +/ tx.out.lovelace * tx.out.pkh = who};
+vestOf: {[raw;cap] $[raw > cap; cap; raw]};
+
+streamLogic: {[tx;d;r;own]
+  sidx: & (tx.in.ref ~ tx.spent);
+  nscr: +/ tx.in.script = own;
+  $[1 = #sidx;
+    [ si: *sidx;
+      inAda: tx.in.lovelace @ si;
+      $[ (nscr = 1) & (inAda = d.cap) & (d.rate > 0);
+        $[r.tag ~ `Claim;
+          [ iv: Iv $ tx.validity;
+            $[iv.lo.ext.tag ~ `Finite;
+              [ oidx: & tx.out.script = own;
+                raw: d.rate * (iv.lo.ext.t - d.start);
+                payable: (vestOf[raw; d.cap]) - d.claimed;
+                $[1 = #oidx;
+                  [ oi: *oidx;
+                    nd: State $ tx.out.datum @ oi;
+                    outAda: tx.out.lovelace @ oi;
+                    hasSig[tx; d.receiver]
+                      & (iv.lo.ext.t >= d.start)
+                      & (payable > 0)
+                      & (paidKey[tx; d.receiver] >= payable)
+                      & (nd.sender = d.sender) & (nd.receiver = d.receiver)
+                      & (nd.rate = d.rate) & (nd.start = d.start)
+                      & (nd.cap = (d.cap - payable))
+                      & (nd.claimed = (d.claimed + payable))
+                      & (outAda = (d.cap - payable)) ];
+                  0b] ];
+              0b] ];
+          $[r.tag ~ `Close;
+            hasSig[tx; d.sender]
+              & (tx.valid.from >= (d.start + ((d.cap % d.rate))))
+              & (0 = +/ tx.out.script = own)
+              & (paidKey[tx; d.receiver] >= (d.cap - d.claimed));
+            0b]];
+        0b] ];
+    0b]
+ };
+
+validator: PlutusV3.spending[State; Action; streamLogic];
+PlutusV3.export[`validator; validator];

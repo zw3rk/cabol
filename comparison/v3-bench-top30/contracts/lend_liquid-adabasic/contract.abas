@@ -1,0 +1,131 @@
+' Collateralized lending and liquidation
+' (Top-30 #16, Batch Wave 2A). SPENDING. Datum
+' Constr 0 [borrower, lender, collateral, debt,
+' ratioNum, ratioDen, deadline]. Redeemer Constr 0
+' [amt] Borrow | Constr 1 [amt] Repay | Constr 2 []
+' Liquidate. Exactly one input at this script, its
+' lovelace equals collateral. Borrow needs the borrower
+' signature, a positive amount paid to the borrower, and
+' collateral*ratioDen at least the new debt times
+' ratioNum, with one continuation holding collateral
+' minus amt and the increased debt. Repay needs the
+' borrower signature, a positive amount not above the
+' debt paid to the lender, and one continuation holding
+' collateral plus amt and the decreased debt. Liquidate
+' needs a positive unhealthy debt (collateral*ratioDen
+' below debt*ratioNum), validity starting after the
+' deadline, nothing back here, and the lender paid at
+' least the debt.
+CONTRACT LendLiquid
+TARGET Cardano.PlutusV3
+
+TYPE LendState CONSTR 0
+  Borrower AS PaymentKeyHash
+  Lender AS PaymentKeyHash
+  Collateral AS Integer
+  Debt AS Integer
+  RatioNum AS Integer
+  RatioDen AS Integer
+  Deadline AS Integer
+END TYPE
+
+CHOICE LendAction
+  CASE Borrow(Amt AS Integer) CONSTR 0
+  CASE Repay(Amt AS Integer) CONSTR 1
+  CASE Liquidate CONSTR 2
+END CHOICE
+
+VALIDATOR SpendLend SPENDING CONTEXT Ctx
+  DIM D AS LendState = Ctx.Datum
+  DIM Act AS LendAction = Ctx.Redeemer
+  DIM Own AS ScriptHash = Ctx.OwnScriptHash
+  DIM NIn AS Integer = 0
+  DIM InAda AS Integer = 0
+  FOR EACH Inp IN Ctx.Inputs
+    IF IN_AT_SCRIPT(Inp, Own) THEN
+      NIn = NIn + 1
+      InAda = IN_LOVELACE(Inp)
+    END IF
+  NEXT Inp
+  REQUIRE NIn = 1
+  REQUIRE InAda = D.Collateral
+  REQUIRE D.RatioDen > 0
+  SELECT CASE Act
+    CASE Borrow(Amt)
+      REQUIRE D.Borrower IN Ctx.Signers
+      REQUIRE Amt > 0
+      REQUIRE (D.Collateral * D.RatioDen) >= ((D.Debt + Amt) * D.RatioNum)
+      DIM Paid AS Integer = 0
+      FOR EACH Out IN Ctx.Outputs
+        IF OUTPUT_PAYS_PKH(Out, D.Borrower) THEN
+          Paid = Paid + Out.Lovelace
+        END IF
+      NEXT Out
+      REQUIRE Paid >= Amt
+      DIM NOut AS Integer = 0
+      FOR EACH Out IN Ctx.Outputs
+        IF OUTPUT_AT_SCRIPT(Out, Own) THEN
+          NOut = NOut + 1
+          REQUIRE Out.Lovelace = D.Collateral - Amt
+          DIM NextDatum AS LendState = OUTPUT_INLINE_DATUM(Out, LendState)
+          REQUIRE NextDatum.Borrower = D.Borrower
+          REQUIRE NextDatum.Lender = D.Lender
+          REQUIRE NextDatum.Collateral = D.Collateral
+          REQUIRE NextDatum.Debt = D.Debt + Amt
+          REQUIRE NextDatum.RatioNum = D.RatioNum
+          REQUIRE NextDatum.RatioDen = D.RatioDen
+          REQUIRE NextDatum.Deadline = D.Deadline
+        END IF
+      NEXT Out
+      REQUIRE NOut = 1
+      ACCEPT
+    CASE Repay(Amt)
+      REQUIRE D.Borrower IN Ctx.Signers
+      REQUIRE Amt > 0
+      REQUIRE Amt <= D.Debt
+      DIM Paid2 AS Integer = 0
+      FOR EACH Out IN Ctx.Outputs
+        IF OUTPUT_PAYS_PKH(Out, D.Lender) THEN
+          Paid2 = Paid2 + Out.Lovelace
+        END IF
+      NEXT Out
+      REQUIRE Paid2 >= Amt
+      DIM NOut2 AS Integer = 0
+      FOR EACH Out IN Ctx.Outputs
+        IF OUTPUT_AT_SCRIPT(Out, Own) THEN
+          NOut2 = NOut2 + 1
+          REQUIRE Out.Lovelace = D.Collateral + Amt
+          DIM NextDatum2 AS LendState = OUTPUT_INLINE_DATUM(Out, LendState)
+          REQUIRE NextDatum2.Borrower = D.Borrower
+          REQUIRE NextDatum2.Lender = D.Lender
+          REQUIRE NextDatum2.Collateral = D.Collateral
+          REQUIRE NextDatum2.Debt = D.Debt - Amt
+          REQUIRE NextDatum2.RatioNum = D.RatioNum
+          REQUIRE NextDatum2.RatioDen = D.RatioDen
+          REQUIRE NextDatum2.Deadline = D.Deadline
+        END IF
+      NEXT Out
+      REQUIRE NOut2 = 1
+      ACCEPT
+    CASE Liquidate
+      REQUIRE D.Debt > 0
+      REQUIRE (D.Collateral * D.RatioDen) < (D.Debt * D.RatioNum)
+      REQUIRE VALIDITY_STARTS_AFTER(Ctx.Validity, D.Deadline)
+      DIM Back AS Integer = 0
+      DIM Paid3 AS Integer = 0
+      FOR EACH Out IN Ctx.Outputs
+        IF OUTPUT_AT_SCRIPT(Out, Own) THEN
+          Back = Back + 1
+        END IF
+        IF OUTPUT_PAYS_PKH(Out, D.Lender) THEN
+          Paid3 = Paid3 + Out.Lovelace
+        END IF
+      NEXT Out
+      REQUIRE Back = 0
+      REQUIRE Paid3 >= D.Debt
+      ACCEPT
+    CASE ELSE
+      REJECT
+  END SELECT
+END VALIDATOR
+END CONTRACT

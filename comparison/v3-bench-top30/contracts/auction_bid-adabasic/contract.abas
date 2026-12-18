@@ -1,0 +1,141 @@
+' English auction settlement (Top-30 #18,
+' Batch Wave 2A). SPENDING. Datum Constr 0 [seller,
+' reserve, deadline, highBid, highBidder, locked].
+' Redeemer Constr 0 [amt, bidder] Bid | Constr 1 []
+' Settle | Constr 2 [] Cancel. Exactly one input at
+' this script, its lovelace equals locked. Bid needs the
+' bidder signature, amt at least reserve and above the
+' high bid, a closed finite validity upper bound at or
+' before the deadline, the previous high bidder repaid
+' at least the high bid, and one continuation locking
+' amt as the new high bid. Settle needs the seller
+' signature, validity starting after the deadline, a
+' high bid at least reserve, nothing back here, and the
+' seller paid at least the high bid. Cancel (no bids)
+' needs the seller signature, validity after the
+' deadline, and the seller repaid at least locked.
+CONTRACT AuctionBid
+TARGET Cardano.PlutusV3
+
+CHOICE Edge
+  CASE NegInf CONSTR 0
+  CASE Finite(Time AS Integer) CONSTR 1
+  CASE PosInf CONSTR 2
+END CHOICE
+
+TYPE Bound CONSTR 0
+  Pos AS Edge
+  Closed AS Boolean
+END TYPE
+
+TYPE Span CONSTR 0
+  Lower AS Bound
+  Upper AS Bound
+END TYPE
+
+TYPE AuctionState CONSTR 0
+  Seller AS PaymentKeyHash
+  Reserve AS Integer
+  Deadline AS Integer
+  HighBid AS Integer
+  HighBidder AS PaymentKeyHash
+  Locked AS Integer
+END TYPE
+
+CHOICE AuctionAction
+  CASE Bid(Amt AS Integer, Who AS PaymentKeyHash) CONSTR 0
+  CASE Settle CONSTR 1
+  CASE Cancel CONSTR 2
+END CHOICE
+
+VALIDATOR SpendAuction SPENDING CONTEXT Ctx
+  DIM D AS AuctionState = Ctx.Datum
+  DIM Act AS AuctionAction = Ctx.Redeemer
+  DIM Own AS ScriptHash = Ctx.OwnScriptHash
+  DIM NIn AS Integer = 0
+  DIM InAda AS Integer = 0
+  FOR EACH Inp IN Ctx.Inputs
+    IF IN_AT_SCRIPT(Inp, Own) THEN
+      NIn = NIn + 1
+      InAda = IN_LOVELACE(Inp)
+    END IF
+  NEXT Inp
+  REQUIRE NIn = 1
+  REQUIRE InAda = D.Locked
+  SELECT CASE Act
+    CASE Bid(Amt, Who)
+      REQUIRE Who IN Ctx.Signers
+      REQUIRE Amt >= D.Reserve
+      REQUIRE Amt > D.HighBid
+      DIM Iv AS Span = Ctx.RawValidity
+      DIM Upper AS Integer = 0
+      SELECT CASE Iv.Upper.Pos
+        CASE Finite(T)
+          REQUIRE Iv.Upper.Closed
+          Upper = T
+        CASE ELSE
+          REJECT
+      END SELECT
+      REQUIRE Upper <= D.Deadline
+      DIM Paid AS Integer = 0
+      FOR EACH Out IN Ctx.Outputs
+        IF OUTPUT_PAYS_PKH(Out, D.HighBidder) THEN
+          Paid = Paid + Out.Lovelace
+        END IF
+      NEXT Out
+      REQUIRE Paid >= D.HighBid
+      DIM NOut AS Integer = 0
+      FOR EACH Out IN Ctx.Outputs
+        IF OUTPUT_AT_SCRIPT(Out, Own) THEN
+          NOut = NOut + 1
+          REQUIRE Out.Lovelace = Amt
+          DIM NextDatum AS AuctionState = OUTPUT_INLINE_DATUM(Out, AuctionState)
+          REQUIRE NextDatum.Seller = D.Seller
+          REQUIRE NextDatum.Reserve = D.Reserve
+          REQUIRE NextDatum.Deadline = D.Deadline
+          REQUIRE NextDatum.HighBid = Amt
+          REQUIRE NextDatum.HighBidder = Who
+          REQUIRE NextDatum.Locked = Amt
+        END IF
+      NEXT Out
+      REQUIRE NOut = 1
+      ACCEPT
+    CASE Settle
+      REQUIRE D.Seller IN Ctx.Signers
+      REQUIRE VALIDITY_STARTS_AFTER(Ctx.Validity, D.Deadline)
+      REQUIRE D.HighBid >= D.Reserve
+      DIM Back AS Integer = 0
+      DIM Paid2 AS Integer = 0
+      FOR EACH Out IN Ctx.Outputs
+        IF OUTPUT_AT_SCRIPT(Out, Own) THEN
+          Back = Back + 1
+        END IF
+        IF OUTPUT_PAYS_PKH(Out, D.Seller) THEN
+          Paid2 = Paid2 + Out.Lovelace
+        END IF
+      NEXT Out
+      REQUIRE Back = 0
+      REQUIRE Paid2 >= D.HighBid
+      ACCEPT
+    CASE Cancel
+      REQUIRE D.Seller IN Ctx.Signers
+      REQUIRE VALIDITY_STARTS_AFTER(Ctx.Validity, D.Deadline)
+      REQUIRE D.HighBid = 0
+      DIM Back2 AS Integer = 0
+      DIM Paid3 AS Integer = 0
+      FOR EACH Out IN Ctx.Outputs
+        IF OUTPUT_AT_SCRIPT(Out, Own) THEN
+          Back2 = Back2 + 1
+        END IF
+        IF OUTPUT_PAYS_PKH(Out, D.Seller) THEN
+          Paid3 = Paid3 + Out.Lovelace
+        END IF
+      NEXT Out
+      REQUIRE Back2 = 0
+      REQUIRE Paid3 >= D.Locked
+      ACCEPT
+    CASE ELSE
+      REJECT
+  END SELECT
+END VALIDATOR
+END CONTRACT

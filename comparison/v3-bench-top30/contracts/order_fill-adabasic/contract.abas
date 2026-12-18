@@ -1,0 +1,120 @@
+' Orderbook limit-order fill (Top-30 #17,
+' Batch Wave 2A). SPENDING. Baked token policy
+' 0xA3*28, token name ORD. Datum Constr 0 [maker,
+' priceNum, priceDen, remaining, expiry]. Redeemer
+' Constr 0 [fillAmt] Fill | Constr 1 [] Cancel.
+' Exactly one input at this script. Fill needs a
+' positive fill amount not above remaining, a positive
+' price denominator, a closed finite validity upper
+' bound at or before expiry, the maker paid at least
+' floor(fillAmt*priceNum/priceDen) lovelace, and one
+' continuation holding the remaining token quantity
+' with the reduced remaining in its datum. Cancel
+' needs the maker signature, validity starting after
+' expiry, nothing back here, and the maker receiving
+' at least the remaining tokens.
+CONTRACT OrderFill
+TARGET Cardano.PlutusV3
+
+CONST TokPol AS PolicyId = PolicyId("a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3")
+CONST TokName AS AssetName = AssetName("4f5244")
+
+CHOICE Edge
+  CASE NegInf CONSTR 0
+  CASE Finite(Time AS Integer) CONSTR 1
+  CASE PosInf CONSTR 2
+END CHOICE
+
+TYPE Bound CONSTR 0
+  Pos AS Edge
+  Closed AS Boolean
+END TYPE
+
+TYPE Span CONSTR 0
+  Lower AS Bound
+  Upper AS Bound
+END TYPE
+
+TYPE OrderState CONSTR 0
+  Maker AS PaymentKeyHash
+  PriceNum AS Integer
+  PriceDen AS Integer
+  Remaining AS Integer
+  Expiry AS Integer
+END TYPE
+
+CHOICE OrderAction
+  CASE Fill(Amt AS Integer) CONSTR 0
+  CASE Cancel CONSTR 1
+END CHOICE
+
+VALIDATOR SpendOrder SPENDING CONTEXT Ctx
+  DIM D AS OrderState = Ctx.Datum
+  DIM Act AS OrderAction = Ctx.Redeemer
+  DIM Own AS ScriptHash = Ctx.OwnScriptHash
+  DIM NIn AS Integer = 0
+  FOR EACH Inp IN Ctx.Inputs
+    IF IN_AT_SCRIPT(Inp, Own) THEN
+      NIn = NIn + 1
+    END IF
+  NEXT Inp
+  REQUIRE NIn = 1
+  REQUIRE D.PriceDen > 0
+  SELECT CASE Act
+    CASE Fill(Amt)
+      REQUIRE Amt > 0
+      REQUIRE Amt <= D.Remaining
+      DIM Iv AS Span = Ctx.RawValidity
+      DIM Upper AS Integer = 0
+      SELECT CASE Iv.Upper.Pos
+        CASE Finite(T)
+          REQUIRE Iv.Upper.Closed
+          Upper = T
+        CASE ELSE
+          REJECT
+      END SELECT
+      REQUIRE Upper <= D.Expiry
+      DIM Cost AS Integer = FLOORDIV(Amt * D.PriceNum, D.PriceDen)
+      DIM Paid AS Integer = 0
+      FOR EACH Out IN Ctx.Outputs
+        IF OUTPUT_PAYS_PKH(Out, D.Maker) THEN
+          Paid = Paid + Out.Lovelace
+        END IF
+      NEXT Out
+      REQUIRE Paid >= Cost
+      DIM NOut AS Integer = 0
+      FOR EACH Out IN Ctx.Outputs
+        IF OUTPUT_AT_SCRIPT(Out, Own) THEN
+          NOut = NOut + 1
+          REQUIRE OUTPUT_ASSET(Out, TokPol, TokName) = D.Remaining - Amt
+          DIM NextDatum AS OrderState = OUTPUT_INLINE_DATUM(Out, OrderState)
+          REQUIRE NextDatum.Maker = D.Maker
+          REQUIRE NextDatum.PriceNum = D.PriceNum
+          REQUIRE NextDatum.PriceDen = D.PriceDen
+          REQUIRE NextDatum.Remaining = D.Remaining - Amt
+          REQUIRE NextDatum.Expiry = D.Expiry
+        END IF
+      NEXT Out
+      REQUIRE NOut = 1
+      ACCEPT
+    CASE Cancel
+      REQUIRE D.Maker IN Ctx.Signers
+      REQUIRE VALIDITY_STARTS_AFTER(Ctx.Validity, D.Expiry)
+      DIM Back AS Integer = 0
+      DIM PaidTok AS Integer = 0
+      FOR EACH Out IN Ctx.Outputs
+        IF OUTPUT_AT_SCRIPT(Out, Own) THEN
+          Back = Back + 1
+        END IF
+        IF OUTPUT_PAYS_PKH(Out, D.Maker) THEN
+          PaidTok = PaidTok + OUTPUT_ASSET(Out, TokPol, TokName)
+        END IF
+      NEXT Out
+      REQUIRE Back = 0
+      REQUIRE PaidTok >= D.Remaining
+      ACCEPT
+    CASE ELSE
+      REJECT
+  END SELECT
+END VALIDATOR
+END CONTRACT

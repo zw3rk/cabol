@@ -1,12 +1,12 @@
-# Top-30 Batches 1-3 shootout results (v0.5.0, 15/30)
+# Top-30 Batches 1-3 + Wave 2A shootout results (v0.7.0, 20/30)
 
-Fifteen permissive Plutus V3 contracts x five CABOL-family languages, compiled at `-O3` (checked) and `-O3 --unchecked`, evaluated through pinned `pluc` on the shared wire vectors in `vectors.py`.
+Twenty permissive Plutus V3 contracts x five CABOL-family languages, compiled at `-O3` (checked) and `-O3 --unchecked`, evaluated through pinned `pluc` on the shared wire vectors in `vectors.py`.
 
 - Result: **PASS**
 - Evaluator: `pluc version 0.2.0` — `/nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc`
   - sha256 `83dfbc92344eb01df30a7c4c4446cb464626dde345d74b358d030986d5654ef8`, pinned store True, rev `d35af1cca52894ca70a53b5a095fe9a1ded8cabd`
-- Git HEAD: `3904177fcf1490fe7eaa55d3fe62a62685c2762f`
-- Protocol parameters: `/Users/angerman/Projects/zw3rk/cabol/comparison/v3-bench/protocol-parameters.json` (sha256 `66eb079185333cf62ef1efe26c29efce6f32ef6ef17ae44402f67c42fee1b6a7`)
+- Git HEAD: `48d185652bbf42e31bd241d6f995cce9488f7dba`
+- Protocol parameters: `/Users/angerman/Projects/zw3rk/cabol-wt-v07-top30/comparison/v3-bench/protocol-parameters.json` (sha256 `66eb079185333cf62ef1efe26c29efce6f32ef6ef17ae44402f67c42fee1b6a7`)
 - Compile (checked): `<exe> compile SRC -O3 -o OUT.uplc`
 - Compile (unchecked): `<exe> compile SRC --unchecked=ledger-context,fault-guards,purpose,payload-shape,purpose-tag,scriptinfo-payload,txinfo-arity,txoutref-walk,field-kinds -O3 -o OUT.uplc`
 - Fee score (first accept): witness_bytes * txFeePerByte + memory * priceMemory + cpu * priceSteps (scripts/cost/fee.py); a score, not a full transaction fee. Rejecting runs print no budget in pluc.
@@ -90,6 +90,31 @@ Fifteen permissive Plutus V3 contracts x five CABOL-family languages, compiled a
 | midgard_sig | AdaBasic | 712 | 598 | +114 | 39872.3892621 | 34670.9564097 |
 | midgard_sig | CardaLog | 729 | 642 | +87 | 40766.7682542 | 36662.7804195 |
 | midgard_sig | Karda | 782 | 661 | +121 | 43333.5990262 | 37824.1661738 |
+| lend_liquid | CABOL | 2,117 | 2,018 | +99 | 107215.7551723 | 102357.5610749 |
+| lend_liquid | PasCard | 1,605 | 1,346 | +259 | 79896.897469 | 67754.2391757 |
+| lend_liquid | AdaBasic | 1,540 | 1,329 | +211 | 76739.3321438 | 66900.5035905 |
+| lend_liquid | CardaLog | 1,784 | 1,671 | +113 | 90338.085332 | 85082.2742548 |
+| lend_liquid | Karda | 1,730 | 1,492 | +238 | 86980.1280474 | 75775.5958291 |
+| order_fill | CABOL | 1,811 | 1,704 | +107 | 93634.6982109 | 88324.0403662 |
+| order_fill | PasCard | 1,175 | 1,009 | +166 | 60604.1598804 | 52765.621682 |
+| order_fill | AdaBasic | 1,179 | 1,014 | +165 | 60794.3620277 | 52951.3586293 |
+| order_fill | CardaLog | 1,169 | 1,071 | +98 | 60743.0059602 | 56104.9986992 |
+| order_fill | Karda | 1,340 | 1,207 | +133 | 68955.4340816 | 62762.9886701 |
+| auction_bid | CABOL | 1,969 | 1,861 | +108 | 98780.9195479 | 93426.2617032 |
+| auction_bid | PasCard | 1,478 | 1,215 | +263 | 73046.8183434 | 60801.66832 |
+| auction_bid | AdaBasic | 1,490 | 1,256 | +234 | 73422.8540907 | 62446.7804673 |
+| auction_bid | CardaLog | 1,579 | 1,468 | +111 | 79542.6601296 | 74187.1161689 |
+| auction_bid | Karda | 1,551 | 1,337 | +214 | 77963.2599995 | 67803.8795059 |
+| stream_pay | CABOL | 1,915 | 1,814 | +101 | 97921.3293252 | 92968.2116278 |
+| stream_pay | PasCard | 1,145 | 967 | +178 | 60021.0159278 | 51426.9678837 |
+| stream_pay | AdaBasic | 1,124 | 979 | +145 | 58806.3742026 | 51863.0794985 |
+| stream_pay | CardaLog | 1,865 | 1,737 | +128 | 94841.3444309 | 88896.2907316 |
+| stream_pay | Karda | 1,393 | 1,225 | +168 | 72339.5373114 | 64341.7065371 |
+| subs_pay | CABOL | 1,794 | 1,694 | +100 | 92693.5906712 | 87763.7021738 |
+| subs_pay | PasCard | 1,106 | 927 | +179 | 58228.5608617 | 49597.4364176 |
+| subs_pay | AdaBasic | 1,081 | 936 | +145 | 56988.0674515 | 49908.1453088 |
+| subs_pay | CardaLog | 1,271 | 1,181 | +90 | 67466.6526458 | 63205.8366374 |
+| subs_pay | Karda | 1,253 | 1,100 | +153 | 65714.5193217 | 58374.7409149 |
 
 ## First-accept CPU / memory (checked, then unchecked)
 
@@ -170,6 +195,31 @@ Fifteen permissive Plutus V3 contracts x five CABOL-family languages, compiled a
 | midgard_sig | AdaBasic | 66,385,901 | 60,554 | 70,854,057 | 51,757 |
 | midgard_sig | CardaLog | 68,356,102 | 60,629 | 68,973,795 | 55,074 |
 | midgard_sig | Karda | 67,300,422 | 66,018 | 71,768,578 | 57,221 |
+| lend_liquid | CABOL | 45,610,363 | 182,240 | 44,848,069 | 174,489 |
+| lend_liquid | PasCard | 26,849,890 | 122,652 | 27,739,517 | 108,600 |
+| lend_liquid | AdaBasic | 25,918,278 | 118,659 | 26,564,305 | 108,236 |
+| lend_liquid | CardaLog | 34,255,920 | 157,855 | 36,151,188 | 150,568 |
+| lend_liquid | Karda | 32,331,794 | 143,241 | 32,917,171 | 129,814 |
+| order_fill | CABOL | 45,147,229 | 180,790 | 44,380,822 | 171,303 |
+| order_fill | PasCard | 25,617,524 | 117,732 | 25,533,420 | 108,573 |
+| order_fill | AdaBasic | 25,625,637 | 117,968 | 25,429,533 | 108,109 |
+| order_fill | CardaLog | 28,647,962 | 120,927 | 28,709,552 | 115,200 |
+| order_fill | Karda | 29,811,696 | 131,404 | 30,673,381 | 124,427 |
+| auction_bid | CABOL | 39,269,199 | 156,839 | 38,502,792 | 147,352 |
+| auction_bid | PasCard | 22,699,554 | 105,965 | 23,128,200 | 93,763 |
+| auction_bid | AdaBasic | 22,323,667 | 103,801 | 22,736,313 | 91,499 |
+| auction_bid | CardaLog | 31,380,576 | 130,678 | 31,104,209 | 122,851 |
+| auction_bid | Karda | 28,664,595 | 128,051 | 29,297,179 | 114,377 |
+| stream_pay | CABOL | 44,079,612 | 177,109 | 43,301,318 | 169,258 |
+| stream_pay | PasCard | 27,980,318 | 127,550 | 28,950,997 | 113,130 |
+| stream_pay | AdaBasic | 27,064,706 | 123,657 | 27,807,785 | 112,966 |
+| stream_pay | CardaLog | 38,446,429 | 168,897 | 40,176,196 | 161,310 |
+| stream_pay | Karda | 33,037,634 | 145,607 | 34,048,651 | 133,844 |
+| subs_pay | CABOL | 44,696,872 | 178,006 | 43,870,578 | 169,855 |
+| subs_pay | PasCard | 27,676,177 | 126,605 | 28,662,856 | 112,285 |
+| subs_pay | AdaBasic | 27,253,715 | 124,698 | 27,559,928 | 112,185 |
+| subs_pay | CardaLog | 34,133,898 | 152,818 | 35,735,694 | 145,603 |
+| subs_pay | Karda | 31,689,777 | 139,232 | 32,350,469 | 127,873 |
 
 ## Verdict parity (business vectors, both modes; structural, checked)
 
@@ -252,6 +302,31 @@ Each cell shows business pass/total (checked = unchecked required) and structura
 | midgard_sig | AdaBasic | 12/12 | 12/12 | 1/1 |
 | midgard_sig | CardaLog | 12/12 | 12/12 | 1/1 |
 | midgard_sig | Karda | 12/12 | 12/12 | 1/1 |
+| lend_liquid | CABOL | 12/12 | 12/12 | 1/1 |
+| lend_liquid | PasCard | 12/12 | 12/12 | 1/1 |
+| lend_liquid | AdaBasic | 12/12 | 12/12 | 1/1 |
+| lend_liquid | CardaLog | 12/12 | 12/12 | 1/1 |
+| lend_liquid | Karda | 12/12 | 12/12 | 1/1 |
+| order_fill | CABOL | 12/12 | 12/12 | 1/1 |
+| order_fill | PasCard | 12/12 | 12/12 | 1/1 |
+| order_fill | AdaBasic | 12/12 | 12/12 | 1/1 |
+| order_fill | CardaLog | 12/12 | 12/12 | 1/1 |
+| order_fill | Karda | 12/12 | 12/12 | 1/1 |
+| auction_bid | CABOL | 14/14 | 14/14 | 1/1 |
+| auction_bid | PasCard | 14/14 | 14/14 | 1/1 |
+| auction_bid | AdaBasic | 14/14 | 14/14 | 1/1 |
+| auction_bid | CardaLog | 14/14 | 14/14 | 1/1 |
+| auction_bid | Karda | 14/14 | 14/14 | 1/1 |
+| stream_pay | CABOL | 9/9 | 9/9 | 1/1 |
+| stream_pay | PasCard | 9/9 | 9/9 | 1/1 |
+| stream_pay | AdaBasic | 9/9 | 9/9 | 1/1 |
+| stream_pay | CardaLog | 9/9 | 9/9 | 1/1 |
+| stream_pay | Karda | 9/9 | 9/9 | 1/1 |
+| subs_pay | CABOL | 10/10 | 10/10 | 1/1 |
+| subs_pay | PasCard | 10/10 | 10/10 | 1/1 |
+| subs_pay | AdaBasic | 10/10 | 10/10 | 1/1 |
+| subs_pay | CardaLog | 10/10 | 10/10 | 1/1 |
+| subs_pay | Karda | 10/10 | 10/10 | 1/1 |
 
 ## Notes
 
