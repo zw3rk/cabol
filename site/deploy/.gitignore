@@ -1,0 +1,5 @@
+# Generated deploy staging (built by build_deploy.sh) and Wrangler state.
+public/
+.wrangler/
+.dev.vars
+.dev.vars.*

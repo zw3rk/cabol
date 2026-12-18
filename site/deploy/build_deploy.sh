@@ -1,0 +1,67 @@
+#!/usr/bin/env bash
+# Stage static assets for cabol.dev (main) and turbo.cabol.dev (turbo) into
+# site/deploy/public/. Generated public/ is gitignored; never commit it.
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
+MAIN_PUBLIC="$SCRIPT_DIR/public/main"
+TURBO_PUBLIC="$SCRIPT_DIR/public/turbo"
+TURBO_REPO="/Users/angerman/Projects/zw3rk/turbo"
+MAIN_CABOL="/Users/angerman/Projects/zw3rk/cabol"
+
+mkdir -p "$MAIN_PUBLIC" "$TURBO_PUBLIC"
+
+# --- main site (cabol.dev) -------------------------------------------------
+for f in index.html favicon.svg midnight-shootout.html; do
+  test -f "$REPO_ROOT/site/$f" || { printf 'missing site/%s\n' "$f" >&2; exit 1; }
+  cp "$REPO_ROOT/site/$f" "$MAIN_PUBLIC/$f"
+done
+printf 'staged main site -> %s\n' "$MAIN_PUBLIC"
+
+# --- full-crypto CABOL browser worker bundle -------------------------------
+WORKER_BUNDLE=""
+if [ -n "${CABOL_WASM_WORKER:-}" ] && [ -f "${CABOL_WASM_WORKER:-}" ]; then
+  WORKER_BUNDLE="$CABOL_WASM_WORKER"
+elif [ -f "$MAIN_CABOL/_build/default/src/wasm/cabol_browser_worker.bc.js" ]; then
+  WORKER_BUNDLE="$MAIN_CABOL/_build/default/src/wasm/cabol_browser_worker.bc.js"
+elif [ -f "$REPO_ROOT/_build/default/src/wasm/cabol_browser_worker.bc.js" ]; then
+  WORKER_BUNDLE="$REPO_ROOT/_build/default/src/wasm/cabol_browser_worker.bc.js"
+elif [ -f "$TURBO_REPO/www/turbo/cabol_browser_worker.bc.js" ]; then
+  # Previously built full-crypto bundle already staged by turbo's www build.
+  WORKER_BUNDLE="$TURBO_REPO/www/turbo/cabol_browser_worker.bc.js"
+else
+  printf 'cabol_browser_worker.bc.js not found; building locally in %s\n' "$REPO_ROOT"
+  (cd "$REPO_ROOT" && nix develop .#wasm -c dune build --profile=browser -j 1 src/wasm/cabol_browser_worker.bc.js)
+  WORKER_BUNDLE="$REPO_ROOT/_build/default/src/wasm/cabol_browser_worker.bc.js"
+fi
+test -f "$WORKER_BUNDLE" || { printf 'worker bundle not found: %s\n' "$WORKER_BUNDLE" >&2; exit 1; }
+printf 'worker bundle: %s (%s bytes)\n' "$WORKER_BUNDLE" "$(wc -c < "$WORKER_BUNDLE" | tr -d ' ')"
+
+# --- turbo site (turbo.cabol.dev) -------------------------------------------
+test -d "$TURBO_REPO" || { printf 'turbo repo missing: %s\n' "$TURBO_REPO" >&2; exit 1; }
+if [ "$WORKER_BUNDLE" = "$TURBO_REPO/www/turbo/cabol_browser_worker.bc.js" ]; then
+  # Bundle already staged in turbo's www tree; passing it via
+  # CABOL_WASM_WORKER would make `make` cp a file onto itself.
+  (cd "$TURBO_REPO" && nix develop -c make www-turbo)
+else
+  (cd "$TURBO_REPO" && CABOL_WASM_WORKER="$WORKER_BUNDLE" nix develop -c make www-turbo)
+fi
+
+test -d "$TURBO_REPO/www/turbo" || { printf 'turbo www output missing\n' >&2; exit 1; }
+cp -R "$TURBO_REPO/www/turbo/." "$TURBO_PUBLIC/"
+# Canonical alias: the preview loader fetches turbo_c.wasm; expose the
+# short turbo.wasm name as well (same bytes).
+if [ -f "$TURBO_PUBLIC/turbo_c.wasm" ] && [ ! -f "$TURBO_PUBLIC/turbo.wasm" ]; then
+  cp "$TURBO_PUBLIC/turbo_c.wasm" "$TURBO_PUBLIC/turbo.wasm"
+fi
+printf 'staged turbo site -> %s\n' "$TURBO_PUBLIC"
+
+for required in \
+  "$MAIN_PUBLIC/index.html" \
+  "$TURBO_PUBLIC/index.html" \
+  "$TURBO_PUBLIC/cabol_browser_worker.bc.js" \
+  "$TURBO_PUBLIC/turbo.wasm"; do
+  test -f "$required" || { printf 'staged output missing: %s\n' "$required" >&2; exit 1; }
+  printf 'ok %s (%s bytes)\n' "$required" "$(wc -c < "$required" | tr -d ' ')"
+done
