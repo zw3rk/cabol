@@ -486,6 +486,13 @@ theorem step_return_case_constPairDataList_nil (s : Stack) (ρ : PlutusCore.UPLC
         | none => State.Error
       else State.Error := rfl
 
+/-- Look up a token anywhere in a policy's token map. -/
+@[simp] def tokenQty : List (Data × Data) → ByteString → Integer
+  | [], _ => 0
+  | (Data.B tn, Data.I q) :: xs, name =>
+      if tn == name then q else tokenQty xs name
+  | _ :: xs, name => tokenQty xs name
+
 /-- Quantity of asset `(pol, name)` in a value (first matching policy
 entry, mirroring `CardanoLedgerApi.V1.Value.valueOf` on well-formed
 sorted-unique values, with plain structural recursion so concrete
@@ -493,10 +500,7 @@ goals reduce by `simp`/`rfl`). -/
 def assetQty : Value → ByteString → ByteString → Integer
   | [], _, _ => 0
   | (Data.B cs, Data.Map tokens) :: xs, pol, name =>
-      if cs == pol then
-        (match tokens with
-         | (Data.B tn, Data.I q) :: _ => if tn == name then q else 0
-         | _ => 0)
+      if cs == pol then tokenQty tokens name
       else assetQty xs pol name
   | _ :: xs, pol, name => assetQty xs pol name
 

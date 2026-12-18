@@ -1,0 +1,989 @@
+{
+  "total": 120,
+  "falsified": 120,
+  "byLang": {
+    "cabol": 24,
+    "pascard": 24,
+    "adabasic": 24,
+    "cardalog": 24,
+    "karda": 24
+  },
+  "cabolReceipts": "test/blaster_safety/receipts/",
+  "familyReceipts": "test/blaster_safety/family_receipts/<lang>/<id>.json",
+  "vestingLeanProofs": {
+    "pascard": {
+      "leanModule": "CabolBlasterSafety.Family.VestingPascard",
+      "leanTheorem": "safety_falsified",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    "adabasic": {
+      "leanModule": "CabolBlasterSafety.Family.VestingAdaBasic",
+      "leanTheorem": "safety_falsified",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    "cardalog": {
+      "leanModule": "CabolBlasterSafety.Family.VestingCardaLog",
+      "leanTheorem": "safety_falsified",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    "karda": {
+      "leanModule": "CabolBlasterSafety.Family.VestingKarda",
+      "leanTheorem": "safety_falsified",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    }
+  },
+  "fixtures": [
+    {
+      "lang": "cabol",
+      "id": "bank-00-core-invariant",
+      "plucCpu": 38357654,
+      "plucMem": 163238,
+      "uplcHash": "f6439b71d0e7785ccd7aeb4620c4e78530381e3b810912dd53f76b4650b9aa26"
+    },
+    {
+      "lang": "cabol",
+      "id": "bank-01-deposit",
+      "plucCpu": 26691384,
+      "plucMem": 137774,
+      "uplcHash": "df65ed6c6f900ac2b6b970584ffce6e9241ea377cc74ebaa81ae4a41b872f874"
+    },
+    {
+      "lang": "cabol",
+      "id": "bank-02-mutual-exclusion",
+      "plucCpu": 24540653,
+      "plucMem": 130945,
+      "uplcHash": "5767263c1e54735dcaa2bffb38c899bc11a4f287b77acce578debf433a2219a5"
+    },
+    {
+      "lang": "cabol",
+      "id": "bank-03-increase-balance",
+      "plucCpu": 13264070,
+      "plucMem": 68722,
+      "uplcHash": "eb2a210190208775ed45392019b63c614cd2ab47ad26d88ffc5ad4dc44852bcf"
+    },
+    {
+      "lang": "cabol",
+      "id": "bank-04-lifecycle",
+      "plucCpu": 26385350,
+      "plucMem": 136241,
+      "uplcHash": "d0a6d9481562c7f6d8165236a6783b8e1a50f1be4c4a9126d34f20c214a60a0e"
+    },
+    {
+      "lang": "cabol",
+      "id": "bank-05-misconfiguration",
+      "plucCpu": 26720288,
+      "plucMem": 137945,
+      "uplcHash": "897acce6b273b941c89436f75752432fe4ce69e550c5fd9b15f7b692abc0bb62"
+    },
+    {
+      "lang": "cabol",
+      "id": "bank-06-free-mint",
+      "plucCpu": 7313203,
+      "plucMem": 36501,
+      "uplcHash": "56c11f66bcd373791a0aff726249c85ac79b365ddaa9706fe84eaa1dccb7f7b9"
+    },
+    {
+      "lang": "cabol",
+      "id": "bank-07-no-mint-no-problem",
+      "plucCpu": 26627384,
+      "plucMem": 137374,
+      "uplcHash": "b0c6e7125e6e1d254770b0c99ce4e79b4873453470dbe9aedcfb57e7135f4981"
+    },
+    {
+      "lang": "cabol",
+      "id": "bank-08-self-collision",
+      "plucCpu": 31926431,
+      "plucMem": 165308,
+      "uplcHash": "dc97bf964401b1e8276333c4d3fd8567b05b451a0e67f01b93f57c9dd95a3548"
+    },
+    {
+      "lang": "cabol",
+      "id": "bank-09-twin-bank",
+      "plucCpu": 84102758,
+      "plucMem": 410172,
+      "uplcHash": "eda79edd8f7546a3b2d49956a1afd77c72625770ebc5f43a3e547ff1f9cc32a1"
+    },
+    {
+      "lang": "cabol",
+      "id": "bank-10-transfer",
+      "plucCpu": 43276309,
+      "plucMem": 226039,
+      "uplcHash": "6d84362add894b7d7568b613e920c64f5983746b6710f2cb2e0c0c7f7933605f"
+    },
+    {
+      "lang": "cabol",
+      "id": "bank-11-cheques",
+      "plucCpu": 80547533,
+      "plucMem": 132535,
+      "uplcHash": "56a79587a7a4478905f5201b379d282ad4817c3c3a30d7e57fd93360b43a2648"
+    },
+    {
+      "lang": "cabol",
+      "id": "bank-12-free-pass",
+      "plucCpu": 80993444,
+      "plucMem": 133640,
+      "uplcHash": "dad57ce2ce5000ef289d459ddb036199433dde89f570d579ba319376d3211d11"
+    },
+    {
+      "lang": "cabol",
+      "id": "bank-13-almost-there",
+      "plucCpu": 88503007,
+      "plucMem": 161271,
+      "uplcHash": "15d83e397531d7466c8d5069f2dc00076c6c6ed820da60ceeab2274e8b36c0d0"
+    },
+    {
+      "lang": "cabol",
+      "id": "ctf-01-sell-nft",
+      "plucCpu": 8029950,
+      "plucMem": 29255,
+      "uplcHash": "36ed16cbbf74b4370a93d7c9df773cce565cd8901c79f6cff9f802c87dffec16"
+    },
+    {
+      "lang": "cabol",
+      "id": "ctf-02-vesting",
+      "plucCpu": 9105099,
+      "plucMem": 40038,
+      "uplcHash": "a801a42a942d3253ae73f1e3bb2b413439799261bb6a11fc03eff2f584e42609"
+    },
+    {
+      "lang": "cabol",
+      "id": "ctf-03-multisig-treasury",
+      "plucCpu": 32896698,
+      "plucMem": 149433,
+      "uplcHash": "1f92f1ae5faff99b3a288e51cc242ce65471357d8f55ca375f08913b0604a5ae"
+    },
+    {
+      "lang": "cabol",
+      "id": "ctf-04-tipjar",
+      "plucCpu": 29620791,
+      "plucMem": 91602,
+      "uplcHash": "4d1b73d625b2ce83ca977ff19fe9ff9d1b65466d276161d2e18bd982f6c00384"
+    },
+    {
+      "lang": "cabol",
+      "id": "ctf-05-purchase-offer",
+      "plucCpu": 12458822,
+      "plucMem": 52319,
+      "uplcHash": "9ea8f3fd14425d2472303e93caf74a933e305ee2e09a207e07873ad265097396"
+    },
+    {
+      "lang": "cabol",
+      "id": "ctf-06-tipjar-v2",
+      "plucCpu": 36845578,
+      "plucMem": 178122,
+      "uplcHash": "6c01be1ef25f0276e343ca4fa9c5515b0cc8291aa1808e70fc2c91372c060c04"
+    },
+    {
+      "lang": "cabol",
+      "id": "ctf-07-multisig-treasury-v2",
+      "plucCpu": 38835148,
+      "plucMem": 182908,
+      "uplcHash": "4fef2d9f10c996c319d20368c49631b2903e1a238241c573d694915b66eb119a"
+    },
+    {
+      "lang": "cabol",
+      "id": "ctf-08-lending",
+      "plucCpu": 27482169,
+      "plucMem": 115245,
+      "uplcHash": "376605f03a8b5b84fdefd51eac3cc2f9fb3ba3385b03650958ed335c0c9daffd"
+    },
+    {
+      "lang": "cabol",
+      "id": "ctf-09-multisig-treasury-v3",
+      "plucCpu": 31210658,
+      "plucMem": 137870,
+      "uplcHash": "0e8d06d956c6dfb7824eed32f9ac70359d911eaa3d48f6a82cbed231cb812755"
+    },
+    {
+      "lang": "cabol",
+      "id": "ctf-10-king-of-cardano",
+      "plucCpu": 28925907,
+      "plucMem": 122216,
+      "uplcHash": "aaa1ea425db86c62923d2e3e282769cd379a5782e7ec0ab008365a5f11d45a61"
+    },
+    {
+      "lang": "pascard",
+      "id": "bank-00-core-invariant",
+      "plucCpu": 28711805,
+      "plucMem": 127093,
+      "uplcHash": "62fe2c110ffb2063dea12917fbfa47d3de99558565d23b9fbe4f2f9ea2d281ff",
+      "contextAdaptation": "shape-only patch: empty datums -> Constr 0 [B b'x']; semantic values preserved"
+    },
+    {
+      "lang": "pascard",
+      "id": "bank-01-deposit",
+      "plucCpu": 20063994,
+      "plucMem": 109166,
+      "uplcHash": "4f4d15d3a0319f999f8b1c1e9d714d9a025c8870dc5b325e6c242fc302d57f64",
+      "contextAdaptation": "shape-only patch: empty datums -> Constr 0 [B b'x']; semantic values preserved"
+    },
+    {
+      "lang": "pascard",
+      "id": "bank-02-mutual-exclusion",
+      "plucCpu": 23539799,
+      "plucMem": 129670,
+      "uplcHash": "e94dd662b6bb92f955965ba836ca4be4afcb1558a8ed6e32163490d010c58923",
+      "contextAdaptation": "verbatim CABOL counterexample"
+    },
+    {
+      "lang": "pascard",
+      "id": "bank-03-increase-balance",
+      "plucCpu": 12566246,
+      "plucMem": 65621,
+      "uplcHash": "3aa361249e79a6380b95dac1b8e235186750a05936c4e2e1c50708b32bc80e32",
+      "contextAdaptation": "shape-only patch: empty datums -> Constr 0 [B b'x']; empty redeemer -> Constr 0 [B \"x\"]; semantic values preserved"
+    },
+    {
+      "lang": "pascard",
+      "id": "bank-04-lifecycle",
+      "plucCpu": 19754669,
+      "plucMem": 107701,
+      "uplcHash": "64affb1e53222214a29ed09f875f06f10854d6efcb19fc2a52af861bdad368b2",
+      "contextAdaptation": "shape-only patch: empty datums -> Constr 0 [B b'x']; semantic values preserved"
+    },
+    {
+      "lang": "pascard",
+      "id": "bank-05-misconfiguration",
+      "plucCpu": 19754669,
+      "plucMem": 107701,
+      "uplcHash": "9e6b29ffdb96f0966047cded8671bec494a214a2bd474e9ad4022acfc2fe5a2b",
+      "contextAdaptation": "shape-only patch: empty datums -> Constr 0 [B b'x']; semantic values preserved"
+    },
+    {
+      "lang": "pascard",
+      "id": "bank-06-free-mint",
+      "plucCpu": 6288878,
+      "plucMem": 32731,
+      "uplcHash": "af3c6ffbbe6ecbf4de80b32efce8159f396f4eb890227a6207a89f4a0418930b",
+      "contextAdaptation": "shape-only patch: empty datums -> Constr 0 [B b'x']; empty redeemer -> Constr 0 [B \"x\"]; semantic values preserved"
+    },
+    {
+      "lang": "pascard",
+      "id": "bank-07-no-mint-no-problem",
+      "plucCpu": 19999994,
+      "plucMem": 108766,
+      "uplcHash": "004220c00d209d374f75f4075fd87ae445bad9db29e2505fdb9e1523cc9e05d4",
+      "contextAdaptation": "shape-only patch: empty datums -> Constr 0 [B b'x']; semantic values preserved"
+    },
+    {
+      "lang": "pascard",
+      "id": "bank-08-self-collision",
+      "plucCpu": 24083974,
+      "plucMem": 131592,
+      "uplcHash": "ee8a0c50eded16b4bcad6584ebaf9508410c3a815acc041491fed8b5ca018c2e",
+      "contextAdaptation": "shape-only patch: empty datums -> Constr 0 [B b'x']; semantic values preserved"
+    },
+    {
+      "lang": "pascard",
+      "id": "bank-09-twin-bank",
+      "plucCpu": 64661594,
+      "plucMem": 319593,
+      "uplcHash": "7a432e1bb5c0d4da51ccd040c88ca9ed67713e3b3252b863364b651e2e130dca",
+      "contextAdaptation": "shape-only patch: empty datums -> Constr 0 [B b'x']; single-field account datums gain owner field; semantic values preserved"
+    },
+    {
+      "lang": "pascard",
+      "id": "bank-10-transfer",
+      "plucCpu": 34822134,
+      "plucMem": 191640,
+      "uplcHash": "67a4f5935a77f877fe197eb9cac73d454f6483fd00369efb3bffa6957529cabb",
+      "contextAdaptation": "shape-only patch: empty datums -> Constr 0 [B b'x']; single-field account datums gain owner field; semantic values preserved"
+    },
+    {
+      "lang": "pascard",
+      "id": "bank-11-cheques",
+      "plucCpu": 78286635,
+      "plucMem": 125057,
+      "uplcHash": "2402092962307e253153872626da7847969bd5d10ba936c6b1cf78ee53d08c74",
+      "contextAdaptation": "verbatim CABOL counterexample"
+    },
+    {
+      "lang": "pascard",
+      "id": "bank-12-free-pass",
+      "plucCpu": 78732546,
+      "plucMem": 126162,
+      "uplcHash": "042b909677378d9dc93912e3eff70d1448dc04f2cf1a04b9c4678cac9bc7aca3",
+      "contextAdaptation": "verbatim CABOL counterexample"
+    },
+    {
+      "lang": "pascard",
+      "id": "bank-13-almost-there",
+      "plucCpu": 87238153,
+      "plucMem": 159301,
+      "uplcHash": "3c804d047ea57593f324b72f4b1101b682ab5477733634bd48a87ec73ed1b034",
+      "contextAdaptation": "verbatim CABOL counterexample"
+    },
+    {
+      "lang": "pascard",
+      "id": "ctf-01-sell-nft",
+      "plucCpu": 6035171,
+      "plucMem": 20178,
+      "uplcHash": "4ff45b418c4c48336a4e794867beda5c2d1738d3b61fc159acdb0fe38a3d2042",
+      "contextAdaptation": "verbatim CABOL counterexample"
+    },
+    {
+      "lang": "pascard",
+      "id": "ctf-02-vesting",
+      "plucCpu": 5459360,
+      "plucMem": 28564,
+      "uplcHash": "f41d286cc862cd33d12675388920d141116ae15412e2caced1f51ffd2468297a",
+      "contextAdaptation": "verbatim CABOL counterexample"
+    },
+    {
+      "lang": "pascard",
+      "id": "ctf-03-multisig-treasury",
+      "plucCpu": 32629280,
+      "plucMem": 152914,
+      "uplcHash": "166a41c0bdce915558ac54b67f094670a317361d3929e1316bd745ed587e4b76",
+      "contextAdaptation": "verbatim CABOL counterexample"
+    },
+    {
+      "lang": "pascard",
+      "id": "ctf-04-tipjar",
+      "plucCpu": 23905571,
+      "plucMem": 63737,
+      "uplcHash": "b25d62649244a8f8e047455fdf7172751437da206003b346220fabcd4ff2b1ac",
+      "contextAdaptation": "verbatim CABOL counterexample"
+    },
+    {
+      "lang": "pascard",
+      "id": "ctf-05-purchase-offer",
+      "plucCpu": 8294357,
+      "plucMem": 27095,
+      "uplcHash": "a52f2eaacf85a441fc7349887f9fe1269c18d73fd44059f3aa9dabf558b1ee43",
+      "contextAdaptation": "language-matched: sell native NFT (policy 'P'*28, token \"NFT\") qty 1 to the same owner output; all other fields verbatim"
+    },
+    {
+      "lang": "pascard",
+      "id": "ctf-06-tipjar-v2",
+      "plucCpu": 19549546,
+      "plucMem": 86921,
+      "uplcHash": "2f9569bcb0b69231ea91ed788eb7d918a790e6e5f440edf2b3e70f57472dbdec",
+      "contextAdaptation": "verbatim CABOL counterexample"
+    },
+    {
+      "lang": "pascard",
+      "id": "ctf-07-multisig-treasury-v2",
+      "plucCpu": 24813077,
+      "plucMem": 119237,
+      "uplcHash": "b5750052426ab511312c6374f9d8446b9ff86161b32261789bf51e0cc682a6cf",
+      "contextAdaptation": "verbatim CABOL counterexample"
+    },
+    {
+      "lang": "pascard",
+      "id": "ctf-08-lending",
+      "plucCpu": 20959237,
+      "plucMem": 87207,
+      "uplcHash": "24134ca5452555ba8e103932d789b666d5ae6f4e504888eda0dfae1fe42d754b",
+      "contextAdaptation": "verbatim CABOL counterexample"
+    },
+    {
+      "lang": "pascard",
+      "id": "ctf-09-multisig-treasury-v3",
+      "plucCpu": 18175893,
+      "plucMem": 74912,
+      "uplcHash": "a04666ed847edfea1957a7e6ef627f977e5ef6a24426fa38e8e08ae3ad1910de",
+      "contextAdaptation": "verbatim CABOL counterexample"
+    },
+    {
+      "lang": "pascard",
+      "id": "ctf-10-king-of-cardano",
+      "plucCpu": 20615206,
+      "plucMem": 78849,
+      "uplcHash": "0c7caacc8402c7427867e7ce4597c26c06c1e64b36ddbc0dced3adcbd149024e",
+      "contextAdaptation": "verbatim CABOL counterexample"
+    },
+    {
+      "lang": "adabasic",
+      "id": "bank-00-core-invariant",
+      "plucCpu": 30151805,
+      "plucMem": 136093,
+      "uplcHash": "09aa8c2cf094833763da06f1557a04521397d23dd32b83b1099bbc7dc9defd59",
+      "contextAdaptation": "shape-only patch: empty datums -> Constr 0 [B b'x']; semantic values preserved"
+    },
+    {
+      "lang": "adabasic",
+      "id": "bank-01-deposit",
+      "plucCpu": 21087994,
+      "plucMem": 115566,
+      "uplcHash": "d65d36f680b3ea26aad8c88f57c0b8b8027cab7ae6b1dd03669728c35001b4d2",
+      "contextAdaptation": "shape-only patch: empty datums -> Constr 0 [B b'x']; semantic values preserved"
+    },
+    {
+      "lang": "adabasic",
+      "id": "bank-02-mutual-exclusion",
+      "plucCpu": 22950847,
+      "plucMem": 128878,
+      "uplcHash": "1cb332e9b7ac30d1ad3d2f4ab4fe0bab820744ceaac237b412e61255fe692584",
+      "contextAdaptation": "verbatim CABOL counterexample"
+    },
+    {
+      "lang": "adabasic",
+      "id": "bank-03-increase-balance",
+      "plucCpu": 11993294,
+      "plucMem": 64929,
+      "uplcHash": "e7bbbdbc47f2e4337e1b15e06ef354bf78ea062864aa31e430e2add3782e3714",
+      "contextAdaptation": "shape-only patch: empty datums -> Constr 0 [B b'x']; empty redeemer -> Constr 0 [B \"x\"]; semantic values preserved"
+    },
+    {
+      "lang": "adabasic",
+      "id": "bank-04-lifecycle",
+      "plucCpu": 20778669,
+      "plucMem": 114101,
+      "uplcHash": "5b43cfc2044f5ea65b5d74b37c277e8e66850c740d7037dedf48966bf4aa6b5f",
+      "contextAdaptation": "shape-only patch: empty datums -> Constr 0 [B b'x']; semantic values preserved"
+    },
+    {
+      "lang": "adabasic",
+      "id": "bank-05-misconfiguration",
+      "plucCpu": 20778669,
+      "plucMem": 114101,
+      "uplcHash": "20104e979fd5587282cdb1641961321999b262d594bde6c826b3cc71a020b658",
+      "contextAdaptation": "shape-only patch: empty datums -> Constr 0 [B b'x']; semantic values preserved"
+    },
+    {
+      "lang": "adabasic",
+      "id": "bank-06-free-mint",
+      "plucCpu": 6416878,
+      "plucMem": 33531,
+      "uplcHash": "9a35832f8489c87430f059df8e580d4fbb73bbed6232613b702b57b1b46e7f76",
+      "contextAdaptation": "shape-only patch: empty datums -> Constr 0 [B b'x']; empty redeemer -> Constr 0 [B \"x\"]; semantic values preserved"
+    },
+    {
+      "lang": "adabasic",
+      "id": "bank-07-no-mint-no-problem",
+      "plucCpu": 21023994,
+      "plucMem": 115166,
+      "uplcHash": "9ec11d8a5e554b0ab6d0433810f9240778499f17c1f2282eab0baf04305bbc27",
+      "contextAdaptation": "shape-only patch: empty datums -> Constr 0 [B b'x']; semantic values preserved"
+    },
+    {
+      "lang": "adabasic",
+      "id": "bank-08-self-collision",
+      "plucCpu": 25363974,
+      "plucMem": 139592,
+      "uplcHash": "68802d1dd02524ac6bcddb9680e7c64ff2e02ec144e5cf9c7921c32483982b31",
+      "contextAdaptation": "shape-only patch: empty datums -> Constr 0 [B b'x']; semantic values preserved"
+    },
+    {
+      "lang": "adabasic",
+      "id": "bank-09-twin-bank",
+      "plucCpu": 66808642,
+      "plucMem": 335901,
+      "uplcHash": "33ffaf6e9ba273fe8206aaa9103fc991e2c26a2771889e067b00e4b8db2a695d",
+      "contextAdaptation": "shape-only patch: empty datums -> Constr 0 [B b'x']; single-field account datums gain owner field; semantic values preserved"
+    },
+    {
+      "lang": "adabasic",
+      "id": "bank-10-transfer",
+      "plucCpu": 35903658,
+      "plucMem": 199844,
+      "uplcHash": "1aedd8812b083e19dfe9f0bf90c1c929fac671fbe4dc9aa35b2a3cb4495c6b43",
+      "contextAdaptation": "shape-only patch: empty datums -> Constr 0 [B b'x']; single-field account datums gain owner field; semantic values preserved"
+    },
+    {
+      "lang": "adabasic",
+      "id": "bank-11-cheques",
+      "plucCpu": 77921683,
+      "plucMem": 125665,
+      "uplcHash": "9664fbf481ea7e0c7434041eca87260c69d5560b1f09de667138f271dce28491",
+      "contextAdaptation": "verbatim CABOL counterexample"
+    },
+    {
+      "lang": "adabasic",
+      "id": "bank-12-free-pass",
+      "plucCpu": 78367594,
+      "plucMem": 126770,
+      "uplcHash": "f47b1c50baba734a407ad1f52a7fc9a65060b7ac4d64ff5192b3bafca59552c3",
+      "contextAdaptation": "verbatim CABOL counterexample"
+    },
+    {
+      "lang": "adabasic",
+      "id": "bank-13-almost-there",
+      "plucCpu": 86334540,
+      "plucMem": 158865,
+      "uplcHash": "50d45b45dca55884deec5db0f196841ddbea649aae32efcf2eeed48bc5209b5f",
+      "contextAdaptation": "verbatim CABOL counterexample"
+    },
+    {
+      "lang": "adabasic",
+      "id": "ctf-01-sell-nft",
+      "plucCpu": 6131171,
+      "plucMem": 20778,
+      "uplcHash": "23435b1f79c9e2055f389154cf73c5a80c94e0f019c798da6e869dc97934b5ad",
+      "contextAdaptation": "verbatim CABOL counterexample"
+    },
+    {
+      "lang": "adabasic",
+      "id": "ctf-02-vesting",
+      "plucCpu": 5459360,
+      "plucMem": 28564,
+      "uplcHash": "1a264899a1b03e01fa53127c7907ff83c81c8ddf8bb8b3e75b49b941c0128705",
+      "contextAdaptation": "verbatim CABOL counterexample"
+    },
+    {
+      "lang": "adabasic",
+      "id": "ctf-03-multisig-treasury",
+      "plucCpu": 31719796,
+      "plucMem": 152478,
+      "uplcHash": "45d2f58f7b5ceab0e6edc0a7ef2c3d579fbe3f7ae535f770f152630027c98acf",
+      "contextAdaptation": "verbatim CABOL counterexample"
+    },
+    {
+      "lang": "adabasic",
+      "id": "ctf-04-tipjar",
+      "plucCpu": 24130272,
+      "plucMem": 65205,
+      "uplcHash": "8c4b3e638137813c4fd41be6673923b62cbff1cc8abae447d356500def4a2dbb",
+      "contextAdaptation": "verbatim CABOL counterexample"
+    },
+    {
+      "lang": "adabasic",
+      "id": "ctf-05-purchase-offer",
+      "plucCpu": 8390357,
+      "plucMem": 27695,
+      "uplcHash": "169ddae3bf6aa124d14069f89974b6a3122064a9b960c784a9d159ad7d2f253c",
+      "contextAdaptation": "language-matched: sell native NFT (policy 'P'*28, token \"NFT\") qty 1 to the same owner output; all other fields verbatim"
+    },
+    {
+      "lang": "adabasic",
+      "id": "ctf-06-tipjar-v2",
+      "plucCpu": 20285546,
+      "plucMem": 91521,
+      "uplcHash": "ed167a2c31f114933e7e0fda0741216c34287dc4e16f0dccbb7de687c32228d0",
+      "contextAdaptation": "verbatim CABOL counterexample"
+    },
+    {
+      "lang": "adabasic",
+      "id": "ctf-07-multisig-treasury-v2",
+      "plucCpu": 25901077,
+      "plucMem": 126037,
+      "uplcHash": "b3e94c56af28cd1d870bcf86cba291e7e11b17c53e6b64969df1c7c25d67917a",
+      "contextAdaptation": "verbatim CABOL counterexample"
+    },
+    {
+      "lang": "adabasic",
+      "id": "ctf-08-lending",
+      "plucCpu": 21887237,
+      "plucMem": 93007,
+      "uplcHash": "8666e0014115860e71fd25b0c0babe29af97e71a95db414776a0de20bdf07bc7",
+      "contextAdaptation": "verbatim CABOL counterexample"
+    },
+    {
+      "lang": "adabasic",
+      "id": "ctf-09-multisig-treasury-v3",
+      "plucCpu": 18783893,
+      "plucMem": 78712,
+      "uplcHash": "459b3251d09ff42121ec8f9f0bf040b5ee823689abdf1d46af88419de49a748a",
+      "contextAdaptation": "verbatim CABOL counterexample"
+    },
+    {
+      "lang": "adabasic",
+      "id": "ctf-10-king-of-cardano",
+      "plucCpu": 21415206,
+      "plucMem": 83849,
+      "uplcHash": "14f4b6d05fb42b15a8679c9fd19fda2ad7a9e20f10a8fb639d9106b9f6c7c6e1",
+      "contextAdaptation": "verbatim CABOL counterexample"
+    },
+    {
+      "lang": "cardalog",
+      "id": "bank-00-core-invariant",
+      "plucCpu": 30947838,
+      "plucMem": 136115,
+      "uplcHash": "67987136da2188beb5fa4df7c00009ee711ad06769cd3cb1c898cdaa42f86005",
+      "contextAdaptation": "verbatim CABOL counterexample"
+    },
+    {
+      "lang": "cardalog",
+      "id": "bank-01-deposit",
+      "plucCpu": 22050075,
+      "plucMem": 117354,
+      "uplcHash": "f9e89e0033d5c522b22bb99c4f0b8b68ee9ca7a9f50aed8fef0b93fb08a96b50",
+      "contextAdaptation": "verbatim CABOL counterexample"
+    },
+    {
+      "lang": "cardalog",
+      "id": "bank-02-mutual-exclusion",
+      "plucCpu": 15284528,
+      "plucMem": 73355,
+      "uplcHash": "a3a8fc4a28f2acdcd1c0601dec2434f53f369e079b12a255a1dde201b5e21706",
+      "contextAdaptation": "verbatim CABOL counterexample"
+    },
+    {
+      "lang": "cardalog",
+      "id": "bank-03-increase-balance",
+      "plucCpu": 8715990,
+      "plucMem": 45972,
+      "uplcHash": "cd0f19bd9b05c51199fb848da4b536c55e32444f61bc8d0d087ecd362629b9cc",
+      "contextAdaptation": "verbatim CABOL counterexample"
+    },
+    {
+      "lang": "cardalog",
+      "id": "bank-04-lifecycle",
+      "plucCpu": 21745494,
+      "plucMem": 115821,
+      "uplcHash": "644e01b62b5d0e1d993a2a5efbba05bfecefc7dd06639d4a8d5600f5abdd6c5c",
+      "contextAdaptation": "verbatim CABOL counterexample"
+    },
+    {
+      "lang": "cardalog",
+      "id": "bank-05-misconfiguration",
+      "plucCpu": 21745494,
+      "plucMem": 115821,
+      "uplcHash": "f53d4bd3e7e53248f3fa63979a68184aad61f19599f0fa9b43170d47660047c4",
+      "contextAdaptation": "verbatim CABOL counterexample"
+    },
+    {
+      "lang": "cardalog",
+      "id": "bank-06-free-mint",
+      "plucCpu": 7154116,
+      "plucMem": 37729,
+      "uplcHash": "7558725582f4058e14142b60863185477b6b1fbfacb4f0fee2974fc7dfacd2b9",
+      "contextAdaptation": "verbatim CABOL counterexample"
+    },
+    {
+      "lang": "cardalog",
+      "id": "bank-07-no-mint-no-problem",
+      "plucCpu": 21986075,
+      "plucMem": 116954,
+      "uplcHash": "1125bfa83e3646a09e33aa9ba67d4c43846c960118409c1a4d103b3716ce2afb",
+      "contextAdaptation": "verbatim CABOL counterexample"
+    },
+    {
+      "lang": "cardalog",
+      "id": "bank-08-self-collision",
+      "plucCpu": 27584471,
+      "plucMem": 147984,
+      "uplcHash": "58b9dde961ac3d21b4dc3214a739144b257978acb8c960f1fb3f246ed5189563",
+      "contextAdaptation": "verbatim CABOL counterexample"
+    },
+    {
+      "lang": "cardalog",
+      "id": "bank-09-twin-bank",
+      "plucCpu": 68463185,
+      "plucMem": 333317,
+      "uplcHash": "b7253f0471511e2c51f2a6e282f3df52f15f383ee99f1a17984afde225ed9bb6",
+      "contextAdaptation": "shape-only patch: empty datums -> Constr 0 [B b'x']; single-field account datums gain owner field; semantic values preserved"
+    },
+    {
+      "lang": "cardalog",
+      "id": "bank-10-transfer",
+      "plucCpu": 34078941,
+      "plucMem": 182384,
+      "uplcHash": "ec70d0954e6843be61c521a268fd22db9306208d51441095cab3903944da544a",
+      "contextAdaptation": "shape-only patch: empty datums -> Constr 0 [B b'']; single-field account datums gain owner field; outputs rotated left by one (account outputs first); semantic values preserved"
+    },
+    {
+      "lang": "cardalog",
+      "id": "bank-11-cheques",
+      "plucCpu": 72530524,
+      "plucMem": 91854,
+      "uplcHash": "8beaf020fe492f60fce8609f5c0c56480e2c365d95b1a3570ca0c0e0daa4abd7",
+      "contextAdaptation": "verbatim CABOL counterexample"
+    },
+    {
+      "lang": "cardalog",
+      "id": "bank-12-free-pass",
+      "plucCpu": 72928435,
+      "plucMem": 92659,
+      "uplcHash": "149f9ead61afa1ea5ab407372b8f1689aa83f237b8356a7c6cf2716cba208cf4",
+      "contextAdaptation": "verbatim CABOL counterexample"
+    },
+    {
+      "lang": "cardalog",
+      "id": "bank-13-almost-there",
+      "plucCpu": 87260471,
+      "plucMem": 96753,
+      "uplcHash": "68ec69c95f88dc74c6d03118bc81f1cd74e28851d39d7ee35fdbed8cf0c71aee",
+      "contextAdaptation": "verbatim CABOL counterexample"
+    },
+    {
+      "lang": "cardalog",
+      "id": "ctf-01-sell-nft",
+      "plucCpu": 5629083,
+      "plucMem": 18513,
+      "uplcHash": "df92262aa1f086271f12e998fdaabb8dd71bd67017b4334cdf3d5995bfff4419",
+      "contextAdaptation": "verbatim CABOL counterexample"
+    },
+    {
+      "lang": "cardalog",
+      "id": "ctf-02-vesting",
+      "plucCpu": 5742435,
+      "plucMem": 30404,
+      "uplcHash": "d7663cca3bf3fa9df5d31110251709f40d025a07f4b9ce5bf1abfb6ff040748c",
+      "contextAdaptation": "verbatim CABOL counterexample"
+    },
+    {
+      "lang": "cardalog",
+      "id": "ctf-03-multisig-treasury",
+      "plucCpu": 20426755,
+      "plucMem": 84677,
+      "uplcHash": "9251529a7d833dc94603cba6eb4c77ca3068456ce9b7e97744a0799ab5c4e398",
+      "contextAdaptation": "verbatim CABOL counterexample"
+    },
+    {
+      "lang": "cardalog",
+      "id": "ctf-04-tipjar",
+      "plucCpu": 26888360,
+      "plucMem": 78605,
+      "uplcHash": "d8679f8adbb8c49fae683ea7ed26d8d2f12d4458f7a45deedcc52b5ccd877a0f",
+      "contextAdaptation": "verbatim CABOL counterexample"
+    },
+    {
+      "lang": "cardalog",
+      "id": "ctf-05-purchase-offer",
+      "plucCpu": 7064854,
+      "plucMem": 23875,
+      "uplcHash": "761e6730a362ed996586857b1788aacf9088ad0b95909eca496bb97fedbc7de5",
+      "contextAdaptation": "language-matched: sell native NFT (policy 'P'*28, token \"NFT\") qty 1 to the same owner output; all other fields verbatim"
+    },
+    {
+      "lang": "cardalog",
+      "id": "ctf-06-tipjar-v2",
+      "plucCpu": 20097855,
+      "plucMem": 90139,
+      "uplcHash": "91ecfd1d6b1d0cbfb88e0bf462c4264026b6ef41979ff8215fd7e82cf90b8ccd",
+      "contextAdaptation": "verbatim CABOL counterexample"
+    },
+    {
+      "lang": "cardalog",
+      "id": "ctf-07-multisig-treasury-v2",
+      "plucCpu": 26001010,
+      "plucMem": 124561,
+      "uplcHash": "c0c747f647e5cdd25cd5e11c2a9234a193243c854c529e6be10c443d3cc08fdf",
+      "contextAdaptation": "verbatim CABOL counterexample"
+    },
+    {
+      "lang": "cardalog",
+      "id": "ctf-08-lending",
+      "plucCpu": 23080901,
+      "plucMem": 95423,
+      "uplcHash": "0fc308431863b5110132028435271853292a47dd4d078ea3fc5207bf4bc05c89",
+      "contextAdaptation": "verbatim CABOL counterexample"
+    },
+    {
+      "lang": "cardalog",
+      "id": "ctf-09-multisig-treasury-v3",
+      "plucCpu": 20080590,
+      "plucMem": 85176,
+      "uplcHash": "0433d17971155be0b93b9782ee2b545c03994f31095552f3064dc3133643aa77",
+      "contextAdaptation": "verbatim CABOL counterexample"
+    },
+    {
+      "lang": "cardalog",
+      "id": "ctf-10-king-of-cardano",
+      "plucCpu": 21297187,
+      "plucMem": 81739,
+      "uplcHash": "d9374bc579ec4dcaaad33f6b75757920da70e7f9b2b1b2418a7a9017f4a9fbea",
+      "contextAdaptation": "verbatim CABOL counterexample"
+    },
+    {
+      "lang": "karda",
+      "id": "bank-00-core-invariant",
+      "plucCpu": 30612286,
+      "plucMem": 130145,
+      "uplcHash": "ad66af10831132aee46fdd861d719ba80a9e93ebb713dc3e662ccdace9456620",
+      "contextAdaptation": "verbatim CABOL counterexample"
+    },
+    {
+      "lang": "karda",
+      "id": "bank-01-deposit",
+      "plucCpu": 21967647,
+      "plucMem": 115886,
+      "uplcHash": "cdf77f5711d9e1072f6a2414393119146c102a072b5482680771e43cc257b002",
+      "contextAdaptation": "verbatim CABOL counterexample"
+    },
+    {
+      "lang": "karda",
+      "id": "bank-02-mutual-exclusion",
+      "plucCpu": 15381279,
+      "plucMem": 79492,
+      "uplcHash": "182cdb4707848ccf080e7971fa7edf4994e23018f6773a7333f49b9c068804f8",
+      "contextAdaptation": "verbatim CABOL counterexample"
+    },
+    {
+      "lang": "karda",
+      "id": "bank-03-increase-balance",
+      "plucCpu": 9954093,
+      "plucMem": 51221,
+      "uplcHash": "e12a423064f5bbfe3347b30c818e940f07678207c62bfcd925e5043c2747776e",
+      "contextAdaptation": "verbatim CABOL counterexample"
+    },
+    {
+      "lang": "karda",
+      "id": "bank-04-lifecycle",
+      "plucCpu": 21658322,
+      "plucMem": 114421,
+      "uplcHash": "cf2f59e4c1da6ca90c1971e14732ff68ccf09ffa873c9368e65e94db3c58c592",
+      "contextAdaptation": "verbatim CABOL counterexample"
+    },
+    {
+      "lang": "karda",
+      "id": "bank-05-misconfiguration",
+      "plucCpu": 21658322,
+      "plucMem": 114421,
+      "uplcHash": "4fc09ff4ac6ac4a24749d962454fadfacebd21ec0b8374e6711c17493e6abc6b",
+      "contextAdaptation": "verbatim CABOL counterexample"
+    },
+    {
+      "lang": "karda",
+      "id": "bank-06-free-mint",
+      "plucCpu": 6141103,
+      "plucMem": 30963,
+      "uplcHash": "e32523d645716f630d7089609b4e275162b8b9bef5ed6b58b36be20cc926e26e",
+      "contextAdaptation": "verbatim CABOL counterexample"
+    },
+    {
+      "lang": "karda",
+      "id": "bank-07-no-mint-no-problem",
+      "plucCpu": 21903647,
+      "plucMem": 115486,
+      "uplcHash": "a01868777f6d0001d7d5894dc55450e0169c712982ac877e7ab304e306b4cc07",
+      "contextAdaptation": "verbatim CABOL counterexample"
+    },
+    {
+      "lang": "karda",
+      "id": "bank-08-self-collision",
+      "plucCpu": 26624579,
+      "plucMem": 139404,
+      "uplcHash": "d8da8a4e7902a1c54b7daa625174f59056d66ab840423d2b33c8bb52ff68953d",
+      "contextAdaptation": "verbatim CABOL counterexample"
+    },
+    {
+      "lang": "karda",
+      "id": "bank-09-twin-bank",
+      "plucCpu": 74092222,
+      "plucMem": 340360,
+      "uplcHash": "18f100ba7a5935173a24facaf38dc2893d58f3d2ff262a79fb5f6f4f15af9817",
+      "contextAdaptation": "shape-only patch: empty datums -> Constr 0 [B b'x']; single-field account datums gain owner field; semantic values preserved"
+    },
+    {
+      "lang": "karda",
+      "id": "bank-10-transfer",
+      "plucCpu": 36336436,
+      "plucMem": 189391,
+      "uplcHash": "22a83b2feb153264f4ded33a895455be755fad901d357d52bb2416d959610885",
+      "contextAdaptation": "shape-only patch: empty datums -> Constr 0 [B b'']; single-field account datums gain owner field; outputs rotated left by one (account outputs first); semantic values preserved"
+    },
+    {
+      "lang": "karda",
+      "id": "bank-11-cheques",
+      "plucCpu": 74248573,
+      "plucMem": 97725,
+      "uplcHash": "0c3eb37a7a380b1c9e235b0b9ad4e58f9f71eb96b4ed402c2762c52b15f735b5",
+      "contextAdaptation": "verbatim CABOL counterexample"
+    },
+    {
+      "lang": "karda",
+      "id": "bank-12-free-pass",
+      "plucCpu": 74694484,
+      "plucMem": 98830,
+      "uplcHash": "9196f9fa98814b57566598d78b2a0956acb4907a4191297f5fb777e4de948435",
+      "contextAdaptation": "verbatim CABOL counterexample"
+    },
+    {
+      "lang": "karda",
+      "id": "bank-13-almost-there",
+      "plucCpu": 77630197,
+      "plucMem": 102032,
+      "uplcHash": "7c1ed096e25eb0615c22107b77963a41470f197412dbcdbc4ee986b84c4929bb",
+      "contextAdaptation": "verbatim CABOL counterexample"
+    },
+    {
+      "lang": "karda",
+      "id": "ctf-01-sell-nft",
+      "plucCpu": 5581083,
+      "plucMem": 18213,
+      "uplcHash": "0db65c8d3be7c8d2a5b2c8f7fd1e8091ed53d7848bbb5e15d29e0a8313179ea8",
+      "contextAdaptation": "verbatim CABOL counterexample"
+    },
+    {
+      "lang": "karda",
+      "id": "ctf-02-vesting",
+      "plucCpu": 5861276,
+      "plucMem": 31303,
+      "uplcHash": "977f18f408608373245c3d8530b6a38a950d4b33fb44d2bc05c51c22d1dcf207",
+      "contextAdaptation": "verbatim CABOL counterexample"
+    },
+    {
+      "lang": "karda",
+      "id": "ctf-03-multisig-treasury",
+      "plucCpu": 23483535,
+      "plucMem": 95669,
+      "uplcHash": "e56af810bbaabcd0f152bf997771292958342b921f22feeff2bbe4db354f9b69",
+      "contextAdaptation": "verbatim CABOL counterexample"
+    },
+    {
+      "lang": "karda",
+      "id": "ctf-04-tipjar",
+      "plucCpu": 30457359,
+      "plucMem": 96262,
+      "uplcHash": "68afda5336c9241a343e8fb74410c7d9f333b77a2e66526faf87692655b55df2",
+      "contextAdaptation": "verbatim CABOL counterexample"
+    },
+    {
+      "lang": "karda",
+      "id": "ctf-05-purchase-offer",
+      "plucCpu": 7474480,
+      "plucMem": 24503,
+      "uplcHash": "5d5eb02b0242ab764601196bd4133a029a7c54e2b0c6d569ffd22ab8c0c47a67",
+      "contextAdaptation": "language-matched: sell native NFT (policy 'P'*28, token \"NFT\") qty 1 to the same owner output; all other fields verbatim"
+    },
+    {
+      "lang": "karda",
+      "id": "ctf-06-tipjar-v2",
+      "plucCpu": 21333669,
+      "plucMem": 92615,
+      "uplcHash": "14ddca909faec5ab04cf45ef7c5406fe0ee955b016c8db692dada02560619061",
+      "contextAdaptation": "verbatim CABOL counterexample"
+    },
+    {
+      "lang": "karda",
+      "id": "ctf-07-multisig-treasury-v2",
+      "plucCpu": 27639276,
+      "plucMem": 127724,
+      "uplcHash": "21ab8ddce3af893af95e5983912d487f7fb9471173d641c86e8d8927b9c22c3d",
+      "contextAdaptation": "verbatim CABOL counterexample"
+    },
+    {
+      "lang": "karda",
+      "id": "ctf-08-lending",
+      "plucCpu": 20699465,
+      "plucMem": 91313,
+      "uplcHash": "88c0422bd0567672d18b59fa3d161d0375c1b28b258abecb36aa09244a47fdea",
+      "contextAdaptation": "verbatim CABOL counterexample"
+    },
+    {
+      "lang": "karda",
+      "id": "ctf-09-multisig-treasury-v3",
+      "plucCpu": 18175893,
+      "plucMem": 74912,
+      "uplcHash": "0f793d26aa605d8e242e1c5525a5ce9f75f9dda8fbca294a03ce505fe17d552b",
+      "contextAdaptation": "verbatim CABOL counterexample"
+    },
+    {
+      "lang": "karda",
+      "id": "ctf-10-king-of-cardano",
+      "plucCpu": 18600627,
+      "plucMem": 76430,
+      "uplcHash": "449ced7b645c40504211a9c3c77d551821d22ddf8bf5c71dd778a61478ad7719",
+      "contextAdaptation": "verbatim CABOL counterexample"
+    }
+  ]
+}

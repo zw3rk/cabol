@@ -1,0 +1,36 @@
+{
+  "id": "ctf-01-sell-nft",
+  "status": "repaired-valid",
+  "safetyInvariant": "Every accepted sale transaction pays the seller a distinct output for this UTxO (no shared-payment double satisfaction).",
+  "source": "test/blaster_safety/fixed/ctf-01-sell-nft_fixed.cabol",
+  "sourceSha256": "d743a82516c985387136c48cada5545593e4140330a1cfca95c16f09e178cf71",
+  "cabolHash": "d743a82516c985387136c48cada5545593e4140330a1cfca95c16f09e178cf71",
+  "uplcSha256": "8280f6d22d5dc87c4e68ab72587ff95f9634f4dfc5b6c23464b9f540120628d0",
+  "uplcHash": "8280f6d22d5dc87c4e68ab72587ff95f9634f4dfc5b6c23464b9f540120628d0",
+  "compilerSha256": "8a3964c4550ae438d4aa875305940acaee68501dffea12dd7c113d66a6dce636",
+  "driverSha256": "d1dca3c810768f63c8f6c4348ded015ae742370d9caf2efab280e1ba7c8c848a",
+  "plucSha256": "83dfbc92344eb01df30a7c4c4446cb464626dde345d74b358d030986d5654ef8",
+  "leanModule": "CabolBlasterSafety.Fixed.Ctf01SellNftFixed",
+  "leanTheorem": "safety_holds",
+  "leanStatement": "forall ctx, Canonical ctx -> AcceptsFixed ctx -> Safe ctx",
+  "acceptsScope": "specification-level mirror of the fixed CABOL checks (AcceptsFixed over ScriptContext decoders); NOT compiled-UPLC CEK. Compiled-contract binding is the pluc/Eval_reference replay in this script.",
+  "axioms": [
+    "propext",
+    "Quot.sound"
+  ],
+  "exploit": {
+    "context": "test/blaster_safety/receipts/ctf-01-sell-nft.json counterexamplePlutusDataHex",
+    "pluc": "reject",
+    "Eval_reference": "reject"
+  },
+  "control": {
+    "description": "exploit ctx* with only the defect repaired (see driver patch)",
+    "pluc": "accept",
+    "Eval_reference": "accept",
+    "plucCpu": 16535794,
+    "plucMem": 63382,
+    "contextCborSha256": "c9854b7faec5973db17f868262098f81e5fbb8b4b9f7f3ea5b0099f3a688240c"
+  },
+  "universalSafetyProved": true,
+  "limits": "specification-level mirror of the fixed CABOL checks (AcceptsFixed over ScriptContext decoders); NOT compiled-UPLC CEK. Compiled-contract binding is the pluc/Eval_reference replay in this script."
+}

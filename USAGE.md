@@ -4040,6 +4040,21 @@ reference exe FAILS the suite with a message naming `make reference-exes`
 
 ## Blaster theorem verification
 
+Defensive specification checks are separate from contract falsification:
+`make test-blaster-safety-decoders` checks the finite vesting range decoder,
+its safety boundaries, and multi-token quantity lookup in Lean. It imports
+no counterexample modules. It requires the existing safety workspace's
+vendor dependencies; prepare those with
+`python3 -c 'import scripts.verify_blaster_safety as v; v.ensure_vendor()'`.
+Use the pinned `blaster-proof-tools` Lake binary via `LAKE` when needed.
+
+`nix develop -c make test-blaster-fixed-vesting` compiles the separate repaired
+vesting source and checks seven boundary/signature cases with `pluc` and
+`Eval_reference`. It writes a runtime receipt and
+`lode/BLASTER_FIXED_SAFETY_STATUS.{json,md}`. These concrete checks do not
+establish `∀ ctx, Canonical ctx → Accepts fixedUplc ctx → Safe ctx`; that
+compiled-UPLC theorem remains pending. The baseline contracts are unchanged.
+
 v0.6.0 milestone figures (v0.6.0 final integration, 2026-12-18):
 **15/24** verified Lean 4 Blaster product closures (480/480 generator
 tests, 24/24 generator-identity checks; registry in

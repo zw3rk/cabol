@@ -1,0 +1,36 @@
+{
+  "id": "ctf-02-vesting",
+  "status": "repaired-valid",
+  "safetyInvariant": "Every accepted unlock transaction has validRange.start >= lockTime (funds cannot be unlocked early).",
+  "source": "test/blaster_safety/fixed/ctf-02-vesting_fixed.cabol",
+  "sourceSha256": "8b7c29c92a8a993ce84cf104da402b80127bdb61594bca42c32d4c643e2aed1b",
+  "cabolHash": "8b7c29c92a8a993ce84cf104da402b80127bdb61594bca42c32d4c643e2aed1b",
+  "uplcSha256": "f57422afd045be591bd0743232df948185afa35af42a95dcc4fe46d7fc983263",
+  "uplcHash": "f57422afd045be591bd0743232df948185afa35af42a95dcc4fe46d7fc983263",
+  "compilerSha256": "8a3964c4550ae438d4aa875305940acaee68501dffea12dd7c113d66a6dce636",
+  "driverSha256": "d1dca3c810768f63c8f6c4348ded015ae742370d9caf2efab280e1ba7c8c848a",
+  "plucSha256": "83dfbc92344eb01df30a7c4c4446cb464626dde345d74b358d030986d5654ef8",
+  "leanModule": "CabolBlasterSafety.Fixed.Ctf02VestingFixed",
+  "leanTheorem": "safety_holds",
+  "leanStatement": "forall ctx, Canonical ctx -> AcceptsFixed ctx -> Safe ctx",
+  "acceptsScope": "specification-level mirror of the fixed CABOL checks (AcceptsFixed over ScriptContext decoders); NOT compiled-UPLC CEK. Compiled-contract binding is the pluc/Eval_reference replay in this script.",
+  "axioms": [
+    "propext",
+    "Quot.sound"
+  ],
+  "exploit": {
+    "context": "test/blaster_safety/receipts/ctf-02-vesting.json counterexamplePlutusDataHex",
+    "pluc": "reject",
+    "Eval_reference": "reject"
+  },
+  "control": {
+    "description": "exploit ctx* with only the defect repaired (see driver patch)",
+    "pluc": "accept",
+    "Eval_reference": "accept",
+    "plucCpu": 9810791,
+    "plucMem": 42598,
+    "contextCborSha256": "40c305074425d34536c311837fbdaf22e4e73d86ab717a10c68c0fa8dabd2828"
+  },
+  "universalSafetyProved": true,
+  "limits": "specification-level mirror of the fixed CABOL checks (AcceptsFixed over ScriptContext decoders); NOT compiled-UPLC CEK. Compiled-contract binding is the pluc/Eval_reference replay in this script."
+}
