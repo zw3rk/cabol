@@ -157,19 +157,20 @@ KEYWORDS = {
     "moriarty": ["language", "agreement", "state", "action", "requires", "let", "next", "ensures", "emit", "asset", "transfer", "liability"],
 }
 TOKEN_RE = re.compile(
-    r"(?P<comment>:-.*$|//.*$|/\*.*?\*/|#[^\n]*|--)"
+    r"(?P<comment>%[^\n]*|//[^\n]*|/\*.*?\*/|#[^\n]*|--[^\n]*)"
     r"|(?P<string>\"(?:[^\"\\]|\\.)*\"|'(?:[^'\\]|\\.)*')"
     r"|(?P<number>\b\d[\d_]*\b)"
-    r"|(?P<word>[A-Za-z_][A-Za-z0-9_'.\-]*)", re.MULTILINE | re.DOTALL)
+    r"|(?P<word>[A-Za-z_][A-Za-z0-9_'.\-]*)", re.DOTALL)
+SPAN_OPEN_RE = re.compile(r'<span class="(tok-[a-z])">')
 
 
 def highlight_code(text: str, lang: str) -> str:
     words = {w.lower() for w in KEYWORDS.get(lang, [])}
     ci = lang in ("cabol", "adabasic")
 
-    def repl(m: re.Match) -> str:
+    def token(m: re.Match) -> str:
         kind = m.lastgroup
-        tok = html.escape(m.group(0))
+        tok = html.escape(m.group(0), quote=False)
         if kind == "comment":
             return f'<span class="tok-c">{tok}</span>'
         if kind == "string":
@@ -182,10 +183,31 @@ def highlight_code(text: str, lang: str) -> str:
             return f'<span class="tok-t">{tok}</span>'
         return tok
 
-    # Escape first, then highlight on the escaped text (tokens contain no
-    # HTML metacharacters except quotes handled below).
-    escaped = html.escape(text, quote=False)
-    return TOKEN_RE.sub(repl, escaped)
+    # Tokenise the raw text and escape each gap/token exactly once.
+    out, pos = [], 0
+    for m in TOKEN_RE.finditer(text):
+        out.append(html.escape(text[pos:m.start()], quote=False))
+        out.append(token(m))
+        pos = m.end()
+    out.append(html.escape(text[pos:], quote=False))
+    return "".join(out)
+
+
+def greenbar_lines(highlighted: str) -> str:
+    """Split highlighted source into numbered `.ln` rows (tokens never nest)."""
+    lines = highlighted.split("\n")
+    if len(lines) > 1 and lines[-1] == "":
+        lines.pop()
+    rows, carry = [], None
+    for n, line in enumerate(lines, 1):
+        if carry:
+            line = f'<span class="{carry}">' + line
+        opens = SPAN_OPEN_RE.findall(line)
+        carry = opens[-1] if len(opens) > line.count("</span>") else None
+        if carry:
+            line += "</span>"
+        rows.append(f'<span class="ln" data-n="{n}">{line or " "}</span>')
+    return "".join(rows)
 
 
 def render_html(data: dict) -> str:
@@ -203,9 +225,11 @@ def render_html(data: dict) -> str:
             cls = "" if (w == WORKLOADS[0] and lang == "cabol") else " hidden"
             panels.append(
                 f'<div class="src-panel{cls}" data-w="{html.escape(w)}" data-lang="{html.escape(lang)}">'
-                f'<p class="srcpath">{html.escape(label)} · {html.escape(src["path"])} · '
+                f'<p class="srcpath"><b>{html.escape(label)}</b> {html.escape(src["path"])} · '
                 f'{src["lines"]} lines</p>'
-                f'<pre class="src">{highlighted[w][lang]}</pre></div>')
+                f'<div class="greenbar" tabindex="0" role="region" '
+                f'aria-label="{html.escape(label)} {html.escape(w)} source listing">'
+                f'<pre class="src">{greenbar_lines(highlighted[w][lang])}</pre></div></div>')
     page = page.replace("__SOURCE_TABS__", "\n".join(panels))
     m = re.search(r"<script>(.*?)</script>", page, re.DOTALL)
     if not m:
@@ -220,173 +244,482 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>CABOL Midnight Performance Shootout</title>
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<title>TURBO · CABOL B-Side: Midnight Shootout</title>
+<meta name="description" content="Turbo CABOL B-Side: the 9-language Midnight ZKIR shootout. CABOL, PasCard, AdaBasic, CardaLog and Karda against live compactc, with measured toolchain provenance, metrics, sources, verdict parity and live ZK proving.">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' __CSP_SCRIPT_HASH__; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <style>
-  :root {
-    --bg: #101418; --surface: #171d24; --surface-2: #1f2731; --border: #2e3947;
-    --text: #e8eef4; --muted: #9aa8b5; --accent: #4cc2a5; --amber: #e0a83e;
-    --red: #ef6a5e; --blue: #5ea8e8;
-    --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-  }
-  * { box-sizing: border-box; }
-  body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--sans); line-height: 1.55; }
-  .wrap { max-width: 1240px; margin: 0 auto; padding: 28px 24px 72px; }
-  header { display: flex; justify-content: space-between; align-items: flex-end; flex-wrap: wrap; gap: 16px; padding-bottom: 20px; border-bottom: 1px solid var(--border); }
-  h1 { margin: 0 0 6px; font-size: clamp(1.55rem, 3vw, 2.2rem); letter-spacing: -0.02em; }
-  h2 { margin: 0; font-size: 1.22rem; }
-  .sub { color: var(--muted); font-size: 0.95rem; margin: 0; max-width: 78ch; }
-  .pill { font-family: var(--mono); font-size: 0.78rem; color: var(--accent); background: rgba(76,194,165,0.12); border: 1px solid rgba(76,194,165,0.35); padding: 5px 11px; border-radius: 999px; }
-  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; margin: 24px 0 8px; }
-  .kpi { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 16px 18px; }
-  .kpi-lbl { font-size: 0.76rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
-  .kpi-val { font-size: 1.7rem; font-weight: 700; margin: 4px 0; font-variant-numeric: tabular-nums; }
-  .kpi-sub { font-size: 0.82rem; color: var(--muted); }
-  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 20px 22px; margin: 22px 0; }
-  .card-head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 14px; }
-  .controls { display: flex; gap: 8px; flex-wrap: wrap; }
-  .btn { background: var(--surface-2); color: var(--muted); border: 1px solid var(--border); padding: 6px 12px; border-radius: 7px; cursor: pointer; font-size: 0.83rem; font-weight: 600; }
-  .btn:hover { color: var(--text); border-color: var(--accent); }
-  .btn.active { background: rgba(76,194,165,0.16); color: var(--text); border-color: var(--accent); }
-  .btn:focus-visible, select:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
-  .bar-list { display: flex; flex-direction: column; gap: 9px; margin-top: 6px; }
-  .bar-item { display: grid; grid-template-columns: 130px 1fr 110px; align-items: center; gap: 10px; font-size: 0.86rem; }
-  .bar-name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .bar-track { height: 18px; background: #0b0f13; border: 1px solid var(--border); border-radius: 5px; overflow: hidden; }
-  .bar-fill { height: 100%; background: var(--accent); transition: width 0.25s ease; }
-  .bar-fill.ref { background: repeating-linear-gradient(45deg, #45525f, #45525f 6px, #39434d 6px, #39434d 12px); }
-  .bar-val { font-family: var(--mono); text-align: right; font-size: 0.8rem; font-variant-numeric: tabular-nums; color: var(--muted); }
-  .note { color: var(--muted); font-size: 0.85rem; }
-  .warn { color: var(--amber); font-size: 0.85rem; }
-  .table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 8px; margin-top: 10px; }
-  table { width: 100%; border-collapse: collapse; font-size: 0.84rem; }
-  th, td { padding: 8px 11px; text-align: left; border-bottom: 1px solid var(--border); vertical-align: top; }
-  th { background: var(--surface-2); font-size: 0.74rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
-  tr:last-child td { border-bottom: none; }
-  td.num, th.num { text-align: right; font-family: var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
-  .mono { font-family: var(--mono); font-size: 0.76rem; word-break: break-all; }
-  .badge-ok { background: rgba(76,194,165,0.15); color: var(--accent); padding: 2px 8px; border-radius: 999px; font-family: var(--mono); font-size: 0.72rem; white-space: nowrap; }
-  .badge-na { background: rgba(224,168,62,0.14); color: var(--amber); padding: 2px 8px; border-radius: 999px; font-family: var(--mono); font-size: 0.72rem; white-space: nowrap; }
-  .badge-no { background: rgba(239,106,94,0.14); color: var(--red); padding: 2px 8px; border-radius: 999px; font-family: var(--mono); font-size: 0.72rem; white-space: nowrap; }
-  pre.src { background: #0b0f13; border: 1px solid var(--border); border-radius: 8px; padding: 14px 16px; overflow-x: auto; font-family: var(--mono); font-size: 0.8rem; line-height: 1.5; margin: 0; }
-  pre.src .tok-k { color: #7dd3fc; font-weight: 600; }
-  pre.src .tok-s { color: #a5d6a7; }
-  pre.src .tok-n { color: #f0b26b; }
-  pre.src .tok-c { color: #7d8b99; font-style: italic; }
-  pre.src .tok-t { color: #d8b4fe; }
-  .srcpath { font-family: var(--mono); font-size: 0.74rem; color: var(--muted); margin: 0 0 8px; }
-  select { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); border-radius: 7px; padding: 6px 10px; font-size: 0.83rem; }
-  footer { margin-top: 30px; padding-top: 16px; border-top: 1px solid var(--border); color: var(--muted); font-size: 0.82rem; }
-  .hidden { display: none; }
-  @media (max-width: 560px) {
-    .bar-item { grid-template-columns: 1fr; gap: 4px; }
-    .bar-name { white-space: normal; }
-    .bar-val { text-align: left; }
-    footer, footer code { overflow-wrap: anywhere; }
-    .wrap { padding: 20px 14px 56px; }
-  }
+@font-face{font-family:"Archivo Black";font-style:normal;font-weight:400;font-display:swap;src:url("fonts/archivo-black-400.woff2") format("woff2")}
+@font-face{font-family:"Space Grotesk";font-style:normal;font-weight:400;font-display:swap;src:url("fonts/space-grotesk-400.woff2") format("woff2")}
+@font-face{font-family:"Space Grotesk";font-style:normal;font-weight:700;font-display:swap;src:url("fonts/space-grotesk-700.woff2") format("woff2")}
+@font-face{font-family:"Space Mono";font-style:normal;font-weight:400;font-display:swap;src:url("fonts/space-mono-400.woff2") format("woff2")}
+@font-face{font-family:"Space Mono";font-style:normal;font-weight:700;font-display:swap;src:url("fonts/space-mono-700.woff2") format("woff2")}
+:root{
+  --ink:#0d0d0d; --paper:#f3ecdc; --card:#fffdf6; --hot:#d7261b; --blue:#1d3cff; --acc:#ffd23f;
+  --mn:#0e1033; --mn2:#1b1e55; --mn-line:#2b2e66; --mn-dim:#a9a6d8;
+  --disp:"Archivo Black","Arial Black","Helvetica Neue",Impact,system-ui,sans-serif;
+  --sans:"Space Grotesk",system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  --mono:"Space Mono","JetBrains Mono","IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  --b:4px solid var(--ink);
+  --dots:radial-gradient(rgba(13,13,13,.13) 1px,transparent 1.4px) 0 0/7px 7px;
+  --stars:radial-gradient(rgba(255,255,255,.2) 1px,transparent 1.6px) 0 0/13px 13px;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--paper);background-image:var(--dots);color:var(--ink);font:16px/1.5 var(--sans);
+  -webkit-font-smoothing:antialiased;overflow-x:hidden}
+a{color:inherit}
+code,kbd,pre,.mono{font-family:var(--mono)}
+code{font-size:.9em}
+.wrap{max-width:1320px;margin:0 auto;padding:0 28px}
+.sr{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap}
+.sr:focus,.sr:focus-visible{position:absolute!important;width:auto;height:auto;overflow:visible;clip:auto;clip-path:none;margin:0;padding:8px 14px;white-space:nowrap;background:var(--ink);color:var(--paper);z-index:100;font:700 13px/1.2 var(--mono)}
+:focus-visible{outline:4px dashed var(--blue);outline-offset:3px}
+button,select{font:inherit;color:inherit}
+.hidden{display:none}
+
+/* ------------------------------------------------------------ masthead */
+.topline{background:var(--ink);color:var(--paper);font:700 12px/1.3 var(--mono);letter-spacing:.12em;text-transform:uppercase}
+.topline .wrap{display:flex;gap:10px 18px;justify-content:space-between;align-items:center;padding-top:10px;padding-bottom:10px;flex-wrap:wrap}
+.topline b{color:var(--acc)}
+.topline a{text-decoration:none;border-bottom:2px solid var(--acc);padding-bottom:1px}
+.topline a:hover{color:var(--acc)}
+.topline a:focus-visible{outline:3px dashed var(--acc);outline-offset:3px}
+.cover{border-bottom:var(--b);position:relative;overflow:hidden}
+.cover .wrap{position:relative;padding-top:18px;padding-bottom:40px}
+.mast{display:flex;align-items:flex-end;justify-content:space-between;gap:20px;border-bottom:8px solid var(--ink);padding-bottom:12px}
+.logo{margin:0;font:400 clamp(52px,8vw,128px)/.84 var(--disp);letter-spacing:-.035em;text-transform:uppercase;min-width:0}
+.logo .row{display:block;white-space:nowrap}
+.logo .w1{color:var(--ink)}
+.logo .dot{display:inline-block;width:.22em;height:.22em;background:var(--hot);border:.04em solid var(--ink);vertical-align:.28em;margin:0 .06em;border-radius:50%}
+.logo .w2{color:var(--acc);-webkit-text-stroke:.035em var(--ink);paint-order:stroke fill;text-shadow:.045em .045em 0 var(--ink)}
+.logo .bs{display:block;margin-top:.2em;font-size:.42em;line-height:1.05;letter-spacing:-.015em}
+.logo .bs b{font-weight:400;background:var(--mn);background-image:var(--stars);color:#fff;padding:.02em .16em 0;box-shadow:.09em .09em 0 var(--hot);
+  box-decoration-break:clone;-webkit-box-decoration-break:clone}
+.issue{flex:none;font:700 12px/1.35 var(--mono);text-transform:uppercase;text-align:right;letter-spacing:.06em}
+.issue .price{display:inline-block;margin-top:8px;background:var(--ink);color:var(--paper);padding:6px 9px;font-size:12px;letter-spacing:.04em;max-width:100%}
+.coverline{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:40px;margin-top:28px;align-items:start}
+.cl-kick{display:inline-block;background:var(--ink);color:var(--acc);font:700 13px/1 var(--mono);letter-spacing:.14em;padding:8px 10px;text-transform:uppercase}
+.cl-h{margin:14px 0 0;font:400 clamp(34px,4.6vw,68px)/1.06 var(--disp);letter-spacing:-.02em;text-transform:uppercase}
+.cl-h mark{background:var(--acc);color:var(--ink);padding:.01em .09em;box-decoration-break:clone;-webkit-box-decoration-break:clone}
+.cl-dek{font-size:18px;line-height:1.5;max-width:38em;margin:18px 0 0}
+.cl-acts{display:flex;flex-wrap:wrap;gap:14px;margin-top:24px}
+.btn{all:unset;box-sizing:border-box;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;border:3px solid var(--ink);background:var(--card);
+  font:400 14px/1.1 var(--disp);text-transform:uppercase;padding:11px 14px;box-shadow:5px 5px 0 var(--ink);transition:transform .1s,box-shadow .1s;text-decoration:none;color:var(--ink);text-align:center}
+.btn:hover{transform:translate(-2px,-2px);box-shadow:7px 7px 0 var(--ink)}
+.btn:active{transform:translate(4px,4px);box-shadow:1px 1px 0 var(--ink)}
+.btn.acc{background:var(--acc)}.btn.ink{background:var(--ink);color:var(--paper)}
+.btn:focus-visible{outline:4px dashed var(--blue);outline-offset:3px}
+
+/* cover tally: KPI tiles on a Midnight panel */
+.tally{position:relative;background:var(--card);border:var(--b);box-shadow:12px 12px 0 var(--ink);min-width:0}
+.tally-h{padding:16px 18px 14px;border-bottom:var(--b);background:var(--mn);background-image:var(--stars);color:#fff}
+.tally-h span{display:inline-block;font:700 11px/1 var(--mono);letter-spacing:.14em;text-transform:uppercase;background:var(--paper);color:var(--ink);padding:5px 7px}
+.tally-h h2{margin:10px 0 0;font:400 clamp(26px,2.8vw,38px)/.95 var(--disp);text-transform:uppercase;letter-spacing:-.01em;padding-right:110px}
+.mn-badge{position:absolute;right:-14px;top:-30px;z-index:3;display:grid;place-items:center;align-content:center;gap:4px;text-align:center;width:118px;height:118px;border-radius:50%;
+  background:var(--acc);color:var(--ink);border:4px solid var(--ink);box-shadow:5px 5px 0 var(--ink);transform:rotate(9deg);padding:12px}
+.mn-badge b{font:400 15px/1 var(--disp);text-transform:uppercase}
+.mn-badge i{font:700 9px/1.2 var(--mono);font-style:normal;text-transform:uppercase;letter-spacing:.06em}
+.kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+.kpi{padding:12px 14px;min-width:0;border-top:3px solid var(--ink)}
+.kpi:nth-child(-n+2){border-top:0}
+.kpi:nth-child(2n){border-left:3px solid var(--ink)}
+.kpi:nth-child(4n+1),.kpi:nth-child(4n){background:#fff}
+.kpi-lbl{font:700 11px/1.3 var(--mono);text-transform:uppercase;letter-spacing:.08em}
+.kpi-val{font:400 clamp(24px,2.6vw,34px)/1.05 var(--disp);font-variant-numeric:tabular-nums;margin:6px 0 4px}
+.kpi-sub{font-size:13px;line-height:1.35;color:#4a463e}
+
+/* ------------------------------------------------------------ deck bar */
+.deck{position:sticky;top:0;z-index:50;background:var(--ink);color:var(--paper);border-bottom:5px solid var(--acc)}
+.deck .wrap{display:flex;align-items:center;gap:8px;padding-top:9px;padding-bottom:9px;overflow-x:auto;scrollbar-width:none}
+.deck .wrap::-webkit-scrollbar{display:none}
+.deck .brand{font:400 18px/1 var(--disp);white-space:nowrap;text-decoration:none;margin-right:8px}
+.deck .brand i{font-style:normal;color:var(--acc)}
+.chip{display:inline-flex;align-items:center;gap:7px;padding:6px 8px;border:2px solid #4a4a4a;font:700 12px/1 var(--mono);text-transform:uppercase;white-space:nowrap;text-decoration:none;flex:none}
+.chip b{color:var(--acc)}
+.chip:hover{border-color:var(--paper)}
+.chip:focus-visible{outline:4px dashed var(--acc);outline-offset:2px}
+.go{box-sizing:border-box;cursor:pointer;margin-left:auto;flex:none;background:var(--acc);color:var(--ink);border:3px solid var(--paper);text-decoration:none;
+  font:400 15px/1 var(--disp);text-transform:uppercase;padding:10px 14px;white-space:nowrap;box-shadow:4px 4px 0 var(--hot);transition:transform .1s,box-shadow .1s}
+.go:hover{transform:translate(-2px,-2px);box-shadow:6px 6px 0 var(--hot)}
+.go:active{transform:translate(3px,3px);box-shadow:1px 1px 0 var(--hot)}
+.go:focus-visible{outline:4px dashed var(--acc);outline-offset:3px}
+
+/* ------------------------------------------------------------ sections */
+section{padding:72px 0 10px;scroll-margin-top:62px}
+.sec-h{display:grid;grid-template-columns:auto 1fr;gap:22px;align-items:end;margin-bottom:30px;border-bottom:var(--b);padding-bottom:16px}
+.sec-no{font:400 clamp(56px,7vw,100px)/.8 var(--disp);background:var(--acc);border:var(--b);box-shadow:8px 8px 0 var(--ink);padding:12px 14px 6px}
+.sec-no.mn{background:var(--mn);background-image:var(--stars);color:#fff}
+.kicker{margin:0;font:700 13px var(--mono);letter-spacing:.14em;text-transform:uppercase}
+.sec-h h2{margin:4px 0 0;font:400 clamp(34px,5vw,72px)/.92 var(--disp);text-transform:uppercase;letter-spacing:-.025em;overflow-wrap:anywhere}
+.dek{margin:10px 0 0;font-size:17px;max-width:52em}
+.note{font-size:13px;line-height:1.45}
+
+/* ------------------------------------------------------------ paper sheets + tables */
+.sheet{background:var(--card);border:var(--b);box-shadow:10px 10px 0 var(--ink);min-width:0;margin-top:30px}
+.sheet:first-child{margin-top:0}
+.sheet-h{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between;padding:12px 14px;border-bottom:var(--b);background:var(--ink);color:var(--paper)}
+.sheet-h h3{margin:0;font:400 20px/1.1 var(--disp);text-transform:uppercase}
+.sheet-h h3 small{display:block;font:700 11px/1.4 var(--mono);color:var(--acc);letter-spacing:.12em}
+.sheet-h .note{font:700 12px/1.4 var(--mono);color:#d8d2c3;text-transform:uppercase;letter-spacing:.04em}
+.sheet-b{padding:14px}
+.sheet-b>p{margin:0 0 12px}
+.table-wrap{overflow-x:auto;border:3px solid var(--ink);background:#fff}
+table{width:100%;border-collapse:collapse;font-size:13.5px}
+th,td{padding:7px 10px;text-align:left;border-bottom:2px solid var(--ink);vertical-align:top}
+th{background:var(--acc);font:700 11px/1.25 var(--mono);text-transform:uppercase;letter-spacing:.07em;border-bottom:3px solid var(--ink)}
+tbody tr:nth-child(even) td{background:#faf5e6}
+tbody tr:last-child td{border-bottom:0}
+td.num,th.num{text-align:right;font-family:var(--mono);font-variant-numeric:tabular-nums;white-space:nowrap}
+td .note{color:#4a463e}
+tbody td:first-child,tbody td:nth-child(2){white-space:nowrap}
+.mono{font-size:12px;word-break:break-all}
+td.mono{min-width:17em}
+table.dense{font-size:12.5px}
+table.dense th,table.dense td{padding:6px 7px}
+table.dense .badge-ok,table.dense .badge-na,table.dense .badge-no{font-size:10px;padding:3px 5px;letter-spacing:0}
+#prov-body td:last-child{min-width:24em}
+.badge-ok,.badge-na,.badge-no{display:inline-block;font:700 11px/1.1 var(--mono);text-transform:uppercase;letter-spacing:.03em;padding:4px 6px;border:2px solid var(--ink);white-space:nowrap}
+.badge-ok{background:var(--ink);color:#7dff7a}
+.badge-na{background:#fff7cf;color:var(--ink)}
+.badge-no{background:var(--hot);color:#fff;border-color:var(--hot)}
+.fine{margin:14px 0 0;font:12px/1.55 var(--mono);color:#3b3b3b;border-left:4px solid var(--hot);padding-left:10px;overflow-wrap:anywhere}
+.sheet-h select{background:var(--ink);color:var(--paper);border:3px solid var(--acc);font:700 12px/1 var(--mono);text-transform:uppercase;padding:7px 8px;cursor:pointer;max-width:100%}
+.sheet-h select:focus-visible{outline:3px dashed var(--acc);outline-offset:2px}
+
+/* ------------------------------------------------------------ control tabs (dark bars) */
+.ctl{display:grid;gap:10px;min-width:0}
+.ctl-row{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center;min-width:0}
+.ctl-lbl{font:700 11px/1 var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--mn-dim);min-width:74px}
+.controls{display:flex;gap:6px;flex-wrap:wrap;min-width:0;flex:1 1 280px}
+.tab{all:unset;box-sizing:border-box;cursor:pointer;border:2px solid currentColor;padding:6px 10px;font:700 12px/1.15 var(--mono);text-transform:uppercase;letter-spacing:.05em;overflow-wrap:anywhere}
+.tab:hover{background:rgba(255,255,255,.1)}
+.tab[aria-pressed="true"]{background:var(--acc);color:var(--ink);border-color:var(--acc)}
+.tab:focus-visible{outline:3px dashed var(--acc);outline-offset:2px}
+
+/* ------------------------------------------------------------ arcade cabinet (metric chart) */
+.cab{background:var(--mn);color:#f6f2e8;border:var(--b);box-shadow:12px 12px 0 var(--ink);position:relative;overflow:hidden;min-width:0}
+.cab::after{content:"";position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(to bottom,rgba(255,255,255,.035) 0 1px,transparent 1px 3px);z-index:3}
+.cab-h{padding:20px 22px 14px;border-bottom:3px solid var(--mn-line);display:flex;flex-wrap:wrap;gap:12px 22px;align-items:end;justify-content:space-between;background-image:var(--stars)}
+.cab-h h3{margin:0;font:400 clamp(34px,4.6vw,60px)/.85 var(--disp);text-transform:uppercase;color:var(--acc);text-shadow:4px 4px 0 var(--hot);letter-spacing:.02em}
+.cab-h p{margin:0;font:700 12px/1.4 var(--mono);text-transform:uppercase;letter-spacing:.1em;color:var(--mn-dim)}
+.cab .ctl{padding:14px 22px;border-bottom:3px solid var(--mn-line)}
+.bar-list{display:flex;flex-direction:column;padding:10px 0 12px}
+.bar-item{display:grid;grid-template-columns:170px minmax(0,1fr) 150px;align-items:center;gap:12px;padding:8px 22px;font:700 14px/1.2 var(--mono);text-transform:uppercase}
+.bar-name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:flex;align-items:center;gap:8px;min-width:0}
+.bar-name b{font-weight:700;padding:3px 5px;box-shadow:inset 0 0 0 2px #6f6ca3}
+.bar-item.fam .bar-name b{background:var(--c);color:var(--ink);box-shadow:none}
+.bar-item.fam .bar-name::after{content:"★";color:var(--c);font-size:12px}
+.bar-track{height:14px;background:var(--mn2);position:relative;overflow:hidden}
+.bar-fill{height:100%;background:#8e8bb8;transition:width .45s cubic-bezier(.2,.85,.2,1)}
+.bar-item.fam .bar-fill{background:var(--c)}
+.bar-fill.ref,.bar-item.ref .bar-track{background:repeating-linear-gradient(45deg,#45487a 0 6px,#2c2f63 6px 12px)}
+.bar-item.ref .bar-val{color:var(--mn-dim)}
+.bar-val{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.cab-f{display:flex;flex-wrap:wrap;gap:8px 20px;justify-content:space-between;padding:14px 22px 18px;border-top:3px solid var(--mn-line);font:12px/1.45 var(--mono);color:var(--mn-dim)}
+.cab-f .note{font-size:12px;color:#f6f2e8}
+.cab-f i{display:inline-block;width:12px;height:12px;border:2px solid #f6f2e8;vertical-align:-1px;margin-right:5px}
+.cab-f .lg-fam{background:var(--acc)}
+.cab-f .lg-ref{background:repeating-linear-gradient(45deg,#45487a 0 3px,#2c2f63 3px 6px)}
+.cab-f .blink{color:var(--acc);font-weight:700;animation:blink 1.1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+
+/* ------------------------------------------------------------ Midnight B-side panel (live proving) */
+.bside{background:var(--card);border:var(--b);box-shadow:12px 12px 0 var(--ink);min-width:0}
+.bs-top{position:relative;padding:18px 18px 16px;border-bottom:var(--b);color:#fff;background:var(--mn);background-image:var(--stars);display:flex;flex-wrap:wrap;gap:12px 20px;align-items:end;justify-content:space-between}
+.bs-side{display:inline-block;font:700 11px/1 var(--mono);letter-spacing:.14em;text-transform:uppercase;background:var(--paper);color:var(--ink);padding:5px 7px}
+.bs-top h3{margin:12px 0 0;font:400 clamp(30px,3.8vw,50px)/.92 var(--disp);text-transform:uppercase;letter-spacing:-.02em}
+.bs-top p{margin:8px 0 0;font:700 13px/1.3 var(--mono);text-transform:uppercase;letter-spacing:.06em;color:#d9d6ff}
+.scope{background:var(--acc);color:var(--ink);border:3px solid var(--ink);font:700 12px/1.35 var(--mono);text-transform:uppercase;letter-spacing:.04em;padding:8px 10px;
+  transform:rotate(2deg);box-shadow:4px 4px 0 var(--ink);max-width:420px}
+.bs-body{padding:16px 18px 18px}
+.bs-body>p{margin:0 0 14px}
+
+/* ------------------------------------------------------------ greenbar listing */
+.srcpath{margin:0;padding:8px 14px;border-bottom:var(--b);background:#fff7cf;font:12px/1.4 var(--mono);overflow-wrap:anywhere}
+.srcpath b{display:inline-block;background:var(--ink);color:var(--acc);padding:2px 6px;margin-right:6px;font-size:11px;text-transform:uppercase;letter-spacing:.08em}
+.greenbar{--lh:21px;position:relative;max-height:560px;overflow:auto;padding:0 40px;
+  background:
+    radial-gradient(circle at 16px 10.5px,var(--paper) 5px,#8c8778 5.6px,transparent 6.4px) 0 0/40px 42px repeat-y local,
+    radial-gradient(circle at 24px 10.5px,var(--paper) 5px,#8c8778 5.6px,transparent 6.4px) 100% 0/40px 42px repeat-y local,
+    repeating-linear-gradient(to bottom,#dcedd6 0 calc(var(--lh)*3),#fffef8 calc(var(--lh)*3) calc(var(--lh)*6)) local}
+.greenbar:focus-visible{outline:4px dashed var(--blue);outline-offset:-4px}
+.greenbar pre{margin:0;padding:0;font:13px/var(--lh) var(--mono);color:#1a1a1a;border-left:2px dashed #b9b29f;border-right:2px dashed #b9b29f;min-width:max-content}
+.greenbar .ln{display:block;padding:0 14px 0 0;white-space:pre}
+.greenbar .ln::before{content:attr(data-n);display:inline-block;width:3.2em;padding-right:1em;text-align:right;color:#8a846f;user-select:none}
+.greenbar .tok-k{color:#0d0d0d;font-weight:700}.greenbar .tok-c{color:#6f6a5b;font-style:italic}.greenbar .tok-s{color:#a3240f}
+.greenbar .tok-n{color:#1d3cff}.greenbar .tok-t{color:#6a2bb8}
+
+/* ------------------------------------------------------------ footer */
+footer{margin-top:80px;background:var(--ink);color:#d8d2c3;padding:34px 0 40px;border-top:5px solid var(--acc);font:13px/1.55 var(--mono)}
+footer .wrap{display:flex;flex-wrap:wrap;gap:12px 30px;justify-content:space-between;align-items:baseline}
+footer b{color:var(--acc)}
+footer a{color:var(--paper)}
+footer code{color:#fff}
+
+/* ------------------------------------------------------------ responsive */
+@media (max-width:1180px){
+  .coverline{grid-template-columns:minmax(0,1fr)}
+  .tally{max-width:720px}
+}
+@media (max-width:760px){
+  .wrap{padding:0 16px}
+  .mast{flex-direction:column;align-items:flex-start}
+  .logo{font-size:20vw;line-height:.84}
+  .logo .row{white-space:normal}
+  .logo .w1,.logo .w2{display:block}
+  .logo .dot{display:none}
+  .logo .bs{font-size:.4em}
+  .issue{text-align:left}
+  .sec-h{grid-template-columns:1fr}
+  .sec-no{justify-self:start}
+  .cab-h,.cab .ctl,.cab-f{padding-left:12px;padding-right:12px}
+  .bar-item{grid-template-columns:110px minmax(0,1fr) 120px;padding:8px 12px;font-size:13px}
+  .tally-h h2{padding-right:96px}
+  .mn-badge{right:-6px;top:-34px;width:100px;height:100px}
+  .scope{transform:none}
+}
+@media (max-width: 560px) {
+  .bar-item { grid-template-columns: 1fr; gap: 4px; }
+  .bar-name { white-space: normal; }
+  .bar-val { text-align: left; }
+  footer, footer code { overflow-wrap: anywhere; }
+  .kpis { grid-template-columns: 1fr; }
+  .kpi:nth-child(2n) { border-left: 0; }
+  .kpi:nth-child(2) { border-top: 3px solid var(--ink); }
+  .kpi:nth-child(odd) { background: #fff; }
+  .kpi:nth-child(even) { background: transparent; }
+  .greenbar { padding: 0 6px; background: repeating-linear-gradient(to bottom,#dcedd6 0 calc(var(--lh)*3),#fffef8 calc(var(--lh)*3) calc(var(--lh)*6)) local; }
+  .ctl-lbl { min-width: 0; width: 100%; }
+  .cl-dek { font-size: 16px; }
+}
+@media (prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  *,*::before,*::after{animation:none!important;transition:none!important}
+}
 </style>
 </head>
 <body>
-<div class="wrap">
-  <header>
-    <div>
-      <h1>Midnight Performance Shootout</h1>
-      <p class="sub">CABOL family (CABOL, PasCard, AdaBasic, CardaLog, Karda) measured by real
-      compiler and <code>zkir</code> executions in <code>comparison/midnight-bench/</code>, with live
-      Compact (<code>compactc</code>) compiles per workload, live
-      proof-adapter <code>prove-and-verify</code> attempts per vector, and MinoCrab / Damp
-      shown at their exact pinned revs. Unavailable toolchains carry no metrics.</p>
-    </div>
-    <div class="pill" id="gen-stamp"></div>
-  </header>
-  <div class="kpis" id="kpi-row"></div>
+<a class="sr" href="#main">Skip to the shootout</a>
 
-  <div class="card">
-    <div class="card-head">
-      <h2>1. Toolchain provenance</h2>
-      <span class="note" id="prov-summary"></span>
+<!-- ============================================================= COVER -->
+<header class="cover" id="top">
+  <div class="topline"><div class="wrap">
+    <a href="./index.html">← Back to cabol.dev</a>
+    <span>The magazine of <b>The CABOL Language Family</b> · Side B · Track 1</span>
+    <span>Midnight ZKIR · cabol.dev</span>
+  </div></div>
+  <div class="wrap">
+    <div class="mast">
+      <h1 class="logo" aria-label="Turbo CABOL B-Side: Midnight Shootout"><span class="row"><span class="w1">Turbo</span><span class="dot" aria-hidden="true"></span><span class="w2">Cabol</span></span><span class="bs">B-Side: <b>Midnight Shootout</b></span></h1>
+      <div class="issue">
+        <div>Side B · Track 1<br>9 languages × 4 workloads<br>Midnight ZKIR · live proving</div>
+        <span class="price" id="gen-stamp"></span>
+      </div>
     </div>
-    <p class="sub">Every row is a real host probe from <code>comparison/midnight-bench/manifest.json</code>.
-    Measured compilers are distinguished from reference-only unavailable toolchains; unavailable rows
-    show the exact build/fetch instructions recorded by the runner.</p>
-    <div class="table-wrap"><table>
-      <thead><tr><th>Tool</th><th>Status</th><th>Version</th><th>SHA-256</th><th>Path / instructions</th></tr></thead>
-      <tbody id="prov-body"></tbody>
-    </table></div>
+
+    <div class="coverline">
+      <div>
+        <span class="cl-kick">The shootout</span>
+        <p class="cl-h">Nine languages, four workloads, <mark>zero estimated metrics</mark></p>
+        <p class="cl-dek">The CABOL family (<b>CABOL, PasCard, AdaBasic, CardaLog, Karda</b>) is measured by real
+          compiler and <code>zkir</code> executions in <code>comparison/midnight-bench/</code>, with live
+          Compact (<code>compactc</code>) compiles per workload, live
+          proof-adapter <code>prove-and-verify</code> attempts per vector, and MinoCrab / Damp / Moriarty
+          shown at their exact pinned revs. Unavailable toolchains carry no metrics.</p>
+        <p class="cl-acts"><a class="btn acc" href="#metrics">Hi-scores ▼</a><a class="btn" href="#proving">Live proving ▼</a><a class="btn ink" href="./index.html">← Back to cabol.dev</a></p>
+      </div>
+      <aside class="tally" aria-labelledby="tallyH">
+        <div class="mn-badge" aria-hidden="true"><i>Side B</i><b>Midnight</b><i>ZKIR target</i></div>
+        <div class="tally-h"><span>This issue's numbers</span><h2 id="tallyH">Scorecard</h2></div>
+        <div class="kpis" id="kpi-row"></div>
+      </aside>
+    </div>
   </div>
+</header>
 
-  <div class="card">
-    <div class="card-head">
-      <h2>2. Metric comparison</h2>
-      <div class="controls" id="metric-controls" role="group" aria-label="Metric"></div>
-    </div>
-    <div class="controls" id="workload-controls" role="group" aria-label="Workload" style="margin-bottom:12px;"></div>
-    <div id="chart-note" class="note"></div>
-    <div class="bar-list" id="chart"></div>
-    <div class="table-wrap"><table>
-      <thead><tr>
-        <th>Workload</th><th>Language</th><th>Status</th>
-        <th class="num">Check ms (median)</th><th class="num">Bundle compile ms</th>
-        <th class="num">Bundle bytes</th><th class="num">Circuits</th>
-        <th class="num">Wires</th><th class="num">Body steps</th>
-        <th class="num">Public inputs</th><th class="num">ZKIR bytes</th><th class="num">BZKIR bytes</th>
-      </tr></thead>
-      <tbody id="metrics-body"></tbody>
-    </table></div>
-    <p class="note" id="proving-note"></p>
+<!-- ============================================================= DECK -->
+<nav class="deck" aria-label="Shootout sections">
+  <div class="wrap">
+    <a class="brand" href="#top">T<i>·</i>C</a>
+    <a class="chip" href="#prov"><b>01</b> Provenance</a>
+    <a class="chip" href="#metrics"><b>02</b> Hi-scores</a>
+    <a class="chip" href="#proving"><b>03</b> Live proving</a>
+    <a class="chip" href="#sources"><b>04</b> Sources</a>
+    <a class="chip" href="#parity"><b>05</b> Parity</a>
+    <a class="go" href="https://turbo.cabol.dev/" target="_blank" rel="noopener noreferrer">Open in Turbo ▶</a>
   </div>
+</nav>
 
-  <div class="card">
-    <div class="card-head">
-      <h2>3. Live proving — cabol-midnight-proof-adapter</h2>
-      <span class="note" id="proving-summary"></span>
+<main id="main">
+<!-- ============================================================= 01 PROVENANCE -->
+<section id="prov" aria-labelledby="provH">
+  <div class="wrap">
+    <header class="sec-h">
+      <span class="sec-no" aria-hidden="true">01</span>
+      <div>
+        <p class="kicker">Side B · Liner notes · real host probes</p>
+        <h2 id="provH">Toolchain provenance</h2>
+        <p class="dek">Every row is a real host probe from <code>comparison/midnight-bench/manifest.json</code>.
+          Measured compilers are distinguished from reference-only unavailable toolchains; unavailable rows
+          show the exact build/fetch instructions recorded by the runner.</p>
+      </div>
+    </header>
+    <div class="sheet">
+      <div class="sheet-h"><h3><small>manifest.json</small>Toolchains on the bench host</h3><span class="note" id="prov-summary"></span></div>
+      <div class="sheet-b"><div class="table-wrap"><table>
+        <thead><tr><th>Tool</th><th>Status</th><th>Version</th><th>SHA-256</th><th>Path / instructions</th></tr></thead>
+        <tbody id="prov-body"></tbody>
+      </table></div></div>
     </div>
-    <p class="sub" id="proving-sub">Every mapped workload × language × vector was executed live through
-    <code>prove-and-verify</code> in the bench run: the adapter interprets the bundle exec-IR,
-    proves over the bundle's own ZKIR circuit and keys, and verifies client-side — accept means
-    a verified proof (real proof bytes, measured prove/verify times), reject means a sound
-    refusal with no proof emitted. Vectors whose circuit or guard is absent in a language are
-    not executed. The certified <code>PURE-HASH-COMMITMENT/commit</code> attempt (in-run compiled
-    commit bundle + adapter) is reported as recorded below.</p>
-    <div class="table-wrap"><table>
-      <thead><tr><th>Workload</th><th>Language</th><th>Vector</th><th>Expected</th>
-      <th class="num">Attempt ms</th><th>Exit</th><th>Adapter error</th><th class="num">Proof bytes</th></tr></thead>
-      <tbody id="proving-body"></tbody>
-    </table></div>
-    <p class="note" id="certified-note"></p>
   </div>
+</section>
 
-  <div class="card">
-    <div class="card-head">
-      <h2>4. Sources — all languages, all workloads</h2>
-      <div class="controls" id="src-workload-controls" role="group" aria-label="Source workload"></div>
+<!-- ============================================================= 02 METRICS -->
+<section id="metrics" aria-labelledby="metricsH">
+  <div class="wrap">
+    <header class="sec-h">
+      <span class="sec-no" aria-hidden="true">02</span>
+      <div>
+        <p class="kicker">Side B · The shootout · lower is better</p>
+        <h2 id="metricsH">Metric comparison</h2>
+        <p class="dek">Pick a score and a stage. Bars are scaled to the largest measured value for that workload;
+          striped rows are reference-only toolchains with no runnable compiler on the bench host, so they carry no number.</p>
+      </div>
+    </header>
+    <div class="cab" aria-labelledby="cabTitle">
+      <div class="cab-h">
+        <h3 id="cabTitle">Hi-Scores</h3>
+        <p>9 entries · Midnight ZKIR<br>Source · results.json</p>
+      </div>
+      <div class="ctl">
+        <div class="ctl-row"><span class="ctl-lbl" aria-hidden="true">Score</span><div class="controls" id="metric-controls" role="group" aria-label="Metric"></div></div>
+        <div class="ctl-row"><span class="ctl-lbl" aria-hidden="true">Stage</span><div class="controls" id="workload-controls" role="group" aria-label="Workload"></div></div>
+      </div>
+      <div class="bar-list" id="chart"></div>
+      <div class="cab-f">
+        <span id="chart-note" class="note"></span>
+        <span><i class="lg-fam"></i>★ CABOL family <i class="lg-ref"></i>reference only</span>
+        <span class="blink" aria-hidden="true">Insert coin</span>
+      </div>
     </div>
-    <div class="controls" id="src-lang-controls" role="group" aria-label="Source language" style="margin-bottom:12px;"></div>
-    <div id="src-panels">__SOURCE_TABS__</div>
-  </div>
-
-  <div class="card">
-    <div class="card-head">
-      <h2>5. Semantic verdict parity</h2>
-      <select id="parity-filter" aria-label="Filter parity by workload"></select>
+    <div class="sheet">
+      <div class="sheet-h"><h3><small>Full scorecard</small>Every workload × language cell</h3></div>
+      <div class="sheet-b">
+        <div class="table-wrap"><table class="dense">
+          <thead><tr>
+            <th>Workload</th><th>Language</th><th>Status</th>
+            <th class="num">Check ms (median)</th><th class="num">Bundle compile ms</th>
+            <th class="num">Bundle bytes</th><th class="num">Circuits</th>
+            <th class="num">Wires</th><th class="num">Body steps</th>
+            <th class="num">Public inputs</th><th class="num">ZKIR bytes</th><th class="num">BZKIR bytes</th>
+          </tr></thead>
+          <tbody id="metrics-body"></tbody>
+        </table></div>
+        <p class="fine" id="proving-note"></p>
+      </div>
     </div>
-    <p class="sub" id="parity-summary"></p>
-    <div class="table-wrap"><table>
-      <thead><tr><th>Workload</th><th>Language</th><th>Vector</th><th>Expected</th><th>Actual</th><th>Result</th><th>Basis</th></tr></thead>
-      <tbody id="parity-body"></tbody>
-    </table></div>
   </div>
+</section>
 
-  <footer><span id="foot-left"></span><span>Source of truth: <code>comparison/midnight-bench/results.json</code> + <code>manifest.json</code></span></footer>
-</div>
+<!-- ============================================================= 03 LIVE PROVING -->
+<section id="proving" aria-labelledby="provingH">
+  <div class="wrap">
+    <header class="sec-h">
+      <span class="sec-no mn" aria-hidden="true">03</span>
+      <div>
+        <p class="kicker">Side B · Track 1 · real proofs, sound refusals</p>
+        <h2 id="provingH">Live proving</h2>
+      </div>
+    </header>
+    <article class="bside" aria-labelledby="adapterH">
+      <div class="bs-top">
+        <div>
+          <span class="bs-side">Side B · Track 1</span>
+          <h3 id="adapterH">cabol-midnight-proof-adapter</h3>
+          <p>prove-and-verify · every mapped vector</p>
+        </div>
+        <span class="scope" id="proving-summary"></span>
+      </div>
+      <div class="bs-body">
+        <p id="proving-sub">Every mapped workload × language × vector was executed live through
+        <code>prove-and-verify</code> in the bench run: the adapter interprets the bundle exec-IR,
+        proves over the bundle's own ZKIR circuit and keys, and verifies client-side — accept means
+        a verified proof (real proof bytes, measured prove/verify times), reject means a sound
+        refusal with no proof emitted. Vectors whose circuit or guard is absent in a language are
+        not executed. The certified <code>PURE-HASH-COMMITMENT/commit</code> attempt (in-run compiled
+        commit bundle + adapter) is reported as recorded below.</p>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Workload</th><th>Language</th><th>Vector</th><th>Expected</th>
+          <th class="num">Attempt ms</th><th>Exit</th><th>Adapter error</th><th class="num">Proof bytes</th></tr></thead>
+          <tbody id="proving-body"></tbody>
+        </table></div>
+        <p class="fine" id="certified-note"></p>
+      </div>
+    </article>
+  </div>
+</section>
+
+<!-- ============================================================= 04 SOURCES -->
+<section id="sources" aria-labelledby="sourcesH">
+  <div class="wrap">
+    <header class="sec-h">
+      <span class="sec-no" aria-hidden="true">04</span>
+      <div>
+        <p class="kicker">Side B · Type-in listings · all languages, all workloads</p>
+        <h2 id="sourcesH">Sources</h2>
+        <p class="dek">The exact contract sources the bench compiled (or, for reference-only toolchains, recorded), printed on greenbar.</p>
+      </div>
+    </header>
+    <div class="sheet">
+      <div class="sheet-h">
+        <h3><small>Type-in listing</small>Pick a workload and a language</h3>
+        <div class="ctl">
+          <div class="ctl-row"><span class="ctl-lbl" aria-hidden="true">Workload</span><div class="controls" id="src-workload-controls" role="group" aria-label="Source workload"></div></div>
+          <div class="ctl-row"><span class="ctl-lbl" aria-hidden="true">Language</span><div class="controls" id="src-lang-controls" role="group" aria-label="Source language"></div></div>
+        </div>
+      </div>
+      <div id="src-panels">__SOURCE_TABS__</div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================= 05 PARITY -->
+<section id="parity" aria-labelledby="parityH">
+  <div class="wrap">
+    <header class="sec-h">
+      <span class="sec-no" aria-hidden="true">05</span>
+      <div>
+        <p class="kicker">Side B · Same vectors, same verdicts</p>
+        <h2 id="parityH">Semantic verdict parity</h2>
+        <p class="dek" id="parity-summary"></p>
+      </div>
+    </header>
+    <div class="sheet">
+      <div class="sheet-h"><h3><small>Verdict table</small>Expected vs actual, per vector</h3><select id="parity-filter" aria-label="Filter parity by workload"></select></div>
+      <div class="sheet-b"><div class="table-wrap"><table>
+        <thead><tr><th>Workload</th><th>Language</th><th>Vector</th><th>Expected</th><th>Actual</th><th>Result</th><th>Basis</th></tr></thead>
+        <tbody id="parity-body"></tbody>
+      </table></div></div>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span id="foot-left"></span>
+    <span>Source of truth: <code>comparison/midnight-bench/results.json</code> + <code>manifest.json</code></span>
+    <span><a href="./index.html">← Back to cabol.dev</a> · <a href="https://turbo.cabol.dev/" target="_blank" rel="noopener noreferrer">Open in Turbo ▶</a></span>
+  </div>
+</footer>
 <script>
 "use strict";
 const DATA = __SHOOTOUT_JSON__;
 const LANG_LABELS = {cabol: "CABOL", pascard: "PasCard", adabasic: "AdaBasic",
   cardalog: "CardaLog", karda: "Karda", compact: "Compact", minocrab: "MinoCrab", damp: "Damp", moriarty: "Moriarty"};
 const ORDER = ["cabol", "pascard", "adabasic", "cardalog", "karda", "compact", "minocrab", "damp", "moriarty"];
+const FAMILY_ACCENT = {cabol: "#ffd23f", pascard: "#5ad1ff", adabasic: "#7dff7a", cardalog: "#ff7ad9", karda: "#ff9b3d"};
 const WORKLOADS = Object.keys(DATA.sources);
 const METRICS = [
   ["checkMs", "Check time (median ms)", 1],
@@ -472,8 +805,9 @@ function renderChart() {
     const st = r.cell ? r.cell.status : null;
     const isRef = st === "reference_only_toolchain_unavailable" || st === "unavailable" || st === "unavailable_compiler";
     const valText = r.value !== null ? fmt(r.value, spec[2]) : (isRef ? "reference only" : "—");
-    return '<div class="bar-item"><div class="bar-name">' + esc(LANG_LABELS[r.lang]) +
-      '</div><div class="bar-track"><div class="bar-fill' + (isRef ? " ref" : "") +
+    const accent = FAMILY_ACCENT[r.lang];
+    return '<div class="bar-item' + (isRef ? " ref" : "") + (accent ? ' fam" style="--c:' + accent : "") + '"><div class="bar-name"><b>' + esc(LANG_LABELS[r.lang]) +
+      '</b></div><div class="bar-track"><div class="bar-fill' + (isRef ? " ref" : "") +
       '" style="width:' + pct + '%"></div></div><div class="bar-val">' + valText + "</div></div>";
   }).join("");
 }
@@ -532,7 +866,7 @@ function buttonRow(elId, items, active, onClick, groupLabel) {
     el.innerHTML = "";
     items.forEach(function (it) {
       const b = document.createElement("button");
-      b.type = "button"; b.className = "btn"; b.textContent = it.label;
+      b.type = "button"; b.className = "tab"; b.textContent = it.label;
       b.dataset.key = it.key;
       b.setAttribute("aria-pressed", "false");
       b.addEventListener("click", function () { onClick(it.key); });
