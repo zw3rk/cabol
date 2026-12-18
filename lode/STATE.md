@@ -300,6 +300,12 @@ passed at `05ebb984b`. See `lode/BLASTER_NEXT.md` for evidence and limits.
   validity lower/upper-bound reads, paid-to-key sums, token
   asset checks, continuation datum binding) cover all five
   contracts compositionally in every language.
+- Eval_reference parity evidence: `run_evalref_parity.py`
+  re-evaluates all 2,610 verdicts (2,510 business vectors in both
+  modes across the 200 cells, plus 100 structural probes in
+  checked mode) through the in-tree reference evaluator
+  (`<lang> run --context <CBOR>`) with **0 mismatches**, matching
+  the pinned-`pluc` PASS above.
 
 ## v0.5.0 Lane A Part 1: Vesting & Minting shootout sweep (2026-12-16)
 
