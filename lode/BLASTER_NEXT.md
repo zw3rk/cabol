@@ -44,11 +44,15 @@ exclude lift generation and receipt verification.
   started or while recording a successful run. For the final registry
   check, resolve the pinned tools once in the status process before
   classifying the rows. A failed resolution is inconclusive.
-* A clean local clone of `c8bd15eb3` passed both `make test-blaster-status`
-  and `make test-blaster-fast`. It verified 15 recorded products and had
-  zero live workspaces. The latter gate built the local compiler and passed
-  all 480 generator tests, 69 receipt tests, the 70-module structural check
-  and the 24-project identity check. Neither gate constitutes a proof run.
+* A fresh external clone of signed evidence commit `05ebb984b` passed
+  `timeout 900 make test-blaster-status` and
+  `timeout 3600 make test-blaster-fast`. It verified 15 recorded products
+  with zero live proof workspaces and stayed clean. The fast gate built the
+  local compiler and passed all 481 generator tests, 69 status/receipt tests,
+  the 70-module structural check and 24/24 byte-for-byte project identities.
+  Neither gate constitutes a proof run. The first nested-clone fast attempt
+  stopped before compilation because Dune discovered the parent project;
+  moving the clone outside the repository resolved it without code changes.
 * Nine rows are open. Only the 15 rows in the table above were resealed
   for this revision. Earlier failures in the ledger describe their original
   runs, not new solver verdicts.

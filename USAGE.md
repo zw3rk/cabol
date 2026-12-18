@@ -3987,6 +3987,8 @@ It reports recorded and live counts separately. Use
 `--print` and `--write` require the local build products and dependency trees
 for each live closure. Keep the proof and lift logs, manifests and axiom logs
 named by accepted receipts when committing a refreshed registry.
+Create verification clones outside any parent Dune project so Dune resolves
+the intended checkout root.
 
 Generate a Lean/Lake proof project alongside the UPLC:
 ```bash
