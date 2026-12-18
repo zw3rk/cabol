@@ -370,7 +370,7 @@ section{padding:76px 0 18px;scroll-margin-top:62px}
   background:repeating-linear-gradient(to bottom,var(--ink) 0 2px,transparent 2px 5px) 0 9px/100% 20px no-repeat,var(--card)}
 .os-box{flex:none;width:22px;height:22px;border:3px solid var(--ink);background:var(--card);cursor:pointer;padding:0}
 .os-box.zoom{background:linear-gradient(var(--ink),var(--ink)) 0 0/11px 11px no-repeat,var(--card)}
-.os-title h3{margin:0 auto;background:var(--card);padding:0 14px;font:400 16px/1 var(--disp);text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.os-title h3{margin:0 auto;background:var(--card);padding:5px 14px;font:400 16px/1 var(--disp);text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .os-tools{display:flex;flex-wrap:wrap;gap:14px;align-items:stretch;padding:16px;border-bottom:var(--b);background:var(--paper);background-image:var(--dots)}
 .key{all:unset;box-sizing:border-box;cursor:pointer;position:relative;min-width:128px;padding:22px 16px 10px;border:3px solid var(--ink);background:var(--acc);
   box-shadow:0 7px 0 var(--ink);border-radius:4px;font:400 22px/1 var(--disp);text-transform:uppercase;transition:transform .08s,box-shadow .08s,background .3s;text-align:left}
@@ -732,10 +732,8 @@ a.go{text-decoration:none}
       <ul class="whatis-proof">
         <li><b>62/62</b><span>shootout vectors, same verdicts</span></li>
         <li><b>1,397/1,397</b><span>corpus parity vectors agree</span></li>
-        <li><b>0</b><span>growers across 735 deployments</span></li>
-        <li><b>278,888 B</b><span>Flat saved · 18.95%</span></li>
-        <li><b>30/30</b><span>Top-30 contracts · 300/300 cells · 100% pluc + Eval_reference parity, all 5 languages</span></li>
-        <li><b>0</b><span>differential UPLC fuzz failures vs pluc &amp; aiken</span></li>
+        <li><b>30/30</b><span>Top-30 contracts · 300/300 cells · 100% pluc parity</span></li>
+        <li><b>278,888 B</b><span>Flat saved (18.95%) · 0 growers · 0 UPLC fuzz failures</span></li>
       </ul>
     </aside>
 
@@ -855,17 +853,17 @@ a.go{text-decoration:none}
           <span class="scope">All five languages</span>
         </div>
         <div class="bs-body">
-          <p>Every language targets <b>Midnight</b> through one uniform CLI — <code>&lt;lang&gt; midnight</code> on <code>cabol</code>, <code>pascard</code>, <code>adabasic</code>, <code>cardalog</code> and <code>karda</code> — with LSP and VS Code support across all five. Copy elimination cut generated execution-code size (across 34 measured cases) from 641,807 → 563,307 bytes (−12.2%). The <a href="./midnight-shootout.html">9-language Midnight shootout</a> races the five family compilers against live <code>compactc 0.31.1</code>, with <code>minocrab</code>, <code>damp</code> and <code>Moriarty</code> enrolled as reference-only cells. Live generic ZK proving (<code>zkir</code> 2.1.0, <code>compactc</code> 0.31.1) runs 93/93 executed parity checks — 46 verified accepts with real proofs and 47 sound refusals.</p>
+          <p>Every language targets <b>Midnight</b> — declared directly in source via each language's target selector (such as <code>COMPILER-TARGET. MIDNIGHT-ZKIR-V1.</code>) across <code>cabol</code>, <code>pascard</code>, <code>adabasic</code>, <code>cardalog</code> and <code>karda</code> — with LSP and VS Code support across all five. Copy elimination cut generated execution-code size (across 34 measured cases) from 641,807 → 563,307 bytes (−12.2%). The <a href="./midnight-shootout.html">9-language Midnight shootout</a> races the five family compilers against live <code>compactc 0.31.1</code>, with <code>minocrab</code>, <code>damp</code> and <code>Moriarty</code> enrolled as reference-only cells. Live generic ZK proving (<code>zkir</code> 2.1.0, <code>compactc</code> 0.31.1) runs 93/93 executed parity checks — 46 verified accepts with real proofs and 47 sound refusals.</p>
           <pre class="scr bs-code" aria-label="CABOL Midnight target example"><span class="tk-k">ENVIRONMENT DIVISION</span>.
 <span class="tk-k">CONFIGURATION SECTION</span>.
        <span class="tk-d">COMPILER-TARGET</span>. <span class="tk-t">MIDNIGHT-ZKIR-V1</span>.</pre>
           <ul class="bs-list">
-            <li><b>Source</b><span><code>&lt;lang&gt; midnight</code> · <code>cabol</code> <code>pascard</code> <code>adabasic</code> <code>cardalog</code> <code>karda</code></span></li>
+            <li><b>Source</b><span>target selector · <code>cabol</code> <code>pascard</code> <code>adabasic</code> <code>cardalog</code> <code>karda</code></span></li>
             <li><b>Output</b><span>Midnight ZKIR · <a href="./midnight-shootout.html">9-language shootout</a> vs live <code>compactc 0.31.1</code></span></li>
             <li><b>Proofs</b><span>live generic ZK proving · <code>zkir</code> 2.1.0 · real proofs &amp; sound refusals</span></li>
             <li><b>Editor</b><span>LSP + VS Code live Midnight IR side view, all five languages</span></li>
           </ul>
-          <p class="bs-fine">Scope: all five languages target Midnight (<code>&lt;lang&gt; midnight</code>) and Cardano Plutus V3 UPLC. In the shootout, <code>minocrab</code>, <code>damp</code> and <code>Moriarty</code> are reference-only (no runnable CLI on the benchmark host); <code>compactc 0.31.1</code> is measured live.</p>
+          <p class="bs-fine">Scope: all five languages target Midnight (via source target selectors or the <code>midnight</code> subcommand) and Cardano Plutus V3 UPLC. In the shootout, <code>minocrab</code>, <code>damp</code> and <code>Moriarty</code> are reference-only (no runnable CLI on the benchmark host); <code>compactc 0.31.1</code> is measured live.</p>
         </div>
       </article>
       <!-- BLASTER_PRODUCT_CLOSED_FRACTION: update the single [data-blaster-closed] value below to match lode/BLASTER_STATUS.json (productClosedCount/corpusSize) -->
