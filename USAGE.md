@@ -4133,6 +4133,16 @@ make test-blaster-strict   # require lake (full sweep)
 make test-blaster-nix      # prove reusing the nix-built Lean dep closure (see below)
 ```
 
+For selected corpus fixtures, run `test/blaster_witness/run.sh <generated-project>`
+after building `CabolBlaster.Prepared` and `CabolBlaster.Obligations`. These
+bounded checks establish concrete domain witnesses or report a domain/fuel
+blocker. Twin-bank and lending currently prove empty antecedents; free-mint
+checks a full-domain witness that exhausts the fixed reference-CEK fuel.
+These diagnostics do not produce product-closure receipts. See
+`lode/BLASTER_NEXT.md` for the current findings. When keeping test temporary
+files inside a checkout, set `GIT_CEILING_DIRECTORIES` to the same directory
+as `TMPDIR` so Git-free test fixtures cannot discover the parent repository.
+
 ### Lean dependency build caching
 
 Every generated Blaster project pins the same three Lean deps (PlutusCore +

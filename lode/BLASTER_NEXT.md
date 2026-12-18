@@ -159,6 +159,51 @@ On warmed dependencies, 51 base checks, the symbolic checks and both
 six-cell legacy profiles passed. The repeated-spine regression compares
 the reference evaluator at 16 and 64 fuel. The manifest runner tests passed.
 
+### Current open-row diagnostics
+
+* **Twin-bank:** `test/blaster_witness/TwinBankDomain.lean` proves that the
+  complete current generated hypotheses imply `False`, with only `propext`
+  and `Quot.sound`. The canonical output Value starts with ADA. The declared
+  one-policy scan therefore returns zero for the native account token, while
+  source hypothesis 7 requires a total of one. All output spines, including
+  arbitrary tails, are covered. This is an empty-domain diagnostic, not a
+  product proof. The source, generated obligations and compiled scripts have
+  not been changed. A two-policy input/output scan would reach the native
+  policy after ADA, but changes executable bounds and needs user approval.
+  The old UniversalLift also still describes the superseded two-input shape
+  and ASCII policy key; repair it only after settling this domain blocker.
+
+* **Free-mint:** `test/blaster_witness/FreeMint.lean` proves the complete
+  generated hypotheses for two concrete contexts (zero and 512 earlier
+  sorted, 28-byte mint policy keys), using only the three allowed standard
+  axioms. The reference CEK accepts the small control. At exactly 10,000
+  steps the large control returns the bounded evaluator's `Error`, while
+  replaying the same steps without discarding the last state leaves `Eval`
+  or `Return`. This is fuel exhaustion, not an explicit rejection. Mint
+  policy position is unbounded in the current hypotheses. The prepared
+  residual is noncomputable and was not claimed as a separately executed
+  check. Keep this row open under the current executable and fuel policy.
+
+* **Lending:** `test/blaster_witness/LendingDomain.lean` proves that the
+  complete current hypotheses imply `False`, using only the three allowed
+  standard axioms. The output cap is two and both outputs must use the
+  lending script credential. The first borrower must also receive a payment,
+  but its credential tag is constrained to PubKey. These addresses cannot
+  match. A three-output cap is the minimum repair preserving the two script
+  continuations and distinct borrower payment; it changes compiled UPLC and
+  requires user approval. No source predicate or output bound was changed.
+
+The exact checked-in `test/blaster_witness/run.sh` passed for twin-bank,
+lending and free-mint after fresh Prepared/Obligations builds. Each printed
+axiom set is a subset of the three allowed standard axioms. The local
+compiler build (`timeout 600 nix develop -c dune build -j 1 @install`) and
+`timeout 1800 nix develop -c make test-blaster-fast` passed: 481 generator
+tests, 24/24 unchanged generated project trees, and 15 recorded/live
+products. Temporary files stayed in this worktree. The first fast run exposed
+parent-Git discovery in the no-metadata fixture; setting
+`GIT_CEILING_DIRECTORIES` to the task's `TMPDIR` isolated it, and the full
+rerun passed. No new product receipt was issued.
+
 ### Next verification steps
 
 1. Purchase-offer now checks the nested asset width against the declared
@@ -170,12 +215,15 @@ the reference evaluator at 16 and 64 fuel. The manifest runner tests passed.
    and one token, but the compiled fold continues through the entire Value.
    Run `test/blaster_witness/run.sh` after Prepared and Obligations to
    reproduce both checks. All compiled scripts are unchanged.
-   Keep this row open pending an output-domain decision. Enforcing the
-   declared singleton counts would restrict canonical outputs to ADA.
-2. Rebuild twin with reverse-only transport. Isolate its pin obligation
-   from product replay. Trace the remaining core and free-mint residuals
-   before extending the shared tactics.
-3. Recheck tipjar-v2, multisig-v2, lending, multisig-v3 and king.
+   Keep this row open with the user-selected wider output domain. Do not
+   restrict canonical outputs to ADA-only singleton values.
+2. Keep twin, free-mint and lending open for the verified blockers above.
+   Core's fresh Prepared and Obligations builds pass. The scratch output-only
+   proof in `.blaster-lake-cache/repair/v07/Core.lean` reaches the payment
+   comparisons but remains incomplete and has no product receipt. Preserve
+   both two- and three-output shapes, every permitted payment position, and
+   arbitrary canonical nested Values when continuing this proof.
+3. Recheck tipjar-v2, multisig-v2, multisig-v3 and king.
    Assigned metavariables now instantiate before translation. A translated
    goal alone is insufficient evidence of closure.
 
