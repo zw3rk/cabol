@@ -1,7 +1,7 @@
 {
   "workload": "02-witness-auth",
   "contract": "PRIVACY-BULLETIN-BOARD",
-  "note": "Witness secret is private (GET-LOCAL-WITNESS); only persistentHash(domain,secret) is disclosed. Accept-clear requires ledger author_public_key = that digest for the supplied secret.",
+  "note": "Witness secret is private (GET-LOCAL-WITNESS); only persistentHash(domain,secret) is disclosed. Accept-clear requires ledger author_public_key = that digest for the supplied secret. Added bb-clear-accept (positive clear with digest-matching author key) for live prover coverage.",
   "vectors": [
     {
       "id": "bb-post-accept",
@@ -62,6 +62,35 @@
       ],
       "expected": "reject",
       "note": "BB-POST-001"
+    },
+    {
+      "id": "bb-clear-accept",
+      "circuit": "clear_message",
+      "entryArguments": [],
+      "ledgerSnapshots": [
+        {
+          "compactName": "board_status",
+          "value": {
+            "integer": "1"
+          }
+        },
+        {
+          "compactName": "author_public_key",
+          "value": {
+            "bytesHex": "18330e4efd6103b3eee25113deb0ab5251dd1ccb78368dc6dafdbc6a74896600"
+          }
+        }
+      ],
+      "witnessReturns": [
+        {
+          "compactName": "get_local_witness",
+          "value": {
+            "bytesHex": "1111111111111111111111111111111111111111111111111111111111111111"
+          }
+        }
+      ],
+      "expected": "accept",
+      "note": "author key = persistentHash(bboard:pk:, secret 0x11..)"
     },
     {
       "id": "bb-clear-vacant-reject",

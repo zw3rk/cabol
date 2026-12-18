@@ -147,6 +147,42 @@
       "witnessReturns": [],
       "expected": "reject",
       "note": "negative amount rejected at Uint input boundary"
+    },
+    {
+      "id": "mv-debit-overdraft-reject",
+      "circuit": "debit",
+      "entryArguments": [
+        {
+          "compactName": "account_key",
+          "value": {
+            "bytesHex": "0000000000000000000000000000000000000000000000000000000000000001"
+          }
+        },
+        {
+          "compactName": "amount",
+          "value": {
+            "integer": "150"
+          }
+        }
+      ],
+      "ledgerSnapshots": [
+        {
+          "compactName": "balances",
+          "value": {
+            "mapEntries": [
+              {
+                "keyHex": "0000000000000000000000000000000000000000000000000000000000000001",
+                "value": {
+                  "integer": "100"
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "witnessReturns": [],
+      "expected": "reject",
+      "note": "overdraft: debit 150 from balance 100 (Uint underflow / ZKIR LessThan assert)"
     }
   ]
 }
