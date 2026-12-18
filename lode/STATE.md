@@ -10,6 +10,31 @@
 > `lode/GAPS.md` / `lode/DEBT.md` track open items; family readiness lives
 > in `lode/language-family/LANGUAGE-READINESS.md`.
 
+## v0.6.0 master integration — 24/24 Safety Falsification + Hardened cabol.dev (2026-12-18)
+
+- **24/24 Blaster safety-invariant falsifications** (10 CTF + 14 Bank):
+  each defective contract's intended safety invariant
+  (`∀ ctx, Accepts(ctx) → Safe(ctx)`) is falsified in Lean 4 by a concrete
+  counterexample transaction (`Accepts(ctx*) ∧ ¬Safe(ctx*)`), using only the
+  standard axioms (`Classical.choice`, `Quot.sound`, `propext`), and replayed
+  on Haskell `pluc` + `Eval_reference`. Receipts under
+  `test/blaster_safety/receipts/`; summary in
+  `lode/BLASTER_SAFETY_STATUS.{json,md}` (`scripts/verify_blaster_safety.py
+  --summary` reports `24/24 falsified`).
+- **15/24 universal product closures** (`make test-blaster-status`,
+  `lode/BLASTER_STATUS.json`): distinct from the safety lane above — a
+  falsification proves a contract defect, a product closure proves the
+  universal obligation.
+- **120 5-language Invariant0 contracts** (24 × 5 languages: CABOL, PasCard,
+  AdaBasic, CardaLog, Karda).
+- **Hardened `site/`** (`cabol.dev`): strict CSP with SHA-256-pinned inline
+  scripts, verified by `scripts/verify_site.py`; the Blaster section keeps
+  `data-blaster-closed` at `15/24` and highlights the `24/24` safety
+  falsifications alongside `120/120` Invariant0 contracts.
+- Midnight 9-language shootout (`compactc 0.31.1` live + Moriarty and other
+  reference cells), differential UPLC fuzz (0 failures, 7 evaluator fixes),
+  and standalone `cabol_crypto.wasm` ship with this integration.
+
 ## Current Blaster qualification (2026-12-18)
 
 The registry records **15/24 product-closed** at clean proof revision

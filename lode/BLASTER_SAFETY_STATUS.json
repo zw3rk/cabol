@@ -1,7 +1,175 @@
 {
-  "total": 10,
-  "falsified": 10,
+  "total": 24,
+  "falsified": 24,
   "fixtures": [
+    {
+      "id": "bank-00-core-invariant",
+      "blasterStatus": "falsified",
+      "plucCpu": 38357654,
+      "plucMem": 163238,
+      "uplcHash": "f6439b71d0e7785ccd7aeb4620c4e78530381e3b810912dd53f76b4650b9aa26",
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ]
+    },
+    {
+      "id": "bank-01-deposit",
+      "blasterStatus": "falsified",
+      "plucCpu": 26691384,
+      "plucMem": 137774,
+      "uplcHash": "df65ed6c6f900ac2b6b970584ffce6e9241ea377cc74ebaa81ae4a41b872f874",
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ]
+    },
+    {
+      "id": "bank-02-mutual-exclusion",
+      "blasterStatus": "falsified",
+      "plucCpu": 24540653,
+      "plucMem": 130945,
+      "uplcHash": "5767263c1e54735dcaa2bffb38c899bc11a4f287b77acce578debf433a2219a5",
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ]
+    },
+    {
+      "id": "bank-03-increase-balance",
+      "blasterStatus": "falsified",
+      "plucCpu": 13264070,
+      "plucMem": 68722,
+      "uplcHash": "eb2a210190208775ed45392019b63c614cd2ab47ad26d88ffc5ad4dc44852bcf",
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ]
+    },
+    {
+      "id": "bank-04-lifecycle",
+      "blasterStatus": "falsified",
+      "plucCpu": 26385350,
+      "plucMem": 136241,
+      "uplcHash": "d0a6d9481562c7f6d8165236a6783b8e1a50f1be4c4a9126d34f20c214a60a0e",
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ]
+    },
+    {
+      "id": "bank-05-misconfiguration",
+      "blasterStatus": "falsified",
+      "plucCpu": 26720288,
+      "plucMem": 137945,
+      "uplcHash": "897acce6b273b941c89436f75752432fe4ce69e550c5fd9b15f7b692abc0bb62",
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ]
+    },
+    {
+      "id": "bank-06-free-mint",
+      "blasterStatus": "falsified",
+      "plucCpu": 7313203,
+      "plucMem": 36501,
+      "uplcHash": "56c11f66bcd373791a0aff726249c85ac79b365ddaa9706fe84eaa1dccb7f7b9",
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ]
+    },
+    {
+      "id": "bank-07-no-mint-no-problem",
+      "blasterStatus": "falsified",
+      "plucCpu": 26627384,
+      "plucMem": 137374,
+      "uplcHash": "b0c6e7125e6e1d254770b0c99ce4e79b4873453470dbe9aedcfb57e7135f4981",
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ]
+    },
+    {
+      "id": "bank-08-self-collision",
+      "blasterStatus": "falsified",
+      "plucCpu": 31926431,
+      "plucMem": 165308,
+      "uplcHash": "dc97bf964401b1e8276333c4d3fd8567b05b451a0e67f01b93f57c9dd95a3548",
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ]
+    },
+    {
+      "id": "bank-09-twin-bank",
+      "blasterStatus": "falsified",
+      "plucCpu": 84102758,
+      "plucMem": 410172,
+      "uplcHash": "eda79edd8f7546a3b2d49956a1afd77c72625770ebc5f43a3e547ff1f9cc32a1",
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ]
+    },
+    {
+      "id": "bank-10-transfer",
+      "blasterStatus": "falsified",
+      "plucCpu": 43276309,
+      "plucMem": 226039,
+      "uplcHash": "6d84362add894b7d7568b613e920c64f5983746b6710f2cb2e0c0c7f7933605f",
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ]
+    },
+    {
+      "id": "bank-11-cheques",
+      "blasterStatus": "falsified",
+      "plucCpu": 80547533,
+      "plucMem": 132535,
+      "uplcHash": "56a79587a7a4478905f5201b379d282ad4817c3c3a30d7e57fd93360b43a2648",
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ]
+    },
+    {
+      "id": "bank-12-free-pass",
+      "blasterStatus": "falsified",
+      "plucCpu": 80993444,
+      "plucMem": 133640,
+      "uplcHash": "dad57ce2ce5000ef289d459ddb036199433dde89f570d579ba319376d3211d11",
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ]
+    },
+    {
+      "id": "bank-13-almost-there",
+      "blasterStatus": "falsified",
+      "plucCpu": 88503007,
+      "plucMem": 161271,
+      "uplcHash": "15d83e397531d7466c8d5069f2dc00076c6c6ed820da60ceeab2274e8b36c0d0",
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ]
+    },
     {
       "id": "ctf-01-sell-nft",
       "blasterStatus": "falsified",
