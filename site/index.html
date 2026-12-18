@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-2w1aYTGEc8zw+7L8Dtzha0iuqI06um4hB0zlkABSjps=' 'sha256-SQDJ88X25eYD/yr48OAcBSE3ZQyKHg0GbpEJfYZY6AM='; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-xs/aoeYRcr42/HIWHSoAOD5tFJd6AAx2qFLT5SKe46Y=' 'sha256-SQDJ88X25eYD/yr48OAcBSE3ZQyKHg0GbpEJfYZY6AM='; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <title>TURBO · CABOL — The Cardano Business Oriented Language Family</title>
-<meta name="description" content="CABOL (Cardano Business Oriented Language) v0.6.0 and the CABOL Language Family: CABOL, PasCard, AdaBasic, CardaLog and Karda compile Cardano smart contracts to Untyped Plutus Core (Plutus V3). Hi-scores, a live turbo.cabol.dev preview, all-five-language Midnight and Lean 4 + Blaster tracks, and the browser-to-native graduation.">
+<meta name="description" content="CABOL (Cardano Business Oriented Language) v0.7.0 and the CABOL Language Family: CABOL, PasCard, AdaBasic, CardaLog and Karda compile Cardano smart contracts to Untyped Plutus Core (Plutus V3). Hi-scores, a live turbo.cabol.dev preview, all-five-language Midnight and Lean 4 + Blaster tracks, and the browser-to-native graduation.">
 <style>
 :root{
   --ink:#0d0d0d; --paper:#f3ecdc; --card:#fffdf6; --hot:#d7261b; --blue:#1d3cff; --lcd:#a9bd8f;
@@ -596,7 +596,7 @@ a.go{text-decoration:none}
 <header class="cover" id="top">
   <div class="topline"><div class="wrap">
     <span>The magazine of <b>The CABOL Language Family</b></span>
-    <span>Web v0.6.0 · compilers v0.6.0 · December 2026</span>
+    <span>Web v0.7.0 · compilers v0.7.0 · December 2026</span>
     <span>cabol.dev · turbo.cabol.dev</span>
   </div></div>
   <div class="wrap">
@@ -605,7 +605,7 @@ a.go{text-decoration:none}
       <div class="issue">
         <div>Special issue<br>5 editions · 1 pipeline<br>Plutus V3 · PV11</div>
         <div>
-          <span class="price">₳ 0.00 · v0.6.0</span><br>
+          <span class="price">₳ 0.00 · v0.7.0</span><br>
           <div class="barcode" aria-hidden="true"><div class="bars" id="barcode"></div><div class="num">0 40 0402 2026 5</div></div>
         </div>
       </div>
@@ -726,7 +726,7 @@ a.go{text-decoration:none}
         <li><b>1,397/1,397</b><span>corpus parity vectors agree</span></li>
         <li><b>0</b><span>growers across 735 deployments</span></li>
         <li><b>278,888 B</b><span>Flat saved · 18.95%</span></li>
-        <li><b>15/30</b><span>Top-30 contracts · 150/150 cells · 100% pluc parity</span></li>
+        <li><b>30/30</b><span>Top-30 contracts · 300/300 cells · 100% pluc + Eval_reference parity, all 5 languages</span></li>
         <li><b>0</b><span>differential UPLC fuzz failures vs pluc &amp; aiken</span></li>
       </ul>
     </aside>
@@ -790,7 +790,7 @@ a.go{text-decoration:none}
         </div>
         <div class="tb-scroll"><div class="tb-host" id="turbo"></div></div>
         <div class="os-foot">
-          <span><b>PROTOTYPE</b> WASM build simulated in-page (simulation) · Ctrl-F9 shows a pinned benchmark replay of the <code>pluc</code> ExBudget for the v3-bench accept scenario</span>
+          <span><b>PROTOTYPE</b> WASM build simulated in-page (simulation) · Ctrl-F9 shows a pinned benchmark replay of the <code>pluc</code> ExBudget for the v3-bench accept scenario; browser &amp; DAP budgets are exact Plutus V3 ExBudget (0-delta vs <code>pluc</code>)</span>
           <span id="winState">cursor 1:1 · 0 breakpoints</span>
         </div>
       </div>
@@ -801,7 +801,7 @@ a.go{text-decoration:none}
             <li>Pick a box — or a chip in the black deck bar.</li>
             <li>Type in the editor. Click a line number — or press <kbd>Ctrl-F8</kbd> — to set a breakpoint.</li>
             <li><kbd>F9</kbd> Make compiles to <code>.uplc</code> + <code>.uplc.map</code>.</li>
-            <li><kbd>Ctrl-F9</kbd> Run evaluates with <code>pluc</code> and prints the ExBudget.</li>
+            <li><kbd>Ctrl-F9</kbd> Run evaluates with <code>pluc</code> and prints the exact ExBudget (0-delta).</li>
             <li>Graduate: hand the exact buffer to native Turbo.</li>
           </ol>
         </div>
@@ -847,14 +847,14 @@ a.go{text-decoration:none}
           <span class="scope">All five languages</span>
         </div>
         <div class="bs-body">
-          <p>Every language targets <b>Midnight</b> through one uniform CLI — <code>&lt;lang&gt; midnight</code> on <code>cabol</code>, <code>pascard</code>, <code>adabasic</code>, <code>cardalog</code> and <code>karda</code> — with LSP and VS Code support across all five. Copy elimination cut generated execution-code size (across 34 measured cases) from 641,807 → 563,307 bytes (−12.2%). The <a href="./midnight-shootout.html">9-language Midnight shootout</a> races the five family compilers against live <code>compactc 0.31.1</code>, with <code>minocrab</code>, <code>damp</code> and <code>Moriarty</code> enrolled as reference-only cells.</p>
+          <p>Every language targets <b>Midnight</b> through one uniform CLI — <code>&lt;lang&gt; midnight</code> on <code>cabol</code>, <code>pascard</code>, <code>adabasic</code>, <code>cardalog</code> and <code>karda</code> — with LSP and VS Code support across all five. Copy elimination cut generated execution-code size (across 34 measured cases) from 641,807 → 563,307 bytes (−12.2%). The <a href="./midnight-shootout.html">9-language Midnight shootout</a> races the five family compilers against live <code>compactc 0.31.1</code>, with <code>minocrab</code>, <code>damp</code> and <code>Moriarty</code> enrolled as reference-only cells. Live generic ZK proving (<code>zkir</code> 2.1.0, <code>compactc</code> 0.31.1) runs 93/93 executed parity checks — 46 verified accepts with real proofs and 47 sound refusals.</p>
           <pre class="scr bs-code" aria-label="CABOL Midnight target example"><span class="tk-k">ENVIRONMENT DIVISION</span>.
 <span class="tk-k">CONFIGURATION SECTION</span>.
        <span class="tk-d">COMPILER-TARGET</span>. <span class="tk-t">MIDNIGHT-ZKIR-V1</span>.</pre>
           <ul class="bs-list">
             <li><b>Source</b><span><code>&lt;lang&gt; midnight</code> · <code>cabol</code> <code>pascard</code> <code>adabasic</code> <code>cardalog</code> <code>karda</code></span></li>
             <li><b>Output</b><span>Midnight ZKIR · <a href="./midnight-shootout.html">9-language shootout</a> vs live <code>compactc 0.31.1</code></span></li>
-            <li><b>Proofs</b><span>local proof-runner adapter (certified boundary)</span></li>
+            <li><b>Proofs</b><span>live generic ZK proving · <code>zkir</code> 2.1.0 · real proofs &amp; sound refusals</span></li>
             <li><b>Editor</b><span>LSP + VS Code live Midnight IR side view, all five languages</span></li>
           </ul>
           <p class="bs-fine">Scope: all five languages target Midnight (<code>&lt;lang&gt; midnight</code>) and Cardano Plutus V3 UPLC. In the shootout, <code>minocrab</code>, <code>damp</code> and <code>Moriarty</code> are reference-only (no runnable CLI on the benchmark host); <code>compactc 0.31.1</code> is measured live.</p>
@@ -875,14 +875,15 @@ a.go{text-decoration:none}
           <ul class="bs-meter">
             <li><b>24/24</b><span>Blaster safety-invariant falsifications verified on <code>pluc</code></span></li>
             <li><b data-blaster-closed>15/24</b><span>verified Lean 4 product closures</span></li>
-            <li><b>120/120</b><span>Invariant0 contracts · 24 × 5 languages</span></li>
+            <li><b>120/120</b><span>5-language safety-invariant falsifications verified on <code>pluc</code> + <code>Eval_reference</code></span></li>
+            <li><b>7</b><span>repaired Invariant0 contracts · Lean <code>safety_holds</code> QED proofs + <code>pluc</code> exploit-rejection receipts</span></li>
             <li class="open"><b>&lt;lang&gt; blaster</b><span>all five CLIs emit Lean 4 projects</span></li>
           </ul>
           <ul class="bs-list">
             <li><b>Checks</b><span>exact <code>OCCURS</code> cardinality · PV11 <code>Int128</code> &amp; byte bounds</span></li>
             <li><b>Target</b><span>compiled UPLC through a symbolic CEK machine</span></li>
           </ul>
-          <p class="bs-fine">Scope: all five languages (<code>&lt;lang&gt; blaster</code>), with all 120 Invariant0 contracts (<code>24 × 5</code>) across CABOL, PasCard, AdaBasic, CardaLog and Karda. Only closures recorded in <code>lode/BLASTER_STATUS.json</code> count as proven — preparing an obligation suite does not prove it. Separately, all 24 safety invariants (10 CTF + 14 Bank) are falsified with Lean 4 kernel proofs using only the standard axioms, replayed on Haskell <code>pluc</code> and <code>Eval_reference</code> (see <code>lode/BLASTER_SAFETY_STATUS.md</code>); a falsification exhibits a concrete counterexample transaction each defective contract wrongly accepts.</p>
+          <p class="bs-fine">Scope: all five languages (<code>&lt;lang&gt; blaster</code>), with all 120 Invariant0 contracts (<code>24 × 5</code>) across CABOL, PasCard, AdaBasic, CardaLog and Karda. Only closures recorded in <code>lode/BLASTER_STATUS.json</code> count as proven — preparing an obligation suite does not prove it. Separately, all 24 safety invariants (10 CTF + 14 Bank) are falsified with Lean 4 kernel proofs using only the standard axioms, replayed on Haskell <code>pluc</code> and <code>Eval_reference</code> (see <code>lode/BLASTER_SAFETY_STATUS.md</code>); a falsification exhibits a concrete counterexample transaction each defective contract wrongly accepts. The 120/120 five-language falsifications (<code>lode/BLASTER_FAMILY_SAFETY_STATUS.md</code>) and 7 repaired contracts with universal Lean <code>safety_holds</code> proofs (<code>lode/BLASTER_FIXED_SAFETY_STATUS.md</code>) extend this coverage.</p>
         </div>
       </article>
     </div>
@@ -955,7 +956,7 @@ a.go{text-decoration:none}
   <div class="wrap cols">
     <div>
       <h5>Colophon</h5>
-      <p><b>CABOL</b> is the Cardano Business Oriented Language. The CABOL Language Family <b>v0.6.0</b> is CABOL (<b>.cabol</b>), PasCard (<b>.pascard</b>), AdaBasic (<b>.abas</b>), CardaLog (<b>.clog</b>) and Karda (<b>.karda</b>).
+      <p><b>CABOL</b> is the Cardano Business Oriented Language. The CABOL Language Family <b>v0.7.0</b> is CABOL (<b>.cabol</b>), PasCard (<b>.pascard</b>), AdaBasic (<b>.abas</b>), CardaLog (<b>.clog</b>) and Karda (<b>.karda</b>).
         All five compile Cardano smart contracts to Untyped Plutus Core (Plutus V3) with <b>.uplc.map</b> source maps.</p>
       <p>All five languages, today: the Midnight ZKIR target (<code>&lt;lang&gt; midnight</code>) and the <span id="verif"></span> track — see B-Sides for the exact scope and count.</p>
     </div>
@@ -1060,7 +1061,7 @@ const CABOL_SNIPPETS = {
   'use strict';
 
   /* ---------------------------------------------------------------- data */
-  const VERSION = '0.6.0';
+  const VERSION = '0.7.0';
 
   const LANGS = [
     { id: 'cabol', name: 'CABOL', edition: 'TurboCABOL', ext: '.cabol', cli: 'cabol',

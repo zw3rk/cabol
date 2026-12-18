@@ -392,9 +392,9 @@ def main():
           "builtRows" in (ROOT / "scripts/gen_midnight_shootout.py").read_text(encoding="utf-8"))
 
     state = (ROOT / "lode/STATE.md").read_text(encoding="utf-8")
-    check("Top-30 15/30 + 150/150 in index and STATE.md",
-          "15/30" in index and "150/150" in index and "15/30" in state and "150/150" in state)
-    check("v0.6.0 in index", "v0.6.0" in index)
+    check("Top-30 30/30 + 300/300 in index and STATE.md",
+          "30/30" in index and "300/300" in index and "30/30" in state and "300/300" in state)
+    check("v0.7.0 in index", "v0.7.0" in index)
     check("turbo.cabol.dev launch links in index", "https://turbo.cabol.dev/" in index)
 
     print(f"\n{'ALL CHECKS PASSED' if not failures else str(len(failures)) + ' failure(s)'}")
