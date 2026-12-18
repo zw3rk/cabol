@@ -1,134 +1,82 @@
--- Diagnostic only. Two required script continuations occupy the complete
--- output domain, but the required borrower payment has a PubKey credential.
--- Preserve the full imported hypotheses; never use emptiness as closure.
-open CardanoLedgerApi.V3
-open CardanoLedgerApi.V1.Credential
-open CardanoLedgerApi.V1.Address
-open CardanoLedgerApi.IsData.Class
-open PlutusCore.Data (Data)
-set_option maxHeartbeats 80000000
-private theorem cred_exact (d : Data) (c : Credential) (h : IsData.fromData d = some c) :
-    d = IsData.toData c := by
-  simp only [IsData.fromData] at h
-  split at h <;> cases h <;> rfl
+-- Three output slots preserve both lending continuations and the separate
+-- PubKey borrower payment. The current script spends the second input.
+private def firstBorrower : Address := ⟨.PubKeyCredential ⟨"1111111111111111111111111111"⟩, none⟩
+private def skippedBorrower : Address := ⟨.PubKeyCredential ⟨"2222222222222222222222222222"⟩, none⟩
+private def loanDatum : Data := .Constr 0 [IsData.toData skippedBorrower,
+  IsData.toData firstBorrower, .I 5, .I 0, .I 1, .I 1, .I 0, .I 0, .I 1]
+private def firstLoanDatum : Data := .Constr 0 [IsData.toData firstBorrower,
+  IsData.toData firstBorrower, .I 5, .I 0, .I 1, .I 1, .I 0, .I 0, .I 0]
+private def loanRedeemer : Data := .Constr 0 [IsData.toData firstBorrower, .I 5,
+  IsData.toData skippedBorrower, .I 5]
+private def lendingOutputs (order : Nat) : List TxOut :=
+  let a := out cabolScriptHash_lending_script (lovelaceValue 3) firstLoanDatum
+  let b := out cabolScriptHash_lending_script (lovelaceValue 4) loanDatum
+  let pay : TxOut := ⟨firstBorrower, lovelaceValue 5, .NoOutputDatum, none⟩
+  match order with
+  | 0 => [a,b,pay]
+  | 1 => [a,pay,b]
+  | 2 => [b,a,pay]
+  | 3 => [b,pay,a]
+  | 4 => [pay,a,b]
+  | _ => [pay,b,a]
+private def lendingContext (order : Nat) : ScriptContext :=
+  let a := out cabolScriptHash_lending_script (lovelaceValue 3) firstLoanDatum
+  let b := out cabolScriptHash_lending_script (lovelaceValue 4) loanDatum
+  let base := spend [] [] [⟨ref 0,a⟩,⟨ref 1,b⟩] (lendingOutputs order) loanDatum loanRedeemer
+  let script := ScriptInfo.SpendingScript (ref 1) (some loanDatum)
+  { base with
+    scriptContextScriptInfo := script
+    scriptContextTxInfo := { base.scriptContextTxInfo with txInfoRedeemers := [(script.toScriptPurpose,loanRedeemer)] } }
 
-private theorem stake_exact (d : Data) (s : StakingCredential) (h : IsData.fromData d = some s) :
-    d = IsData.toData s := by
-  simp only [IsData.fromData] at h
-  split at h
-  · split at h
-    · contradiction
-    · rename_i c hc
-      cases h
-      rw [cred_exact _ _ hc]
-      rfl
-  · cases h
-    rfl
-  · contradiction
+theorem lendingOwnInputSecond (order : Nat) :
+    (lendingContext order).scriptContextScriptInfo =
+      .SpendingScript (ref 1) (some loanDatum) ∧
+    (lendingContext order).scriptContextTxInfo.txInfoInputs[1]?.map TxInInfo.txInInfoOutRef = some (ref 1) := by
+  exact ⟨rfl,rfl⟩
 
-private theorem stake_option_exact (d : Data) (s : Option StakingCredential) (h : IsData.fromData d = some s) :
-    d = IsData.toData s := by
-  simp only [IsData.fromData] at h
-  split at h
-  · cases h
-    rfl
-  · split at h
-    · contradiction
-    · rename_i c hc
-      cases h
-      rw [stake_exact _ _ hc]
-      rfl
-  · contradiction
+theorem lendingInhabited (order : Nat) (bound : order < 6) :
+    cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_hypotheses (lendingContext order) := by
+  have hr : (findRedeemer (lendingContext order).scriptContextScriptInfo.toScriptPurpose
+    (lendingContext order).scriptContextTxInfo.txInfoRedeemers == some (lendingContext order).scriptContextRedeemer) = true := by
+    change (some loanRedeemer == some loanRedeemer) = true
+    simp
+  have hd : (loanDatum == loanDatum) = true := by simp
+  have cases : order = 0 ∨ order = 1 ∨ order = 2 ∨ order = 3 ∨ order = 4 ∨ order = 5 := by omega
+  rcases cases with rfl | rfl | rfl | rfl | rfl | rfl
+  all_goals
+    repeat' first | exact True.intro | rfl | apply And.intro | (solve | left; repeat' constructor) | right | (solve | decide +kernel)
+  all_goals first
+    | (unfold cabolCurrentRedeemerPresent; rw [hr]; trivial)
+    | (change cabolBoolHolds (loanDatum == loanDatum); rw [hd]; trivial)
+    | (unfold cabolValidScriptInfo validScriptInfo; dsimp only; rw [hr]; change cabolBoolHolds (loanDatum == loanDatum); rw [hd]; trivial)
+    | (simp [cabolIntegerEquals, cabolBoolHolds, lendingContext, lendingOutputs,
+        cabolInputsAtScriptHashLovelaceAtLeastCount, cabolOutputsAtScriptHashLovelaceAtLeastCount,
+        cabolHasScriptAddress, cabolScriptCredentialMatches, spend, out, lovelaceValue, firstBorrower])
+#print axioms lendingInhabited
 
-private theorem addr_exact (d : Data) (a : Address) (h : IsData.fromData d = some a) :
-    d = IsData.toData a := by
-  simp only [IsData.fromData] at h
-  split at h
-  · split at h
-    · rename_i c s hc hs
-      cases h
-      rw [cred_exact _ _ hc, stake_option_exact _ _ hs]
-      rfl
-    · contradiction
-  · contradiction
+open PlutusCore.UPLC.CekMachine PlutusCore.UPLC.PlutusScript PlutusCore.UPLC.Term
+private def start (ctx : ScriptContext) : State :=
+  match ctf_08_lending_missing_borrower_payment_defectObligationValidator.script with
+  | .Program _ body => initialState (applyParams body (spendingInputs ctx))
+private def reference (ctx : ScriptContext) : State := runSteps default (start ctx) 10000
+#guard ((List.range 6).all fun order => (fromHaltState (reference (lendingContext order))).isSome)
 
-private theorem address_matches (d : Data) (o : CardanoLedgerApi.V3.TxOut)
-    (h : cabolOutputAddressMatches d o = true) : d = IsData.toData o.txOutAddress := by
-  unfold cabolOutputAddressMatches at h
-  split at h
-  · rename_i a ha
-    rw [eq_of_beq h]
-    exact addr_exact d a ha
-  · contradiction
-private theorem countTwoScripts (s : ScriptHash) (xs : List TxOut)
-    (bound : xs.length ≤ 2)
-    (count : cabolOutputsAtScriptHashLovelaceAtLeastCount s 1 xs = 2) :
-    ∀ o ∈ xs, cabolHasScriptAddress s o = true := by
-  cases xs with
-  | nil => simp [cabolOutputsAtScriptHashLovelaceAtLeastCount] at count
-  | cons a rest =>
-    cases rest with
-    | nil =>
-      simp only [cabolOutputsAtScriptHashLovelaceAtLeastCount] at count
-      split at count <;> simp_all
-    | cons b tail =>
-      have ht : tail = [] := by cases tail <;> simp_all
-      subst tail
-      have ha : cabolHasScriptAddress s a = true := by
-        by_cases h : cabolHasScriptAddress s a = true
-        · exact h
-        · simp [cabolOutputsAtScriptHashLovelaceAtLeastCount, h] at count
-          split at count <;> simp_all
-      have hb : cabolHasScriptAddress s b = true := by
-        by_cases h : cabolHasScriptAddress s b = true
-        · exact h
-        · simp [cabolOutputsAtScriptHashLovelaceAtLeastCount, h] at count
-          split at count <;> simp_all
-      intro o ho
-      simp at ho
-      rcases ho with rfl | rfl <;> assumption
-
-theorem lendingHypothesesEmpty (ctx : ScriptContext) :
-    ¬ cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_hypotheses ctx := by
-  intro h
-  have hv := h.1
-  have hs := h.2
-  have hb := cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_valid_context_hypothesis_12 ctx hv
-  have hc := cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_source_hypothesis_2 ctx hs
-  have hp := cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_source_hypothesis_3 ctx hs
-  have ht := cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_source_hypothesis_7 ctx hs
-  have hlen : ctx.scriptContextTxInfo.txInfoOutputs.length ≤ 2 := by
-    cases ho : ctx.scriptContextTxInfo.txInfoOutputs with
-    | nil => simp
-    | cons a rest =>
-      cases rest with
-      | nil => simp
-      | cons b tail => cases tail <;> simp_all
-  have hscript := countTwoScripts cabolScriptHash_lending_script _ hlen
-    (cabolIntegerEquals_eq _ _ hc)
-  obtain ⟨o, ho, hm⟩ : ∃ o ∈ ctx.scriptContextTxInfo.txInfoOutputs,
-      cabolOutputAddressMatches (cabolData_first_borrower_address_of_lending_redeemer ctx) o = true := by
-    cases he : ctx.scriptContextTxInfo.txInfoOutputs with
-    | nil => simp [he] at hp
-    | cons a rest =>
-      simp only [he] at hp
-      rcases hp with ha | ⟨_, hr⟩
-      · have ha' := ha.symm
-        simp only [Bool.and_eq_true] at ha'
-        exact ⟨a, by simp, ha'.1⟩
-      · cases hrst : rest with
-        | nil => simp [hrst] at hr
-        | cons b tail =>
-          simp only [hrst] at hr
-          have hr' := hr.symm
-          simp only [Bool.and_eq_true] at hr'
-          exact ⟨b, by simp, hr'.1⟩
-  have heq := address_matches _ o hm
-  have hcred := hscript o ho
-  rcases o with ⟨⟨cred, stake⟩, value, datum, refscript⟩
-  cases cred <;> simp [cabolHasScriptAddress, cabolScriptCredentialMatches] at hcred
-  simp [cabolInteger_function_data_constr_tag_function_data_constr_field_data_first_borrower_address_of_lending_redeemer__0__,
-    cabolData_function_data_constr_field_data_first_borrower_address_of_lending_redeemer__0_,
-    heq, cabolDataConstrFieldData, cabolDataConstrTag, IsData.toData,
-    mkDataConstr, cabolBoolHolds, PlutusCore.Integer.lessThanEqualsInteger] at ht
-#print axioms lendingHypothesesEmpty
+-- Preserve the payment rejection and the new upper cardinality boundary.
+-- Inspect the last state without turning exhaustion into an Error.
+private def traceEnd : Nat → State → State
+  | 0, s => s
+  | _ + 1, .Error => .Error
+  | _ + 1, .Halt v => .Halt v
+  | n + 1, s => traceEnd n (step default s)
+private def withoutPayment : ScriptContext :=
+  let c := lendingContext 0
+  { c with scriptContextTxInfo := { c.scriptContextTxInfo with txInfoOutputs := (lendingOutputs 0).take 2 } }
+private def fourOutputs : ScriptContext :=
+  let c := lendingContext 0
+  let extra : TxOut := ⟨⟨.PubKeyCredential ⟨"3333333333333333333333333333"⟩, none⟩,
+    lovelaceValue 1, .NoOutputDatum, none⟩
+  { c with scriptContextTxInfo := { c.scriptContextTxInfo with txInfoOutputs := lendingOutputs 0 ++ [extra] } }
+#guard (match reference withoutPayment with | .Error => true | _ => false)
+#guard (match reference fourOutputs with | .Error => true | _ => false)
+#guard (match traceEnd 10000 (start withoutPayment) with | .Error => true | _ => false)
+#guard (match traceEnd 10000 (start fourOutputs) with | .Error => true | _ => false)

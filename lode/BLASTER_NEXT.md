@@ -161,17 +161,30 @@ the reference evaluator at 16 and 64 fuel. The manifest runner tests passed.
 
 ### Current open-row diagnostics
 
-* **Twin-bank:** `test/blaster_witness/TwinBankDomain.lean` proves that the
-  complete current generated hypotheses imply `False`, with only `propext`
+* **Twin-bank:** At `afe42a011`, `test/blaster_witness/TwinBankDomain.lean`
+  proved that the complete one-policy hypotheses imply `False`, with only `propext`
   and `Quot.sound`. The canonical output Value starts with ADA. The declared
   one-policy scan therefore returns zero for the native account token, while
   source hypothesis 7 requires a total of one. All output spines, including
   arbitrary tails, are covered. This is an empty-domain diagnostic, not a
-  product proof. The source, generated obligations and compiled scripts have
-  not been changed. A two-policy input/output scan would reach the native
-  policy after ADA, but changes executable bounds and needs user approval.
-  The old UniversalLift also still describes the superseded two-input shape
-  and ASCII policy key; repair it only after settling this domain blocker.
+  product proof. The user has now approved input/output policy bounds 1→2,
+  preserving all runtime checks and rejection assertions. The repair is
+  applied. Fresh Prepared and Obligations builds passed (Prepared took
+  848 seconds within the 900-second cap on a contended host). The replacement
+  diagnostic proves the complete repaired hypotheses for a canonical
+  ADA-plus-native context, using only the three standard axioms. The
+  reference CEK accepts the positive control at 10,000 steps and explicitly
+  rejects the negative balance control; the rejection trace retains the
+  final state to exclude fuel exhaustion. A further checked witness satisfies
+  the complete repaired hypotheses with
+  512 sorted native policies after the account token. The bounded reference
+  evaluator returns `Error`, while the state-preserving 10,000-step replay
+  is still in `Eval` or `Return`. This is a verified fuel blocker, not an
+  explicit rejection; the small control accepts. Both inhabitants use only
+  the three standard axioms. Keep this row open without restricting nested
+  Values. The old UniversalLift also describes a superseded two-input shape
+  and ASCII policy key, and the v08 PinSpecModel attempt failed; neither
+  qualifies the repaired row.
 
 * **Free-mint:** `test/blaster_witness/FreeMint.lean` proves the complete
   generated hypotheses for two concrete contexts (zero and 512 earlier
@@ -184,16 +197,21 @@ the reference evaluator at 16 and 64 fuel. The manifest runner tests passed.
   residual is noncomputable and was not claimed as a separately executed
   check. Keep this row open under the current executable and fuel policy.
 
-* **Lending:** `test/blaster_witness/LendingDomain.lean` proves that the
-  complete current hypotheses imply `False`, using only the three allowed
-  standard axioms. The output cap is two and both outputs must use the
+* **Lending:** At `afe42a011`, `test/blaster_witness/LendingDomain.lean`
+  proved that the complete two-output hypotheses imply `False`, using only
+  the three allowed standard axioms. The output cap is two and both outputs must use the
   lending script credential. The first borrower must also receive a payment,
   but its credential tag is constrained to PubKey. These addresses cannot
-  match. A three-output cap is the minimum repair preserving the two script
-  continuations and distinct borrower payment; it changes compiled UPLC and
-  requires user approval. No source predicate or output bound was changed.
+  match. The user has now approved output bound 2→3, preserving the two
+  script continuations, distinct borrower payment, and every runtime check.
+  The repair is applied. `LendingDomain.lean` proves the complete hypotheses
+  for all six output permutations, with the current script spending the
+  second input, using only the three standard axioms. The reference CEK
+  accepts each at 10,000 steps. Missing-payment and four-output controls
+  explicitly reject even with a state-preserving replay. Product
+  qualification remains pending; no receipt has been issued for the new bound.
 
-The exact checked-in `test/blaster_witness/run.sh` passed for twin-bank,
+At the previous signed milestone, `test/blaster_witness/run.sh` passed for twin-bank,
 lending and free-mint after fresh Prepared/Obligations builds. Each printed
 axiom set is a subset of the three allowed standard axioms. The local
 compiler build (`timeout 600 nix develop -c dune build -j 1 @install`) and
@@ -203,6 +221,28 @@ products. Temporary files stayed in this worktree. The first fast run exposed
 parent-Git discovery in the no-metadata fixture; setting
 `GIT_CEILING_DIRECTORIES` to the task's `TMPDIR` isolated it, and the full
 rerun passed. No new product receipt was issued.
+
+### Approved bounds generation
+
+The fresh baseline matches all 24 committed generator identities. After the
+approved repairs, only twin-bank and lending change. Their Flat, UPLC and
+single-CBOR triples change with the bounds; the other 22 triples and complete
+generated projects are identical. Twin-bank adds the second policy branch in
+its quantity premises. Lending adds the third output to cardinality and payment
+premises; the existing generator selects its three-output proof strategy.
+Only these two reviewed generator identities are updated.
+
+### Imported-script cache freshness
+
+The repaired twin-bank scratch build exposed Lake replaying a copied
+`Prepared.olean` after its CBOR changed: `#import_uplc` does not register that
+external artifact in Lake's dependency graph. Discarded that replay as evidence.
+Signed commit `3019dd35d` makes both runner paths remove `Prepared.olean` and
+`Prepared.ilean` before building, retaining dependency package caches. The
+manifest-runner and shared-workspace lock/cache regressions pass. Direct scratch
+`lake` commands bypass this safeguard: clear the generated module cache after
+replacing artifacts, or use a fresh project with vendor-only caches. New product
+qualification must use fresh imports and the unchanged standard-axiom audit.
 
 ### Next verification steps
 
@@ -217,7 +257,8 @@ rerun passed. No new product receipt was issued.
    reproduce both checks. All compiled scripts are unchanged.
    Keep this row open with the user-selected wider output domain. Do not
    restrict canonical outputs to ADA-only singleton values.
-2. Keep twin, free-mint and lending open for the verified blockers above.
+2. Qualify the approved lending repair. Keep twin-bank and free-mint open
+   for the verified fuel blockers above.
    Core's fresh Prepared and Obligations builds pass. The scratch output-only
    proof in `.blaster-lake-cache/repair/v07/Core.lean` reaches the payment
    comparisons but remains incomplete and has no product receipt. Preserve

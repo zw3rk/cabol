@@ -36,7 +36,7 @@
           10 SCR-INPUTS FIELD-INDEX INPUTS
              OCCURS 0 TO 2 TIMES DEPENDING ON WS-LEDGER-INPUTS-SIZE.
           10 SCR-OUTPUTS FIELD-INDEX OUTPUTS
-             OCCURS 0 TO 2 TIMES DEPENDING ON WS-LEDGER-OUTPUTS-SIZE.
+             OCCURS 0 TO 3 TIMES DEPENDING ON WS-LEDGER-OUTPUTS-SIZE.
       *
        05 LENDING-REDEEMER.
           10 FIRST-BORROWER-ADDRESS   USAGE DATA.
@@ -79,8 +79,8 @@
       *       nearly vacuous and produced a residual Falsified model
       *       (direct-matrix counterexample with amount = -5853).
       *       Positive ADA on script I/O (empty-value Falsified without).
-      *       OCCURS 3 / indexed payment probes hung Lean Theorems
-      *       elaborating with 0 Valid (2026-07-31) — keep OCCURS 2.
+      *       Three outputs leave room for two lending continuations
+      *       and the distinct PubKey borrower payment.
       *       Borrower addresses are Address-shaped (Constr 0) with PubKey
       *       payment credential (inner Constr 0). Unsolved residual branch
       *       was all-ScriptCredential payment match (~575 Valid / 1 unsolved);
