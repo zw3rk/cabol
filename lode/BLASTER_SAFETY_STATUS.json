@@ -1,0 +1,126 @@
+{
+  "total": 10,
+  "falsified": 10,
+  "fixtures": [
+    {
+      "id": "ctf-01-sell-nft",
+      "blasterStatus": "falsified",
+      "plucCpu": 8029950,
+      "plucMem": 29255,
+      "uplcHash": "36ed16cbbf74b4370a93d7c9df773cce565cd8901c79f6cff9f802c87dffec16",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "id": "ctf-02-vesting",
+      "blasterStatus": "falsified",
+      "plucCpu": 9105099,
+      "plucMem": 40038,
+      "uplcHash": "a801a42a942d3253ae73f1e3bb2b413439799261bb6a11fc03eff2f584e42609",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "id": "ctf-03-multisig-treasury",
+      "blasterStatus": "falsified",
+      "plucCpu": 32896698,
+      "plucMem": 149433,
+      "uplcHash": "1f92f1ae5faff99b3a288e51cc242ce65471357d8f55ca375f08913b0604a5ae",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "id": "ctf-04-tipjar",
+      "blasterStatus": "falsified",
+      "plucCpu": 29620791,
+      "plucMem": 91602,
+      "uplcHash": "4d1b73d625b2ce83ca977ff19fe9ff9d1b65466d276161d2e18bd982f6c00384",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "id": "ctf-05-purchase-offer",
+      "blasterStatus": "falsified",
+      "plucCpu": 12458822,
+      "plucMem": 52319,
+      "uplcHash": "9ea8f3fd14425d2472303e93caf74a933e305ee2e09a207e07873ad265097396",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "id": "ctf-06-tipjar-v2",
+      "blasterStatus": "falsified",
+      "plucCpu": 36845578,
+      "plucMem": 178122,
+      "uplcHash": "6c01be1ef25f0276e343ca4fa9c5515b0cc8291aa1808e70fc2c91372c060c04",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "id": "ctf-07-multisig-treasury-v2",
+      "blasterStatus": "falsified",
+      "plucCpu": 38835148,
+      "plucMem": 182908,
+      "uplcHash": "4fef2d9f10c996c319d20368c49631b2903e1a238241c573d694915b66eb119a",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "id": "ctf-08-lending",
+      "blasterStatus": "falsified",
+      "plucCpu": 27482169,
+      "plucMem": 115245,
+      "uplcHash": "376605f03a8b5b84fdefd51eac3cc2f9fb3ba3385b03650958ed335c0c9daffd",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "id": "ctf-09-multisig-treasury-v3",
+      "blasterStatus": "falsified",
+      "plucCpu": 31210658,
+      "plucMem": 137870,
+      "uplcHash": "0e8d06d956c6dfb7824eed32f9ac70359d911eaa3d48f6a82cbed231cb812755",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "id": "ctf-10-king-of-cardano",
+      "blasterStatus": "falsified",
+      "plucCpu": 28925907,
+      "plucMem": 122216,
+      "uplcHash": "aaa1ea425db86c62923d2e3e282769cd379a5782e7ec0ab008365a5f11d45a61",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    }
+  ]
+}
