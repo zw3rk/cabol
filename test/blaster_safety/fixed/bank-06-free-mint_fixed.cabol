@@ -1,0 +1,66 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. BANK-06-FREE-MINT-FIXED.
+       SCRIPT-PURPOSE. MINTING.
+      *
+      * Representative CABOL transcription of
+      * Invariant-0/cardano-ctf
+      * bank_06_free_mint/validators/account.ak mint branch.
+      *
+      * Bank 06 adds a config NFT so validators can authenticate the
+      * protocol configuration. The account-token minting policy still
+      * only checks that a bank input is present, proving the bank
+      * validator ran somewhere in the transaction. It does not require
+      * exactly one account validity token to be minted, nor does it
+      * tie every minted token to one validated account output. During
+      * an otherwise legitimate account setup, an attacker can mint an
+      * extra account token and later use that token to make a forged
+      * account UTxO look legitimate to the bank validator.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       ON-CHAIN-IO SECTION.
+       REFERENCE-SCRIPT-CONTROL.
+           SELECT BANK-SCRIPT ASSIGN TO
+               SCRIPT-HASH
+               "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef56".
+       REFERENCE-INPUT-CONTROL.
+           SELECT CONFIG-UTXO ASSIGN TO
+               UTXO-REFERENCE
+               "c0fac0fac0fac0fac0fac0fac0fac0fac0fac0fac0fac0fac0fac0fac0fac0fa#0".
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       77 WS-LEDGER-INPUTS-SIZE PIC 9(4).
+       77 WS-BANK-INPUTS PIC S9(18) USAGE COMP-5 VALUE 0.
+       77 WS-MINT-QTY    PIC S9(18) USAGE COMP-5 VALUE 0.
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 ACCOUNT-TRANSACTION.
+          10 SCR-INPUTS FIELD-INDEX INPUTS
+             OCCURS 0 TO 1 TIMES DEPENDING ON WS-LEDGER-INPUTS-SIZE.
+      *
+
+       05 ACCOUNT-REDEEMER.
+          10 FILLER PIC X(1).
+      * Fixed: exactly one account token must be minted.
+       PROCEDURE DIVISION.
+       MAIN.
+           CALL "count-tx-inputs-at-script"
+                USING BANK-SCRIPT
+                RETURNING WS-BANK-INPUTS.
+           IF WS-BANK-INPUTS < 1
+              REJECT BECAUSE "expected bank input for account mint"
+           END-IF.
+      *
+      *    Fixed: the mint must carry exactly one account token.
+           CALL "value-of-mint-asset"
+                USING CURRENT-POLICY-ID "A"
+                RETURNING WS-MINT-QTY.
+           IF WS-MINT-QTY IS NOT EQUAL TO 1
+              REJECT BECAUSE "exactly one account token must be minted"
+           END-IF.
+
+           ACCEPT.
+
+       END CONTRACT BANK-06-FREE-MINT-FIXED.

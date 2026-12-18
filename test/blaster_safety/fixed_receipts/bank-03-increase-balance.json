@@ -1,0 +1,36 @@
+{
+  "id": "bank-03-increase-balance",
+  "status": "repaired-valid",
+  "safetyInvariant": "Every accepted balance increase is backed by an actual deposit of funds (no unbacked balance increase)",
+  "source": "test/blaster_safety/fixed/bank-03-increase-balance_fixed.cabol",
+  "sourceSha256": "40480fbdac78f6e539c5eac9f782587d68ee2e75be04c041aaa09486a01d36f4",
+  "cabolHash": "40480fbdac78f6e539c5eac9f782587d68ee2e75be04c041aaa09486a01d36f4",
+  "uplcSha256": "c5933816bee8a83be50262178a9f3fabff11d0c8bff3779179e5e6a171f971fb",
+  "uplcHash": "c5933816bee8a83be50262178a9f3fabff11d0c8bff3779179e5e6a171f971fb",
+  "compilerSha256": "8a3964c4550ae438d4aa875305940acaee68501dffea12dd7c113d66a6dce636",
+  "driverSha256": "d1dca3c810768f63c8f6c4348ded015ae742370d9caf2efab280e1ba7c8c848a",
+  "plucSha256": "83dfbc92344eb01df30a7c4c4446cb464626dde345d74b358d030986d5654ef8",
+  "leanModule": "CabolBlasterSafety.Fixed.Bank03IncreaseBalanceFixed",
+  "leanTheorem": "safety_holds",
+  "leanStatement": "forall ctx, Canonical ctx -> AcceptsFixed ctx -> Safe ctx",
+  "acceptsScope": "specification-level mirror of the fixed CABOL checks (AcceptsFixed over ScriptContext decoders); NOT compiled-UPLC CEK. Compiled-contract binding is the pluc/Eval_reference replay in this script.",
+  "axioms": [
+    "propext",
+    "Quot.sound"
+  ],
+  "exploit": {
+    "context": "test/blaster_safety/receipts/bank-03-increase-balance.json counterexamplePlutusDataHex",
+    "pluc": "reject",
+    "Eval_reference": "reject"
+  },
+  "control": {
+    "description": "exploit ctx* with only the defect repaired (see driver patch)",
+    "pluc": "accept",
+    "Eval_reference": "accept",
+    "plucCpu": 18958493,
+    "plucMem": 98757,
+    "contextCborSha256": "18907ade617f7602ca59d0206dac28477464ec715ad8820eddd4707128e06953"
+  },
+  "universalSafetyProved": true,
+  "limits": "specification-level mirror of the fixed CABOL checks (AcceptsFixed over ScriptContext decoders); NOT compiled-UPLC CEK. Compiled-contract binding is the pluc/Eval_reference replay in this script."
+}

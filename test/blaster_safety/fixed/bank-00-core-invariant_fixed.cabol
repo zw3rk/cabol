@@ -1,0 +1,102 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. BANK-00-CORE-INVARIANT-FIXED.
+       SCRIPT-PURPOSE. SPENDING.
+      *
+      * Representative CABOL transcription of
+      * Invariant-0/cardano-ctf
+      * bank_00_core_invariant/validators/bank.ak.
+      *
+      * The bank validator reconciles the continuing bank value with
+      * the continuing account balance, but it never checks that a
+      * withdrawal is bounded by the account's starting balance or
+      * that the resulting account balance remains non-negative. A
+      * signed account owner can therefore overdraw their account and
+      * drain lovelace that belongs to other accounts.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       ON-CHAIN-IO SECTION.
+       REFERENCE-SCRIPT-CONTROL.
+           SELECT BANK-SCRIPT ASSIGN TO
+               SCRIPT-HASH
+               "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef50".
+           SELECT ACCOUNT-SCRIPT ASSIGN TO
+               SCRIPT-HASH
+               "12345612345612345612345612345612345612345612345612345650".
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       77 WS-LEDGER-SIGNATORIES-SIZE PIC 9(4).
+       77 WS-LEDGER-OUTPUTS-SIZE PIC 9(4).
+       77 WS-BANK-OUTPUTS      PIC S9(18) USAGE COMP-5 VALUE 0.
+       77 WS-ACCOUNT-OUTPUTS   PIC S9(18) USAGE COMP-5 VALUE 0.
+       77 WS-BANK-LOVELACE     PIC S9(18) USAGE LOVELACE VALUE 0.
+       77 WS-ATTACKER-PAYMENTS PIC S9(18) USAGE COMP-5 VALUE 0.
+       77 WS-OUTPUT-BALANCE  PIC S9(18) USAGE LOVELACE VALUE 0.
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 BANK-TRANSACTION.
+          10 SCR-SIGNATORIES FIELD-INDEX SIGNATORIES
+             OCCURS 0 TO 1 TIMES DEPENDING ON WS-LEDGER-SIGNATORIES-SIZE.
+             15 SCR-SIGNATORY-PKH PIC X(56).
+          10 SCR-OUTPUTS FIELD-INDEX OUTPUTS
+             OCCURS 0 TO 3 TIMES DEPENDING ON WS-LEDGER-OUTPUTS-SIZE.
+      *
+       05 BANK-REDEEMER.
+          10 ACCOUNT-OWNER-PKH       PIC X(28) USAGE PKH.
+          10 ATTACKER-ADDRESS        USAGE DATA.
+          10 NEGATIVE-BALANCE        PIC S9(18) USAGE LOVELACE.
+          10 REMAINING-BANK-LOVELACE PIC S9(18) USAGE LOVELACE.
+          10 WITHDRAWN-LOVELACE      PIC S9(18) USAGE LOVELACE.
+       05 SCRIPT-INFO.
+
+       10 BANK-DATUM.
+          15 FILLER PIC X(1).
+      * Fixed: the continuing account balance must stay non-negative.
+       PROCEDURE DIVISION.
+       MAIN.
+           VALIDATE SIGNATURE OF ACCOUNT-OWNER-PKH.
+
+           CALL "count-tx-outputs-at-script"
+                USING BANK-SCRIPT
+                RETURNING WS-BANK-OUTPUTS.
+           IF WS-BANK-OUTPUTS IS NOT EQUAL TO 1
+              REJECT BECAUSE "expected one bank continuation"
+           END-IF.
+
+           CALL "count-tx-outputs-at-script"
+                USING ACCOUNT-SCRIPT
+                RETURNING WS-ACCOUNT-OUTPUTS.
+           IF WS-ACCOUNT-OUTPUTS IS NOT EQUAL TO 1
+              REJECT BECAUSE "expected one account continuation"
+           END-IF.
+
+           CALL "sum-output-value-at-script"
+                USING BANK-SCRIPT "" ""
+                RETURNING WS-BANK-LOVELACE.
+           IF WS-BANK-LOVELACE IS NOT EQUAL TO REMAINING-BANK-LOVELACE
+              REJECT BECAUSE "unexpected bank remainder"
+           END-IF.
+
+           CALL "count-tx-outputs-at-address-with-lovelace-at-least"
+                USING ATTACKER-ADDRESS
+                      WITHDRAWN-LOVELACE
+                RETURNING WS-ATTACKER-PAYMENTS.
+           IF WS-ATTACKER-PAYMENTS < 1
+              REJECT BECAUSE "withdrawal not paid to attacker"
+           END-IF.
+
+           CALL "read-output-datum-field-int"
+                USING ACCOUNT-SCRIPT 0
+                RETURNING WS-OUTPUT-BALANCE.
+           IF WS-OUTPUT-BALANCE < 0
+              REJECT BECAUSE "account balance cannot be negative"
+           END-IF.
+           IF NEGATIVE-BALANCE < 0
+              REJECT BECAUSE "account balance cannot be negative"
+           END-IF.
+
+           ACCEPT.
+
+       END CONTRACT BANK-00-CORE-INVARIANT-FIXED.

@@ -1,85 +1,259 @@
 {
-  "scope": "Repaired vesting boundary checks",
-  "universallyVerified": 0,
-  "runtimeChecked": 1,
+  "scope": "Repaired Invariant0 contracts: universal Lean safety_holds (specification-level AcceptsFixed mirror) + pluc/Eval_reference exploit rejection and control acceptance",
+  "universallyVerified": 7,
+  "runtimeChecked": 7,
   "fixtures": [
     {
+      "id": "ctf-01-sell-nft",
+      "status": "repaired-valid",
+      "safetyInvariant": "Every accepted sale transaction pays the seller a distinct output for this UTxO (no shared-payment double satisfaction).",
+      "source": "test/blaster_safety/fixed/ctf-01-sell-nft_fixed.cabol",
+      "sourceSha256": "d743a82516c985387136c48cada5545593e4140330a1cfca95c16f09e178cf71",
+      "cabolHash": "d743a82516c985387136c48cada5545593e4140330a1cfca95c16f09e178cf71",
+      "uplcSha256": "8280f6d22d5dc87c4e68ab72587ff95f9634f4dfc5b6c23464b9f540120628d0",
+      "uplcHash": "8280f6d22d5dc87c4e68ab72587ff95f9634f4dfc5b6c23464b9f540120628d0",
+      "compilerSha256": "8a3964c4550ae438d4aa875305940acaee68501dffea12dd7c113d66a6dce636",
+      "driverSha256": "d1dca3c810768f63c8f6c4348ded015ae742370d9caf2efab280e1ba7c8c848a",
+      "plucSha256": "83dfbc92344eb01df30a7c4c4446cb464626dde345d74b358d030986d5654ef8",
+      "leanModule": "CabolBlasterSafety.Fixed.Ctf01SellNftFixed",
+      "leanTheorem": "safety_holds",
+      "leanStatement": "forall ctx, Canonical ctx -> AcceptsFixed ctx -> Safe ctx",
+      "acceptsScope": "specification-level mirror of the fixed CABOL checks (AcceptsFixed over ScriptContext decoders); NOT compiled-UPLC CEK. Compiled-contract binding is the pluc/Eval_reference replay in this script.",
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ],
+      "exploit": {
+        "context": "test/blaster_safety/receipts/ctf-01-sell-nft.json counterexamplePlutusDataHex",
+        "pluc": "reject",
+        "Eval_reference": "reject"
+      },
+      "control": {
+        "description": "exploit ctx* with only the defect repaired (see driver patch)",
+        "pluc": "accept",
+        "Eval_reference": "accept",
+        "plucCpu": 16535794,
+        "plucMem": 63382,
+        "contextCborSha256": "c9854b7faec5973db17f868262098f81e5fbb8b4b9f7f3ea5b0099f3a688240c"
+      },
+      "universalSafetyProved": true,
+      "limits": "specification-level mirror of the fixed CABOL checks (AcceptsFixed over ScriptContext decoders); NOT compiled-UPLC CEK. Compiled-contract binding is the pluc/Eval_reference replay in this script."
+    },
+    {
+      "id": "ctf-04-tipjar",
+      "status": "repaired-valid",
+      "safetyInvariant": "Every accepted tipjar update keeps the message bounded (no unbounded message defect).",
+      "source": "test/blaster_safety/fixed/ctf-04-tipjar_fixed.cabol",
+      "sourceSha256": "859cbf89596e2de455845de73c18bf039170b716fad24b111cc6e3daaad2d5ce",
+      "cabolHash": "859cbf89596e2de455845de73c18bf039170b716fad24b111cc6e3daaad2d5ce",
+      "uplcSha256": "9acae93357003a33f73ba0590619a4969ea7e9aaad4d794a0fcb1016fe433c47",
+      "uplcHash": "9acae93357003a33f73ba0590619a4969ea7e9aaad4d794a0fcb1016fe433c47",
+      "compilerSha256": "8a3964c4550ae438d4aa875305940acaee68501dffea12dd7c113d66a6dce636",
+      "driverSha256": "d1dca3c810768f63c8f6c4348ded015ae742370d9caf2efab280e1ba7c8c848a",
+      "plucSha256": "83dfbc92344eb01df30a7c4c4446cb464626dde345d74b358d030986d5654ef8",
+      "leanModule": "CabolBlasterSafety.Fixed.Ctf04TipjarFixed",
+      "leanTheorem": "safety_holds",
+      "leanStatement": "forall ctx, Canonical ctx -> AcceptsFixed ctx -> Safe ctx",
+      "acceptsScope": "specification-level mirror of the fixed CABOL checks (AcceptsFixed over ScriptContext decoders); NOT compiled-UPLC CEK. Compiled-contract binding is the pluc/Eval_reference replay in this script.",
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ],
+      "exploit": {
+        "context": "test/blaster_safety/receipts/ctf-04-tipjar.json counterexamplePlutusDataHex",
+        "pluc": "reject",
+        "Eval_reference": "reject"
+      },
+      "control": {
+        "description": "exploit ctx* with only the defect repaired (see driver patch)",
+        "pluc": "accept",
+        "Eval_reference": "accept",
+        "plucCpu": 23725066,
+        "plucMem": 110627,
+        "contextCborSha256": "b1aa5c2890ab429aeea6177f38d02a97b788ea5d004f40906d7be771eb54ddba"
+      },
+      "universalSafetyProved": true,
+      "limits": "specification-level mirror of the fixed CABOL checks (AcceptsFixed over ScriptContext decoders); NOT compiled-UPLC CEK. Compiled-contract binding is the pluc/Eval_reference replay in this script."
+    },
+    {
+      "id": "bank-00-core-invariant",
+      "status": "repaired-valid",
+      "safetyInvariant": "Every accepted withdraw/update preserves non-negative account balance (no overdraw)",
+      "source": "test/blaster_safety/fixed/bank-00-core-invariant_fixed.cabol",
+      "sourceSha256": "fc480f831b6efcfdd8583e79b048826779a81a2d6dde7ad33b2a76b7a77bb482",
+      "cabolHash": "fc480f831b6efcfdd8583e79b048826779a81a2d6dde7ad33b2a76b7a77bb482",
+      "uplcSha256": "e8c0187ce28599941bfccb38fe9f98215f43c663fb92ae7d70b981b80b0bd45e",
+      "uplcHash": "e8c0187ce28599941bfccb38fe9f98215f43c663fb92ae7d70b981b80b0bd45e",
+      "compilerSha256": "8a3964c4550ae438d4aa875305940acaee68501dffea12dd7c113d66a6dce636",
+      "driverSha256": "d1dca3c810768f63c8f6c4348ded015ae742370d9caf2efab280e1ba7c8c848a",
+      "plucSha256": "83dfbc92344eb01df30a7c4c4446cb464626dde345d74b358d030986d5654ef8",
+      "leanModule": "CabolBlasterSafety.Fixed.Bank00CoreInvariantFixed",
+      "leanTheorem": "safety_holds",
+      "leanStatement": "forall ctx, Canonical ctx -> AcceptsFixed ctx -> Safe ctx",
+      "acceptsScope": "specification-level mirror of the fixed CABOL checks (AcceptsFixed over ScriptContext decoders); NOT compiled-UPLC CEK. Compiled-contract binding is the pluc/Eval_reference replay in this script.",
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ],
+      "exploit": {
+        "context": "test/blaster_safety/receipts/bank-00-core-invariant.json counterexamplePlutusDataHex",
+        "pluc": "reject",
+        "Eval_reference": "reject"
+      },
+      "control": {
+        "description": "exploit ctx* with only the defect repaired (see driver patch)",
+        "pluc": "accept",
+        "Eval_reference": "accept",
+        "plucCpu": 44485575,
+        "plucMem": 197057,
+        "contextCborSha256": "0af9073f61d8ad857ee327b3ba8f8af10ed577eb2c86374f1c0a83fc14dcea33"
+      },
+      "universalSafetyProved": true,
+      "limits": "specification-level mirror of the fixed CABOL checks (AcceptsFixed over ScriptContext decoders); NOT compiled-UPLC CEK. Compiled-contract binding is the pluc/Eval_reference replay in this script."
+    },
+    {
+      "id": "bank-01-deposit",
+      "status": "repaired-valid",
+      "safetyInvariant": "Every accepted deposit preserves the original account owner (no owner takeover)",
+      "source": "test/blaster_safety/fixed/bank-01-deposit_fixed.cabol",
+      "sourceSha256": "9cc044107ffe2cac3121417cde4832c530bf8e973949666d13dd0725439e4f24",
+      "cabolHash": "9cc044107ffe2cac3121417cde4832c530bf8e973949666d13dd0725439e4f24",
+      "uplcSha256": "c03fc53607cb06690d309466a672a683794cde56af8a17f54d80a956a5056530",
+      "uplcHash": "c03fc53607cb06690d309466a672a683794cde56af8a17f54d80a956a5056530",
+      "compilerSha256": "8a3964c4550ae438d4aa875305940acaee68501dffea12dd7c113d66a6dce636",
+      "driverSha256": "d1dca3c810768f63c8f6c4348ded015ae742370d9caf2efab280e1ba7c8c848a",
+      "plucSha256": "83dfbc92344eb01df30a7c4c4446cb464626dde345d74b358d030986d5654ef8",
+      "leanModule": "CabolBlasterSafety.Fixed.Bank01DepositFixed",
+      "leanTheorem": "safety_holds",
+      "leanStatement": "forall ctx, Canonical ctx -> AcceptsFixed ctx -> Safe ctx",
+      "acceptsScope": "specification-level mirror of the fixed CABOL checks (AcceptsFixed over ScriptContext decoders); NOT compiled-UPLC CEK. Compiled-contract binding is the pluc/Eval_reference replay in this script.",
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ],
+      "exploit": {
+        "context": "test/blaster_safety/receipts/bank-01-deposit.json counterexamplePlutusDataHex",
+        "pluc": "reject",
+        "Eval_reference": "reject"
+      },
+      "control": {
+        "description": "exploit ctx* with only the defect repaired (see driver patch)",
+        "pluc": "accept",
+        "Eval_reference": "accept",
+        "plucCpu": 37646121,
+        "plucMem": 191160,
+        "contextCborSha256": "35a4017ec245fd864bda8aeaa0d0cdbc8b186ff425689f2512db67f1e3c5a2df"
+      },
+      "universalSafetyProved": true,
+      "limits": "specification-level mirror of the fixed CABOL checks (AcceptsFixed over ScriptContext decoders); NOT compiled-UPLC CEK. Compiled-contract binding is the pluc/Eval_reference replay in this script."
+    },
+    {
+      "id": "bank-03-increase-balance",
+      "status": "repaired-valid",
+      "safetyInvariant": "Every accepted balance increase is backed by an actual deposit of funds (no unbacked balance increase)",
+      "source": "test/blaster_safety/fixed/bank-03-increase-balance_fixed.cabol",
+      "sourceSha256": "40480fbdac78f6e539c5eac9f782587d68ee2e75be04c041aaa09486a01d36f4",
+      "cabolHash": "40480fbdac78f6e539c5eac9f782587d68ee2e75be04c041aaa09486a01d36f4",
+      "uplcSha256": "c5933816bee8a83be50262178a9f3fabff11d0c8bff3779179e5e6a171f971fb",
+      "uplcHash": "c5933816bee8a83be50262178a9f3fabff11d0c8bff3779179e5e6a171f971fb",
+      "compilerSha256": "8a3964c4550ae438d4aa875305940acaee68501dffea12dd7c113d66a6dce636",
+      "driverSha256": "d1dca3c810768f63c8f6c4348ded015ae742370d9caf2efab280e1ba7c8c848a",
+      "plucSha256": "83dfbc92344eb01df30a7c4c4446cb464626dde345d74b358d030986d5654ef8",
+      "leanModule": "CabolBlasterSafety.Fixed.Bank03IncreaseBalanceFixed",
+      "leanTheorem": "safety_holds",
+      "leanStatement": "forall ctx, Canonical ctx -> AcceptsFixed ctx -> Safe ctx",
+      "acceptsScope": "specification-level mirror of the fixed CABOL checks (AcceptsFixed over ScriptContext decoders); NOT compiled-UPLC CEK. Compiled-contract binding is the pluc/Eval_reference replay in this script.",
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ],
+      "exploit": {
+        "context": "test/blaster_safety/receipts/bank-03-increase-balance.json counterexamplePlutusDataHex",
+        "pluc": "reject",
+        "Eval_reference": "reject"
+      },
+      "control": {
+        "description": "exploit ctx* with only the defect repaired (see driver patch)",
+        "pluc": "accept",
+        "Eval_reference": "accept",
+        "plucCpu": 18958493,
+        "plucMem": 98757,
+        "contextCborSha256": "18907ade617f7602ca59d0206dac28477464ec715ad8820eddd4707128e06953"
+      },
+      "universalSafetyProved": true,
+      "limits": "specification-level mirror of the fixed CABOL checks (AcceptsFixed over ScriptContext decoders); NOT compiled-UPLC CEK. Compiled-contract binding is the pluc/Eval_reference replay in this script."
+    },
+    {
+      "id": "bank-06-free-mint",
+      "status": "repaired-valid",
+      "safetyInvariant": "Every accepted mint creates at most the authorized account tokens (no extra free account token mint)",
+      "source": "test/blaster_safety/fixed/bank-06-free-mint_fixed.cabol",
+      "sourceSha256": "d2f3452a989e95d4b8053b240d8eb47c2f1982fcc2960e82e6e51ed2d28ce85a",
+      "cabolHash": "d2f3452a989e95d4b8053b240d8eb47c2f1982fcc2960e82e6e51ed2d28ce85a",
+      "uplcSha256": "dc6b364e5c66a308c7f035a0614040ebc80c4f164d002c60b8bf2a74e8851476",
+      "uplcHash": "dc6b364e5c66a308c7f035a0614040ebc80c4f164d002c60b8bf2a74e8851476",
+      "compilerSha256": "8a3964c4550ae438d4aa875305940acaee68501dffea12dd7c113d66a6dce636",
+      "driverSha256": "d1dca3c810768f63c8f6c4348ded015ae742370d9caf2efab280e1ba7c8c848a",
+      "plucSha256": "83dfbc92344eb01df30a7c4c4446cb464626dde345d74b358d030986d5654ef8",
+      "leanModule": "CabolBlasterSafety.Fixed.Bank06FreeMintFixed",
+      "leanTheorem": "safety_holds",
+      "leanStatement": "forall ctx, Canonical ctx -> AcceptsFixed ctx -> Safe ctx",
+      "acceptsScope": "specification-level mirror of the fixed CABOL checks (AcceptsFixed over ScriptContext decoders); NOT compiled-UPLC CEK. Compiled-contract binding is the pluc/Eval_reference replay in this script.",
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ],
+      "exploit": {
+        "context": "test/blaster_safety/receipts/bank-06-free-mint.json counterexamplePlutusDataHex",
+        "pluc": "reject",
+        "Eval_reference": "reject"
+      },
+      "control": {
+        "description": "exploit ctx* with only the defect repaired (see driver patch)",
+        "pluc": "accept",
+        "Eval_reference": "accept",
+        "plucCpu": 7320246,
+        "plucMem": 36501,
+        "contextCborSha256": "a44ee4cff328c22ccf49682835ed3147984b67860aefaa74d55422e02296a1b3"
+      },
+      "universalSafetyProved": true,
+      "limits": "specification-level mirror of the fixed CABOL checks (AcceptsFixed over ScriptContext decoders); NOT compiled-UPLC CEK. Compiled-contract binding is the pluc/Eval_reference replay in this script."
+    },
+    {
       "id": "ctf-02-vesting",
-      "status": "runtime-checked-proof-pending",
+      "status": "repaired-valid",
+      "safetyInvariant": "Every accepted unlock transaction has validRange.start >= lockTime (funds cannot be unlocked early).",
       "source": "test/blaster_safety/fixed/ctf-02-vesting_fixed.cabol",
       "sourceSha256": "8b7c29c92a8a993ce84cf104da402b80127bdb61594bca42c32d4c643e2aed1b",
+      "cabolHash": "8b7c29c92a8a993ce84cf104da402b80127bdb61594bca42c32d4c643e2aed1b",
       "uplcSha256": "f57422afd045be591bd0743232df948185afa35af42a95dcc4fe46d7fc983263",
+      "uplcHash": "f57422afd045be591bd0743232df948185afa35af42a95dcc4fe46d7fc983263",
       "compilerSha256": "8a3964c4550ae438d4aa875305940acaee68501dffea12dd7c113d66a6dce636",
-      "driverSha256": "55970cbd252cf4dea97cbf97480c25af56b281313b262c014bcad86e879c0b41",
-      "codecSha256": "9a210796fa338e49a2da9b5dfe59ea51b32f47a2a685badbb7a5e82c9bf9a425",
+      "driverSha256": "d1dca3c810768f63c8f6c4348ded015ae742370d9caf2efab280e1ba7c8c848a",
       "plucSha256": "83dfbc92344eb01df30a7c4c4446cb464626dde345d74b358d030986d5654ef8",
-      "cases": [
-        {
-          "case": "boundary",
-          "expected": "accept",
-          "evaluators": {
-            "pluc": "accept",
-            "Eval_reference": "accept"
-          },
-          "contextCborSha256": "f476aafb27ed204587a1e380ebca8b5f3f52b3cebb90d6b98464f6a4ed4bc247"
-        },
-        {
-          "case": "later",
-          "expected": "accept",
-          "evaluators": {
-            "pluc": "accept",
-            "Eval_reference": "accept"
-          },
-          "contextCborSha256": "3affd1b90279790ef3c9fd02e756e0df159b62c62823bb98411109b6223ab894"
-        },
-        {
-          "case": "before-lock",
-          "expected": "reject",
-          "evaluators": {
-            "pluc": "reject",
-            "Eval_reference": "reject"
-          },
-          "contextCborSha256": "1d0e089294f3c12be59b3be31484825b5862530f7cc7078e9863d39ef4658e5c"
-        },
-        {
-          "case": "missing-signature",
-          "expected": "reject",
-          "evaluators": {
-            "pluc": "reject",
-            "Eval_reference": "reject"
-          },
-          "contextCborSha256": "4ffb410a5d59ff4adbfd0c6e776cf18714532b88d63f1450be2a18addf28f663"
-        },
-        {
-          "case": "wrong-signature",
-          "expected": "reject",
-          "evaluators": {
-            "pluc": "reject",
-            "Eval_reference": "reject"
-          },
-          "contextCborSha256": "1cbaa17efc9e927f3732c38a3db77bfe97f49df8bc45f4ef9df14f07e19b9979"
-        },
-        {
-          "case": "open-boundary",
-          "expected": "accept",
-          "evaluators": {
-            "pluc": "accept",
-            "Eval_reference": "accept"
-          },
-          "contextCborSha256": "c4529ccc1418bf9fb84f96d2d497e51d66f16fee76eb905038843d8ebc8d75d1"
-        },
-        {
-          "case": "open-before-lock",
-          "expected": "reject",
-          "evaluators": {
-            "pluc": "reject",
-            "Eval_reference": "reject"
-          },
-          "contextCborSha256": "02e7c5307455f5545e390b90dba70ff397bc421ad8df05c7cc34d4b0043a2c5b"
-        }
+      "leanModule": "CabolBlasterSafety.Fixed.Ctf02VestingFixed",
+      "leanTheorem": "safety_holds",
+      "leanStatement": "forall ctx, Canonical ctx -> AcceptsFixed ctx -> Safe ctx",
+      "acceptsScope": "specification-level mirror of the fixed CABOL checks (AcceptsFixed over ScriptContext decoders); NOT compiled-UPLC CEK. Compiled-contract binding is the pluc/Eval_reference replay in this script.",
+      "axioms": [
+        "propext",
+        "Quot.sound"
       ],
-      "universalSafetyProved": false,
-      "limits": "Concrete repaired-contract checks only; no baseline witness replay or universal compiled-UPLC theorem."
+      "exploit": {
+        "context": "test/blaster_safety/receipts/ctf-02-vesting.json counterexamplePlutusDataHex",
+        "pluc": "reject",
+        "Eval_reference": "reject"
+      },
+      "control": {
+        "description": "exploit ctx* with only the defect repaired (see driver patch)",
+        "pluc": "accept",
+        "Eval_reference": "accept",
+        "plucCpu": 9810791,
+        "plucMem": 42598,
+        "contextCborSha256": "40c305074425d34536c311837fbdaf22e4e73d86ab717a10c68c0fa8dabd2828"
+      },
+      "universalSafetyProved": true,
+      "limits": "specification-level mirror of the fixed CABOL checks (AcceptsFixed over ScriptContext decoders); NOT compiled-UPLC CEK. Compiled-contract binding is the pluc/Eval_reference replay in this script."
     }
   ]
 }

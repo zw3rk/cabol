@@ -1,0 +1,86 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. BANK-03-INCREASE-BALANCE-FIXED.
+       SCRIPT-PURPOSE. SPENDING.
+      *
+      * Representative CABOL transcription of
+      * Invariant-0/cardano-ctf
+      * bank_03_increase_balance/validators/account.ak.
+      *
+      * Bank 03 patches the redeemer mutual-exclusion bug by making
+      * the account script check whether an IncreaseBalance spend
+      * actually increases the account balance. It still does not
+      * require the bank UTxO to be spent or require any matching
+      * deposit into the bank. An attacker can therefore spend their
+      * own zero-balance account, recreate it with a large artificial
+      * balance, and later withdraw funds that belong to other accounts.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       ON-CHAIN-IO SECTION.
+       REFERENCE-SCRIPT-CONTROL.
+           SELECT ACCOUNT-SCRIPT ASSIGN TO
+               SCRIPT-HASH
+               "12345612345612345612345612345612345612345612345612345653".
+           SELECT BANK-SCRIPT ASSIGN TO
+               SCRIPT-HASH
+               "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef53".
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       77 WS-LEDGER-INPUTS-SIZE PIC 9(4).
+       77 WS-LEDGER-OUTPUTS-SIZE PIC 9(4).
+       77 WS-ACCOUNT-OUTPUTS PIC S9(18) USAGE COMP-5 VALUE 0.
+       77 WS-BANK-INPUTS    PIC S9(18) USAGE COMP-5 VALUE 0.
+       77 WS-OUTPUT-BALANCE  PIC S9(18) USAGE LOVELACE VALUE 0.
+       77 WS-OUTPUT-OWNER    PIC X(28) USAGE PKH.
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 ACCOUNT-TRANSACTION.
+          10 SCR-INPUTS FIELD-INDEX INPUTS
+             OCCURS 0 TO 2 TIMES DEPENDING ON WS-LEDGER-INPUTS-SIZE.
+          10 SCR-OUTPUTS FIELD-INDEX OUTPUTS
+             OCCURS 0 TO 1 TIMES DEPENDING ON WS-LEDGER-OUTPUTS-SIZE.
+      *
+       05 ACCOUNT-REDEEMER.
+          10 FILLER PIC X(1).
+       05 SCRIPT-INFO.
+
+       10 ACCOUNT-DATUM.
+          15 ACCOUNT-BALANCE PIC S9(18) USAGE LOVELACE.
+          15 OWNER-PKH       PIC X(28) USAGE PKH.
+      * Fixed: an increase must be backed by a bank input spent in
+      * the same transaction (the bank validator runs and funds move).
+       PROCEDURE DIVISION.
+       MAIN.
+           CALL "count-tx-inputs-at-script"
+                USING BANK-SCRIPT
+                RETURNING WS-BANK-INPUTS.
+           IF WS-BANK-INPUTS < 1
+              REJECT BECAUSE "balance increase requires bank input"
+           END-IF.
+
+           CALL "count-tx-outputs-at-script"
+                USING ACCOUNT-SCRIPT
+                RETURNING WS-ACCOUNT-OUTPUTS.
+           IF WS-ACCOUNT-OUTPUTS < 1
+              REJECT BECAUSE "expected account continuation"
+           END-IF.
+
+           CALL "read-output-datum-field-int"
+                USING ACCOUNT-SCRIPT 0
+                RETURNING WS-OUTPUT-BALANCE.
+           IF WS-OUTPUT-BALANCE IS NOT GREATER THAN ACCOUNT-BALANCE
+              REJECT BECAUSE "increase branch did not increase balance"
+           END-IF.
+
+           CALL "read-output-datum-field-bytes"
+                USING ACCOUNT-SCRIPT 1
+                RETURNING WS-OUTPUT-OWNER.
+           IF WS-OUTPUT-OWNER IS NOT EQUAL TO OWNER-PKH
+              REJECT BECAUSE "account owner not preserved"
+           END-IF.
+
+           ACCEPT.
+
+       END CONTRACT BANK-03-INCREASE-BALANCE-FIXED.

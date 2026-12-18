@@ -1,0 +1,36 @@
+{
+  "id": "bank-00-core-invariant",
+  "status": "repaired-valid",
+  "safetyInvariant": "Every accepted withdraw/update preserves non-negative account balance (no overdraw)",
+  "source": "test/blaster_safety/fixed/bank-00-core-invariant_fixed.cabol",
+  "sourceSha256": "fc480f831b6efcfdd8583e79b048826779a81a2d6dde7ad33b2a76b7a77bb482",
+  "cabolHash": "fc480f831b6efcfdd8583e79b048826779a81a2d6dde7ad33b2a76b7a77bb482",
+  "uplcSha256": "e8c0187ce28599941bfccb38fe9f98215f43c663fb92ae7d70b981b80b0bd45e",
+  "uplcHash": "e8c0187ce28599941bfccb38fe9f98215f43c663fb92ae7d70b981b80b0bd45e",
+  "compilerSha256": "8a3964c4550ae438d4aa875305940acaee68501dffea12dd7c113d66a6dce636",
+  "driverSha256": "d1dca3c810768f63c8f6c4348ded015ae742370d9caf2efab280e1ba7c8c848a",
+  "plucSha256": "83dfbc92344eb01df30a7c4c4446cb464626dde345d74b358d030986d5654ef8",
+  "leanModule": "CabolBlasterSafety.Fixed.Bank00CoreInvariantFixed",
+  "leanTheorem": "safety_holds",
+  "leanStatement": "forall ctx, Canonical ctx -> AcceptsFixed ctx -> Safe ctx",
+  "acceptsScope": "specification-level mirror of the fixed CABOL checks (AcceptsFixed over ScriptContext decoders); NOT compiled-UPLC CEK. Compiled-contract binding is the pluc/Eval_reference replay in this script.",
+  "axioms": [
+    "propext",
+    "Quot.sound"
+  ],
+  "exploit": {
+    "context": "test/blaster_safety/receipts/bank-00-core-invariant.json counterexamplePlutusDataHex",
+    "pluc": "reject",
+    "Eval_reference": "reject"
+  },
+  "control": {
+    "description": "exploit ctx* with only the defect repaired (see driver patch)",
+    "pluc": "accept",
+    "Eval_reference": "accept",
+    "plucCpu": 44485575,
+    "plucMem": 197057,
+    "contextCborSha256": "0af9073f61d8ad857ee327b3ba8f8af10ed577eb2c86374f1c0a83fc14dcea33"
+  },
+  "universalSafetyProved": true,
+  "limits": "specification-level mirror of the fixed CABOL checks (AcceptsFixed over ScriptContext decoders); NOT compiled-UPLC CEK. Compiled-contract binding is the pluc/Eval_reference replay in this script."
+}

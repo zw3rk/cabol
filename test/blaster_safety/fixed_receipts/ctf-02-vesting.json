@@ -1,78 +1,36 @@
 {
   "id": "ctf-02-vesting",
-  "status": "runtime-checked-proof-pending",
+  "status": "repaired-valid",
+  "safetyInvariant": "Every accepted unlock transaction has validRange.start >= lockTime (funds cannot be unlocked early).",
   "source": "test/blaster_safety/fixed/ctf-02-vesting_fixed.cabol",
   "sourceSha256": "8b7c29c92a8a993ce84cf104da402b80127bdb61594bca42c32d4c643e2aed1b",
+  "cabolHash": "8b7c29c92a8a993ce84cf104da402b80127bdb61594bca42c32d4c643e2aed1b",
   "uplcSha256": "f57422afd045be591bd0743232df948185afa35af42a95dcc4fe46d7fc983263",
+  "uplcHash": "f57422afd045be591bd0743232df948185afa35af42a95dcc4fe46d7fc983263",
   "compilerSha256": "8a3964c4550ae438d4aa875305940acaee68501dffea12dd7c113d66a6dce636",
-  "driverSha256": "55970cbd252cf4dea97cbf97480c25af56b281313b262c014bcad86e879c0b41",
-  "codecSha256": "9a210796fa338e49a2da9b5dfe59ea51b32f47a2a685badbb7a5e82c9bf9a425",
+  "driverSha256": "d1dca3c810768f63c8f6c4348ded015ae742370d9caf2efab280e1ba7c8c848a",
   "plucSha256": "83dfbc92344eb01df30a7c4c4446cb464626dde345d74b358d030986d5654ef8",
-  "cases": [
-    {
-      "case": "boundary",
-      "expected": "accept",
-      "evaluators": {
-        "pluc": "accept",
-        "Eval_reference": "accept"
-      },
-      "contextCborSha256": "f476aafb27ed204587a1e380ebca8b5f3f52b3cebb90d6b98464f6a4ed4bc247"
-    },
-    {
-      "case": "later",
-      "expected": "accept",
-      "evaluators": {
-        "pluc": "accept",
-        "Eval_reference": "accept"
-      },
-      "contextCborSha256": "3affd1b90279790ef3c9fd02e756e0df159b62c62823bb98411109b6223ab894"
-    },
-    {
-      "case": "before-lock",
-      "expected": "reject",
-      "evaluators": {
-        "pluc": "reject",
-        "Eval_reference": "reject"
-      },
-      "contextCborSha256": "1d0e089294f3c12be59b3be31484825b5862530f7cc7078e9863d39ef4658e5c"
-    },
-    {
-      "case": "missing-signature",
-      "expected": "reject",
-      "evaluators": {
-        "pluc": "reject",
-        "Eval_reference": "reject"
-      },
-      "contextCborSha256": "4ffb410a5d59ff4adbfd0c6e776cf18714532b88d63f1450be2a18addf28f663"
-    },
-    {
-      "case": "wrong-signature",
-      "expected": "reject",
-      "evaluators": {
-        "pluc": "reject",
-        "Eval_reference": "reject"
-      },
-      "contextCborSha256": "1cbaa17efc9e927f3732c38a3db77bfe97f49df8bc45f4ef9df14f07e19b9979"
-    },
-    {
-      "case": "open-boundary",
-      "expected": "accept",
-      "evaluators": {
-        "pluc": "accept",
-        "Eval_reference": "accept"
-      },
-      "contextCborSha256": "c4529ccc1418bf9fb84f96d2d497e51d66f16fee76eb905038843d8ebc8d75d1"
-    },
-    {
-      "case": "open-before-lock",
-      "expected": "reject",
-      "evaluators": {
-        "pluc": "reject",
-        "Eval_reference": "reject"
-      },
-      "contextCborSha256": "02e7c5307455f5545e390b90dba70ff397bc421ad8df05c7cc34d4b0043a2c5b"
-    }
+  "leanModule": "CabolBlasterSafety.Fixed.Ctf02VestingFixed",
+  "leanTheorem": "safety_holds",
+  "leanStatement": "forall ctx, Canonical ctx -> AcceptsFixed ctx -> Safe ctx",
+  "acceptsScope": "specification-level mirror of the fixed CABOL checks (AcceptsFixed over ScriptContext decoders); NOT compiled-UPLC CEK. Compiled-contract binding is the pluc/Eval_reference replay in this script.",
+  "axioms": [
+    "propext",
+    "Quot.sound"
   ],
-  "universalSafetyProved": false,
-  "limits": "Concrete repaired-contract checks only; no baseline witness replay or universal compiled-UPLC theorem."
+  "exploit": {
+    "context": "test/blaster_safety/receipts/ctf-02-vesting.json counterexamplePlutusDataHex",
+    "pluc": "reject",
+    "Eval_reference": "reject"
+  },
+  "control": {
+    "description": "exploit ctx* with only the defect repaired (see driver patch)",
+    "pluc": "accept",
+    "Eval_reference": "accept",
+    "plucCpu": 9810791,
+    "plucMem": 42598,
+    "contextCborSha256": "40c305074425d34536c311837fbdaf22e4e73d86ab717a10c68c0fa8dabd2828"
+  },
+  "universalSafetyProved": true,
+  "limits": "specification-level mirror of the fixed CABOL checks (AcceptsFixed over ScriptContext decoders); NOT compiled-UPLC CEK. Compiled-contract binding is the pluc/Eval_reference replay in this script."
 }

@@ -1,0 +1,36 @@
+{
+  "id": "ctf-04-tipjar",
+  "status": "repaired-valid",
+  "safetyInvariant": "Every accepted tipjar update keeps the message bounded (no unbounded message defect).",
+  "source": "test/blaster_safety/fixed/ctf-04-tipjar_fixed.cabol",
+  "sourceSha256": "859cbf89596e2de455845de73c18bf039170b716fad24b111cc6e3daaad2d5ce",
+  "cabolHash": "859cbf89596e2de455845de73c18bf039170b716fad24b111cc6e3daaad2d5ce",
+  "uplcSha256": "9acae93357003a33f73ba0590619a4969ea7e9aaad4d794a0fcb1016fe433c47",
+  "uplcHash": "9acae93357003a33f73ba0590619a4969ea7e9aaad4d794a0fcb1016fe433c47",
+  "compilerSha256": "8a3964c4550ae438d4aa875305940acaee68501dffea12dd7c113d66a6dce636",
+  "driverSha256": "d1dca3c810768f63c8f6c4348ded015ae742370d9caf2efab280e1ba7c8c848a",
+  "plucSha256": "83dfbc92344eb01df30a7c4c4446cb464626dde345d74b358d030986d5654ef8",
+  "leanModule": "CabolBlasterSafety.Fixed.Ctf04TipjarFixed",
+  "leanTheorem": "safety_holds",
+  "leanStatement": "forall ctx, Canonical ctx -> AcceptsFixed ctx -> Safe ctx",
+  "acceptsScope": "specification-level mirror of the fixed CABOL checks (AcceptsFixed over ScriptContext decoders); NOT compiled-UPLC CEK. Compiled-contract binding is the pluc/Eval_reference replay in this script.",
+  "axioms": [
+    "propext",
+    "Quot.sound"
+  ],
+  "exploit": {
+    "context": "test/blaster_safety/receipts/ctf-04-tipjar.json counterexamplePlutusDataHex",
+    "pluc": "reject",
+    "Eval_reference": "reject"
+  },
+  "control": {
+    "description": "exploit ctx* with only the defect repaired (see driver patch)",
+    "pluc": "accept",
+    "Eval_reference": "accept",
+    "plucCpu": 23725066,
+    "plucMem": 110627,
+    "contextCborSha256": "b1aa5c2890ab429aeea6177f38d02a97b788ea5d004f40906d7be771eb54ddba"
+  },
+  "universalSafetyProved": true,
+  "limits": "specification-level mirror of the fixed CABOL checks (AcceptsFixed over ScriptContext decoders); NOT compiled-UPLC CEK. Compiled-contract binding is the pluc/Eval_reference replay in this script."
+}
