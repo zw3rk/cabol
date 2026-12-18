@@ -1,0 +1,408 @@
+#!/usr/bin/env python3
+"""Verify the publishable site/ directory (cabol.dev).
+
+Exit 0 only if every check passes. Covers, among the original checks:
+  - strict CSP on both pages: no script-src 'unsafe-inline', every inline
+    <script> SHA-256 hash exactly matches the CSP list, zero on*= attributes
+  - no javascript:/vbscript: href/src, every #fragment resolves to an id
+  - favicon.svg parses as XML with no <script>, on* attrs, or external refs
+  - visible headlines / cover badge and embedded WAVE4E JSON vs wave4e
+    COMPARISON.md; midnight embedded data vs manifest.json + COMPARISON.md;
+    data-blaster-closed vs lode/BLASTER_STATUS.json
+  - zero forbidden jargon (cardano_ir, legacy-cps, CBL-CIR-FALLBACK, Exec-IR)
+  - node --check on every inline script block in both pages
+  - regression checks for tab focus preservation, focus indicators, honest
+    simulation labelling, and derived (not hand-written) wave4e headlines
+"""
+import base64
+import hashlib
+import json
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import xml.etree.ElementTree as ET
+from html.parser import HTMLParser
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+SITE = ROOT / "site"
+FORBIDDEN = ["cardano_ir", "Cardano_ir", "legacy-cps", "CBL-CIR-FALLBACK", "Exec-IR"]
+DISPLAY = {"cabol": "CABOL", "pascard": "PasCard", "adabasic": "AdaBasic",
+           "cardalog": "CardaLog", "karda": "Karda", "pebble": "Pebble",
+           "aiken": "Aiken", "scalus": "Scalus", "moist": "Moist",
+           "plinth": "Plinth", "plutarch": "Plutarch", "opshin": "OpShin"}
+
+failures = []
+
+
+def check(label, ok, detail=""):
+    print(("PASS " if ok else "FAIL ") + label + (f"  ({detail})" if detail and not ok else ""))
+    if not ok:
+        failures.append(label)
+
+
+class PageParser(HTMLParser):
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.anchors = []
+        self.assets = []          # (tag, attr, value)
+        self.scripts = []
+        self.metas = []
+        self.ids = set()
+        self.on_attrs = []        # (tag, attr)
+        self._in_script = False
+        self._buf = []
+
+    def handle_starttag(self, tag, attrs):
+        d = dict(attrs)
+        if "id" in d and d["id"]:
+            self.ids.add(d["id"])
+        for name in d:
+            if name.lower().startswith("on") and len(name) > 2:
+                self.on_attrs.append((tag, name))
+        if tag == "a":
+            self.anchors.append(d)
+        if tag == "meta":
+            self.metas.append(d)
+        for attr in ("href", "src"):
+            if attr in d and d[attr] is not None:
+                self.assets.append((tag, attr, d[attr]))
+        if tag == "script" and "src" not in d:
+            self._in_script = True
+            self._buf = []
+
+    def handle_data(self, data):
+        if self._in_script:
+            self._buf.append(data)
+
+    def handle_endtag(self, tag):
+        if tag == "script" and self._in_script:
+            self.scripts.append("".join(self._buf))
+            self._in_script = False
+
+
+def parse(html_text):
+    p = PageParser()
+    p.feed(html_text)
+    return p
+
+
+def inline_script_blocks(html_text):
+    """Exact bytes between <script> and </script> for scripts without src."""
+    out = []
+    for m in re.finditer(r"<script([^>]*)>(.*?)</script>", html_text, re.DOTALL):
+        if "src=" in m.group(1):
+            continue
+        out.append(m.group(2))
+    return out
+
+
+def sha256_b64(text):
+    return "'sha256-" + base64.b64encode(
+        hashlib.sha256(text.encode("utf-8")).digest()).decode("ascii") + "'"
+
+
+def csp_directives(parser):
+    for m in parser.metas:
+        if (m.get("http-equiv") or "").lower() == "content-security-policy":
+            content = m.get("content") or ""
+            dirs = {}
+            for part in content.split(";"):
+                toks = part.split()
+                if toks:
+                    dirs[toks[0].lower()] = toks[1:]
+            return content, dirs
+    return None, {}
+
+
+def parse_wave4e(text):
+    """{(contract, level, id): {rank, flat, cpu, mem, fee}} from COMPARISON.md."""
+    rows = {}
+    for m in re.finditer(
+            r"\|\s*(auction|vesting|escrow|minting)\s*\|\s*(\d+)\s*\|\s*"
+            r"(O1|O3|O3-unchecked|external)\s*\|\s*([a-z]+)\s*\|[^|]+\|"
+            r"\s*([\d,]+)\s*\|\s*([\d,]+)\s*\|\s*([\d,]+)\s*\|\s*([\d,]+)\s*\|", text):
+        contract, rank, level, cid, flat, cpu, mem, fee = m.groups()
+        rows[(contract, level, cid)] = {
+            "rank": int(rank),
+            "flat": int(flat.replace(",", "")), "cpu": int(cpu.replace(",", "")),
+            "mem": int(mem.replace(",", "")), "fee": int(fee.replace(",", ""))}
+    return rows
+
+
+def main():
+    index_path = SITE / "index.html"
+    favicon_path = SITE / "favicon.svg"
+    shootout_path = SITE / "midnight-shootout.html"
+
+    for path in (index_path, favicon_path, shootout_path):
+        check(f"exists non-empty: {path.relative_to(ROOT)}",
+              path.is_file() and path.stat().st_size > 0)
+    if failures:
+        print(f"\n{len(failures)} failure(s)")
+        return 1
+
+    index = index_path.read_text(encoding="utf-8")
+    shootout = shootout_path.read_text(encoding="utf-8")
+    parsed = {"index.html": parse(index), "midnight-shootout.html": parse(shootout)}
+    texts = {"index.html": index, "midnight-shootout.html": shootout}
+
+    for term in FORBIDDEN:
+        check(f"no forbidden jargon {term!r} in site/index.html", term not in index)
+    check('index links favicon.svg', 'href="favicon.svg"' in index)
+
+    # --- strict CSP + inline handlers + dangerous schemes + fragments ---
+    for name, p in parsed.items():
+        content, dirs = csp_directives(p)
+        check(f"{name}: CSP meta tag present", content is not None)
+        script_src = dirs.get("script-src", [])
+        check(f"{name}: CSP script-src present", bool(script_src))
+        check(f"{name}: CSP script-src has no 'unsafe-inline'",
+              "'unsafe-inline'" not in script_src, " ".join(script_src))
+        check(f"{name}: CSP script-src has no ''sha256 double-quoted token",
+              not any(t.startswith("''") for t in script_src))
+        blocks = inline_script_blocks(texts[name])
+        expected = {sha256_b64(b) for b in blocks}
+        listed = {t for t in script_src if t.startswith("'sha256-")}
+        check(f"{name}: every inline <script> SHA-256 matches CSP list",
+              expected == listed,
+              f"blocks={sorted(expected)} csp={sorted(listed)}")
+        check(f"{name}: zero inline on*= event handler attributes",
+              not p.on_attrs, ", ".join(f"{t} {a}" for t, a in p.on_attrs[:3]))
+        dangerous = [(t, a, v) for (t, a, v) in p.assets
+                     if re.match(r"\s*(javascript|vbscript)\s*:", v, re.IGNORECASE)]
+        check(f"{name}: zero javascript:/vbscript: href/src", not dangerous,
+              ", ".join(str(d) for d in dangerous[:3]))
+
+    # fragment resolution (same-file and cross-page within site/)
+    by_basename = {"index.html": parsed["index.html"], "midnight-shootout.html": parsed["midnight-shootout.html"]}
+    for name, p in parsed.items():
+        bad = []
+        for (_t, _a, v) in p.assets:
+            if "#" not in v:
+                continue
+            path_part, frag = v.split("#", 1)
+            if not frag or re.match(r"https?://", v):
+                continue
+            target = by_basename.get(Path(path_part.split("?")[0]).name or name, p) \
+                if path_part else p
+            if target is not p and path_part and not (SITE / Path(path_part).name).is_file():
+                continue
+            if frag not in target.ids:
+                bad.append(v)
+        check(f"{name}: every internal #fragment resolves to an existing id",
+              not bad, ", ".join(bad[:5]))
+
+    # --- favicon.svg XML safety ---
+    try:
+        tree = ET.parse(favicon_path)
+        root_el = tree.getroot()
+        bad_tags, bad_attrs, bad_refs = [], [], []
+        for el in root_el.iter():
+            local = el.tag.rsplit("}", 1)[-1].lower()
+            if local == "script":
+                bad_tags.append(local)
+            for k, v in el.attrib.items():
+                kl = k.rsplit("}", 1)[-1].lower()
+                if kl.startswith("on") and len(kl) > 2:
+                    bad_attrs.append(kl)
+                if re.search(r"https?://", v):
+                    bad_refs.append(v)
+            if el.text and re.search(r"https?://", el.text):
+                bad_refs.append(el.text.strip()[:60])
+        check("favicon.svg: zero <script> tags", not bad_tags)
+        check("favicon.svg: zero on* attributes", not bad_attrs, ", ".join(bad_attrs))
+        check("favicon.svg: zero external http(s):// references", not bad_refs,
+              ", ".join(bad_refs[:3]))
+    except ET.ParseError as e:
+        check("favicon.svg parses as XML", False, str(e))
+
+    # --- node --check + link hygiene (original checks retained) ---
+    node = shutil.which("node")
+    check("node available for --check", node is not None)
+    if node:
+        for name, p in parsed.items():
+            for i, body in enumerate(p.scripts):
+                if not body.strip():
+                    continue
+                with tempfile.NamedTemporaryFile("w", suffix=".js", delete=False) as f:
+                    f.write(body)
+                    tmp = f.name
+                r = subprocess.run([node, "--check", tmp], capture_output=True, text=True)
+                check(f"{name} script block {i} passes node --check", r.returncode == 0,
+                      r.stderr.strip().splitlines()[-1] if r.stderr.strip() else "")
+                Path(tmp).unlink(missing_ok=True)
+
+    for name, p in parsed.items():
+        bad_rel = [a.get("href", "?") for a in p.anchors
+                   if a.get("target") == "_blank"
+                   and not {"noopener", "noreferrer"} <= set((a.get("rel") or "").split())]
+        check(f"{name}: every target=_blank link has rel=noopener noreferrer", not bad_rel,
+              ", ".join(bad_rel[:3]))
+        cdn = [f"{t} {a}={v}" for (t, a, v) in p.assets
+               if t in ("script", "link") and re.match(r"https?://", v)]
+        check(f"{name}: zero external CDN <script>/<link> deps", not cdn, ", ".join(cdn[:3]))
+        missing = []
+        for (_t, _a, v) in p.assets:
+            if re.match(r"(https?://|data:|mailto:|javascript:|vbscript:|turbo://|#)", v):
+                continue
+            rel = v.split("#", 1)[0].split("?", 1)[0]
+            if rel and not (SITE / rel).exists():
+                missing.append(v)
+        check(f"{name}: all local href/src assets exist in site/", not missing,
+              ", ".join(missing[:3]))
+
+    # --- Blaster count ---
+    blaster = json.loads((ROOT / "lode/BLASTER_STATUS.json").read_text(encoding="utf-8"))
+    closed, corpus = blaster["productClosedCount"], blaster["corpusSize"]
+    frac = f"{closed}/{corpus}"
+    m_blaster = re.search(r"data-blaster-closed>([^<]+)<", index)
+    check(f"Blaster fraction {frac} (data-blaster-closed) matches BLASTER_STATUS.json",
+          bool(m_blaster) and m_blaster.group(1).strip() == frac,
+          m_blaster.group(1) if m_blaster else "missing")
+    check(f"Invariant0 count {corpus * 5} (24 x 5) in index", f"{corpus * 5}/120" in index or f"{corpus * 5}" in index)
+
+    # --- wave4e: COMPARISON.md vs embedded WAVE4E JSON + visible headlines ---
+    wave4e_text = (ROOT / "comparison/v3-bench/results/wave4e/COMPARISON.md").read_text(encoding="utf-8")
+    rows = parse_wave4e(wave4e_text)
+    check("wave4e COMPARISON.md ranking rows parsed", len(rows) >= 68, str(len(rows)))
+    unc_winner = {}
+    for contract in ("auction", "vesting", "escrow", "minting"):
+        cand = [(k, v) for k, v in rows.items() if k[0] == contract and k[1] == "O3-unchecked"]
+        unc_winner[contract] = min(cand, key=lambda kv: kv[1]["rank"]) if cand else None
+    check("wave4e --unchecked #1 per contract derived", all(unc_winner.values()))
+
+    m_wave = re.search(r"const WAVE4E = (\{.*?\});\n  const keyOf", index, re.DOTALL)
+    check("embedded WAVE4E JSON present in index", m_wave is not None)
+    if m_wave:
+        try:
+            wave = json.loads(m_wave.group(1))
+            ok, detail = True, ""
+            seen = set()
+            for contract, lst in wave.items():
+                for r in lst:
+                    key = (contract, r["level"], r["id"])
+                    seen.add(key)
+                    ref = rows.get(key)
+                    if not ref or any(ref[f] != r[f] for f in ("flat", "cpu", "mem", "fee")):
+                        ok, detail = False, f"{key} vs {ref}"
+            non_o1 = {k for k in rows if k[1] != "O1"}
+            check("embedded WAVE4E JSON matches COMPARISON.md (all non-O1 rows, exact)",
+                  ok and seen == non_o1, detail or f"seen={len(seen)} non_o1={len(non_o1)}")
+            for contract, (key, win) in unc_winner.items():
+                entry = wave[contract][0] if wave.get(contract) else {}
+                check(f"WAVE4E {contract} #1 unchecked is {win and key[2]} fee {win and win['fee']}",
+                      entry.get("id") == key[2] and entry.get("fee") == win["fee"]
+                      and entry.get("level") == "O3-unchecked")
+        except Exception as e:  # noqa: BLE001
+            check("embedded WAVE4E JSON parses and matches", False, str(e))
+
+    # visible dek headline + cover badge must agree with COMPARISON winners
+    for contract, (key, win) in unc_winner.items():
+        label = contract.capitalize() if contract != "minting" else "Minting"
+        pat = re.escape(label) + r" \(([A-Za-z]+) ([\d,]+) ℓ\)"
+        mm = re.search(pat, index)
+        expect_name = DISPLAY[key[2]]
+        expect_fee = f"{win['fee']:,}"
+        check(f"visible headline {label} = {expect_name} {expect_fee} ℓ (wave4e unchecked #1)",
+              bool(mm) and mm.group(1) == expect_name and mm.group(2) == expect_fee,
+              mm.group(0) if mm else "missing")
+    badge = re.search(r'cover-burst.*?<span class="big">([\d,]+)</span>\s*auction fee · ([A-Za-z]+)', index, re.DOTALL)
+    akey, awin = unc_winner["auction"]
+    check("cover badge matches wave4e Auction unchecked #1",
+          bool(badge) and badge.group(1) == f"{awin['fee']:,}"
+          and badge.group(2) == DISPLAY[akey[2]],
+          badge.group(0)[:80] if badge else "missing")
+    check("no stale cover badge 59,092 in index", "59,092" not in index)
+    check("no obsolete <big> in index", "<big" not in index)
+    check("headlines derived from ranked rows (derivedHeadline, no static HL)",
+          "derivedHeadline" in index and "const HL" not in index and "HL[S.mode]" not in index)
+    for stale in ("#1 AdaBasic · #2 CardaLog", "Karda 15,744", "14968"):
+        check(f"no stale headline fragment {stale!r}", stale not in index)
+
+    # --- midnight: embedded DATA vs manifest.json + COMPARISON.md ---
+    midnight_text = (ROOT / "comparison/midnight-bench/COMPARISON.md").read_text(encoding="utf-8")
+    manifest = json.loads((ROOT / "comparison/midnight-bench/manifest.json").read_text(encoding="utf-8"))
+    compact_ver = (manifest.get("tools") or {}).get("compactc", {}).get("version")
+    check("compactc version in manifest + midnight COMPARISON.md + index + shootout",
+          bool(compact_ver) and compact_ver in midnight_text
+          and compact_ver in index and compact_ver in shootout,
+          str(compact_ver))
+    m_data = re.search(r"const DATA = (\{.*?\});\nconst LANG_LABELS", shootout, re.DOTALL)
+    check("midnight embedded DATA JSON present", m_data is not None)
+    if m_data:
+        try:
+            data = json.loads(m_data.group(1).replace("<\\/", "</"))
+            check("midnight embedded manifest matches manifest.json",
+                  data.get("manifest") == manifest)
+            # bundleBytes per measured cell vs COMPARISON.md measured-cells table
+            ok, detail = True, ""
+            cell_rows = re.findall(
+                r"\|\s*(\d\d-[a-z-]+)\s*\|\s*([a-z]+)\s*\|\s*compiled_bundle\s*\|"
+                r"[^\|]+\|[^\|]+\|\s*(\d+)\s*\|", midnight_text)
+            check("midnight COMPARISON.md measured cells parsed", len(cell_rows) >= 20,
+                  str(len(cell_rows)))
+            for wload, lang, bbytes in cell_rows:
+                got = (((data.get("cells") or {}).get(wload) or {}).get(lang) or {}).get("bundleBytes")
+                if got != int(bbytes):
+                    ok, detail = False, f"{wload}/{lang}: embedded={got} comparison={bbytes}"
+                    break
+            check("midnight embedded bundleBytes match COMPARISON.md measured cells", ok, detail)
+        except Exception as e:  # noqa: BLE001
+            check("midnight embedded DATA parses and matches manifest/COMPARISON", False, str(e))
+
+    check("midnight-shootout.html linked from index", "./midnight-shootout.html" in index)
+    check("-12.2% generated execution-code copy elimination in index", "12.2%" in index)
+
+    # --- accessibility / honesty regression checks (findings 2,5,6,7,8,9,10,11,12) ---
+    check("cab selected tab contrast rule present",
+          '.cab .tab[aria-selected="true"] { color: var(--ink); }' in index)
+    check("chip/go/status focus-visible outlines restored",
+          ".chip:focus-visible" in index and ".go:focus-visible" in index
+          and ".tb-status button:focus-visible" in index)
+    check("skip link revealed on focus",
+          ".sr:focus" in index and "clip-path:none" in index and "width:auto" in index)
+    check("tabs sync in place with roving tabindex (syncTablist)",
+          "syncTablist" in index and "b.tabIndex = on ? 0 : -1" in index
+          and 'aria-controls="lstPanel"' in index)
+    check("editor allows Shift+Tab out and Escape release with hint",
+          "e.key === 'Tab' && e.shiftKey" in index and "ta.blur()" in index
+          and "Shift+Tab moves out" in index)
+    check("toolbar role (not menubar) in Turbo menu",
+          'role="toolbar"' in index and 'role="menubar"' not in index)
+    check("builtin label is 200/200 frontend parity cells across 40 builtins and five languages",
+          "200/200 frontend parity cells across 40 builtins and five languages" in index)
+    check("simulation / pinned benchmark replay labelling present",
+          "pinned benchmark replay" in index and "simulation" in index.lower())
+    check("no unqualified ACCEPT status on edited source",
+          "status(`ACCEPT ·" not in index)
+    check("simulated bridge attachment labelled as simulation",
+          "not a real attachment" in index or "not a real native attachment" in index)
+    check("midnight control groups role=group + aria-label (static)",
+          shootout.count('role="group"') >= 4 and 'aria-label="Metric"' in shootout)
+    check("midnight buttons preserved with aria-pressed (builtRows)",
+          "builtRows" in shootout and 'setAttribute("aria-pressed"' in shootout)
+    check("midnight mobile chart stacking @media 560px present",
+          "@media (max-width: 560px)" in shootout and "grid-template-columns: 1fr" in shootout)
+    check("midnight esc() escapes quotes and options use new Option()",
+          "&quot;" in shootout and "&#39;" in shootout and "new Option(" in shootout)
+    check("midnight generator preserves hardening (CSP hash + builtRows template)",
+          "builtRows" in (ROOT / "scripts/gen_midnight_shootout.py").read_text(encoding="utf-8"))
+
+    state = (ROOT / "lode/STATE.md").read_text(encoding="utf-8")
+    check("Top-30 15/30 + 150/150 in index and STATE.md",
+          "15/30" in index and "150/150" in index and "15/30" in state and "150/150" in state)
+    check("v0.6.0 in index", "v0.6.0" in index)
+    check("turbo.cabol.dev launch links in index", "https://turbo.cabol.dev/" in index)
+
+    print(f"\n{'ALL CHECKS PASSED' if not failures else str(len(failures)) + ' failure(s)'}")
+    return 0 if not failures else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+
+
+

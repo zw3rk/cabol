@@ -1,0 +1,2598 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-2w1aYTGEc8zw+7L8Dtzha0iuqI06um4hB0zlkABSjps=' 'sha256-SQDJ88X25eYD/yr48OAcBSE3ZQyKHg0GbpEJfYZY6AM='; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+<title>TURBO · CABOL — The Cardano Business Oriented Language Family</title>
+<meta name="description" content="CABOL (Cardano Business Oriented Language) v0.6.0 and the CABOL Language Family: CABOL, PasCard, AdaBasic, CardaLog and Karda compile Cardano smart contracts to Untyped Plutus Core (Plutus V3). Hi-scores, a live turbo.cabol.dev preview, all-five-language Midnight and Lean 4 + Blaster tracks, and the browser-to-native graduation.">
+<style>
+:root{
+  --ink:#0d0d0d; --paper:#f3ecdc; --card:#fffdf6; --hot:#d7261b; --blue:#1d3cff; --lcd:#a9bd8f;
+  --acc:#ffd23f;
+  --disp:"Archivo Black","Arial Black","Helvetica Neue",Impact,system-ui,sans-serif;
+  --sans:"Space Grotesk",system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  --mono:"Space Mono","JetBrains Mono","IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  --b:4px solid var(--ink);
+  --dots:radial-gradient(rgba(13,13,13,.13) 1px,transparent 1.4px) 0 0/7px 7px;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+body{margin:0;background:var(--paper);background-image:var(--dots);color:var(--ink);font:16px/1.5 var(--sans);
+  -webkit-font-smoothing:antialiased;overflow-x:hidden}
+a{color:inherit}
+code,kbd,pre,.mono{font-family:var(--mono)}
+.wrap{max-width:1320px;margin:0 auto;padding:0 28px}
+.sr{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap}
+.sr:focus,.sr:focus-visible{position:absolute!important;width:auto;height:auto;overflow:visible;clip:auto;clip-path:none;margin:0;padding:8px 14px;white-space:nowrap;background:var(--ink);color:var(--paper);z-index:100;font:700 13px/1.2 var(--mono)}
+:focus-visible{outline:4px dashed var(--blue);outline-offset:3px}
+button{font:inherit;color:inherit}
+
+/* ------------------------------------------------------------ masthead */
+.topline{background:var(--ink);color:var(--paper);font:700 12px/1 var(--mono);letter-spacing:.12em;text-transform:uppercase}
+.topline .wrap{display:flex;gap:18px;justify-content:space-between;align-items:center;padding-top:10px;padding-bottom:10px;flex-wrap:wrap}
+.topline b{color:var(--acc)}
+.cover{border-bottom:var(--b);position:relative;overflow:hidden}
+.cover .wrap{position:relative;padding-top:18px;padding-bottom:34px}
+.mast{display:flex;align-items:flex-end;justify-content:space-between;gap:20px;border-bottom:8px solid var(--ink);padding-bottom:10px}
+.logo{margin:0;font:400 clamp(58px,9.4vw,150px)/.84 var(--disp);letter-spacing:-.035em;text-transform:uppercase;white-space:nowrap}
+.logo .w1{color:var(--ink)}
+.logo .dot{display:inline-block;width:.22em;height:.22em;background:var(--hot);border:.04em solid var(--ink);vertical-align:.28em;margin:0 .06em;border-radius:50%}
+.logo .w2{color:var(--acc);-webkit-text-stroke:.035em var(--ink);paint-order:stroke fill;text-shadow:.045em .045em 0 var(--ink);transition:color .3s}
+.issue{flex:none;font:700 12px/1.35 var(--mono);text-transform:uppercase;text-align:right;letter-spacing:.06em}
+.issue .price{display:inline-block;margin-top:8px;background:var(--ink);color:var(--paper);padding:6px 9px;font-size:13px}
+.barcode{margin-top:10px;background:var(--card);border:3px solid var(--ink);padding:6px 8px 4px;display:inline-block}
+.barcode .bars{display:flex;height:42px;align-items:stretch}
+.barcode .bars i{display:block;background:var(--ink)}
+.barcode .num{font:700 11px/1.2 var(--mono);letter-spacing:.24em;text-align:center;margin-top:3px}
+.coverline{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:36px;margin-top:26px;align-items:start}
+.cl-kick{display:inline-block;background:var(--ink);color:var(--acc);font:700 13px/1 var(--mono);letter-spacing:.14em;padding:8px 10px;text-transform:uppercase}
+.cl-h{margin:14px 0 0;font:400 clamp(38px,5.1vw,78px)/.95 var(--disp);letter-spacing:-.02em;text-transform:uppercase}
+.cl-h mark{background:var(--acc);color:var(--ink);padding:0 .08em;box-decoration-break:clone;-webkit-box-decoration-break:clone;transition:background .3s}
+.cl-dek{font-size:19px;line-height:1.45;max-width:36em;margin:18px 0 0}
+.toc{list-style:none;margin:26px 0 0;padding:0;border-top:var(--b)}
+.toc li{border-bottom:3px solid var(--ink)}
+.toc a{display:grid;grid-template-columns:62px 1fr auto;gap:14px;align-items:baseline;padding:11px 0;text-decoration:none}
+.toc a:hover .t{background:var(--acc)}
+.toc .p{font:700 13px var(--mono)}
+.toc .t{font:400 22px/1.1 var(--disp);text-transform:uppercase}
+.toc .d{font-size:14px;color:#3b3b3b}
+.art{position:relative;min-height:420px}
+.floppies{position:relative;height:410px;margin-top:8px;width:560px;max-width:100%}
+.floppy{all:unset;box-sizing:border-box;cursor:pointer;position:absolute;width:172px;height:182px;background:#191919;border:4px solid var(--ink);
+  border-radius:6px 6px 6px 6px;box-shadow:8px 8px 0 var(--ink);transition:transform .25s cubic-bezier(.2,.8,.2,1)}
+.floppy::before{content:"";position:absolute;left:38px;right:38px;top:-4px;height:56px;background:linear-gradient(90deg,#c9c9c9,#efefef 40%,#bdbdbd);
+  border:3px solid var(--ink);border-top:0}
+.floppy::after{content:"";position:absolute;left:92px;top:9px;width:20px;height:34px;background:#191919}
+.floppy .lab{position:absolute;left:13px;right:13px;bottom:0;height:100px;background:var(--card);border:3px solid var(--ink);border-bottom:0;padding:9px 10px;
+  display:flex;flex-direction:column;justify-content:space-between}
+.floppy .lab::before{content:"";position:absolute;left:0;right:0;top:0;height:14px;background:var(--c);border-bottom:3px solid var(--ink)}
+.floppy .lab b{display:block;margin-top:14px;font:400 18px/1 var(--disp);text-transform:uppercase;letter-spacing:-.01em}
+.floppy .lab span{font:700 10px/1.3 var(--mono);text-transform:uppercase}
+.floppy:hover,.floppy:focus-visible{transform:translate(var(--x),calc(var(--y) - 14px)) rotate(var(--r))!important;z-index:6}
+.floppy[aria-pressed="true"] .lab{outline:5px solid var(--c);outline-offset:-5px}
+.art-cap{margin:6px 0 0;font:700 12px/1.4 var(--mono);text-transform:uppercase;letter-spacing:.06em;max-width:380px}
+.burst{position:absolute;display:grid;place-items:center;text-align:center;background:var(--ink);z-index:7}
+.burst>span{display:grid;place-items:center;width:calc(100% - 12px);height:calc(100% - 12px);background:var(--hot);color:#fff;clip-path:inherit}
+.cover-burst{left:380px;top:206px;width:196px;height:196px;transform:rotate(12deg)}
+.cover-burst span{font:400 15px/1.05 var(--disp);text-transform:uppercase;padding:30px}
+.cover-burst .big{display:block;font-size:30px;line-height:1;margin:3px 0}
+.ruler{margin-top:30px;border:var(--b);background:var(--card);box-shadow:8px 8px 0 var(--ink);position:relative}
+.ruler ol{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(7,1fr)}
+.ruler li{padding:12px 12px 10px;border-right:3px solid var(--ink);position:relative;min-width:0}
+.ruler li:last-child{border-right:0;background:var(--ink);color:var(--paper)}
+.ruler .y{font:400 28px/1 var(--disp)}
+.ruler .n{font:700 12px/1.3 var(--mono);text-transform:uppercase;margin-top:6px}
+.ruler li.turbo-era{background:repeating-linear-gradient(135deg,var(--acc) 0 10px,#fff1b0 10px 20px)}
+.ruler li[data-root]::before{content:"";position:absolute;left:0;right:0;top:0;height:8px;background:var(--c)}
+
+/* ------------------------------------------------------------ deck bar */
+.deck{position:sticky;top:0;z-index:50;background:var(--ink);color:var(--paper);border-bottom:5px solid var(--acc);transition:border-color .3s}
+.deck .wrap{display:flex;align-items:center;gap:14px;padding-top:9px;padding-bottom:9px;overflow-x:auto;scrollbar-width:none}
+.deck .wrap::-webkit-scrollbar{display:none}
+.deck .brand{font:400 18px/1 var(--disp);white-space:nowrap;text-decoration:none}
+.deck .brand i{font-style:normal;color:var(--acc)}
+.grp{display:flex;align-items:center;gap:6px;flex:none}
+.grp>span{font:700 11px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:#bdb6a5;margin-right:4px}
+.chip{all:unset;box-sizing:border-box;cursor:pointer;display:inline-flex;align-items:center;gap:7px;padding:6px 8px;border:2px solid #4a4a4a;
+  font:700 12px/1 var(--mono);text-transform:uppercase;white-space:nowrap}
+.chip::before{content:"";width:11px;height:11px;background:var(--c);border:2px solid var(--paper)}
+.chip:hover{border-color:var(--paper)}
+.chip:focus-visible{outline:4px dashed var(--blue);outline-offset:3px}
+.chip[aria-pressed="true"],.chip[aria-selected="true"]{background:var(--c,var(--paper));color:var(--ink);border-color:var(--c,var(--paper))}
+.chip[aria-pressed="true"]::before{border-color:var(--ink)}
+.wchip::before{display:none}
+.wchip{--c:var(--paper)}
+.go{all:unset;box-sizing:border-box;cursor:pointer;margin-left:auto;flex:none;background:var(--acc);color:var(--ink);border:3px solid var(--paper);
+  font:400 15px/1 var(--disp);text-transform:uppercase;padding:10px 14px;white-space:nowrap;box-shadow:4px 4px 0 var(--hot);transition:transform .1s,box-shadow .1s}
+.go:hover{transform:translate(-2px,-2px);box-shadow:6px 6px 0 var(--hot)}
+.go:active{transform:translate(3px,3px);box-shadow:1px 1px 0 var(--hot)}
+.go:focus-visible{outline:4px dashed var(--blue);outline-offset:3px}
+
+/* ------------------------------------------------------------ sections */
+section{padding:76px 0 18px;scroll-margin-top:62px}
+.sec-h{display:grid;grid-template-columns:auto 1fr;gap:22px;align-items:end;margin-bottom:34px;border-bottom:var(--b);padding-bottom:16px}
+.sec-no{font:400 clamp(64px,8vw,112px)/.8 var(--disp);background:var(--acc);border:var(--b);box-shadow:8px 8px 0 var(--ink);padding:12px 14px 6px;transition:background .3s}
+.kicker{margin:0;font:700 13px var(--mono);letter-spacing:.14em;text-transform:uppercase}
+.sec-h h2{margin:4px 0 0;font:400 clamp(38px,5.6vw,80px)/.9 var(--disp);text-transform:uppercase;letter-spacing:-.025em}
+.dek{margin:10px 0 0;font-size:18px;max-width:48em}
+.dek code,.dek kbd{white-space:nowrap}
+.howto kbd{white-space:nowrap}
+
+/* ------------------------------------------------------------ box set */
+.boxes{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:22px}
+.box{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;background:var(--card);border:var(--b);box-shadow:8px 8px 0 var(--ink);
+  position:relative;transition:transform .18s cubic-bezier(.2,.8,.2,1),box-shadow .18s;min-width:0}
+.box:hover{transform:translate(-3px,-3px);box-shadow:11px 11px 0 var(--ink)}
+.box[aria-pressed="true"]{transform:translate(-6px,-8px) rotate(-1.2deg);box-shadow:14px 16px 0 var(--ink)}
+.box:focus-visible{outline:4px dashed var(--blue);outline-offset:5px}
+.box-top{display:block;position:relative;background:var(--c);border-bottom:var(--b);padding:12px 12px 14px;overflow:hidden;
+  background-image:repeating-linear-gradient(135deg,rgba(0,0,0,.11) 0 7px,transparent 7px 16px)}
+.box-top .tb{display:inline-block;background:var(--ink);color:var(--c);font:400 13px/1 var(--disp);padding:5px 7px 4px;letter-spacing:.06em}
+.box-top .nm{display:block;margin-top:8px;font:400 clamp(21px,1.95vw,29px)/.95 var(--disp);text-transform:uppercase;letter-spacing:-.02em;overflow-wrap:anywhere}
+.box-top{overflow:visible}
+.box-top .ver{position:absolute;right:10px;bottom:-26px;z-index:2;width:48px;height:48px;border-radius:50%;background:var(--card);border:3px solid var(--ink);
+  display:grid;place-items:center;font:700 10px/1.05 var(--mono);text-align:center;transform:rotate(14deg)}
+.box-body{display:flex;flex-direction:column;gap:9px;padding:12px;flex:1}
+.box-lin{display:block;font:700 14px/1.25 var(--sans);padding-right:44px}
+.box-era{display:block;font:700 11px/1.3 var(--mono);text-transform:uppercase;color:#4a463e}
+.box-code{display:block;background:#101010;color:#e8e3d4;border:3px solid var(--ink);padding:8px 9px;font:11px/1.5 var(--mono);white-space:pre;overflow:hidden;
+  height:calc(11px*1.5*7 + 16px + 6px);position:relative;box-shadow:inset 0 0 0 2px #262626}
+.box-code::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(to bottom,rgba(0,0,0,.25) 0 1px,transparent 1px 3px);pointer-events:none}
+.box-specs{display:grid;grid-template-columns:1fr 1fr;border:3px solid var(--ink);font:700 11px/1.2 var(--mono);text-transform:uppercase}
+.box-specs span{display:block;padding:6px 7px}
+.box-specs span+span{border-left:3px solid var(--ink)}
+.box-specs em{display:block;font-style:normal;font-weight:400;color:#5a564c;font-size:10px;margin-bottom:2px}
+.box-cta{display:block;background:var(--ink);color:var(--paper);font:400 13px/1 var(--disp);text-transform:uppercase;padding:11px 12px;letter-spacing:.04em}
+.box[aria-pressed="true"] .box-cta{background:var(--c);color:var(--ink);border-top:var(--b)}
+/* code tokens outside the Turbo viewport (dark mini screens) */
+.box-code .tk-k,.scr .tk-k{color:#fff;font-weight:700}.box-code .tk-c,.scr .tk-c{color:#8d877a;font-style:italic}
+.box-code .tk-s,.scr .tk-s{color:#8fe3ff}.box-code .tk-n,.scr .tk-n{color:#8fe3ff}.box-code .tk-t,.scr .tk-t{color:#9bff8e}
+.box-code .tk-f,.scr .tk-f{color:#ffe28a}.box-code .tk-v,.scr .tk-v{color:#b8f5b0}.box-code .tk-o,.scr .tk-o{color:var(--acc)}.box-code .tk-d,.scr .tk-d{color:#ff9be4}
+
+/* type-in listing */
+.listing{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);gap:30px;margin-top:54px;align-items:start}
+.paper{border:var(--b);box-shadow:10px 10px 0 var(--ink);background:var(--card);min-width:0}
+.paper-h{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between;padding:12px 14px;border-bottom:var(--b);background:var(--ink);color:var(--paper)}
+.paper-h h3{margin:0;font:400 20px/1.1 var(--disp);text-transform:uppercase}
+.paper-h h3 small{display:block;font:700 11px/1.4 var(--mono);color:var(--acc);letter-spacing:.12em}
+.tabs{display:flex;gap:6px;flex-wrap:wrap}
+.greenbar{--lh:21px;position:relative;max-height:540px;overflow:auto;padding:0 40px;
+  background:
+    radial-gradient(circle at 16px 10.5px,var(--paper) 5px,#8c8778 5.6px,transparent 6.4px) 0 0/40px 42px repeat-y local,
+    radial-gradient(circle at 24px 10.5px,var(--paper) 5px,#8c8778 5.6px,transparent 6.4px) 100% 0/40px 42px repeat-y local,
+    repeating-linear-gradient(to bottom,#dcedd6 0 calc(var(--lh)*3),#fffef8 calc(var(--lh)*3) calc(var(--lh)*6)) local}
+.greenbar pre{margin:0;padding:0;font:13px/var(--lh) var(--mono);color:#1a1a1a;border-left:2px dashed #b9b29f;border-right:2px dashed #b9b29f;min-width:max-content}
+.greenbar .ln{display:block;padding:0 14px 0 0;white-space:pre}
+.greenbar .ln::before{content:attr(data-n);display:inline-block;width:3.2em;padding-right:1em;text-align:right;color:#8a846f;user-select:none}
+.greenbar .tk-k{color:#0d0d0d;font-weight:700}.greenbar .tk-c{color:#6f6a5b;font-style:italic}.greenbar .tk-s{color:#a3240f}
+.greenbar .tk-n{color:#1d3cff}.greenbar .tk-t{color:#6a2bb8}.greenbar .tk-f{color:#00685c}.greenbar .tk-v{color:#2c4a16}.greenbar .tk-o{color:#a04f00}.greenbar .tk-d{color:#a0127a}
+.spec{background:var(--card);border:var(--b);box-shadow:10px 10px 0 var(--ink)}
+.spec-top{background:var(--acc);border-bottom:var(--b);padding:16px;transition:background .3s;
+  background-image:repeating-linear-gradient(135deg,rgba(0,0,0,.09) 0 7px,transparent 7px 16px)}
+.spec-top h3{margin:0;font:400 34px/1 var(--disp);text-transform:uppercase;letter-spacing:-.02em}
+.spec-top p{margin:6px 0 0;font:700 13px/1.35 var(--mono);text-transform:uppercase}
+.spec-body{padding:16px}
+.spec-body p{margin:0 0 12px}
+.cmdlist{list-style:none;margin:0 0 14px;padding:0;border:3px solid var(--ink)}
+.cmdlist li{display:flex;gap:10px;align-items:baseline;padding:7px 10px;font:13px/1.35 var(--mono);border-bottom:2px solid var(--ink);overflow-x:auto;white-space:nowrap}
+.cmdlist li:last-child{border-bottom:0}
+.cmdlist li b{font:700 10px var(--mono);text-transform:uppercase;background:var(--ink);color:var(--paper);padding:2px 5px;flex:none}
+.inbox{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.inbox li{font-size:14px;line-height:1.35;padding-left:24px;position:relative}
+.inbox li::before{content:"■";position:absolute;left:2px;top:0;color:var(--ink)}
+.inbox b{font-family:var(--mono);font-size:13px}
+.btn{all:unset;box-sizing:border-box;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;border:3px solid var(--ink);background:var(--card);
+  font:400 14px/1 var(--disp);text-transform:uppercase;padding:11px 14px;box-shadow:5px 5px 0 var(--ink);transition:transform .1s,box-shadow .1s;text-decoration:none;color:var(--ink);white-space:nowrap}
+.btn:hover{transform:translate(-2px,-2px);box-shadow:7px 7px 0 var(--ink)}
+.btn:active{transform:translate(4px,4px);box-shadow:1px 1px 0 var(--ink)}
+.btn.acc{background:var(--acc)}.btn.hot{background:var(--hot);color:#fff}.btn.ink{background:var(--ink);color:var(--paper)}
+.btn:focus-visible{outline:4px dashed var(--blue);outline-offset:3px}
+.mode:focus-visible,.key:focus-visible,.cp:focus-visible,.rcard h4 button:focus-visible,.dip-close:focus-visible{outline:4px dashed var(--blue);outline-offset:3px}
+.tab{all:unset;box-sizing:border-box;cursor:pointer;border:2px solid currentColor;padding:6px 10px;font:700 12px/1 var(--mono);text-transform:uppercase;letter-spacing:.06em}
+.paper-h .tab{color:var(--paper)}
+.tab[aria-selected="true"],.paper-h .tab[aria-selected="true"]{background:var(--acc);color:var(--ink);border-color:var(--acc)}
+.tab:focus-visible{outline:3px dashed var(--acc);outline-offset:2px}
+
+/* ------------------------------------------------------------ hi-scores */
+.scores{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:34px;align-items:start}
+.cab{--rowh:44px;background:#0b0b14;color:#f6f2e8;border:var(--b);box-shadow:12px 12px 0 var(--ink);position:relative;overflow:hidden;min-width:0}
+.cab::after{content:"";position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(to bottom,rgba(255,255,255,.035) 0 1px,transparent 1px 3px);z-index:3}
+.cab-h{padding:20px 22px 14px;border-bottom:3px solid #2b2b3a;display:flex;flex-wrap:wrap;gap:12px 22px;align-items:end;justify-content:space-between}
+.cab-h h3{margin:0;font:400 clamp(40px,5vw,64px)/.85 var(--disp);text-transform:uppercase;color:var(--acc);text-shadow:4px 4px 0 var(--hot);letter-spacing:.02em;transition:color .3s}
+.cab-h p{margin:0;font:700 12px/1.4 var(--mono);text-transform:uppercase;letter-spacing:.1em;color:#bfb9ab}
+.cab-ctl{display:flex;flex-wrap:wrap;gap:12px 22px;padding:14px 22px;border-bottom:3px solid #2b2b3a}
+.cab-ctl .tabs span{font:700 11px var(--mono);letter-spacing:.12em;color:#8f8a7e;align-self:center;margin-right:4px}
+.cab .tab{color:#f6f2e8}
+.cab .tab[aria-selected="true"] { color: var(--ink); }
+.lb-head,.lb-row{display:grid;grid-template-columns:78px minmax(0,1fr) 98px minmax(60px,1fr) 132px;gap:12px;align-items:center;padding:0 22px}
+.lb-head{font:700 11px var(--mono);letter-spacing:.12em;color:#8f8a7e;padding-top:12px;padding-bottom:8px}
+.lb-head span:last-child{text-align:right}
+.lb{position:relative;height:calc(var(--rowh)*12);margin-bottom:10px}
+.lb-row{position:absolute;left:0;right:0;top:0;height:var(--rowh);transform:translateY(calc(var(--i)*var(--rowh)));
+  transition:transform .7s cubic-bezier(.2,.85,.2,1);font:700 15px/1 var(--mono);text-transform:uppercase}
+.lb-row .rk{color:var(--rc)}
+.lb-row .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:flex;align-items:center;gap:8px}
+.lb-row .nm b{font-weight:700;padding:3px 5px}
+.lb-row .vr{color:#8f8a7e;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lb-row .bar{height:12px;background:#22222f;position:relative}
+.lb-row .bar i{position:absolute;left:0;top:0;bottom:0;background:#56566c;transition:width .7s cubic-bezier(.2,.85,.2,1)}
+.lb-row .val{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.lb-row .val s{text-decoration:none;color:#45455a}
+.lb-row.fam .nm b{background:var(--c);color:var(--ink)}
+.lb-row.fam .bar i{background:var(--c)}
+.lb-row.fam .nm::after{content:"★";color:var(--c);font-size:12px}
+.lb-row.me{background:rgba(255,255,255,.07)}
+.lb-row.me::before{content:"▶";position:absolute;left:6px;color:var(--acc);font-size:12px}
+.lb-row.flash .nm b{animation:flash .9s steps(2,jump-none) 3}
+@keyframes flash{0%{background:var(--c);color:var(--ink)}50%{background:#fff;color:var(--ink)}100%{background:var(--c);color:var(--ink)}}
+.cab-f{display:flex;flex-wrap:wrap;gap:8px 20px;justify-content:space-between;padding:14px 22px 18px;border-top:3px solid #2b2b3a;font:12px/1.45 var(--mono);color:#bfb9ab}
+.cab-f b{color:#f6f2e8}
+.p1{color:var(--acc);font-weight:700}
+.blink{animation:blink 1.1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+.records{position:relative;background:var(--card);border:var(--b);box-shadow:12px 12px 0 var(--ink);padding:24px 22px 22px;margin-top:20px;min-width:0}
+.rec-burst{left:-28px;top:-46px;width:150px;height:150px;transform:rotate(-13deg)}
+.rec-burst span{background:var(--acc);color:var(--ink);font:400 19px/.95 var(--disp);text-transform:uppercase;padding:22px;transition:background .3s}
+.records h3{margin:0 0 4px 112px;font:400 26px/1 var(--disp);text-transform:uppercase}
+.records .src{margin:0 0 18px 112px;font:700 11px/1.4 var(--mono);text-transform:uppercase;letter-spacing:.06em;color:#4a463e}
+.rcard{border:3px solid var(--ink);margin-bottom:14px;background:#fff}
+.rcard h4{margin:0;display:flex;justify-content:space-between;gap:10px;background:var(--ink);color:var(--paper);font:400 15px/1 var(--disp);text-transform:uppercase;padding:9px 10px}
+.rcard h4 span{font:700 11px var(--mono);color:#bfb9ab}
+.rrow{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:4px 10px;align-items:center;padding:8px 10px;border-top:2px solid var(--ink)}
+.rrow:first-of-type{border-top:0}
+.rrow .rk{font:400 18px/1 var(--disp)}
+.rrow .who{font-weight:700;line-height:1.2;min-width:0}
+.rrow .who small{display:block;font:11px/1.3 var(--mono);color:#555;font-weight:400}
+.rrow .fee{font:700 19px/1 var(--mono);font-variant-numeric:tabular-nums}
+.rrow .mb{grid-column:2 / 4;height:8px;background:#ece6d6;position:relative}
+.rrow .mb i{position:absolute;left:0;top:0;bottom:0;background:#9b9686}
+.rrow.fam .mb i{background:var(--c)}
+.rrow.fam{background:linear-gradient(90deg,color-mix(in srgb,var(--c) 22%,#fff),#fff 70%)}
+.rtiles{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:4px}
+.rtile{border:3px solid var(--ink);padding:10px 11px;background:var(--paper)}
+.rtile b{display:block;font:400 26px/1 var(--disp)}
+.rtile span{display:block;font-size:13px;line-height:1.35;margin-top:4px}
+.rtile.wide{grid-column:1 / -1;background:#fff}
+.beats{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.beats span{font:700 11px/1 var(--mono);border:2px solid var(--ink);padding:4px 6px;background:var(--card)}
+.legend2{display:flex;gap:14px;flex-wrap:wrap;margin-top:16px;font:700 12px/1.4 var(--mono);text-transform:uppercase}
+.legend2 span{display:inline-flex;gap:6px;align-items:center}
+.legend2 i{width:14px;height:14px;border:2px solid var(--ink);display:inline-block}
+
+/* hi-scores v2: build-mode cartridge switch, explainer, 12/17-row board */
+.modebar{display:flex;flex-wrap:wrap;gap:16px 26px;align-items:center;margin:0 0 18px}
+.mode-sw{display:inline-flex;background:var(--ink);border:var(--b);padding:8px;gap:8px;box-shadow:8px 8px 0 var(--hot)}
+.mode{all:unset;box-sizing:border-box;cursor:pointer;position:relative;padding:24px 18px 12px;background:#2a2a2a;color:#bdb6a5;border:3px solid #000;border-radius:4px;
+  box-shadow:inset 0 -6px 0 rgba(0,0,0,.45),0 6px 0 #000;font:400 clamp(16px,1.9vw,22px)/1 var(--disp);text-transform:uppercase;letter-spacing:.01em;white-space:nowrap;
+  transition:transform .08s,box-shadow .08s,background .2s,color .2s}
+.mode span{font:700 .56em/1 var(--mono);letter-spacing:.06em}
+.mode small{position:absolute;left:10px;top:7px;font:700 10px/1 var(--mono);letter-spacing:.14em;color:inherit;opacity:.8}
+.mode small::after{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;margin-left:7px;background:#4a1310;border:1px solid #000;vertical-align:0}
+.mode:hover{color:#fff}
+.mode[aria-pressed="true"]{background:var(--acc);color:var(--ink);transform:translateY(5px);box-shadow:inset 0 -2px 0 rgba(0,0,0,.25),0 1px 0 #000}
+.mode.unc[aria-pressed="true"]{background:var(--hot);color:#fff}
+.mode[aria-pressed="true"] small::after{background:#7dff7a;box-shadow:0 0 6px #7dff7a}
+.mode:focus-visible{outline:4px dashed var(--acc);outline-offset:4px}
+.mode-now{margin:0;flex:1 1 300px;font:700 13px/1.45 var(--mono);text-transform:uppercase;letter-spacing:.04em}
+.mode-now b{background:var(--ink);color:var(--paper);padding:1px 6px}
+.whatis{background:var(--card);border:var(--b);box-shadow:10px 10px 0 var(--ink);margin:0 0 34px;position:relative}
+.whatis h3{margin:0;padding:12px 16px;border-bottom:var(--b);font:400 22px/1.1 var(--disp);text-transform:uppercase;
+  background:repeating-linear-gradient(135deg,rgba(0,0,0,.08) 0 7px,transparent 7px 16px),var(--acc);transition:background-color .3s}
+.whatis h3 code{font:700 .8em var(--mono);background:var(--ink);color:var(--paper);padding:2px 6px;text-transform:none}
+.whatis-cols{display:grid;grid-template-columns:1fr 1fr;gap:0}
+.whatis-cols p{margin:0;padding:14px 16px;font-size:16px;line-height:1.5}
+.whatis-cols p+p{border-left:3px solid var(--ink)}
+.whatis-cols code{font-size:.88em}
+.whatis[data-mode="checked"] .whatis-cols p:first-child,.whatis[data-mode="unchecked"] .whatis-cols p:last-child{background:#fff}
+.whatis[data-mode="checked"] .whatis-cols p:last-child,.whatis[data-mode="unchecked"] .whatis-cols p:first-child{color:#4a463e}
+.whatis-proof{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-top:var(--b)}
+.whatis-proof li{padding:10px 14px;min-width:0}
+.whatis-proof li+li{border-left:3px solid var(--ink)}
+.whatis-proof b{display:block;font:400 clamp(20px,2.3vw,30px)/1 var(--disp);font-variant-numeric:tabular-nums}
+.whatis-proof span{display:block;font:700 11px/1.35 var(--mono);text-transform:uppercase;letter-spacing:.04em;margin-top:5px}
+.lb{height:calc(var(--rowh)*var(--n,12));transition:height .5s cubic-bezier(.2,.85,.2,1)}
+.lb-row.off{opacity:0;pointer-events:none;visibility:hidden}
+.lb-row{transition:transform .7s cubic-bezier(.2,.85,.2,1),opacity .35s}
+.lb-row.ck .nm b{background:transparent;color:var(--c);box-shadow:inset 0 0 0 2px var(--c)}
+.lb-row.ck .bar i{background:repeating-linear-gradient(90deg,var(--c) 0 6px,transparent 6px 9px)}
+.lb-row .vr.u{color:#ff8f86}
+.lb-row .nm .mt{display:none;font:700 10px/1 var(--mono);color:#ff8f86}
+.rcards{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start}
+.rcard{margin-bottom:0}
+.rcard .hl{margin:0;padding:7px 10px;font:700 11px/1.35 var(--mono);text-transform:uppercase;letter-spacing:.03em;border-bottom:2px solid var(--ink);background:#fff7cf}
+.rcard .rrow{grid-template-columns:30px minmax(0,1fr) auto;padding:5px 10px;gap:2px 8px}
+.rcard .rrow .rk{font-size:15px}
+.rcard .rrow .who{font-size:13px}
+.rcard .rrow .who small{font-size:10px}
+.rcard .rrow .fee{font-size:14px}
+.rcard .rrow .mb{height:5px}
+.rcard.on{box-shadow:5px 5px 0 var(--ink)}
+.rcard h4 button{all:unset;cursor:pointer;font:700 10px/1 var(--mono);color:#bfb9ab;border:1px solid #6b665b;padding:3px 5px}
+.rcard h4 button:hover,.rcard h4 button:focus-visible{color:var(--acc);border-color:var(--acc)}
+.records{margin-top:20px}
+
+/* cover acronym + Midnight sticker */
+.acro{margin:14px 0 0;font:700 15px/1.2 var(--mono);text-transform:uppercase;letter-spacing:.08em;display:inline-block;background:var(--card);border:3px solid var(--ink);padding:7px 10px;box-shadow:5px 5px 0 var(--ink)}
+.acro b{background:var(--acc);padding:0 2px;transition:background .3s}
+.mn-badge{position:absolute;left:432px;top:-26px;z-index:8;display:grid;place-items:center;text-align:center;width:132px;height:132px;border-radius:50%;
+  background:#11104a;color:#e9e6ff;border:4px solid var(--ink);box-shadow:6px 6px 0 var(--ink);transform:rotate(9deg);text-decoration:none;padding:14px;
+  background-image:radial-gradient(circle at 30% 28%,rgba(255,255,255,.22) 0 2px,transparent 3px),radial-gradient(circle at 72% 64%,rgba(255,255,255,.18) 0 1.5px,transparent 2.5px),radial-gradient(circle at 60% 22%,rgba(255,255,255,.2) 0 1px,transparent 2px)}
+.mn-badge span{font:700 9px/1 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:#a9a4ff}
+.mn-badge b{font:400 17px/1 var(--disp);text-transform:uppercase;letter-spacing:-.01em;color:#fff}
+.mn-badge i{font:700 9px/1.2 var(--mono);font-style:normal;text-transform:uppercase}
+.mn-badge:hover{transform:rotate(4deg) scale(1.05)}
+.box-mn{position:absolute;left:-10px;top:-14px;z-index:3;background:#11104a;color:#fff;border:3px solid var(--ink);font:700 10px/1 var(--mono);letter-spacing:.08em;
+  text-transform:uppercase;padding:5px 7px;transform:rotate(-5deg);box-shadow:3px 3px 0 var(--ink)}
+
+/* B-sides */
+.bsides{display:grid;grid-template-columns:1fr 1fr;gap:34px;align-items:start}
+.bside{background:var(--card);border:var(--b);box-shadow:12px 12px 0 var(--ink);min-width:0}
+.bs-top{position:relative;padding:18px 18px 16px;border-bottom:var(--b);color:#fff;overflow:hidden}
+.bside.mn .bs-top{background:#11104a;background-image:radial-gradient(rgba(255,255,255,.2) 1px,transparent 1.6px);background-size:13px 13px}
+.bside.bl .bs-top{background:#0b3d2c;background-image:repeating-linear-gradient(0deg,rgba(255,255,255,.08) 0 1px,transparent 1px 14px),repeating-linear-gradient(90deg,rgba(255,255,255,.08) 0 1px,transparent 1px 14px)}
+.bs-side{display:inline-block;font:700 11px/1 var(--mono);letter-spacing:.14em;text-transform:uppercase;background:var(--paper);color:var(--ink);padding:5px 7px}
+.bs-top h3{margin:12px 0 0;font:400 clamp(34px,4.2vw,56px)/.9 var(--disp);text-transform:uppercase;letter-spacing:-.02em}
+.bs-top p{margin:8px 0 0;font:700 13px/1.3 var(--mono);text-transform:uppercase;letter-spacing:.06em;color:#d9d6ff}
+.bside.bl .bs-top p{color:#bff3da}
+.scope{position:absolute;right:14px;top:14px;background:var(--acc);color:var(--ink);border:3px solid var(--ink);font:700 11px/1 var(--mono);text-transform:uppercase;
+  letter-spacing:.06em;padding:7px 8px;transform:rotate(4deg);box-shadow:3px 3px 0 var(--ink);transition:background .3s}
+.scope code{font-weight:700;text-transform:none}
+.bs-body{padding:16px 18px 18px}
+.bs-body>p{margin:0 0 14px}
+.bs-code{margin:0 0 14px;background:#101010;color:#e8e3d4;border:3px solid var(--ink);padding:10px 12px;font:13px/1.55 var(--mono);overflow-x:auto;white-space:pre}
+.bs-list{list-style:none;margin:0 0 12px;padding:0;border:3px solid var(--ink)}
+.bs-list li{display:grid;grid-template-columns:76px minmax(0,1fr);gap:10px;padding:7px 10px;border-bottom:2px solid var(--ink);font-size:14px;line-height:1.35}
+.bs-list li:last-child{border-bottom:0}
+.bs-list b{font:700 10px/1.6 var(--mono);text-transform:uppercase;letter-spacing:.08em}
+.bs-meter{list-style:none;margin:0 0 14px;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.bs-meter li{border:3px solid var(--ink);padding:9px 10px;background:#fff;min-width:0}
+.bs-meter b{display:block;font:400 26px/1 var(--disp)}
+.bs-meter span{display:block;font:700 11px/1.3 var(--mono);text-transform:uppercase;margin-top:5px}
+.bs-meter li.open{background:repeating-linear-gradient(135deg,#fff7cf 0 8px,#fff 8px 16px)}
+.bs-meter li.open b{font-size:20px;line-height:1.3}
+.bs-fine{margin:0;font:12px/1.5 var(--mono);color:#3b3b3b;border-left:4px solid var(--hot);padding-left:10px}
+
+/* ------------------------------------------------------------ play: OS window */
+.play{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:30px;align-items:start}
+.oswin{background:var(--card);border:var(--b);box-shadow:14px 14px 0 var(--ink);min-width:0}
+.os-title{display:flex;align-items:center;gap:12px;height:40px;padding:0 10px;border-bottom:var(--b);
+  background:repeating-linear-gradient(to bottom,var(--ink) 0 2px,transparent 2px 5px) 0 9px/100% 20px no-repeat,var(--card)}
+.os-box{flex:none;width:22px;height:22px;border:3px solid var(--ink);background:var(--card);cursor:pointer;padding:0}
+.os-box.zoom{background:linear-gradient(var(--ink),var(--ink)) 0 0/11px 11px no-repeat,var(--card)}
+.os-title h3{margin:0 auto;background:var(--card);padding:0 14px;font:400 16px/1 var(--disp);text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.os-tools{display:flex;flex-wrap:wrap;gap:14px;align-items:stretch;padding:16px;border-bottom:var(--b);background:var(--paper);background-image:var(--dots)}
+.key{all:unset;box-sizing:border-box;cursor:pointer;position:relative;min-width:128px;padding:22px 16px 10px;border:3px solid var(--ink);background:var(--acc);
+  box-shadow:0 7px 0 var(--ink);border-radius:4px;font:400 22px/1 var(--disp);text-transform:uppercase;transition:transform .08s,box-shadow .08s,background .3s;text-align:left}
+.key small{position:absolute;left:9px;top:6px;font:700 11px/1 var(--mono);letter-spacing:.06em}
+.key:active,.key.pressed{transform:translateY(5px);box-shadow:0 2px 0 var(--ink)}
+.key.run{background:var(--hot);color:#fff}
+.key.mini{min-width:0;background:var(--card);font-size:16px;padding-top:22px}
+.key:focus-visible{outline:4px dashed var(--blue);outline-offset:4px}
+.lcd{flex:1;min-width:220px;background:var(--lcd);border:3px solid var(--ink);box-shadow:inset 3px 3px 0 rgba(0,0,0,.22);padding:8px 12px;
+  font:700 13px/1.45 var(--mono);color:#1d2614;display:flex;flex-direction:column;justify-content:center;text-transform:uppercase}
+.lcd .big{font-size:18px;letter-spacing:.02em}
+.tb-scroll{overflow-x:auto;background:#000;border-bottom:var(--b)}
+.tb-host{height:590px;min-width:760px;--tb-size:13px}
+.os-foot{display:flex;flex-wrap:wrap;gap:6px 18px;justify-content:space-between;padding:10px 14px;font:12px/1.45 var(--mono)}
+.os-foot b{background:var(--ink);color:var(--paper);padding:1px 5px}
+.side{display:grid;gap:22px}
+.card{background:var(--card);border:var(--b);box-shadow:8px 8px 0 var(--ink);padding:16px}
+.card h4{margin:0 0 10px;font:400 20px/1 var(--disp);text-transform:uppercase}
+.howto{margin:0;padding:0;list-style:none;counter-reset:h}
+.howto li{counter-increment:h;position:relative;padding:0 0 10px 38px;font-size:14px;line-height:1.4}
+.howto li::before{content:counter(h);position:absolute;left:0;top:-2px;width:26px;height:26px;display:grid;place-items:center;background:var(--ink);color:var(--acc);font:400 14px/1 var(--disp)}
+.howto kbd{font:700 12px var(--mono);border:2px solid var(--ink);padding:0 4px;background:#fff;box-shadow:0 2px 0 var(--ink)}
+.score{background:var(--ink);color:var(--paper)}
+.score h4{color:var(--acc)}
+.score .sc{font:700 34px/1 var(--mono);font-variant-numeric:tabular-nums;color:#fff}
+.score .sc small{font-size:14px;color:#bfb9ab}
+.score p{margin:8px 0 0;font:12px/1.5 var(--mono);color:#d8d2c3}
+.score .rkline{margin-top:12px;font:400 18px/1.1 var(--disp);text-transform:uppercase;color:var(--acc)}
+
+/* ------------------------------------------------------------ graduation strip */
+.grad{background:var(--acc);border-top:var(--b);border-bottom:var(--b);margin-top:70px;padding:70px 0 64px;position:relative;transition:background .3s}
+.grad::before{content:"";position:absolute;inset:0;background:var(--dots);opacity:.9;pointer-events:none}
+.grad .wrap{position:relative}
+.grad .sec-no{background:var(--card)}
+.track{position:relative;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:46px;padding-top:34px}
+.stage{position:relative;background:var(--card);border:var(--b);box-shadow:10px 10px 0 var(--ink);padding:56px 16px 16px;min-width:0;transition:background .25s}
+.stage:not([data-stage="3"])::after{content:"";position:absolute;right:-46px;top:62px;width:46px;height:20px;
+  background:repeating-linear-gradient(90deg,var(--ink) 0 8px,transparent 8px 14px) 0 50%/100% 6px no-repeat;pointer-events:none}
+.stage:not([data-stage="3"])::before{content:"";position:absolute;right:-32px;top:60px;border:12px solid transparent;border-left:14px solid var(--ink);border-right:0;transform:translateX(20px);pointer-events:none}
+.stage .no{position:absolute;left:-4px;top:-4px;background:var(--ink);color:var(--paper);font:400 26px/1 var(--disp);padding:9px 12px 7px}
+.stage h4{margin:0;font:400 22px/1 var(--disp);text-transform:uppercase}
+.stage .sub{margin:6px 0 0;font:700 12px/1.4 var(--mono);text-transform:uppercase;color:#4a463e}
+.stage .det{margin:10px 0 0;font:12px/1.45 var(--mono);overflow-wrap:anywhere;min-height:3em}
+.stage .ico{position:absolute;right:12px;top:10px;width:40px;height:31px}
+.stage h4{padding-right:6px}
+.stage .stamp{display:inline-block;margin-top:12px;font:400 13px/1 var(--disp);text-transform:uppercase;padding:6px 8px 5px;border:3px solid var(--ink);background:var(--paper)}
+.stage.ok{background:#fff}
+.stage.ok .stamp{background:var(--ink);color:var(--acc)}
+.stage.miss{background:#ffe3df}
+.stage.miss .stamp{background:var(--hot);color:#fff;border-color:var(--hot);transform:rotate(-4deg)}
+.stage.active{background:#fff}
+.toolchips{display:flex;flex-wrap:wrap;gap:5px;margin-top:10px}
+.toolchips span{font:700 11px/1 var(--mono);border:2px solid var(--ink);padding:4px 5px;background:var(--paper);transition:background .2s,color .2s}
+.toolchips span.lit{background:var(--ink);color:var(--acc)}
+.token{position:absolute;left:0;top:0;width:54px;height:54px;border-radius:50%;background:var(--ink);border:4px solid var(--card);box-shadow:0 0 0 4px var(--ink),6px 8px 0 4px rgba(0,0,0,.35);
+  color:var(--acc);display:grid;place-items:center;font:400 14px/1 var(--disp);z-index:4;transition:left .55s cubic-bezier(.3,1.4,.5,1),top .55s cubic-bezier(.3,1.4,.5,1),background .2s;pointer-events:none}
+.token.blocked{background:var(--hot);color:#fff}
+.gctl{display:flex;flex-wrap:wrap;gap:16px 24px;align-items:center;margin-top:44px}
+.gctl .btn{font-size:20px;padding:16px 20px;box-shadow:7px 7px 0 var(--ink)}
+.switch{display:inline-flex;align-items:center;gap:12px;cursor:pointer;font:700 15px/1.2 var(--sans);user-select:none}
+.switch input{position:absolute;opacity:0;width:1px;height:1px}
+.switch .sw{flex:none;width:64px;height:34px;border:3px solid var(--ink);background:var(--card);position:relative;box-shadow:4px 4px 0 var(--ink)}
+.switch .sw::after{content:"OFF";position:absolute;top:2px;left:2px;width:28px;height:24px;background:var(--ink);color:var(--paper);font:700 9px/24px var(--mono);text-align:center;transition:left .15s}
+.switch input:checked+.sw{background:#7dff7a}
+.switch input:checked+.sw::after{content:"ON";left:28px}
+.switch input:focus-visible+.sw{outline:4px dashed var(--blue);outline-offset:3px}
+.glog{margin:22px 0 0;padding:12px 14px;list-style:none;background:var(--ink);color:#e8e3d4;font:13px/1.6 var(--mono);border:var(--b);min-height:5.2em;box-shadow:8px 8px 0 rgba(0,0,0,.35)}
+.glog li::before{content:"> ";color:var(--acc)}
+.glog .ok{color:#7dff7a}.glog .miss{color:#ff8f86}
+.honest{font:12px/1.5 var(--mono);margin-top:18px;max-width:70em}
+
+/* ------------------------------------------------------------ diploma modal */
+.modal{position:fixed;inset:0;z-index:200;display:none;align-items:flex-start;justify-content:center;padding:28px 16px;overflow:auto;
+  background:rgba(13,13,13,.78);background-image:radial-gradient(rgba(255,255,255,.08) 1px,transparent 1.4px);background-size:6px 6px}
+.modal.on{display:flex}
+.dip:focus{outline:none}
+.dip{position:relative;width:min(980px,100%);background:#fbf5e2;border:5px solid var(--ink);box-shadow:16px 16px 0 var(--acc),16px 16px 0 5px var(--ink);margin:auto 0;
+  background-image:repeating-linear-gradient(45deg,rgba(13,13,13,.025) 0 2px,transparent 2px 9px),repeating-linear-gradient(-45deg,rgba(13,13,13,.025) 0 2px,transparent 2px 9px)}
+.modal.on .dip{animation:pop .32s cubic-bezier(.2,1.3,.4,1)}
+@keyframes pop{from{transform:translateY(24px) rotate(-1.5deg) scale(.96);opacity:0}to{transform:none;opacity:1}}
+.dip-in{margin:12px;border:3px double var(--ink);border-width:7px;border-style:double;padding:26px 30px 24px;position:relative}
+.dip-bar{display:flex;justify-content:space-between;align-items:center;gap:12px;font:700 11px/1.3 var(--mono);text-transform:uppercase;letter-spacing:.14em}
+.dip-close{all:unset;box-sizing:border-box;cursor:pointer;background:var(--ink);color:var(--paper);font:700 12px/1 var(--mono);padding:9px 11px;letter-spacing:.08em;flex:none}
+.dip-close:focus-visible{outline:4px dashed var(--blue);outline-offset:3px}
+.dip h2{margin:18px 0 0;font:400 clamp(44px,7vw,84px)/.86 var(--disp);text-transform:uppercase;letter-spacing:-.02em;max-width:calc(100% - 170px)}
+.dip h2 small{display:block;font:700 13px/1.3 var(--mono);letter-spacing:.2em;margin-bottom:10px}
+.dip .stmt{font-size:19px;line-height:1.5;margin:18px 0 0;max-width:calc(100% - 170px)}
+.dip .stmt code{font:700 .86em var(--mono);background:var(--acc);padding:1px 5px;border:2px solid var(--ink)}
+.seal{position:absolute;right:26px;top:66px;width:158px;height:158px;transform:rotate(9deg)}
+.seal span{background:var(--acc);color:var(--ink);font:400 17px/1 var(--disp);text-transform:uppercase;padding:26px;transition:background .3s}
+.seal.miss span{background:var(--hot);color:#fff}
+.seal.idle span{background:var(--card)}
+.seal.run span{background:#fff}
+.rubber{display:none;position:absolute;left:330px;top:96px;border:5px double var(--hot);color:var(--hot);font:400 30px/1 var(--disp);text-transform:uppercase;
+  padding:8px 14px;transform:rotate(-11deg);opacity:.94;background:rgba(251,245,226,.82);pointer-events:none;z-index:2}
+.dip.is-miss .rubber{display:block}
+.dip-sec{margin-top:24px}
+.dip-sec>h3{margin:0 0 10px;font:400 16px/1 var(--disp);text-transform:uppercase;display:flex;align-items:center;gap:10px}
+.dip-sec>h3::after{content:"";flex:1;height:3px;background:var(--ink)}
+.bridge{display:flex;flex-wrap:wrap;gap:14px 20px;align-items:center}
+.bridge .btn{font-size:15px}
+.mstamps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:14px}
+.mst{border:3px solid var(--ink);padding:8px 9px;background:#fff;font:12px/1.35 var(--mono);min-width:0}
+.mst b{display:flex;justify-content:space-between;font:400 13px/1 var(--disp);text-transform:uppercase;margin-bottom:5px}
+.mst b i{font-style:normal}
+.mst.ok{background:var(--ink);color:var(--paper)}.mst.ok b i{color:#7dff7a}
+.mst.miss{background:var(--hot);color:#fff;border-color:var(--hot)}
+.mst.wait{background:#fff7cf}
+.transcript{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border:3px solid var(--ink);background:#fff;margin:0}
+.transcript div{padding:9px 11px;border-right:2px solid var(--ink);border-bottom:2px solid var(--ink);min-width:0}
+.transcript div:nth-child(4n){border-right:0}
+.transcript dt{font:700 10px/1.2 var(--mono);text-transform:uppercase;letter-spacing:.1em;color:#5a564c}
+.transcript dd{margin:4px 0 0;font:700 14px/1.3 var(--mono);overflow-wrap:anywhere}
+.acts{display:flex;flex-wrap:wrap;gap:12px;margin-top:14px}
+.acts .btn{font-size:13px}
+.share{margin-top:12px;display:flex;gap:10px;align-items:center;font:12px var(--mono);min-width:0}
+.share code{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:#fff;border:2px solid var(--ink);padding:6px 8px}
+.callout{border:4px solid var(--hot);background:#fff0ee;padding:12px 14px;margin-bottom:12px;display:none}
+.dip.is-miss .callout{display:block}
+.callout b{color:var(--hot);font:400 16px/1.1 var(--disp);text-transform:uppercase;display:block;margin-bottom:4px}
+.cmds{display:grid;gap:8px}
+.cmd{display:grid;grid-template-columns:172px minmax(0,1fr) auto;gap:10px;align-items:center;border:3px solid var(--ink);background:#fff;padding:6px 6px 6px 10px}
+.cmd .lb{font:700 10px/1.25 var(--mono);text-transform:uppercase;letter-spacing:.08em}
+.cmd code,.cmd a.proto{font:13px/1.4 var(--mono);white-space:nowrap;overflow-x:auto;padding:4px 0;scrollbar-width:thin}
+.cmd a.proto{color:var(--blue);text-decoration:underline;text-underline-offset:3px}
+.cmd.hl{border-color:var(--hot);box-shadow:5px 5px 0 var(--hot)}
+.cp{all:unset;box-sizing:border-box;cursor:pointer;font:700 11px/1 var(--mono);text-transform:uppercase;letter-spacing:.06em;background:var(--ink);color:var(--paper);padding:8px 10px;min-width:76px;text-align:center;white-space:nowrap}
+.cp.ok{background:#1f8a2a;color:#fff}.cp.bad{background:var(--hot)}
+.cp:focus-visible{outline:3px dashed var(--blue);outline-offset:2px}
+.sigs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px;margin-top:30px}
+.sig{border-top:3px solid var(--ink);padding-top:6px;font:12px/1.35 var(--mono)}
+.sig b{display:block;font:400 18px/1 var(--disp);text-transform:none;margin-bottom:3px}
+.fine{margin:20px 0 0;font:11px/1.5 var(--mono);color:#4a463e}
+
+/* ------------------------------------------------------------ footer */
+footer{margin-top:0;background:var(--ink);color:var(--paper);padding:46px 0 54px}
+footer .cols{display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:34px}
+footer h5{margin:0 0 10px;font:400 18px/1 var(--disp);text-transform:uppercase;color:var(--acc)}
+footer p,footer li{font-size:14px;line-height:1.5;color:#d8d2c3}
+footer ul{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+footer b{color:#fff;font-family:var(--mono);font-size:13px}
+.toast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,calc(100% + 40px));visibility:hidden;background:var(--ink);color:var(--paper);border:3px solid var(--acc);padding:10px 16px;
+  font:700 13px var(--mono);z-index:300;transition:transform .2s;box-shadow:5px 5px 0 var(--acc)}
+.toast.on{transform:translate(-50%,0);visibility:visible}
+
+/* ------------------------------------------------------------ responsive */
+@media (max-width:1180px){
+  .boxes{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .scores,.play,.listing{grid-template-columns:minmax(0,1fr)}
+  .side{grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}
+  .coverline{grid-template-columns:minmax(0,1fr)}
+  .art{min-height:0}
+  .floppies{height:300px;max-width:720px}
+}
+@media (max-width:900px){
+  .track{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:56px}
+  .stage:nth-child(2)::after,.stage:nth-child(2)::before{display:none}
+  .ruler ol{grid-template-columns:repeat(4,1fr)}
+  .ruler li{border-bottom:3px solid var(--ink)}
+  footer .cols{grid-template-columns:1fr}
+  .transcript{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .transcript div:nth-child(4n){border-right:2px solid var(--ink)}
+  .transcript div:nth-child(2n){border-right:0}
+  .sigs{grid-template-columns:1fr}
+  .whatis-cols,.bsides{grid-template-columns:minmax(0,1fr)}
+  .whatis-cols p+p{border-left:0;border-top:3px solid var(--ink)}
+  .whatis-proof{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .whatis-proof li:nth-child(3){border-left:0}
+  .whatis-proof li:nth-child(n+3){border-top:3px solid var(--ink)}
+}
+@media (max-width:760px){
+  .wrap{padding:0 16px}
+  .mast{flex-direction:column;align-items:flex-start}
+  .logo{font-size:23vw;line-height:.82}
+  .logo .w1,.logo .w2{display:block}
+  .logo .dot{display:none}
+  .issue{text-align:left;display:flex;gap:14px;align-items:flex-end;flex-wrap:wrap}
+  .boxes{grid-auto-flow:column;grid-template-columns:none;grid-auto-columns:minmax(258px,80%);overflow-x:auto;scroll-snap-type:x mandatory;padding:6px 16px 24px 4px;margin:0 -16px 0 -4px}
+  .box{scroll-snap-align:start}
+  .art{transform:scale(.58);transform-origin:0 0;width:560px;height:410px;margin-bottom:-160px}
+  .cab{--rowh:40px}
+  .lb-head,.lb-row{grid-template-columns:52px minmax(0,1fr) 112px;padding:0 12px;gap:8px}
+  .lb-head .h-v,.lb-head .h-b,.lb-row .vr,.lb-row .bar{display:none}
+  .lb-row{font-size:13px}
+  .cab-h,.cab-ctl,.cab-f{padding-left:12px;padding-right:12px}
+  .records{padding:18px 14px}
+  .rec-burst{width:112px;height:112px;left:-14px;top:-40px}.rec-burst span{font-size:14px;padding:14px}
+  .records h3,.records .src{margin-left:88px}
+  .rtiles{grid-template-columns:1fr}
+  .tb-host{height:520px;min-width:700px;--tb-size:12px}
+  .key{min-width:0;flex:1 1 40%;font-size:18px}
+  .track{grid-template-columns:minmax(0,1fr);row-gap:40px}
+  .stage::after,.stage::before{display:none}
+  .dip-in{padding:18px 14px}
+  .dip h2,.dip .stmt{max-width:none}
+  .dip h2{margin-top:120px}
+  .seal{right:12px;top:52px;width:124px;height:124px}
+  .seal span{font-size:14px;padding:18px}
+  .rubber{left:auto;right:30px;top:150px;font-size:20px}
+  .mstamps{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .cmd{grid-template-columns:minmax(0,1fr) auto}
+  .cmd .lb{grid-column:1 / -1}
+  .sec-h{grid-template-columns:1fr}
+  .sec-no{justify-self:start}
+  .mode-sw{display:grid;grid-template-columns:minmax(0,1fr);width:100%}
+  .mode{white-space:normal;font-size:19px}
+  .rcards,.bs-meter{grid-template-columns:minmax(0,1fr)}
+  .lb-row .nm .mt{display:inline}
+  .mn-badge{left:auto;right:-6px;top:-40px;width:150px;height:150px}
+  .mn-badge b{font-size:20px}.mn-badge span,.mn-badge i{font-size:11px}
+  .scope{position:static;display:inline-block;margin-top:12px}
+  .bs-list li{grid-template-columns:minmax(0,1fr)}
+  .acro{font-size:12px;letter-spacing:.04em}
+}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation:none!important;transition:none!important}
+}
+.launch-big{text-decoration:none;text-align:center;white-space:normal;line-height:1.25}
+.side{min-width:0}.side>*{min-width:0}
+.ship .shiplist{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.ship .shiplist a{display:grid;gap:2px;color:inherit;text-decoration:none;border:3px solid var(--ink);padding:8px 10px;background:var(--paper)}
+.ship .shiplist a:hover,.ship .shiplist a:focus-visible{background:var(--acc)}
+.ship .shiplist b{font:700 15px/1.2 var(--mono)}.ship .shiplist span{font-size:13px}
+a.go{text-decoration:none}
+</style>
+</head>
+<body>
+<a class="sr" href="#boxes">Skip to the editions</a>
+
+<!-- ============================================================= COVER -->
+<header class="cover" id="top">
+  <div class="topline"><div class="wrap">
+    <span>The magazine of <b>The CABOL Language Family</b></span>
+    <span>Web v0.6.0 · compilers v0.6.0 · December 2026</span>
+    <span>cabol.dev · turbo.cabol.dev</span>
+  </div></div>
+  <div class="wrap">
+    <div class="mast">
+      <h1 class="logo" aria-label="Turbo CABOL"><span class="w1">Turbo</span><span class="dot" aria-hidden="true"></span><span class="w2">Cabol</span></h1>
+      <div class="issue">
+        <div>Special issue<br>5 editions · 1 pipeline<br>Plutus V3 · PV11</div>
+        <div>
+          <span class="price">₳ 0.00 · v0.6.0</span><br>
+          <div class="barcode" aria-hidden="true"><div class="bars" id="barcode"></div><div class="num">0 40 0402 2026 5</div></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="coverline">
+      <div>
+        <span class="cl-kick">Cover story</span>
+        <p class="cl-h">50 Years of <mark>Programming Paradigms</mark>, Compiled to Cardano</p>
+        <p class="acro" aria-label="CABOL stands for Cardano Business Oriented Language"><b>CA</b>rdano <b>B</b>usiness <b>O</b>riented <b>L</b>anguage</p>
+        <p class="cl-dek">COBOL records, Pascal types, BASIC blocks, Prolog clauses and APL vectors.
+          <b>The CABOL Language Family</b> (CABOL, PasCard, AdaBasic, CardaLog and Karda) compiles Cardano smart contracts to
+          <b>Untyped Plutus Core</b> (UPLC, Plutus&nbsp;V3) with <code>.uplc.map</code> source maps. All five share the same CLI verbs
+          (<code>compile</code>, <code>check</code>, <code>run</code>, <code>cost</code>, <code>version</code>), one language server
+          (<code>cabol-lsp</code>), one VS Code extension and one step-through debugger (<code>cabol-dap</code>).
+          Each language also has a Turbo IDE that now runs in your browser.</p>
+        <ol class="toc">
+          <li><a href="#boxes"><span class="p">p.06</span><span class="t">The Box Set</span><span class="d">5 Turbo editions</span></a></li>
+          <li><a href="#scores"><span class="p">p.14</span><span class="t">Hi-Scores</span><span class="d">12 compilers · checked vs --unchecked</span></a></li>
+          <li><a href="#play"><span class="p">p.22</span><span class="t">Play it now</span><span class="d">turbo.cabol.dev · WASM</span></a></li>
+          <li><a href="#bsides"><span class="p">p.28</span><span class="t">B-Sides</span><span class="d">Midnight · Lean 4 + Blaster</span></a></li>
+          <li><a href="#graduate"><span class="p">p.34</span><span class="t">Graduation day</span><span class="d">Browser → native</span></a></li>
+        </ol>
+      </div>
+      <div class="art">
+        <div class="floppies" id="floppies" role="group" aria-label="Pick an edition"></div>
+        <p class="art-cap">▲ Cover disks — click one to load that edition on every page of this issue.</p>
+        <div class="burst cover-burst" aria-hidden="true"><span>New record!<span class="big">56,336</span> auction fee · CardaLog<br><small style="font:700 10px var(--mono);text-transform:none">--unchecked</small></span></div>
+        <a class="mn-badge" href="#bsides" aria-label="Also inside: CABOL targets Midnight"><span>Also inside</span><b>Midnight</b><i>ZKIR target · .cabol</i></a>
+      </div>
+    </div>
+
+    <div class="ruler" aria-label="Lineage timeline">
+      <ol id="ruler"></ol>
+    </div>
+  </div>
+</header>
+
+<!-- ============================================================= DECK -->
+<nav class="deck" aria-label="Edition and workload">
+  <div class="wrap">
+    <a class="brand" href="#top">T<i>·</i>C</a>
+    <div class="grp" role="group" aria-label="Edition"><span>Edition</span><span id="deckLangs" style="display:contents"></span></div>
+    <div class="grp" role="group" aria-label="Workload"><span>Workload</span><span id="deckWork" style="display:contents"></span></div>
+    <a class="go" id="deckLaunch" data-launch href="https://turbo.cabol.dev/?lang=cabol&amp;contract=vesting" target="_blank" rel="noopener noreferrer">Open in Turbo ▶</a>
+  </div>
+</nav>
+
+<main>
+<!-- ============================================================= BOX SET -->
+<section id="boxes">
+  <div class="wrap">
+    <header class="sec-h">
+      <span class="sec-no" aria-hidden="true">01</span>
+      <div>
+        <p class="kicker">p.06 · Reviews · all five boxes on one shelf</p>
+        <h2>The Box Set</h2>
+        <p class="dek">Every edition is an authentic-lineage compiler with the same verbs —
+          <code>compile</code>, <code>check</code>, <code>run</code>/<code>eval</code>, <code>cost</code>, <code>version</code>.
+          Pick a box: it becomes the edition on every page of this issue, including the live Turbo window.</p>
+      </div>
+    </header>
+    <div class="boxes" id="boxGrid" role="group" aria-label="Turbo editions"></div>
+
+    <div class="listing">
+      <div class="paper">
+        <div class="paper-h">
+          <h3><small>Type-in listing</small><span id="lstTitle">vesting.cabol</span></h3>
+          <div class="tabs" role="tablist" aria-label="Listing workload" id="lstTabs"></div>
+        </div>
+        <div class="greenbar" id="lstPanel" role="tabpanel" aria-labelledby="lst-tab-vesting" tabindex="0" aria-label="Source listing"><pre id="lstCode"></pre></div>
+      </div>
+      <aside class="spec" aria-labelledby="specName">
+        <div class="spec-top"><h3 id="specName">TurboCABOL</h3><p id="specLine">COBOL-85 · root 1959 · Turbo era 1985</p></div>
+        <div class="spec-body">
+          <p id="specBlurb"></p>
+          <ul class="cmdlist" id="specCmds"></ul>
+          <h4 class="kicker" style="margin:0 0 8px">What's in the box</h4>
+          <ul class="inbox" id="inbox"></ul>
+          <p style="margin:16px 0 0;display:flex;gap:12px;flex-wrap:wrap"><button class="btn acc" type="button" id="loadTurbo">Try it on this page ▼</button><a class="btn ink" data-launch href="https://turbo.cabol.dev/?lang=cabol&amp;contract=vesting" target="_blank" rel="noopener noreferrer">Open in turbo.cabol.dev ↗</a></p>
+        </div>
+      </aside>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================= HI-SCORES -->
+<section id="scores">
+  <div class="wrap">
+    <header class="sec-h">
+      <span class="sec-no" aria-hidden="true">02</span>
+      <div>
+        <p class="kicker">p.14 · The shootout · lower is better</p>
+        <h2>Hi-Scores</h2>
+        <p class="dek">Twelve Plutus V3 compilers, four contracts, one pinned evaluator, the same 62 scored vectors. Flip the cartridge switch:
+          <b>checked</b> is the default, defensive build. <b>--unchecked</b> trusts the ledger the way Pebble, Scalus and Aiken do by default.
+          In <code>--unchecked</code> mode the family sweeps #1 on all four contracts — Auction (CardaLog 56,336 ℓ), Vesting (PasCard 9,447 ℓ), Escrow (PasCard 14,738 ℓ) and Minting (PasCard 11,613 ℓ). Every row comes from <code>wave4e/COMPARISON.md</code>.</p>
+      </div>
+    </header>
+
+    <div class="modebar">
+      <div class="mode-sw" role="group" aria-label="Build mode for the CABOL family rows">
+        <button class="mode" type="button" data-mode="checked" aria-pressed="true" aria-label="Checked mode, defensive build"><small>Default</small>[ Checked <span>(defensive)</span> ]</button>
+        <button class="mode unc" type="button" data-mode="unchecked" aria-pressed="false" aria-label="Unchecked mode, ledger-trust build"><small>Flag</small>[ --unchecked <span>(ledger-trust)</span> ]</button>
+      </div>
+      <p class="mode-now" id="modeNow" aria-live="polite"></p>
+    </div>
+    <aside class="whatis" aria-labelledby="whatisH">
+      <h3 id="whatisH">What does <code>--unchecked</code> do?</h3>
+      <div class="whatis-cols">
+        <p><b>Checked (default).</b> CABOL-family compilers emit defensive on-chain runtime guards. These guards validate the
+          <code>ScriptContext</code>/<code>TxInfo</code> structure, purpose tags, field kinds and arity before your logic runs.</p>
+        <p><b><code>--unchecked</code>.</b> The compiler trusts the <code>ScriptContext</code> wire shape that the Cardano ledger guarantees.
+          Pebble, Scalus and Aiken use this trust model by default. Every business-logic check and verdict stays in the script.</p>
+      </div>
+      <ul class="whatis-proof">
+        <li><b>62/62</b><span>shootout vectors, same verdicts</span></li>
+        <li><b>1,397/1,397</b><span>corpus parity vectors agree</span></li>
+        <li><b>0</b><span>growers across 735 deployments</span></li>
+        <li><b>278,888 B</b><span>Flat saved · 18.95%</span></li>
+        <li><b>15/30</b><span>Top-30 contracts · 150/150 cells · 100% pluc parity</span></li>
+        <li><b>0</b><span>differential UPLC fuzz failures vs pluc &amp; aiken</span></li>
+      </ul>
+    </aside>
+
+    <div class="scores">
+      <div class="cab" aria-labelledby="cabTitle">
+        <div class="cab-h">
+          <h3 id="cabTitle">Hi-Scores</h3>
+          <p><span id="cabMode">12 entries · checked · -O3</span><br><span id="cabSub">Fee · lovelace</span></p>
+        </div>
+        <div class="cab-ctl">
+          <div class="tabs" role="tablist" aria-label="Workload" id="lbTabs"><span>Stage</span></div>
+          <div class="tabs" role="tablist" aria-label="Metric" id="mTabs"><span>Score</span></div>
+        </div>
+        <div class="lb-head" aria-hidden="true"><span>Rank</span><span>Name</span><span class="h-v">Build</span><span class="h-b"></span><span id="lbUnit">Fee ℓ</span></div>
+        <ol class="lb" id="lb" role="tabpanel" aria-labelledby="lb-tab-vesting" aria-label="Ranking" style="list-style:none;padding:0;margin-top:0"></ol>
+        <div class="cab-f">
+          <span><span class="p1">▶ P1</span> <b id="p1Line">TurboCABOL</b></span>
+          <span id="cabBest"></span>
+          <span>Source: <span id="mxSrc"></span></span>
+          <span class="blink" aria-hidden="true">Press F9 to continue</span>
+        </div>
+      </div>
+
+      <div class="records" aria-labelledby="recTitle">
+        <div class="burst rec-burst" aria-hidden="true"><span id="recBurst">New<br>record!</span></div>
+        <h3 id="recTitle">Record runs</h3>
+        <p class="src" id="recSrc"></p>
+        <div id="recCards"></div>
+        <div class="rtiles" id="recTiles"></div>
+        <div class="legend2"><span><i style="background:var(--acc)"></i>CABOL family</span><span><i style="background:#9b9686"></i>Other compilers</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================= PLAY -->
+<section id="play">
+  <div class="wrap">
+    <header class="sec-h">
+      <span class="sec-no" aria-hidden="true">03</span>
+      <div>
+        <p class="kicker">p.22 · Hands-on · turbo.cabol.dev</p>
+        <h2>Play it now</h2>
+        <p class="dek">The Borland-style Turbo IDE, compiled with <code>emcc</code> to WebAssembly. Edit the contract, click the gutter
+          for breakpoints, then <kbd>F9</kbd> Make and <kbd>Ctrl-F9</kbd> Run. Your buffer, cursor and breakpoints travel with you to native. The full IDE at <a href="https://turbo.cabol.dev/" data-launch target="_blank" rel="noopener noreferrer">turbo.cabol.dev</a> keeps a multi-file workspace in your browser, exports ready-to-ship bundles and signs with your CIP-30 wallet. Crypto runs locally too: the standalone <code>cabol_crypto.wasm</code> provides BLS12-381, Ed25519, secp256k1 and SHA-2/SHA-3/Blake2/Keccak/RIPEMD-160 in WebAssembly, and inline property tests shrink counterexamples Hedgehog-style (<code>&lt;lang&gt; test</code>).</p>
+      </div>
+    </header>
+    <div class="play">
+      <div class="oswin">
+        <div class="os-title">
+          <button class="os-box" type="button" aria-label="Reset buffer" data-act-x="reset" title="Reset buffer"></button>
+          <h3 id="winTitle">turbo.cabol.dev — TurboCABOL</h3>
+          <button class="os-box zoom" type="button" aria-label="Focus the editor" data-act-x="focus" title="Focus editor"></button>
+        </div>
+        <div class="os-tools">
+          <button class="key" type="button" id="kMake"><small>F9</small>Make</button>
+          <button class="key run" type="button" id="kRun"><small>Ctrl-F9</small>Run</button>
+          <button class="key mini" type="button" id="kBp"><small>Ctrl-F8</small>Break</button>
+          <div class="lcd" role="status" aria-live="polite" id="lcd"><span class="big">Ready.</span><span>Insert contract · press F9</span></div>
+        </div>
+        <div class="tb-scroll"><div class="tb-host" id="turbo"></div></div>
+        <div class="os-foot">
+          <span><b>PROTOTYPE</b> WASM build simulated in-page (simulation) · Ctrl-F9 shows a pinned benchmark replay of the <code>pluc</code> ExBudget for the v3-bench accept scenario</span>
+          <span id="winState">cursor 1:1 · 0 breakpoints</span>
+        </div>
+      </div>
+      <aside class="side">
+        <div class="card">
+          <h4>How to play</h4>
+          <ol class="howto">
+            <li>Pick a box — or a chip in the black deck bar.</li>
+            <li>Type in the editor. Click a line number — or press <kbd>Ctrl-F8</kbd> — to set a breakpoint.</li>
+            <li><kbd>F9</kbd> Make compiles to <code>.uplc</code> + <code>.uplc.map</code>.</li>
+            <li><kbd>Ctrl-F9</kbd> Run evaluates with <code>pluc</code> and prints the ExBudget.</li>
+            <li>Graduate: hand the exact buffer to native Turbo.</li>
+          </ol>
+        </div>
+        <div class="card score" aria-live="polite">
+          <h4>Your score</h4>
+          <div class="sc" id="scFee">— <small>ℓ fee</small></div>
+          <p id="scMeta">No run yet. Press Ctrl-F9.</p>
+          <div class="rkline" id="scRank"></div>
+        </div>
+        <a class="btn hot launch-big" data-launch href="https://turbo.cabol.dev/?lang=cabol&amp;contract=vesting" target="_blank" rel="noopener noreferrer" style="width:100%;font-size:18px;padding:16px"><span>Open <b id="launchName">vesting.cabol</b><br>in turbo.cabol.dev ▶</span></a>
+        <div class="card ship">
+          <h4>Ship it</h4>
+          <ul class="shiplist">
+            <li><a data-launch data-hash="#export" href="https://turbo.cabol.dev/#export" target="_blank" rel="noopener noreferrer"><b>Bundle .zip</b><span>source + <code>.uplc</code> + <code>.uplc.map</code> + <code>manifest.json</code></span></a></li>
+            <li><a data-launch data-hash="#submit" href="https://turbo.cabol.dev/#submit" target="_blank" rel="noopener noreferrer"><b>Sign &amp; submit</b><span>CIP-30 wallet · <code>kalxas.dev</code> · demo mode built in</span></a></li>
+            <li><a data-launch data-hash="#handoff" href="https://turbo.cabol.dev/#handoff" target="_blank" rel="noopener noreferrer"><b>Take it native</b><span><code>turbo://open</code> · <code>--import=&lt;bundle&gt;</code></span></a></li>
+          </ul>
+        </div>
+        <button class="btn" type="button" data-grad="side" style="width:100%;font-size:16px;padding:12px">Graduate to native ▶</button>
+      </aside>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================= B-SIDES -->
+<section id="bsides">
+  <div class="wrap">
+    <header class="sec-h">
+      <span class="sec-no" aria-hidden="true">04</span>
+      <div>
+        <p class="kicker">p.28 · B-Sides · two tracks beyond the Plutus V3 single</p>
+        <h2>B-Sides</h2>
+        <p class="dek">All five languages compile to Cardano Plutus V3 UPLC today. Two more tracks now run in all five languages.
+          The labels below give their exact scope.</p>
+      </div>
+    </header>
+    <div class="bsides">
+      <article class="bside mn" aria-labelledby="mnH">
+        <div class="bs-top">
+          <span class="bs-side">Side B · Track 1</span>
+          <h3 id="mnH">Midnight</h3>
+          <p>Privacy target · native ZKIR</p>
+          <span class="scope">All five languages</span>
+        </div>
+        <div class="bs-body">
+          <p>Every language targets <b>Midnight</b> through one uniform CLI — <code>&lt;lang&gt; midnight</code> on <code>cabol</code>, <code>pascard</code>, <code>adabasic</code>, <code>cardalog</code> and <code>karda</code> — with LSP and VS Code support across all five. Copy elimination cut generated execution-code size (across 34 measured cases) from 641,807 → 563,307 bytes (−12.2%). The <a href="./midnight-shootout.html">9-language Midnight shootout</a> races the five family compilers against live <code>compactc 0.31.1</code>, with <code>minocrab</code>, <code>damp</code> and <code>Moriarty</code> enrolled as reference-only cells.</p>
+          <pre class="scr bs-code" aria-label="CABOL Midnight target example"><span class="tk-k">ENVIRONMENT DIVISION</span>.
+<span class="tk-k">CONFIGURATION SECTION</span>.
+       <span class="tk-d">COMPILER-TARGET</span>. <span class="tk-t">MIDNIGHT-ZKIR-V1</span>.</pre>
+          <ul class="bs-list">
+            <li><b>Source</b><span><code>&lt;lang&gt; midnight</code> · <code>cabol</code> <code>pascard</code> <code>adabasic</code> <code>cardalog</code> <code>karda</code></span></li>
+            <li><b>Output</b><span>Midnight ZKIR · <a href="./midnight-shootout.html">9-language shootout</a> vs live <code>compactc 0.31.1</code></span></li>
+            <li><b>Proofs</b><span>local proof-runner adapter (certified boundary)</span></li>
+            <li><b>Editor</b><span>LSP + VS Code live Midnight IR side view, all five languages</span></li>
+          </ul>
+          <p class="bs-fine">Scope: all five languages target Midnight (<code>&lt;lang&gt; midnight</code>) and Cardano Plutus V3 UPLC. In the shootout, <code>minocrab</code>, <code>damp</code> and <code>Moriarty</code> are reference-only (no runnable CLI on the benchmark host); <code>compactc 0.31.1</code> is measured live.</p>
+        </div>
+      </article>
+      <!-- BLASTER_PRODUCT_CLOSED_FRACTION: update the single [data-blaster-closed] value below to match lode/BLASTER_STATUS.json (productClosedCount/corpusSize) -->
+      <article class="bside bl" aria-labelledby="blH">
+        <div class="bs-top">
+          <span class="bs-side">Side B · Track 2</span>
+          <h3 id="blH">Lean 4 + Blaster</h3>
+          <p>Formal verification track · active</p>
+          <span class="scope">All five languages</span>
+        </div>
+        <div class="bs-body">
+          <p>Lean 4 and the Blaster SMT tactic check <b>compiled UPLC artifacts</b>, not just source code, with symbolic CEK-machine
+            semantics. Proof sources must stay within a strict axiom allowlist. Obligations cover exact <code>OCCURS</code>
+            cardinality and PV11 <code>Int128</code> and byte-bound limits.</p>
+          <ul class="bs-meter">
+            <li><b data-blaster-closed>15/24</b><span>verified Lean 4 product closures</span></li>
+            <li><b>120/120</b><span>Invariant0 contracts · 24 × 5 languages</span></li>
+            <li class="open"><b>&lt;lang&gt; blaster</b><span>all five CLIs emit Lean 4 projects</span></li>
+          </ul>
+          <ul class="bs-list">
+            <li><b>Checks</b><span>exact <code>OCCURS</code> cardinality · PV11 <code>Int128</code> &amp; byte bounds</span></li>
+            <li><b>Target</b><span>compiled UPLC through a symbolic CEK machine</span></li>
+          </ul>
+          <p class="bs-fine">Scope: all five languages (<code>&lt;lang&gt; blaster</code>), with all 120 Invariant0 contracts (<code>24 × 5</code>) across CABOL, PasCard, AdaBasic, CardaLog and Karda. Only closures recorded in <code>lode/BLASTER_STATUS.json</code> count as proven — preparing an obligation suite does not prove it.</p>
+        </div>
+      </article>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================= GRADUATION -->
+<section class="grad" id="graduate">
+  <div class="wrap">
+    <header class="sec-h">
+      <span class="sec-no" aria-hidden="true">05</span>
+      <div>
+        <p class="kicker">p.34 · Pull-out board game · advance four squares</p>
+        <h2>Graduation day</h2>
+        <p class="dek">From the browser sandbox to native Turbo with full local <code>cabol-lsp</code>, <code>cabol-dap</code> and <code>pluc</code>.
+          Your token packs the live workspace, knocks on the local bridge and, if native Turbo answers, opens the same buffer there.</p>
+      </div>
+    </header>
+
+    <div class="track" id="track">
+      <div class="stage" data-stage="0">
+        <span class="no">1</span>
+        <svg class="ico" viewBox="0 0 46 36" aria-hidden="true"><rect x="2" y="2" width="42" height="32" fill="#fff" stroke="#0d0d0d" stroke-width="3"/><rect x="2" y="2" width="42" height="8" fill="#0d0d0d"/><circle cx="8" cy="6" r="1.6" fill="#fff"/><circle cx="13" cy="6" r="1.6" fill="#fff"/><path d="M9 18l5 4-5 4M18 26h10" stroke="#0d0d0d" stroke-width="3" fill="none"/></svg>
+        <h4>Browser · WASM</h4>
+        <p class="sub">turbo.cabol.dev</p>
+        <p class="det" id="g0det">vesting.cabol · emcc www-turbo</p>
+        <span class="stamp" id="g0st">You are here</span>
+      </div>
+      <div class="stage" data-stage="1">
+        <span class="no">2</span>
+        <svg class="ico" viewBox="0 0 46 36" aria-hidden="true"><path d="M4 10l19-8 19 8v18l-19 6-19-6z" fill="#fff" stroke="#0d0d0d" stroke-width="3" stroke-linejoin="round"/><path d="M4 10l19 7 19-7M23 17v17" stroke="#0d0d0d" stroke-width="3" fill="none"/></svg>
+        <h4>Bundle</h4>
+        <p class="sub">turbo-bundle/1</p>
+        <p class="det" id="g1det">Pack the buffer, cursor &amp; breakpoints</p>
+        <span class="stamp" id="g1st">Waiting</span>
+      </div>
+      <div class="stage" data-stage="2">
+        <span class="no">3</span>
+        <svg class="ico" viewBox="0 0 46 36" aria-hidden="true"><path d="M2 18h12M32 18h12" stroke="#0d0d0d" stroke-width="3"/><rect x="14" y="8" width="9" height="20" fill="#fff" stroke="#0d0d0d" stroke-width="3"/><rect x="23" y="11" width="9" height="14" fill="#0d0d0d"/><path d="M7 13v10" stroke="#0d0d0d" stroke-width="3"/></svg>
+        <h4>Bridge</h4>
+        <p class="sub">127.0.0.1:47101 · turbo://</p>
+        <p class="det" id="g2det">Probe the local Turbo daemon</p>
+        <span class="stamp" id="g2st">Waiting</span>
+      </div>
+      <div class="stage" data-stage="3">
+        <span class="no">4</span>
+        <svg class="ico" viewBox="0 0 46 36" aria-hidden="true"><rect x="2" y="2" width="42" height="32" fill="#0d0d0d"/><path d="M8 12l6 5-6 5" stroke="#7dff7a" stroke-width="3" fill="none"/><path d="M18 24h12" stroke="#7dff7a" stroke-width="3"/></svg>
+        <h4>Native Turbo</h4>
+        <p class="sub" id="g3sub">TurboCABOL · local</p>
+        <div class="toolchips"><span data-tool="lsp">cabol-lsp</span><span data-tool="dap">cabol-dap</span><span data-tool="pluc">pluc</span></div>
+        <span class="stamp" id="g3st">Waiting</span>
+      </div>
+      <div class="token" id="token" aria-hidden="true">YOU</div>
+    </div>
+
+    <div class="gctl">
+      <label class="switch"><input type="checkbox" id="instToggle" checked><span class="sw" aria-hidden="true"></span><span>I have native Turbo installed</span></label>
+      <button class="btn ink" type="button" data-grad="strip" id="gradBtn" style="background:var(--ink);color:var(--acc)">Graduate to native ▶</button>
+      <button class="btn" type="button" data-open-dip="strip">Open diploma</button>
+    </div>
+    <ol class="glog" id="glog" aria-live="polite"><li>Ready. Your token waits on square 1.</li></ol>
+    <p class="honest"><b>Proposed UX.</b> <code>turbo://</code>, <code>install.sh</code>, <code>--import</code> and the 127.0.0.1:47101 bridge are the
+      product experience this concept proposes; this page simulates the bridge locally and sends nothing over the network.</p>
+  </div>
+</section>
+</main>
+
+<!-- ============================================================= FOOTER -->
+<footer>
+  <div class="wrap cols">
+    <div>
+      <h5>Colophon</h5>
+      <p><b>CABOL</b> is the Cardano Business Oriented Language. The CABOL Language Family <b>v0.6.0</b> is CABOL (<b>.cabol</b>), PasCard (<b>.pascard</b>), AdaBasic (<b>.abas</b>), CardaLog (<b>.clog</b>) and Karda (<b>.karda</b>).
+        All five compile Cardano smart contracts to Untyped Plutus Core (Plutus V3) with <b>.uplc.map</b> source maps.</p>
+      <p>All five languages, today: the Midnight ZKIR target (<code>&lt;lang&gt; midnight</code>) and the <span id="verif"></span> track — see B-Sides for the exact scope and count.</p>
+    </div>
+    <div>
+      <h5>Toolchain</h5>
+      <ul id="tools"></ul>
+      <p><a data-launch href="https://turbo.cabol.dev/" target="_blank" rel="noopener noreferrer">turbo.cabol.dev</a>: the Turbo IDE in your browser, workspace, bundles, CIP-30 signing.</p>
+    </div>
+    <div>
+      <h5>Fine print</h5>
+      <p>Hi-scores and record cards: <b>wave4e/COMPARISON.md</b> (-O3 checked and <b>--unchecked</b>, Aiken 1.1.24, Pebble 0.7.1, one pinned evaluator). Edited buffers show labelled estimates.
+        The Turbo window is a faithful in-page prototype of the WASM build; Ctrl-F9 evaluates via <b>pluc</b> figures.</p>
+    </div>
+  </div>
+</footer>
+
+<!-- ============================================================= DIPLOMA -->
+<div class="modal" id="modal" aria-hidden="true">
+  <div class="dip" id="dip" role="dialog" aria-modal="true" aria-labelledby="dipTitle" tabindex="-1">
+    <div class="dip-in">
+      <div class="dip-bar"><span>Turbo · CABOL school of native computing · class of 2026</span>
+        <button class="dip-close" type="button" id="dipClose">✕ Close <span aria-hidden="true">[Esc]</span></button></div>
+      <h2 id="dipTitle"><small id="dipKick">Certificate of graduation</small><span id="dipHead">Diploma</span></h2>
+      <p class="stmt" id="dipStmt"></p>
+      <div class="burst seal idle" id="seal" aria-hidden="true"><span id="sealTxt">Ready</span></div>
+      <div class="rubber" aria-hidden="true">Install first</div>
+
+      <div class="dip-sec">
+        <h3>Local bridge</h3>
+        <div class="bridge">
+          <label class="switch"><input type="checkbox" id="instToggle2" checked><span class="sw" aria-hidden="true"></span><span>I have native Turbo installed</span></label>
+          <button class="btn acc" type="button" id="dipRun">Run bridge ▶</button>
+          <span class="mono" style="font-size:12px" id="dipEndpoint"></span>
+        </div>
+        <div class="mstamps" id="mstamps"></div>
+      </div>
+
+      <div class="dip-sec">
+        <h3>Transcript · portable bundle</h3>
+        <dl class="transcript" id="transcript"></dl>
+        <div class="acts">
+          <button class="btn acc" type="button" id="dlBundle">Download bundle</button>
+          <button class="btn" type="button" id="cpShare" data-copy="">Copy share URL</button>
+          <a class="btn ink" id="protoBtn" href="turbo://open">Open turbo:// link</a>
+        </div>
+        <div class="share"><span>Share</span><code id="shareUrl"></code></div>
+      </div>
+
+      <div class="dip-sec">
+        <h3>Commands</h3>
+        <div class="callout" id="callout"><b>Install first</b><span>No native Turbo answered on 127.0.0.1:47101. Install it, then open this exact bundle:</span></div>
+        <div class="cmds" id="cmds"></div>
+      </div>
+
+      <div class="sigs">
+        <div class="sig"><b>cabol-lsp</b>Language Server · all five languages</div>
+        <div class="sig"><b>cabol-dap</b>Step-through debugger · UPLC + .uplc.map</div>
+        <div class="sig"><b>pluc</b>Registrar of ExBudgets · <span id="dipDate"></span></div>
+      </div>
+      <p class="fine">Proposed UX: <code>turbo://</code>, <code>install.sh</code>, <code>--import</code> and the 127.0.0.1:47101 bridge. Prototype: the bridge run is simulated in this page; no network request is made.</p>
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+/* generated by gen_data.py from comparison/v3-bench/contracts (verbatim) */
+const CABOL_SNIPPETS = {
+ "vesting": {
+  "cabol": "       IDENTIFICATION DIVISION.\n       CONTRACT-ID. V3-BENCH-VESTING.\n       AUTHOR. \"V3-BENCH\".\n       DATE-WRITTEN. \"2026-12-07\".\n       SCRIPT-PURPOSE. SPENDING.\n      *\n      * Vesting: datum Constr 0 [beneficiary pkh28, deadline int].\n      * Accept iff the beneficiary signed and the validity lower\n      * bound is finite and strictly greater than the deadline.\n      *\n       ENVIRONMENT DIVISION.\n       CONFIGURATION SECTION.\n       COMPILER-TARGET. CARDANO-UPLC-V3.\n      *\n       DATA DIVISION.\n       LINKAGE SECTION.\n       01 SCRIPT-CONTEXT.\n       05 SCRIPT-TRANSACTION.\n          10 FILLER PIC X(1).\n      *\n       05 VESTING-REDEEMER.\n          10 FILLER           PIC X(1).\n       05 SCRIPT-INFO.\n\n       10 VESTING-DATUM.\n          15 BENEFICIARY      PIC X(28).\n          15 DEADLINE         PIC S9(18) COMP-5.\n      *\n       PROCEDURE DIVISION.\n       VALIDATE-VESTING.\n           VALIDATE SIGNATURE OF BENEFICIARY.\n           VALIDATE TIME-RANGE IS AFTER DEADLINE.\n           ACCEPT.\n\n       END CONTRACT V3-BENCH-VESTING.\n",
+  "pascard": "{ Vesting (v3-bench workload).\n  Datum Constr 0 [Beneficiary : pkh28, Deadline : int]; any redeemer.\n  Accept iff the beneficiary signed and the validity lower bound is finite\n  and strictly after the deadline. }\nprogram Vesting;\nuses PlutusV3;\nplutus v3;\n\ntype\n  TVestingDatum = record [constr 0]\n    Beneficiary : TPubKeyHash;\n    Deadline    : TPosixTime;\n  end;\n\nparams Ctx: TScriptContext;\n\nvar\n  Spend : TSpendingScript;\n  Datum : TVestingDatum;\n\nbegin\n  Spend := Ctx.ScriptInfo as TSpendingScript;\n  Datum := Spend.Datum as TVestingDatum;\n\n  require(SignedBy(Ctx.TxInfo, Datum.Beneficiary));\n  require(StartsAfter(Ctx.TxInfo.Validity, Datum.Deadline));\n  accept\nend.\n",
+  "adabasic": "' Vesting (v3-bench workload).\n' Datum Constr 0 [Beneficiary, Deadline]; any redeemer.\n' Accept iff the beneficiary signed and the validity lower bound is finite\n' and strictly after the deadline.\nCONTRACT Vesting\nTARGET Cardano.PlutusV3\n\nTYPE VestingDatum CONSTR 0\n  Beneficiary AS PaymentKeyHash\n  Deadline    AS PosixTime\nEND TYPE\n\nVALIDATOR SpendVesting SPENDING CONTEXT Ctx\n  DIM Datum AS VestingDatum = Ctx.Datum\n\n  REQUIRE Datum.Beneficiary IN Ctx.Signers\n  REQUIRE VALIDITY_STARTS_AFTER(Ctx.Validity, Datum.Deadline)\n  ACCEPT\nEND VALIDATOR\nEND CONTRACT\n",
+  "cardalog": "% Vesting (spending): the beneficiary must have signed and the validity\n% range must start strictly after the datum's deadline.\n:- module(vesting, [spend/1]).\n:- use_module(cardano_plutus_v3).\n\n:- data vesting_datum/2 = [vesting(pkh, posix_time) -> constr(0)].\n\n:- mode(spend(in), semidet).\nspend(script_context(Tx, _Redeemer, spending_script(_OwnRef, just(RawDatum)))) :-\n    decode_data(RawDatum, vesting(Beneficiary, Deadline)),\n    tx_signed_by(Tx, Beneficiary),\n    validity_starts_after(Tx, Deadline).\n",
+  "karda": "/ Vesting (spending): the beneficiary must have signed and the validity\n/ range must start strictly after the datum's deadline.\nimports:`PlutusV3;\n\nVesting: PlutusV3.constr[0; `beneficiary`deadline ! (`pkh;`int)];\n\nhasSig: {[tx;who] (tx.sigs ? who) < #tx.sigs};\n\nclaim: {[tx;d;r;own] hasSig[tx;d.beneficiary] & tx.valid.from > d.deadline};\n\nvalidator: PlutusV3.spending[Vesting; `data; claim];\nPlutusV3.export[`validator; validator];\n"
+ },
+ "escrow": {
+  "cabol": "       IDENTIFICATION DIVISION.\n       CONTRACT-ID. V3-BENCH-ESCROW.\n       AUTHOR. \"V3-BENCH\".\n       DATE-WRITTEN. \"2026-12-07\".\n       SCRIPT-PURPOSE. SPENDING.\n      *\n      * Escrow. Datum Constr 0 [buyer pkh28, seller pkh28, price int].\n      * Redeemer Constr 0 [] (Release) | Constr 1 [] (Refund).\n      *   Release: buyer signed and the outputs paying the seller\n      *            key carry >= price lovelace in total.\n      *   Refund : seller signed and the outputs paying the buyer\n      *            key carry >= price lovelace in total.\n      * Any other redeemer rejects.\n      *\n       ENVIRONMENT DIVISION.\n       CONFIGURATION SECTION.\n       COMPILER-TARGET. CARDANO-UPLC-V3.\n      *\n       DATA DIVISION.\n       WORKING-STORAGE SECTION.\n       01 WS-ESCROW.\n          05 WS-ADA-POL  PIC X(1) VALUE x\"\".\n          05 WS-ADA-NAME PIC X(1) VALUE x\"\".\n          05 WS-PAID     PIC S9(18) USAGE COMP-5 VALUE 0.\n      *\n       LINKAGE SECTION.\n       01 SCRIPT-CONTEXT.\n       05 ESCROW-TRANSACTION.\n          10 FILLER PIC X(1).\n       05 ESCROW-REDEEMER USAGE DATA.\n       05 SCRIPT-INFO.\n\n       10 ESCROW-DATUM.\n          15 BUYER   PIC X(28).\n          15 SELLER  PIC X(28).\n          15 PRICE   PIC S9(18) COMP-5.\n      *\n       PROCEDURE DIVISION.\n       VALIDATE-ESCROW.\n           EVALUATE MATCHING ESCROW-REDEEMER\n              WHEN CONSTR 0 ()\n                 VALIDATE SIGNATURE OF BUYER\n                 CALL \"value-paid-to-pubkey\"\n                      USING SELLER WS-ADA-POL WS-ADA-NAME\n                      RETURNING WS-PAID\n                 IF WS-PAID IS LESS THAN PRICE\n                    REJECT BECAUSE \"seller underpaid\"\n                 END-IF\n              WHEN CONSTR 1 ()\n                 VALIDATE SIGNATURE OF SELLER\n                 CALL \"value-paid-to-pubkey\"\n                      USING BUYER WS-ADA-POL WS-ADA-NAME\n                      RETURNING WS-PAID\n                 IF WS-PAID IS LESS THAN PRICE\n                    REJECT BECAUSE \"buyer underpaid\"\n                 END-IF\n              WHEN OTHER\n                 REJECT BECAUSE \"unknown redeemer\"\n           END-EVALUATE.\n           ACCEPT.\n\n       END CONTRACT V3-BENCH-ESCROW.\n",
+  "pascard": "{ Escrow (v3-bench workload).\n  Datum    Constr 0 [Buyer, Seller : pkh28; Price : int]\n  Redeemer Constr 0 (Release) | Constr 1 (Refund)\n  Release: buyer signed and outputs to the seller key sum to >= Price.\n  Refund : seller signed and outputs to the buyer key sum to >= Price. }\nprogram Escrow;\nuses PlutusV3;\nplutus v3;\n\ntype\n  TEscrowDatum = record [constr 0]\n    Buyer  : TPubKeyHash;\n    Seller : TPubKeyHash;\n    Price  : Lovelace;\n  end;\n\n  TEscrowAction = (\n    Release [constr 0],\n    Refund  [constr 1]\n  );\n\nfunction LovelacePaidTo(const Tx: TTxInfo; const Who: TPubKeyHash): Lovelace;\nvar\n  Out   : TTxOut;\n  Total : Lovelace;\nbegin\n  Total := 0;\n  for Out in Tx.Outputs do\n    if Out.PaymentKey = SomeKey(Who) then\n      Total := Total + Out.Lovelace;\n  LovelacePaidTo := Total\nend;\n\nparams Ctx: TScriptContext;\n\nvar\n  Spend  : TSpendingScript;\n  Datum  : TEscrowDatum;\n  Action : TEscrowAction;\n\nbegin\n  Spend  := Ctx.ScriptInfo as TSpendingScript;\n  Datum  := Spend.Datum as TEscrowDatum;\n  Action := Ctx.Redeemer as TEscrowAction;\n\n  case Action of\n    Release:\n      begin\n        require(SignedBy(Ctx.TxInfo, Datum.Buyer));\n        require(LovelacePaidTo(Ctx.TxInfo, Datum.Seller) >= Datum.Price);\n        accept\n      end;\n\n    Refund:\n      begin\n        require(SignedBy(Ctx.TxInfo, Datum.Seller));\n        require(LovelacePaidTo(Ctx.TxInfo, Datum.Buyer) >= Datum.Price);\n        accept\n      end\n  end\nend.\n",
+  "adabasic": "' Escrow (v3-bench workload).\n' Datum    Constr 0 [Buyer, Seller, Price]\n' Redeemer Constr 0 (Release) | Constr 1 (Refund)\n' Release: buyer signed and outputs to the seller key sum to >= Price.\n' Refund : seller signed and outputs to the buyer key sum to >= Price.\nCONTRACT Escrow\nTARGET Cardano.PlutusV3\n\nTYPE EscrowDatum CONSTR 0\n  Buyer  AS PaymentKeyHash\n  Seller AS PaymentKeyHash\n  Price  AS Lovelace\nEND TYPE\n\nCHOICE EscrowAction\n  CASE Release CONSTR 0\n  CASE Refund  CONSTR 1\nEND CHOICE\n\nFUNCTION LovelacePaidTo(Outputs AS TxOutList, Who AS PaymentKeyHash) AS Lovelace\n  DIM Total AS Lovelace = 0\n  FOR EACH Out IN Outputs\n    IF OUTPUT_PAYS_PKH(Out, Who) THEN\n      Total = Total + Out.Lovelace\n    END IF\n  NEXT Out\n  RETURN Total\nEND FUNCTION\n\nVALIDATOR SpendEscrow SPENDING CONTEXT Ctx\n  DIM Datum  AS EscrowDatum  = Ctx.Datum\n  DIM Action AS EscrowAction = Ctx.Redeemer\n\n  SELECT CASE Action\n    CASE Release\n      REQUIRE Datum.Buyer IN Ctx.Signers\n      REQUIRE LovelacePaidTo(Ctx.Outputs, Datum.Seller) >= Datum.Price\n      ACCEPT\n    CASE Refund\n      REQUIRE Datum.Seller IN Ctx.Signers\n      REQUIRE LovelacePaidTo(Ctx.Outputs, Datum.Buyer) >= Datum.Price\n      ACCEPT\n  END SELECT\nEND VALIDATOR\nEND CONTRACT\n",
+  "cardalog": "% Escrow (spending): Release (buyer signs, seller is paid the price) or\n% Refund (seller signs, buyer is paid the price). Payments are sums over\n% every output to the key; the index stays in the generator so identical\n% outputs both contribute.\n:- module(escrow, [spend/1]).\n:- use_module(cardano_plutus_v3).\n\n:- data escrow_datum/3 = [escrow(pkh, pkh, integer) -> constr(0)].\n:- data escrow_action/0 = [release -> constr(0), refund -> constr(1)].\n\n:- mode(spend(in), semidet).\nspend(script_context(Tx, Redeemer, spending_script(_OwnRef, just(RawDatum)))) :-\n    decode_data(RawDatum, Datum),\n    decode_data(Redeemer, Action),\n    settles(Tx, Datum, Action).\n\nsettles(Tx, escrow(Buyer, Seller, Price), release) :-\n    tx_signed_by(Tx, Buyer),\n    lovelace_paid_to(Tx, Seller, Paid),\n    Paid >= Price.\nsettles(Tx, escrow(Buyer, Seller, Price), refund) :-\n    tx_signed_by(Tx, Seller),\n    lovelace_paid_to(Tx, Buyer, Paid),\n    Paid >= Price.\n\nlovelace_paid_to(Tx, Who, Total) :-\n    sum_all(Ada, (tx_output(Tx, _Idx, Out), out_pkh(Out, Who), out_lovelace(Out, Ada)), Total).\n",
+  "karda": "/ Escrow (spending): Release (buyer signs, seller is paid the price) or\n/ Refund (seller signs, buyer is paid the price). Payments are masked sums\n/ over every output to the key.\nimports:`PlutusV3;\n\nEscrow: PlutusV3.constr[0; `buyer`seller`price ! (`pkh;`pkh;`int)];\nAction: PlutusV3.variant[`Release`Refund ! (\n          PlutusV3.constr[0; ()!()];\n          PlutusV3.constr[1; ()!()])];\n\nhasSig:  {[tx;who] (tx.sigs ? who) < #tx.sigs};\npaidAda: {[tx;who] +/ tx.out.lovelace * tx.out.pkh = who};\n\nescrowLogic: {[tx;d;act;own]\n  $[act.tag ~ `Release;\n    hasSig[tx;d.buyer] & paidAda[tx;d.seller] >= d.price;\n    hasSig[tx;d.seller] & paidAda[tx;d.buyer] >= d.price]\n };\n\nvalidator: PlutusV3.spending[Escrow; Action; escrowLogic];\nPlutusV3.export[`validator; validator];\n"
+ },
+ "minting": {
+  "cabol": "       IDENTIFICATION DIVISION.\n       CONTRACT-ID. V3-BENCH-MINTING.\n       AUTHOR. \"V3-BENCH\".\n       DATE-WRITTEN. \"2026-12-07\".\n       MINTING-POLICY-OF \"TO_BE_FILLED_BY_COMPILER\".\n       SCRIPT-PURPOSE. MINTING.\n      *\n      * Owner-gated single-token policy. Accept iff the owner key\n      * (28 bytes of 0x0a) signed and the own policy mints exactly\n      * the one token \"TKN\" with quantity 1 (no other token name\n      * under this policy; foreign policies are not our concern).\n      *\n       ENVIRONMENT DIVISION.\n       CONFIGURATION SECTION.\n       COMPILER-TARGET. CARDANO-UPLC-V3.\n      *\n       DATA DIVISION.\n       WORKING-STORAGE SECTION.\n       01 WS-MINT.\n          05 WS-OWNER PIC X(28) VALUE\n             x\"0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a\".\n          05 WS-NAME  PIC X(3) VALUE \"TKN\".\n          05 WS-COUNT PIC S9(18) USAGE COMP-5 VALUE 0.\n          05 WS-QTY   PIC S9(18) USAGE COMP-5 VALUE 0.\n      *\n       LINKAGE SECTION.\n       01 SCRIPT-CONTEXT.\n       05 MINT-TRANSACTION.\n          10 FILLER PIC X(1).\n       05 MINT-REDEEMER.\n          10 FILLER PIC X(1).\n      *\n       PROCEDURE DIVISION.\n       VALIDATE-MINT.\n           VALIDATE SIGNATURE OF WS-OWNER.\n           CALL \"count-mint-assets-under-policy\"\n                USING CURRENT-POLICY-ID RETURNING WS-COUNT.\n           IF WS-COUNT IS NOT EQUAL TO 1\n              REJECT BECAUSE \"must mint exactly one token name\"\n           END-IF.\n           CALL \"value-of-mint-asset\"\n                USING CURRENT-POLICY-ID WS-NAME RETURNING WS-QTY.\n           IF WS-QTY IS NOT EQUAL TO 1\n              REJECT BECAUSE \"TKN quantity must be 1\"\n           END-IF.\n           ACCEPT.\n\n       END CONTRACT V3-BENCH-MINTING.\n",
+  "pascard": "{ Minting policy (v3-bench workload).\n  The owner key is baked in: Owner = 28 bytes of 0x0a, token name \"TKN\".\n  Redeemer: any.\n  Accept iff Owner signed and the own policy mints exactly one token, TKN, quantity 1:\n  exactly one entry under the own policy, with that name and quantity 1.\n  Entries of other policies are ignored. }\nprogram MintTkn;\nuses PlutusV3;\nplutus v3;\n\nconst\n  Owner: PaymentKeyHash =\n    PaymentKeyHash('0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a');\n\ntype\n  TMint = record\n    Policy   : TPolicyId;\n    Token    : TAssetName;\n    Quantity : Integer;\n  end;\n\nparams Ctx: TScriptContext;\n\nvar\n  Mnt     : TMintingScript;\n  Entry   : TMint;\n  Count   : Integer;\n  Matched : Integer;\n\nbegin\n  Mnt := Ctx.ScriptInfo as TMintingScript;\n  require(SignedBy(Ctx.TxInfo, Owner));\n\n  Count   := 0;\n  Matched := 0;\n  for Entry in Ctx.TxInfo.Mint do\n    if Entry.Policy = Mnt.Policy then\n    begin\n      Count := Count + 1;\n      if (Entry.Token = 'TKN') and (Entry.Quantity = 1) then\n        Matched := Matched + 1\n    end;\n\n  require(Count = 1);\n  require(Matched = 1);\n  accept\nend.\n",
+  "adabasic": "' Minting policy (v3-bench workload).\n' The owner key is baked in: Owner = 28 bytes of 0x0a, token name \"TKN\".\n' Redeemer: any.\n' Accept iff Owner signed and the own policy mints exactly one token,\n' TKN, quantity 1: exactly one entry under the own policy, with that name\n' and quantity. Entries of other policies are ignored.\nCONTRACT MintTkn\nTARGET Cardano.PlutusV3\n\nCONST Owner AS PaymentKeyHash = PaymentKeyHash(\"0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a\")\n\nVALIDATOR Main MINTING CONTEXT Ctx\n  DIM Policy AS PolicyId = Ctx.Subject\n  REQUIRE Owner IN Ctx.Signers\n\n  DIM Count   AS Integer = 0\n  DIM Matched AS Integer = 0\n  FOR EACH M IN Ctx.Mint\n    DIM Entry AS MintEntry = M\n    IF Entry.Policy = Policy THEN\n      Count = Count + 1\n      IF (Entry.Token = TextBytes(\"TKN\")) AND (Entry.Quantity = 1) THEN\n        Matched = Matched + 1\n      END IF\n    END IF\n  NEXT M\n  REQUIRE Count = 1\n  REQUIRE Matched = 1\n  ACCEPT\nEND VALIDATOR\nEND CONTRACT\n",
+  "cardalog": "% Minting policy: the baked-in owner key must have signed and the own\n% policy must mint exactly one entry: the token \"TKN\" with quantity 1.\n% Entries of other policies are ignored.\n:- module(minting, [mint/1]).\n:- use_module(cardano_plutus_v3).\n\n:- mode(mint(in), semidet).\nmint(script_context(Tx, _Redeemer, minting_script(Policy))) :-\n    tx_signed_by(Tx, pkh('0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a')),\n    count_all(I, (tx_mint(Tx, I, Pol, _, _), Pol = Policy), 1),\n    sum_all(Q, (tx_mint(Tx, _, Pol, Tok, Q), Pol = Policy,\n                Tok = asset_name('544b4e')), 1).\n",
+  "karda": "/ Minting policy: the baked-in owner key must have signed and the own policy\n/ must mint exactly one token named \"TKN\" (one entry, quantity 1).\nimports:`PlutusV3;\n\nowner:   0x0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a;\ntknName: 0x544b4e;\n\nmintLogic: {[tx;r;own]\n  ((tx.sigs ? owner) < #tx.sigs)\n    & (1 = +/ tx.mint.pol = own)\n    & (1 = +/ tx.mint.qty * (tx.mint.pol = own) * tx.mint.tok = tknName)};\n\nvalidator: PlutusV3.minting[`data; mintLogic];\nPlutusV3.export[`validator; validator];\n"
+ }
+};
+
+/* ==========================================================================
+   CABOL / turbo.cabol.dev design-workshop core  (inlined into every page)
+   - real product data (languages, v3-bench measurements, headline figures)
+   - per-language tokenizer + highlighter + lightweight diagnostics
+   - simulated F9 Make / Ctrl-F9 Run (numbers come from comparison/v3-bench)
+   - WASM -> native handoff: portable bundle, share URL, nix/curl/CLI/turbo://
+   - mountTurbo(): a Borland-style TUI viewport (editable, themeable)
+   Prototype only: nothing here talks to a network or a local daemon.
+   ========================================================================== */
+(function (G) {
+  'use strict';
+
+  /* ---------------------------------------------------------------- data */
+  const VERSION = '0.6.0';
+
+  const LANGS = [
+    { id: 'cabol', name: 'CABOL', edition: 'TurboCABOL', ext: '.cabol', cli: 'cabol',
+      lineage: 'COBOL-85', era: 1985, root: 1959, paradigm: 'Business records & divisions',
+      blurb: 'IDENTIFICATION / DATA / PROCEDURE divisions, PIC & USAGE clauses, EVALUATE.',
+      accent: '#ffd23f' },
+    { id: 'pascard', name: 'PasCard', edition: 'TurboPasCard', ext: '.pascard', cli: 'pascard',
+      lineage: 'Wirth Pascal', era: 1983, root: 1970, paradigm: 'Structured & strongly typed',
+      blurb: 'program, type, var, records with constr tags, begin … end, case … of.',
+      accent: '#5ad1ff' },
+    { id: 'adabasic', name: 'AdaBasic', edition: 'TurboAdaBasic', ext: '.abas', cli: 'adabasic',
+      lineage: 'Structured BASIC', era: 1987, root: 1964, paradigm: 'Readable block BASIC',
+      blurb: 'CONTRACT, TYPE … END TYPE, DIM … AS, SELECT CASE, FOR EACH … NEXT.',
+      accent: '#7dff7a' },
+    { id: 'cardalog', name: 'CardaLog', edition: 'TurboCardaLog', ext: '.clog', cli: 'cardalog',
+      lineage: 'Edinburgh / ISO Prolog', era: 1986, root: 1972, paradigm: 'Horn clauses & unification',
+      blurb: 'head(…) :- body. clauses, unification, stratified \\+ negation.',
+      accent: '#ff7ad9' },
+    { id: 'karda', name: 'Karda', edition: 'TurboKarda', ext: '.karda', cli: 'karda',
+      lineage: 'APL / K3 / K4', era: 1993, root: 1962, paradigm: 'Terse vector algebra',
+      blurb: 'Whitney-style verbs & adverbs: +/  &  @  {[x;y] …}. No SQL, no q.',
+      accent: '#ff9b3d' }
+  ];
+  const LANG = Object.fromEntries(LANGS.map(l => [l.id, l]));
+
+  const SNIPPETS = (typeof CABOL_SNIPPETS !== 'undefined') ? CABOL_SNIPPETS : { vesting: {}, escrow: {}, minting: {} };
+
+  /* v3-bench (comparison/v3-bench/RESULTS.md): pluc 0.2.0 single evaluator,
+     default -O3, every check class ON. First accept scenario per workload.
+     fee = witness_bytes*44 + mem*0.0577 + cpu*0.0000721 (a score, lovelace). */
+  const COMPILERS = [
+    { id: 'aiken',    name: 'Aiken',    ver: '1.1.17',      family: false },
+    { id: 'plinth',   name: 'Plinth',   ver: 'SOP+asData',  family: false },
+    { id: 'cabol',    name: 'CABOL',    ver: VERSION,       family: true },
+    { id: 'pascard',  name: 'PasCard',  ver: VERSION,       family: true },
+    { id: 'adabasic', name: 'AdaBasic', ver: VERSION,       family: true },
+    { id: 'karda',    name: 'Karda',    ver: VERSION,       family: true },
+    { id: 'cardalog', name: 'CardaLog', ver: VERSION,       family: true },
+    { id: 'pebble',   name: 'Pebble',   ver: '0.6.3',       family: false },
+    { id: 'moist',    name: 'Moist',    ver: 'Lean',        family: false },
+    { id: 'scalus',   name: 'Scalus',   ver: 'Scala 3',     family: false },
+    { id: 'plutarch', name: 'Plutarch', ver: '',            family: false },
+    { id: 'opshin',   name: 'OpShin',   ver: 'Python',      family: false }
+  ];
+  const WORKLOADS = [
+    { id: 'auction', name: 'English Auction', code: 'CU-005', scenario: 'A1-first-bid' },
+    { id: 'vesting', name: 'Vesting',         code: 'V',      scenario: 'V1-after-deadline-signed' },
+    { id: 'escrow',  name: 'Escrow',          code: 'E',      scenario: 'E1-release' },
+    { id: 'minting', name: 'Minting policy',  code: 'M',      scenario: 'M1-mint-one' }
+  ];
+  //               aiken     plinth    cabol     pascard   adabasic  karda     cardalog  pebble    moist     scalus    plutarch  opshin
+  const MATRIX = {
+    auction: {
+      fee:   [96442, 161743, 137259, 108628, 102727, 113334, 100835, 61603, 109984, 93691, 172200, 174101],
+      cpu:   [56608385, 50625906, 57041045, 40421179, 37737049, 41949805, 40838112, 35236434, 30614725, 33055330, 67338668, 107435706],
+      mem:   [157927, 266907, 169336, 143806, 131815, 151007, 146255, 99384, 100254, 100798, 219075, 423831],
+      bytes: [1892, 3243, 2804, 2214, 2100, 2309, 2033, 1212, 2318, 1943, 3516, 3225] },
+    vesting: {
+      fee:   [14809, 103432, 20856, 21016, 21016, 21148, 21016, 13008, 10772, 9729, 44100, 44000],
+      cpu:   [10097383, 23925653, 11839322, 8431299, 8431299, 8431299, 8431299, 8994663, 6738343, 7232219, 26997786, 23603098],
+      mem:   [28991, 134612, 42393, 37989, 37989, 37989, 37989, 28129, 23474, 18498, 99157, 106245],
+      bytes: [282, 2135, 399, 414, 414, 417, 414, 244, 203, 185, 828, 822] },
+    escrow: {
+      fee:   [37763, 94166, 30137, 30671, 30997, 35180, 32141, 19626, 30632, 64556, 75909, 69845],
+      cpu:   [21541071, 27153237, 18782557, 14721961, 14865961, 15234827, 15982523, 11426858, 13203144, 28287049, 31212739, 38991213],
+      mem:   [64781, 149952, 57303, 55622, 56522, 58391, 61989, 37617, 41589, 105869, 114433, 167371],
+      bytes: [738, 1899, 579, 600, 606, 698, 623, 378, 620, 1282, 1524, 1304] },
+    minting: {
+      fee:   [17248, 77079, 22730, 29372, 26469, 32808, 32086, 18587, 19452, 12131, 25981, 41343],
+      cpu:   [10086305, 19290513, 15894722, 13838167, 11979782, 15855275, 15504336, 11343468, 8886386, 7419451, 16299757, 23306743],
+      mem:   [27813, 108424, 46170, 60151, 54094, 68362, 66961, 35721, 32425, 18715, 50156, 96399],
+      bytes: [339, 1578, 430, 566, 511, 630, 616, 357, 385, 239, 498, 775] }
+  };
+  const MATRIX_SOURCE = 'comparison/v3-bench/RESULTS.md · pluc 0.2.0 · default -O3, all checks on · first accept scenario';
+
+  /* wave4e pinned pluc 12-compiler shootout, --unchecked route (record cards). */
+  const HEADLINE = {
+    source: 'wave4e pinned pluc 12-compiler shootout · CABOL-family --unchecked',
+    beats: ['Pebble 0.7.1', 'Aiken 1.1.24', 'Plutarch', 'Plinth', 'OpShin', 'Helios', 'plu-ts'],
+    auction: [
+      { rank: 1, name: 'CardaLog', note: '--unchecked', fee: 56336, bytes: 1139, cpu: 21.7e6, family: true },
+      { rank: 2, name: 'AdaBasic', note: '--unchecked', fee: 57120, family: true },
+      { rank: null, name: 'Pebble', note: '0.7.1', fee: 59686, cpu: 34.8e6, family: false }
+    ],
+    escrow: [
+      { rank: 1, name: 'PasCard', note: '--unchecked · #1–#5 all CABOL-family', fee: 14738, bytes: 282, family: true },
+      { rank: null, name: 'Pebble', note: '0.7.1', fee: 19441, family: false },
+      { rank: null, name: 'Aiken', note: '', fee: 37763, family: false },
+      { rank: null, name: 'Scalus', note: '', fee: 64556, family: false }
+    ],
+    cpu: '#1 CPU across all 4 workloads (Auction, Escrow, Vesting, Minting)',
+    corpus: { deployed: 735, total: 735, limit: '16 KiB', growers: 0, savedBytes: 278888, savedPct: 18.95 },
+    builtins: { done: 200, total: 200, list: ['BLS12-381', 'secp256k1 ECDSA', 'secp256k1 Schnorr', 'Ed25519', 'RIPEMD-160', 'bitwise'] },
+    verification: 'Lean 4 + Blaster symbolic CEK verification of compiled UPLC'
+  };
+
+  const TOOLS = [
+    { id: 'cli',  name: 'Uniform CLI', detail: 'compile · check · run/eval · cost · version — same verbs in all five' },
+    { id: 'lsp',  name: 'cabol-lsp',   detail: 'one Language Server for all five languages' },
+    { id: 'dap',  name: 'cabol-dap',   detail: 'step-through debugger over UPLC with .uplc.map' },
+    { id: 'vsc',  name: 'VS Code',     detail: 'multi-language extension: highlight, LSP, DAP' },
+    { id: 'pluc', name: 'pluc',        detail: 'pinned UPLC evaluator & cost model (Plutus V3)' }
+  ];
+
+  /* ------------------------------------------------------------- helpers */
+  const fmt = n => (n == null ? '—' : Math.round(n).toLocaleString('en-US'));
+  const fmtM = n => (n / 1e6).toFixed(n >= 1e8 ? 0 : 1) + 'M';
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const feeScore = (bytes, cpu, mem) => bytes * 44 + mem * 0.0577 + cpu * 0.0000721;
+
+  /* cyrb53: small non-cryptographic 53-bit hash, used as a bundle id. */
+  function hash53(str, seed) {
+    let h1 = 0xdeadbeef ^ (seed || 0), h2 = 0x41c6ce57 ^ (seed || 0);
+    for (let i = 0; i < str.length; i++) {
+      const ch = str.charCodeAt(i);
+      h1 = Math.imul(h1 ^ ch, 2654435761); h2 = Math.imul(h2 ^ ch, 1597334677);
+    }
+    h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+    h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+    return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(16).padStart(14, '0');
+  }
+
+  function b64urlEncode(text) {
+    const bytes = new TextEncoder().encode(text);
+    let bin = '';
+    for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+    return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+  function b64urlDecode(s) {
+    const bin = atob(s.replace(/-/g, '+').replace(/_/g, '/'));
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return new TextDecoder().decode(bytes);
+  }
+
+  function rank(workload, metric) {
+    const m = MATRIX[workload][metric];
+    return COMPILERS.map((c, i) => ({ ...c, value: m[i], i }))
+      .sort((a, b) => a.value - b.value)
+      .map((r, k) => ({ ...r, pos: k + 1 }));
+  }
+  function familyMetrics(lang, workload) {
+    const i = COMPILERS.findIndex(c => c.id === lang);
+    const m = MATRIX[workload];
+    return { fee: m.fee[i], cpu: m.cpu[i], mem: m.mem[i], bytes: m.bytes[i] };
+  }
+
+  /* ----------------------------------------------------------- tokenizer
+     Classes: c comment · k keyword · s string/symbol · n number · t type
+              f builtin/function · v variable · o operator · d directive  */
+  const words = s => new Set(s.trim().split(/\s+/));
+  const KW = {
+    cabol: words(`IDENTIFICATION ENVIRONMENT DATA PROCEDURE DIVISION SECTION CONFIGURATION LINKAGE
+      WORKING-STORAGE LOCAL-STORAGE CONTRACT-ID PROGRAM-ID AUTHOR DATE-WRITTEN SCRIPT-PURPOSE COMPILER-TARGET
+      PIC PICTURE USAGE COMP-5 COMP-3 VALUE VALUES FILLER OCCURS DEPENDING ON TIMES REDEFINES COPY
+      VALIDATE SIGNATURE OF TIME-RANGE IS AFTER BEFORE ACCEPT REJECT BECAUSE EVALUATE MATCHING WHEN OTHER
+      END-EVALUATE CALL USING RETURNING IF ELSE END-IF THEN LESS GREATER THAN EQUAL TO NOT AND OR END CONTRACT
+      PERFORM UNTIL VARYING FROM BY END-PERFORM MOVE COMPUTE ADD SUBTRACT GIVING SET DISPLAY STOP RUN
+      CONSTR DATA SPENDING MINTING`),
+    pascard: words(`program uses plutus type var const function procedure begin end record if then else
+      case of for in do while repeat until and or not div mod as params require accept reject const nil true false`),
+    adabasic: words(`CONTRACT TARGET TYPE CONSTR END AS VALIDATOR SPENDING MINTING CONTEXT DIM REQUIRE IN
+      ACCEPT REJECT FUNCTION SUB FOR EACH NEXT IF THEN ELSE ELSEIF RETURN SELECT CASE CHOICE CONST AND OR NOT
+      WHILE WEND DO LOOP TO STEP TRUE FALSE`),
+    cardalog: words(`module use_module data mode is semidet det in out`),
+    karda: words(`imports`)
+  };
+  const TY = {
+    cabol: words(`CARDANO-UPLC-V3`),
+    pascard: words(`Lovelace PlutusV3 v3`),
+    adabasic: words(`PaymentKeyHash PosixTime Lovelace TxOutList Integer PolicyId MintEntry ByteString Boolean Cardano.PlutusV3`),
+    cardalog: words(`pkh posix_time integer constr cardano_plutus_v3`),
+    karda: words(`PlutusV3`)
+  };
+  const FN = {
+    pascard: words(`SignedBy StartsAfter SomeKey`),
+    cardalog: words(`decode_data tx_signed_by validity_starts_after tx_output out_pkh out_lovelace sum_all
+      tx_mint member length findall`)
+  };
+
+  function wordRule(lang) {
+    return {
+      re: lang === 'cabol' ? /[A-Za-z][A-Za-z0-9-]*/y : /[A-Za-z_][A-Za-z0-9_.]*/y,
+      cls: w => {
+        if (lang === 'pascard') {
+          const lw = w.toLowerCase();
+          if (KW.pascard.has(lw)) return 'k';
+          if (TY.pascard.has(w) || /^T[A-Z]\w*$/.test(w)) return 't';
+          if (FN.pascard.has(w)) return 'f';
+          return '';
+        }
+        if (lang === 'cardalog') {
+          if (/^[A-Z_]/.test(w)) return 'v';
+          if (KW.cardalog.has(w)) return 'k';
+          if (TY.cardalog.has(w)) return 't';
+          if (FN.cardalog.has(w)) return 'f';
+          return '';
+        }
+        if (lang === 'adabasic') {
+          if (KW.adabasic.has(w)) return 'k';
+          if (TY.adabasic.has(w)) return 't';
+          if (/^[A-Z][A-Z0-9]*(_[A-Z0-9]+)+$/.test(w) || /^(TextBytes|PaymentKeyHash)$/.test(w)) return 'f';
+          return '';
+        }
+        if (lang === 'karda') {
+          if (KW.karda.has(w)) return 'k';
+          if (/^PlutusV3(\.|$)/.test(w)) return 't';
+          return '';
+        }
+        /* cabol */
+        if (KW.cabol.has(w)) return 'k';
+        if (TY.cabol.has(w)) return 't';
+        return '';
+      }
+    };
+  }
+
+  const RULES = {
+    cabol: [
+      { re: /[ ]{6}\*[^\n]*/y, cls: 'c', bol: true },
+      { re: /\*>[^\n]*/y, cls: 'c' },
+      { re: /[xX]?"[^"\n]*"/y, cls: 's' },
+      { re: /\b\d+(\.\d+)?\b/y, cls: 'n' },
+      { re: /[A-Za-z][A-Za-z0-9-]*/y, cls: null },
+      { re: /[().=<>+*\/-]/y, cls: 'o' }
+    ],
+    pascard: [
+      { re: /\{[^}]*\}?/y, cls: 'c' },
+      { re: /\(\*[\s\S]*?(\*\)|$)/y, cls: 'c' },
+      { re: /\/\/[^\n]*/y, cls: 'c' },
+      { re: /'[^'\n]*'/y, cls: 's' },
+      { re: /\$[0-9a-fA-F]+|\b\d+\b/y, cls: 'n' },
+      { re: /[A-Za-z_][A-Za-z0-9_]*/y, cls: null },
+      { re: /:=|>=|<=|<>|[:;=<>+\-*\/.,()\[\]]/y, cls: 'o' }
+    ],
+    adabasic: [
+      { re: /'[^\n]*/y, cls: 'c' },
+      { re: /\bREM\b[^\n]*/y, cls: 'c' },
+      { re: /"[^"\n]*"/y, cls: 's' },
+      { re: /\b\d+\b/y, cls: 'n' },
+      { re: /[A-Za-z_][A-Za-z0-9_.]*/y, cls: null },
+      { re: />=|<=|<>|[=<>+\-*\/(),]/y, cls: 'o' }
+    ],
+    cardalog: [
+      { re: /%[^\n]*/y, cls: 'c' },
+      { re: /\/\*[\s\S]*?(\*\/|$)/y, cls: 'c' },
+      { re: /:-(?=\s*(module|use_module|data|mode)\b)/y, cls: 'd' },
+      { re: /"[^"\n]*"|'[^'\n]*'/y, cls: 's' },
+      { re: /\b\d+\b/y, cls: 'n' },
+      { re: /[A-Za-z_][A-Za-z0-9_]*/y, cls: null },
+      { re: /:-|\\\+|->|>=|=<|=:=|\\=|[=<>,.;|()\[\]]/y, cls: 'o' }
+    ],
+    karda: [
+      { re: /\/[^\n]*/y, cls: 'c', bol: true, ws: true },
+      { re: /"[^"\n]*"/y, cls: 's' },
+      { re: /(`[A-Za-z_][A-Za-z0-9_]*)+|`/y, cls: 's' },
+      { re: /0x[0-9a-fA-F]+|\b\d+\b/y, cls: 'n' },
+      { re: /[A-Za-z_][A-Za-z0-9_.]*/y, cls: null },
+      { re: /\$\[|[+\-*%!&|<>=~,^#_$?@.\/\\':]/y, cls: 'o' }
+    ]
+  };
+
+  function tokenize(lang, src) {
+    const rules = RULES[lang] || RULES.cabol;
+    const wr = wordRule(lang);
+    const toks = [];
+    let i = 0;
+    const push = (cls, v) => {
+      const last = toks[toks.length - 1];
+      if (last && last.c === cls) last.v += v; else toks.push({ c: cls, v });
+    };
+    while (i < src.length) {
+      const prev = i === 0 ? '\n' : src[i - 1];
+      let hit = false;
+      for (const r of rules) {
+        if (r.bol && !(prev === '\n' || (r.ws && /\s/.test(prev)))) continue;
+        r.re.lastIndex = i;
+        const m = r.re.exec(src);
+        if (m && m[0].length) {
+          const cls = r.cls === null ? wr.cls(m[0]) : r.cls;
+          push(cls || '', m[0]);
+          i += m[0].length; hit = true; break;
+        }
+      }
+      if (!hit) { push('', src[i]); i++; }
+    }
+    return toks;
+  }
+
+  /* Split tokens into per-line HTML strings (spans never cross lines). */
+  function highlightLines(lang, src) {
+    const lines = [''];
+    for (const t of tokenize(lang, src)) {
+      const parts = t.v.split('\n');
+      parts.forEach((p, k) => {
+        if (k > 0) lines.push('');
+        if (p) lines[lines.length - 1] += t.c ? `<span class="tk-${t.c}">${esc(p)}</span>` : esc(p);
+      });
+    }
+    return lines;
+  }
+  const highlight = (lang, src) => highlightLines(lang, src).join('\n');
+
+  /* --------------------------------------------------------- diagnostics
+     Not a parser — enough structure checks that edits in the prototype
+     produce believable, line-accurate compiler errors.                 */
+  function diagnose(lang, src) {
+    const errs = [];
+    const toks = tokenize(lang, src);
+    /* code-only text with comments/strings blanked (keeps line numbers) */
+    const code = toks.map(t => (t.c === 'c' || t.c === 's') ? t.v.replace(/[^\n]/g, ' ') : t.v).join('');
+    const lineOf = idx => code.slice(0, idx).split('\n').length;
+    const lastLine = src.replace(/\s+$/, '').split('\n').length;
+
+    /* bracket balance */
+    const pairs = { ')': '(', ']': '[', '}': '{' };
+    const stack = [];
+    const brackets = lang === 'pascard' ? /[()\[\]]/g : /[()\[\]{}]/g;
+    let m;
+    while ((m = brackets.exec(code))) {
+      const ch = m[0];
+      if ('([{'.includes(ch)) stack.push({ ch, at: m.index });
+      else {
+        const top = stack.pop();
+        if (!top || top.ch !== pairs[ch]) { errs.push({ line: lineOf(m.index), msg: `unexpected '${ch}'` }); break; }
+      }
+    }
+    if (!errs.length && stack.length) {
+      const top = stack[stack.length - 1];
+      errs.push({ line: lineOf(top.at), msg: `unclosed '${top.ch}'` });
+    }
+
+    const count = re => (code.match(re) || []).length;
+    const firstLine = re => { const mm = re.exec(code); return mm ? lineOf(mm.index) : lastLine; };
+    const block = (open, close, label, closeLabel) => {
+      const o = count(open), c = count(close);
+      if (o > c) errs.push({ line: lastLine, msg: `${closeLabel} expected (${label} not closed)` });
+      else if (c > o) errs.push({ line: firstLine(close), msg: `${closeLabel} without matching ${label}` });
+    };
+
+    if (lang === 'cabol') {
+      if (!/\bPROCEDURE\s+DIVISION\b/.test(code)) errs.push({ line: lastLine, msg: 'PROCEDURE DIVISION expected' });
+      if (!/\bEND\s+CONTRACT\b/.test(code)) errs.push({ line: lastLine, msg: 'END CONTRACT expected' });
+      block(/(^|\s)EVALUATE\b/g, /\bEND-EVALUATE\b/g, 'EVALUATE', 'END-EVALUATE');
+      block(/(^|\s)IF\s/g, /\bEND-IF\b/g, 'IF', 'END-IF');
+      const idm = /CONTRACT-ID\.\s+([A-Z0-9-]+)/.exec(code), endm = /END\s+CONTRACT\s+([A-Z0-9-]+)/.exec(code);
+      if (idm && endm && idm[1] !== endm[1])
+        errs.push({ line: lineOf(endm.index), msg: `END CONTRACT ${endm[1]} does not match CONTRACT-ID ${idm[1]}` });
+    } else if (lang === 'pascard') {
+      const lc = code.toLowerCase();
+      const opens = (lc.match(/\b(begin|record|case)\b/g) || []).length;
+      const ends = (lc.match(/\bend\b/g) || []).length;
+      if (opens > ends) errs.push({ line: lastLine, msg: "'end' expected" });
+      else if (ends > opens) errs.push({ line: lineOf(lc.search(/\bend\b(?![\s\S]*\bbegin\b)/)), msg: "unexpected 'end'" });
+      if (!/\bend\s*\.\s*$/i.test(code.replace(/\s+$/, ''))) errs.push({ line: lastLine, msg: "'.' expected after final 'end'" });
+      if (!/^\s*program\s+\w+\s*;/im.test(code)) errs.push({ line: 1, msg: "'program <Name>;' expected" });
+    } else if (lang === 'adabasic') {
+      if (!/\bEND\s+CONTRACT\b/.test(code)) errs.push({ line: lastLine, msg: 'END CONTRACT expected' });
+      block(/^\s*TYPE\b/gm, /\bEND\s+TYPE\b/g, 'TYPE', 'END TYPE');
+      block(/^\s*VALIDATOR\b/gm, /\bEND\s+VALIDATOR\b/g, 'VALIDATOR', 'END VALIDATOR');
+      block(/^\s*FUNCTION\b/gm, /\bEND\s+FUNCTION\b/g, 'FUNCTION', 'END FUNCTION');
+      block(/^\s*SELECT\s+CASE\b/gm, /\bEND\s+SELECT\b/g, 'SELECT CASE', 'END SELECT');
+      block(/^\s*CHOICE\b/gm, /\bEND\s+CHOICE\b/g, 'CHOICE', 'END CHOICE');
+      block(/^\s*FOR\s+EACH\b/gm, /^\s*NEXT\b/gm, 'FOR EACH', 'NEXT');
+      block(/^\s*IF\b.*\bTHEN\s*$/gm, /\bEND\s+IF\b/g, 'IF … THEN', 'END IF');
+    } else if (lang === 'cardalog') {
+      const body = code.replace(/\s+$/, '');
+      if (body && !body.endsWith('.')) errs.push({ line: lastLine, msg: "clause not terminated: '.' expected" });
+      if (!/:-\s*module\(/.test(code)) errs.push({ line: 1, msg: ':- module(Name, Exports) directive expected' });
+    } else if (lang === 'karda') {
+      if (!/PlutusV3\.export\[/.test(code)) errs.push({ line: lastLine, msg: 'no PlutusV3.export[`validator; …] — nothing to compile' });
+      const qsql = /(?<![.\w`])(select|from|where|update|exec)\b/;
+      if (qsql.test(code)) {
+        errs.push({ line: firstLine(qsql), msg: 'q-sql is not Karda: use verbs and adverbs (+/ & @ #)' });
+      }
+    }
+    return errs.slice(0, 3);
+  }
+
+  /* -------------------------------------------------- simulated toolchain */
+  const UPLC = {
+    vesting: `(program 1.1.0
+  (lam ctx
+    [ (lam info
+        [ (lam datum
+            (force
+              [ [ [ (force (builtin ifThenElse))
+                    [ [ (builtin lessThanInteger)
+                        [ (builtin unIData) [ (builtin headList) [ (builtin tailList) datum ] ] ] ]
+                      [ (builtin unIData) [ (builtin headList) (lam lb …) ] ] ] ]
+                  (delay
+                    [ (lam sigs [ (force (builtin chooseList)) sigs (error) … ])
+                      [ (builtin unListData) [ (builtin headList) … ] ] ]) ]
+                (delay (error)) ]))
+          [ (builtin unConstrData) … ] ])
+      [ (builtin unConstrData) ctx ] ]))`,
+    escrow: `(program 1.1.0
+  (lam ctx
+    [ (lam d
+        (case [ (builtin unConstrData) redeemer ]
+          (lam _release
+            [ (lam paid
+                (force [ [ [ (force (builtin ifThenElse))
+                  [ [ (builtin lessThanInteger) paid ] price ] ]
+                  (delay (error)) ] (delay (con unit ())) ]))
+              [ (lam outs [ fold_lovelace_to seller outs ]) … ] ])
+          (lam _refund
+            [ … buyer … ])))
+      [ (builtin unConstrData) ctx ] ]))`,
+    minting: `(program 1.1.0
+  (lam ctx
+    [ (lam own
+        [ (lam mint
+            (force [ [ [ (force (builtin ifThenElse))
+              [ [ (builtin equalsInteger) (con integer 1) ]
+                [ count_policy own mint ] ] ]
+              (delay [ check_tkn (con bytestring #544b4e) … ]) ]
+              (delay (error)) ]))
+          [ (builtin unMapData) … ] ])
+      [ (builtin unBData) … ] ]))`
+  };
+  const SCENARIO = { vesting: 'V1-after-deadline-signed', escrow: 'E1-release', minting: 'M1-mint-one', auction: 'A1-first-bid' };
+
+  function stemOf(workload) { return workload; }
+  function fileOf(lang, workload) { return stemOf(workload) + LANG[lang].ext; }
+
+  function compile(lang, workload, src, opts) {
+    opts = opts || {};
+    const L = LANG[lang], file = fileOf(lang, workload), out = stemOf(workload) + '.uplc';
+    const flags = (opts.flags || ['-O3']).join(' ');
+    const cmd = `${L.cli} compile ${flags} ${file} -o ${out}`;
+    const errs = diagnose(lang, src);
+    const lines = src.split('\n').length;
+    if (errs.length) {
+      return { ok: false, lang, workload, file, cmd, lines, errors: errs,
+        log: [`$ ${cmd}`].concat(errs.map(e => `${file}:${e.line}: error: ${e.msg}`)).concat([`${errs.length} error(s). No .uplc written.`]) };
+    }
+    const canon = (SNIPPETS[workload] || {})[lang] || '';
+    const pristine = src.trim() === canon.trim();
+    const base = familyMetrics(lang, workload);
+    let { bytes, cpu, mem } = base;
+    if (!pristine) {
+      /* deterministic, clearly-labelled estimate for edited buffers */
+      const delta = src.replace(/\s+/g, '').length - canon.replace(/\s+/g, '').length;
+      const jitter = (parseInt(hash53(src).slice(-4), 16) % 7) - 3;
+      bytes = Math.max(120, Math.round(bytes + delta * 0.18 + jitter));
+      cpu = Math.max(1e6, Math.round(cpu * (1 + delta / 3000)));
+      mem = Math.max(4000, Math.round(mem * (1 + delta / 3200)));
+    }
+    const fee = pristine ? base.fee : Math.round(feeScore(bytes + 6, cpu, mem));
+    return { ok: true, lang, workload, file, out, map: out + '.map', cmd, lines, pristine,
+      bytes, flat: bytes, cpu, mem, fee, uplc: UPLC[workload] || UPLC.vesting,
+      log: [`$ ${cmd}`,
+        `  parse ▸ check ▸ optimise ▸ UPLC  (Plutus V3 · PV11)`,
+        `  ${out}  ${fmt(bytes)} B Flat  ✓ < 16 KiB`,
+        `  ${out}.map  source map written`,
+        pristine ? 'Success: 0 errors, 0 warnings. (in-page simulation — pinned benchmark replay)' : 'Success: 0 errors. (simulation of edited buffer — size is a prototype estimate)'] };
+  }
+
+  function run(lang, workload, made) {
+    const r = made && made.ok ? made : null;
+    const scen = SCENARIO[workload];
+    const cmd = `pluc --costs-stdout ${stemOf(workload)}.uplc --arg @${scen}.data`;
+    if (!r) return { ok: false, cmd, log: [`$ ${cmd}`, 'Run: no .uplc — fix errors and Make (F9) first.'] };
+    return { ok: true, cmd, scenario: scen, cpu: r.cpu, mem: r.mem, fee: r.fee, bytes: r.bytes,
+      log: [`$ ${cmd}`, `  result     (con unit ())   ${r.pristine ? 'ACCEPT  [pinned benchmark replay · simulation]' : 'simulation accept (edited buffer)'}  [${scen}]`,
+        `  ExBudget   cpu ${fmt(r.cpu)}   mem ${fmt(r.mem)}`,
+        `  fee score  ${fmt(r.fee)} lovelace  (44·B + 0.0577·mem + 0.0000721·cpu)`] };
+  }
+
+  /* ------------------------------------------------- WASM -> native handoff */
+  function makeBundle(state) {
+    const L = LANG[state.lang];
+    const b = {
+      format: 'turbo-bundle/1',
+      origin: 'https://turbo.cabol.dev',
+      edition: L.edition, lang: L.id, cli: L.cli,
+      file: fileOf(L.id, state.workload), workload: state.workload,
+      source: state.source,
+      cursor: state.cursor || { line: 1, col: 1 },
+      breakpoints: (state.breakpoints || []).slice().sort((a, b) => a - b),
+      flags: state.flags || ['-O3'],
+      toolchain: { cabol: VERSION, lsp: 'cabol-lsp', dap: 'cabol-dap', evaluator: 'pluc' },
+      created: new Date().toISOString()
+    };
+    b.id = hash53(b.lang + '\0' + b.source + '\0' + b.breakpoints.join(','));
+    const json = JSON.stringify(b, null, 2);
+    const packed = b64urlEncode(JSON.stringify(b));
+    return { bundle: b, json, packed, filename: `${b.workload}.${b.lang}.turbo.json`, sizeBytes: new TextEncoder().encode(json).length };
+  }
+  function readBundleFromHash(hash) {
+    const m = /[#&]b=([A-Za-z0-9_-]+)/.exec(hash || '');
+    if (!m) return null;
+    try { return JSON.parse(b64urlDecode(m[1])); } catch (e) { return null; }
+  }
+
+  function handoff(state) {
+    const B = makeBundle(state), b = B.bundle;
+    const short = b.id.slice(0, 10);
+    const shareUrl = `https://turbo.cabol.dev/#b=${B.packed}`;
+    const shortUrl = `https://turbo.cabol.dev/b/${short}`;
+    const q = new URLSearchParams({ lang: b.lang, file: b.file, bundle: short,
+      line: String(b.cursor.line), col: String(b.cursor.col) });
+    if (b.breakpoints.length) q.set('bp', b.breakpoints.join(','));
+    return {
+      bundle: B, shareUrl, shortUrl,
+      protocol: `turbo://open?${q.toString()}`,
+      nix: `nix run github:zw3rk/turbo -- --lang=${b.lang} --import=${shortUrl}`,
+      nixFile: `nix run github:zw3rk/turbo -- --lang=${b.lang} --import=./${B.filename}`,
+      install: `curl -fsSL https://cabol.dev/install.sh | sh`,
+      native: `turbo --lang=${b.lang} --import=${shortUrl}`,
+      cli: [`${b.cli} check ${b.file}`, `${b.cli} compile -O3 ${b.file} -o ${b.workload}.uplc`, `${b.cli} cost ${b.file}`],
+      lsp: 'cabol-lsp --stdio', dap: 'cabol-dap --listen 127.0.0.1:4711',
+      bridge: { host: '127.0.0.1', port: 47101, endpoint: 'POST http://127.0.0.1:47101/v1/open' },
+      steps: [
+        { k: 'pack',   label: `Pack ${b.file} + ${b.breakpoints.length} breakpoint(s) → ${B.filename}` },
+        { k: 'probe',  label: 'Probe local Turbo bridge on 127.0.0.1:47101' },
+        { k: 'launch', label: `Launch ${b.edition} via turbo://open` },
+        { k: 'attach', label: 'Attach cabol-lsp · cabol-dap · pluc (native)' }
+      ]
+    };
+  }
+
+  /* Prototype bridge: resolves through staged steps; never touches network. */
+  function simulateBridge(installed, onStep) {
+    const steps = installed
+      ? [['pack', 'ok', 220], ['probe', 'ok', 520], ['launch', 'ok', 480], ['attach', 'ok', 420]]
+      : [['pack', 'ok', 220], ['probe', 'miss', 760]];
+    return new Promise(resolve => {
+      let t = 0;
+      steps.forEach(([k, s, d], idx) => {
+        t += d;
+        setTimeout(() => {
+          if (onStep) onStep(k, s);
+          if (idx === steps.length - 1) resolve({ installed, found: installed });
+        }, t);
+      });
+    });
+  }
+
+  function copy(text) {
+    if (G.navigator && navigator.clipboard && G.isSecureContext) {
+      return navigator.clipboard.writeText(text).then(() => true, () => fallbackCopy(text));
+    }
+    return Promise.resolve(fallbackCopy(text));
+  }
+  function fallbackCopy(text) {
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = text; ta.setAttribute('readonly', '');
+      ta.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0';
+      document.body.appendChild(ta); ta.select();
+      const ok = document.execCommand && document.execCommand('copy');
+      ta.remove(); return !!ok;
+    } catch (e) { return false; }
+  }
+  function download(filename, text, mime) {
+    const blob = new Blob([text], { type: mime || 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = filename;
+    document.body.appendChild(a); a.click();
+    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 400);
+  }
+
+  /* ============================================================ Turbo TUI */
+  const TUI_CSS = `
+.tb-root{--tb-bg:#0000aa;--tb-fg:#ffff55;--tb-frame:#ffffff;--tb-menu:#aaaaaa;--tb-menu-fg:#000;--tb-hot:#aa0000;
+ --tb-msg:#00aaaa;--tb-msg-fg:#000;--tb-desk:#0000aa;--tb-sel:#00aaaa;--tb-bp:#aa0000;--tb-err:#aa0000;
+ --tb-k:#ffffff;--tb-c:#aaaaaa;--tb-s:#55ffff;--tb-n:#55ffff;--tb-t:#55ff55;--tb-f:#ffffff;--tb-v:#55ff55;--tb-o:#ffff55;--tb-d:#ff55ff;
+ --tb-font:"IBM Plex Mono","JetBrains Mono","Fira Code",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+ --tb-size:13px;--tb-lh:1.42;
+ font:var(--tb-size)/var(--tb-lh) var(--tb-font);background:var(--tb-desk);color:var(--tb-fg);
+ display:flex;flex-direction:column;position:relative;overflow:hidden;user-select:none;text-align:left;height:100%;min-height:340px;
+ -webkit-font-smoothing:antialiased;font-variant-ligatures:none}
+.tb-root *{box-sizing:border-box}
+.tb-root.tb-theme-amber{--tb-bg:#120a02;--tb-desk:#0b0601;--tb-fg:#ffb000;--tb-frame:#ffcc66;--tb-menu:#ffb000;--tb-menu-fg:#140b00;--tb-hot:#7a2a00;
+ --tb-msg:#1d1103;--tb-msg-fg:#ffcc66;--tb-k:#ffe08a;--tb-c:#8a6420;--tb-s:#ffd27a;--tb-n:#ffd27a;--tb-t:#ffc040;--tb-f:#fff0c0;--tb-v:#ffc040;--tb-o:#ffb000;--tb-d:#ffe08a;--tb-sel:#5a3a00;--tb-bp:#7a2a00}
+.tb-root.tb-theme-green{--tb-bg:#03110a;--tb-desk:#020b06;--tb-fg:#41ff8a;--tb-frame:#9dffc0;--tb-menu:#41ff8a;--tb-menu-fg:#02140a;--tb-hot:#0a5a2a;
+ --tb-msg:#06190f;--tb-msg-fg:#9dffc0;--tb-k:#d8ffe6;--tb-c:#2f8a55;--tb-s:#a8ffd0;--tb-n:#a8ffd0;--tb-t:#7dffb0;--tb-f:#e6fff0;--tb-v:#7dffb0;--tb-o:#41ff8a;--tb-d:#d8ffe6;--tb-sel:#0f4a2a;--tb-bp:#5a1a1a}
+.tb-root.tb-crt::after{content:"";position:absolute;inset:0;pointer-events:none;z-index:9;
+ background:repeating-linear-gradient(to bottom,rgba(0,0,0,.18) 0 1px,transparent 1px 3px);mix-blend-mode:multiply}
+.tb-root.tb-crt{box-shadow:inset 0 0 80px rgba(0,0,0,.55)}
+.tb-title{display:flex;align-items:center;gap:.6em;padding:.15em .6em;background:#000;color:#bbb;font-size:.85em;letter-spacing:.02em}
+.tb-title b{color:#fff}.tb-title .tb-wasm{margin-left:auto;color:#55ff55}
+.tb-menu{display:flex;gap:0;background:var(--tb-menu);color:var(--tb-menu-fg);white-space:nowrap;overflow:hidden}
+.tb-menu button{all:unset;cursor:pointer;padding:0 .75em}
+.tb-menu button:hover,.tb-menu button:focus-visible{background:#00aa00;color:#000}
+.tb-menu .h{color:var(--tb-hot)}
+.tb-menu .tb-ed{margin-left:auto;padding:0 .75em;opacity:.85}
+.tb-desk{flex:1;display:flex;flex-direction:column;gap:.35em;padding:.4em .6em;min-height:0;
+ background:var(--tb-desk) repeating-linear-gradient(45deg,rgba(255,255,255,.035) 0 2px,transparent 2px 4px)}
+.tb-win{position:relative;border:3px double var(--tb-frame);background:var(--tb-bg);display:flex;flex-direction:column;min-height:0}
+.tb-win>.tb-wt{position:absolute;top:-.85em;left:0;right:0;display:flex;justify-content:center;pointer-events:none;z-index:3}
+.tb-win>.tb-wt span{background:var(--tb-bg);color:var(--tb-frame);padding:0 .5em}
+.tb-win>.tb-wt .tb-close{position:absolute;left:.4em;background:var(--tb-bg);color:#55ff55;padding:0 .2em}
+.tb-win>.tb-pos{position:absolute;bottom:-.85em;left:1.2em;background:var(--tb-bg);color:var(--tb-frame);padding:0 .4em;z-index:3}
+.tb-win>.tb-pos.tb-mod::before{content:"* ";color:#ff5555}
+.tb-ed-win{flex:1}
+.tb-errbar{display:none;background:var(--tb-err);color:#fff;padding:0 .6em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tb-errbar.on{display:block}
+.tb-ed{position:relative;flex:1;display:flex;min-height:0;overflow:hidden}
+.tb-gut{flex:none;width:3.4em;overflow:hidden;color:rgba(255,255,255,.35);text-align:right;padding:.3em .5em .3em 0;cursor:pointer}
+.tb-gut div{height:calc(var(--tb-size)*var(--tb-lh));position:relative}
+.tb-gut div.bp{color:#fff}
+.tb-gut div.bp::before{content:"●";position:absolute;left:.25em;color:#ff5555}
+.tb-code{position:relative;flex:1;min-width:0}
+.tb-pre,.tb-ta{position:absolute;inset:0;margin:0;padding:.3em .6em 2em .4em;font:inherit;line-height:inherit;tab-size:4;white-space:pre;border:0;
+ letter-spacing:0;word-spacing:0;font-variant-ligatures:none}
+.tb-pre{overflow:hidden;color:var(--tb-fg);pointer-events:none}
+.tb-pre div{height:calc(var(--tb-size)*var(--tb-lh));min-width:100%;width:max-content;padding-right:2em}
+.tb-pre div.bp{background:var(--tb-bp);color:#fff}.tb-pre div.bp span{color:#fff!important}
+.tb-pre div.err{background:rgba(255,85,85,.28);outline:1px solid #ff5555}
+.tb-pre div.cur{background:rgba(255,255,255,.06)}
+.tb-ta{background:transparent;color:transparent;caret-color:#fff;resize:none;outline:none;overflow:auto;user-select:text;z-index:2}
+.tb-ta::selection{background:rgba(0,170,170,.55);color:transparent}
+.tb-ta::-webkit-scrollbar{width:10px;height:10px}.tb-ta::-webkit-scrollbar-thumb{background:var(--tb-msg)}.tb-ta::-webkit-scrollbar-track{background:rgba(0,0,0,.25)}
+.tk-k{color:var(--tb-k);font-weight:600}.tk-c{color:var(--tb-c);font-style:italic}.tk-s{color:var(--tb-s)}.tk-n{color:var(--tb-n)}
+.tk-t{color:var(--tb-t)}.tk-f{color:var(--tb-f)}.tk-v{color:var(--tb-v)}.tk-o{color:var(--tb-o)}.tk-d{color:var(--tb-d)}
+.tb-row{display:flex;gap:.6em;min-height:0;flex:none}
+.tb-msg{flex:1.3;background:var(--tb-msg);color:var(--tb-msg-fg);--tb-frame:#ffffff}
+.tb-msg .tb-wt span,.tb-msg .tb-wt .tb-close{background:var(--tb-msg)}
+.tb-msgbody{padding:.35em .6em;white-space:pre;overflow:auto;user-select:text;height:calc(var(--tb-size)*var(--tb-lh)*var(--tb-msgrows,6) + .7em)}
+.tb-msgbody .ok{color:#003300;font-weight:700}.tb-msgbody .bad{color:#aa0000;font-weight:700}.tb-msgbody .cmd{color:#000055}
+.tb-root.tb-theme-amber .tb-msgbody .ok,.tb-root.tb-theme-green .tb-msgbody .ok{color:#fff}
+.tb-root.tb-theme-amber .tb-msgbody .cmd,.tb-root.tb-theme-green .tb-msgbody .cmd{color:var(--tb-k)}
+.tb-watch{flex:1;--tb-frame:#ffffff}
+.tb-watchbody{padding:.35em .6em;overflow:auto;height:calc(var(--tb-size)*var(--tb-lh)*var(--tb-msgrows,6) + .7em);user-select:text}
+.tb-meter{display:grid;grid-template-columns:4.2em 1fr 8.5em;gap:.5em;align-items:center;white-space:nowrap}
+.tb-meter .bar{color:#55ff55;overflow:hidden;letter-spacing:-.05em}
+.tb-meter .val{text-align:right;color:#fff}
+.tb-uplc{color:#55ffff;white-space:pre;margin-top:.3em;opacity:.9}
+.tb-status{display:flex;gap:1.1em;background:var(--tb-menu);color:var(--tb-menu-fg);padding:0 .6em;white-space:nowrap;overflow:hidden}
+.tb-status button{all:unset;cursor:pointer}
+.tb-status button:focus-visible,.tb-menu button:focus-visible{outline:3px dashed #ffff55;outline-offset:-3px}
+.tb-status button:hover{background:#00aa00}
+.tb-status .h{color:var(--tb-hot)}
+.tb-status .tb-st-msg{margin-left:auto;opacity:.85;overflow:hidden;text-overflow:ellipsis}
+.tb-dlg{position:absolute;inset:0;display:none;align-items:center;justify-content:center;z-index:8;background:rgba(0,0,0,.18)}
+.tb-dlg.on{display:flex}
+.tb-dlg>div{background:#aaaaaa;color:#000;border:3px double #fff;box-shadow:.7em .7em 0 rgba(0,0,0,.6);padding:.9em 1.6em;min-width:22em;position:relative}
+.tb-dlg h4{margin:0;position:absolute;top:-.8em;left:0;right:0;text-align:center;font:inherit}
+.tb-dlg h4 span{background:#aaaaaa;padding:0 .5em;color:#fff}
+.tb-dlg dl{display:grid;grid-template-columns:auto 1fr;gap:.1em 1em;margin:.4em 0}.tb-dlg dt{color:#000}.tb-dlg dd{margin:0;color:#0000aa}
+.tb-dlg .done{margin-top:.5em;text-align:center;color:#000;background:#00aa00;padding:0 .5em}
+.tb-dlg .done.bad{background:#aa0000;color:#fff}
+`;
+
+  function injectCss() {
+    if (document.getElementById('tb-core-css')) return;
+    const st = document.createElement('style');
+    st.id = 'tb-core-css'; st.textContent = TUI_CSS;
+    document.head.appendChild(st);
+  }
+
+  function hot(label) {
+    /* "~F~ile" style: first char red, like Borland menu hotkeys */
+    return `<span class="h">${esc(label[0])}</span>${esc(label.slice(1))}`;
+  }
+
+  function mountTurbo(host, opts) {
+    injectCss();
+    opts = Object.assign({ lang: 'cabol', workload: 'vesting', theme: 'borland', rows: 18, msgRows: 6,
+      chrome: true, menu: true, watch: true, crt: false, gutter: true, autofocus: false }, opts || {});
+    const st = {
+      lang: opts.lang, workload: opts.workload, buffers: {}, bps: {}, made: null, ran: null,
+      cursor: { line: 1, col: 1 }, modified: false
+    };
+    const key = () => st.lang + ':' + st.workload;
+    const bufOf = () => (key() in st.buffers ? st.buffers[key()] : (SNIPPETS[st.workload] || {})[st.lang] || '');
+    const bpsOf = () => (st.bps[key()] || (st.bps[key()] = new Set()));
+
+    const root = document.createElement('div');
+    root.className = 'tb-root' + (opts.theme !== 'borland' ? ' tb-theme-' + opts.theme : '') + (opts.crt ? ' tb-crt' : '');
+    root.style.setProperty('--tb-msgrows', opts.msgRows);
+    root.innerHTML = `
+      ${opts.chrome ? `<div class="tb-title"><span>●●●</span><b class="tb-ed-name"></b><span class="tb-url">turbo.cabol.dev</span><span class="tb-wasm">▣ WASM · emcc www-turbo</span></div>` : ''}
+      ${opts.menu ? `<div class="tb-menu" role="toolbar" aria-label="Turbo menu">
+        <button data-act="about" title="About">≡</button>
+        <button data-act="file">${hot('File')}</button><button data-act="edit">${hot('Edit')}</button>
+        <button data-act="search">${hot('Search')}</button><button data-act="run">${hot('Run')}</button>
+        <button data-act="make">${hot('Compile')}</button><button data-act="debug">${hot('Debug')}</button>
+        <button data-act="tools">${hot('Tools')}</button><button data-act="options">${hot('Options')}</button>
+        <button data-act="window">${hot('Window')}</button><button data-act="help">${hot('Help')}</button>
+        <span class="tb-ed"></span></div>` : ''}
+      <div class="tb-desk">
+        <div class="tb-win tb-ed-win">
+          <div class="tb-wt"><span class="tb-close">[■]</span><span class="tb-fname"></span></div>
+          <div class="tb-errbar"></div>
+          <div class="tb-ed">
+            ${opts.gutter ? '<div class="tb-gut" title="Click to toggle breakpoint (Ctrl-F8)"></div>' : ''}
+            <div class="tb-code"><div class="tb-pre" aria-hidden="true"></div>
+              <textarea class="tb-ta" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Contract source. Tab indents; Shift+Tab moves focus out; Escape releases the editor." title="Tab indents · Shift+Tab moves out · Escape releases the editor" aria-describedby="tbHint"></textarea></div>
+          </div>
+          <div class="tb-pos">1:1</div><p class="tb-hint" id="tbHint" style="margin:2px 8px;font-size:11px;opacity:.75">Tab indents · Shift+Tab moves out · Esc releases the editor</p>
+        </div>
+        <div class="tb-row">
+          <div class="tb-win tb-msg"><div class="tb-wt"><span class="tb-close">[■]</span><span>Message</span></div><div class="tb-msgbody"></div></div>
+          ${opts.watch ? `<div class="tb-win tb-watch"><div class="tb-wt"><span class="tb-close">[■]</span><span>ExBudget · UPLC</span></div><div class="tb-watchbody"></div></div>` : ''}
+        </div>
+      </div>
+      <div class="tb-status">
+        <button data-act="help"><span class="h">F1</span> Help</button>
+        <button data-act="save"><span class="h">F2</span> Save</button>
+        <button data-act="bp"><span class="h">Ctrl-F8</span> Break</button>
+        <button data-act="make"><span class="h">F9</span> Make</button>
+        <button data-act="run"><span class="h">Ctrl-F9</span> Run</button>
+        <span class="tb-st-msg"></span>
+      </div>
+      <div class="tb-dlg"><div><h4><span class="tb-dlg-t">Compiling</span></h4><dl class="tb-dlg-dl"></dl><div class="done"></div></div></div>`;
+    host.innerHTML = '';
+    host.appendChild(root);
+
+    const $ = s => root.querySelector(s);
+    const ta = $('.tb-ta'), pre = $('.tb-pre'), gut = $('.tb-gut'), msg = $('.tb-msgbody'),
+      watch = $('.tb-watchbody'), pos = $('.tb-pos'), errbar = $('.tb-errbar'), dlg = $('.tb-dlg'), stmsg = $('.tb-st-msg');
+    const listeners = {};
+    const emit = (ev, data) => (listeners[ev] || []).forEach(fn => { try { fn(data, api); } catch (e) { console.error(e); } });
+
+    let errLines = new Set();
+    function paint() {
+      const src = ta.value;
+      const lines = highlightLines(st.lang, src);
+      const bps = bpsOf();
+      pre.innerHTML = lines.map((h, i) => {
+        const n = i + 1, cls = [bps.has(n) ? 'bp' : '', errLines.has(n) ? 'err' : '', st.cursor.line === n ? 'cur' : ''].filter(Boolean).join(' ');
+        return `<div${cls ? ` class="${cls}"` : ''}>${h || ' '}</div>`;
+      }).join('');
+      if (gut) gut.innerHTML = lines.map((_, i) => `<div data-l="${i + 1}"${bps.has(i + 1) ? ' class="bp"' : ''}>${i + 1}</div>`).join('') + '<div></div><div></div>';
+      sync();
+    }
+    function sync() {
+      pre.scrollTop = ta.scrollTop; pre.scrollLeft = ta.scrollLeft;
+      if (gut) gut.scrollTop = ta.scrollTop;
+    }
+    function caret() {
+      const upto = ta.value.slice(0, ta.selectionStart).split('\n');
+      const c = { line: upto.length, col: upto[upto.length - 1].length + 1 };
+      const moved = c.line !== st.cursor.line;
+      st.cursor = c;
+      pos.textContent = `${c.line}:${c.col}`;
+      pos.classList.toggle('tb-mod', st.modified);
+      if (moved) paint();
+    }
+    function labels() {
+      const L = LANG[st.lang];
+      const t = root.querySelector('.tb-ed-name'); if (t) t.textContent = L.edition;
+      const e = root.querySelector('.tb-menu .tb-ed'); if (e) e.textContent = `${L.edition} ${VERSION}`;
+      $('.tb-fname').textContent = ' ' + fileOf(st.lang, st.workload).toUpperCase() + ' ';
+    }
+    function setMsg(lines, kind) {
+      msg.innerHTML = lines.map(l => {
+        if (l.startsWith('$ ')) return `<span class="cmd">${esc(l)}</span>`;
+        if (/^Success/.test(l)) return `<span class="ok">${esc(l)}</span>`;
+        if (/error|Run: no/.test(l)) return `<span class="bad">${esc(l)}</span>`;
+        return esc(l);
+      }).join('\n');
+      msg.scrollTop = 0;
+    }
+    function bar(v, max, w) {
+      const n = Math.max(1, Math.round((v / max) * w));
+      return '█'.repeat(n) + '░'.repeat(Math.max(0, w - n));
+    }
+    function paintWatch() {
+      if (!watch) return;
+      const r = st.made;
+      if (!r || !r.ok) {
+        watch.innerHTML = `<span style="opacity:.7">F9 Make to compile ${esc(fileOf(st.lang, st.workload))} to UPLC.\nCtrl-F9 Run evaluates it with pluc\nagainst ${esc(SCENARIO[st.workload])}.</span>`;
+        return;
+      }
+      const M = MATRIX[st.workload];
+      const max = k => Math.max.apply(null, M[k]);
+      const ran = st.ran && st.ran.ok;
+      watch.innerHTML =
+        `<div class="tb-meter"><span>CPU</span><span class="bar">${bar(r.cpu, max('cpu'), 18)}</span><span class="val">${ran ? fmt(r.cpu) : '—'}</span></div>` +
+        `<div class="tb-meter"><span>MEM</span><span class="bar">${bar(r.mem, max('mem'), 18)}</span><span class="val">${ran ? fmt(r.mem) : '—'}</span></div>` +
+        `<div class="tb-meter"><span>SIZE</span><span class="bar">${bar(r.bytes, max('bytes'), 18)}</span><span class="val">${fmt(r.bytes)} B</span></div>` +
+        `<div class="tb-meter"><span>FEE</span><span class="bar">${bar(r.fee, max('fee'), 18)}</span><span class="val">${ran ? fmt(r.fee) + ' ℓ' : '—'}</span></div>` +
+        `<div class="tb-uplc">${esc(r.uplc.split('\n').slice(0, 7).join('\n'))}\n  …</div>`;
+    }
+    function status(t) { stmsg.textContent = t || ''; }
+
+    function load() {
+      ta.value = bufOf();
+      st.made = null; st.ran = null; errLines = new Set(); errbar.classList.remove('on');
+      st.modified = key() in st.buffers && st.buffers[key()] !== (SNIPPETS[st.workload] || {})[st.lang];
+      ta.scrollTop = 0; ta.scrollLeft = 0; ta.selectionStart = ta.selectionEnd = 0;
+      st.cursor = { line: 1, col: 1 };
+      labels(); paint(); caret(); paintWatch();
+      const L = LANG[st.lang];
+      setMsg([`${L.edition} ${VERSION} · ${L.lineage} → Untyped Plutus Core (Plutus V3)`,
+        `Make (F9):   ${L.cli} compile -O3 ${fileOf(st.lang, st.workload)} -o ${st.workload}.uplc`,
+        `Run (^F9):   pluc --costs-stdout ${st.workload}.uplc`,
+        `Breakpoint:  click the gutter or Ctrl-F8 (kept in the native handoff)`]);
+      status('');
+      emit('change', getState());
+    }
+
+    let busy = false;
+    function dialog(title, rows, done, bad) {
+      $('.tb-dlg-t').textContent = title;
+      $('.tb-dlg-dl').innerHTML = rows.map(([a, b]) => `<dt>${esc(a)}</dt><dd>${esc(b)}</dd>`).join('');
+      const d = $('.tb-dlg .done'); d.textContent = done || ''; d.style.visibility = done ? 'visible' : 'hidden';
+      d.classList.toggle('bad', !!bad);
+      dlg.classList.add('on');
+    }
+    function make(cb) {
+      if (busy) return; busy = true;
+      const L = LANG[st.lang], file = fileOf(st.lang, st.workload);
+      const r = compile(st.lang, st.workload, ta.value);
+      const total = r.lines;
+      let n = 0;
+      dialog('Compiling', [['Main file:', file.toUpperCase()], ['Compiler:', `${L.cli} ${VERSION}`], ['Lines:', '0']], '');
+      const tick = setInterval(() => {
+        n = Math.min(total, n + Math.ceil(total / 6));
+        dialog('Compiling', [['Main file:', file.toUpperCase()], ['Compiler:', `${L.cli} ${VERSION}`], ['Lines:', String(n)],
+          ['Target:', 'UPLC · Plutus V3']], '');
+        if (n >= total) {
+          clearInterval(tick);
+          st.made = r; st.ran = null;
+          errLines = new Set(r.ok ? [] : r.errors.map(e => e.line));
+          if (r.ok) {
+            dialog('Compiling', [['Main file:', file.toUpperCase()], ['Lines:', String(total)], ['Output:', `${r.out} (${fmt(r.bytes)} B)`], ['Map:', r.map]],
+              'Success: Press any key');
+            errbar.classList.remove('on');
+            status(`${r.out} · ${fmt(r.bytes)} B`);
+          } else {
+            const e = r.errors[0];
+            dialog('Compiling', [['Main file:', file.toUpperCase()], ['Lines:', String(total)], ['Errors:', String(r.errors.length)]],
+              `Error: ${e.msg}`, true);
+            errbar.textContent = `Error ${file} ${e.line}: ${e.msg}`;
+            errbar.classList.add('on');
+            gotoLine(e.line);
+            status('Make failed');
+          }
+          setMsg(r.log); paint(); paintWatch();
+          setTimeout(() => { dlg.classList.remove('on'); busy = false; emit('make', r); if (cb) cb(r); }, r.ok ? 650 : 900);
+        }
+      }, 70);
+    }
+    function runIt() {
+      const go = () => {
+        const r = run(st.lang, st.workload, st.made);
+        st.ran = r;
+        setMsg((st.made && st.made.ok ? st.made.log.slice(-1) : []).concat(r.log));
+        paintWatch();
+        if (r.ok) status(`${st.made && st.made.pristine ? 'ACCEPT · pinned benchmark replay · simulation' : 'Simulation accept · edited buffer'} · cpu ${fmtM(r.cpu)} · mem ${fmt(r.mem)}`);
+        emit('run', r);
+      };
+      if (!st.made || !st.made.ok || st.modified !== st._madeMod) {
+        st._madeMod = st.modified;
+        make(r => { if (r.ok) go(); else emit('run', run(st.lang, st.workload, null)); });
+      } else go();
+    }
+    function gotoLine(n) {
+      const lines = ta.value.split('\n');
+      let idx = 0; for (let i = 0; i < n - 1 && i < lines.length; i++) idx += lines[i].length + 1;
+      ta.focus({ preventScroll: true }); ta.selectionStart = ta.selectionEnd = idx;
+      const lh = parseFloat(getComputedStyle(ta).lineHeight) || 18;
+      ta.scrollTop = Math.max(0, (n - 4) * lh); caret(); sync();
+    }
+    function toggleBp(line) {
+      const b = bpsOf(); line = line || st.cursor.line;
+      if (b.has(line)) b.delete(line); else b.add(line);
+      paint(); status(`Breakpoint ${b.has(line) ? 'set' : 'cleared'} at line ${line}`);
+      emit('change', getState());
+    }
+    function getState() {
+      return { lang: st.lang, workload: st.workload, edition: LANG[st.lang].edition, file: fileOf(st.lang, st.workload),
+        source: ta.value, cursor: Object.assign({}, st.cursor), breakpoints: Array.from(bpsOf()).sort((a, b) => a - b),
+        modified: st.modified, made: st.made, ran: st.ran };
+    }
+
+    ta.addEventListener('input', () => {
+      st.buffers[key()] = ta.value; st.modified = ta.value !== (SNIPPETS[st.workload] || {})[st.lang];
+      errLines = new Set(); errbar.classList.remove('on');
+      paint(); caret(); emit('change', getState());
+    });
+    ta.addEventListener('scroll', sync);
+    ['keyup', 'click', 'select'].forEach(ev => ta.addEventListener(ev, caret));
+    ta.addEventListener('keydown', e => {
+      if (e.key === 'Escape') { e.preventDefault(); ta.blur(); status('Editor released — Tab now moves through the page'); return; }
+      if (e.key === 'Tab' && e.shiftKey) return; /* Shift+Tab: allow focus to move out of the editor */
+      if (e.key === 'Tab' && !e.ctrlKey && !e.metaKey) {
+        e.preventDefault();
+        const s = ta.selectionStart, en = ta.selectionEnd;
+        ta.setRangeText('  ', s, en, 'end'); ta.dispatchEvent(new Event('input'));
+      }
+    });
+    root.addEventListener('keydown', e => {
+      if (e.key === 'F9' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); runIt(); }
+      else if (e.key === 'F9') { e.preventDefault(); make(); }
+      else if (e.key === 'F8' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); toggleBp(); }
+      else if (e.key === 'F2') { e.preventDefault(); save(); }
+      else if (e.key === 'Escape' && dlg.classList.contains('on') && !busy) dlg.classList.remove('on');
+    });
+    if (gut) gut.addEventListener('click', e => {
+      const l = e.target.closest('[data-l]'); if (l) toggleBp(+l.dataset.l);
+    });
+    function save() {
+      try { localStorage.setItem('turbo.cabol.dev:' + key(), ta.value); } catch (e) { /* storage may be blocked */ }
+      st.modified = false; caret();
+      status(`Saved ${fileOf(st.lang, st.workload)} to browser storage (WASM FS)`);
+    }
+    root.addEventListener('click', e => {
+      const b = e.target.closest('[data-act]'); if (!b) return;
+      const a = b.dataset.act;
+      if (a === 'make') make();
+      else if (a === 'run') runIt();
+      else if (a === 'bp') toggleBp();
+      else if (a === 'save') save();
+      else if (a === 'about') {
+        const L = LANG[st.lang];
+        dialog('About', [['Edition:', `${L.edition} ${VERSION}`], ['Lineage:', L.lineage], ['Runtime:', 'timui.h → emcc → WASM'],
+          ['Native:', `${L.cli} · cabol-lsp · cabol-dap`]], 'OK');
+        setTimeout(() => dlg.classList.remove('on'), 1800);
+      } else if (a === 'help') {
+        setMsg(['F9 Make            compile the buffer to UPLC', 'Ctrl-F9 Run        evaluate with pluc, show ExBudget',
+          'Ctrl-F8 / gutter   toggle breakpoint', 'F2 Save            keep buffer in browser storage', 'Shift+Tab / Esc    leave the editor (Tab indents)','Take it local      hand the workspace to native Turbo']);
+      } else emit('menu', a);
+    });
+    dlg.addEventListener('click', () => { if (!busy) dlg.classList.remove('on'); });
+
+    const api = {
+      el: root,
+      on(ev, fn) { (listeners[ev] = listeners[ev] || []).push(fn); return api; },
+      setLang(l) { if (LANG[l] && l !== st.lang) { st.lang = l; load(); } return api; },
+      setWorkload(w) { if (SNIPPETS[w] && w !== st.workload) { st.workload = w; load(); } return api; },
+      setTheme(t) { root.classList.remove('tb-theme-amber', 'tb-theme-green'); if (t && t !== 'borland') root.classList.add('tb-theme-' + t); return api; },
+      setSource(s) { ta.value = s; ta.dispatchEvent(new Event('input')); return api; },
+      reset() { delete st.buffers[key()]; load(); return api; },
+      make() { make(); return api; }, run() { runIt(); return api; },
+      toggleBreakpoint: toggleBp, gotoLine, getState,
+      handoff() { return handoff(getState()); },
+      focus() { ta.focus(); return api; }, status
+    };
+
+    /* Restore from a #b=<bundle> share URL when present (turbo.cabol.dev deep link). */
+    const fromHash = G.location ? readBundleFromHash(G.location.hash) : null;
+    if (fromHash && LANG[fromHash.lang] && SNIPPETS[fromHash.workload]) {
+      st.lang = fromHash.lang; st.workload = fromHash.workload;
+      st.buffers[key()] = fromHash.source; st.bps[key()] = new Set(fromHash.breakpoints || []);
+    }
+    load();
+    if (opts.autofocus) ta.focus({ preventScroll: true });
+    return api;
+  }
+
+  G.CABOL = {
+    VERSION, LANGS, LANG, SNIPPETS, COMPILERS, WORKLOADS, MATRIX, MATRIX_SOURCE, HEADLINE, TOOLS, SCENARIO,
+    fmt, fmtM, esc, feeScore, rank, familyMetrics, fileOf,
+    tokenize, highlight, highlightLines, diagnose, compile, run,
+    makeBundle, readBundleFromHash, handoff, simulateBridge, copy, download, mountTurbo, hash53
+  };
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
+<script>
+(function () {
+  'use strict';
+  const C = window.CABOL;
+  const $ = (s, r) => (r || document).querySelector(s);
+  const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
+  const RM = window.matchMedia ? matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
+  const WORKS = ['vesting', 'escrow', 'minting'];
+  const WNAME = { auction: 'Auction', vesting: 'Vesting', escrow: 'Escrow', minting: 'Minting' };
+  const METRICS = [
+    { id: 'fee', label: 'Fee (lovelace)', unit: 'Fee ℓ', sub: 'Fee · lovelace' },
+    { id: 'cpu', label: 'CPU', unit: 'CPU units', sub: 'ExBudget CPU' },
+    { id: 'flat', label: 'Flat size (B)', unit: 'Flat B', sub: 'Flat script size · bytes' }
+  ];
+  const S = { lang: 'cabol', workload: 'vesting', lbW: 'vesting', metric: 'fee', mode: 'checked', installed: true,
+    bridge: 'idle', steps: {}, h: null, running: false, stage: 0 };
+
+  /* ---------------------------------------------------------------- helpers */
+  const ord = n => { const s = ['TH', 'ST', 'ND', 'RD'], v = n % 100; return n + (s[(v - 20) % 10] || s[v] || s[0]); };
+  const accentOf = name => { const l = C.LANGS.find(x => x.name === name); return l ? l.accent : '#9b9686'; };
+  const smooth = () => (RM.matches ? 'auto' : 'smooth');
+  function burst(el, spikes) {
+    const pts = [], n = spikes * 2;
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2, r = i % 2 ? 38 : 50;
+      pts.push((50 + r * Math.cos(a)).toFixed(1) + '% ' + (50 + r * Math.sin(a)).toFixed(1) + '%');
+    }
+    el.style.clipPath = 'polygon(' + pts.join(',') + ')';
+  }
+  let toastT;
+  function toast(msg) {
+    const t = $('#toast'); t.textContent = msg; t.classList.add('on');
+    clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 1800);
+  }
+
+  /* --------------------------------------------------------------- cover art */
+  (function barcode() {
+    const pat = '1011010011101001011011001110100101101110010110100111011010010111001011010011101101';
+    let html = '';
+    for (let i = 0; i < pat.length; i++) {
+      const w = pat[i] === '1' ? (i % 7 === 0 ? 3 : i % 3 === 0 ? 2 : 1) : (i % 5 === 0 ? 2 : 1);
+      html += `<i style="width:${w}px;${pat[i] === '1' ? '' : 'background:transparent'}"></i>`;
+    }
+    $('#barcode').innerHTML = html;
+  })();
+  $$('.burst').forEach(b => burst(b, 14));
+
+  const FL_POS = [[0, 8, -6], [192, 0, 3], [384, 10, -3], [40, 214, 4], [222, 206, -5]];
+  $('#floppies').innerHTML = C.LANGS.map((L, i) => {
+    const [x, y, r] = FL_POS[i];
+    return `<button class="floppy" type="button" data-lang="${L.id}" aria-pressed="false" style="--c:${L.accent};--x:${x}px;--y:${y}px;--r:${r}deg;transform:translate(${x}px,${y}px) rotate(${r}deg);z-index:${i + 1}"
+      aria-label="${L.edition}"><span class="lab"><b>${L.edition.replace('Turbo', 'Turbo<br>')}</b><span>${L.ext} · ${L.lineage}</span></span></button>`;
+  }).join('');
+
+  const roots = C.LANGS.slice().sort((a, b) => a.root - b.root);
+  $('#ruler').innerHTML = roots.map(L => `<li data-root style="--c:${L.accent}"><div class="y">${L.root}</div><div class="n">${C.esc(L.lineage)}<br>→ ${L.name}</div></li>`).join('') +
+    `<li class="turbo-era"><div class="y">'83–'93</div><div class="n">The Turbo era<br>Borland IDEs</div></li>` +
+    `<li><div class="y">2026</div><div class="n">Plutus V3 · PV11<br>CABOL ${C.VERSION}</div></li>`;
+
+  /* --------------------------------------------------------------- deck bar */
+  $('#deckLangs').innerHTML = C.LANGS.map(L =>
+    `<button class="chip" type="button" data-lang="${L.id}" aria-pressed="false" style="--c:${L.accent}">${L.name}</button>`).join('');
+  $('#deckWork').innerHTML = WORKS.map(w =>
+    `<button class="chip wchip" type="button" data-w="${w}" aria-pressed="false">${WNAME[w]}</button>`).join('');
+
+  /* --------------------------------------------------------------- box set */
+  function excerpt(lang, src, n) {
+    const hl = C.highlightLines(lang, src), raw = src.split('\n'), idx = [];
+    for (let i = 0; i < hl.length && idx.length < n; i++) {
+      const txt = hl[i].replace(/<span class="tk-c">[\s\S]*?<\/span>/g, '').replace(/<[^>]+>/g, '').trim();
+      if (txt) idx.push(i);
+    }
+    const ind = Math.min.apply(null, idx.map(i => raw[i].match(/^ */)[0].length));
+    const re = new RegExp('^ {' + ind + '}');
+    return idx.map(i => hl[i].replace(re, '')).join('\n');
+  }
+  function renderBoxes() {
+    $('#boxGrid').innerHTML = C.LANGS.map(L => {
+      const file = C.fileOf(L.id, S.workload);
+      return `<button class="box" type="button" data-lang="${L.id}" aria-pressed="${L.id === S.lang}" style="--c:${L.accent}" aria-label="Select ${L.edition}">
+        ${L.id === 'cabol' ? '<span class="box-mn">+ Midnight</span>' : ''}<span class="box-top"><span class="tb">TURBO</span><span class="nm">${L.name}</span><span class="ver">v${C.VERSION}</span></span>
+        <span class="box-body">
+          <span class="box-lin">${C.esc(L.lineage)} lineage</span>
+          <span class="box-era">Root ${L.root} · Turbo era '${String(L.era).slice(2)} · ${C.esc(L.paradigm)}</span>
+          <span class="box-code" aria-hidden="true">${excerpt(L.id, C.SNIPPETS[S.workload][L.id], 7)}</span>
+          <span class="box-specs"><span><em>File</em>${C.esc(file)}</span><span><em>CLI</em>${L.cli}</span></span>
+        </span>
+        <span class="box-cta">${L.id === S.lang ? '✓ Now playing' : '▶ Select edition'}</span>
+      </button>`;
+    }).join('');
+  }
+  function syncTablist(sel, attr, selected, panelId) {
+    $$(sel).forEach(b => {
+      const on = b.dataset[attr] === selected;
+      b.setAttribute('aria-selected', String(on));
+      b.tabIndex = on ? 0 : -1;
+      if (panelId) b.setAttribute('aria-controls', panelId);
+    });
+    if (panelId) {
+      const panel = document.getElementById(panelId);
+      const selBtn = $$(sel).find(b => b.dataset[attr] === selected);
+      if (panel && selBtn && selBtn.id) panel.setAttribute('aria-labelledby', selBtn.id);
+    }
+  }
+  function renderListing() {
+    const L = C.LANG[S.lang], file = C.fileOf(L.id, S.workload), src = C.SNIPPETS[S.workload][L.id];
+    $('#lstTitle').textContent = file;
+    if (!$('#lstTabs [data-w]')) {
+      $('#lstTabs').innerHTML = WORKS.map(w =>
+        `<button class="tab" type="button" role="tab" id="lst-tab-${w}" data-w="${w}" aria-selected="false" aria-controls="lstPanel" tabindex="-1">${WNAME[w]}</button>`).join('');
+    }
+    syncTablist('#lstTabs [data-w]', 'w', S.workload, 'lstPanel');
+    $('#lstCode').innerHTML = C.highlightLines(L.id, src).map((h, i) => `<span class="ln" data-n="${i + 1}">${h || ' '}</span>`).join('');
+    $('#specName').textContent = L.edition;
+    $('#specLine').textContent = `${L.lineage} · root ${L.root} · Turbo era ${L.era} · ${L.ext}`;
+    $('#specBlurb').textContent = `${L.paradigm}. ${L.blurb}`;
+    const stem = S.workload;
+    $('#specCmds').innerHTML = [
+      ['check', `${L.cli} check ${file}`],
+      ['compile', `${L.cli} compile -O3 ${file} -o ${stem}.uplc`],
+      ['trust', `${L.cli} compile -O3 --unchecked ${file} -o ${stem}.uplc`],
+      ['cost', `${L.cli} cost ${file}`],
+      ['run', `${L.cli} run ${file}`],
+      ['version', `${L.cli} version`]
+    ].map(([k, c]) => `<li><b>${k}</b><code>${C.esc(c)}</code></li>`).join('');
+  }
+  $('#inbox').innerHTML = C.TOOLS.map(t => `<li><b>${C.esc(t.name)}</b> — ${C.esc(t.detail)}</li>`).join('');
+
+  /* --------------------------------------------------------------- hi-scores (wave4e) */
+  /* Per-contract rows from wave4e/COMPARISON.md, inlined at build time (O1 rows dropped):
+     {rank, level: 'O3'|'O3-unchecked'|'external', id, matched, flat, cpu, mem, fee}. */
+  const WAVE4E = {"auction":[{"rank":1,"level":"O3-unchecked","id":"cardalog","matched":"30/30","flat":1139,"cpu":21679960,"mem":76139,"fee":56336},{"rank":2,"level":"O3-unchecked","id":"adabasic","matched":"30/30","flat":1167,"cpu":20264669,"mem":70145,"fee":57120},{"rank":3,"level":"O3-unchecked","id":"pascard","matched":"30/30","flat":1174,"cpu":20547274,"mem":71036,"fee":57500},{"rank":4,"level":"external","id":"pebble","matched":"30/30","flat":1167,"cpu":34772434,"mem":96484,"fee":59686},{"rank":5,"level":"O3-unchecked","id":"karda","matched":"30/30","flat":1219,"cpu":21583496,"mem":76069,"fee":59845},{"rank":6,"level":"O3","id":"cardalog","matched":"30/30","flat":1346,"cpu":23311507,"mem":90542,"fee":66393},{"rank":7,"level":"O3-unchecked","id":"cabol","matched":"30/30","flat":1373,"cpu":29193803,"mem":95489,"fee":68291},{"rank":8,"level":"O3","id":"adabasic","matched":"30/30","flat":1412,"cpu":21459944,"mem":81376,"fee":68635},{"rank":9,"level":"O3","id":"pascard","matched":"30/30","flat":1446,"cpu":21752529,"mem":82107,"fee":70194},{"rank":10,"level":"O3","id":"karda","matched":"30/30","flat":1448,"cpu":23279043,"mem":90872,"fee":70898},{"rank":11,"level":"O3","id":"cabol","matched":"30/30","flat":1608,"cpu":31930669,"mem":114573,"fee":79929},{"rank":12,"level":"external","id":"scalus","matched":"30/30","flat":1937,"cpu":33055330,"mem":100798,"fee":93691},{"rank":13,"level":"external","id":"aiken","matched":"30/30","flat":1886,"cpu":56608385,"mem":157927,"fee":96442},{"rank":14,"level":"external","id":"moist","matched":"30/30","flat":2312,"cpu":30614725,"mem":100254,"fee":109984},{"rank":19,"level":"external","id":"plinth","matched":"30/30","flat":3237,"cpu":49580255,"mem":260779,"fee":161314},{"rank":20,"level":"external","id":"plutarch","matched":"30/30","flat":3510,"cpu":67338668,"mem":219075,"fee":172200},{"rank":21,"level":"external","id":"opshin","matched":"30/30","flat":3219,"cpu":107435706,"mem":423831,"fee":174101}],"vesting":[{"rank":1,"level":"O3-unchecked","id":"pascard","matched":"9/9","flat":178,"cpu":5459948,"mem":18116,"fee":9447},{"rank":2,"level":"O3-unchecked","id":"adabasic","matched":"9/9","flat":184,"cpu":4524907,"mem":18880,"fee":9688},{"rank":3,"level":"O3-unchecked","id":"cardalog","matched":"9/9","flat":184,"cpu":4524907,"mem":18880,"fee":9688},{"rank":4,"level":"O3-unchecked","id":"karda","matched":"9/9","flat":184,"cpu":4524907,"mem":18880,"fee":9688},{"rank":5,"level":"O3-unchecked","id":"cabol","matched":"9/9","flat":183,"cpu":5560090,"mem":18648,"fee":9705},{"rank":6,"level":"external","id":"scalus","matched":"9/9","flat":181,"cpu":7232219,"mem":18498,"fee":9729},{"rank":7,"level":"external","id":"moist","matched":"9/9","flat":199,"cpu":6738343,"mem":23474,"fee":10772},{"rank":8,"level":"external","id":"pebble","matched":"9/9","flat":228,"cpu":8770663,"mem":26729,"fee":12383},{"rank":9,"level":"O3","id":"adabasic","matched":"9/9","flat":252,"cpu":4597493,"mem":24867,"fee":13030},{"rank":10,"level":"O3","id":"cardalog","matched":"9/9","flat":252,"cpu":4597493,"mem":24867,"fee":13030},{"rank":11,"level":"O3","id":"karda","matched":"9/9","flat":252,"cpu":4597493,"mem":24867,"fee":13030},{"rank":12,"level":"O3","id":"pascard","matched":"9/9","flat":252,"cpu":4597493,"mem":24867,"fee":13030},{"rank":13,"level":"O3","id":"cabol","matched":"9/9","flat":266,"cpu":6027446,"mem":25856,"fee":13894},{"rank":14,"level":"external","id":"aiken","matched":"9/9","flat":276,"cpu":10097383,"mem":28991,"fee":14809},{"rank":19,"level":"external","id":"opshin","matched":"9/9","flat":816,"cpu":23603098,"mem":106245,"fee":44000},{"rank":20,"level":"external","id":"plutarch","matched":"9/9","flat":822,"cpu":26997786,"mem":99157,"fee":44100},{"rank":22,"level":"external","id":"plinth","matched":"9/9","flat":2129,"cpu":23925653,"mem":134612,"fee":103432}],"escrow":[{"rank":1,"level":"O3-unchecked","id":"pascard","matched":"13/13","flat":282,"cpu":7492313,"mem":26439,"fee":14738},{"rank":2,"level":"O3-unchecked","id":"karda","matched":"13/13","flat":289,"cpu":6909272,"mem":29403,"fee":15175},{"rank":3,"level":"O3-unchecked","id":"adabasic","matched":"13/13","flat":293,"cpu":6653272,"mem":27803,"fee":15240},{"rank":4,"level":"O3-unchecked","id":"cardalog","matched":"13/13","flat":301,"cpu":7230529,"mem":30306,"fee":15778},{"rank":5,"level":"O3-unchecked","id":"cabol","matched":"13/13","flat":307,"cpu":8206241,"mem":30472,"fee":16122},{"rank":6,"level":"O3","id":"adabasic","matched":"13/13","flat":346,"cpu":7340275,"mem":35465,"fee":18064},{"rank":7,"level":"O3","id":"pascard","matched":"13/13","flat":347,"cpu":7276275,"mem":35065,"fee":18080},{"rank":8,"level":"O3","id":"karda","matched":"13/13","flat":348,"cpu":7228275,"mem":34765,"fee":18103},{"rank":9,"level":"O3","id":"cabol","matched":"13/13","flat":365,"cpu":8843476,"mem":36176,"fee":19049},{"rank":10,"level":"external","id":"pebble","matched":"13/13","flat":367,"cpu":11506858,"mem":38117,"fee":19441},{"rank":11,"level":"O3","id":"cardalog","matched":"13/13","flat":385,"cpu":7693532,"mem":36568,"fee":19869},{"rank":12,"level":"external","id":"moist","matched":"13/13","flat":614,"cpu":13203144,"mem":41589,"fee":30632},{"rank":13,"level":"external","id":"aiken","matched":"13/13","flat":732,"cpu":21541071,"mem":64781,"fee":37763},{"rank":18,"level":"external","id":"scalus","matched":"13/13","flat":1276,"cpu":28287049,"mem":105869,"fee":64556},{"rank":19,"level":"external","id":"opshin","matched":"13/13","flat":1298,"cpu":38991213,"mem":167371,"fee":69845},{"rank":20,"level":"external","id":"plutarch","matched":"13/13","flat":1518,"cpu":31212739,"mem":114433,"fee":75909},{"rank":22,"level":"external","id":"plinth","matched":"13/13","flat":1893,"cpu":27153237,"mem":149952,"fee":94166}],"minting":[{"rank":1,"level":"O3-unchecked","id":"pascard","matched":"10/10","flat":224,"cpu":6426419,"mem":19370,"fee":11613},{"rank":2,"level":"O3-unchecked","id":"adabasic","matched":"10/10","flat":227,"cpu":6426419,"mem":19370,"fee":11745},{"rank":3,"level":"O3-unchecked","id":"karda","matched":"10/10","flat":225,"cpu":8107089,"mem":23102,"fee":11994},{"rank":4,"level":"O3-unchecked","id":"cabol","matched":"10/10","flat":232,"cpu":7412684,"mem":19667,"fee":12053},{"rank":5,"level":"external","id":"scalus","matched":"10/10","flat":235,"cpu":7419451,"mem":18715,"fee":12131},{"rank":6,"level":"O3-unchecked","id":"cardalog","matched":"10/10","flat":245,"cpu":8139089,"mem":23302,"fee":12887},{"rank":7,"level":"O3","id":"cabol","matched":"10/10","flat":313,"cpu":6606835,"mem":26963,"fee":16068},{"rank":8,"level":"O3","id":"pascard","matched":"10/10","flat":319,"cpu":5944087,"mem":30403,"fee":16483},{"rank":9,"level":"O3","id":"adabasic","matched":"10/10","flat":325,"cpu":5976087,"mem":30603,"fee":16761},{"rank":10,"level":"external","id":"aiken","matched":"10/10","flat":334,"cpu":10086305,"mem":27813,"fee":17292},{"rank":11,"level":"O3","id":"karda","matched":"10/10","flat":338,"cpu":6703384,"mem":34746,"fee":17624},{"rank":12,"level":"O3","id":"cardalog","matched":"10/10","flat":341,"cpu":6751384,"mem":35046,"fee":17777},{"rank":13,"level":"external","id":"pebble","matched":"10/10","flat":342,"cpu":11247468,"mem":35121,"fee":18149},{"rank":14,"level":"external","id":"moist","matched":"10/10","flat":379,"cpu":8886386,"mem":32425,"fee":19452},{"rank":15,"level":"external","id":"plutarch","matched":"10/10","flat":492,"cpu":16299757,"mem":50156,"fee":25981},{"rank":20,"level":"external","id":"opshin","matched":"10/10","flat":769,"cpu":23306743,"mem":96399,"fee":41343},{"rank":22,"level":"external","id":"plinth","matched":"10/10","flat":1572,"cpu":19290513,"mem":108424,"fee":77079}]};
+  const keyOf = r => r.id + (r.level === 'O3-unchecked' ? '-u' : '');
+  const META = {};
+  C.COMPILERS.forEach(c => { META[c.id] = c; });
+  META.aiken.ver = '1.1.24'; META.pebble.ver = '0.7.1';
+  /* Load the checked -O3 + external rows into the core matrix so the Turbo window's
+     F9/Ctrl-F9 numbers are the same wave4e measurements as the board (size = Flat B). */
+  Object.keys(WAVE4E).forEach(w => C.COMPILERS.forEach((c, i) => {
+    const r = WAVE4E[w].find(x => x.id === c.id && x.level === (c.family ? 'O3' : 'external'));
+    const M = C.MATRIX[w];
+    M.fee[i] = r.fee; M.cpu[i] = r.cpu; M.mem[i] = r.mem; M.bytes[i] = r.flat;
+  }));
+  const rowOf = (w, id, unc) => WAVE4E[w].find(r => r.id === id && r.level === (META[id].family ? (unc ? 'O3-unchecked' : 'O3') : 'external'));
+  const board = (w, mode) => WAVE4E[w].filter(r => (mode || S.mode) === 'unchecked' || r.level !== 'O3-unchecked');
+  const ranked = (w, metric, mode) => board(w, mode).slice().sort((a, b) => a[metric] - b[metric] || a.rank - b.rank);
+  const placeOf = (rows, r, metric) => 1 + rows.filter(x => x[metric] < r[metric]).length;
+  const buildOf = r => r.level === 'external' ? (META[r.id].ver || '—') : r.level === 'O3' ? 'v' + C.VERSION + ' · -O3' : '--unchecked';
+  const nameOf = r => META[r.id].name + (r.level === 'O3-unchecked' ? ' --unchecked' : '');
+
+  $('#lbTabs').insertAdjacentHTML('beforeend', C.WORKLOADS.map(w =>
+    `<button class="tab" type="button" role="tab" id="lb-tab-${w.id}" data-lbw="${w.id}" aria-selected="false" aria-controls="lb" tabindex="-1">${WNAME[w.id]}</button>`).join(''));
+  $('#mTabs').insertAdjacentHTML('beforeend', METRICS.map(m =>
+    `<button class="tab" type="button" role="tab" id="m-tab-${m.id}" data-metric="${m.id}" aria-selected="false" aria-controls="lb" tabindex="-1">${m.label}</button>`).join(''));
+  const RANKC = ['#ffd23f', '#e9e4d6', '#ff9b3d', '#5ad1ff', '#7dff7a', '#ff7ad9', '#c9b3ff', '#8fe3ff', '#ffe28a', '#b8f5b0', '#ffb3a8', '#d8d2c3'];
+  const lbRows = {};
+  WAVE4E.auction.forEach(r => {
+    const c = META[r.id], k = keyOf(r), li = document.createElement('li');
+    li.className = 'lb-row' + (c.family ? ' fam' : '');
+    li.dataset.key = k; li.dataset.level = r.level;
+    if (c.family) li.style.setProperty('--c', C.LANG[c.id].accent);
+    li.innerHTML = `<span class="rk"></span><span class="nm"><b>${C.esc(c.name)}</b>${r.level === 'O3-unchecked' ? '<i class="mt">UNC</i>' : ''}</span>` +
+      `<span class="vr${r.level === 'O3-unchecked' ? ' u' : ''}">${C.esc(buildOf(r))}</span><span class="bar"><i></i></span><span class="val"></span>`;
+    $('#lb').appendChild(li); lbRows[k] = li;
+  });
+
+  function renderLB(flash) {
+    const rows = ranked(S.lbW, S.metric), M = METRICS.find(m => m.id === S.metric);
+    const max = Math.max.apply(null, rows.map(r => r[S.metric]));
+    const strs = rows.map(r => C.fmt(r[S.metric])), w = Math.max.apply(null, strs.map(s => s.length));
+    const on = new Set(rows.map(keyOf));
+    Object.keys(lbRows).forEach(k => {
+      const el = lbRows[k], off = !on.has(k);
+      el.classList.toggle('off', off); el.setAttribute('aria-hidden', String(off));
+      el.classList.toggle('ck', S.mode === 'unchecked' && el.dataset.level === 'O3');
+      if (off) el.style.setProperty('--i', rows.length);
+    });
+    rows.forEach((r, k) => {
+      const el = lbRows[keyOf(r)], p = placeOf(rows, r, S.metric), s = strs[k];
+      const tied = rows.some(x => x !== r && x[S.metric] === r[S.metric]);
+      el.style.setProperty('--i', k);
+      el.style.setProperty('--rc', RANKC[Math.min(p, RANKC.length) - 1]);
+      el.querySelector('.rk').textContent = ord(p) + (tied ? '=' : '');
+      el.querySelector('.bar i').style.width = (100 * r[S.metric] / max).toFixed(1) + '%';
+      el.querySelector('.val').innerHTML = `<s>${'0'.repeat(Math.max(0, w - s.length))}</s>${s}`;
+      el.classList.toggle('me', r.id === S.lang && (r.level === (S.mode === 'unchecked' ? 'O3-unchecked' : 'O3')));
+      el.setAttribute('aria-label', `${ord(p)}${tied ? ' (tied)' : ''}: ${nameOf(r)}, ${buildOf(r)}, ${s} ${M.unit}`);
+    });
+    $('#lb').style.setProperty('--n', rows.length);
+    $('#lbUnit').textContent = M.unit;
+    $('#cabSub').textContent = `${WNAME[S.lbW]} · ${M.sub}`;
+    $('#cabMode').textContent = S.mode === 'unchecked'
+      ? `${rows.length} entries · family checked + --unchecked · -O3`
+      : `${rows.length} entries · family checked -O3 + 7 external`;
+    const me = rowOf(S.lbW, S.lang, S.mode === 'unchecked');
+    $('#p1Line').textContent = `${C.LANG[S.lang].edition}${S.mode === 'unchecked' ? ' --unchecked' : ''} · ${ord(placeOf(rows, me, S.metric))} of ${rows.length} · ${C.fmt(me[S.metric])}`;
+    const best = rows.find(r => META[r.id].family);
+    $('#cabBest').innerHTML = `Best family: <b>${ord(placeOf(rows, best, S.metric))} · ${C.esc(nameOf(best))}</b>`;
+    $('#mxSrc').textContent = 'wave4e/COMPARISON.md · ' + (S.mode === 'unchecked' ? '-O3 checked + --unchecked' : '-O3 checked') + ' · first accept scenario';
+    syncTablist('#mTabs [data-metric]', 'metric', S.metric, 'lb');
+    syncTablist('#lbTabs [data-lbw]', 'lbw', S.lbW, 'lb');
+    $$('.rcard').forEach(c => c.classList.toggle('on', c.dataset.w === S.lbW));
+    if (flash && !RM.matches) {
+      rows.filter(r => META[r.id].family).forEach(r => {
+        const el = lbRows[keyOf(r)]; el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash');
+      });
+    }
+  }
+
+  /* record cards: one per contract, re-ranked for the current build mode. Headlines are
+     derived from the ranked WAVE4E rows by derivedHeadline() above. */
+  /* Headlines are derived at render time from the same ranked WAVE4E rows that
+     draw the leaderboard and record cards, so a headline can never disagree
+     with the board it summarises. */
+  function derivedHeadline(wId) {
+    const rows = ranked(wId, 'fee');
+    const win = rows[0];
+    const bestFam = rows.find(r => META[r.id].family);
+    const cpuRows = ranked(wId, 'cpu');
+    const cpuWin = cpuRows[0];
+    const cpuTied = cpuRows.some(r => r !== cpuWin && r.cpu === cpuWin.cpu);
+    const winName = META[win.id].name + (win.level === 'O3-unchecked' ? ' --unchecked' : win.level === 'external' && META[win.id].ver ? ' ' + META[win.id].ver : '');
+    const cpuTxt = `#1 CPU: ${META[cpuWin.id].name}${cpuWin.level === 'O3-unchecked' ? ' --unchecked' : ''}${cpuTied ? ' (tied)' : ''}`;
+    if (S.mode === 'unchecked') {
+      const famLead = rows.slice(0, 5).filter(r => META[r.id].family).length;
+      return `#1 ${winName} · ${C.fmt(win.fee)} ℓ` +
+        (META[win.id].family ? ` · #1–#${famLead} CABOL-family on fee` : '') + ` · ${cpuTxt}`;
+    }
+    return `${winName} leads on fee · ${C.fmt(win.fee)} ℓ` +
+      (bestFam && bestFam !== win ? ` · best family ${META[bestFam.id].name} #${placeOf(rows, bestFam, 'fee')}` : '') +
+      ` · ${cpuTxt}`;
+  }
+  const RIVALS = ['pebble', 'aiken', 'scalus', 'moist'];
+  function renderRecords() {
+    const H = C.HEADLINE, unc = S.mode === 'unchecked';
+    $('#recTitle').innerHTML = 'Record runs · <span style="white-space:nowrap">' + (unc ? '--unchecked' : 'checked') + '</span>';
+    $('#recBurst').innerHTML = unc ? 'New<br>record!' : 'Guards<br>on!';
+    $('#recSrc').textContent = `wave4e/COMPARISON.md · ranked by fee · ${unc ? '17 entries (adds --unchecked)' : '12 entries'} · Aiken 1.1.24 · Pebble 0.7.1`;
+    $('#recCards').className = 'rcards';
+    $('#recCards').innerHTML = C.WORKLOADS.map(W => {
+      const rows = ranked(W.id, 'fee'), pick = rows.slice(0, 4);
+      rows.forEach(r => { if (RIVALS.indexOf(r.id) >= 0 && pick.indexOf(r) < 0) pick.push(r); });
+      const max = Math.max.apply(null, pick.map(r => r.fee));
+      return `<div class="rcard" data-w="${W.id}"><h4>${WNAME[W.id]}<button type="button" data-lbw="${W.id}" aria-label="Show ${WNAME[W.id]} on the Hi-Scores board">board ▸</button></h4>` +
+        `<p class="hl">${C.esc(derivedHeadline(W.id))}</p>` + pick.map(r => {
+          const fam = META[r.id].family;
+          return `<div class="rrow${fam ? ' fam' : ''}" style="--c:${fam ? C.LANG[r.id].accent : '#9b9686'}">
+            <span class="rk">#${placeOf(rows, r, 'fee')}</span>
+            <span class="who">${C.esc(META[r.id].name)}<small>${C.esc([r.level === 'external' ? META[r.id].ver : buildOf(r), C.fmt(r.flat) + ' B', C.fmtM(r.cpu) + ' CPU'].filter(Boolean).join(' · '))}</small></span>
+            <span class="fee">${C.fmt(r.fee)}</span>
+            <span class="mb" aria-hidden="true"><i style="width:${(100 * r.fee / max).toFixed(1)}%"></i></span>
+          </div>`;
+        }).join('') + `</div>`;
+    }).join('');
+    /* derived from the board: CPU sweep and externals beaten on fee on all four contracts */
+    const cpuWins = C.WORKLOADS.filter(W => META[ranked(W.id, 'cpu')[0].id].family).length;
+    const bestFam = w => Math.min.apply(null, board(w).filter(r => META[r.id].family).map(r => r.fee));
+    const beaten = Object.keys(META).filter(id => !META[id].family &&
+      C.WORKLOADS.every(W => bestFam(W.id) < rowOf(W.id, id).fee)).map(id => META[id].name + (META[id].ver && /\d/.test(META[id].ver) ? ' ' + META[id].ver : ''));
+    const bi = H.builtins;
+    $('#recTiles').innerHTML =
+      `<div class="rtile"><b>#1 CPU · ${cpuWins}/4</b><span>A family entry has the lowest CPU on ${cpuWins === 4 ? 'all four contracts' : cpuWins + ' of 4 contracts'} in this build.</span></div>` +
+      `<div class="rtile"><b>200/200 frontend parity cells across 40 builtins and five languages</b><span>Plutus V3/PV11 crypto &amp; bitwise builtins: ${bi.list.map(C.esc).join(', ')}</span></div>` +
+      `<div class="rtile wide"><span><b style="font-size:16px;display:inline">Best family entry beats on fee, on all 4 contracts:</b></span><div class="beats">${beaten.map(b => `<span>${C.esc(b)}</span>`).join('')}</div></div>`;
+  }
+  $('#verif').textContent = C.HEADLINE.verification;
+  $('#tools').innerHTML = C.TOOLS.map(t => `<li><b>${C.esc(t.name)}</b> — ${C.esc(t.detail)}</li>`).join('');
+
+  function setMode(m) {
+    if (m !== 'checked' && m !== 'unchecked') return;
+    const changed = m !== S.mode;
+    S.mode = m;
+    $$('[data-mode]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mode === m)));
+    $('.whatis').dataset.mode = m;
+    $('#modeNow').innerHTML = m === 'unchecked'
+      ? 'Showing <b>--unchecked</b>: five ledger-trust family rows join the board. Their checked twins stay on it, outlined.'
+      : 'Showing <b>checked</b>: the default build. Every family row keeps its runtime guards.';
+    renderLB(changed); renderRecords(); syncLaunch();
+  }
+
+  /* --------------------------------------------------------------- Turbo */
+  const t = C.mountTurbo($('#turbo'), { lang: S.lang, workload: S.workload, theme: 'borland', crt: true, msgRows: 6 });
+  (function adoptRestored() { const st = t.getState(); S.lang = st.lang; S.workload = st.workload; S.lbW = st.workload; })();
+
+  function lcd(big, small) { $('#lcd').innerHTML = `<span class="big">${C.esc(big)}</span><span>${C.esc(small)}</span>`; }
+  function pressKey(el) { el.classList.add('pressed'); setTimeout(() => el.classList.remove('pressed'), 160); }
+  function winState() {
+    const st = t.getState();
+    $('#winTitle').textContent = `turbo.cabol.dev — ${st.edition} · ${st.file}${st.modified ? ' *' : ''}`;
+    $('#winState').textContent = `cursor ${st.cursor.line}:${st.cursor.col} · ${st.breakpoints.length} breakpoint${st.breakpoints.length === 1 ? '' : 's'}${st.modified ? ' · edited' : ''}`;
+    $('#g0det').textContent = `${st.file}${st.modified ? ' (edited)' : ''} · ${st.breakpoints.length} bp · emcc www-turbo`;
+    $('#g3sub').textContent = `${st.edition} · local`;
+  }
+  t.on('change', winState);
+  t.el.addEventListener('keyup', winState);
+  t.el.addEventListener('click', () => setTimeout(winState, 0));
+  t.on('make', r => {
+    if (r.ok) lcd(`Make OK · ${C.fmt(r.bytes)} B`, `${r.out} + ${r.map} · ${r.pristine ? 'measured' : 'estimate (edited)'}`);
+    else lcd(`Make failed · line ${r.errors[0].line}`, r.errors[0].msg);
+  });
+  t.on('run', r => {
+    if (!r.ok) { lcd('Run: no .uplc', 'Fix errors, then F9 Make'); return; }
+    const st = t.getState(), pristine = st.made && st.made.pristine;
+    lcd(`${pristine ? 'Accept · pinned benchmark replay' : 'Simulation accept (edited)'} · fee ${C.fmt(r.fee)} ℓ`, `cpu ${C.fmt(r.cpu)} · mem ${C.fmt(r.mem)} · ${r.scenario}`);
+    const chk = board(st.workload, 'checked'), own = rowOf(st.workload, st.lang, false);
+    const place = 1 + chk.filter(x => x !== own && x.fee < r.fee).length;
+    $('#scFee').innerHTML = `${C.fmt(r.fee)} <small>ℓ fee</small>`;
+    $('#scMeta').textContent = `${st.file} · cpu ${C.fmt(r.cpu)} · mem ${C.fmt(r.mem)} · ${C.fmt(r.bytes)} B Flat${pristine ? '' : ' · estimate for edited buffer'}`;
+    const all = board(st.workload, 'unchecked'), u = rowOf(st.workload, st.lang, true);
+    $('#scRank').innerHTML = `${ord(place)} of 12 on the checked ${WNAME[st.workload]} board` +
+      (pristine ? `<br><small style="font:700 12px var(--mono);color:#fff">--unchecked build: ${C.fmt(u.fee)} ℓ · ${ord(placeOf(all, u, 'fee'))} of 17</small>` : '');
+  });
+  $('#kMake').addEventListener('click', e => { pressKey(e.currentTarget); t.make(); });
+  $('#kRun').addEventListener('click', e => { pressKey(e.currentTarget); t.run(); });
+  $('#kBp').addEventListener('click', e => { pressKey(e.currentTarget); t.toggleBreakpoint(); winState(); });
+  $$('[data-act-x]').forEach(b => b.addEventListener('click', () => {
+    if (b.dataset.actX === 'reset') { t.reset(); lcd('Buffer reset', 'Original v3-bench source restored'); } else t.focus();
+  }));
+  $('#loadTurbo').addEventListener('click', () => { $('#play').scrollIntoView({ behavior: smooth(), block: 'start' }); setTimeout(() => t.focus(), RM.matches ? 0 : 450); });
+
+  /* ------------------------------------------- 1-click launch into turbo.cabol.dev */
+  const TURBO_BASE = 'https://turbo.cabol.dev/';
+  function syncLaunch() {
+    const q = new URLSearchParams({ lang: S.lang, contract: S.workload });
+    if (S.mode === 'unchecked') q.set('mode', 'unchecked');
+    $$('[data-launch]').forEach(a => { a.href = TURBO_BASE + '?' + q.toString() + (a.dataset.hash || ''); a.target = '_blank'; a.rel = 'noopener noreferrer'; });
+    const n = $('#launchName'); if (n) n.textContent = C.fileOf(S.lang, S.workload);
+  }
+
+  /* --------------------------------------------------------------- global state */
+  function setLang(id) {
+    if (!C.LANG[id]) return;
+    const changed = id !== S.lang;
+    S.lang = id;
+    document.documentElement.style.setProperty('--acc', C.LANG[id].accent);
+    $$('[data-lang]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.lang === id)));
+    renderBoxes(); renderListing(); renderLB(changed);
+    t.setLang(id); winState(); syncLaunch();
+    if (changed) resetBridge();
+  }
+  function setWorkload(w) {
+    if (WORKS.indexOf(w) < 0) return;
+    const changed = w !== S.workload;
+    S.workload = w; S.lbW = w;
+    $$('#deckWork [data-w]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.w === w)));
+    renderBoxes(); renderListing(); renderLB(changed);
+    t.setWorkload(w); winState(); syncLaunch();
+    if (changed) resetBridge();
+  }
+  document.addEventListener('click', e => {
+    const l = e.target.closest('[data-lang]');
+    if (l) { setLang(l.dataset.lang); return; }
+    const w = e.target.closest('[data-w]');
+    if (w) { setWorkload(w.dataset.w); return; }
+    const lw = e.target.closest('[data-lbw]');
+    if (lw) { S.lbW = lw.dataset.lbw; renderLB(true); return; }
+    const m = e.target.closest('[data-metric]');
+    if (m) { S.metric = m.dataset.metric; renderLB(true); return; }
+    const md = e.target.closest('[data-mode]');
+    if (md) { setMode(md.dataset.mode); return; }
+    const g = e.target.closest('[data-grad]');
+    if (g) { graduate(g.dataset.grad); return; }
+    if (e.target.closest('[data-open-dip]')) { openDip(); return; }
+    const cp = e.target.closest('[data-copy]');
+    if (cp) doCopy(cp);
+  });
+  /* arrow keys inside tab lists */
+  document.addEventListener('keydown', e => {
+    const tab = e.target.closest && e.target.closest('[role=tab]');
+    if (!tab || (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft')) return;
+    const list = $$('[role=tab]', tab.parentElement), i = list.indexOf(tab);
+    const nx = list[(i + (e.key === 'ArrowRight' ? 1 : -1) + list.length) % list.length];
+    nx.focus(); nx.click(); e.preventDefault();
+  });
+
+  function doCopy(btn) {
+    const text = btn.dataset.copy, label = btn.dataset.label || btn.textContent;
+    btn.dataset.label = label;
+    btn.textContent = 'Copying…';
+    /* navigator.clipboard can stay pending behind a permission prompt; race it with an
+       execCommand fallback so the button always reports a result. */
+    const fallback = () => {
+      try {
+        const ta = document.createElement('textarea'); ta.value = text; ta.setAttribute('readonly', '');
+        ta.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0';
+        document.body.appendChild(ta); ta.select();
+        const ok = document.execCommand && document.execCommand('copy'); ta.remove(); return !!ok;
+      } catch (err) { return false; }
+    };
+    Promise.race([C.copy(text), new Promise(r => setTimeout(() => r(fallback()), 800))]).then(ok => {
+      btn.classList.remove('ok', 'bad'); btn.classList.add(ok ? 'ok' : 'bad');
+      btn.textContent = ok ? 'Copied ✓' : 'Select & copy';
+      toast(ok ? 'Copied: ' + (text.length > 56 ? text.slice(0, 56) + '…' : text) : 'Clipboard blocked — select the text and copy');
+      setTimeout(() => { btn.classList.remove('ok', 'bad'); btn.textContent = btn.dataset.label; }, 1600);
+    });
+  }
+
+  /* --------------------------------------------------------------- graduation */
+  const STEP_STAGE = { pack: 1, probe: 2, launch: 3, attach: 3 };
+  function moveToken(stage, blocked) {
+    S.stage = stage;
+    const tok = $('#token'), st = $(`.stage[data-stage="${stage}"]`), track = $('#track');
+    if (!st) return;
+    tok.style.left = (st.offsetLeft + st.offsetWidth / 2 - 27) + 'px';
+    tok.style.top = (st.offsetTop - 30) + 'px';
+    tok.classList.toggle('blocked', !!blocked);
+    tok.textContent = blocked ? 'STOP' : stage === 3 && S.bridge === 'ok' ? 'HOME' : 'YOU';
+    $$('.stage', track).forEach(s => s.classList.toggle('active', +s.dataset.stage === stage));
+  }
+  window.addEventListener('resize', () => moveToken(S.stage, S.bridge === 'miss'));
+  function stageStamp(i, text, cls) {
+    const s = $(`.stage[data-stage="${i}"]`); s.classList.remove('ok', 'miss'); if (cls) s.classList.add(cls);
+    $('#g' + i + 'st').textContent = text;
+  }
+  function resetBridge(fromDip) {
+    if (S.running) return;
+    S.bridge = 'idle'; S.steps = {}; S.h = null;
+    stageStamp(0, 'You are here'); stageStamp(1, 'Waiting'); stageStamp(2, 'Waiting'); stageStamp(3, 'Waiting');
+    $$('.toolchips span').forEach(s => s.classList.remove('lit'));
+    moveToken(0);
+    $('#glog').innerHTML = '<li>Ready. Your token waits on square 1.</li>';
+    if (isOpen() && !fromDip) renderDip(true);
+  }
+  function glog(text, cls) {
+    const li = document.createElement('li'); li.textContent = text; if (cls) li.className = cls;
+    $('#glog').appendChild(li);
+    const items = $$('#glog li'); if (items.length > 7) items[0].remove();
+  }
+  function setInstalled(v) { S.installed = v; $('#instToggle').checked = v; $('#instToggle2').checked = v; }
+  $('#instToggle').addEventListener('change', e => setInstalled(e.target.checked));
+  $('#instToggle2').addEventListener('change', e => setInstalled(e.target.checked));
+
+  function runBridge() {
+    if (S.running) return Promise.resolve(null);
+    S.running = true; S.bridge = 'run'; S.steps = {};
+    S.h = t.handoff();
+    const h = S.h, b = h.bundle.bundle;
+    stageStamp(0, 'Departed', 'ok'); stageStamp(1, 'Packing…'); stageStamp(2, 'Waiting'); stageStamp(3, 'Waiting');
+    $$('.toolchips span').forEach(s => s.classList.remove('lit'));
+    $('#glog').innerHTML = '';
+    glog(`${b.edition} · ${b.file} · cursor ${b.cursor.line}:${b.cursor.col} · ${b.breakpoints.length} breakpoint(s) · bundle ${b.id.slice(0, 10)}`);
+    glog(S.installed ? 'Native Turbo: installed (toggle on)' : 'Native Turbo: not installed (toggle off)');
+    moveToken(0);
+    if (isOpen()) renderDip(true);
+    return C.simulateBridge(S.installed, (k, s) => {
+      S.steps[k] = s;
+      const label = (h.steps.find(x => x.k === k) || {}).label || k;
+      if (k === 'pack') { stageStamp(1, `✓ ${C.fmt(h.bundle.sizeBytes)} B packed`, 'ok'); stageStamp(2, 'Probing…'); moveToken(1); $('#g1det').textContent = h.bundle.filename; }
+      if (k === 'probe') {
+        if (s === 'ok') { stageStamp(2, '✓ Bridge answered', 'ok'); stageStamp(3, 'Launching…'); moveToken(2); }
+        else { stageStamp(2, '✕ No bridge', 'miss'); stageStamp(3, 'Install first', 'miss'); moveToken(2, true); }
+      }
+      if (k === 'launch') { moveToken(3); stageStamp(3, 'Launched…'); }
+      if (k === 'attach') { $$('.toolchips span').forEach(x => x.classList.add('lit')); }
+      glog(`${k.toUpperCase()}  ${label}  [${s === 'ok' ? 'ok' : 'not found'}]`, s);
+      if (isOpen()) renderSteps();
+    }).then(res => {
+      S.running = false;
+      S.bridge = S.installed ? 'ok' : 'miss';
+      if (S.bridge === 'ok') { stageStamp(3, '✓ Graduated', 'ok'); moveToken(3); glog(`Simulation: ${b.edition} would open natively with cabol-lsp · cabol-dap · pluc attached (simulated bridge — not a real attachment).`, 'ok'); }
+      else { moveToken(2, true); glog(`Stopped at the bridge. Install: ${h.install}`, 'miss'); }
+      if (isOpen()) renderDip(false);
+      return res;
+    });
+  }
+  function graduate(from) {
+    if (from !== 'strip') $('#graduate').scrollIntoView({ behavior: smooth(), block: 'start' });
+    const p = runBridge();
+    p.then(res => { if (res) setTimeout(openDip, RM.matches ? 0 : 450); });
+  }
+
+  /* --------------------------------------------------------------- diploma */
+  const modal = $('#modal'), dip = $('#dip');
+  let lastFocus = null;
+  const isOpen = () => modal.classList.contains('on');
+  function cmdRow(label, text, hl) {
+    return `<div class="cmd${hl ? ' hl' : ''}"><span class="lb">${label}</span><code>${C.esc(text)}</code>
+      <button class="cp" type="button" data-copy="${C.esc(text)}" aria-label="Copy ${label}">Copy</button></div>`;
+  }
+  function renderSteps() {
+    const h = S.h || t.handoff();
+    $('#mstamps').innerHTML = h.steps.map((s, i) => {
+      const v = S.steps[s.k];
+      const cls = v === 'ok' ? 'ok' : v === 'miss' ? 'miss' : S.bridge === 'run' ? 'wait' : '';
+      const mark = v === 'ok' ? '✓' : v === 'miss' ? '✕' : S.bridge === 'miss' && !v ? '—' : '·';
+      return `<div class="mst ${cls}"><b>${i + 1} ${s.k}<i>${mark}</i></b>${C.esc(s.label)}</div>`;
+    }).join('');
+  }
+  /* The diploma always reflects the CURRENT buffer. While a run is in flight it shows the
+     bundle being sent; if the buffer/breakpoints/edition changed since the last run, the old
+     result no longer applies and the bridge returns to idle. Cursor moves keep the result. */
+  function currentHandoff() {
+    if (S.running && S.h) return S.h;
+    const live = t.handoff();
+    if (S.h && live.bundle.bundle.id !== S.h.bundle.bundle.id) resetBridge(true);
+    return live;
+  }
+  function renderDip(fresh) {
+    const h = currentHandoff();
+    const b = h.bundle.bundle, L = C.LANG[b.lang], st = S.bridge;
+    dip.classList.toggle('is-miss', st === 'miss');
+    const seal = $('#seal'); seal.className = 'burst seal ' + (st === 'ok' ? 'ok' : st === 'miss' ? 'miss' : st === 'run' ? 'run' : 'idle');
+    burst(seal, 14);
+    $('#sealTxt').innerHTML = st === 'ok' ? 'Native<br>✓' : st === 'miss' ? 'Install<br>first' : st === 'run' ? 'In<br>transit' : 'Ready to<br>graduate';
+    $('#dipKick').textContent = st === 'ok' ? 'Certificate of graduation' : st === 'miss' ? 'Provisional certificate' : 'Certificate of enrolment';
+    $('#dipHead').textContent = 'Diploma';
+    const f = `<code>${C.esc(b.file)}</code>`, ed = `<b>${C.esc(b.edition)}</b>`;
+    const pos = `cursor ${b.cursor.line}:${b.cursor.col} and ${b.breakpoints.length} breakpoint${b.breakpoints.length === 1 ? '' : 's'}`;
+    $('#dipStmt').innerHTML =
+      st === 'ok' ? `This certifies that ${f}, written in ${ed} of the ${C.esc(L.lineage)} line, has graduated in this in-page simulation from the browser WASM sandbox. A simulated native Turbo would open it with ${pos} intact and cabol-lsp, cabol-dap and pluc attached (simulation — not a real native attachment).`
+      : st === 'miss' ? `${f} in ${ed} is packed with ${pos}, but no native Turbo answered on the local bridge. Install native Turbo first, then import this exact bundle.`
+      : st === 'run' ? `${f} in ${ed} is on its way: packing ${pos}, then knocking on 127.0.0.1:${h.bridge.port}.`
+      : `This certifies that ${f}, written in ${ed}, is enrolled to graduate from the browser WASM sandbox to native Turbo with ${pos}. Run the bridge to graduate.`;
+    $('#dipEndpoint').textContent = h.bridge.endpoint;
+    $('#dipRun').textContent = st === 'idle' ? 'Run bridge ▶' : st === 'run' ? 'Running…' : 'Run again ▶';
+    renderSteps();
+    if (fresh || !S.running) {
+      const rows = [['Edition', b.edition], ['File', b.file], ['Bundle id', b.id], ['Cursor', `${b.cursor.line}:${b.cursor.col}`],
+        ['Breakpoints', b.breakpoints.length ? (b.breakpoints.length === 1 ? 'line ' : 'lines ') + b.breakpoints.join(', ') : 'none'], ['Size', `${C.fmt(h.bundle.sizeBytes)} B`],
+        ['Workload', `${b.workload} · ${b.flags.join(' ')}`], ['Format', b.format]];
+      $('#transcript').innerHTML = rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${C.esc(v)}</dd></div>`).join('');
+      $('#shareUrl').textContent = h.shareUrl;
+      $('#cpShare').dataset.copy = h.shareUrl;
+      $('#protoBtn').href = h.protocol;
+      $('#dlBundle').textContent = 'Download ' + h.bundle.filename;
+      $('#dlBundle').onclick = () => { C.download(h.bundle.filename, h.bundle.json); toast('Saved ' + h.bundle.filename); };
+      const miss = st === 'miss';
+      $('#cmds').innerHTML =
+        cmdRow('1 · Install (portable)', h.install, miss) +
+        cmdRow('2 · Open natively', h.native, miss) +
+        cmdRow('Nix · no install', h.nix) +
+        cmdRow('Nix · from file', h.nixFile) +
+        `<div class="cmd"><span class="lb">turbo:// link</span><a class="proto" href="${C.esc(h.protocol)}">${C.esc(h.protocol)}</a>
+          <button class="cp" type="button" data-copy="${C.esc(h.protocol)}" aria-label="Copy turbo link">Copy</button></div>` +
+        h.cli.map((c, i) => cmdRow(`${b.cli} CLI · ${['check', 'compile', 'cost'][i]}`, c)).join('') +
+        cmdRow('cabol-lsp', h.lsp) + cmdRow('cabol-dap', h.dap);
+    }
+  }
+  function openDip() {
+    if (!isOpen()) lastFocus = document.activeElement;
+    renderDip(true);
+    $('#dipDate').textContent = new Date().toISOString().slice(0, 10);
+    modal.classList.add('on'); modal.setAttribute('aria-hidden', 'false');
+    document.body.style.overflow = 'hidden';
+    setTimeout(() => dip.focus({ preventScroll: true }), 30);
+  }
+  function closeDip() {
+    if (!isOpen()) return;
+    modal.classList.remove('on'); modal.setAttribute('aria-hidden', 'true');
+    document.body.style.overflow = '';
+    if (lastFocus && lastFocus.focus) lastFocus.focus({ preventScroll: true });
+  }
+  $('#dipClose').addEventListener('click', closeDip);
+  modal.addEventListener('click', e => { if (e.target === modal) closeDip(); });
+  $('#dipRun').addEventListener('click', () => { runBridge(); });
+  document.addEventListener('keydown', e => {
+    if (!isOpen()) return;
+    if (e.key === 'Escape') { e.preventDefault(); closeDip(); return; }
+    if (e.key === 'Tab') {
+      const f = $$('button,a[href],input,[tabindex="0"]', dip).filter(x => x.offsetParent !== null);
+      if (!f.length) return;
+      const first = f[0], last = f[f.length - 1];
+      if (e.shiftKey && (document.activeElement === first || document.activeElement === dip)) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+    }
+  });
+
+  /* --------------------------------------------------------------- boot */
+  setLang(S.lang); setWorkload(S.workload); setMode(S.mode);
+  $$('#deckWork [data-w]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.w === S.workload)));
+  renderLB(false); winState();
+  requestAnimationFrame(() => moveToken(0));
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => moveToken(S.stage, S.bridge === 'miss'));
+  function hashOpen() { if (location.hash === '#handoff') openDip(); }
+  window.addEventListener('hashchange', hashOpen);
+  hashOpen();
+})();
+</script>
+</body>
+</html>
