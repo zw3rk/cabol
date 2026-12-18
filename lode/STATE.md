@@ -10,6 +10,26 @@
 > `lode/GAPS.md` / `lode/DEBT.md` track open items; family readiness lives
 > in `lode/language-family/LANGUAGE-READINESS.md`.
 
+## v0.7.0 Wave 2B — Midnight live ZK prover + release packaging (2026-12-18)
+
+- **Part 1 — live generic ZK proving enrolled** (`comparison/midnight-bench/shootout.rs`):
+  93/93 executed parity checks across `01-counter`, `02-witness-auth`,
+  `03-map-vault`, `04-shielded-escrow` × 5 languages — 46 verified accepts
+  with real 2,933/4,501-byte proofs and 47 sound refusals, against live
+  `compactc 0.31.1`; `minocrab`/`damp`/`moriarty` honestly unavailable.
+- **Part 2 — release packaging automation**:
+  `make package-release` / `package-release-check`
+  (`scripts/package_release.sh`) build the portable static `.#cabol-static`
+  binaries into `dist/cabol-0.7.0-<os>-<arch>.tar.gz` + `SHA256SUMS.txt`
+  (gitignored `dist/`), verify Darwin `/usr/lib`-only / Linux fully-static
+  linkage, and `--check` extracts clean and runs every binary's version.
+  `make package-vscode` (`scripts/verify_vscode_ext.py`) validates the
+  VS Code extension at `0.7.0` (5 languages, Midnight views/commands,
+  LSP/DAP, `tsc --noEmit`) and packages a `.vsix` into `dist/`.
+  `packaging/homebrew/cabol.rb` is the Homebrew formula template
+  (version `0.7.0`, Apache-2.0; per-platform url/sha256 placeholders filled
+  from `SHA256SUMS.txt` at publish time).
+
 ## v0.6.0 master integration — 24/24 Safety Falsification + Hardened cabol.dev (2026-12-18)
 
 - **24/24 Blaster safety-invariant falsifications** (10 CTF + 14 Bank):

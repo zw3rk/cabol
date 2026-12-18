@@ -3,6 +3,29 @@
 > **Deployment**: For Midnight installed CLI and Cardano UPLC deployment
 > workflows, see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
+## Release packaging (0.7.0)
+
+Portable static release binaries (cabol, pascard, adabasic, cardalog,
+karda, cabol-dap) are built hermetically from `.#cabol-static`
+(`pluc` overridden with `path:./nix/no-pluc`; Darwin binaries link only
+`/usr/lib` system libraries, Linux binaries are fully static):
+
+```bash
+make package-release        # dist/cabol-0.7.0-<os>-<arch>.tar.gz + dist/SHA256SUMS.txt
+make package-release-check  # also extracts clean, re-verifies checksums/linkage, runs --version on every binary
+make package-vscode         # validates editors/vscode at 0.7.0 and builds dist/cabol-vscode-0.7.0.vsix
+```
+
+`dist/` is gitignored. Direct entry points:
+`scripts/package_release.sh [--version V] [--out-dir DIR] [--check]`
+and `scripts/verify_vscode_ext.py [--build-vsix] [--out-dir DIR]`.
+`packaging/homebrew/cabol.rb` is the Homebrew formula template; fill its
+per-platform `sha256` placeholders from `dist/SHA256SUMS.txt` at publish
+time. The Midnight live ZK prover shootout (`shootout.rs`) enrolled
+93/93 executed parity checks across `01-counter`, `02-witness-auth`,
+`03-map-vault`, `04-shielded-escrow` × 5 languages (46 verified accepts
+with real proofs, 47 sound refusals) against live `compactc 0.31.1`.
+
 ## Basic Commands
 
 ### Compile to file (default)
