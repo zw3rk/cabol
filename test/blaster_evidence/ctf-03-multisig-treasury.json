@@ -1,20 +1,20 @@
 {
   "axiomCheck": {
     "declarationSetDigest": "deac1971abc774adfc7514e94bdb6290d3bb2c3167886e3ec923479ac3d75869",
-    "logPath": "test/blaster_evidence/campaign-v03/ctf-03-multisig-treasury/attempt-2/axiom.log",
+    "logPath": "test/blaster_evidence/campaign-v03/ctf-03-multisig-treasury/attempt-3/axiom.log",
     "outcome": "pass",
     "policyVersion": "cabol.blaster.axiom-policy/v2"
   },
   "cabol": "test/contracts/ctf_03_multisig_treasury_forged_multisig_defect.cabol",
   "cabolHash": "f711bccb223e55102a525aebabcf3eebf5f426fcfa2742dd02594ddb62b7f5ad",
-  "digest": "be0c677d178462c1f6f054b8f583af0c5b3b8204806abe0911641d56d15be7ce",
+  "digest": "369a3db986456a63af132a71c013107d0bc4ffeb17c9ffde4917968cdb4d878c",
   "evidenceFormat": "proof-run-v3",
   "formalMethodsOnly": true,
   "id": "ctf-03-multisig-treasury",
-  "logDigest": "be0c677d178462c1f6f054b8f583af0c5b3b8204806abe0911641d56d15be7ce",
-  "logPath": "test/blaster_evidence/campaign-v03/ctf-03-multisig-treasury/attempt-2/bounded.log",
-  "note": "campaign-v03 attempt 2",
-  "recordedAt": "2026-12-17T12:27:18Z",
+  "logDigest": "369a3db986456a63af132a71c013107d0bc4ffeb17c9ffde4917968cdb4d878c",
+  "logPath": "test/blaster_evidence/campaign-v03/ctf-03-multisig-treasury/attempt-3/bounded.log",
+  "note": "campaign-v03 attempt 3",
+  "recordedAt": "2026-12-18T03:28:25Z",
   "result": "Valid",
   "runnerExit": 0,
   "schemaVersion": 3,
@@ -23,7 +23,7 @@
     "outcome": "Valid",
     "phase": "terminal-proof",
     "proofToolDigest": "9347d07b3fcda51ea3878f2b8969ff976ac9136b3123654d52195f5be0ab24b2",
-    "provenanceDigest": "0775d03d4c20c684bf55f54b5f9fcdee5fd39acbdfd037e3a0d628a12d345ad9",
+    "provenanceDigest": "6a6170c441fbe59ab2adc5ca0fdc616ab3c5f1dea935f3b3b6dde1dbcf8eea1b",
     "runnerExit": 0,
     "schema": "cabol.blaster.proof-completion/v1",
     "targets": [
@@ -33,39 +33,39 @@
       "CabolBlaster.Diagnostics"
     ],
     "theoremObject": {
-      "path": "test/blaster_evidence/campaign-v03/ctf-03-multisig-treasury/attempt-2/workspace/ctf-03-multisig-treasury.blaster/.lake/build/lib/lean/CabolBlaster/Theorems.olean",
+      "path": "test/blaster_evidence/campaign-v03/ctf-03-multisig-treasury/attempt-3/workspace/ctf-03-multisig-treasury.blaster/.lake/build/lib/lean/CabolBlaster/Theorems.olean",
       "sha256": "e321984ac8be6168e60f02bf1a658b638b17926fe4936715f3650c53e72a8878"
     },
-    "toolIdentityDigest": "261fcfea96514874107ca88b7469e7c9bc5f851e488051aff347a4e4a36f4890",
+    "toolIdentityDigest": "f88d43e89826df1eddd1e9d3d6c440d1dfed7d7b7188a9f5e62dec270251b1e7",
     "toolMode": "nix-flake"
   },
-  "sealedCompletionDigest": "268bd2afd93d82afea3e18e5109902d489d3240b8f615b10c4195a782055be5e",
+  "sealedCompletionDigest": "6a1bedf778910a78e43f6b36fadd13aa7f60a4aab37a1fabccfb4d225e0bed71",
   "sealedProvenance": {
     "artifacts": {
       "flat": {
-        "path": "test/blaster_evidence/campaign-v03/ctf-03-multisig-treasury/attempt-2/workspace/ctf-03-multisig-treasury.blaster/artifacts/ctf_03_multisig_treasury_forged_multisig_defect.flat",
+        "path": "test/blaster_evidence/campaign-v03/ctf-03-multisig-treasury/attempt-3/workspace/ctf-03-multisig-treasury.blaster/artifacts/ctf_03_multisig_treasury_forged_multisig_defect.flat",
         "sha256": "1a60451e05cb52f242b4a92e1b7a74d370c32f03657670ea3baa5ef03bfa15b6"
       },
       "singleCborHex": {
-        "path": "test/blaster_evidence/campaign-v03/ctf-03-multisig-treasury/attempt-2/workspace/ctf-03-multisig-treasury.blaster/artifacts/ctf_03_multisig_treasury_forged_multisig_defect.single-cbor.hex",
+        "path": "test/blaster_evidence/campaign-v03/ctf-03-multisig-treasury/attempt-3/workspace/ctf-03-multisig-treasury.blaster/artifacts/ctf_03_multisig_treasury_forged_multisig_defect.single-cbor.hex",
         "sha256": "88007e0f3dfdd258b788153e669ef8b928636ebd2b637a9c4b2584a5c722ee90"
       },
       "uplc": {
-        "path": "test/blaster_evidence/campaign-v03/ctf-03-multisig-treasury/attempt-2/workspace/ctf-03-multisig-treasury.blaster/artifacts/ctf_03_multisig_treasury_forged_multisig_defect.uplc",
+        "path": "test/blaster_evidence/campaign-v03/ctf-03-multisig-treasury/attempt-3/workspace/ctf-03-multisig-treasury.blaster/artifacts/ctf_03_multisig_treasury_forged_multisig_defect.uplc",
         "sha256": "1f92f1ae5faff99b3a288e51cc242ce65471357d8f55ca375f08913b0604a5ae"
       }
     },
     "buildInputs": {
       "lakeManifest": {
-        "path": "test/blaster_evidence/campaign-v03/ctf-03-multisig-treasury/attempt-2/workspace/ctf-03-multisig-treasury.blaster/lake-manifest.json",
+        "path": "test/blaster_evidence/campaign-v03/ctf-03-multisig-treasury/attempt-3/workspace/ctf-03-multisig-treasury.blaster/lake-manifest.json",
         "sha256": "374fde587bf18be7b38f053cae16d71c4157069ce22966e972e3f8263885643a"
       },
       "lakefile": {
-        "path": "test/blaster_evidence/campaign-v03/ctf-03-multisig-treasury/attempt-2/workspace/ctf-03-multisig-treasury.blaster/lakefile.lean",
+        "path": "test/blaster_evidence/campaign-v03/ctf-03-multisig-treasury/attempt-3/workspace/ctf-03-multisig-treasury.blaster/lakefile.lean",
         "sha256": "dbef3a91c46b1ec4f818bc212441cae8b950ea4834bd8b72504dbe82166299d9"
       },
       "leanToolchain": {
-        "path": "test/blaster_evidence/campaign-v03/ctf-03-multisig-treasury/attempt-2/workspace/ctf-03-multisig-treasury.blaster/lean-toolchain",
+        "path": "test/blaster_evidence/campaign-v03/ctf-03-multisig-treasury/attempt-3/workspace/ctf-03-multisig-treasury.blaster/lean-toolchain",
         "sha256": "42779d67b81608af8a12aa4328d2ab47ca201925b3b2bd68369587b5340bb434"
       }
     },
@@ -112,7 +112,7 @@
         "schema": "cabol.blaster.dependency-tree/v1",
         "symlinks": "reject"
       },
-      "treeSetDigest": "26cebbaa4d671fc5565ebb6d734c6191f2c127334ea038bd4362bb87559518cd",
+      "treeSetDigest": "4ec3a38fef935d4417ac0435d41df3adcf615da3f02dc43a68d6cc7f310ebfd0",
       "trees": [
         {
           "byteCount": 2110304,
@@ -120,7 +120,7 @@
           "fileCount": 214,
           "lockType": "path",
           "name": "Blaster",
-          "path": "test/blaster_evidence/campaign-v03/ctf-03-multisig-treasury/attempt-2/workspace/ctf-03-multisig-treasury.blaster/.lake/packages/Blaster",
+          "path": "test/blaster_evidence/campaign-v03/ctf-03-multisig-treasury/attempt-3/workspace/ctf-03-multisig-treasury.blaster/.lake/packages/Blaster",
           "rev": "402f6d22c1fc42e6e26255faac77e15b2450e4ab",
           "sha256": "694bfbc7503e38d151aafc3cdf5171dc80aee8835b4f1062aa78c4c50de55f34",
           "url": "https://github.com/input-output-hk/Lean-blaster"
@@ -131,7 +131,7 @@
           "fileCount": 53,
           "lockType": "path",
           "name": "CardanoLedgerApi",
-          "path": "test/blaster_evidence/campaign-v03/ctf-03-multisig-treasury/attempt-2/workspace/ctf-03-multisig-treasury.blaster/.lake/packages/CardanoLedgerApi",
+          "path": "test/blaster_evidence/campaign-v03/ctf-03-multisig-treasury/attempt-3/workspace/ctf-03-multisig-treasury.blaster/.lake/packages/CardanoLedgerApi",
           "rev": "577e3eb03b5be09354cfdb1c0d0c12e9e16541a0",
           "sha256": "9c380ce7cae63e45f63a93079307abe63b6dbc168ee2033763ce5734f437e01c",
           "url": "https://github.com/input-output-hk/CardanoLedgerApiBlaster"
@@ -142,7 +142,7 @@
           "fileCount": 1187,
           "lockType": "path",
           "name": "PlutusCore",
-          "path": "test/blaster_evidence/campaign-v03/ctf-03-multisig-treasury/attempt-2/workspace/ctf-03-multisig-treasury.blaster/.lake/packages/PlutusCore",
+          "path": "test/blaster_evidence/campaign-v03/ctf-03-multisig-treasury/attempt-3/workspace/ctf-03-multisig-treasury.blaster/.lake/packages/PlutusCore",
           "rev": "0cc9b4604afc33eb3df9c1d44faeeadf63044869",
           "sha256": "01fb8aa18313b119f6b33941b10e34f15fa703e06d50986ab1a69674df4ca6fe",
           "url": "https://github.com/input-output-hk/PlutusCoreBlaster"
@@ -151,31 +151,31 @@
     },
     "leanSources": {
       "diagnostics": {
-        "path": "test/blaster_evidence/campaign-v03/ctf-03-multisig-treasury/attempt-2/workspace/ctf-03-multisig-treasury.blaster/CabolBlaster/Diagnostics.lean",
+        "path": "test/blaster_evidence/campaign-v03/ctf-03-multisig-treasury/attempt-3/workspace/ctf-03-multisig-treasury.blaster/CabolBlaster/Diagnostics.lean",
         "sha256": "52d2dab94a81d4be3e04b71552bb8a899504419c69c93255804e3dae2ff6bb1e"
       },
       "obligations": {
-        "path": "test/blaster_evidence/campaign-v03/ctf-03-multisig-treasury/attempt-2/workspace/ctf-03-multisig-treasury.blaster/CabolBlaster/Obligations.lean",
+        "path": "test/blaster_evidence/campaign-v03/ctf-03-multisig-treasury/attempt-3/workspace/ctf-03-multisig-treasury.blaster/CabolBlaster/Obligations.lean",
         "sha256": "019fb1621730778662b1970e92602871c10c9b1fd86a3104ca6925e457844e61"
       },
       "optimize": {
-        "path": "test/blaster_evidence/campaign-v03/ctf-03-multisig-treasury/attempt-2/workspace/ctf-03-multisig-treasury.blaster/CabolBlaster/Optimize.lean",
+        "path": "test/blaster_evidence/campaign-v03/ctf-03-multisig-treasury/attempt-3/workspace/ctf-03-multisig-treasury.blaster/CabolBlaster/Optimize.lean",
         "sha256": "d7a890ecf945642fc7c3c11a887cf4d9b58e2fbb36113c77808dc76b7aeedbe8"
       },
       "prepared": {
-        "path": "test/blaster_evidence/campaign-v03/ctf-03-multisig-treasury/attempt-2/workspace/ctf-03-multisig-treasury.blaster/CabolBlaster/Prepared.lean",
+        "path": "test/blaster_evidence/campaign-v03/ctf-03-multisig-treasury/attempt-3/workspace/ctf-03-multisig-treasury.blaster/CabolBlaster/Prepared.lean",
         "sha256": "399e667f7541d4056ce6e3c385e1eef37e590c7920ed0aada3f23ffc4601eaef"
       },
       "root": {
-        "path": "test/blaster_evidence/campaign-v03/ctf-03-multisig-treasury/attempt-2/workspace/ctf-03-multisig-treasury.blaster/CabolBlaster.lean",
+        "path": "test/blaster_evidence/campaign-v03/ctf-03-multisig-treasury/attempt-3/workspace/ctf-03-multisig-treasury.blaster/CabolBlaster.lean",
         "sha256": "314f2a26e53af6bdb72388157d9cee7b32ba6a220f129da32c232839c2219709"
       },
       "spec": {
-        "path": "test/blaster_evidence/campaign-v03/ctf-03-multisig-treasury/attempt-2/workspace/ctf-03-multisig-treasury.blaster/CabolBlaster/Spec.lean",
+        "path": "test/blaster_evidence/campaign-v03/ctf-03-multisig-treasury/attempt-3/workspace/ctf-03-multisig-treasury.blaster/CabolBlaster/Spec.lean",
         "sha256": "c717da3b9a7e5be8ee911c4d8282fadf0ebcae3195dae7e4c9f3c01d7413dfc2"
       },
       "theorems": {
-        "path": "test/blaster_evidence/campaign-v03/ctf-03-multisig-treasury/attempt-2/workspace/ctf-03-multisig-treasury.blaster/CabolBlaster/Theorems.lean",
+        "path": "test/blaster_evidence/campaign-v03/ctf-03-multisig-treasury/attempt-3/workspace/ctf-03-multisig-treasury.blaster/CabolBlaster/Theorems.lean",
         "sha256": "8dbca12bece20eee1fb0de0ccfb24d070a13afa7e568253963504cda96850144"
       }
     },
@@ -184,11 +184,11 @@
       "path": "scripts/blaster_prep_cek.patch",
       "sha256": "e16ba44a3cbaf005a8755c414623c56f3ea55b06de44eaf5cbe99b77235d105b",
       "state": "applied",
-      "targetPath": "test/blaster_evidence/campaign-v03/ctf-03-multisig-treasury/attempt-2/workspace/ctf-03-multisig-treasury.blaster/.lake/packages/PlutusCore/PlutusCore/UPLC/PreProcess.lean",
+      "targetPath": "test/blaster_evidence/campaign-v03/ctf-03-multisig-treasury/attempt-3/workspace/ctf-03-multisig-treasury.blaster/.lake/packages/PlutusCore/PlutusCore/UPLC/PreProcess.lean",
       "targetSha256": "c26279b78875dbbc2e4dbd2fa9b49d9ac7dbb1f22d0c6aae71c1b9509e3e984d"
     },
     "projectManifest": {
-      "path": "test/blaster_evidence/campaign-v03/ctf-03-multisig-treasury/attempt-2/workspace/ctf-03-multisig-treasury.blaster/manifest.json",
+      "path": "test/blaster_evidence/campaign-v03/ctf-03-multisig-treasury/attempt-3/workspace/ctf-03-multisig-treasury.blaster/manifest.json",
       "sha256": "3d0f3154a3193895a809fbc5005fc087dfe22ae5a2973e1f02c5c8cf8a118f5f"
     },
     "proofTool": {
@@ -213,12 +213,12 @@
     },
     "toolIdentity": {
       "generator": {
-        "path": "/Users/angerman/Projects/zw3rk/cabol-wt-v04-blaster/.blaster-lake-cache/repair/v06/build-v2-dir/default/src/cabol.exe",
-        "sha256": "7ee5431729e3bac7574d335236c06df51e0cf2689370d46cde4df452cd66f501"
+        "path": "/Users/angerman/Projects/zw3rk/cabol-wt-v04-blaster/_build/default/src/cabol.exe",
+        "sha256": "28b8a68c8bee75ab70213be6a06032c0cfa8995b25e11c974a037a695aa6bfb7"
       },
       "generatorRevision": {
         "dirty": false,
-        "gitRevision": "374170a68dbc0773c3d1b01e26d226178d76391b"
+        "gitRevision": "a83ba3f52f740413f47e82c7d929a5624b992d5c"
       },
       "provenance": {
         "path": "scripts/blaster_provenance.py",
@@ -226,20 +226,20 @@
       },
       "runner": {
         "path": "scripts/run_blaster_manifest.sh",
-        "sha256": "a96238986830bd5668c12fbb9bb7dd52154c90bfc215ef68a7237e746a6ecfe5"
+        "sha256": "ff3b1138caef6bc990cde9d7727f6915083552020cf6eb0adde97bebcc532aed"
       }
     }
   },
-  "sealedProvenanceDigest": "0775d03d4c20c684bf55f54b5f9fcdee5fd39acbdfd037e3a0d628a12d345ad9",
+  "sealedProvenanceDigest": "6a6170c441fbe59ab2adc5ca0fdc616ab3c5f1dea935f3b3b6dde1dbcf8eea1b",
   "theoremRole": "product-final",
   "toolIdentity": {
     "generator": {
-      "path": "/Users/angerman/Projects/zw3rk/cabol-wt-v04-blaster/.blaster-lake-cache/repair/v06/build-v2-dir/default/src/cabol.exe",
-      "sha256": "7ee5431729e3bac7574d335236c06df51e0cf2689370d46cde4df452cd66f501"
+      "path": "/Users/angerman/Projects/zw3rk/cabol-wt-v04-blaster/_build/default/src/cabol.exe",
+      "sha256": "28b8a68c8bee75ab70213be6a06032c0cfa8995b25e11c974a037a695aa6bfb7"
     },
     "generatorRevision": {
       "dirty": false,
-      "gitRevision": "374170a68dbc0773c3d1b01e26d226178d76391b"
+      "gitRevision": "a83ba3f52f740413f47e82c7d929a5624b992d5c"
     },
     "provenance": {
       "path": "scripts/blaster_provenance.py",
@@ -247,9 +247,9 @@
     },
     "runner": {
       "path": "scripts/run_blaster_manifest.sh",
-      "sha256": "a96238986830bd5668c12fbb9bb7dd52154c90bfc215ef68a7237e746a6ecfe5"
+      "sha256": "ff3b1138caef6bc990cde9d7727f6915083552020cf6eb0adde97bebcc532aed"
     }
   },
-  "toolIdentityDigest": "261fcfea96514874107ca88b7469e7c9bc5f851e488051aff347a4e4a36f4890",
-  "wallClockSeconds": 286.507
+  "toolIdentityDigest": "f88d43e89826df1eddd1e9d3d6c440d1dfed7d7b7188a9f5e62dec270251b1e7",
+  "wallClockSeconds": 147.215
 }

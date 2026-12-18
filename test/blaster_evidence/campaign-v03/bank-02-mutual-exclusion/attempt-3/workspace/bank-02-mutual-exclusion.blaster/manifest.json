@@ -1,0 +1,123 @@
+{
+  "contract": "BANK-02-MUTUAL-EXCLUSION-INCREASE-BRANCH-DEFECT",
+  "purpose": "SPENDING",
+  "source": {
+    "filename": "test/contracts/bank_02_mutual_exclusion_increase_branch_defect.cabol"
+  },
+  "artifacts": {
+    "uplc": "artifacts/bank_02_mutual_exclusion_increase_branch_defect.uplc",
+    "flat": "artifacts/bank_02_mutual_exclusion_increase_branch_defect.flat",
+    "singleCborHex": "artifacts/bank_02_mutual_exclusion_increase_branch_defect.single-cbor.hex"
+  },
+  "lean": {
+    "toolchain": "leanprover/lean4:v4.24.0",
+    "root": "CabolBlaster.lean",
+    "rootTarget": "CabolBlaster",
+    "spec": "CabolBlaster/Spec.lean",
+    "prepared": "CabolBlaster/Prepared.lean",
+    "obligations": "CabolBlaster/Obligations.lean",
+    "theorems": "CabolBlaster/Theorems.lean",
+    "diagnostics": "CabolBlaster/Diagnostics.lean",
+    "optimize": "CabolBlaster/Optimize.lean",
+    "buildTargets": [
+      "CabolBlaster.Spec",
+      "CabolBlaster.Prepared",
+      "CabolBlaster.Obligations",
+      "CabolBlaster.Theorems",
+      "CabolBlaster.Diagnostics",
+      "CabolBlaster.Optimize"
+    ],
+    "prepFuel": 10000,
+    "solverTimeoutSeconds": 10
+  },
+  "requirements": {
+    "runner": "scripts/run_blaster_manifest.sh",
+    "requiredCommands": ["lake", "git", "cvc5", "z3"],
+    "nixFallback": "nix develop . --command lake",
+    "wallClockTimeoutEnv": "BLASTER_LAKE_TIMEOUT_SECONDS"
+  },
+  "proofPreparation": {
+    "recursiveUplc": true,
+    "recursiveListWalker": false,
+    "preparedPhase": "recursive-uplc",
+    "uplcTextBytes": 27382,
+    "uplcTextLines": 170,
+    "uplcBuiltinCount": 39
+  },
+  "blasterDependencies": {
+    "PlutusCoreBlaster": {
+      "url": "https://github.com/input-output-hk/PlutusCoreBlaster",
+      "rev": "0cc9b4604afc33eb3df9c1d44faeeadf63044869"
+    },
+    "CardanoLedgerApiBlaster": {
+      "url": "https://github.com/input-output-hk/CardanoLedgerApiBlaster",
+      "rev": "577e3eb03b5be09354cfdb1c0d0c12e9e16541a0"
+    },
+    "Lean-blaster": {
+      "url": "https://github.com/input-output-hk/Lean-blaster",
+      "rev": "402f6d22c1fc42e6e26255faac77e15b2450e4ab"
+    }
+  },
+  "theorems": ["INCREASE-BRANCH-CAN-SPEND-WITHDRAWAL"],
+  "theoremParameters": [],
+  "sourceTheorems": [{
+      "theorem": "INCREASE-BRANCH-CAN-SPEND-WITHDRAWAL",
+      "leanName": "increase_branch_can_spend_withdrawal",
+      "leanTheorem": {
+        "module": "CabolBlaster.Theorems",
+        "name": "increase_branch_can_spend_withdrawal"
+      },
+      "diagnostics": {
+        "module": "CabolBlaster.Obligations",
+        "validContext": "cabolBlasterDiagnostic_increase_branch_can_spend_withdrawal_valid_context",
+        "sourceHypotheses": "cabolBlasterDiagnostic_increase_branch_can_spend_withdrawal_source_hypotheses",
+        "hypotheses": "cabolBlasterDiagnostic_increase_branch_can_spend_withdrawal_hypotheses",
+        "goal": "cabolBlasterDiagnostic_increase_branch_can_spend_withdrawal_goal",
+        "obligation": "cabolBlasterDiagnostic_increase_branch_can_spend_withdrawal_obligation"
+      },
+      "forPurpose": "SPENDING",
+      "forPurposeSource": "explicit",
+      "sourceLocation": {
+        "filename": "test/contracts/bank_02_mutual_exclusion_increase_branch_defect.cabol",
+        "lineStart": 56,
+        "lineEnd": 76,
+        "columnStart": 7,
+        "columnEnd": 19
+      },
+      "assumeValidLedgerContext": true,
+      "assumptions": ["VALID LEDGER CONTEXT"],
+      "parameters": [],
+      "direction": "predicates-imply-accepts",
+      "conclusion": "CURRENT-REDEEMER CONSTR-TAG IS 0 AND INPUTS AT SCRIPT-HASH ACCOUNT-SCRIPT COUNT 1 AND CURRENT-DATUM DATA-FIELD 1 EQUAL TO OWNER-PKH OF ACCOUNT-DATUM AND OUTPUT 0 AT SCRIPT-HASH ACCOUNT-SCRIPT AND OUTPUT 0 AT SCRIPT-HASH ACCOUNT-SCRIPT WITH DATUM-FIELD 0 EQUAL TO ACCOUNT-BALANCE-AFTER OF ACCOUNT-REDEEMER AND OUTPUT 0 AT SCRIPT-HASH ACCOUNT-SCRIPT WITH DATUM-FIELD 1 EQUAL TO OWNER-PKH OF ACCOUNT-DATUM AND OUTPUT 1 AT SCRIPT-HASH BANK-SCRIPT WITH LOVELACE TOTAL-QUANTITY BANK-LOVELACE-AFTER OF ACCOUNT-REDEEMER AND OUTPUT 2 AT ADDRESS ATTACKER-ADDRESS OF ACCOUNT-REDEEMER WITH LOVELACE AT LEAST WITHDRAWN-LOVELACE OF ACCOUNT-REDEEMER THEN SCRIPT ACCEPTS",
+      "predicates": ["CURRENT-REDEEMER CONSTR-TAG IS 0", "INPUTS AT SCRIPT-HASH ACCOUNT-SCRIPT COUNT 1", "CURRENT-DATUM DATA-FIELD 1 EQUAL TO OWNER-PKH OF ACCOUNT-DATUM", "OUTPUT 0 AT SCRIPT-HASH ACCOUNT-SCRIPT", "OUTPUT 0 AT SCRIPT-HASH ACCOUNT-SCRIPT WITH DATUM-FIELD 0 EQUAL TO ACCOUNT-BALANCE-AFTER OF ACCOUNT-REDEEMER", "OUTPUT 0 AT SCRIPT-HASH ACCOUNT-SCRIPT WITH DATUM-FIELD 1 EQUAL TO OWNER-PKH OF ACCOUNT-DATUM", "OUTPUT 1 AT SCRIPT-HASH BANK-SCRIPT WITH LOVELACE TOTAL-QUANTITY BANK-LOVELACE-AFTER OF ACCOUNT-REDEEMER", "OUTPUT 2 AT ADDRESS ATTACKER-ADDRESS OF ACCOUNT-REDEEMER WITH LOVELACE AT LEAST WITHDRAWN-LOVELACE OF ACCOUNT-REDEEMER"]
+    }],
+  "theoremDeclarations": [{
+      "theorem": "INCREASE-BRANCH-CAN-SPEND-WITHDRAWAL",
+      "sourceLocation": {
+        "filename": "test/contracts/bank_02_mutual_exclusion_increase_branch_defect.cabol",
+        "lineStart": 56,
+        "lineEnd": 76,
+        "columnStart": 7,
+        "columnEnd": 19
+      },
+      "module": "CabolBlaster.Theorems",
+      "name": "increase_branch_can_spend_withdrawal",
+      "leanName": "increase_branch_can_spend_withdrawal"
+    }],
+  "theoremDiagnostics": [{
+      "theorem": "INCREASE-BRANCH-CAN-SPEND-WITHDRAWAL",
+      "sourceLocation": {
+        "filename": "test/contracts/bank_02_mutual_exclusion_increase_branch_defect.cabol",
+        "lineStart": 56,
+        "lineEnd": 76,
+        "columnStart": 7,
+        "columnEnd": 19
+      },
+      "module": "CabolBlaster.Obligations",
+      "validContext": "cabolBlasterDiagnostic_increase_branch_can_spend_withdrawal_valid_context",
+      "sourceHypotheses": "cabolBlasterDiagnostic_increase_branch_can_spend_withdrawal_source_hypotheses",
+      "hypotheses": "cabolBlasterDiagnostic_increase_branch_can_spend_withdrawal_hypotheses",
+      "goal": "cabolBlasterDiagnostic_increase_branch_can_spend_withdrawal_goal",
+      "obligation": "cabolBlasterDiagnostic_increase_branch_can_spend_withdrawal_obligation"
+    }]
+}

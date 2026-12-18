@@ -2,9 +2,14 @@
 
 **Updated** 2026-12-18
 
-**Current product state** is **15/24** at signed revision `374170a68`.
-The registry counts 9 direct proofs and 6 refinements. Earlier receipts
-are historical unless they match this campaign revision.
+**Current product state** is **15/24** at signed proof revision `a83ba3f52`:
+9 direct proofs and 6 refinements. All 15 products and all 6 UniversalLifts
+were rebuilt and resealed after the runner cache-freshness fix `3019dd35d`
+invalidated the previous runner identity. The fresh status gate first rejected
+those stale receipts; no evidence check was relaxed. New immutable attempts
+use fresh imported scripts, vendor-only dependency caches, the official writer
+and live classifier. Every product and lift final was separately checked to
+use only `propext`, `Classical.choice` and `Quot.sound`. Nine rows remain open.
 
 ## Integrated verification replay
 
@@ -16,32 +21,27 @@ exclude lift generation and receipt verification.
 
 | Fixture | Attempt | Direct wall seconds | Product proof |
 | --- | ---: | ---: | --- |
-| nft-sale | 18 | 225.5 | Direct |
-| vesting | 15 | 595.6 | Direct |
-| treasury | 2 | 286.5 | Direct |
-| tipjar | 6 | 256.7 | Direct |
-| mutual-exclusion | 2 | 265.9 | Direct |
-| increase | 4 | 289.1 | Direct |
-| cheques | 3 | 543.2 | Direct |
-| free-pass | 4 | 530.8 | Direct |
-| almost-there | 5 | 895.8 | Direct |
-| bank | 13 | 226.9 | UniversalLift |
-| lifecycle | 5 | 369.3 | UniversalLift |
-| misconfiguration | 5 | 142.5 | UniversalLift |
-| no-mint | 5 | 203.4 | UniversalLift |
-| self-collision | 3 | 193.6 | UniversalLift |
-| transfer | 7 | 364.2 | UniversalLift (reverse only) |
-
-The generator passed 480 checks and the two generated trees matched
-for all 24 fixtures. Compared with v0.5.0, 21 Flat, UPLC and single-CBOR
-triples are identical. The three revised bounds are treasury (two inputs),
-self-collision (three inputs) and transfer (three inputs and three outputs).
+| nft-sale | 19 | 98.3 | Direct |
+| vesting | 16 | 256.9 | Direct |
+| treasury | 3 | 147.2 | Direct |
+| tipjar | 7 | 117.6 | Direct |
+| mutual-exclusion | 3 | 29.3 | Direct |
+| increase | 5 | 28.9 | Direct |
+| cheques | 4 | 288.8 | Direct |
+| free-pass | 5 | 479.6 | Direct |
+| almost-there | 6 | 1336.6 | Direct |
+| bank | 14 | 54.2 | UniversalLift |
+| lifecycle | 6 | 70.1 | UniversalLift |
+| misconfiguration | 6 | 39.0 | UniversalLift |
+| no-mint | 6 | 67.3 | UniversalLift |
+| self-collision | 4 | 63.6 | UniversalLift |
+| transfer | 8 | 93.7 | UniversalLift (reverse only) |
 
 ### Verification checks
 
-* The live status and drift checks agreed on 15 products at the proof
-  revision. Under host load, Nix resolution sometimes timed out before a
-  proof started or while recording a successful run. For the final registry
+* The live registry agrees on 15 products at the proof revision. Earlier
+  runs under host load sometimes timed out in Nix resolution before a proof
+  started or while recording a successful run. For the final registry
   check, resolve the pinned tools once in the status process before
   classifying the rows. A failed resolution is inconclusive.
 * A clean local clone of `c8bd15eb3` passed both `make test-blaster-status`
@@ -208,8 +208,13 @@ the reference evaluator at 16 and 64 fuel. The manifest runner tests passed.
   for all six output permutations, with the current script spending the
   second input, using only the three standard axioms. The reference CEK
   accepts each at 10,000 steps. Missing-payment and four-output controls
-  explicitly reject even with a state-preserving replay. Product
-  qualification remains pending; no receipt has been issued for the new bound.
+  explicitly reject even with a state-preserving replay. A separate scratch
+  control also proves the complete hypotheses and accepts with 100 extra
+  canonical policies in the borrower payment; this is not an arbitrary-domain
+  fuel proof. The unchanged generated Theorems attempt was stopped after
+  about 10m40s while sampled in optimizer/evaluator activity, with no solver
+  verdict (exit 143, not the 3,600-second timeout). Qualification remains
+  inconclusive; no receipt has been issued for the new bound.
 
 At the previous signed milestone, `test/blaster_witness/run.sh` passed for twin-bank,
 lending and free-mint after fresh Prepared/Obligations builds. Each printed

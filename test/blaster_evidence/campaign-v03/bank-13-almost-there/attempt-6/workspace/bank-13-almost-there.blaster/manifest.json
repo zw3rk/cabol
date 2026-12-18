@@ -1,0 +1,123 @@
+{
+  "contract": "BANK-13-ALMOST-THERE-CHEQUE-ID-DEFECT",
+  "purpose": "SPENDING",
+  "source": {
+    "filename": "test/contracts/bank_13_almost_there_cheque_id_defect.cabol"
+  },
+  "artifacts": {
+    "uplc": "artifacts/bank_13_almost_there_cheque_id_defect.uplc",
+    "flat": "artifacts/bank_13_almost_there_cheque_id_defect.flat",
+    "singleCborHex": "artifacts/bank_13_almost_there_cheque_id_defect.single-cbor.hex"
+  },
+  "lean": {
+    "toolchain": "leanprover/lean4:v4.24.0",
+    "root": "CabolBlaster.lean",
+    "rootTarget": "CabolBlaster",
+    "spec": "CabolBlaster/Spec.lean",
+    "prepared": "CabolBlaster/Prepared.lean",
+    "obligations": "CabolBlaster/Obligations.lean",
+    "theorems": "CabolBlaster/Theorems.lean",
+    "diagnostics": "CabolBlaster/Diagnostics.lean",
+    "optimize": "CabolBlaster/Optimize.lean",
+    "buildTargets": [
+      "CabolBlaster.Spec",
+      "CabolBlaster.Prepared",
+      "CabolBlaster.Obligations",
+      "CabolBlaster.Theorems",
+      "CabolBlaster.Diagnostics",
+      "CabolBlaster.Optimize"
+    ],
+    "prepFuel": 10000,
+    "solverTimeoutSeconds": 10
+  },
+  "requirements": {
+    "runner": "scripts/run_blaster_manifest.sh",
+    "requiredCommands": ["lake", "git", "cvc5", "z3"],
+    "nixFallback": "nix develop . --command lake",
+    "wallClockTimeoutEnv": "BLASTER_LAKE_TIMEOUT_SECONDS"
+  },
+  "proofPreparation": {
+    "recursiveUplc": true,
+    "recursiveListWalker": false,
+    "preparedPhase": "recursive-uplc",
+    "uplcTextBytes": 47654,
+    "uplcTextLines": 240,
+    "uplcBuiltinCount": 61
+  },
+  "blasterDependencies": {
+    "PlutusCoreBlaster": {
+      "url": "https://github.com/input-output-hk/PlutusCoreBlaster",
+      "rev": "0cc9b4604afc33eb3df9c1d44faeeadf63044869"
+    },
+    "CardanoLedgerApiBlaster": {
+      "url": "https://github.com/input-output-hk/CardanoLedgerApiBlaster",
+      "rev": "577e3eb03b5be09354cfdb1c0d0c12e9e16541a0"
+    },
+    "Lean-blaster": {
+      "url": "https://github.com/input-output-hk/Lean-blaster",
+      "rev": "402f6d22c1fc42e6e26255faac77e15b2450e4ab"
+    }
+  },
+  "theorems": ["AMOUNT-SIGNATURE-CAN-USE-DIFFERENT-CHEQUE-ID"],
+  "theoremParameters": [],
+  "sourceTheorems": [{
+      "theorem": "AMOUNT-SIGNATURE-CAN-USE-DIFFERENT-CHEQUE-ID",
+      "leanName": "amount_signature_can_use_different_cheque_id",
+      "leanTheorem": {
+        "module": "CabolBlaster.Theorems",
+        "name": "amount_signature_can_use_different_cheque_id"
+      },
+      "diagnostics": {
+        "module": "CabolBlaster.Obligations",
+        "validContext": "cabolBlasterDiagnostic_amount_signature_can_use_different_cheque_id_valid_context",
+        "sourceHypotheses": "cabolBlasterDiagnostic_amount_signature_can_use_different_cheque_id_source_hypotheses",
+        "hypotheses": "cabolBlasterDiagnostic_amount_signature_can_use_different_cheque_id_hypotheses",
+        "goal": "cabolBlasterDiagnostic_amount_signature_can_use_different_cheque_id_goal",
+        "obligation": "cabolBlasterDiagnostic_amount_signature_can_use_different_cheque_id_obligation"
+      },
+      "forPurpose": "SPENDING",
+      "forPurposeSource": "explicit",
+      "sourceLocation": {
+        "filename": "test/contracts/bank_13_almost_there_cheque_id_defect.cabol",
+        "lineStart": 75,
+        "lineEnd": 120,
+        "columnStart": 7,
+        "columnEnd": 19
+      },
+      "assumeValidLedgerContext": true,
+      "assumptions": ["VALID LEDGER CONTEXT"],
+      "parameters": [],
+      "direction": "predicates-imply-accepts",
+      "conclusion": "CURRENT-REDEEMER CONSTR-TAG IS 2 AND CURRENT-REDEEMER DATA-FIELD 0 EQUAL TO REDEEMED-CHEQUE-ID OF ACCOUNT-REDEEMER AND CURRENT-REDEEMER DATA-FIELD 1 EQUAL TO CHEQUE-AMOUNT OF ACCOUNT-REDEEMER AND CURRENT-REDEEMER DATA-FIELD 2 EQUAL TO CHEQUE-KEY OF ACCOUNT-REDEEMER AND FUNCTION VERIFY-ED25519-SIGNATURE(CHEQUE-KEY OF ACCOUNT-REDEEMER, FUNCTION SERIALISE-DATA(CHEQUE-AMOUNT OF ACCOUNT-REDEEMER), CHEQUE-SIGNATURE OF ACCOUNT-REDEEMER) IS TRUE AND INPUT 0 AT SCRIPT-HASH BANK-SCRIPT AND INPUTS AT SCRIPT-HASH ACCOUNT-SCRIPT COUNT 1 AND INPUT 1 AT SCRIPT-HASH ACCOUNT-SCRIPT WITH DATUM-FIELD 0 EQUAL TO ACCOUNT-BALANCE OF ACCOUNT-DATUM AND INPUT 1 AT SCRIPT-HASH ACCOUNT-SCRIPT WITH DATUM-FIELD 2 EQUAL TO VALID-CHEQUE-IDS-BEFORE OF ACCOUNT-REDEEMER AND OUTPUTS AT SCRIPT-HASH ACCOUNT-SCRIPT COUNT 1 AND OUTPUT 0 AT SCRIPT-HASH ACCOUNT-SCRIPT WITH DATUM-FIELD 0 EQUAL TO ACCOUNT-BALANCE-AFTER OF ACCOUNT-REDEEMER AND OUTPUT 0 AT SCRIPT-HASH ACCOUNT-SCRIPT WITH DATUM-FIELD 1 EQUAL TO OWNER-PKH OF ACCOUNT-DATUM AND OUTPUT 0 AT SCRIPT-HASH ACCOUNT-SCRIPT WITH DATUM-FIELD 2 EQUAL TO VALID-CHEQUE-IDS-AFTER OF ACCOUNT-REDEEMER AND OUTPUT 2 AT ADDRESS ATTACKER-ADDRESS OF ACCOUNT-REDEEMER WITH LOVELACE AT LEAST CHEQUE-AMOUNT OF ACCOUNT-REDEEMER AND FUNCTION EQ-INTEGER(ACCOUNT-BALANCE-AFTER OF ACCOUNT-REDEEMER, FUNCTION SUBTRACT-INTEGER(ACCOUNT-BALANCE OF ACCOUNT-DATUM, CHEQUE-AMOUNT OF ACCOUNT-REDEEMER)) IS TRUE AND FUNCTION EQUALS-BYTES(FUNCTION BLAKE2B-224(CHEQUE-KEY OF ACCOUNT-REDEEMER), OWNER-PKH OF ACCOUNT-DATUM) IS TRUE THEN SCRIPT ACCEPTS",
+      "predicates": ["CURRENT-REDEEMER CONSTR-TAG IS 2", "CURRENT-REDEEMER DATA-FIELD 0 EQUAL TO REDEEMED-CHEQUE-ID OF ACCOUNT-REDEEMER", "CURRENT-REDEEMER DATA-FIELD 1 EQUAL TO CHEQUE-AMOUNT OF ACCOUNT-REDEEMER", "CURRENT-REDEEMER DATA-FIELD 2 EQUAL TO CHEQUE-KEY OF ACCOUNT-REDEEMER", "FUNCTION VERIFY-ED25519-SIGNATURE(CHEQUE-KEY OF ACCOUNT-REDEEMER, FUNCTION SERIALISE-DATA(CHEQUE-AMOUNT OF ACCOUNT-REDEEMER), CHEQUE-SIGNATURE OF ACCOUNT-REDEEMER) IS TRUE", "INPUT 0 AT SCRIPT-HASH BANK-SCRIPT", "INPUTS AT SCRIPT-HASH ACCOUNT-SCRIPT COUNT 1", "INPUT 1 AT SCRIPT-HASH ACCOUNT-SCRIPT WITH DATUM-FIELD 0 EQUAL TO ACCOUNT-BALANCE OF ACCOUNT-DATUM", "INPUT 1 AT SCRIPT-HASH ACCOUNT-SCRIPT WITH DATUM-FIELD 2 EQUAL TO VALID-CHEQUE-IDS-BEFORE OF ACCOUNT-REDEEMER", "OUTPUTS AT SCRIPT-HASH ACCOUNT-SCRIPT COUNT 1", "OUTPUT 0 AT SCRIPT-HASH ACCOUNT-SCRIPT WITH DATUM-FIELD 0 EQUAL TO ACCOUNT-BALANCE-AFTER OF ACCOUNT-REDEEMER", "OUTPUT 0 AT SCRIPT-HASH ACCOUNT-SCRIPT WITH DATUM-FIELD 1 EQUAL TO OWNER-PKH OF ACCOUNT-DATUM", "OUTPUT 0 AT SCRIPT-HASH ACCOUNT-SCRIPT WITH DATUM-FIELD 2 EQUAL TO VALID-CHEQUE-IDS-AFTER OF ACCOUNT-REDEEMER", "OUTPUT 2 AT ADDRESS ATTACKER-ADDRESS OF ACCOUNT-REDEEMER WITH LOVELACE AT LEAST CHEQUE-AMOUNT OF ACCOUNT-REDEEMER", "FUNCTION EQ-INTEGER(ACCOUNT-BALANCE-AFTER OF ACCOUNT-REDEEMER, FUNCTION SUBTRACT-INTEGER(ACCOUNT-BALANCE OF ACCOUNT-DATUM, CHEQUE-AMOUNT OF ACCOUNT-REDEEMER)) IS TRUE", "FUNCTION EQUALS-BYTES(FUNCTION BLAKE2B-224(CHEQUE-KEY OF ACCOUNT-REDEEMER), OWNER-PKH OF ACCOUNT-DATUM) IS TRUE"]
+    }],
+  "theoremDeclarations": [{
+      "theorem": "AMOUNT-SIGNATURE-CAN-USE-DIFFERENT-CHEQUE-ID",
+      "sourceLocation": {
+        "filename": "test/contracts/bank_13_almost_there_cheque_id_defect.cabol",
+        "lineStart": 75,
+        "lineEnd": 120,
+        "columnStart": 7,
+        "columnEnd": 19
+      },
+      "module": "CabolBlaster.Theorems",
+      "name": "amount_signature_can_use_different_cheque_id",
+      "leanName": "amount_signature_can_use_different_cheque_id"
+    }],
+  "theoremDiagnostics": [{
+      "theorem": "AMOUNT-SIGNATURE-CAN-USE-DIFFERENT-CHEQUE-ID",
+      "sourceLocation": {
+        "filename": "test/contracts/bank_13_almost_there_cheque_id_defect.cabol",
+        "lineStart": 75,
+        "lineEnd": 120,
+        "columnStart": 7,
+        "columnEnd": 19
+      },
+      "module": "CabolBlaster.Obligations",
+      "validContext": "cabolBlasterDiagnostic_amount_signature_can_use_different_cheque_id_valid_context",
+      "sourceHypotheses": "cabolBlasterDiagnostic_amount_signature_can_use_different_cheque_id_source_hypotheses",
+      "hypotheses": "cabolBlasterDiagnostic_amount_signature_can_use_different_cheque_id_hypotheses",
+      "goal": "cabolBlasterDiagnostic_amount_signature_can_use_different_cheque_id_goal",
+      "obligation": "cabolBlasterDiagnostic_amount_signature_can_use_different_cheque_id_obligation"
+    }]
+}

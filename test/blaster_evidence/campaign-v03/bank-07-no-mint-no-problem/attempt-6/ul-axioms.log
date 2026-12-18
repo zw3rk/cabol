@@ -1,0 +1,2 @@
+[run_lake_timeout] wall=300s cmd: /nix/store/9yqfk4j4ax9npy258c7sf0jmwipz36dv-cabol-blaster-proof-tools/bin/lake env lean --stdin
+'bank07_pinned_to_original' depends on axioms: [propext, Classical.choice, Quot.sound]

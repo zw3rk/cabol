@@ -1,0 +1,123 @@
+{
+  "contract": "BANK-05-MISCONFIGURATION-FAKE-CONFIG-DEFECT",
+  "purpose": "SPENDING",
+  "source": {
+    "filename": "/Users/angerman/Projects/zw3rk/cabol-wt-v04-blaster/test/contracts/bank_05_misconfiguration_fake_config_defect.cabol"
+  },
+  "artifacts": {
+    "uplc": "artifacts/bank_05_misconfiguration_fake_config_defect.uplc",
+    "flat": "artifacts/bank_05_misconfiguration_fake_config_defect.flat",
+    "singleCborHex": "artifacts/bank_05_misconfiguration_fake_config_defect.single-cbor.hex"
+  },
+  "lean": {
+    "toolchain": "leanprover/lean4:v4.24.0",
+    "root": "CabolBlaster.lean",
+    "rootTarget": "CabolBlaster",
+    "spec": "CabolBlaster/Spec.lean",
+    "prepared": "CabolBlaster/Prepared.lean",
+    "obligations": "CabolBlaster/Obligations.lean",
+    "theorems": "CabolBlaster/Theorems.lean",
+    "diagnostics": "CabolBlaster/Diagnostics.lean",
+    "optimize": "CabolBlaster/Optimize.lean",
+    "buildTargets": [
+      "CabolBlaster.Spec",
+      "CabolBlaster.Prepared",
+      "CabolBlaster.Obligations",
+      "CabolBlaster.Theorems",
+      "CabolBlaster.Diagnostics",
+      "CabolBlaster.Optimize"
+    ],
+    "prepFuel": 10000,
+    "solverTimeoutSeconds": 10
+  },
+  "requirements": {
+    "runner": "scripts/run_blaster_manifest.sh",
+    "requiredCommands": ["lake", "git", "cvc5", "z3"],
+    "nixFallback": "nix develop . --command lake",
+    "wallClockTimeoutEnv": "BLASTER_LAKE_TIMEOUT_SECONDS"
+  },
+  "proofPreparation": {
+    "recursiveUplc": true,
+    "recursiveListWalker": false,
+    "preparedPhase": "recursive-uplc",
+    "uplcTextBytes": 33087,
+    "uplcTextLines": 190,
+    "uplcBuiltinCount": 39
+  },
+  "blasterDependencies": {
+    "PlutusCoreBlaster": {
+      "url": "https://github.com/input-output-hk/PlutusCoreBlaster",
+      "rev": "0cc9b4604afc33eb3df9c1d44faeeadf63044869"
+    },
+    "CardanoLedgerApiBlaster": {
+      "url": "https://github.com/input-output-hk/CardanoLedgerApiBlaster",
+      "rev": "577e3eb03b5be09354cfdb1c0d0c12e9e16541a0"
+    },
+    "Lean-blaster": {
+      "url": "https://github.com/input-output-hk/Lean-blaster",
+      "rev": "402f6d22c1fc42e6e26255faac77e15b2450e4ab"
+    }
+  },
+  "theorems": ["FAKE-CONFIG-CAN-DRAIN-BANK"],
+  "theoremParameters": [],
+  "sourceTheorems": [{
+      "theorem": "FAKE-CONFIG-CAN-DRAIN-BANK",
+      "leanName": "fake_config_can_drain_bank",
+      "leanTheorem": {
+        "module": "CabolBlaster.Theorems",
+        "name": "fake_config_can_drain_bank"
+      },
+      "diagnostics": {
+        "module": "CabolBlaster.Obligations",
+        "validContext": "cabolBlasterDiagnostic_fake_config_can_drain_bank_valid_context",
+        "sourceHypotheses": "cabolBlasterDiagnostic_fake_config_can_drain_bank_source_hypotheses",
+        "hypotheses": "cabolBlasterDiagnostic_fake_config_can_drain_bank_hypotheses",
+        "goal": "cabolBlasterDiagnostic_fake_config_can_drain_bank_goal",
+        "obligation": "cabolBlasterDiagnostic_fake_config_can_drain_bank_obligation"
+      },
+      "forPurpose": "SPENDING",
+      "forPurposeSource": "explicit",
+      "sourceLocation": {
+        "filename": "/Users/angerman/Projects/zw3rk/cabol-wt-v04-blaster/test/contracts/bank_05_misconfiguration_fake_config_defect.cabol",
+        "lineStart": 73,
+        "lineEnd": 109,
+        "columnStart": 7,
+        "columnEnd": 19
+      },
+      "assumeValidLedgerContext": true,
+      "assumptions": ["VALID LEDGER CONTEXT"],
+      "parameters": [],
+      "direction": "predicates-imply-accepts",
+      "conclusion": "REFERENCE-INPUTS CONTAIN FAKE-CONFIG-UTXO COUNT 1 AND INPUTS AT SCRIPT-HASH BANK-SCRIPT COUNT 1 AND INPUTS AT SCRIPT-HASH FAKE-ACCOUNT-SCRIPT COUNT 1 AND INPUT 1 AT SCRIPT-HASH FAKE-ACCOUNT-SCRIPT CONTAINING ASSET \"\\018\\018\\018\\018\\018\\018\\018\\018\\018\\018\\018\\018\\018\\018\\018\\018\\018\\018\\018\\018\\018\\018\\018\\018\\018\\018\\018U\" \"A\" TOTAL-QUANTITY 1 AND INPUT 1 AT SCRIPT-HASH FAKE-ACCOUNT-SCRIPT WITH DATUM-FIELD 0 EQUAL TO FAKE-ACCOUNT-BALANCE OF BANK-REDEEMER AND OUTPUTS AT SCRIPT-HASH BANK-SCRIPT COUNT 1 AND OUTPUT 0 AT SCRIPT-HASH BANK-SCRIPT WITH LOVELACE TOTAL-QUANTITY BANK-LOVELACE-AFTER OF BANK-REDEEMER AND INPUT 0 AT SCRIPT-HASH BANK-SCRIPT WITH LOVELACE TOTAL-QUANTITY BANK-LOVELACE-BEFORE OF BANK-REDEEMER AND OUTPUTS AT SCRIPT-HASH FAKE-ACCOUNT-SCRIPT COUNT 1 AND OUTPUT 1 AT SCRIPT-HASH FAKE-ACCOUNT-SCRIPT WITH DATUM-FIELD 0 EQUAL TO 0 AND OUTPUTS AT ADDRESS ATTACKER-ADDRESS OF BANK-REDEEMER WITH LOVELACE AT LEAST WITHDRAWN-LOVELACE OF BANK-REDEEMER COUNT AT LEAST 1 AND FUNCTION EQ-INTEGER(0, FUNCTION ADD-INTEGER(FAKE-ACCOUNT-BALANCE OF BANK-REDEEMER, FUNCTION SUBTRACT-INTEGER(BANK-LOVELACE-AFTER OF BANK-REDEEMER, BANK-LOVELACE-BEFORE OF BANK-REDEEMER))) IS TRUE THEN SCRIPT ACCEPTS",
+      "predicates": ["REFERENCE-INPUTS CONTAIN FAKE-CONFIG-UTXO COUNT 1", "INPUTS AT SCRIPT-HASH BANK-SCRIPT COUNT 1", "INPUTS AT SCRIPT-HASH FAKE-ACCOUNT-SCRIPT COUNT 1", "INPUT 1 AT SCRIPT-HASH FAKE-ACCOUNT-SCRIPT CONTAINING ASSET \"\\018\\018\\018\\018\\018\\018\\018\\018\\018\\018\\018\\018\\018\\018\\018\\018\\018\\018\\018\\018\\018\\018\\018\\018\\018\\018\\018U\" \"A\" TOTAL-QUANTITY 1", "INPUT 1 AT SCRIPT-HASH FAKE-ACCOUNT-SCRIPT WITH DATUM-FIELD 0 EQUAL TO FAKE-ACCOUNT-BALANCE OF BANK-REDEEMER", "OUTPUTS AT SCRIPT-HASH BANK-SCRIPT COUNT 1", "OUTPUT 0 AT SCRIPT-HASH BANK-SCRIPT WITH LOVELACE TOTAL-QUANTITY BANK-LOVELACE-AFTER OF BANK-REDEEMER", "INPUT 0 AT SCRIPT-HASH BANK-SCRIPT WITH LOVELACE TOTAL-QUANTITY BANK-LOVELACE-BEFORE OF BANK-REDEEMER", "OUTPUTS AT SCRIPT-HASH FAKE-ACCOUNT-SCRIPT COUNT 1", "OUTPUT 1 AT SCRIPT-HASH FAKE-ACCOUNT-SCRIPT WITH DATUM-FIELD 0 EQUAL TO 0", "OUTPUTS AT ADDRESS ATTACKER-ADDRESS OF BANK-REDEEMER WITH LOVELACE AT LEAST WITHDRAWN-LOVELACE OF BANK-REDEEMER COUNT AT LEAST 1", "FUNCTION EQ-INTEGER(0, FUNCTION ADD-INTEGER(FAKE-ACCOUNT-BALANCE OF BANK-REDEEMER, FUNCTION SUBTRACT-INTEGER(BANK-LOVELACE-AFTER OF BANK-REDEEMER, BANK-LOVELACE-BEFORE OF BANK-REDEEMER))) IS TRUE"]
+    }],
+  "theoremDeclarations": [{
+      "theorem": "FAKE-CONFIG-CAN-DRAIN-BANK",
+      "sourceLocation": {
+        "filename": "/Users/angerman/Projects/zw3rk/cabol-wt-v04-blaster/test/contracts/bank_05_misconfiguration_fake_config_defect.cabol",
+        "lineStart": 73,
+        "lineEnd": 109,
+        "columnStart": 7,
+        "columnEnd": 19
+      },
+      "module": "CabolBlaster.Theorems",
+      "name": "fake_config_can_drain_bank",
+      "leanName": "fake_config_can_drain_bank"
+    }],
+  "theoremDiagnostics": [{
+      "theorem": "FAKE-CONFIG-CAN-DRAIN-BANK",
+      "sourceLocation": {
+        "filename": "/Users/angerman/Projects/zw3rk/cabol-wt-v04-blaster/test/contracts/bank_05_misconfiguration_fake_config_defect.cabol",
+        "lineStart": 73,
+        "lineEnd": 109,
+        "columnStart": 7,
+        "columnEnd": 19
+      },
+      "module": "CabolBlaster.Obligations",
+      "validContext": "cabolBlasterDiagnostic_fake_config_can_drain_bank_valid_context",
+      "sourceHypotheses": "cabolBlasterDiagnostic_fake_config_can_drain_bank_source_hypotheses",
+      "hypotheses": "cabolBlasterDiagnostic_fake_config_can_drain_bank_hypotheses",
+      "goal": "cabolBlasterDiagnostic_fake_config_can_drain_bank_goal",
+      "obligation": "cabolBlasterDiagnostic_fake_config_can_drain_bank_obligation"
+    }]
+}
