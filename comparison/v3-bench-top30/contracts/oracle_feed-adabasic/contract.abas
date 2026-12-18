@@ -1,0 +1,75 @@
+' Oracle price-feed update with freshness window and
+' multi-signer quorum (Top-30 #23, Wave 2A
+' Batch 2). SPENDING. Baked oracle keys
+' (0xD7*28, 0xD8*28, 0xD9*28), freshness window
+' 60000 ms. Datum Constr 0 [price, ts, seq].
+' Redeemer Constr 0 [newPrice, newTs, newSeq]
+' Update. At least two of the three oracle keys
+' must sign. newPrice positive, newTs strictly
+' after the datum ts, newSeq exactly seq + 1.
+' The validity range must start at or after
+' newTs and end at or before newTs + 60000
+' (closed finite bounds). Exactly one input at
+' this script; one continuation keeps the input
+' lovelace and carries the updated datum.
+CONTRACT OracleFeed
+TARGET Cardano.PlutusV3
+
+CONST O1 AS PaymentKeyHash = PaymentKeyHash("d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7")
+CONST O2 AS PaymentKeyHash = PaymentKeyHash("d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8")
+CONST O3 AS PaymentKeyHash = PaymentKeyHash("d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9")
+
+TYPE FeedDatum CONSTR 0
+  Price AS Integer
+  Ts AS Integer
+  Seq AS Integer
+END TYPE
+
+TYPE Update CONSTR 0
+  NewPrice AS Integer
+  NewTs AS Integer
+  NewSeq AS Integer
+END TYPE
+
+VALIDATOR SpendFeed SPENDING CONTEXT Ctx
+  DIM D AS FeedDatum = Ctx.Datum
+  DIM R AS Update = Ctx.Redeemer
+  DIM Own AS ScriptHash = Ctx.OwnScriptHash
+  DIM Quorum AS Integer = 0
+  IF O1 IN Ctx.Signers THEN
+    Quorum = Quorum + 1
+  END IF
+  IF O2 IN Ctx.Signers THEN
+    Quorum = Quorum + 1
+  END IF
+  IF O3 IN Ctx.Signers THEN
+    Quorum = Quorum + 1
+  END IF
+  REQUIRE Quorum >= 2
+  REQUIRE R.NewPrice > 0
+  REQUIRE R.NewTs > D.Ts
+  REQUIRE R.NewSeq = D.Seq + 1
+  REQUIRE VALIDITY_STARTS_AT_OR_AFTER(Ctx.Validity, R.NewTs)
+  REQUIRE VALIDITY_ENDS_AT_OR_BEFORE(Ctx.Validity, R.NewTs + 60000)
+  DIM NIn AS Integer = 0
+  DIM InAda AS Integer = 0
+  FOR EACH Inp IN Ctx.Inputs
+    IF IN_AT_SCRIPT(Inp, Own) THEN
+      NIn = NIn + 1
+      InAda = IN_LOVELACE(Inp)
+    END IF
+  NEXT Inp
+  REQUIRE NIn = 1
+  DIM NOut AS Integer = 0
+  FOR EACH Out IN Ctx.Outputs
+    IF OUTPUT_AT_SCRIPT(Out, Own) THEN
+      NOut = NOut + 1
+      REQUIRE Out.Lovelace = InAda
+      DIM Expected AS FeedDatum = FeedDatum(R.NewPrice, R.NewTs, R.NewSeq)
+      REQUIRE OUTPUT_INLINE_DATUM(Out, FeedDatum) = Expected
+    END IF
+  NEXT Out
+  REQUIRE NOut = 1
+  ACCEPT
+END VALIDATOR
+END CONTRACT

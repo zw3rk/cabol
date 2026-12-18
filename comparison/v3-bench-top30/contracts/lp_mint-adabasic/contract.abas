@@ -1,0 +1,99 @@
+' LP token mint/burn policy (Top-30 #22, Wave 2A
+' Batch 2). MINTING. Baked pool script (0xD4*28),
+' pool NFT (0xD5*28, POOLNFT). LP token name LP
+' under the own policy. Redeemer Constr 0 [amt]
+' Mint: amt positive, some input at the pool script
+' carries the pool NFT, this policy mints exactly
+' one entry (LP, amt), and exactly one output at
+' the pool script carries exactly amt LP.
+' Redeemer Constr 1 [amt] Burn: amt positive, some
+' input at the pool script carries at least amt LP,
+' this policy burns exactly that (LP, -amt) as its
+' only entry, and no LP remains at the pool script
+' outputs. Other tags reject.
+CONTRACT LpMint
+TARGET Cardano.PlutusV3
+
+CONST PoolScript AS ScriptHash = ScriptHash("d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4")
+CONST PoolPol AS PolicyId = PolicyId("d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5")
+CONST PoolName AS AssetName = AssetName("504f4f4c4e4654")
+CONST LpName AS AssetName = AssetName("4c50")
+
+CHOICE LpAction
+  CASE Mint(Amt AS Integer) CONSTR 0
+  CASE Burn(Amt AS Integer) CONSTR 1
+END CHOICE
+
+VALIDATOR MintLp MINTING CONTEXT Ctx
+  DIM Policy AS PolicyId = Ctx.Subject
+  DIM Act AS LpAction = Ctx.Redeemer
+  SELECT CASE Act
+    CASE Mint(Amt)
+      REQUIRE Amt > 0
+      DIM Hits AS Integer = 0
+      FOR EACH Inp IN Ctx.Inputs
+        IF IN_AT_SCRIPT(Inp, PoolScript) AND (IN_ASSET(Inp, PoolPol, PoolName) >= 1) THEN
+          Hits = Hits + 1
+        END IF
+      NEXT Inp
+      REQUIRE Hits >= 1
+      DIM OwnN AS Integer = 0
+      DIM OwnQ AS Integer = 0
+      FOR EACH M IN Ctx.Mint
+        DIM Entry AS MintEntry = M
+        IF Entry.Policy = Policy THEN
+          OwnN = OwnN + 1
+          OwnQ = Entry.Quantity
+          REQUIRE Entry.Token = LpName
+        END IF
+      NEXT M
+      REQUIRE OwnN = 1
+      REQUIRE OwnQ = Amt
+      DIM NOut AS Integer = 0
+      DIM OutQ AS Integer = 0
+      FOR EACH Out IN Ctx.Outputs
+        IF OUTPUT_AT_SCRIPT(Out, PoolScript) THEN
+          NOut = NOut + 1
+          OutQ = OUTPUT_ASSET(Out, Policy, LpName)
+        END IF
+      NEXT Out
+      REQUIRE NOut = 1
+      REQUIRE OutQ = Amt
+      ACCEPT
+    CASE Burn(Amt)
+      REQUIRE Amt > 0
+      DIM Best AS Integer = 0
+      FOR EACH Inp IN Ctx.Inputs
+        IF IN_AT_SCRIPT(Inp, PoolScript) THEN
+          DIM Q AS Integer = IN_ASSET(Inp, Policy, LpName)
+          IF Q > Best THEN
+            Best = Q
+          END IF
+        END IF
+      NEXT Inp
+      REQUIRE Best >= Amt
+      DIM OwnN2 AS Integer = 0
+      DIM OwnQ2 AS Integer = 0
+      FOR EACH M IN Ctx.Mint
+        DIM Entry2 AS MintEntry = M
+        IF Entry2.Policy = Policy THEN
+          OwnN2 = OwnN2 + 1
+          OwnQ2 = Entry2.Quantity
+          REQUIRE Entry2.Token = LpName
+        END IF
+      NEXT M
+      REQUIRE OwnN2 = 1
+      REQUIRE OwnQ2 = -Amt
+      DIM Left AS Integer = 0
+      FOR EACH Out IN Ctx.Outputs
+        IF OUTPUT_AT_SCRIPT(Out, PoolScript) THEN
+          Left = Left + OUTPUT_ASSET(Out, Policy, LpName)
+        END IF
+      NEXT Out
+      REQUIRE Left = 0
+      ACCEPT
+    CASE ELSE
+      REJECT
+  END SELECT
+END VALIDATOR
+END CONTRACT

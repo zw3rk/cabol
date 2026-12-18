@@ -1,0 +1,94 @@
+{ Oracle price-feed update with freshness window and
+  multi-signer quorum (Top-30 #23, Wave 2A
+  Batch 2). SPENDING. Baked oracle keys
+  (0xD7*28, 0xD8*28, 0xD9*28), freshness window
+  60000 ms. Datum Constr 0 [price, ts, seq].
+  Redeemer Constr 0 [newPrice, newTs, newSeq]
+  Update. At least two of the three oracle keys
+  must sign. newPrice positive, newTs strictly
+  after the datum ts, newSeq exactly seq + 1.
+  The validity range must start at or after
+  newTs and end at or before newTs + 60000
+  (closed finite bounds). Exactly one input at
+  this script; one continuation keeps the input
+  lovelace and carries the updated datum. }
+program OracleFeed;
+uses PlutusV3;
+plutus v3;
+
+const
+  O1: TPubKeyHash =
+    TPubKeyHash('d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7');
+  O2: TPubKeyHash =
+    TPubKeyHash('d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8');
+  O3: TPubKeyHash =
+    TPubKeyHash('d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9');
+
+type
+  TDatum = record [constr 0]
+    Price : Integer;
+    Ts    : Integer;
+    Seq   : Integer;
+  end;
+
+  TUpdate = record [constr 0]
+    NewPrice : Integer;
+    NewTs    : Integer;
+    NewSeq   : Integer;
+  end;
+
+params Ctx: TScriptContext;
+
+var
+  Spend  : TSpendingScript;
+  Datum  : TDatum;
+  Red    : TUpdate;
+  Own    : TScriptHash;
+  Inp    : Data;
+  Out    : TTxOut;
+  NIn    : Integer;
+  InAda  : Integer;
+  NOut   : Integer;
+  Cont   : TTxOut;
+  Next   : TDatum;
+  Quorum : Integer;
+
+begin
+  Spend := Ctx.ScriptInfo as TSpendingScript;
+  Datum := Spend.Datum as TDatum;
+  Red   := Ctx.Redeemer as TUpdate;
+  Own   := OwnScriptHash(Ctx.TxInfo, Spend.TxOutRef);
+  Quorum := 0;
+  if SignedBy(Ctx.TxInfo, O1) then Quorum := Quorum + 1;
+  if SignedBy(Ctx.TxInfo, O2) then Quorum := Quorum + 1;
+  if SignedBy(Ctx.TxInfo, O3) then Quorum := Quorum + 1;
+  require(Quorum >= 2);
+  require(Red.NewPrice > 0);
+  require(Red.NewTs > Datum.Ts);
+  require(Red.NewSeq = Datum.Seq + 1);
+  require(StartsAtOrAfter(Ctx.TxInfo.Validity, Red.NewTs));
+  require(EndsAtOrBefore(Ctx.TxInfo.Validity, Red.NewTs + 60000));
+  NIn := 0;
+  InAda := 0;
+  for Inp in Ctx.TxInfo.Inputs do
+    if Inp.Output.ScriptHash = SomeScript(Own) then
+    begin
+      NIn := NIn + 1;
+      InAda := Inp.Output.Lovelace
+    end;
+  require(NIn = 1);
+  NOut := 0;
+  for Out in Ctx.TxInfo.Outputs do
+    if Out.ScriptHash = SomeScript(Own) then
+    begin
+      NOut := NOut + 1;
+      Cont := Out
+    end;
+  require(NOut = 1);
+  require(Cont.Lovelace = InAda);
+  Next := Cont.InlineDatum as TDatum;
+  require(Next.Price = Red.NewPrice);
+  require(Next.Ts = Red.NewTs);
+  require(Next.Seq = Red.NewSeq);
+  accept
+end.

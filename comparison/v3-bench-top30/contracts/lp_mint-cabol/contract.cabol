@@ -1,0 +1,197 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. TOP30-LP-MINT.
+       AUTHOR. "TOP30-WAVE2A".
+       DATE-WRITTEN. "2026-12-18".
+       SCRIPT-PURPOSE. MINTING.
+      *
+      * LP token mint/burn policy (Top-30 #22,
+      * Wave 2A Batch 2). Baked pool script
+      * (0xD4*28), pool NFT (0xD5*28, POOLNFT).
+      * LP token name LP under the own policy.
+      * Redeemer Constr 0 [amt] Mint: amt positive,
+      * some input at the pool script carries the
+      * pool NFT, this policy mints exactly one
+      * entry (LP, amt), and exactly one output at
+      * the pool script carries exactly amt LP.
+      * Redeemer Constr 1 [amt] Burn: amt positive,
+      * some input at the pool script carries at
+      * least amt LP, this policy burns exactly
+      * that (LP, -amt) as its only entry, and no
+      * LP remains at the pool script outputs.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-CONST.
+          05 WS-POOL PIC X(28) VALUE
+             x"d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4".
+          05 WS-POOL-POL PIC X(28) VALUE
+             x"d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5".
+          05 WS-POOL-NAME PIC X(7) VALUE "POOLNFT".
+          05 WS-LP PIC X(2) VALUE "LP".
+       01 WS-WORK.
+          05 WS-AMT PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-AMT-D USAGE DATA.
+          05 WS-N PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-Q PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-BEST PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-LEFT PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-IDX PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-LEN PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NTH PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-TAG PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-HASH PIC X(28).
+          05 WS-ADDR USAGE DATA.
+          05 WS-OOUT USAGE DATA.
+          05 WS-CRED USAGE DATA.
+      *
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT USAGE DATA TAG 0.
+          02 TX-INFO USAGE DATA TAG 0.
+             03 LP-INPUTS USAGE DATA OCCURS DYNAMIC.
+             03 FILLER USAGE DATA.
+             03 LP-OUTPUTS USAGE DATA OCCURS DYNAMIC.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+          02 LP-REDEEMER USAGE DATA.
+          02 SCRIPT-INFO USAGE DATA.
+             03 FILLER PIC X(1).
+      *
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       VALIDATE-LP.
+           EVALUATE MATCHING LP-REDEEMER
+              WHEN CONSTR 0 (WS-AMT-D)
+                 CALL "data-as-integer" USING WS-AMT-D
+                    RETURNING WS-AMT
+                 PERFORM MINT-ARM
+              WHEN CONSTR 1 (WS-AMT-D)
+                 CALL "data-as-integer" USING WS-AMT-D
+                    RETURNING WS-AMT
+                 PERFORM BURN-ARM
+              WHEN OTHER
+                 REJECT BECAUSE "UNRECOGNISED LP ACTION"
+           END-EVALUATE
+           ACCEPT.
+      *
+       MINT-ARM.
+           IF WS-AMT IS NOT GREATER THAN 0
+              REJECT BECAUSE "MINT AMOUNT MUST BE POSITIVE"
+           END-IF
+           CALL "count-tx-inputs-at-script-with-asset"
+              USING WS-POOL WS-POOL-POL WS-POOL-NAME
+              RETURNING WS-N
+           IF WS-N IS LESS THAN 1
+              REJECT BECAUSE "POOL NFT INPUT REQUIRED"
+           END-IF
+           CALL "count-mint-assets-under-policy"
+              USING CURRENT-POLICY-ID RETURNING WS-N
+           IF WS-N IS NOT EQUAL TO 1
+              REJECT BECAUSE "MUST MINT ONLY THE LP TOKEN"
+           END-IF
+           CALL "value-of-mint-asset"
+              USING CURRENT-POLICY-ID WS-LP RETURNING WS-Q
+           IF WS-Q IS NOT EQUAL TO WS-AMT
+              REJECT BECAUSE "MINTED LP MUST EQUAL AMOUNT"
+           END-IF
+           PERFORM SCAN-OUTPUTS
+           IF WS-N IS NOT EQUAL TO 1
+              REJECT BECAUSE "EXACTLY ONE POOL OUTPUT"
+           END-IF
+           IF WS-Q IS NOT EQUAL TO WS-AMT
+              REJECT BECAUSE "POOL OUTPUT LP MISMATCH"
+           END-IF.
+      *
+       BURN-ARM.
+           IF WS-AMT IS NOT GREATER THAN 0
+              REJECT BECAUSE "BURN AMOUNT MUST BE POSITIVE"
+           END-IF
+           PERFORM SCAN-INPUTS
+           IF WS-BEST IS LESS THAN WS-AMT
+              REJECT BECAUSE "POOL LP INPUT TOO SMALL"
+           END-IF
+           CALL "count-mint-assets-under-policy"
+              USING CURRENT-POLICY-ID RETURNING WS-N
+           IF WS-N IS NOT EQUAL TO 1
+              REJECT BECAUSE "MUST BURN ONLY THE LP TOKEN"
+           END-IF
+           CALL "value-of-mint-asset"
+              USING CURRENT-POLICY-ID WS-LP RETURNING WS-Q
+           COMPUTE WS-LEFT = 0 - WS-AMT
+           IF WS-Q IS NOT EQUAL TO WS-LEFT
+              REJECT BECAUSE "BURNED LP MUST EQUAL AMOUNT"
+           END-IF
+           PERFORM SCAN-OUTPUTS
+           IF WS-LEFT IS NOT EQUAL TO 0
+              REJECT BECAUSE "NO LP MAY REMAIN AT THE POOL"
+           END-IF.
+      *
+       SCAN-INPUTS.
+      *    WS-BEST <- largest LP quantity at a pool input.
+           MOVE 0 TO WS-BEST
+           COMPUTE WS-LEN = LENGTH OF LP-INPUTS
+           PERFORM VARYING WS-IDX FROM 1 BY 1
+               UNTIL WS-IDX > WS-LEN
+               CALL "data-constr-field-data"
+                   USING LP-INPUTS(WS-IDX) 1 RETURNING WS-OOUT
+               CALL "data-constr-field-data"
+                   USING WS-OOUT 0 RETURNING WS-ADDR
+               CALL "data-constr-field-data"
+                   USING WS-ADDR 0 RETURNING WS-CRED
+               CALL "data-constr-tag" USING WS-CRED RETURNING WS-TAG
+               IF WS-TAG IS EQUAL TO 1
+                   CALL "data-constr-field-bytes"
+                       USING WS-CRED 0 RETURNING WS-HASH
+                   IF FUNCTION EQUALS-BYTES(WS-HASH, WS-POOL)
+                       COMPUTE WS-NTH = WS-IDX - 1
+                       CALL "value-of-nth-input-asset"
+                           USING WS-NTH CURRENT-POLICY-ID WS-LP
+                           RETURNING WS-Q
+                       IF WS-Q IS GREATER THAN WS-BEST
+                           MOVE WS-Q TO WS-BEST
+                       END-IF
+                   END-IF
+               END-IF
+           END-PERFORM.
+      *
+       SCAN-OUTPUTS.
+      *    WS-N <- outputs at pool script; WS-Q <- LP on the
+      *    (last) such output; WS-LEFT <- total LP there.
+           MOVE 0 TO WS-N
+           MOVE 0 TO WS-Q
+           MOVE 0 TO WS-LEFT
+           COMPUTE WS-LEN = LENGTH OF LP-OUTPUTS
+           PERFORM VARYING WS-IDX FROM 1 BY 1
+               UNTIL WS-IDX > WS-LEN
+               CALL "data-constr-field-data"
+                   USING LP-OUTPUTS(WS-IDX) 0 RETURNING WS-ADDR
+               CALL "data-constr-field-data"
+                   USING WS-ADDR 0 RETURNING WS-CRED
+               CALL "data-constr-tag" USING WS-CRED RETURNING WS-TAG
+               IF WS-TAG IS EQUAL TO 1
+                   CALL "data-constr-field-bytes"
+                       USING WS-CRED 0 RETURNING WS-HASH
+                   IF FUNCTION EQUALS-BYTES(WS-HASH, WS-POOL)
+                       ADD 1 TO WS-N
+                       COMPUTE WS-NTH = WS-IDX - 1
+                       CALL "value-of-nth-output-asset"
+                           USING WS-NTH CURRENT-POLICY-ID WS-LP
+                           RETURNING WS-Q
+                       ADD WS-Q TO WS-LEFT
+                   END-IF
+               END-IF
+           END-PERFORM.
+      *
+       END CONTRACT TOP30-LP-MINT.

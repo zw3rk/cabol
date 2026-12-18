@@ -1,0 +1,50 @@
+% Oracle price-feed update with freshness window and
+% multi-signer quorum (Top-30 #23, Wave 2A
+% Batch 2). SPENDING. Baked oracle keys
+% (0xD7*28, 0xD8*28, 0xD9*28), freshness window
+% 60000 ms. Datum Constr 0 [price, ts, seq].
+% Redeemer Constr 0 [newPrice, newTs, newSeq]
+% Update. At least two of the three oracle keys
+% must sign. newPrice positive, newTs strictly
+% after the datum ts, newSeq exactly seq + 1.
+% The validity range must start at or after
+% newTs and end at or before newTs + 60000
+% (closed finite bounds). Exactly one input at
+% this script; one continuation keeps the input
+% lovelace and carries the updated datum.
+:- module(oracle_feed, [spend/1]).
+:- use_module(cardano_plutus_v3).
+
+:- data feed_datum/3 = [feed_datum(integer, integer, integer) -> constr(0)].
+:- data feed_update/3 = [feed_update(integer, integer, integer) -> constr(0)].
+
+:- mode(spend(in), semidet).
+spend(script_context(Tx, Redeemer, spending_script(OwnRef, just(Raw)))) :-
+    decode_data(Raw, feed_datum(_Price, Ts, Seq)),
+    decode_data(Redeemer, feed_update(NewPrice, NewTs, NewSeq)),
+    quorum(Tx),
+    NewPrice > 0,
+    NewTs > Ts,
+    NewSeq =:= Seq + 1,
+    validity_starts_at_or_after(Tx, NewTs),
+    Limit is NewTs + 60000,
+    validity_ends_at_or_before(Tx, Limit),
+    own_script_hash(Tx, OwnRef, Own),
+    count_all(I, (tx_input(Tx, I, In), in_output(In, InOut), out_script_hash(InOut, Own)), 1),
+    tx_input(Tx, _, OwnIn),
+    in_out_ref(OwnIn, OwnRefData),
+    own_out_ref(Tx, OwnRef, OwnRefData),
+    in_output(OwnIn, OwnOut),
+    out_lovelace(OwnOut, InAda),
+    count_all(J, (tx_output(Tx, J, O), out_script_hash(O, Own)), 1),
+    tx_output(Tx, _, Cont),
+    out_script_hash(Cont, Own),
+    out_lovelace(Cont, InAda),
+    out_inline_datum(Cont, RawNext),
+    decode_data(RawNext, feed_datum(NewPrice, NewTs, NewSeq)).
+
+quorum(Tx) :-
+    count_all(_, tx_signer(Tx, _, pkh('d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7')), A),
+    count_all(_, tx_signer(Tx, _, pkh('d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8')), B),
+    count_all(_, tx_signer(Tx, _, pkh('d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9')), C),
+    A + B + C >= 2.

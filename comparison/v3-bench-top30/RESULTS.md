@@ -1,11 +1,11 @@
-# Top-30 Batches 1-3 + Wave 2A shootout results (v0.7.0, 20/30)
+# Top-30 Batches 1-3 + Wave 2A shootout results (v0.7.0, 25/30)
 
-Twenty permissive Plutus V3 contracts x five CABOL-family languages, compiled at `-O3` (checked) and `-O3 --unchecked`, evaluated through pinned `pluc` on the shared wire vectors in `vectors.py`.
+Twenty-five permissive Plutus V3 contracts x five CABOL-family languages, compiled at `-O3` (checked) and `-O3 --unchecked`, evaluated through pinned `pluc` on the shared wire vectors in `vectors.py`.
 
 - Result: **PASS**
 - Evaluator: `pluc version 0.2.0` — `/nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc`
   - sha256 `83dfbc92344eb01df30a7c4c4446cb464626dde345d74b358d030986d5654ef8`, pinned store True, rev `d35af1cca52894ca70a53b5a095fe9a1ded8cabd`
-- Git HEAD: `48d185652bbf42e31bd241d6f995cce9488f7dba`
+- Git HEAD: `fff92141f470f8889f2ae6ad066a7ea910d84cfa`
 - Protocol parameters: `/Users/angerman/Projects/zw3rk/cabol-wt-v07-top30/comparison/v3-bench/protocol-parameters.json` (sha256 `66eb079185333cf62ef1efe26c29efce6f32ef6ef17ae44402f67c42fee1b6a7`)
 - Compile (checked): `<exe> compile SRC -O3 -o OUT.uplc`
 - Compile (unchecked): `<exe> compile SRC --unchecked=ledger-context,fault-guards,purpose,payload-shape,purpose-tag,scriptinfo-payload,txinfo-arity,txoutref-walk,field-kinds -O3 -o OUT.uplc`
@@ -115,6 +115,31 @@ Twenty permissive Plutus V3 contracts x five CABOL-family languages, compiled at
 | subs_pay | AdaBasic | 1,081 | 936 | +145 | 56988.0674515 | 49908.1453088 |
 | subs_pay | CardaLog | 1,271 | 1,181 | +90 | 67466.6526458 | 63205.8366374 |
 | subs_pay | Karda | 1,253 | 1,100 | +153 | 65714.5193217 | 58374.7409149 |
+| amm_swap | CABOL | 1,833 | 1,663 | +170 | 96448.0831203 | 87982.0730286 |
+| amm_swap | PasCard | 932 | 854 | +78 | 50219.3141157 | 46246.4725874 |
+| amm_swap | AdaBasic | 910 | 832 | +78 | 49269.8283553 | 45347.9682095 |
+| amm_swap | CardaLog | 1,043 | 976 | +67 | 57239.5325151 | 53853.6695942 |
+| amm_swap | Karda | 967 | 962 | +5 | 51671.5679352 | 50968.1643481 |
+| lp_mint | CABOL | 1,493 | 1,362 | +131 | 71527.5072523 | 65492.8591929 |
+| lp_mint | PasCard | 948 | 794 | +154 | 46436.1696498 | 39142.3471677 |
+| lp_mint | AdaBasic | 944 | 784 | +160 | 46375.4944923 | 38806.2011677 |
+| lp_mint | CardaLog | 1,047 | 923 | +124 | 51525.1619969 | 45821.7278901 |
+| lp_mint | Karda | 993 | 869 | +124 | 49365.0034386 | 43396.4561247 |
+| oracle_feed | CABOL | 1,892 | 1,779 | +113 | 96329.3780516 | 90754.7202069 |
+| oracle_feed | PasCard | 1,063 | 1,063 | +0 | 55018.8622177 | 55018.8622177 |
+| oracle_feed | AdaBasic | 1,030 | 1,030 | +0 | 53476.9613494 | 53476.9613494 |
+| oracle_feed | CardaLog | 1,181 | 1,099 | +82 | 61985.9946676 | 57984.5748344 |
+| oracle_feed | Karda | 1,114 | 1,114 | +0 | 57374.0000593 | 57374.0000593 |
+| gov_vote | CABOL | 287 | 267 | +20 | 14754.630879 | 13786.3216763 |
+| gov_vote | PasCard | 376 | 250 | +126 | 18484.0831061 | 12671.8481378 |
+| gov_vote | AdaBasic | 291 | 212 | +79 | 14576.0236306 | 10749.4987945 |
+| gov_vote | CardaLog | 290 | 217 | +73 | 14608.4525538 | 10994.9054286 |
+| gov_vote | Karda | 377 | 236 | +141 | 18781.1365428 | 11984.6063681 |
+| stake_reward | CABOL | 293 | 268 | +25 | 15154.1299776 | 13940.8990812 |
+| stake_reward | PasCard | 337 | 284 | +53 | 17167.5458843 | 14690.068741 |
+| stake_reward | AdaBasic | 323 | 269 | +54 | 16545.544565 | 13941.6377289 |
+| stake_reward | CardaLog | 308 | 268 | +40 | 15770.9360258 | 13797.9384954 |
+| stake_reward | Karda | 287 | 247 | +40 | 14578.132821 | 12538.226752 |
 
 ## First-accept CPU / memory (checked, then unchecked)
 
@@ -220,6 +245,31 @@ Twenty permissive Plutus V3 contracts x five CABOL-family languages, compiled at
 | subs_pay | AdaBasic | 27,253,715 | 124,698 | 27,559,928 | 112,185 |
 | subs_pay | CardaLog | 34,133,898 | 152,818 | 35,735,694 | 145,603 |
 | subs_pay | Karda | 31,689,777 | 139,232 | 32,350,469 | 127,873 |
+| amm_swap | CABOL | 54,056,243 | 201,640 | 51,671,766 | 187,531 |
+| amm_swap | PasCard | 30,681,917 | 116,727 | 30,527,194 | 107,547 |
+| amm_swap | AdaBasic | 31,776,593 | 115,680 | 30,979,695 | 108,186 |
+| amm_swap | CardaLog | 38,282,831 | 144,252 | 37,592,502 | 137,526 |
+| amm_swap | Karda | 31,777,712 | 113,837 | 31,061,561 | 106,354 |
+| lp_mint | CABOL | 17,393,163 | 74,826 | 18,466,649 | 68,794 |
+| lp_mint | PasCard | 13,552,138 | 60,365 | 14,168,037 | 50,621 |
+| lp_mint | AdaBasic | 13,745,563 | 62,122 | 14,408,037 | 52,121 |
+| lp_mint | CardaLog | 15,702,889 | 70,381 | 17,782,581 | 63,494 |
+| lp_mint | Karda | 16,206,866 | 73,492 | 17,696,207 | 62,748 |
+| oracle_feed | CABOL | 40,337,396 | 171,734 | 39,570,989 | 162,247 |
+| oracle_feed | PasCard | 23,094,537 | 109,493 | 23,094,537 | 109,493 |
+| oracle_feed | AdaBasic | 24,064,414 | 106,723 | 24,064,414 | 106,723 |
+| oracle_feed | CardaLog | 30,395,356 | 131,135 | 30,402,264 | 124,308 |
+| oracle_feed | Karda | 24,796,833 | 109,292 | 24,796,833 | 109,292 |
+| gov_vote | CABOL | 7,938,990 | 22,361 | 7,950,603 | 20,816 |
+| gov_vote | PasCard | 4,482,541 | 23,447 | 6,219,418 | 18,153 |
+| gov_vote | AdaBasic | 4,941,386 | 19,961 | 5,570,545 | 14,625 |
+| gov_vote | CardaLog | 5,284,378 | 20,857 | 4,885,766 | 15,921 |
+| gov_vote | Karda | 5,022,468 | 27,158 | 5,922,761 | 17,289 |
+| stake_reward | CABOL | 7,926,456 | 24,725 | 8,046,972 | 22,612 |
+| stake_reward | PasCard | 6,973,083 | 27,258 | 7,957,210 | 23,507 |
+| stake_reward | AdaBasic | 6,898,650 | 27,247 | 7,607,809 | 22,411 |
+| stake_reward | CardaLog | 6,536,698 | 25,713 | 6,386,674 | 22,209 |
+| stake_reward | Karda | 5,439,010 | 22,426 | 6,168,120 | 18,189 |
 
 ## Verdict parity (business vectors, both modes; structural, checked)
 
@@ -327,6 +377,31 @@ Each cell shows business pass/total (checked = unchecked required) and structura
 | subs_pay | AdaBasic | 10/10 | 10/10 | 1/1 |
 | subs_pay | CardaLog | 10/10 | 10/10 | 1/1 |
 | subs_pay | Karda | 10/10 | 10/10 | 1/1 |
+| amm_swap | CABOL | 13/13 | 13/13 | 1/1 |
+| amm_swap | PasCard | 13/13 | 13/13 | 1/1 |
+| amm_swap | AdaBasic | 13/13 | 13/13 | 1/1 |
+| amm_swap | CardaLog | 13/13 | 13/13 | 1/1 |
+| amm_swap | Karda | 13/13 | 13/13 | 1/1 |
+| lp_mint | CABOL | 12/12 | 12/12 | 1/1 |
+| lp_mint | PasCard | 12/12 | 12/12 | 1/1 |
+| lp_mint | AdaBasic | 12/12 | 12/12 | 1/1 |
+| lp_mint | CardaLog | 12/12 | 12/12 | 1/1 |
+| lp_mint | Karda | 12/12 | 12/12 | 1/1 |
+| oracle_feed | CABOL | 13/13 | 13/13 | 1/1 |
+| oracle_feed | PasCard | 13/13 | 13/13 | 1/1 |
+| oracle_feed | AdaBasic | 13/13 | 13/13 | 1/1 |
+| oracle_feed | CardaLog | 13/13 | 13/13 | 1/1 |
+| oracle_feed | Karda | 13/13 | 13/13 | 1/1 |
+| gov_vote | CABOL | 12/12 | 12/12 | 1/1 |
+| gov_vote | PasCard | 12/12 | 12/12 | 1/1 |
+| gov_vote | AdaBasic | 12/12 | 12/12 | 1/1 |
+| gov_vote | CardaLog | 12/12 | 12/12 | 1/1 |
+| gov_vote | Karda | 12/12 | 12/12 | 1/1 |
+| stake_reward | CABOL | 8/8 | 8/8 | 1/1 |
+| stake_reward | PasCard | 8/8 | 8/8 | 1/1 |
+| stake_reward | AdaBasic | 8/8 | 8/8 | 1/1 |
+| stake_reward | CardaLog | 8/8 | 8/8 | 1/1 |
+| stake_reward | Karda | 8/8 | 8/8 | 1/1 |
 
 ## Notes
 

@@ -1,6 +1,6 @@
 {
   "suite": "v3-bench-top30 Batches 1-3 + Wave 2A (v0.7.0)",
-  "description": "Twenty permissive Plutus V3 contracts (20/30) translated into all five CABOL-family languages (cabol, pascard, adabasic, cardalog, karda), measured through pinned pluc at -O3 checked and -O3 --unchecked with 100% verdict parity required in both modes. Batch 2 adds crypto/bitwise contracts (hns_sig, atomic_swap, dia_oracle17, zk_password, ibc_trace25). Batch 3 adds usdcx_mint, amm_pool, vault_v3, pricebet (scalus3/scalus) and midgard_sig (Anastasia-Labs/midgard). Wave 2A Batch 1 adds five original SPENDING translations of classic real-world Cardano protocol shapes (lend_liquid, order_fill, auction_bid, stream_pay, subs_pay); these are CABOL-family originals with no pinned upstream file, documented per contract below.",
+  "description": "Twenty-five permissive Plutus V3 contracts (25/30) translated into all five CABOL-family languages (cabol, pascard, adabasic, cardalog, karda), measured through pinned pluc at -O3 checked and -O3 --unchecked with 100% verdict parity required in both modes. Batch 2 adds crypto/bitwise contracts (hns_sig, atomic_swap, dia_oracle17, zk_password, ibc_trace25). Batch 3 adds usdcx_mint, amm_pool, vault_v3, pricebet (scalus3/scalus) and midgard_sig (Anastasia-Labs/midgard). Wave 2A Batch 1 adds five original SPENDING translations of classic real-world Cardano protocol shapes (lend_liquid, order_fill, auction_bid, stream_pay, subs_pay); these are CABOL-family originals with no pinned upstream file, documented per contract below. Wave 2A Batch 2 adds five original translations (amm_swap, lp_mint, oracle_feed, gov_vote VOTING, stake_reward REWARDING); these are CABOL-family originals with no pinned upstream file, documented per contract below.",
   "source_of_ranking": "/tmp/cabol-corpus-study/IN_DEPTH_STUDY.md section 5 (Top-30 blueprint) and study_data.json top30 picks; cached sources in /tmp/cabol-v04-w1/srcs/",
   "contracts": [
     {
@@ -461,6 +461,116 @@
         "redeemer": "Constr 0 [] Pay | Constr 1 [] Cancel",
         "semantics": "Exactly one script input holding locked lovelace. Pay: subscriber signs, finite validity lower >= nextDue, locked>=amount, merchant paid >= amount, one continuation (locked-amount, nextDue+period, rounds+1). Cancel: subscriber signs, no continuation, subscriber repaid >= locked.",
         "narrowing": "Original Wave 2A translation of a prepaid subscription pot; failed-payment grace and token-denominated billing are out of scope."
+      }
+    },
+    {
+      "repo": "cabol-wt-v07-top30 (Wave 2A Batch 2 originals)",
+      "commit_sha": "",
+      "raw_url": "",
+      "file_path": "comparison/v3-bench-top30/contracts/amm_swap-<lang>/contract.<ext>",
+      "license": "Apache-2.0",
+      "category": "amm-swap",
+      "size_tier": "small",
+      "loc": 0,
+      "rank": 21,
+      "slug": "amm_swap",
+      "upstream_language": "native (Wave 2A Batch 2 original)",
+      "bytes": 0,
+      "wire_abi": {
+        "purpose": "SPENDING",
+        "script_parameters": "baked tokenA (0xB0*28, TA), tokenB (0xB1*28, TB), fee 997/1000 (vectors: reserves 1000/2000, pool lovelace 2 ADA)",
+        "datum": "Constr 0 [r0, r1]",
+        "redeemer": "Constr 0 [amountIn, amountOut, minOut, trader] (tokenA in, tokenB out; single direction)",
+        "semantics": "Exactly one script input. Trader signs; amountIn>0, amountOut>0, amountOut>=minOut; fee-adjusted invariant (r0*1000+amountIn*997)*(r1-amountOut) >= r0*1000*r1; trader paid >= amountOut of tokenB at a payment-key output; one continuation keeps input lovelace with datum [r0+amountIn, r1-amountOut] and exact TA/TB quantities.",
+        "narrowing": "Original Wave 2A Batch 2 directional AMM swap with explicit amountOut (distinct ABI from the Batch-3 amm_pool quote-computing swap, whose fee is applied inside the quote); reverse direction and LP share accounting are out of scope."
+      }
+    },
+    {
+      "repo": "cabol-wt-v07-top30 (Wave 2A Batch 2 originals)",
+      "commit_sha": "",
+      "raw_url": "",
+      "file_path": "comparison/v3-bench-top30/contracts/lp_mint-<lang>/contract.<ext>",
+      "license": "Apache-2.0",
+      "category": "liquidity-mint-burn",
+      "size_tier": "small",
+      "loc": 0,
+      "rank": 22,
+      "slug": "lp_mint",
+      "upstream_language": "native (Wave 2A Batch 2 original)",
+      "bytes": 0,
+      "wire_abi": {
+        "purpose": "MINTING",
+        "script_parameters": "baked pool script 0xD4*28, pool NFT (0xD5*28, POOLNFT); LP token name LP under the own policy (vectors: own policy 0xD3*28)",
+        "datum": "none (minting policy)",
+        "redeemer": "Constr 0 [amt] Mint | Constr 1 [amt] Burn",
+        "semantics": "Mint: amt>0, some input at the pool script carries >=1 pool NFT, own policy has exactly one mint entry (LP, amt), exactly one output at the pool script carrying exactly amt LP. Burn: amt>0, some pool-script input carries >= amt LP, own policy burns exactly (LP, -amt) as its only entry, no LP remains at pool-script outputs.",
+        "narrowing": "Original Wave 2A Batch 2 LP policy; pool authorization is the baked pool NFT at the baked pool script address (no pool datum share accounting)."
+      }
+    },
+    {
+      "repo": "cabol-wt-v07-top30 (Wave 2A Batch 2 originals)",
+      "commit_sha": "",
+      "raw_url": "",
+      "file_path": "comparison/v3-bench-top30/contracts/oracle_feed-<lang>/contract.<ext>",
+      "license": "Apache-2.0",
+      "category": "oracle-price-feed",
+      "size_tier": "small",
+      "loc": 0,
+      "rank": 23,
+      "slug": "oracle_feed",
+      "upstream_language": "native (Wave 2A Batch 2 original)",
+      "bytes": 0,
+      "wire_abi": {
+        "purpose": "SPENDING",
+        "script_parameters": "baked oracle keys 0xD7*28/0xD8*28/0xD9*28, freshness window 60000 ms (vectors: price 100, ts 1_000_000, seq 7)",
+        "datum": "Constr 0 [price, ts, seq]",
+        "redeemer": "Constr 0 [newPrice, newTs, newSeq] Update",
+        "semantics": "Exactly one script input. At least 2 of the 3 baked oracle keys sign; newPrice>0; newTs>ts; newSeq=seq+1; validity starts at or after newTs and ends at or before newTs+60000 (closed finite); one continuation keeps input lovelace and carries [newPrice, newTs, newSeq].",
+        "narrowing": "Original Wave 2A Batch 2 quorum oracle feed; oracle signatures are transaction signatories (no payload signature scheme), and there is no close arm."
+      }
+    },
+    {
+      "repo": "cabol-wt-v07-top30 (Wave 2A Batch 2 originals)",
+      "commit_sha": "",
+      "raw_url": "",
+      "file_path": "comparison/v3-bench-top30/contracts/gov_vote-<lang>/contract.<ext>",
+      "license": "Apache-2.0",
+      "category": "governance-voting",
+      "size_tier": "small",
+      "loc": 0,
+      "rank": 24,
+      "slug": "gov_vote",
+      "upstream_language": "native (Wave 2A Batch 2 original)",
+      "bytes": 0,
+      "wire_abi": {
+        "purpose": "VOTING",
+        "script_parameters": "baked DRep script credential 0xDB*28, baked hot key 0xDC*28",
+        "datum": "none (voting ScriptInfo carries the voter)",
+        "redeemer": "Constr 0 [choice, who] with choice 0=nay, 1=yay, 2=abstain and who a Credential",
+        "semantics": "VOTING purpose: voter must be DRepVoter (tag 1) with ScriptCredential(baked); redeemer who must be that same script credential; hot key signs; choice in {0,1,2}. Committee/pool voters and pubkey DRep credentials reject.",
+        "narrowing": "Original Wave 2A Batch 2 CIP-1694 DRep voting gate; the tx votes map entry itself is recorded by ledger submission and not re-inspected, and no governance-action id is bound."
+      }
+    },
+    {
+      "repo": "cabol-wt-v07-top30 (Wave 2A Batch 2 originals)",
+      "commit_sha": "",
+      "raw_url": "",
+      "file_path": "comparison/v3-bench-top30/contracts/stake_reward-<lang>/contract.<ext>",
+      "license": "Apache-2.0",
+      "category": "staking-rewards",
+      "size_tier": "small",
+      "loc": 0,
+      "rank": 25,
+      "slug": "stake_reward",
+      "upstream_language": "native (Wave 2A Batch 2 original)",
+      "bytes": 0,
+      "wire_abi": {
+        "purpose": "REWARDING",
+        "script_parameters": "baked stake script credential 0xDD*28, baked owner 0xDE*28 (vectors: withdrawal 5 ADA)",
+        "datum": "none (rewarding ScriptInfo carries the credential)",
+        "redeemer": "Constr 0 [amount]",
+        "semantics": "REWARDING purpose: credential is ScriptCredential(baked); owner signs; amount>0 and the withdrawal recorded for that credential is >= amount.",
+        "narrowing": "Original Wave 2A Batch 2 reward-withdrawal gate; destination of withdrawn lovelace is not bound (the ledger pays the stake credential's withdrawal to the tx outputs as submitted)."
       }
     }
   ],

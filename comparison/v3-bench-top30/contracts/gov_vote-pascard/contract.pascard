@@ -1,0 +1,56 @@
+{ CIP-1694 DRep voting (Top-30 #24, Wave 2A
+  Batch 2). VOTING. The voter must be a DRep voter
+  whose credential is the baked script credential
+  (0xDB*28), the redeemer must name that same
+  credential, the baked hot key (0xDC*28) must
+  sign, and the choice must be 0 (nay), 1 (yay) or
+  2 (abstain). Redeemer Constr 0 [choice, who].
+  Committee and stake-pool voters, and public-key
+  DRep credentials, reject. }
+program GovVote;
+uses PlutusV3;
+plutus v3;
+
+const
+  BakedScript: TScriptHash =
+    TScriptHash('dbdbdbdbdbdbdbdbdbdbdbdbdbdbdbdbdbdbdbdbdbdbdbdbdbdbdbdb');
+  HotKey: TPubKeyHash =
+    TPubKeyHash('dcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdc');
+
+type
+  TVote = record [constr 0]
+    Choice : Integer;
+    Who    : Credential;
+  end;
+
+params ctx: PlutusV3.ScriptContext;
+
+var
+  Si: PlutusV3.VotingScript;
+  V: Voter;
+  R: TVote;
+
+begin
+  Si := ctx.ScriptInfo as PlutusV3.VotingScript;
+  V := Si.Voter as Voter;
+  R := ctx.Redeemer as TVote;
+  require((R.Choice >= 0) and (R.Choice <= 2));
+  require(SignedBy(ctx.TxInfo, HotKey));
+  case V of
+    CommitteeVoter(C): reject;
+    DRepVoter(C):
+      case C of
+        PubKeyCredential(H): reject;
+        ScriptCredential(S):
+          begin
+            require(S = BakedScript);
+            case R.Who of
+              PubKeyCredential(W): reject;
+              ScriptCredential(W): require(W = BakedScript)
+            end
+          end
+      end;
+    StakePoolVoter(P): reject
+  end;
+  accept
+end.

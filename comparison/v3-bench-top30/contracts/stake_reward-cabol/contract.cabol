@@ -1,0 +1,65 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. TOP30-STAKE-REWARD.
+       AUTHOR. "TOP30-WAVE2A".
+       DATE-WRITTEN. "2026-12-18".
+       SCRIPT-PURPOSE. REWARDING.
+      *
+      * Staking reward withdrawal (Top-30 #25,
+      * Wave 2A Batch 2). The withdrawing
+      * credential must be the baked script
+      * stake credential (0xDD*28), the baked
+      * owner (0xDE*28) must sign, and the
+      * redeemer Constr 0 [amount] must be
+      * positive and covered by the withdrawal
+      * recorded for that credential.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-CONST.
+          05 WS-BAKED PIC X(28) VALUE
+             x"dddddddddddddddddddddddddddddddddddddddddddddddddddddddd".
+          05 WS-OWNER PIC X(28) VALUE
+             x"dededededededededededededededededededededededededededede".
+       01 WS-WORK.
+          05 WS-TAG PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-AMT PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-PAID PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-HASH PIC X(28).
+      *
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+          05 FILLER PIC X(1).
+       05 REW-REDEEMER USAGE DATA.
+       05 SCRIPT-INFO.
+          10 FILLER PIC X(1).
+      *
+       PROCEDURE DIVISION.
+       VALIDATE-REWARD.
+           CALL "data-constr-tag"
+              USING CURRENT-STAKE-CRED RETURNING WS-TAG
+           IF WS-TAG IS NOT EQUAL TO 1
+              REJECT BECAUSE "EXPECTED A SCRIPT CREDENTIAL"
+           END-IF
+           CALL "data-constr-field-bytes"
+              USING CURRENT-STAKE-CRED 0 RETURNING WS-HASH
+           IF NOT FUNCTION EQUALS-BYTES(WS-HASH, WS-BAKED)
+              REJECT BECAUSE "UNEXPECTED STAKE CREDENTIAL"
+           END-IF
+           CALL "data-constr-field-int"
+              USING REW-REDEEMER 0 RETURNING WS-AMT
+           IF WS-AMT IS NOT GREATER THAN 0
+              REJECT BECAUSE "AMOUNT MUST BE POSITIVE"
+           END-IF
+           VALIDATE SIGNATURE OF WS-OWNER
+           CALL "withdrawal-lovelace-at-credential"
+              USING CURRENT-STAKE-CRED RETURNING WS-PAID
+           IF WS-PAID IS LESS THAN WS-AMT
+              REJECT BECAUSE "WITHDRAWAL BELOW THE AMOUNT"
+           END-IF
+           ACCEPT.
+      *
+       END CONTRACT TOP30-STAKE-REWARD.

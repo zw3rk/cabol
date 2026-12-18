@@ -1,0 +1,80 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. TOP30-GOV-VOTE.
+       AUTHOR. "TOP30-WAVE2A".
+       DATE-WRITTEN. "2026-12-18".
+       SCRIPT-PURPOSE. VOTING.
+      *
+      * CIP-1694 DRep voting (Top-30 #24, Wave 2A
+      * Batch 2). The voter must be a DRep voter
+      * (tag 1) whose credential is the baked
+      * script credential (0xDB*28), the redeemer
+      * must name that same credential, the baked
+      * hot key (0xDC*28) must sign, and the
+      * choice must be 0 (nay), 1 (yay) or 2
+      * (abstain). Redeemer Constr 0 [choice,
+      * who]. Committee and stake-pool voters,
+      * and public-key DRep credentials, reject.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-CONST.
+          05 WS-BAKED PIC X(28) VALUE
+             x"dbdbdbdbdbdbdbdbdbdbdbdbdbdbdbdbdbdbdbdbdbdbdbdbdbdbdbdb".
+          05 WS-HOT PIC X(28) VALUE
+             x"dcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdc".
+       01 WS-WORK.
+          05 WS-TAG PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-CHOICE PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-EQ PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-HASH PIC X(28).
+          05 WS-CRED USAGE DATA.
+          05 WS-WHO USAGE DATA.
+      *
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+          05 FILLER PIC X(1).
+       05 GOV-REDEEMER USAGE DATA.
+       05 SCRIPT-INFO.
+          10 FILLER PIC X(1).
+      *
+       PROCEDURE DIVISION.
+       VALIDATE-VOTE.
+           CALL "data-constr-tag"
+              USING CURRENT-VOTER RETURNING WS-TAG
+           IF WS-TAG IS NOT EQUAL TO 1
+              REJECT BECAUSE "EXPECTED A DREP VOTER"
+           END-IF
+           CALL "data-constr-field-data"
+              USING CURRENT-VOTER 0 RETURNING WS-CRED
+           CALL "data-constr-tag" USING WS-CRED RETURNING WS-TAG
+           IF WS-TAG IS NOT EQUAL TO 1
+              REJECT BECAUSE "EXPECTED A SCRIPT CREDENTIAL"
+           END-IF
+           CALL "data-constr-field-bytes"
+              USING WS-CRED 0 RETURNING WS-HASH
+           IF NOT FUNCTION EQUALS-BYTES(WS-HASH, WS-BAKED)
+              REJECT BECAUSE "UNEXPECTED DREP CREDENTIAL"
+           END-IF
+           CALL "data-constr-field-data"
+              USING GOV-REDEEMER 1 RETURNING WS-WHO
+           CALL "data-equals"
+              USING WS-CRED WS-WHO RETURNING WS-EQ
+           IF WS-EQ IS NOT EQUAL TO 1
+              REJECT BECAUSE "REDEEMER CREDENTIAL MISMATCH"
+           END-IF
+           CALL "data-constr-field-int"
+              USING GOV-REDEEMER 0 RETURNING WS-CHOICE
+           IF WS-CHOICE IS LESS THAN 0
+              REJECT BECAUSE "BAD VOTE CHOICE"
+           END-IF
+           IF WS-CHOICE IS GREATER THAN 2
+              REJECT BECAUSE "BAD VOTE CHOICE"
+           END-IF
+           VALIDATE SIGNATURE OF WS-HOT
+           ACCEPT.
+      *
+       END CONTRACT TOP30-GOV-VOTE.

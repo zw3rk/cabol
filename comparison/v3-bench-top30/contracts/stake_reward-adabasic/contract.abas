@@ -1,0 +1,45 @@
+' Staking reward withdrawal (Top-30 #25, Wave 2A
+' Batch 2). REWARDING. The withdrawing credential
+' must be the baked script stake credential
+' (0xDD*28), the baked owner (0xDE*28) must sign,
+' and the redeemer Constr 0 [amount] must be
+' positive and covered by the withdrawal recorded
+' for that credential in the transaction.
+CONTRACT StakeReward
+TARGET Cardano.PlutusV3
+
+CONST BakedScript AS ByteString = ByteString("dddddddddddddddddddddddddddddddddddddddddddddddddddddddd")
+CONST Owner AS PaymentKeyHash = PaymentKeyHash("dededededededededededededededededededededededededededede")
+
+CHOICE Cred
+  CASE KeyCred(Hash AS ByteString) CONSTR 0
+  CASE ScriptCred(Hash AS ByteString) CONSTR 1
+END CHOICE
+
+TYPE Redeem CONSTR 0
+  Amt AS Integer
+END TYPE
+
+VALIDATOR RewardStake REWARDING CONTEXT Ctx
+  DIM C AS Cred = Ctx.Subject
+  DIM R AS Redeem = Ctx.Redeemer
+  REQUIRE R.Amt > 0
+  REQUIRE Owner IN Ctx.Signers
+  SELECT CASE C
+    CASE KeyCred(H)
+      REJECT "stake credential must be the script credential"
+    CASE ScriptCred(H)
+      REQUIRE H = BakedScript
+    CASE ELSE
+      REJECT
+  END SELECT
+  DIM Total AS Integer = 0
+  FOR EACH W IN Ctx.Withdrawals
+    IF W.Credential = Ctx.Subject THEN
+      Total = Total + W.Amount
+    END IF
+  NEXT W
+  REQUIRE Total >= R.Amt
+  ACCEPT
+END VALIDATOR
+END CONTRACT
