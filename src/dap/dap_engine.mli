@@ -4,10 +4,14 @@
     [Cabol_backend.Eval_reference] values and primitives (environment
     extension/lookup and saturated-builtin reduction are shared with the
     recursive reference evaluator, so semantics match it exactly).
-    Cumulative ExBudget is charged per entered UPLC node at the Plutus
-    CEK step price (16,000 CPU / 100 memory per step, startup 100/100),
-    plus one step charge per saturated builtin application; this is the
-    CEK-step estimate, not a full [pluc] builtin pricing. *)
+    Cumulative ExBudget is Cardano-exact Plutus V3 pricing (see
+    [Cabol_backend.Plutus_v3_cost_model]): startup 100/100, each entered
+    UPLC node its CEK step (16,000 CPU / 100 memory), and each saturated
+    builtin application its pinned per-builtin @(cpu, mem)@ at the
+    argument machine sizes — matching [pluc --costs-stdout] exactly on
+    terminating runs. Budget counters are saturating [Int64.t] so
+    native and browser builds agree (no 32-bit [int] overflow under
+    js_of_ocaml); [steps] counts entered CEK nodes only. *)
 
 type loc = { file : string; line : int; column : int }
 (** 1-based DAP source position. *)
@@ -21,10 +25,10 @@ type frame = {
 (** A stack frame snapshot. [frame_env] is internal and not rendered. *)
 
 type budget = {
-  cpu : int;
-  mem : int;
-  delta_cpu : int;
-  delta_mem : int;
+  cpu : Int64.t;
+  mem : Int64.t;
+  delta_cpu : Int64.t;
+  delta_mem : Int64.t;
   steps : int;
   last_kind : string;
 }

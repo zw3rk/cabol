@@ -10,6 +10,57 @@
 > `lode/GAPS.md` / `lode/DEBT.md` track open items; family readiness lives
 > in `lode/language-family/LANGUAGE-READINESS.md`.
 
+## v0.7.0 exact Plutus V3 ExBudget — DAP + browser cost parity with `pluc` (2026-12-18)
+
+- **New module** `src/backend/plutus_v3_cost_model.{ml,mli}` (in
+  `cabol.backend`): Cardano-exact Plutus V3 (Conway/Chang + PV11)
+  pricing pinned to the 350-int `PlutusV3` array in
+  `comparison/v3-bench/protocol-parameters.json` (same derivation as
+  `scripts/cost/costmodel.py`). Exact CEK steps (startup 100/100;
+  16,000/100 per entered node), exact per-builtin @(cpu, mem)@ for
+  all 101 pinned builtins, and exact machine sizes (`Integer` limbs,
+  `ByteString` words, `String` units, `Data` 4+content with
+  CBOR-magnitude integer atoms, `unValueData` node count,
+  `lookupCoin` ValueMaxDepth, BLS G1/G2/MlResult encodings). All
+  arithmetic is saturating `Int64.t`, so native and js_of_ocaml
+  browser builds agree (no 32-bit `int` overflow). Size roles beyond
+  the Python table were probed asymmetrically against
+  `pluc --costs-stdout`: `writeBits` (bytestring words + index-list
+  length), verification builtins (message words), Chang unary hashes,
+  and `expModInteger` — whose base-limbs > modulus-limbs case carries
+  pluc's extra half-charge (`py + py/2`, fitted over a 75-point grid).
+- **`Dap_engine` charges exact costs:** startup + per-CEK-step +
+  per-saturation builtin pricing; `budget.{cpu,mem,delta_cpu,
+  delta_mem}` are `Int64.t`, `steps` counts entered CEK nodes,
+  breakpoints/stepping semantics unchanged. Failures accrue to the
+  failing transition; pluc prints no cost line for failing runs, so
+  error-case budgets are recorded but not cross-compared.
+- **Browser worker** (`src/wasm/cabol_browser_core.ml`): `eval` and
+  `dapStep` return the exact @(cpu, mem)@ as Yojson `` `Intlit ``
+  literals (exact JSON numbers in JS at any magnitude; `steps` and
+  every other field unchanged).
+- **Differential cost parity (0-delta):** `test_uplc_eval_diff_fuzz`
+  now asserts exact @(cpu, mem)@ equality between `Dap_engine` and
+  `pluc --costs-stdout` on every value-agreeing terminating case in
+  both the targeted battery (381 cases: 257 cost-checked exact,
+  124 failing cases with no pluc cost line, 0 failures) and the
+  seeded random generator. One `pluc` run per case now yields both
+  the value key and the cost (first stdout line + cost line).
+- **Contract calibration:** the real `comparison/v3-bench` CABOL
+  contracts run through both engines on the bench ScriptContext
+  vectors (62 vectors: accepting vectors must match @(cpu, mem)@
+  exactly, rejecting vectors must agree on verdict):
+
+  | contract | accept vectors wire-checked @(cpu, mem)@ (examples) |
+  | --- | --- |
+  | vesting (3 accept / 6 reject) | V1 = (33509139, 140440) |
+  | escrow (4 accept / 9 reject) | E1 = (38099479, 162291) |
+  | minting (2 accept / 8 reject) | M1 = (22159369, 99565) |
+  | auction (5 accept / 25 reject) | A1 = (132159032, 571758) |
+
+  All 14 accepting vectors match pluc with delta 0; all 48 rejecting
+  vectors agree on rejection (pluc prints no cost line there).
+
 ## v0.6.0 master integration — 24/24 Safety Falsification + Hardened cabol.dev (2026-12-18)
 
 - **24/24 Blaster safety-invariant falsifications** (10 CTF + 14 Bank):
@@ -551,9 +602,12 @@ Checked O1 totals 31,731 Flat B in `after-o1.json`, also 62/62 per language.
   (unit-tested in-suite) that minimizes every counterexample before reporting.
   Deep verification: 2000 cases (default seed), 1500 (seed 1337), 800 (seed
   777) — all passing. `UPLC_FUZZ_NO_EXTERNAL=1` runs internal-only.
-- **`Dap_engine` vs budget:** `Dap_engine` charges a flat per-step ExBudget
-  (16 000 CPU / 100 mem per entered node, startup 100/100); comparisons assert
-  verdicts and exact final values only, never budget equality with `pluc`.
+- **`Dap_engine` vs budget:** historically `Dap_engine` charged a flat
+  per-step ExBudget (16 000 CPU / 100 mem per entered node, startup
+  100/100) and comparisons asserted verdicts only. Superseded by the
+  v0.7.0 exact cost model above: budgets now match `pluc` with delta 0
+  on all terminating cases (error cases accrue to the failing
+  transition; pluc prints no cost line for them).
 - **Evaluator bugs found and fixed** (each pinned by labelled regression
   cases): (1) apply-time force-count check for polymorphic builtins in both
   evaluators (DEBT-DEFECTS-2; `pluc` message wording); (2) `serialiseData`

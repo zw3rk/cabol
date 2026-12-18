@@ -9,11 +9,16 @@
       minute) and, where aiken 1.1.17 supports the construct, against
       [aiken uplc eval];
     - [Dap_engine] (the steppable CEK) against [Eval_reference] on
-      verdicts and final values. [Dap_engine] charges a flat
-      per-step ExBudget (16_000 CPU / 100 mem per entered node plus
-      startup 100/100); that accounting deliberately does {e not}
-      track [pluc]'s Conway builtin pricing, so budgets are never
-      compared across evaluators — only outcomes.
+      verdicts and final values, and against [pluc --costs-stdout] on
+      exact @(cpu, mem)@: [Dap_engine] charges Cardano-exact Plutus
+      V3 pricing (startup 100/100, 16_000/100 per entered CEK node,
+      plus each saturated builtin's pinned cost at its argument
+      machine sizes; see [Plutus_v3_cost_model]), so terminating
+      cases must match [pluc] with delta 0. Failing cases print no
+      [pluc] cost line and are counted separately
+      ([cost_error_nocost]). A calibration suite additionally runs
+      the real [comparison/v3-bench] CABOL contracts
+      (vesting/escrow/minting/auction) through both engines.
 
     Sources of truth pinned by the audit (see [lode/STATE.md]):
 
@@ -800,10 +805,19 @@ let eval_key term =
     innermost binder, so the outer anchor (bottom of stack) does not
     disturb closed terms; open De Bruijn terms are internal-only
     battery cases with out-of-range indices on both sides. *)
-let dap_key term =
+let dap_anchor = U.Name ("dapanchor", 2_000_000_000)
+
+(** The wrapped term [Dap_engine.create] actually evaluates for a raw
+    fuzz term: the anchor lambda applied to [Unit]. Cost parity runs
+    [pluc] on exactly this term so both sides charge the same
+    startup + Apply + Lambda + Const wrapper. *)
+let dap_wrapped_term term = U.Apply (U.Lambda (dap_anchor, term), U.Constant U.Unit)
+
+(** Run a raw term through [Dap_engine], returning its outcome key
+    and cumulative exact ExBudget. *)
+let dap_run term =
   try
-    let anchor = U.Name ("dapanchor", 2_000_000_000) in
-    let wrapped = U.Lambda (anchor, term) in
+    let wrapped = U.Lambda (dap_anchor, term) in
     let compiled : DC.compiled =
       {
         program = U.mk_program ~version:(1, 1, 0) wrapped;
@@ -814,10 +828,18 @@ let dap_key term =
       }
     in
     let machine = DE.create compiled ~arg:U.Unit in
-    match DE.continue_run machine with
-    | DE.Finished outcome -> key_of_eval_outcome outcome
-    | DE.Stopped _ -> "stopped"
-  with exn -> "fail:exception:" ^ Printexc.to_string exn
+    let key =
+      match DE.continue_run machine with
+      | DE.Finished outcome -> key_of_eval_outcome outcome
+      | DE.Stopped _ -> "stopped"
+    in
+    let b = DE.budget machine in
+    (key, b.DE.cpu, b.DE.mem)
+  with exn -> ("fail:exception:" ^ Printexc.to_string exn, 0L, 0L)
+
+let dap_key term =
+  let key, _, _ = dap_run term in
+  key
 
 (* ------------------------------------------------------------------ *)
 (* External oracles: [pluc] (primary) and [aiken uplc eval]            *)
@@ -889,50 +911,144 @@ let run_program_text ~program ~args text =
            | Error failure -> Error (Pluc.contained_failure_message failure)
            | Ok result -> Ok result))
 
-let pluc_cache : (string, oracle_result) Hashtbl.t = Hashtbl.create 1024
+(** One [pluc] run now serves both oracles: [--costs-stdout] puts the
+    result on the first stdout line and the cost line after it, so a
+    single subprocess yields the value key and the exact
+    @(cpu, mem)@. On evaluation failure [pluc] prints no cost line
+    (probed: error/division-by-zero/type-mismatch runs emit only the
+    error), so [cost] is [None] there — the cost checker records
+    that honestly instead of comparing DAP's accrued-to-failure
+    budget against nothing. *)
+type pluc_entry = {
+  pluc_result : oracle_result;
+  pluc_cost : (Int64.t * Int64.t) option;
+}
 
-let pluc_result_for_text text =
+(** [Int64]-exact cost-line parse. [Pluc_process.cost_line_of_output]
+    returns native-[int] costs and rejects values past the 63-bit
+    OCaml [int] (e.g. the saturating [Int64.max_int] CPU of a huge
+    [dropList] count); parity here is over [Int64.t], so parse the
+    decimal fields directly and clamp at [Int64.max_int]. *)
+let parse_pluc_cost (stdout : string) : (Int64.t * Int64.t) option =
+  let find_sub hay needle =
+    let n = String.length needle and h = String.length hay in
+    let rec go i =
+      if i + n > h then None
+      else if String.sub hay i n = needle then Some i
+      else go (i + 1)
+    in
+    go 0
+  in
+  let parse_at i =
+    let rec skip j =
+      if
+        j < String.length stdout
+        && (stdout.[j] = ' ' || stdout.[j] = '\t')
+      then skip (j + 1)
+      else j
+    in
+    let rec go j acc =
+      if j < String.length stdout && stdout.[j] >= '0' && stdout.[j] <= '9' then
+        go (j + 1)
+          (Z.add
+             (Z.mul acc (Z.of_int 10))
+             (Z.of_int (Char.code stdout.[j] - Char.code '0')))
+      else (acc, j)
+    in
+    go (skip i) Z.zero
+  in
+  let clamp z =
+    if Z.compare z (Z.of_int64 Int64.max_int) > 0 then Int64.max_int
+    else Z.to_int64 z
+  in
+  match find_sub stdout "cpu:" with
+  | None -> None
+  | Some ci -> (
+      let cpu_z, _ = parse_at (ci + 4) in
+      match find_sub stdout "mem:" with
+      | None -> None
+      | Some mi ->
+          let mem_z, _ = parse_at (mi + 4) in
+          Some (clamp cpu_z, clamp mem_z))
+
+let pluc_cache : (string, pluc_entry) Hashtbl.t = Hashtbl.create 1024
+
+let pluc_entry_for_text text =
   match Hashtbl.find_opt pluc_cache text with
-  | Some r -> r
+  | Some e -> e
   | None ->
-      let r =
-        match run_program_text ~program:"pluc" ~args:[ "@FILE@" ] text with
+      let e =
+        match
+          run_program_text ~program:"pluc"
+            ~args:[ "--costs-stdout"; "@FILE@" ]
+            text
+        with
         | Error message ->
-            if includes message "timed out" || includes message "timeout" then
-              OTimeout
-            else OCrash message
+            {
+              pluc_result =
+                (if includes message "timed out" || includes message "timeout"
+                 then OTimeout
+                 else OCrash message);
+              pluc_cost = None;
+            }
         | Ok result ->
             let stdout = Bytes.to_string result.Pluc.stdout in
             let stderr = Bytes.to_string result.Pluc.stderr in
             let combined = stdout ^ "\n" ^ stderr in
-            (match result.Pluc.status with
-            | Pluc.Signaled sig_ -> OCrash (Printf.sprintf "signal %d" sig_)
-            | Pluc.Exited 0 -> (
-                match parse_sexp stdout with
-                | Some sx ->
-                    let key = "ok:" ^ key_of_oracle_sexp sx in
-                    if includes key "invalid-data" then
-                      OCrash "pluc invalid-data print"
-                    else OKey key
-                | None -> OParseFailure ("pluc success unparseable: " ^ stdout))
-            | Pluc.Exited _ ->
-                if
-                  includes combined "Evaluation error"
-                  || includes combined "Type mismatch"
-                  || includes combined "Case out of bounds"
-                  || includes combined "Cannot apply"
-                  || includes combined "Cannot force"
-                then OFailure
-                else if includes combined "Parse error" then
-                  OParseFailure combined
-                else OParseFailure ("pluc nonzero exit: " ^ combined))
+            let cost = parse_pluc_cost stdout in
+            let result_line =
+              match String.split_on_char '\n' stdout with
+              | "" :: rest -> String.concat "\n" rest
+              | lines -> String.concat "\n" lines
+            in
+            let first_line =
+              match String.split_on_char '\n' result_line with
+              | line :: _ -> line
+              | [] -> ""
+            in
+            let r =
+              match result.Pluc.status with
+              | Pluc.Signaled sig_ ->
+                  OCrash (Printf.sprintf "signal %d" sig_)
+              | Pluc.Exited 0 -> (
+                  match parse_sexp first_line with
+                  | Some sx ->
+                      let key = "ok:" ^ key_of_oracle_sexp sx in
+                      if includes key "invalid-data" then
+                        OCrash "pluc invalid-data print"
+                      else OKey key
+                  | None ->
+                      OParseFailure
+                        ("pluc success unparseable: " ^ first_line))
+              | Pluc.Exited _ ->
+                  if
+                    includes combined "Evaluation error"
+                    || includes combined "Type mismatch"
+                    || includes combined "Case out of bounds"
+                    || includes combined "Cannot apply"
+                    || includes combined "Cannot force"
+                  then OFailure
+                  else if includes combined "Parse error" then
+                    OParseFailure combined
+                  else OParseFailure ("pluc nonzero exit: " ^ combined)
+            in
+            { pluc_result = r; pluc_cost = cost }
       in
-      Hashtbl.replace pluc_cache text r;
-      r
+      Hashtbl.replace pluc_cache text e;
+      e
+
+let pluc_result_for_text text = (pluc_entry_for_text text).pluc_result
 
 let pluc_key term =
   if Lazy.force pluc_is_available then pluc_result_for_text (program_text term)
   else OUnavailable
+
+(** Exact @(cpu, mem)@ [pluc] charged for the DAP-wrapped term, from
+    the same cached run family (keyed by the wrapped program text). *)
+let pluc_cost_for_term term =
+  if Lazy.force pluc_is_available then
+    (pluc_entry_for_text (program_text (dap_wrapped_term term))).pluc_cost
+  else None
 
 (** Extract the ["result"] JSON string from [aiken uplc eval] output. *)
 let json_result_string text =
@@ -2260,7 +2376,32 @@ let battery_part3 : (string * U.term) list =
              ser (U.Constr (zi t, [])) ))
          [ 0; 7; 128 ])
 
-let battery = battery_part1 @ battery_part2 @ battery_part3
+(** [expModInteger] size-role probes: the base>modulus limb case
+    carries [pluc]'s extra half-charge (see
+    [Plutus_v3_cost_model] in [src/backend/plutus_v3_cost_model.ml]);
+    the equal-limb and smaller-base cases must not. *)
+let expmod_cost_battery : (string * U.term) list =
+  let w n = Z.pred (Z.shift_left Z.one (64 * n)) in
+  [
+    ( "cost: expMod base words2 > modulus words1",
+      bapp U.ExpModInteger [ t_int (w 2); t_int (zi 10); t_int (zi 1000) ] );
+    ( "cost: expMod base words3 > modulus words2",
+      bapp U.ExpModInteger [ t_int (w 3); t_int (w 2); t_int (w 2) ] );
+    ( "cost: expMod base words == modulus words",
+      bapp U.ExpModInteger [ t_int (w 2); t_int (zi 7); t_int (w 2) ] );
+    ( "cost: expMod base words1 < modulus words2",
+      bapp U.ExpModInteger [ t_int (zi 5); t_int (zi 3); t_int (w 2) ] );
+    ( "cost: serialiseData I (-2^64) encoding-magnitude boundary",
+      bapp U.SerialiseData [ t_data (U.I (Z.neg (Z.shift_left Z.one 64))) ] );
+    ( "cost: equalsData I (-2^64) vs I (2^64)",
+      bapp U.EqualsData
+        [
+          t_data (U.I (Z.neg (Z.shift_left Z.one 64)));
+          t_data (U.I (Z.shift_left Z.one 64));
+        ] );
+  ]
+
+let battery = battery_part1 @ battery_part2 @ battery_part3 @ expmod_cost_battery
 
 (** Cases compared only between the two internal evaluators: De
     Bruijn terms (no faithful textual-oracle form), unbound names,
@@ -2513,6 +2654,10 @@ type counters = {
   mutable n_pluc_skipped : int;
   mutable n_aiken_checked : int;
   mutable n_aiken_skipped : int;
+  mutable n_cost_checked : int;
+  mutable n_cost_error_nocost : int;
+  mutable n_cost_skipped : int;
+  mutable n_calib_checked : int;
   mutable failures : string list;
 }
 
@@ -2525,6 +2670,10 @@ let new_counters () =
     n_pluc_skipped = 0;
     n_aiken_checked = 0;
     n_aiken_skipped = 0;
+    n_cost_checked = 0;
+    n_cost_error_nocost = 0;
+    n_cost_skipped = 0;
+    n_calib_checked = 0;
     failures = [];
   }
 
@@ -2551,6 +2700,39 @@ let combined_divergent term = external_divergent term || internal_divergent term
 let add_failure c msg =
   c.failures <- msg :: c.failures;
   Printf.eprintf "FAIL %s\n%!" msg
+
+(** Exact @(cpu, mem)@ parity: [Dap_engine] on the wrapped term vs
+    [pluc --costs-stdout] on the same wrapped program. Only reached
+    when the {e value} already agrees with [pluc] (or is the known
+    BLS-doubling divergence, whose costs are value-independent
+    constants). Failing terms: [pluc] prints no cost line, recorded
+    in [n_cost_error_nocost] — there is nothing to compare against. *)
+let check_cost_parity (c : counters) ~section ~label term ek =
+  let is_success =
+    String.length ek > 3 && String.sub ek 0 3 = "ok:"
+  in
+  match pluc_cost_for_term term with
+  | Some (pcpu, pmem) ->
+      let _, dcpu, dmem = dap_run term in
+      if Int64.equal dcpu pcpu && Int64.equal dmem pmem then
+        c.n_cost_checked <- c.n_cost_checked + 1
+      else
+        add_failure c
+          (Printf.sprintf
+             "[%s] %s: (cpu,mem) parity fails\\n  term: %s\\n  dap=(%s,%s) \
+              pluc=(%s,%s) delta=(%s,%s)"
+             section label (term_brief term) (Int64.to_string dcpu)
+             (Int64.to_string dmem) (Int64.to_string pcpu)
+             (Int64.to_string pmem)
+             (Int64.to_string (Int64.sub dcpu pcpu))
+             (Int64.to_string (Int64.sub dmem pmem)))
+  | None ->
+      if is_success then
+        add_failure c
+          (Printf.sprintf
+             "[%s] %s: pluc succeeded but printed no cost line\\n  term: %s"
+             section label (term_brief term))
+      else c.n_cost_error_nocost <- c.n_cost_error_nocost + 1
 
 let rec check_case (c : counters) ~section ~label ~ext ~aiken_sample term =
   let ek_raw = eval_key term in
@@ -2592,10 +2774,13 @@ let rec check_case (c : counters) ~section ~label ~ext ~aiken_sample term =
         in
         if pk_key = ek then begin
           c.n_pluc_checked <- c.n_pluc_checked + 1;
+          check_cost_parity c ~section ~label term ek;
           if aiken_sample then check_aiken c ~section ~label ~ek term
         end
-        else if contains_point_double term then
-          c.n_pluc_known_g2 <- c.n_pluc_known_g2 + 1
+        else if contains_point_double term then begin
+          c.n_pluc_known_g2 <- c.n_pluc_known_g2 + 1;
+          check_cost_parity c ~section ~label term ek
+        end
         else begin
           let shrunk = shrink external_divergent term in
           add_failure c
@@ -2650,9 +2835,11 @@ and check_aiken (c : counters) ~section ~label ~ek term =
 let print_summary c =
   Printf.printf
     "uplc-diff-fuzz: battery=%d random=%d pluc_checked=%d pluc_known_double=%d \
-     pluc_skipped=%d aiken_checked=%d aiken_skipped=%d failures=%d\n%!"
+     pluc_skipped=%d aiken_checked=%d aiken_skipped=%d cost_checked=%d \
+     cost_error_nocost=%d calib_checked=%d failures=%d\n%!"
     c.n_battery c.n_random c.n_pluc_checked c.n_pluc_known_g2
-    c.n_pluc_skipped c.n_aiken_checked c.n_aiken_skipped
+    c.n_pluc_skipped c.n_aiken_checked c.n_aiken_skipped c.n_cost_checked
+    c.n_cost_error_nocost c.n_calib_checked
     (List.length c.failures)
 
 let require_pluc_or_skip () =
@@ -2665,6 +2852,525 @@ let require_pluc_or_skip () =
 (* ------------------------------------------------------------------ *)
 (* Tests                                                               *)
 (* ------------------------------------------------------------------ *)
+
+(* ------------------------------------------------------------------ *)
+(* Contract calibration: real CABOL contracts from
+   [comparison/v3-bench] through [Dap_engine] and
+   [pluc --costs-stdout] on the bench ScriptContext vectors
+   ([comparison/v3-bench/vectors.py] shapes, accept and reject).
+   Accepting vectors must match @(cpu, mem)@ with delta 0; rejecting
+   vectors must agree on the verdict ([pluc] prints no cost line for
+   them — counted in [n_cost_error_nocost], never compared). *)
+
+module Calib = struct
+  let dc tag fields : U.data = U.Constr (Z.of_int tag, fields)
+  let di n = U.I (Z.of_int n)
+  let db bs = U.B bs
+  let dl xs = U.DataList xs
+  let dmap pairs = U.Map pairs
+  let rep _n c = Bytes.make 28 c
+
+  let seller = rep 28 'S'
+  let bidder_a = rep 28 'A'
+  let bidder_b = rep 28 'B'
+  let random = rep 28 'R'
+  let buyer = rep 28 'U'
+  let beneficiary = rep 28 'V'
+  let owner = Bytes.make 28 '\x0a'
+  let policy = rep 28 'P'
+  let other_policy = rep 28 'Q'
+  let script_hash = rep 28 'H'
+  let other_script = rep 28 'O'
+  let txid = Bytes.make 32 't'
+  let token = Bytes.of_string "NFT"
+  let mint_token = Bytes.of_string "TKN"
+  let deadline = 1000
+  let min_bid = 100
+  let price = 1000
+
+  let nothing_d = dc 1 []
+  let just_d d = dc 0 [ d ]
+  let ref_d = dc 0 [ db txid; di 0 ]
+  let addr_pkh pkh = dc 0 [ dc 0 [ db pkh ]; nothing_d ]
+  let addr_script h = dc 0 [ dc 1 [ db h ]; nothing_d ]
+
+  let value_d lovelace assets =
+    let ada =
+      if lovelace > 0 then [ (db (Bytes.of_string ""), dmap [ (db (Bytes.of_string ""), di lovelace) ]) ]
+      else []
+    in
+    let by_policy : (bytes * (bytes * int) list) list =
+      List.fold_left
+        (fun acc (pol, tok, qty) ->
+          match List.assoc_opt pol acc with
+          | Some toks -> List.remove_assoc pol acc @ [ (pol, toks @ [ (tok, qty) ]) ]
+          | None -> acc @ [ (pol, [ (tok, qty) ]) ])
+        [] assets
+    in
+    dmap
+      (ada
+      @ List.map
+          (fun (pol, toks) ->
+            (db pol, dmap (List.map (fun (tok, qty) -> (db tok, di qty)) toks)))
+          by_policy)
+
+  let txout addr lovelace assets inline =
+    dc 0
+      [
+        addr;
+        value_d lovelace assets;
+        (match inline with Some d -> dc 2 [ d ] | None -> dc 0 []);
+        nothing_d;
+      ]
+
+  let txin out = dc 0 [ ref_d; out ]
+  let fin t = dc 1 [ di t ]
+  let neg_inf = dc 0 []
+  let pos_inf = dc 2 []
+  let bound ext closed = dc 0 [ ext; dc (if closed then 1 else 0) [] ]
+  let range_ lo hi = dc 0 [ bound lo true; bound hi true ]
+  let spending datum = dc 1 [ ref_d; just_d datum ]
+  let minting_info pol = dc 0 [ db pol ]
+
+  let ctx ~inputs ?outputs:(outputs = []) ~rng ~sigs ~redeemer ~info
+      ?(mint : U.data option) () =
+    let tx =
+      dc 0
+        [
+          dl inputs;
+          dl [];
+          dl outputs;
+          di 0;
+          (match mint with Some m -> m | None -> dmap []);
+          dl [];
+          dmap [];
+          rng;
+          dl (List.map db sigs);
+          dmap [];
+          dmap [];
+          db txid;
+          dmap [];
+          dl [];
+          nothing_d;
+          nothing_d;
+        ]
+    in
+    dc 0 [ tx; redeemer; info ]
+
+  let nft = [ (policy, token, 1) ]
+  let unit_r = dc 0 []
+  let bid who amt = dc 0 [ db who; di amt ]
+  let top_some who amt = dc 0 [ bid who amt ]
+  let top_none = dc 1 []
+
+  let adatum ?(seller = seller) ?(dl = deadline) top =
+    dc 0 [ db seller; db policy; db token; di min_bid; di dl; top ]
+
+  let close_r = dc 1 []
+
+  let cont ?(addr = addr_script script_hash) ?(assets = nft) lovelace datum =
+    txout addr lovelace assets (Some datum)
+
+  let auction_ctx datum outputs rng sigs redeemer info =
+    ctx
+      ~inputs:[ txin (txout (addr_script script_hash) 0 nft (Some datum)) ]
+      ~outputs ~rng ~sigs ~redeemer
+      ~info:(match info with Some i -> i | None -> spending datum)
+      ()
+
+  let r_before = range_ neg_inf (fin 999)
+  let r_at = range_ neg_inf (fin 1000)
+  let r_posinf = range_ neg_inf pos_inf
+  let r_after = range_ (fin 1000) pos_inf
+  let r_l999 = range_ (fin 999) pos_inf
+  let r0 = range_ (fin 0) pos_inf
+
+  type vector = { vname : string; accept : bool; ctx : U.data }
+
+  let vesting_vectors () =
+    let datum = dc 0 [ db beneficiary; di deadline ] in
+    let v rng sigs info =
+      ctx
+        ~inputs:[ txin (txout (addr_script script_hash) 5000 [] None) ]
+        ~rng ~sigs ~redeemer:unit_r
+        ~info:(match info with Some i -> i | None -> spending datum)
+        ()
+    in
+    [
+      { vname = "V1-after-deadline-signed"; accept = true;
+        ctx = v (range_ (fin 1001) pos_inf) [ beneficiary ] None };
+      { vname = "V2-late-multi-signer"; accept = true;
+        ctx = v (range_ (fin 5000) pos_inf) [ random; beneficiary ] None };
+      { vname = "V3-bounded-range"; accept = true;
+        ctx = v (range_ (fin 2000) (fin 3000)) [ beneficiary ] None };
+      { vname = "R1-unsigned"; accept = false;
+        ctx = v (range_ (fin 1001) pos_inf) [] None };
+      { vname = "R2-wrong-signer"; accept = false;
+        ctx = v (range_ (fin 1001) pos_inf) [ random ] None };
+      { vname = "R3-at-deadline"; accept = false;
+        ctx = v (range_ (fin 1000) pos_inf) [ beneficiary ] None };
+      { vname = "R4-before-deadline"; accept = false;
+        ctx = v (range_ (fin 999) pos_inf) [ beneficiary ] None };
+      { vname = "R5-neg-inf-lower"; accept = false;
+        ctx = v (range_ neg_inf pos_inf) [ beneficiary ] None };
+      { vname = "R6-wrong-purpose"; accept = false;
+        ctx = v (range_ (fin 1001) pos_inf) [ beneficiary ]
+          (Some (dc 0 [ db policy ])) };
+    ]
+
+  let escrow_vectors () =
+    let datum = dc 0 [ db buyer; db seller; di price ] in
+    let release = dc 0 [] and refund = dc 1 [] in
+    let e ?info redeemer sigs outputs =
+      ctx
+        ~inputs:[ txin (txout (addr_script script_hash) price [] None) ]
+        ~outputs ~rng:r0 ~sigs ~redeemer
+        ~info:(match info with Some i -> i | None -> spending datum)
+        ()
+    in
+    let payee_out who amt = txout (addr_pkh who) amt [] None in
+    [
+      { vname = "E1-release"; accept = true;
+        ctx = e release [ buyer ] [ payee_out seller price ] };
+      { vname = "E2-release-split-outputs"; accept = true;
+        ctx = e release [ buyer ] [ payee_out seller 600; payee_out seller 400 ] };
+      { vname = "E3-release-overpay"; accept = true;
+        ctx = e release [ buyer ] [ payee_out seller 1500 ] };
+      { vname = "E4-refund"; accept = true;
+        ctx = e refund [ seller ] [ payee_out buyer price ] };
+      { vname = "R1-release-unsigned"; accept = false;
+        ctx = e release [] [ payee_out seller price ] };
+      { vname = "R2-release-signed-by-seller"; accept = false;
+        ctx = e release [ seller ] [ payee_out seller price ] };
+      { vname = "R3-release-underpaid"; accept = false;
+        ctx = e release [ buyer ] [ payee_out seller (price - 1) ] };
+      { vname = "R4-release-wrong-payee"; accept = false;
+        ctx = e release [ buyer ] [ payee_out random price ] };
+      { vname = "R5-refund-signed-by-buyer"; accept = false;
+        ctx = e refund [ buyer ] [ payee_out buyer price ] };
+      { vname = "R6-refund-underpaid"; accept = false;
+        ctx = e refund [ seller ] [ payee_out buyer (price - 1) ] };
+      { vname = "R7-refund-wrong-payee"; accept = false;
+        ctx = e refund [ seller ] [ payee_out random price ] };
+      { vname = "R8-bad-redeemer-tag"; accept = false;
+        ctx = e (dc 2 []) [ buyer ] [ payee_out seller price ] };
+      { vname = "R9-wrong-purpose"; accept = false;
+        ctx = e ~info:(dc 0 [ db policy ]) release [ buyer ]
+          [ payee_out seller price ] };
+    ]
+
+  let mint_value entries =
+    let by_policy : (bytes * (bytes * int) list) list =
+      List.fold_left
+        (fun acc (pol, tok, qty) ->
+          match List.assoc_opt pol acc with
+          | Some toks -> List.remove_assoc pol acc @ [ (pol, toks @ [ (tok, qty) ]) ]
+          | None -> acc @ [ (pol, [ (tok, qty) ]) ])
+        [] entries
+    in
+    dmap
+      (List.map
+         (fun (pol, toks) ->
+           (db pol, dmap (List.map (fun (tok, qty) -> (db tok, di qty)) toks)))
+         by_policy)
+
+  let minting_vectors () =
+    let m ?info mint sigs =
+      ctx
+        ~inputs:[ txin (txout (addr_pkh random) 5000 [] None) ]
+        ~rng:r0 ~sigs ~redeemer:unit_r
+        ~info:(match info with Some i -> i | None -> minting_info policy)
+        ~mint ()
+    in
+    let one = mint_value [ (policy, mint_token, 1) ] in
+    [
+      { vname = "M1-mint-one"; accept = true; ctx = m one [ owner ] };
+      { vname = "M2-mint-one-with-foreign-policy"; accept = true;
+        ctx =
+          m
+            (mint_value
+               [ (other_policy, Bytes.of_string "x", 5);
+                 (policy, mint_token, 1) ])
+            [ owner; random ] };
+      { vname = "R1-unsigned"; accept = false; ctx = m one [] };
+      { vname = "R2-wrong-signer"; accept = false; ctx = m one [ random ] };
+      { vname = "R3-quantity-two"; accept = false;
+        ctx = m (mint_value [ (policy, mint_token, 2) ]) [ owner ] };
+      { vname = "R4-burn"; accept = false;
+        ctx = m (mint_value [ (policy, mint_token, -1) ]) [ owner ] };
+      { vname = "R5-wrong-token-name"; accept = false;
+        ctx = m (mint_value [ (policy, Bytes.of_string "ABC", 1) ]) [ owner ] };
+      { vname = "R6-extra-token-same-policy"; accept = false;
+        ctx =
+          m
+            (mint_value
+               [ (policy, mint_token, 1); (policy, Bytes.of_string "ABC", 1) ])
+            [ owner ] };
+      { vname = "R7-nothing-minted-under-policy"; accept = false;
+        ctx = m (mint_value [ (other_policy, mint_token, 1) ]) [ owner ] };
+      { vname = "R8-wrong-purpose"; accept = false;
+        ctx = m ~info:(spending (dc 0 [])) one [ owner ] };
+    ]
+
+  let auction_vectors () =
+    let first_out = [ cont 150 (adatum (top_some bidder_a 150)) ] in
+    let a1 ?rng ?sigs ?outputs ?datum ?redeemer () =
+      auction_ctx
+        (match datum with Some d -> d | None -> adatum top_none)
+        (match outputs with Some o -> o | None -> first_out)
+        (match rng with Some r -> r | None -> r_before)
+        (match sigs with Some s -> s | None -> [ bidder_a ])
+        (match redeemer with Some r -> r | None -> bid bidder_a 150)
+        None
+    in
+    let refund_a = txout (addr_pkh bidder_a) 100 [] None in
+    let new_cont = cont 200 (adatum (top_some bidder_b 200)) in
+    let outbid ?outputs ?sigs () =
+      auction_ctx (adatum (top_some bidder_a 150))
+        (match outputs with
+        | Some o -> o
+        | None -> [ refund_a; refund_a; new_cont ])
+        r_before
+        (match sigs with Some s -> s | None -> [ bidder_b ])
+        (bid bidder_b 200) None
+    in
+    let close_win ?rng ?sigs ?outputs () =
+      auction_ctx (adatum (top_some bidder_b 200))
+        (match outputs with
+        | Some o -> o
+        | None ->
+            [
+              txout (addr_pkh seller) 200 [] None;
+              txout (addr_pkh bidder_b) 0 nft None;
+            ])
+        (match rng with Some r -> r | None -> r_after)
+        (match sigs with Some s -> s | None -> [ seller ])
+        close_r None
+    in
+    let close_nobid ?sigs ?outputs () =
+      auction_ctx (adatum top_none)
+        (match outputs with
+        | Some o -> o
+        | None -> [ txout (addr_pkh seller) 0 nft None ])
+        r_after
+        (match sigs with Some s -> s | None -> [ seller ])
+        close_r None
+    in
+    let tampered top ?seller ?dl () =
+      a1 ~outputs:[ cont 150 (adatum ?seller ?dl top) ] ()
+    in
+    let v vname accept ctx = { vname; accept; ctx } in
+    [
+      v "A1-first-bid" true (a1 ());
+      v "A2-outbid-split-refund-100+100" true (outbid ());
+      v "A3-close-winner" true (close_win ());
+      v "A4-close-no-bids" true (close_nobid ());
+      v "A5-close-winner-signed-by-winner" true
+        (close_win ~sigs:[ bidder_b ] ());
+      v "R1-wrong-purpose" false
+        (auction_ctx (adatum top_none) first_out r_before [ bidder_a ]
+           (bid bidder_a 150) (Some (dc 0 [ db policy ])));
+      v "R2-missing-sig" false (a1 ~sigs:[] ());
+      v "R3-at-deadline" false (a1 ~rng:r_at ());
+      v "R3b-posinf-upper" false (a1 ~rng:r_posinf ());
+      v "R4-not-greater" false
+        (auction_ctx (adatum (top_some bidder_a 150))
+           [
+             txout (addr_pkh bidder_a) 100 [] None;
+             txout (addr_pkh bidder_a) 100 [] None;
+             cont 150 (adatum (top_some bidder_b 150));
+           ]
+           r_before [ bidder_b ] (bid bidder_b 150) None);
+      v "R4b-below-minbid" false
+        (a1 ~outputs:[ cont 50 (adatum (top_some bidder_a 50)) ]
+           ~redeemer:(bid bidder_a 50) ());
+      v "R5-short-refund" false
+        (outbid ~outputs:[ txout (addr_pkh bidder_a) 100 [] None; new_cont ] ());
+      v "R5b-no-refund" false (outbid ~outputs:[ new_cont ] ());
+      v "R5c-refund-wrong-pkh" false
+        (outbid
+           ~outputs:[ txout (addr_pkh random) 150 [] None; new_cont ] ());
+      v "R6-two-continuing" false
+        (a1
+           ~outputs:
+             [
+               cont 150 (adatum (top_some bidder_a 150));
+               cont 150 (adatum (top_some bidder_a 150));
+             ]
+           ());
+      v "R6b-no-continuing" false (a1 ~outputs:[] ());
+      v "R7-missing-nft" false
+        (a1 ~outputs:[ cont ~assets:[] 150 (adatum (top_some bidder_a 150)) ] ());
+      v "R7b-underpaid-ada" false
+        (a1 ~outputs:[ cont 100 (adatum (top_some bidder_a 150)) ] ());
+      v "R7c-datum-wrong-bidder" false (tampered (top_some bidder_b 150) ());
+      v "R7c-datum-wrong-amount" false (tampered (top_some bidder_a 151) ());
+      v "R7c-datum-wrong-deadline" false
+        (tampered (top_some bidder_a 150) ~dl:2000 ());
+      v "R7c-datum-wrong-seller" false
+        (tampered (top_some bidder_a 150) ~seller:random ());
+      v "R7e-other-script" false
+        (a1
+           ~outputs:
+             [
+               cont ~addr:(addr_script other_script) 150
+                 (adatum (top_some bidder_a 150));
+             ]
+           ());
+      v "R8-close-early" false (close_win ~rng:(range_ neg_inf (fin 999)) ());
+      v "R8b-close-lower-999" false (close_win ~rng:r_l999 ());
+      v "R9-unauthorized-close" false (close_win ~sigs:[ random ] ());
+      v "R9b-underpaid-seller" false
+        (close_win
+           ~outputs:
+             [
+               txout (addr_pkh seller) 199 [] None;
+               txout (addr_pkh bidder_b) 0 nft None;
+             ]
+           ());
+      v "R9c-nft-not-to-winner" false
+        (close_win
+           ~outputs:
+             [
+               txout (addr_pkh seller) 200 [] None;
+               txout (addr_pkh bidder_b) 0 [] None;
+             ]
+           ());
+      v "R9d-nobid-close-unsigned" false (close_nobid ~sigs:[ random ] ());
+      v "R9e-nft-not-returned" false
+        (close_nobid ~outputs:[ txout (addr_pkh random) 0 nft None ] ());
+    ]
+
+  let vectors_for = function
+    | "vesting" -> vesting_vectors ()
+    | "escrow" -> escrow_vectors ()
+    | "minting" -> minting_vectors ()
+    | "auction" -> auction_vectors ()
+    | _ -> []
+end
+
+let slurp_upward rel =
+  let candidates =
+    List.init 8 (fun i ->
+        let prefix =
+          if i = 0 then "" else String.concat "/" (List.init i (fun _ -> "..")) ^ "/"
+        in
+        prefix ^ rel)
+  in
+  match List.find_opt Sys.file_exists candidates with
+  | None -> failwith ("calibration source not found: " ^ rel)
+  | Some path ->
+      let ic = open_in_bin path in
+      Fun.protect ~finally:(fun () -> close_in ic) (fun () ->
+          In_channel.input_all ic)
+
+let compile_calibration name src =
+  let path = name ^ ".cabol" in
+  match DC.compile ~source_path:path src with
+  | Ok compiled -> Ok compiled
+  | Error msg -> (
+      match DC.compile ~unchecked:[ "ledger-context" ] ~source_path:path src with
+      | Ok compiled -> Ok compiled
+      | Error _ -> Error msg)
+
+let run_calibration_vector (c : counters) ~contract
+    (compiled : DC.compiled) (vec : Calib.vector) =
+  let machine = DE.create compiled ~arg:(U.Data vec.ctx) in
+  let outcome = DE.continue_run machine in
+  let b = DE.budget machine in
+  let dap_accept =
+    match outcome with DE.Finished (E.Success _) -> true | _ -> false
+  in
+  let arg_text = "(con data " ^ data_text vec.ctx ^ ")" in
+  let prog_text = program_text compiled.DC.program.U.term in
+  let label = contract ^ "/" ^ vec.vname in
+  match
+    run_program_text ~program:"pluc"
+      ~args:[ "--costs-stdout"; "--arg"; arg_text; "@FILE@" ]
+      prog_text
+  with
+  | Error msg ->
+      add_failure c
+        (Printf.sprintf "[calibration] %s: pluc run failed: %s" label msg)
+  | Ok res -> (
+      let stdout = Bytes.to_string res.Pluc.stdout in
+      let pluc_accept = res.Pluc.status = Pluc.Exited 0 in
+      let pluc_cost = parse_pluc_cost stdout in
+      (match pluc_cost with
+      | Some (pcpu, pmem) ->
+          Printf.printf
+            "calibration %s accept=%b dap=(%s,%s) pluc=(%s,%s)\n%!" label
+            vec.accept (Int64.to_string b.DE.cpu) (Int64.to_string b.DE.mem)
+            (Int64.to_string pcpu) (Int64.to_string pmem)
+      | None ->
+          Printf.printf
+            "calibration %s accept=%b dap=(%s,%s) pluc=<no cost line>\n%!"
+            label vec.accept (Int64.to_string b.DE.cpu)
+            (Int64.to_string b.DE.mem));
+      if dap_accept <> vec.accept then
+        add_failure c
+          (Printf.sprintf
+             "[calibration] %s: Dap_engine verdict accept=%b, expected %b"
+             label dap_accept vec.accept);
+      if pluc_accept <> vec.accept then
+        add_failure c
+          (Printf.sprintf
+             "[calibration] %s: pluc verdict accept=%b, expected %b (stderr=%s)"
+             label pluc_accept vec.accept
+             (let s = Bytes.to_string res.Pluc.stderr in
+              String.sub s 0 (min (String.length s) 200)));
+      (match (vec.accept, pluc_cost) with
+      | true, Some (pcpu, pmem) ->
+          if Int64.equal b.DE.cpu pcpu && Int64.equal b.DE.mem pmem then
+            c.n_calib_checked <- c.n_calib_checked + 1
+          else
+            add_failure c
+              (Printf.sprintf
+                 "[calibration] %s: (cpu,mem) parity fails dap=(%s,%s) \
+                  pluc=(%s,%s) delta=(%s,%s)"
+                 label (Int64.to_string b.DE.cpu) (Int64.to_string b.DE.mem)
+                 (Int64.to_string pcpu) (Int64.to_string pmem)
+                 (Int64.to_string (Int64.sub b.DE.cpu pcpu))
+                 (Int64.to_string (Int64.sub b.DE.mem pmem)))
+      | true, None ->
+          add_failure c
+            (Printf.sprintf
+               "[calibration] %s: accepting vector but pluc printed no \
+                cost line"
+               label)
+      | false, Some _ ->
+          add_failure c
+            (Printf.sprintf
+               "[calibration] %s: rejecting vector but pluc printed a \
+                cost line"
+               label)
+      | false, None ->
+          c.n_cost_error_nocost <- c.n_cost_error_nocost + 1;
+          c.n_calib_checked <- c.n_calib_checked + 1))
+
+let test_contract_calibration _ =
+  require_pluc_or_skip ();
+  let c = new_counters () in
+  List.iter
+    (fun name ->
+      let src =
+        slurp_upward
+          ("comparison/v3-bench/contracts/cabol/" ^ name ^ ".cabol")
+      in
+      match compile_calibration name src with
+      | Error msg ->
+          add_failure c
+            (Printf.sprintf "[calibration] %s: compile failed: %s" name msg)
+      | Ok compiled ->
+          List.iter
+            (fun vec -> run_calibration_vector c ~contract:name compiled vec)
+            (Calib.vectors_for name))
+    [ "vesting"; "escrow"; "minting"; "auction" ];
+  print_summary c;
+  assert_bool
+    (Printf.sprintf "%d calibration failure(s):\n%s" (List.length c.failures)
+       (String.concat "\n---\n" (List.rev c.failures)))
+    (c.failures = [])
 
 let test_shrinker_unit _ =
   let pat =
@@ -2767,6 +3473,8 @@ let () =
            "step budget" >:: test_step_budget;
            "targeted battery vs pluc (+aiken)" >:: test_battery;
            "seeded random differential" >:: test_random;
+           "contract calibration vs pluc (vesting/escrow/minting/auction)"
+           >:: test_contract_calibration;
          ])
 
 

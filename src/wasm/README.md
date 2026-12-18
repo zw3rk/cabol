@@ -165,12 +165,16 @@ Every response is a JSON object carrying `ok`. Shapes:
   evaluated by the same `Eval_reference` as `eval` — the surface
   `test_worker.mjs` uses for Plutus V3/PV11 crypto parity.
 - `eval` → `{ok: true, verdict: "accept" | "reject" | "unsupported", cpu, mem, trace, diagnostics: []}`
-  (`cpu`/`mem` are the DAP CEK ExBudget estimate; `trace` is the
-  evaluator outcome string).
+  (`cpu`/`mem` are the Cardano-exact Plutus V3 ExBudget from the DAP
+  engine — identical to `pluc --costs-stdout` on terminating runs
+  (delta 0); `trace` is the evaluator outcome string).
 - `test` → `{ok, passed, failed, seed, counterexample, results}` where
   `ok` is `failed == 0`, `results` is `[{name, status: "pass" | "fail", detail}]`,
   and `counterexample` is `null` or
   `{caseIndex, shrunkSteps, assignments: [{field, value}], detail, verdict: {accepted, unsupported, cpu, mem}}`.
+  Budget values are exact JSON numbers at any magnitude: internally
+  they are `Int64.t` (js_of_ocaml `int` is 32-bit) and serialized as
+  Yojson `` `Intlit `` literals, never truncated through a 32-bit int.
 - `dapStep` state → `{ok: true, session, stopped, finished, outcome, detail, value, loc, frames, locals, budget, depth}`
   with `loc: {file, line, column} | null`,
   `frames: [{id, name, loc}]`, `locals: [{name, value}]`,
@@ -308,7 +312,7 @@ This bundle is that Phase B engine — the mapping is direct:
 | --- | --- |
 | `langOfRequest(req)` / `TOOL_LANGS` (`cabol` … `karda`) | `lang` param, verbatim |
 | `compileModel(req, source)` → `<stem>.uplc` + `.uplc.map` written via FS | `engine.compile(lang, source, {optLevel: 3, unchecked})` → write `uplc` to `<stem>.uplc` and `sourceMap` to `<stem>.uplc.map`; `flatBytes` replaces the estimated `metrics.flat` |
-| `runModel` / `eval` (`pluc --costs-stdout`) | `engine.eval(lang, source, {datum, redeemer, context})` → `verdict` + `cpu`/`mem` (CEK-step estimate from the DAP engine) |
+| `runModel` / `eval` (`pluc --costs-stdout`) | `engine.eval(lang, source, {datum, redeemer, context})` → `verdict` + `cpu`/`mem` (exact Plutus V3 ExBudget from the DAP engine, delta 0 vs `pluc` on terminating runs) |
 | `cost` verb | `compile`'s `flatBytes` + `eval`'s `cpu`/`mem` |
 | `export` bundle (`cabol_bundle.js`) | same, with real `uplc`/`sourceMap` and `provenance: "browser-compiled"`, `deployable: true` |
 | (new) inline tests | `engine.test(lang, sourceWithInlineTests, {cases, seed})` → `passed`/`failed`/`counterexample` |
