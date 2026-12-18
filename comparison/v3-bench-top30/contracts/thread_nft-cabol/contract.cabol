@@ -1,0 +1,123 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. TOP30-THREAD-NFT.
+       AUTHOR. "TOP30-WAVE2A".
+       DATE-WRITTEN. "2026-12-18".
+       SCRIPT-PURPOSE. MINTING.
+      *
+      * State-thread one-shot NFT policy
+      * (Top-30 #29, Wave 2A Batch 3). Baked
+      * owner (0xE7*28), genesis seed TxOutRef
+      * (0xAA*32, index 7), token name THREAD
+      * under the own policy. Redeemer Constr 0
+      * Mint: some spent input is exactly the
+      * genesis ref and this policy mints
+      * exactly one entry (THREAD, 1).
+      * Redeemer Constr 1 Burn: the owner signs
+      * and this policy burns exactly
+      * (THREAD, -1) as its only entry.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-CONST.
+          05 WS-OWNER PIC X(28) VALUE
+             x"e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7".
+          05 WS-SEEDTX PIC X(32) VALUE
+             x"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa".
+          05 WS-THREAD PIC X(6) VALUE "THREAD".
+       01 WS-WORK.
+          05 WS-N PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-Q PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-SEED-FOUND PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-IDX PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-IDX2 PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-LEN PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-TXID PIC X(32).
+          05 WS-REFD USAGE DATA.
+      *
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT USAGE DATA TAG 0.
+          02 TX-INFO USAGE DATA TAG 0.
+             03 TH-INPUTS USAGE DATA OCCURS DYNAMIC.
+             03 FILLER USAGE DATA.
+             03 TH-OUTPUTS USAGE DATA OCCURS DYNAMIC.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+          02 TH-REDEEMER USAGE DATA.
+          02 SCRIPT-INFO USAGE DATA.
+             03 FILLER PIC X(1).
+      *
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       VALIDATE-THREAD.
+           EVALUATE MATCHING TH-REDEEMER
+              WHEN CONSTR 0 ()
+                 PERFORM MINT-ARM
+              WHEN CONSTR 1 ()
+                 PERFORM BURN-ARM
+              WHEN OTHER
+                 REJECT BECAUSE "UNRECOGNISED THREAD ACTION"
+           END-EVALUATE
+           ACCEPT.
+      *
+       MINT-ARM.
+           PERFORM FIND-SEED
+           IF WS-SEED-FOUND IS NOT EQUAL TO 1
+              REJECT BECAUSE "GENESIS SEED MUST BE SPENT"
+           END-IF
+           CALL "count-mint-assets-under-policy"
+              USING CURRENT-POLICY-ID RETURNING WS-N
+           IF WS-N IS NOT EQUAL TO 1
+              REJECT BECAUSE "MUST MINT ONLY THE THREAD TOKEN"
+           END-IF
+           CALL "value-of-mint-asset"
+              USING CURRENT-POLICY-ID WS-THREAD RETURNING WS-Q
+           IF WS-Q IS NOT EQUAL TO 1
+              REJECT BECAUSE "MUST MINT EXACTLY ONE THREAD"
+           END-IF.
+      *
+       BURN-ARM.
+           VALIDATE SIGNATURE OF WS-OWNER
+           CALL "count-mint-assets-under-policy"
+              USING CURRENT-POLICY-ID RETURNING WS-N
+           IF WS-N IS NOT EQUAL TO 1
+              REJECT BECAUSE "MUST BURN ONLY THE THREAD TOKEN"
+           END-IF
+           CALL "value-of-mint-asset"
+              USING CURRENT-POLICY-ID WS-THREAD RETURNING WS-Q
+           IF WS-Q IS NOT EQUAL TO -1
+              REJECT BECAUSE "MUST BURN EXACTLY ONE THREAD"
+           END-IF.
+      *
+       FIND-SEED.
+      *> Some spent input is exactly the genesis TxOutRef.
+           MOVE 0 TO WS-SEED-FOUND
+           COMPUTE WS-LEN = LENGTH OF TH-INPUTS
+           PERFORM VARYING WS-IDX FROM 1 BY 1
+               UNTIL WS-IDX > WS-LEN
+               CALL "data-constr-field-data"
+                   USING TH-INPUTS(WS-IDX) 0 RETURNING WS-REFD
+               CALL "data-constr-field-bytes"
+                   USING WS-REFD 0 RETURNING WS-TXID
+               CALL "data-constr-field-int"
+                   USING WS-REFD 1 RETURNING WS-IDX2
+               IF FUNCTION EQUALS-BYTES(WS-TXID, WS-SEEDTX)
+                  IF WS-IDX2 IS EQUAL TO 7
+                     MOVE 1 TO WS-SEED-FOUND
+                  END-IF
+               END-IF
+           END-PERFORM.
+      *
+       END CONTRACT TOP30-THREAD-NFT.

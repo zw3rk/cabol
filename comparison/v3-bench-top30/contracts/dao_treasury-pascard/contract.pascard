@@ -1,0 +1,101 @@
+{ Time-locked DAO treasury proposal
+  (Top-30 #28, Wave 2A Batch 3). SPENDING.
+  Baked council keys (0xE4*28, 0xE5*28, 0xE6*28).
+  Datum Constr 0 [recipient, amount, deadline,
+  locked]. Redeemer Constr 0 Execute |
+  Constr 1 Cancel. Exactly one input at this
+  script, amount positive, nothing back at this
+  script. Execute needs at least two council
+  signatures, validity starting strictly after
+  the deadline, and at least amount paid to the
+  recipient. Cancel needs at least two council
+  signatures and at least locked paid to the
+  first council key. }
+program DaoTreasury;
+uses PlutusV3;
+plutus v3;
+
+const
+  C1: TPubKeyHash =
+    TPubKeyHash('e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4');
+  C2: TPubKeyHash =
+    TPubKeyHash('e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5');
+  C3: TPubKeyHash =
+    TPubKeyHash('e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6');
+
+type
+  TState = record [constr 0]
+    Recipient : TPubKeyHash;
+    Amount    : Integer;
+    Deadline  : Integer;
+    Locked    : Integer;
+  end;
+
+  TAction = (
+    Execute [constr 0],
+    Cancel  [constr 1]
+  );
+
+params Ctx: TScriptContext;
+
+var
+  Spend   : TSpendingScript;
+  Datum   : TState;
+  Action  : TAction;
+  Own     : TScriptHash;
+  Inp     : Data;
+  Out     : TTxOut;
+  NIn     : Integer;
+  Back    : Integer;
+  Quorum  : Integer;
+  PaidR   : Integer;
+  PaidC1  : Integer;
+
+begin
+  Spend  := Ctx.ScriptInfo as TSpendingScript;
+  Datum  := Spend.Datum as TState;
+  Action := Ctx.Redeemer as TAction;
+  Own    := OwnScriptHash(Ctx.TxInfo, Spend.TxOutRef);
+
+  NIn := 0;
+  for Inp in Ctx.TxInfo.Inputs do
+    if Inp.Output.ScriptHash = SomeScript(Own) then
+      NIn := NIn + 1;
+  require(NIn = 1);
+  require(Datum.Amount > 0);
+
+  Back := 0;
+  PaidR := 0;
+  PaidC1 := 0;
+  for Out in Ctx.TxInfo.Outputs do
+  begin
+    if Out.ScriptHash = SomeScript(Own) then
+      Back := Back + 1;
+    if Out.PaymentKey = SomeKey(Datum.Recipient) then
+      PaidR := PaidR + Out.Lovelace;
+    if Out.PaymentKey = SomeKey(C1) then
+      PaidC1 := PaidC1 + Out.Lovelace
+  end;
+  require(Back = 0);
+
+  Quorum := 0;
+  if SignedBy(Ctx.TxInfo, C1) then Quorum := Quorum + 1;
+  if SignedBy(Ctx.TxInfo, C2) then Quorum := Quorum + 1;
+  if SignedBy(Ctx.TxInfo, C3) then Quorum := Quorum + 1;
+  require(Quorum >= 2);
+
+  case Action of
+    Execute:
+      begin
+        require(StartsAfter(Ctx.TxInfo.Validity, Datum.Deadline));
+        require(PaidR >= Datum.Amount);
+        accept
+      end;
+
+    Cancel:
+      begin
+        require(PaidC1 >= Datum.Locked);
+        accept
+      end
+  end
+end.

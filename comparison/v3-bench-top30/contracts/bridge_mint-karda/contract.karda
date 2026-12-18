@@ -1,0 +1,44 @@
+/ Wrapped-asset bridge mint/burn policy
+/ (Top-30 #26, Wave 2A Batch 3). MINTING.
+/ Baked guardians (0xe1*28, 0xe2*28, 0xe3*28);
+/ wrapped token name WRAP under the own policy.
+/ Redeemer Constr 0 [amt, dest] Mint: amt positive,
+/ at least two guardians sign, this policy mints
+/ exactly one entry (WRAP, amt), and outputs paying
+/ dest carry at least amt WRAP under this policy.
+/ Redeemer Constr 1 [amt] Burn: amt positive, this
+/ policy burns exactly (WRAP, -amt) as its only
+/ entry, and spent inputs carry at least amt WRAP
+/ under this policy. Other tags reject.
+imports:`PlutusV3;
+
+Action: PlutusV3.variant[`Mint`Burn ! (
+          PlutusV3.constr[0; `amt`dest ! (`int;`pkh)];
+          PlutusV3.constr[1; `amt ! ,`int])];
+
+g1: 0xe1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1;
+g2: 0xe2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2;
+g3: 0xe3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3;
+wrapName: 0x57524150;
+
+hasSig: {[tx;who] (tx.sigs ? who) < #tx.sigs};
+
+mintLogic: {[tx;r;own]
+  ownCount: +/ tx.mint.pol = own;
+  ownQty: +/ tx.mint.qty * (tx.mint.pol = own) * (tx.mint.tok = wrapName);
+  s1: hasSig[tx; g1];
+  s2: hasSig[tx; g2];
+  s3: hasSig[tx; g3];
+  $[r.tag ~ `Mint;
+    [ paid: +/ (tx.out.asset . (own; wrapName)) * (tx.out.pkh = r.dest);
+      (r.amt > 0) & ((s1 & s2) | (s1 & s3) | (s2 & s3))
+        & (ownCount = 1) & (ownQty = r.amt) & (paid >= r.amt) ];
+    $[r.tag ~ `Burn;
+      [ held: +/ tx.in.asset . (own; wrapName);
+        (r.amt > 0) & (ownCount = 1) & (ownQty = -r.amt)
+          & (held >= r.amt) ];
+      0b]]
+ };
+
+validator: PlutusV3.minting[Action; mintLogic];
+PlutusV3.export[`validator; validator];

@@ -1,0 +1,83 @@
+' Time-locked DAO treasury proposal
+' (Top-30 #28, Wave 2A Batch 3). SPENDING.
+' Baked council keys (0xE4*28, 0xE5*28, 0xE6*28).
+' Datum Constr 0 [recipient, amount, deadline,
+' locked]. Redeemer Constr 0 Execute |
+' Constr 1 Cancel. Exactly one input at this
+' script, amount positive, nothing back at this
+' script. Execute needs at least two council
+' signatures, validity starting strictly after
+' the deadline, and at least amount paid to the
+' recipient. Cancel needs at least two council
+' signatures and at least locked paid to the
+' first council key.
+CONTRACT DaoTreasury
+TARGET Cardano.PlutusV3
+
+CONST C1 AS PaymentKeyHash = PaymentKeyHash("e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4")
+CONST C2 AS PaymentKeyHash = PaymentKeyHash("e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5")
+CONST C3 AS PaymentKeyHash = PaymentKeyHash("e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6")
+
+TYPE TreasuryState CONSTR 0
+  Recipient AS PaymentKeyHash
+  Amount AS Integer
+  Deadline AS Integer
+  Locked AS Integer
+END TYPE
+
+CHOICE TreasuryAction
+  CASE Execute CONSTR 0
+  CASE Cancel CONSTR 1
+END CHOICE
+
+VALIDATOR SpendTreasury SPENDING CONTEXT Ctx
+  DIM D AS TreasuryState = Ctx.Datum
+  DIM Act AS TreasuryAction = Ctx.Redeemer
+  DIM Own AS ScriptHash = Ctx.OwnScriptHash
+  DIM NIn AS Integer = 0
+  FOR EACH Inp IN Ctx.Inputs
+    IF IN_AT_SCRIPT(Inp, Own) THEN
+      NIn = NIn + 1
+    END IF
+  NEXT Inp
+  REQUIRE NIn = 1
+  REQUIRE D.Amount > 0
+  DIM Back AS Integer = 0
+  DIM PaidR AS Integer = 0
+  DIM PaidC1 AS Integer = 0
+  FOR EACH Out IN Ctx.Outputs
+    IF OUTPUT_AT_SCRIPT(Out, Own) THEN
+      Back = Back + 1
+    END IF
+    IF OUTPUT_PAYS_PKH(Out, D.Recipient) THEN
+      PaidR = PaidR + Out.Lovelace
+    END IF
+    IF OUTPUT_PAYS_PKH(Out, C1) THEN
+      PaidC1 = PaidC1 + Out.Lovelace
+    END IF
+  NEXT Out
+  REQUIRE Back = 0
+  DIM Quorum AS Integer = 0
+  IF C1 IN Ctx.Signers THEN
+    Quorum = Quorum + 1
+  END IF
+  IF C2 IN Ctx.Signers THEN
+    Quorum = Quorum + 1
+  END IF
+  IF C3 IN Ctx.Signers THEN
+    Quorum = Quorum + 1
+  END IF
+  REQUIRE Quorum >= 2
+  SELECT CASE Act
+    CASE Execute
+      REQUIRE VALIDITY_STARTS_AFTER(Ctx.Validity, D.Deadline)
+      REQUIRE PaidR >= D.Amount
+      ACCEPT
+    CASE Cancel
+      REQUIRE PaidC1 >= D.Locked
+      ACCEPT
+    CASE ELSE
+      REJECT
+  END SELECT
+END VALIDATOR
+END CONTRACT

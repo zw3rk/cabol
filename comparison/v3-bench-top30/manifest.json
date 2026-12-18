@@ -1,6 +1,6 @@
 {
-  "suite": "v3-bench-top30 Batches 1-3 + Wave 2A (v0.7.0)",
-  "description": "Twenty-five permissive Plutus V3 contracts (25/30) translated into all five CABOL-family languages (cabol, pascard, adabasic, cardalog, karda), measured through pinned pluc at -O3 checked and -O3 --unchecked with 100% verdict parity required in both modes. Batch 2 adds crypto/bitwise contracts (hns_sig, atomic_swap, dia_oracle17, zk_password, ibc_trace25). Batch 3 adds usdcx_mint, amm_pool, vault_v3, pricebet (scalus3/scalus) and midgard_sig (Anastasia-Labs/midgard). Wave 2A Batch 1 adds five original SPENDING translations of classic real-world Cardano protocol shapes (lend_liquid, order_fill, auction_bid, stream_pay, subs_pay); these are CABOL-family originals with no pinned upstream file, documented per contract below. Wave 2A Batch 2 adds five original translations (amm_swap, lp_mint, oracle_feed, gov_vote VOTING, stake_reward REWARDING); these are CABOL-family originals with no pinned upstream file, documented per contract below.",
+  "suite": "v3-bench-top30 Batches 1-3 + Wave 2A (v0.7.0) \u2014 COMPLETE 30/30",
+  "description": "Twenty-five permissive Plutus V3 contracts (25/30) translated into all five CABOL-family languages (cabol, pascard, adabasic, cardalog, karda), measured through pinned pluc at -O3 checked and -O3 --unchecked with 100% verdict parity required in both modes. Batch 2 adds crypto/bitwise contracts (hns_sig, atomic_swap, dia_oracle17, zk_password, ibc_trace25). Batch 3 adds usdcx_mint, amm_pool, vault_v3, pricebet (scalus3/scalus) and midgard_sig (Anastasia-Labs/midgard). Wave 2A Batch 1 adds five original SPENDING translations of classic real-world Cardano protocol shapes (lend_liquid, order_fill, auction_bid, stream_pay, subs_pay); these are CABOL-family originals with no pinned upstream file, documented per contract below. Wave 2A Batch 2 adds five original translations (amm_swap, lp_mint, oracle_feed, gov_vote VOTING, stake_reward REWARDING); these are CABOL-family originals with no pinned upstream file, documented per contract below. Wave 2A Batch 3 adds five original translations (bridge_mint MINTING, royalty_mkt, dao_treasury, thread_nft MINTING, batch_order); these are CABOL-family originals with no pinned upstream file, documented per contract below. The corpus is complete at 30/30 contracts (300/300 cells).",
   "source_of_ranking": "/tmp/cabol-corpus-study/IN_DEPTH_STUDY.md section 5 (Top-30 blueprint) and study_data.json top30 picks; cached sources in /tmp/cabol-v04-w1/srcs/",
   "contracts": [
     {
@@ -571,6 +571,116 @@
         "redeemer": "Constr 0 [amount]",
         "semantics": "REWARDING purpose: credential is ScriptCredential(baked); owner signs; amount>0 and the withdrawal recorded for that credential is >= amount.",
         "narrowing": "Original Wave 2A Batch 2 reward-withdrawal gate; destination of withdrawn lovelace is not bound (the ledger pays the stake credential's withdrawal to the tx outputs as submitted)."
+      }
+    },
+    {
+      "repo": "cabol-wt-v07-top30 (Wave 2A Batch 3 originals)",
+      "commit_sha": "",
+      "raw_url": "",
+      "file_path": "comparison/v3-bench-top30/contracts/bridge_mint-<lang>/contract.<ext>",
+      "license": "Apache-2.0",
+      "category": "bridge-mint-burn",
+      "size_tier": "small",
+      "loc": 0,
+      "rank": 26,
+      "slug": "bridge_mint",
+      "upstream_language": "native (Wave 2A Batch 3 original)",
+      "bytes": 0,
+      "wire_abi": {
+        "purpose": "MINTING",
+        "script_parameters": "baked guardians 0xE1*28, 0xE2*28, 0xE3*28; token WRAP under the own ScriptInfo policy",
+        "datum": "none (minting policy)",
+        "redeemer": "Constr 0 [amt, destPkh] Mint | Constr 1 [amt] Burn",
+        "semantics": "Mint: amt>0, at least two guardians sign, own policy mints exactly one entry (WRAP, amt), outputs paying dest carry >= amt WRAP under the own policy. Burn: amt>0, own policy burns exactly (WRAP, -amt) as its only entry, spent inputs carry >= amt WRAP under the own policy.",
+        "narrowing": "Original Wave 2A Batch 3 bridge conservation gate; cross-chain lock/mint accounting off-chain."
+      }
+    },
+    {
+      "repo": "cabol-wt-v07-top30 (Wave 2A Batch 3 originals)",
+      "commit_sha": "",
+      "raw_url": "",
+      "file_path": "comparison/v3-bench-top30/contracts/royalty_mkt-<lang>/contract.<ext>",
+      "license": "Apache-2.0",
+      "category": "royalty-marketplace",
+      "size_tier": "small",
+      "loc": 0,
+      "rank": 27,
+      "slug": "royalty_mkt",
+      "upstream_language": "native (Wave 2A Batch 3 original)",
+      "bytes": 0,
+      "wire_abi": {
+        "purpose": "SPENDING",
+        "script_parameters": "none baked (seller/recipient/price/pct/locked in datum)",
+        "datum": "Constr 0 [sellerPkh, recipPkh, price, pct, locked]",
+        "redeemer": "Constr 0 [] Buy | Constr 1 [] Cancel",
+        "semantics": "Exactly one input at this script, price>0, 0<=pct<=100, nothing back at this script. Buy: seller paid >= price-floor(price*pct/100), recipient paid >= floor(price*pct/100). Cancel: seller signs, seller paid >= locked.",
+        "narrowing": "Original Wave 2A Batch 3 royalty marketplace gate; the bought asset transfer is settled by the spending inputs/outputs of the surrounding transaction."
+      }
+    },
+    {
+      "repo": "cabol-wt-v07-top30 (Wave 2A Batch 3 originals)",
+      "commit_sha": "",
+      "raw_url": "",
+      "file_path": "comparison/v3-bench-top30/contracts/dao_treasury-<lang>/contract.<ext>",
+      "license": "Apache-2.0",
+      "category": "dao-treasury-timelock",
+      "size_tier": "small",
+      "loc": 0,
+      "rank": 28,
+      "slug": "dao_treasury",
+      "upstream_language": "native (Wave 2A Batch 3 original)",
+      "bytes": 0,
+      "wire_abi": {
+        "purpose": "SPENDING",
+        "script_parameters": "baked council keys 0xE4*28, 0xE5*28, 0xE6*28",
+        "datum": "Constr 0 [recipientPkh, amount, deadline, locked]",
+        "redeemer": "Constr 0 [] Execute | Constr 1 [] Cancel",
+        "semantics": "Exactly one input at this script, amount>0, nothing back at this script, at least two council keys sign. Execute: validity starts strictly after deadline, recipient paid >= amount. Cancel: first council key paid >= locked.",
+        "narrowing": "Original Wave 2A Batch 3 time-locked treasury gate."
+      }
+    },
+    {
+      "repo": "cabol-wt-v07-top30 (Wave 2A Batch 3 originals)",
+      "commit_sha": "",
+      "raw_url": "",
+      "file_path": "comparison/v3-bench-top30/contracts/thread_nft-<lang>/contract.<ext>",
+      "license": "Apache-2.0",
+      "category": "state-thread-nft",
+      "size_tier": "small",
+      "loc": 0,
+      "rank": 29,
+      "slug": "thread_nft",
+      "upstream_language": "native (Wave 2A Batch 3 original)",
+      "bytes": 0,
+      "wire_abi": {
+        "purpose": "MINTING",
+        "script_parameters": "baked owner 0xE7*28, genesis seed TxOutRef (0xAA*32, 7), token THREAD under the own policy",
+        "datum": "none (minting policy)",
+        "redeemer": "Constr 0 [] Mint | Constr 1 [] Burn",
+        "semantics": "Mint: some spent input is exactly the genesis TxOutRef and the own policy mints exactly one entry (THREAD, 1). Burn: owner signs and the own policy burns exactly (THREAD, -1) as its only entry.",
+        "narrowing": "Original Wave 2A Batch 3 one-shot thread gate; the seed must be spent (a reference input carrying it does not count)."
+      }
+    },
+    {
+      "repo": "cabol-wt-v07-top30 (Wave 2A Batch 3 originals)",
+      "commit_sha": "",
+      "raw_url": "",
+      "file_path": "comparison/v3-bench-top30/contracts/batch_order-<lang>/contract.<ext>",
+      "license": "Apache-2.0",
+      "category": "batcher-orders",
+      "size_tier": "small",
+      "loc": 0,
+      "rank": 30,
+      "slug": "batch_order",
+      "upstream_language": "native (Wave 2A Batch 3 original)",
+      "bytes": 0,
+      "wire_abi": {
+        "purpose": "SPENDING",
+        "script_parameters": "none baked (owner/batcher/minOut/maxFee/locked in datum)",
+        "datum": "Constr 0 [ownerPkh, batcherPkh, minOut, maxFee, locked]",
+        "redeemer": "Constr 0 [] Fill | Constr 1 [] Cancel",
+        "semantics": "Exactly one input at this script, nothing back at this script. Fill: batcher signs, owner paid >= minOut, batcher paid <= maxFee. Cancel: owner signs, owner paid >= locked.",
+        "narrowing": "Original Wave 2A Batch 3 batcher aggregation gate; order matching itself is off-chain."
       }
     }
   ],

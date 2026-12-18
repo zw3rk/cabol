@@ -1,0 +1,40 @@
+/ Batcher fee/order aggregation (Top-30 #30,
+/ Wave 2A Batch 3). SPENDING. Datum Constr 0
+/ [owner, batcher, minout, maxfee, locked].
+/ Redeemer Constr 0 Fill | Constr 1 Cancel.
+/ Exactly one input at this script, nothing back
+/ at this script. Fill needs the batcher
+/ signature, at least minout paid to the owner,
+/ and at most maxfee paid to the batcher.
+/ Cancel needs the owner signature and at least
+/ locked paid to the owner.
+imports:`PlutusV3;
+
+State: PlutusV3.constr[0; `owner`batcher`minout`maxfee`locked ! (
+         `pkh;`pkh;`int;`int;`int)];
+Action: PlutusV3.variant[`Fill`Cancel ! (
+          PlutusV3.constr[0; ()!()];
+          PlutusV3.constr[1; ()!()])];
+
+hasSig: {[tx;who] (tx.sigs ? who) < #tx.sigs};
+paidKey: {[tx;who] +/ tx.out.lovelace * tx.out.pkh = who};
+
+batchLogic: {[tx;d;r;own]
+  sidx: & (tx.in.ref ~ tx.spent);
+  nscr: +/ tx.in.script = own;
+  back: +/ tx.out.script = own;
+  $[1 = #sidx;
+    $[ (nscr = 1) & (back = 0);
+      $[r.tag ~ `Fill;
+        hasSig[tx; d.batcher]
+          & (paidKey[tx; d.owner] >= d.minout)
+          & (paidKey[tx; d.batcher] <= d.maxfee);
+        $[r.tag ~ `Cancel;
+          hasSig[tx; d.owner] & (paidKey[tx; d.owner] >= d.locked);
+          0b]];
+      0b];
+    0b]
+ };
+
+validator: PlutusV3.spending[State; Action; batchLogic];
+PlutusV3.export[`validator; validator];

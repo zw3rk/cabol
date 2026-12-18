@@ -1,0 +1,52 @@
+% Time-locked DAO treasury proposal
+% (Top-30 #28, Wave 2A Batch 3). SPENDING.
+% Baked council keys (0xE4*28, 0xE5*28, 0xE6*28).
+% Datum Constr 0 [recipient, amount, deadline,
+% locked]. Redeemer Constr 0 Execute |
+% Constr 1 Cancel. Exactly one input at this
+% script, amount positive, nothing back at this
+% script. Execute needs at least two council
+% signatures, validity starting strictly after
+% the deadline, and at least amount paid to the
+% recipient. Cancel needs at least two council
+% signatures and at least locked paid to the
+% first council key.
+:- module(dao_treasury, [spend/1]).
+:- use_module(cardano_plutus_v3).
+
+:- data treasury_state/4 = [
+     treasury_state(bytes, integer, integer, integer) -> constr(0)
+   ].
+:- data treasury_action/0 = [
+     execute -> constr(0),
+     cancel -> constr(1)
+   ].
+
+:- mode(spend(in), semidet).
+spend(script_context(Tx, Redeemer, spending_script(OwnRef, just(Raw)))) :-
+    decode_data(Raw, Datum),
+    decode_data(Redeemer, Action),
+    own_script_hash(Tx, OwnRef, Own),
+    count_all(I, (tx_input(Tx, I, In), in_output(In, InOut), out_script_hash(InOut, Own)), 1),
+    Datum = treasury_state(_Recipient, Amount, _Deadline, _Locked),
+    Amount > 0,
+    count_all(J, (tx_output(Tx, J, O), out_script_hash(O, Own)), 0),
+    quorum(Tx),
+    treasury_arm(Tx, Datum, Action).
+
+treasury_arm(Tx, treasury_state(Recipient, Amount, Deadline, _Locked), execute) :-
+    validity_starts_after(Tx, Deadline),
+    sum_all(Ada, (tx_output(Tx, _, Out), out_pkh(Out, Recipient), out_lovelace(Out, Ada)), PaidR),
+    PaidR >= Amount.
+
+treasury_arm(Tx, treasury_state(_Recipient, _Amount, _Deadline, Locked), cancel) :-
+    sum_all(Ada, (tx_output(Tx, _, Out),
+                  out_pkh(Out, pkh('e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4')),
+                  out_lovelace(Out, Ada)), PaidC1),
+    PaidC1 >= Locked.
+
+quorum(Tx) :-
+    count_all(_, tx_signer(Tx, _, pkh('e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4')), A),
+    count_all(_, tx_signer(Tx, _, pkh('e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5')), B),
+    count_all(_, tx_signer(Tx, _, pkh('e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6')), C),
+    A + B + C >= 2.

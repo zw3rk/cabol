@@ -307,6 +307,31 @@ passed at `05ebb984b`. See `lode/BLASTER_NEXT.md` for evidence and limits.
   (`<lang> run --context <CBOR>`) with **0 mismatches**, matching
   the pinned-`pluc` PASS above.
 
+## v0.7.0 Wave 2A Batch 3: Top-30 COMPLETE, contracts 26-30 (2026-12-18)
+
+- `comparison/v3-bench-top30` is COMPLETE at **30/30** contracts,
+  **300/300** cells (30 contracts x 5 languages x 2 modes).
+  Every cell compiles at `-O3` checked and `-O3 --unchecked`,
+  Flat stays under 16,384 B (largest 2,184 B), and business-vector
+  verdicts match across all five languages in both modes
+  (`run_top30.py` PASS, `failures: []`, 3,640/3,640 business
+  verdicts). Eval_reference parity (`run_evalref_parity.py`,
+  3,790 verdicts including structural probes in checked mode)
+  reports **0 mismatches**, matching the pinned-`pluc` PASS.
+- Batch 3 adds five original translations in all five languages
+  with accept/reject batteries in `vectors.py`: `bridge_mint`
+  (#26, MINTING guardian-quorum mint / burn conservation),
+  `royalty_mkt` (#27, SPENDING seller/royalty split buy or
+  seller cancel), `dao_treasury` (#28, SPENDING time-locked
+  council-quorum execute or cancel), `thread_nft` (#29,
+  MINTING one-shot genesis-seed mint / owner burn), and
+  `batch_order` (#30, SPENDING batcher fill under a fee cap
+  or owner cancel). No pinned upstream files exist for these
+  shapes; the per-contract wire ABIs in `manifest.json` are
+  normative.
+- No `src/` changes were needed: the existing surfaces cover
+  all five contracts compositionally in every language.
+
 ## v0.5.0 Lane A Part 1: Vesting & Minting shootout sweep (2026-12-16)
 
 - General UPLC / `Cardano_ir` optimizations (`expose_lambda` under

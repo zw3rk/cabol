@@ -1,11 +1,11 @@
-# Top-30 Batches 1-3 + Wave 2A shootout results (v0.7.0, 25/30)
+# Top-30 Batches 1-3 + Wave 2A shootout results (v0.7.0, 30/30)
 
-Twenty-five permissive Plutus V3 contracts x five CABOL-family languages, compiled at `-O3` (checked) and `-O3 --unchecked`, evaluated through pinned `pluc` on the shared wire vectors in `vectors.py`.
+Thirty permissive Plutus V3 contracts x five CABOL-family languages, compiled at `-O3` (checked) and `-O3 --unchecked`, evaluated through pinned `pluc` on the shared wire vectors in `vectors.py`.
 
 - Result: **PASS**
 - Evaluator: `pluc version 0.2.0` — `/nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc`
   - sha256 `83dfbc92344eb01df30a7c4c4446cb464626dde345d74b358d030986d5654ef8`, pinned store True, rev `d35af1cca52894ca70a53b5a095fe9a1ded8cabd`
-- Git HEAD: `fff92141f470f8889f2ae6ad066a7ea910d84cfa`
+- Git HEAD: `8c1a834c811c6adce0d3a0afe1c4dac9a9be80b4`
 - Protocol parameters: `/Users/angerman/Projects/zw3rk/cabol-wt-v07-top30/comparison/v3-bench/protocol-parameters.json` (sha256 `66eb079185333cf62ef1efe26c29efce6f32ef6ef17ae44402f67c42fee1b6a7`)
 - Compile (checked): `<exe> compile SRC -O3 -o OUT.uplc`
 - Compile (unchecked): `<exe> compile SRC --unchecked=ledger-context,fault-guards,purpose,payload-shape,purpose-tag,scriptinfo-payload,txinfo-arity,txoutref-walk,field-kinds -O3 -o OUT.uplc`
@@ -140,6 +140,31 @@ Twenty-five permissive Plutus V3 contracts x five CABOL-family languages, compil
 | stake_reward | AdaBasic | 323 | 269 | +54 | 16545.544565 | 13941.6377289 |
 | stake_reward | CardaLog | 308 | 268 | +40 | 15770.9360258 | 13797.9384954 |
 | stake_reward | Karda | 287 | 247 | +40 | 14578.132821 | 12538.226752 |
+| bridge_mint | CABOL | 1,345 | 1,251 | +94 | 66654.5596545 | 62209.6686333 |
+| bridge_mint | PasCard | 876 | 876 | +0 | 43601.1835473 | 43601.1835473 |
+| bridge_mint | AdaBasic | 866 | 866 | +0 | 43207.2723898 | 43207.2723898 |
+| bridge_mint | CardaLog | 944 | 821 | +123 | 47237.0914362 | 41577.6573294 |
+| bridge_mint | Karda | 841 | 841 | +0 | 42648.1916331 | 42648.1916331 |
+| royalty_mkt | CABOL | 884 | 813 | +71 | 48737.4830844 | 45178.8979111 |
+| royalty_mkt | PasCard | 692 | 601 | +91 | 38124.6801183 | 33624.8930441 |
+| royalty_mkt | AdaBasic | 699 | 614 | +85 | 38474.2217183 | 34238.4346441 |
+| royalty_mkt | CardaLog | 811 | 759 | +52 | 44447.4870764 | 41943.8784794 |
+| royalty_mkt | Karda | 794 | 715 | +79 | 44101.337233 | 40259.7092368 |
+| dao_treasury | CABOL | 1,314 | 1,218 | +96 | 67626.3366399 | 62851.6773425 |
+| dao_treasury | PasCard | 929 | 929 | +0 | 48541.3504429 | 48541.3504429 |
+| dao_treasury | AdaBasic | 944 | 944 | +0 | 49298.2808429 | 49298.2808429 |
+| dao_treasury | CardaLog | 987 | 917 | +70 | 51175.9752653 | 47805.8341442 |
+| dao_treasury | Karda | 1,113 | 1,113 | +0 | 57247.1312705 | 57247.1312705 |
+| thread_nft | CABOL | 677 | 537 | +140 | 33118.7656038 | 26598.1107444 |
+| thread_nft | PasCard | 559 | 407 | +152 | 27399.4787123 | 20293.7556733 |
+| thread_nft | AdaBasic | 569 | 409 | +160 | 27956.2576316 | 20375.894179 |
+| thread_nft | CardaLog | 676 | 524 | +152 | 33333.5710766 | 26341.90028 |
+| thread_nft | Karda | 571 | 434 | +137 | 28882.0078245 | 22310.8855243 |
+| batch_order | CABOL | 865 | 795 | +70 | 47851.5517225 | 44336.9665492 |
+| batch_order | PasCard | 692 | 577 | +115 | 38200.1883806 | 32488.6436432 |
+| batch_order | AdaBasic | 696 | 594 | +102 | 38417.7299806 | 33254.8515871 |
+| batch_order | CardaLog | 816 | 759 | +57 | 44804.2770144 | 41942.1964174 |
+| batch_order | Karda | 788 | 696 | +92 | 43851.3641685 | 39285.4169723 |
 
 ## First-accept CPU / memory (checked, then unchecked)
 
@@ -270,6 +295,31 @@ Twenty-five permissive Plutus V3 contracts x five CABOL-family languages, compil
 | stake_reward | AdaBasic | 6,898,650 | 27,247 | 7,607,809 | 22,411 |
 | stake_reward | CardaLog | 6,536,698 | 25,713 | 6,386,674 | 22,209 |
 | stake_reward | Karda | 5,439,010 | 22,426 | 6,168,120 | 18,189 |
+| bridge_mint | CABOL | 21,486,145 | 98,118 | 22,483,773 | 91,518 |
+| bridge_mint | PasCard | 13,546,113 | 66,144 | 13,546,113 | 66,144 |
+| bridge_mint | AdaBasic | 13,579,538 | 66,901 | 13,579,538 | 66,901 |
+| bridge_mint | CardaLog | 15,690,522 | 74,624 | 17,770,214 | 67,737 |
+| bridge_mint | Karda | 15,097,411 | 74,379 | 15,097,411 | 74,379 |
+| royalty_mkt | CABOL | 29,149,764 | 129,563 | 28,201,591 | 123,216 |
+| royalty_mkt | PasCard | 21,816,623 | 101,208 | 20,938,321 | 93,713 |
+| royalty_mkt | AdaBasic | 21,912,623 | 101,808 | 21,034,321 | 94,313 |
+| royalty_mkt | CardaLog | 24,356,284 | 116,870 | 24,367,714 | 113,119 |
+| royalty_mkt | Karda | 26,856,730 | 120,710 | 26,405,608 | 114,937 |
+| dao_treasury | CABOL | 28,557,719 | 129,763 | 27,683,425 | 121,312 |
+| dao_treasury | PasCard | 20,691,149 | 102,418 | 20,691,149 | 102,418 |
+| dao_treasury | AdaBasic | 20,915,149 | 103,818 | 20,915,149 | 103,818 |
+| dao_treasury | CardaLog | 21,169,693 | 103,252 | 21,351,002 | 97,997 |
+| dao_treasury | Karda | 23,737,105 | 109,180 | 23,737,105 | 109,180 |
+| thread_nft | CABOL | 9,032,878 | 41,863 | 9,898,364 | 34,531 |
+| thread_nft | PasCard | 6,787,763 | 35,530 | 8,703,173 | 25,897 |
+| thread_nft | AdaBasic | 7,118,196 | 37,141 | 7,795,990 | 26,929 |
+| thread_nft | CardaLog | 9,255,646 | 46,070 | 11,258,800 | 38,304 |
+| thread_nft | Karda | 9,988,845 | 48,073 | 11,517,483 | 36,750 |
+| batch_order | CABOL | 29,583,225 | 128,156 | 28,635,052 | 121,809 |
+| batch_order | PasCard | 21,685,886 | 102,680 | 21,268,192 | 91,910 |
+| batch_order | AdaBasic | 21,781,886 | 103,280 | 20,429,151 | 93,274 |
+| batch_order | CardaLog | 24,392,064 | 119,196 | 24,083,494 | 113,445 |
+| batch_order | Karda | 26,493,485 | 121,407 | 25,690,363 | 113,434 |
 
 ## Verdict parity (business vectors, both modes; structural, checked)
 
@@ -402,6 +452,31 @@ Each cell shows business pass/total (checked = unchecked required) and structura
 | stake_reward | AdaBasic | 8/8 | 8/8 | 1/1 |
 | stake_reward | CardaLog | 8/8 | 8/8 | 1/1 |
 | stake_reward | Karda | 8/8 | 8/8 | 1/1 |
+| bridge_mint | CABOL | 12/12 | 12/12 | 1/1 |
+| bridge_mint | PasCard | 12/12 | 12/12 | 1/1 |
+| bridge_mint | AdaBasic | 12/12 | 12/12 | 1/1 |
+| bridge_mint | CardaLog | 12/12 | 12/12 | 1/1 |
+| bridge_mint | Karda | 12/12 | 12/12 | 1/1 |
+| royalty_mkt | CABOL | 12/12 | 12/12 | 1/1 |
+| royalty_mkt | PasCard | 12/12 | 12/12 | 1/1 |
+| royalty_mkt | AdaBasic | 12/12 | 12/12 | 1/1 |
+| royalty_mkt | CardaLog | 12/12 | 12/12 | 1/1 |
+| royalty_mkt | Karda | 12/12 | 12/12 | 1/1 |
+| dao_treasury | CABOL | 11/11 | 11/11 | 1/1 |
+| dao_treasury | PasCard | 11/11 | 11/11 | 1/1 |
+| dao_treasury | AdaBasic | 11/11 | 11/11 | 1/1 |
+| dao_treasury | CardaLog | 11/11 | 11/11 | 1/1 |
+| dao_treasury | Karda | 11/11 | 11/11 | 1/1 |
+| thread_nft | CABOL | 10/10 | 10/10 | 1/1 |
+| thread_nft | PasCard | 10/10 | 10/10 | 1/1 |
+| thread_nft | AdaBasic | 10/10 | 10/10 | 1/1 |
+| thread_nft | CardaLog | 10/10 | 10/10 | 1/1 |
+| thread_nft | Karda | 10/10 | 10/10 | 1/1 |
+| batch_order | CABOL | 10/10 | 10/10 | 1/1 |
+| batch_order | PasCard | 10/10 | 10/10 | 1/1 |
+| batch_order | AdaBasic | 10/10 | 10/10 | 1/1 |
+| batch_order | CardaLog | 10/10 | 10/10 | 1/1 |
+| batch_order | Karda | 10/10 | 10/10 | 1/1 |
 
 ## Notes
 

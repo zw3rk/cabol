@@ -1,0 +1,41 @@
+% State-thread one-shot NFT policy
+% (Top-30 #29, Wave 2A Batch 3). MINTING.
+% Baked owner (0xE7*28), genesis seed TxOutRef
+% (0xAA*32, index 7), token name THREAD under
+% the own policy. Redeemer Constr 0 Mint:
+% some spent input is exactly the genesis ref
+% and this policy mints exactly one entry
+% (THREAD, 1). Redeemer Constr 1 Burn: the
+% owner signs and this policy burns exactly
+% (THREAD, -1) as its only entry. Other tags
+% reject.
+:- module(thread_nft, [mint/1]).
+:- use_module(cardano_plutus_v3).
+
+:- data thread_action/0 = [
+     mint_thread -> constr(0),
+     burn_thread -> constr(1)
+   ].
+
+:- mode(mint(in), semidet).
+
+mint(script_context(Tx, Redeemer, minting_script(Policy))) :-
+    decode_data(Redeemer, Action),
+    thread_arm(Tx, Policy, Action).
+
+thread_arm(Tx, Policy, mint_thread) :-
+    count_all(I1, (tx_input(Tx, I1, In1),
+                   in_out_ref_txid(In1, tx_id('aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa')),
+                   in_out_ref_idx(In1, 7)), SeedCount),
+    SeedCount >= 1,
+    count_all(I2, (tx_mint(Tx, I2, P2, _T2, _Q2), P2 = Policy), 1),
+    sum_all(Q3, (tx_mint(Tx, _I3, P3, T3, Q3), P3 = Policy,
+                 T3 = asset_name('544852454144')), OwnQty),
+    OwnQty =:= 1.
+
+thread_arm(Tx, Policy, burn_thread) :-
+    tx_signed_by(Tx, pkh('e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7')),
+    count_all(I2, (tx_mint(Tx, I2, P2, _T2, _Q2), P2 = Policy), 1),
+    sum_all(Q3, (tx_mint(Tx, _I3, P3, T3, Q3), P3 = Policy,
+                 T3 = asset_name('544852454144')), OwnQty),
+    OwnQty =:= -1.

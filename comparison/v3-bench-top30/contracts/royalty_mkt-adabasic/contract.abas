@@ -1,0 +1,71 @@
+' Multi-asset royalty marketplace (Top-30 #27,
+' Wave 2A Batch 3). SPENDING. Datum Constr 0
+' [seller, royaltyRecip, price, pct, locked].
+' Redeemer Constr 0 Buy | Constr 1 Cancel.
+' Exactly one input at this script, price positive,
+' pct between 0 and 100. Buy pays the seller at
+' least price minus floor(price*pct/100) lovelace
+' and the royalty recipient at least that royalty,
+' with nothing back at this script. Cancel needs
+' the seller signature, at least locked paid to
+' the seller, and nothing back at this script.
+CONTRACT RoyaltyMkt
+TARGET Cardano.PlutusV3
+
+TYPE MarketState CONSTR 0
+  Seller AS PaymentKeyHash
+  Recip AS PaymentKeyHash
+  Price AS Integer
+  Pct AS Integer
+  Locked AS Integer
+END TYPE
+
+CHOICE MarketAction
+  CASE Buy CONSTR 0
+  CASE Cancel CONSTR 1
+END CHOICE
+
+VALIDATOR SpendMarket SPENDING CONTEXT Ctx
+  DIM D AS MarketState = Ctx.Datum
+  DIM Act AS MarketAction = Ctx.Redeemer
+  DIM Own AS ScriptHash = Ctx.OwnScriptHash
+  DIM NIn AS Integer = 0
+  FOR EACH Inp IN Ctx.Inputs
+    IF IN_AT_SCRIPT(Inp, Own) THEN
+      NIn = NIn + 1
+    END IF
+  NEXT Inp
+  REQUIRE NIn = 1
+  REQUIRE D.Price > 0
+  REQUIRE D.Pct >= 0
+  REQUIRE D.Pct <= 100
+  DIM Back AS Integer = 0
+  DIM PaidS AS Integer = 0
+  DIM PaidR AS Integer = 0
+  FOR EACH Out IN Ctx.Outputs
+    IF OUTPUT_AT_SCRIPT(Out, Own) THEN
+      Back = Back + 1
+    END IF
+    IF OUTPUT_PAYS_PKH(Out, D.Seller) THEN
+      PaidS = PaidS + Out.Lovelace
+    END IF
+    IF OUTPUT_PAYS_PKH(Out, D.Recip) THEN
+      PaidR = PaidR + Out.Lovelace
+    END IF
+  NEXT Out
+  REQUIRE Back = 0
+  SELECT CASE Act
+    CASE Buy
+      DIM Royalty AS Integer = FLOORDIV(D.Price * D.Pct, 100)
+      REQUIRE PaidS >= D.Price - Royalty
+      REQUIRE PaidR >= Royalty
+      ACCEPT
+    CASE Cancel
+      REQUIRE D.Seller IN Ctx.Signers
+      REQUIRE PaidS >= D.Locked
+      ACCEPT
+    CASE ELSE
+      REJECT
+  END SELECT
+END VALIDATOR
+END CONTRACT

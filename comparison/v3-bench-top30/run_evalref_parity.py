@@ -3,7 +3,7 @@
 
 Re-evaluates every business vector in vectors.py through the in-tree
 reference evaluator (`<lang> run SRC -O3 [--unchecked=...] --context
-<CBOR hex>`; see USAGE.md "Evaluation inputs") for all 25 contracts x
+<CBOR hex>`; see USAGE.md "Evaluation inputs") for all 30 contracts x
 5 languages x both modes, plus the structural probes in checked mode.
 A verdict mismatch against vectors.py, or any invocation that does not
 report Success/Failure, fails the run. This complements run_top30.py,

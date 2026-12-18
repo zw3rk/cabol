@@ -1826,6 +1826,265 @@ def stake_reward_structural() -> list[Vector]:
                        withdrawals=Map(((_cred_script(SR_SCRIPT_HASH), I(5_000_000)),))))]
 
 
+# ------------------------------------------------------------- bridge_mint
+BR_POL = bytes([0xE0]) * 28
+BR_G1 = bytes([0xE1]) * 28
+BR_G2 = bytes([0xE2]) * 28
+BR_G3 = bytes([0xE3]) * 28
+BR_DEST = bytes([0xF1]) * 28
+BR_WRAP = b"WRAP"
+
+
+def bridge_mint_vectors() -> list[Vector]:
+    plain_in = txin(txout(addr_pkh(RANDOM), 2_000_000))
+    held_in = txin(txout(addr_pkh(RANDOM), 2_000_000, [(BR_POL, BR_WRAP, 500)]))
+
+    def br(redeemer, mint_entries, inputs, outputs, sigs=()):
+        return ctx(inputs=inputs, outputs=outputs, rng=range_(fin(0), POS),
+                   redeemer=redeemer, sigs=sigs, info=minting(BR_POL),
+                   mint=mint_value(*mint_entries))
+
+    def dest_out(qty, who=BR_DEST):
+        return txout(addr_pkh(who), 2_000_000, [(BR_POL, BR_WRAP, qty)])
+
+    V = Vector
+    return [
+        V("A1-mint-quorum2", True, br(Constr(0, (I(500), B(BR_DEST))),
+            [(BR_POL, BR_WRAP, 500)], [plain_in], [dest_out(500)], (BR_G1, BR_G2))),
+        V("A2-mint-quorum3-overpay", True, br(Constr(0, (I(100), B(BR_DEST))),
+            [(BR_POL, BR_WRAP, 100)], [plain_in], [dest_out(150)], (BR_G1, BR_G2, BR_G3))),
+        V("A3-burn", True, br(Constr(1, (I(200),)), [(BR_POL, BR_WRAP, -200)],
+            [held_in], [txout(addr_pkh(RANDOM), 2_000_000)])),
+        V("R1-quorum-one", False, br(Constr(0, (I(500), B(BR_DEST))),
+            [(BR_POL, BR_WRAP, 500)], [plain_in], [dest_out(500)], (BR_G1,))),
+        V("R2-mint-zero", False, br(Constr(0, (I(0), B(BR_DEST))),
+            [(BR_POL, BR_WRAP, 0)], [plain_in], [txout(addr_pkh(BR_DEST), 2_000_000)], (BR_G1, BR_G2))),
+        V("R3-mint-qty-mismatch", False, br(Constr(0, (I(500), B(BR_DEST))),
+            [(BR_POL, BR_WRAP, 499)], [plain_in], [dest_out(500)], (BR_G1, BR_G2))),
+        V("R4-dest-underpaid", False, br(Constr(0, (I(500), B(BR_DEST))),
+            [(BR_POL, BR_WRAP, 500)], [plain_in], [dest_out(499)], (BR_G1, BR_G3))),
+        V("R5-dest-wrong-pkh", False, br(Constr(0, (I(500), B(BR_DEST))),
+            [(BR_POL, BR_WRAP, 500)], [plain_in], [dest_out(500, RANDOM)], (BR_G2, BR_G3))),
+        V("R6-burn-exceeds-input", False, br(Constr(1, (I(200),)), [(BR_POL, BR_WRAP, -200)],
+            [txin(txout(addr_pkh(RANDOM), 2_000_000, [(BR_POL, BR_WRAP, 100)]))],
+            [txout(addr_pkh(RANDOM), 2_000_000)])),
+        V("R7-burn-positive", False, br(Constr(1, (I(200),)), [(BR_POL, BR_WRAP, 200)],
+            [held_in], [txout(addr_pkh(RANDOM), 2_000_000)])),
+        V("R8-mint-extra-entry", False, br(Constr(0, (I(500), B(BR_DEST))),
+            [(BR_POL, BR_WRAP, 500), (BR_POL, b"OTHER", 1)], [plain_in], [dest_out(500)], (BR_G1, BR_G2))),
+        V("R9-bad-redeemer-tag", False, br(Constr(2, (I(500),)), [(BR_POL, BR_WRAP, 500)],
+            [plain_in], [dest_out(500)], (BR_G1, BR_G2))),
+    ]
+
+
+def bridge_mint_structural() -> list[Vector]:
+    return [Vector("S1-wrong-purpose-spending", False,
+                   ctx(inputs=[txin(txout(addr_pkh(RANDOM), 2_000_000))],
+                       rng=range_(fin(0), POS),
+                       redeemer=Constr(0, (I(500), B(BR_DEST))),
+                       sigs=(BR_G1, BR_G2), info=spending(Constr(0, ())),
+                       mint=mint_value((BR_POL, BR_WRAP, 500))))]
+
+
+# ------------------------------------------------------------- royalty_mkt
+ROY_SCRIPT = bytes([0xE8]) * 28
+ROY_SELLER = bytes([0xF2]) * 28
+ROY_RECIP = bytes([0xF3]) * 28
+ROY_PRICE, ROY_PCT, ROY_LOCK = 10_000_000, 10, 2_000_000
+
+
+def _roy_datum(price=ROY_PRICE, pct=ROY_PCT, locked=ROY_LOCK):
+    return Constr(0, (B(ROY_SELLER), B(ROY_RECIP), I(price), I(pct), I(locked)))
+
+
+def royalty_mkt_vectors() -> list[Vector]:
+    def roy(redeemer, outputs, sigs=(), datum=None, ninputs=1):
+        ins = [txin(txout(addr_script(ROY_SCRIPT), ROY_LOCK))] * ninputs
+        return ctx(inputs=ins, outputs=outputs, rng=range_(fin(0), POS),
+                   redeemer=redeemer, sigs=sigs,
+                   info=spending(datum if datum is not None else _roy_datum()))
+
+    buy = [txout(addr_pkh(ROY_SELLER), 9_000_000), txout(addr_pkh(ROY_RECIP), 1_000_000)]
+    V = Vector
+    return [
+        V("A1-buy-exact", True, roy(Constr(0, ()), buy)),
+        V("A2-buy-overpay", True, roy(Constr(0, ()),
+            [txout(addr_pkh(ROY_SELLER), 10_000_000), txout(addr_pkh(ROY_RECIP), 1_500_000)])),
+        V("A3-cancel", True, roy(Constr(1, ()), [txout(addr_pkh(ROY_SELLER), ROY_LOCK)], (ROY_SELLER,))),
+        V("R1-seller-underpaid", False, roy(Constr(0, ()),
+            [txout(addr_pkh(ROY_SELLER), 8_999_999), txout(addr_pkh(ROY_RECIP), 1_000_000)])),
+        V("R2-royalty-underpaid", False, roy(Constr(0, ()),
+            [txout(addr_pkh(ROY_SELLER), 9_000_000), txout(addr_pkh(ROY_RECIP), 999_999)])),
+        V("R3-pct-over-100", False, roy(Constr(0, ()), buy, datum=_roy_datum(pct=101))),
+        V("R4-price-zero", False, roy(Constr(0, ()), buy, datum=_roy_datum(price=0))),
+        V("R5-cancel-unsigned", False, roy(Constr(1, ()), [txout(addr_pkh(ROY_SELLER), ROY_LOCK)])),
+        V("R6-cancel-underpaid", False, roy(Constr(1, ()), [txout(addr_pkh(ROY_SELLER), ROY_LOCK - 1)], (ROY_SELLER,))),
+        V("R7-buy-back-at-script", False, roy(Constr(0, ()),
+            buy + [txout(addr_script(ROY_SCRIPT), ROY_LOCK)])),
+        V("R8-bad-redeemer-tag", False, roy(Constr(2, ()), buy)),
+        V("R9-two-script-inputs", False, roy(Constr(0, ()), buy, ninputs=2)),
+    ]
+
+
+def royalty_mkt_structural() -> list[Vector]:
+    return [Vector("S1-wrong-purpose-minting", False,
+                   ctx(inputs=[txin(txout(addr_script(ROY_SCRIPT), ROY_LOCK))],
+                       rng=range_(fin(0), POS), redeemer=Constr(0, ()),
+                       info=minting(ROY_SCRIPT)))]
+
+
+# ------------------------------------------------------------ dao_treasury
+DAO_SCRIPT = bytes([0xE9]) * 28
+DAO_C1 = bytes([0xE4]) * 28
+DAO_C2 = bytes([0xE5]) * 28
+DAO_C3 = bytes([0xE6]) * 28
+DAO_RECIP = bytes([0xF4]) * 28
+DAO_AMT, DAO_DL, DAO_LOCK = 5_000_000, 1_000_000, 20_000_000
+
+
+def _dao_datum(amount=DAO_AMT, deadline=DAO_DL, locked=DAO_LOCK):
+    return Constr(0, (B(DAO_RECIP), I(amount), I(deadline), I(locked)))
+
+
+def dao_treasury_vectors() -> list[Vector]:
+    def dao(redeemer, outputs, sigs=(), rng=None, datum=None):
+        r = rng if rng is not None else range_(fin(DAO_DL + 1), POS)
+        return ctx(inputs=[txin(txout(addr_script(DAO_SCRIPT), DAO_LOCK))],
+                   outputs=outputs, rng=r, redeemer=redeemer, sigs=sigs,
+                   info=spending(datum if datum is not None else _dao_datum()))
+
+    V = Vector
+    return [
+        V("A1-execute-quorum2", True, dao(Constr(0, ()),
+            [txout(addr_pkh(DAO_RECIP), DAO_AMT)], (DAO_C1, DAO_C2))),
+        V("A2-execute-quorum3-overpay", True, dao(Constr(0, ()),
+            [txout(addr_pkh(DAO_RECIP), DAO_AMT + 1_000_000)], (DAO_C1, DAO_C2, DAO_C3))),
+        V("A3-cancel-quorum2", True, dao(Constr(1, ()),
+            [txout(addr_pkh(DAO_C1), DAO_LOCK)], (DAO_C2, DAO_C3), rng=range_(fin(0), POS))),
+        V("R1-quorum-one", False, dao(Constr(0, ()),
+            [txout(addr_pkh(DAO_RECIP), DAO_AMT)], (DAO_C1,))),
+        V("R2-execute-at-deadline", False, dao(Constr(0, ()),
+            [txout(addr_pkh(DAO_RECIP), DAO_AMT)], (DAO_C1, DAO_C2),
+            rng=range_(fin(DAO_DL), POS))),
+        V("R3-execute-underpaid", False, dao(Constr(0, ()),
+            [txout(addr_pkh(DAO_RECIP), DAO_AMT - 1)], (DAO_C1, DAO_C3))),
+        V("R4-amount-zero", False, dao(Constr(0, ()),
+            [txout(addr_pkh(DAO_RECIP), DAO_AMT)], (DAO_C1, DAO_C2),
+            datum=_dao_datum(amount=0))),
+        V("R5-cancel-quorum-one", False, dao(Constr(1, ()),
+            [txout(addr_pkh(DAO_C1), DAO_LOCK)], (DAO_C1,), rng=range_(fin(0), POS))),
+        V("R6-cancel-underpaid", False, dao(Constr(1, ()),
+            [txout(addr_pkh(DAO_C1), DAO_LOCK - 1)], (DAO_C1, DAO_C2), rng=range_(fin(0), POS))),
+        V("R7-execute-back-at-script", False, dao(Constr(0, ()),
+            [txout(addr_pkh(DAO_RECIP), DAO_AMT), txout(addr_script(DAO_SCRIPT), DAO_LOCK)],
+            (DAO_C1, DAO_C2))),
+        V("R8-bad-redeemer-tag", False, dao(Constr(2, ()),
+            [txout(addr_pkh(DAO_RECIP), DAO_AMT)], (DAO_C1, DAO_C2))),
+    ]
+
+
+def dao_treasury_structural() -> list[Vector]:
+    return [Vector("S1-wrong-purpose-minting", False,
+                   ctx(inputs=[txin(txout(addr_script(DAO_SCRIPT), DAO_LOCK))],
+                       rng=range_(fin(DAO_DL + 1), POS), redeemer=Constr(0, ()),
+                       sigs=(DAO_C1, DAO_C2), info=minting(DAO_SCRIPT)))]
+
+
+# -------------------------------------------------------------- thread_nft
+TH_POL = bytes([0xEA]) * 28
+TH_OWNER = bytes([0xE7]) * 28
+TH_SEED_TXID = bytes([0xAA]) * 32
+TH_SEED_IDX = 7
+TH_NAME = b"THREAD"
+
+
+def thread_nft_vectors() -> list[Vector]:
+    plain_out = txout(addr_pkh(RANDOM), 2_000_000)
+    seed_in = txin_ref(plain_out, ref(TH_SEED_TXID, TH_SEED_IDX))
+    plain_in = txin(plain_out)
+
+    def th(tag, mint_entries, inputs, sigs=(), refs=()):
+        return ctx(inputs=inputs, outputs=[plain_out], rng=range_(fin(0), POS),
+                   redeemer=Constr(tag, ()), sigs=sigs, info=minting(TH_POL),
+                   mint=mint_value(*mint_entries), reference_inputs=refs)
+
+    V = Vector
+    return [
+        V("A1-mint-seed", True, th(0, [(TH_POL, TH_NAME, 1)], [seed_in])),
+        V("A2-burn-owner", True, th(1, [(TH_POL, TH_NAME, -1)], [plain_in], (TH_OWNER,))),
+        V("R1-mint-wrong-seed-index", False, th(0, [(TH_POL, TH_NAME, 1)],
+            [txin_ref(plain_out, ref(TH_SEED_TXID, 0))])),
+        V("R2-mint-qty-two", False, th(0, [(TH_POL, TH_NAME, 2)], [seed_in])),
+        V("R3-mint-no-entry", False, th(0, [], [seed_in])),
+        V("R4-burn-unsigned", False, th(1, [(TH_POL, TH_NAME, -1)], [plain_in])),
+        V("R5-burn-qty-minus-two", False, th(1, [(TH_POL, TH_NAME, -2)], [plain_in], (TH_OWNER,))),
+        V("R6-mint-extra-entry", False, th(0, [(TH_POL, TH_NAME, 1), (TH_POL, b"OTHER", 1)], [seed_in])),
+        V("R7-seed-only-as-reference", False, th(0, [(TH_POL, TH_NAME, 1)], [plain_in], refs=[seed_in])),
+        V("R8-bad-redeemer-tag", False, th(2, [(TH_POL, TH_NAME, 1)], [seed_in])),
+    ]
+
+
+def thread_nft_structural() -> list[Vector]:
+    return [Vector("S1-wrong-purpose-spending", False,
+                   ctx(inputs=[txin_ref(txout(addr_pkh(RANDOM), 2_000_000),
+                                         ref(TH_SEED_TXID, TH_SEED_IDX))],
+                       rng=range_(fin(0), POS), redeemer=Constr(0, ()),
+                       info=spending(Constr(0, ())),
+                       mint=mint_value((TH_POL, TH_NAME, 1))))]
+
+
+# ------------------------------------------------------------- batch_order
+BA_SCRIPT = bytes([0xEB]) * 28
+BA_OWNER = bytes([0xF5]) * 28
+BA_BATCHER = bytes([0xF6]) * 28
+BA_MINOUT, BA_MAXFEE, BA_LOCK = 5_000_000, 200_000, 10_000_000
+
+
+def _ba_datum(minout=BA_MINOUT, maxfee=BA_MAXFEE, locked=BA_LOCK):
+    return Constr(0, (B(BA_OWNER), B(BA_BATCHER), I(minout), I(maxfee), I(locked)))
+
+
+def batch_order_vectors() -> list[Vector]:
+    def ba(redeemer, outputs, sigs=(), datum=None):
+        return ctx(inputs=[txin(txout(addr_script(BA_SCRIPT), BA_LOCK))],
+                   outputs=outputs, rng=range_(fin(0), POS),
+                   redeemer=redeemer, sigs=sigs,
+                   info=spending(datum if datum is not None else _ba_datum()))
+
+    V = Vector
+    return [
+        V("A1-fill-exact-fee", True, ba(Constr(0, ()),
+            [txout(addr_pkh(BA_OWNER), BA_MINOUT), txout(addr_pkh(BA_BATCHER), BA_MAXFEE)],
+            (BA_BATCHER,))),
+        V("A2-fill-zero-fee", True, ba(Constr(0, ()),
+            [txout(addr_pkh(BA_OWNER), BA_MINOUT)], (BA_BATCHER,))),
+        V("A3-cancel", True, ba(Constr(1, ()), [txout(addr_pkh(BA_OWNER), BA_LOCK)], (BA_OWNER,))),
+        V("R1-fill-unsigned", False, ba(Constr(0, ()),
+            [txout(addr_pkh(BA_OWNER), BA_MINOUT), txout(addr_pkh(BA_BATCHER), BA_MAXFEE)])),
+        V("R2-owner-underpaid", False, ba(Constr(0, ()),
+            [txout(addr_pkh(BA_OWNER), BA_MINOUT - 1), txout(addr_pkh(BA_BATCHER), BA_MAXFEE)],
+            (BA_BATCHER,))),
+        V("R3-fee-over-cap", False, ba(Constr(0, ()),
+            [txout(addr_pkh(BA_OWNER), BA_MINOUT), txout(addr_pkh(BA_BATCHER), BA_MAXFEE + 1)],
+            (BA_BATCHER,))),
+        V("R4-cancel-unsigned", False, ba(Constr(1, ()), [txout(addr_pkh(BA_OWNER), BA_LOCK)])),
+        V("R5-cancel-underpaid", False, ba(Constr(1, ()),
+            [txout(addr_pkh(BA_OWNER), BA_LOCK - 1)], (BA_OWNER,))),
+        V("R6-fill-back-at-script", False, ba(Constr(0, ()),
+            [txout(addr_pkh(BA_OWNER), BA_MINOUT), txout(addr_script(BA_SCRIPT), BA_LOCK)],
+            (BA_BATCHER,))),
+        V("R7-bad-redeemer-tag", False, ba(Constr(2, ()),
+            [txout(addr_pkh(BA_OWNER), BA_MINOUT)], (BA_BATCHER,))),
+    ]
+
+
+def batch_order_structural() -> list[Vector]:
+    return [Vector("S1-wrong-purpose-minting", False,
+                   ctx(inputs=[txin(txout(addr_script(BA_SCRIPT), BA_LOCK))],
+                       rng=range_(fin(0), POS), redeemer=Constr(0, ()),
+                       sigs=(BA_BATCHER,), info=minting(BA_SCRIPT)))]
+
+
 WORKLOADS = {
     "escrow3": escrow3_vectors,
     "propose20": propose20_vectors,
@@ -1852,6 +2111,11 @@ WORKLOADS = {
     "oracle_feed": oracle_feed_vectors,
     "gov_vote": gov_vote_vectors,
     "stake_reward": stake_reward_vectors,
+    "bridge_mint": bridge_mint_vectors,
+    "royalty_mkt": royalty_mkt_vectors,
+    "dao_treasury": dao_treasury_vectors,
+    "thread_nft": thread_nft_vectors,
+    "batch_order": batch_order_vectors,
 }
 
 STRUCTURAL = {
@@ -1880,6 +2144,11 @@ STRUCTURAL = {
     "oracle_feed": oracle_feed_structural,
     "gov_vote": gov_vote_structural,
     "stake_reward": stake_reward_structural,
+    "bridge_mint": bridge_mint_structural,
+    "royalty_mkt": royalty_mkt_structural,
+    "dao_treasury": dao_treasury_structural,
+    "thread_nft": thread_nft_structural,
+    "batch_order": batch_order_structural,
 }
 
 if __name__ == "__main__":

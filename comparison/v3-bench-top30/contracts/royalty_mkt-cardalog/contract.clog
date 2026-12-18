@@ -1,0 +1,47 @@
+% Multi-asset royalty marketplace (Top-30 #27,
+% Wave 2A Batch 3). SPENDING. Datum Constr 0
+% [seller, royaltyRecip, price, pct, locked].
+% Redeemer Constr 0 Buy | Constr 1 Cancel.
+% Exactly one input at this script, price positive,
+% pct between 0 and 100. Buy pays the seller at
+% least price minus floor(price*pct/100) lovelace
+% and the royalty recipient at least that royalty,
+% with nothing back at this script. Cancel needs
+% the seller signature, at least locked paid to
+% the seller, and nothing back at this script.
+:- module(royalty_mkt, [spend/1]).
+:- use_module(cardano_plutus_v3).
+
+:- data market_state/5 = [
+     market_state(bytes, bytes, integer, integer, integer) -> constr(0)
+   ].
+:- data market_action/0 = [
+     buy -> constr(0),
+     cancel -> constr(1)
+   ].
+
+:- mode(spend(in), semidet).
+spend(script_context(Tx, Redeemer, spending_script(OwnRef, just(Raw)))) :-
+    decode_data(Raw, Datum),
+    decode_data(Redeemer, Action),
+    own_script_hash(Tx, OwnRef, Own),
+    count_all(I, (tx_input(Tx, I, In), in_output(In, InOut), out_script_hash(InOut, Own)), 1),
+    Datum = market_state(_Seller, _Recip, Price, Pct, _Locked),
+    Price > 0,
+    Pct >= 0,
+    Pct =< 100,
+    count_all(J, (tx_output(Tx, J, O), out_script_hash(O, Own)), 0),
+    market_arm(Tx, Datum, Action).
+
+market_arm(Tx, market_state(Seller, Recip, Price, Pct, _Locked), buy) :-
+    Royalty is (Price * Pct) div 100,
+    sum_all(Ada, (tx_output(Tx, _, Out), out_pkh(Out, Seller), out_lovelace(Out, Ada)), PaidS),
+    MinSeller is Price - Royalty,
+    PaidS >= MinSeller,
+    sum_all(Ada2, (tx_output(Tx, _, Out2), out_pkh(Out2, Recip), out_lovelace(Out2, Ada2)), PaidR),
+    PaidR >= Royalty.
+
+market_arm(Tx, market_state(Seller, _Recip, _Price, _Pct, Locked), cancel) :-
+    tx_signed_by(Tx, Seller),
+    sum_all(Ada, (tx_output(Tx, _, Out), out_pkh(Out, Seller), out_lovelace(Out, Ada)), PaidS),
+    PaidS >= Locked.

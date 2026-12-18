@@ -1,0 +1,50 @@
+/ Time-locked DAO treasury proposal
+/ (Top-30 #28, Wave 2A Batch 3). SPENDING.
+/ Baked council keys (0xe4*28, 0xe5*28, 0xe6*28).
+/ Datum Constr 0 [recipient, amount, deadline,
+/ locked]. Redeemer Constr 0 Execute |
+/ Constr 1 Cancel. Exactly one input at this
+/ script, amount positive, nothing back at this
+/ script. Execute needs at least two council
+/ signatures, validity starting strictly after
+/ the deadline, and at least amount paid to the
+/ recipient. Cancel needs at least two council
+/ signatures and at least locked paid to the
+/ first council key.
+imports:`PlutusV3;
+
+State: PlutusV3.constr[0; `recipient`amount`deadline`locked ! (
+         `pkh;`int;`int;`int)];
+Action: PlutusV3.variant[`Execute`Cancel ! (
+          PlutusV3.constr[0; ()!()];
+          PlutusV3.constr[1; ()!()])];
+
+c1: 0xe4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4;
+c2: 0xe5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5;
+c3: 0xe6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6;
+
+hasSig: {[tx;who] (tx.sigs ? who) < #tx.sigs};
+paidKey: {[tx;who] +/ tx.out.lovelace * tx.out.pkh = who};
+
+treasuryLogic: {[tx;d;r;own]
+  sidx: & (tx.in.ref ~ tx.spent);
+  nscr: +/ tx.in.script = own;
+  back: +/ tx.out.script = own;
+  s1: hasSig[tx; c1];
+  s2: hasSig[tx; c2];
+  s3: hasSig[tx; c3];
+  $[1 = #sidx;
+    $[ (nscr = 1) & (d.amount > 0) & (back = 0)
+         & ((s1 & s2) | (s1 & s3) | (s2 & s3));
+      $[r.tag ~ `Execute;
+        (tx.valid.from > d.deadline)
+          & (paidKey[tx; d.recipient] >= d.amount);
+        $[r.tag ~ `Cancel;
+          paidKey[tx; c1] >= d.locked;
+          0b]];
+      0b];
+    0b]
+ };
+
+validator: PlutusV3.spending[State; Action; treasuryLogic];
+PlutusV3.export[`validator; validator];

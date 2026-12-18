@@ -1,0 +1,87 @@
+' Wrapped-asset bridge mint/burn policy
+' (Top-30 #26, Wave 2A Batch 3). MINTING.
+' Baked guardians (0xE1*28, 0xE2*28, 0xE3*28);
+' wrapped token name WRAP under the own policy.
+' Redeemer Constr 0 [amt, dest] Mint: amt positive,
+' at least two guardians sign, this policy mints
+' exactly one entry (WRAP, amt), and outputs paying
+' dest carry at least amt WRAP under this policy.
+' Redeemer Constr 1 [amt] Burn: amt positive, this
+' policy burns exactly (WRAP, -amt) as its only
+' entry, and spent inputs carry at least amt WRAP
+' under this policy. Other tags reject.
+CONTRACT BridgeMint
+TARGET Cardano.PlutusV3
+
+CONST G1 AS PaymentKeyHash = PaymentKeyHash("e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1")
+CONST G2 AS PaymentKeyHash = PaymentKeyHash("e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2")
+CONST G3 AS PaymentKeyHash = PaymentKeyHash("e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3")
+CONST WrapName AS AssetName = AssetName("57524150")
+
+CHOICE BridgeAction
+  CASE Mint(Amt AS Integer, Dest AS PaymentKeyHash) CONSTR 0
+  CASE Burn(Amt AS Integer) CONSTR 1
+END CHOICE
+
+VALIDATOR MintBridge MINTING CONTEXT Ctx
+  DIM Policy AS PolicyId = Ctx.Subject
+  DIM Act AS BridgeAction = Ctx.Redeemer
+  SELECT CASE Act
+    CASE Mint(Amt, Dest)
+      REQUIRE Amt > 0
+      DIM Quorum AS Integer = 0
+      IF G1 IN Ctx.Signers THEN
+        Quorum = Quorum + 1
+      END IF
+      IF G2 IN Ctx.Signers THEN
+        Quorum = Quorum + 1
+      END IF
+      IF G3 IN Ctx.Signers THEN
+        Quorum = Quorum + 1
+      END IF
+      REQUIRE Quorum >= 2
+      DIM OwnN AS Integer = 0
+      DIM OwnQ AS Integer = 0
+      FOR EACH M IN Ctx.Mint
+        DIM Entry AS MintEntry = M
+        IF Entry.Policy = Policy THEN
+          OwnN = OwnN + 1
+          OwnQ = Entry.Quantity
+          REQUIRE Entry.Token = WrapName
+        END IF
+      NEXT M
+      REQUIRE OwnN = 1
+      REQUIRE OwnQ = Amt
+      DIM Paid AS Integer = 0
+      FOR EACH Out IN Ctx.Outputs
+        IF OUTPUT_PAYS_PKH(Out, Dest) THEN
+          Paid = Paid + OUTPUT_ASSET(Out, Policy, WrapName)
+        END IF
+      NEXT Out
+      REQUIRE Paid >= Amt
+      ACCEPT
+    CASE Burn(Amt)
+      REQUIRE Amt > 0
+      DIM OwnN2 AS Integer = 0
+      DIM OwnQ2 AS Integer = 0
+      FOR EACH M IN Ctx.Mint
+        DIM Entry2 AS MintEntry = M
+        IF Entry2.Policy = Policy THEN
+          OwnN2 = OwnN2 + 1
+          OwnQ2 = Entry2.Quantity
+          REQUIRE Entry2.Token = WrapName
+        END IF
+      NEXT M
+      REQUIRE OwnN2 = 1
+      REQUIRE OwnQ2 = -Amt
+      DIM Held AS Integer = 0
+      FOR EACH Inp IN Ctx.Inputs
+        Held = Held + IN_ASSET(Inp, Policy, WrapName)
+      NEXT Inp
+      REQUIRE Held >= Amt
+      ACCEPT
+    CASE ELSE
+      REJECT
+  END SELECT
+END VALIDATOR
+END CONTRACT
