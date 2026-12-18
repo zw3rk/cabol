@@ -66,13 +66,13 @@ lock timestamp satisfies the invariant. This fails if the decoder
 mistakes the bound wrapper for the finite endpoint itself. -/
 theorem legitimate_window_is_safe :
     Safe { exampleCtx with scriptContextTxInfo :=
-      { exampleCtx.scriptContextTxInfo with txInfoValidRange := rangeData 100 200 } } := by
-  decide +kernel
+      { exampleCtx.scriptContextTxInfo with txInfoValidRange := rangeData 100 200 } } :=
+  Int.le_refl 100
 
 theorem later_window_is_safe :
     Safe { exampleCtx with scriptContextTxInfo :=
-      { exampleCtx.scriptContextTxInfo with txInfoValidRange := rangeData 101 200 } } := by
-  decide +kernel
+      { exampleCtx.scriptContextTxInfo with txInfoValidRange := rangeData 101 200 } } :=
+  (by decide : (100 : Integer) ≤ 101)
 
 theorem witness_violates_safety :
     CanonicalSpending exampleCtx ∧ Accepts exampleCtx ∧ ¬ Safe exampleCtx := by
