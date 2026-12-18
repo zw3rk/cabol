@@ -1,0 +1,21 @@
+{
+  "id": "bank-06-free-mint",
+  "cabol": "test/contracts/bank_06_free_mint_extra_account_token_defect.cabol",
+  "cabolHash": "729150daa233facb9ce776226fc82344698b152d2df67efe7f4a01d0c08518f6",
+  "uplcHash": "56c11f66bcd373791a0aff726249c85ac79b365ddaa9706fe84eaa1dccb7f7b9",
+  "safetyInvariant": "Every accepted mint creates at most the authorized account tokens (no extra free account token mint)",
+  "leanModule": "test/blaster_safety/bank/Bank06FreeMint.lean",
+  "leanTheorem": "safety_falsified",
+  "axioms": [
+    "Classical.choice",
+    "Quot.sound",
+    "propext"
+  ],
+  "blasterStatus": "falsified",
+  "counterexamplePlutusDataHex": "d87983d8799081d87982d8798258203031323334353637383930313233343536373839303132333435363738393031c240d87984d87982d87a81581cabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef56d87a80a140a140c24103d87b81d87980d87a8081d87982d879825820c0fac0fac0fac0fac0fac0fac0fac0fac0fac0fac0fac0fac0fac0fac0fac0fac240d87984d87982d87a81581cabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef56d87a80a140a140c24103d87b81d87980d87a8081d87984d87982d87a81581cabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef56d87a80a140a140c24103d87b81d87980d87a80c24101a1581c7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7aa14141c2410280a0d87982d87982d87a81c240d87a80d87982d87a81c24101d87a8080a1d87981581c7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7ad87980a058203031323334353637383930313233343536373839303132333435363738393031a080d87a80d87a80d87980d87981581c7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a",
+  "plucVerdict": "accept",
+  "plucCpu": 7313203,
+  "plucMem": 36501,
+  "evalReferenceVerdict": "accept",
+  "invariantHolds": false
+}
