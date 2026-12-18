@@ -17,6 +17,10 @@ for f in index.html favicon.svg midnight-shootout.html; do
   test -f "$REPO_ROOT/site/$f" || { printf 'missing site/%s\n' "$f" >&2; exit 1; }
   cp "$REPO_ROOT/site/$f" "$MAIN_PUBLIC/$f"
 done
+if [ -d "$REPO_ROOT/site/fonts" ]; then
+  mkdir -p "$MAIN_PUBLIC/fonts"
+  cp -R "$REPO_ROOT/site/fonts/." "$MAIN_PUBLIC/fonts/"
+fi
 printf 'staged main site -> %s\n' "$MAIN_PUBLIC"
 
 # --- full-crypto CABOL browser worker bundle -------------------------------

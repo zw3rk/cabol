@@ -309,7 +309,7 @@ def main():
         check(f"visible headline {label} = {expect_name} {expect_fee} ℓ (wave4e unchecked #1)",
               bool(mm) and mm.group(1) == expect_name and mm.group(2) == expect_fee,
               mm.group(0) if mm else "missing")
-    badge = re.search(r'cover-burst.*?<span class="big">([\d,]+)</span>\s*auction fee · ([A-Za-z]+)', index, re.DOTALL)
+    badge = re.search(r'cover-burst.*?<span class="big">([\d,]+)</span>\s*(?:<small>)?auction fee · ([A-Za-z]+)', index, re.DOTALL)
     akey, awin = unc_winner["auction"]
     check("cover badge matches wave4e Auction unchecked #1",
           bool(badge) and badge.group(1) == f"{awin['fee']:,}"

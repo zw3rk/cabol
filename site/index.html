@@ -8,6 +8,11 @@
 <title>TURBO · CABOL — The Cardano Business Oriented Language Family</title>
 <meta name="description" content="CABOL (Cardano Business Oriented Language) v0.7.0 and the CABOL Language Family: CABOL, PasCard, AdaBasic, CardaLog and Karda compile Cardano smart contracts to Untyped Plutus Core (Plutus V3). Hi-scores, a live turbo.cabol.dev preview, all-five-language Midnight and Lean 4 + Blaster tracks, and the browser-to-native graduation.">
 <style>
+@font-face{font-family:"Archivo Black";font-style:normal;font-weight:400;font-display:swap;src:url("fonts/archivo-black-400.woff2") format("woff2")}
+@font-face{font-family:"Space Grotesk";font-style:normal;font-weight:400;font-display:swap;src:url("fonts/space-grotesk-400.woff2") format("woff2")}
+@font-face{font-family:"Space Grotesk";font-style:normal;font-weight:700;font-display:swap;src:url("fonts/space-grotesk-700.woff2") format("woff2")}
+@font-face{font-family:"Space Mono";font-style:normal;font-weight:400;font-display:swap;src:url("fonts/space-mono-400.woff2") format("woff2")}
+@font-face{font-family:"Space Mono";font-style:normal;font-weight:700;font-display:swap;src:url("fonts/space-mono-700.woff2") format("woff2")}
 :root{
   --ink:#0d0d0d; --paper:#f3ecdc; --card:#fffdf6; --hot:#d7261b; --blue:#1d3cff; --lcd:#a9bd8f;
   --acc:#ffd23f;
@@ -49,8 +54,8 @@ button{font:inherit;color:inherit}
 .barcode .num{font:700 11px/1.2 var(--mono);letter-spacing:.24em;text-align:center;margin-top:3px}
 .coverline{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:36px;margin-top:26px;align-items:start}
 .cl-kick{display:inline-block;background:var(--ink);color:var(--acc);font:700 13px/1 var(--mono);letter-spacing:.14em;padding:8px 10px;text-transform:uppercase}
-.cl-h{margin:14px 0 0;font:400 clamp(38px,5.1vw,78px)/.95 var(--disp);letter-spacing:-.02em;text-transform:uppercase}
-.cl-h mark{background:var(--acc);color:var(--ink);padding:0 .08em;box-decoration-break:clone;-webkit-box-decoration-break:clone;transition:background .3s}
+.cl-h{margin:14px 0 0;font:400 clamp(38px,5.1vw,76px)/1.06 var(--disp);letter-spacing:-.02em;text-transform:uppercase}
+.cl-h mark{background:var(--acc);color:var(--ink);padding:.01em .09em;box-decoration-break:clone;-webkit-box-decoration-break:clone;transition:background .3s}
 .cl-dek{font-size:19px;line-height:1.45;max-width:36em;margin:18px 0 0}
 .toc{list-style:none;margin:26px 0 0;padding:0;border-top:var(--b)}
 .toc li{border-bottom:3px solid var(--ink)}
@@ -76,9 +81,12 @@ button{font:inherit;color:inherit}
 .art-cap{margin:6px 0 0;font:700 12px/1.4 var(--mono);text-transform:uppercase;letter-spacing:.06em;max-width:380px}
 .burst{position:absolute;display:grid;place-items:center;text-align:center;background:var(--ink);z-index:7}
 .burst>span{display:grid;place-items:center;width:calc(100% - 12px);height:calc(100% - 12px);background:var(--hot);color:#fff;clip-path:inherit}
-.cover-burst{left:380px;top:206px;width:196px;height:196px;transform:rotate(12deg)}
-.cover-burst span{font:400 15px/1.05 var(--disp);text-transform:uppercase;padding:30px}
-.cover-burst .big{display:block;font-size:30px;line-height:1;margin:3px 0}
+.cover-burst{left:368px;top:196px;width:214px;height:214px;transform:rotate(10deg)}
+.cover-burst>span{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font:400 12px/1.08 var(--disp);text-transform:uppercase;padding:34px 26px}
+.cover-burst em{font-style:normal;font-size:11px;letter-spacing:.04em}
+.cover-burst .big{display:block;font-size:26px;line-height:1;margin:2px 0;font-weight:400}
+.cover-burst small{display:block;font:700 9.5px/1.2 var(--mono);letter-spacing:.02em}
+.cover-burst .flag{text-transform:none;opacity:.92}
 .ruler{margin-top:30px;border:var(--b);background:var(--card);box-shadow:8px 8px 0 var(--ink);position:relative}
 .ruler ol{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(7,1fr)}
 .ruler li{padding:12px 12px 10px;border-right:3px solid var(--ink);position:relative;min-width:0}
@@ -633,8 +641,8 @@ a.go{text-decoration:none}
       <div class="art">
         <div class="floppies" id="floppies" role="group" aria-label="Pick an edition"></div>
         <p class="art-cap">▲ Cover disks — click one to load that edition on every page of this issue.</p>
-        <div class="burst cover-burst" aria-hidden="true"><span>New record!<span class="big">56,336</span> auction fee · CardaLog<br><small style="font:700 10px var(--mono);text-transform:none">--unchecked</small></span></div>
-        <a class="mn-badge" href="#bsides" aria-label="Also inside: CABOL targets Midnight"><span>Also inside</span><b>Midnight</b><i>ZKIR target · .cabol</i></a>
+        <div class="burst cover-burst" aria-hidden="true"><span><em>New record!</em><span class="big">56,336</span><small>auction fee · CardaLog</small><small class="flag">--unchecked</small></span></div>
+        <a class="mn-badge" href="#bsides" aria-label="Also inside: CABOL family targets Midnight"><span>Also inside</span><b>Midnight</b><i>ZKIR target · all 5</i></a>
       </div>
     </div>
 
