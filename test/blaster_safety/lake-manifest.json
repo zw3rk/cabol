@@ -1,0 +1,14 @@
+{"version": "1.1.0",
+ "packagesDir": ".lake/packages",
+ "packages":
+ [{"type": "path", "scope": "", "name": "CardanoLedgerApi",
+   "manifestFile": "lake-manifest.json", "inherited": false,
+   "dir": "vendor/CardanoLedgerApi", "configFile": "lakefile.lean"},
+  {"type": "path", "scope": "", "name": "PlutusCore",
+   "manifestFile": "lake-manifest.json", "inherited": false,
+   "dir": "vendor/PlutusCore", "configFile": "lakefile.lean"},
+  {"type": "path", "scope": "", "name": "Blaster",
+   "manifestFile": "lake-manifest.json", "inherited": false,
+   "dir": "vendor/Blaster", "configFile": "lakefile.lean"}],
+ "name": "cabol_blaster_safety",
+ "lakeDir": ".lake"}
