@@ -2,7 +2,7 @@
   "name": "cabol-vscode",
   "displayName": "CABOL Language Support",
   "description": "Language support for CABOL, PasCard, AdaBasic, CardaLog, and Karda (Cardano smart-contract languages)",
-  "version": "0.2.0",
+  "version": "0.7.0",
   "publisher": "zw3rk pte ltd",
   "engines": {
     "vscode": "^1.74.0"

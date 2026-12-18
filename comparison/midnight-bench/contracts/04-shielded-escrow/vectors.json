@@ -1,7 +1,7 @@
 {
   "workload": "04-shielded-escrow",
   "contract": "MAP-PRIVATE-TRANSFER",
-  "note": "Transfer requires private witness whose persistentHash(domain,secret) equals source_key, source!=target. Wrong-secret vector uses a stored source key that is not the digest of the supplied secret.",
+  "note": "Transfer requires private witness whose persistentHash(domain,secret) equals source_key, source!=target. Wrong-secret vector uses a stored source key that is not the digest of the supplied secret. Added esc-transfer-accept (digest-matching witness) for live prover coverage.",
   "vectors": [
     {
       "id": "esc-seed-accept",
@@ -23,6 +23,55 @@
       "ledgerSnapshots": [],
       "witnessReturns": [],
       "expected": "accept"
+    },
+    {
+      "id": "esc-transfer-accept",
+      "circuit": "transfer",
+      "entryArguments": [
+        {
+          "compactName": "source_key",
+          "value": {
+            "bytesHex": "18330e4efd6103b3eee25113deb0ab5251dd1ccb78368dc6dafdbc6a74896600"
+          }
+        },
+        {
+          "compactName": "target_key",
+          "value": {
+            "bytesHex": "0000000000000000000000000000000000000000000000000000000000000002"
+          }
+        },
+        {
+          "compactName": "transfer_amount",
+          "value": {
+            "integer": "10"
+          }
+        }
+      ],
+      "ledgerSnapshots": [
+        {
+          "compactName": "balances",
+          "value": {
+            "mapEntries": [
+              {
+                "keyHex": "18330e4efd6103b3eee25113deb0ab5251dd1ccb78368dc6dafdbc6a74896600",
+                "value": {
+                  "integer": "100"
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "witnessReturns": [
+        {
+          "compactName": "get_local_witness",
+          "value": {
+            "bytesHex": "1111111111111111111111111111111111111111111111111111111111111111"
+          }
+        }
+      ],
+      "expected": "accept",
+      "note": "source key = persistentHash(bboard:pk:, secret 0x11..); 100-10 moves to target"
     },
     {
       "id": "esc-transfer-wrong-witness-reject",

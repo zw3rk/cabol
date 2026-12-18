@@ -33,6 +33,7 @@ use transient_crypto::repr::{FieldRepr, FromFieldRepr};
 pub mod map_adapter;
 pub mod map_registry;
 pub mod map_request;
+pub mod shootout;
 
 pub const SELECTED_SOURCE_REF: &str = "b3551952593f44e82308ca4802bfb849453ea199";
 pub const SELECTED_ZKIR_VERSION: &str = "2.1.0";
@@ -790,6 +791,24 @@ fn statement_digest_hex(statement: &[Fr]) -> String {
 }
 
 pub async fn prove_and_verify(args: ProveAndVerifyArgs) -> AppResult<()> {
+    // Dispatch: the certified commit pair keeps the frozen v1 path below
+    // bit-for-bit; every other (contract, circuit) selects the generic
+    // shootout ZKIR path over the bundle compiled in-run by a frontend.
+    // Peek at the nominal pair without committing to the v1 shape, whose
+    // entry-argument schema cannot describe shootout replays.
+    {
+        let peek_bytes = read_bounded(
+            &args.replay_input,
+            REPLAY_INPUT_MAX_BYTES,
+            "replay-input-read-failed",
+        )?;
+        let peek = parse_json(&peek_bytes, "replay-input-parse-failed")?;
+        let is_commit = peek.get("contract").and_then(Value::as_str) == Some(COMMIT_CONTRACT)
+            && peek.get("circuit").and_then(Value::as_str) == Some(COMMIT_CIRCUIT);
+        if !is_commit {
+            return crate::shootout::prove_shootout_and_verify(args).await;
+        }
+    }
     let replay = read_replay_input(&args.replay_input)?;
     let boundary = validate_commit_boundary(&replay)?;
     validate_output_destinations(&args.proof_output, &args.verification_output)?;

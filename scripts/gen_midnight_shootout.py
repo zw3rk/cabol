@@ -6,10 +6,10 @@ contract sources under contracts/ (all produced by run_midnight_bench.py
 from real executions) and emits a self-contained docs/midnight-shootout.html
 with toolchain provenance, metric comparison charts, tabbed syntax-
 highlighted sources for all 9 languages x 4 workloads, the semantic
-verdict parity table, and a live-proving section (every workload x
-language x vector attempted through cabol-midnight-proof-adapter
-prove-and-verify in the bench run, plus the certified commit-boundary
-attempt verbatim). Live external compilers (compactc on every workload;
+verdict parity table, and a live-proving section (every mapped workload x
+language x vector proved and verified live through
+cabol-midnight-proof-adapter prove-and-verify in the bench run, plus
+the certified commit-boundary attempt verbatim). Live external compilers (compactc on every workload;
 damp/minocrab/moriarty when a runnable binary exists) appear as measured rows;
 unavailable toolchains are shown with their exact rev/build instructions.
 No metric is estimated for any toolchain.
@@ -343,11 +343,13 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       <h2>3. Live proving — cabol-midnight-proof-adapter</h2>
       <span class="note" id="proving-summary"></span>
     </div>
-    <p class="sub" id="proving-sub">Every workload × language × vector was executed live through
-    <code>prove-and-verify</code> in the bench run. The adapter enrolls only the certified
-    <code>PURE-HASH-COMMITMENT/commit</code> boundary, so shootout attempts fail closed with a
-    machine-readable error code — recorded verbatim below, never dressed up as a proof or a verdict.
-    The certified-boundary attempt (in-run compiled commit bundle + adapter) is reported as recorded.</p>
+    <p class="sub" id="proving-sub">Every mapped workload × language × vector was executed live through
+    <code>prove-and-verify</code> in the bench run: the adapter interprets the bundle exec-IR,
+    proves over the bundle's own ZKIR circuit and keys, and verifies client-side — accept means
+    a verified proof (real proof bytes, measured prove/verify times), reject means a sound
+    refusal with no proof emitted. Vectors whose circuit or guard is absent in a language are
+    not executed. The certified <code>PURE-HASH-COMMITMENT/commit</code> attempt (in-run compiled
+    commit bundle + adapter) is reported as recorded below.</p>
     <div class="table-wrap"><table>
       <thead><tr><th>Workload</th><th>Language</th><th>Vector</th><th>Expected</th>
       <th class="num">Attempt ms</th><th>Exit</th><th>Adapter error</th><th class="num">Proof bytes</th></tr></thead>

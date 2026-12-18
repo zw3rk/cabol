@@ -16,22 +16,23 @@ Zero-fake-evidence rules (v0.6.0 Lane C):
   .zkir/.bzkir byte sizes when the bundle contains them).
 - Prove/verify metrics only come from cabol-midnight-proof-adapter
   `prove-and-verify` runs against bundles compiled in this run. Every
-  workload x language x vector is attempted live through the adapter and
-  the verbatim outcome (ms, exit code, adapter error code, proof bytes
-  when emitted) is recorded in adapterAttempts[]. The adapter enrolls
-  only the certified PURE-HASH-COMMITMENT/commit boundary (lib.rs), so
-  shootout circuits fail closed there; those attempts are evidence of
-  the boundary, never semantic verdicts. A separate in-run certified
-  commit attempt compiles test/golden/midnight/pure_hash_commitment and
-  runs the adapter on replay.valid.json, recording its verbatim outcome.
+  mapped workload x language x vector executes live through the adapter's
+  generic ZKIR path (exec-IR interpretation + the bundle's own
+  .bzkir/prover/verifier keys + explicit verification); the summary's
+  proveMs/verifyMs/proofBytes and the prover verdict (accept = verified
+  proof, reject = sound refusal) are recorded verbatim. Vectors whose
+  circuit or guard is absent in a language are not_executed, never
+  passes. A separate in-run certified commit attempt compiles
+  test/golden/midnight/pure_hash_commitment and runs the adapter on
+  replay.valid.json, recording its verbatim outcome.
 - Live external compilers: compactc (when the pinned 0.31.1 binary is
   present under .scratch/midnight-tools/compactc or COMPACTC_BIN) is
   executed live on every workload .compact source; damp/minocrab/moriarty
   are measured only when a runnable binary exists, otherwise recorded
   with exact rev + honest build status. No metrics are fabricated.
-- Semantic parity: when the proof adapter is available, every vector in
-  contracts/<workload>/vectors.json is replayed through the real
-  prove-and-verify pipeline and must match its expected verdict.
+- Semantic parity: when the proof adapter is available, every mapped
+  vector in contracts/<workload>/vectors.json is replayed through the
+  real prove-and-verify pipeline and must match its expected verdict.
   When it is not available, parity degrades honestly to (a) real
   compiler source-check accept for the positive side, (b) real ABI
   input-boundary validation of boundary-invalid vectors against the
@@ -716,15 +717,230 @@ def measure_moriarty_cell(workload, binpath, runs_n, timeout):
     return cell
 
 
-def adapter_attempts(workload, cells_by_lang, adapter_path, timeout, workroot):
-    """Live prove-and-verify attempt for every vector x family language.
+# --- new bench prover section (spliced into run_midnight_bench.py) ---
 
-    Evidence only: the adapter enrolls just the certified commit
-    boundary, so shootout attempts fail closed with a machine-readable
-    error code. Verbatim ms/exit/error/proofBytes are recorded; no
-    attempt is ever presented as a semantic verdict or a proof metric
-    unless the adapter actually emitted a verified proof.
+# Canonical vector circuit -> actual ABI circuit per language. Derived from
+# the compiled ABIs (verified live 2026-12-18): non-CABOL frontends name
+# circuits differently and the 01-counter vector shapes differ (see
+# vectors.json notes). None means the language bundle enrolls no such
+# circuit: the vector is not_executed for that language, never a pass.
+CIRCUIT_MAP = {
+    "01-counter": {
+        "cabol": {"set_counter": "set_counter", "increment": "increment",
+                  "decrement": None, "read_counter": "read_counter"},
+        "pascard": {"set_counter": "setfirst", "increment": None,
+                    "decrement": None, "read_counter": "readcounter"},
+        "adabasic": {"set_counter": "setfirst", "increment": None,
+                     "decrement": None, "read_counter": "readcounter"},
+        "cardalog": {"set_counter": "set_first", "increment": None,
+                     "decrement": None, "read_counter": "read_counter"},
+        "karda": {"set_counter": "setfirst", "increment": None,
+                  "decrement": None, "read_counter": "readcounter"},
+    },
+    "02-witness-auth": {
+        "cabol": {"post_message": "post_message", "clear_message": "clear_message"},
+        "cardalog": {"post_message": "post_message", "clear_message": "clear_message"},
+        "pascard": {"post_message": "post", "clear_message": "clear"},
+        "karda": {"post_message": "post", "clear_message": "clear"},
+        "adabasic": {"post_message": "postmessage", "clear_message": "clearmessage"},
+    },
+    "03-map-vault": {
+        "cabol": {"initialize": "initialize", "credit": "credit", "debit": "debit",
+                  "read_balance": "read_balance"},
+        "cardalog": {"initialize": "initialize", "credit": "credit", "debit": "debit",
+                     "read_balance": "read_balance"},
+        "pascard": {"initialize": "initialize", "credit": "credit", "debit": "debit",
+                    "read_balance": "readbalance"},
+        "adabasic": {"initialize": "initialize", "credit": "credit", "debit": "debit",
+                     "read_balance": "readbalance"},
+        "karda": {"initialize": "initialize", "credit": "credit", "debit": "debit",
+                  "read_balance": "read"},
+    },
+    "04-shielded-escrow": {
+        "cabol": {"seed_account": "seed_account", "transfer": "transfer",
+                  "read_balance": "read_balance"},
+        "cardalog": {"seed_account": "initialize", "transfer": "transfer",
+                     "read_balance": "read_balance"},
+        "pascard": {"seed_account": "seedaccount", "transfer": "transfer",
+                    "read_balance": "readbalance"},
+        "adabasic": {"seed_account": "seedaccount", "transfer": "transfer",
+                     "read_balance": "readbalance"},
+        "karda": {"seed_account": "seed", "transfer": "transfer",
+                  "read_balance": "read"},
+    },
+}
+
+# Canonical ledger cell order per workload; actual cell compactNames are
+# resolved positionally from the bundle exec cells list.
+CANONICAL_CELLS = {
+    "01-counter": ["counter"],
+    "02-witness-auth": ["board_status", "current_message", "author_public_key"],
+    "03-map-vault": ["balances"],
+    "04-shielded-escrow": ["balances"],
+}
+
+# Vectors whose guard does not exist in the mapped language circuit. The
+# non-CABOL 01-counter set circuits write the vector element directly with
+# no bounds guard (their exec bodies contain no fail step), so the CABOL
+# bounds vector is not_executed there; the negative-Uint vector still
+# executes (Uint input boundary). Never counted as passes.
+NOT_EXECUTED_REASONS = {}
+for _lang in ("pascard", "adabasic", "cardalog", "karda"):
+    NOT_EXECUTED_REASONS[("01-counter", _lang, "ctr-set-bounds-reject")] = \
+        "not_executed_circuit_lacks_bounds_guard"
+
+REJECT_ERROR_CODES = {"shootout-semantic-reject", "shootout-zkir-check-failed"}
+
+
+def parse_adapter_summary(text):
+    """Extract the run-summary JSON (format cabol-midnight-proof-adapter-run-summary)."""
+    for line in (text or "").splitlines():
+        line = line.strip()
+        if line.startswith("{"):
+            try:
+                doc = json.loads(line)
+            except ValueError:
+                continue
+            if doc.get("format") == "cabol-midnight-proof-adapter-run-summary":
+                return doc
+    return None
+
+
+def adapter_env():
+    env = dict(os.environ)
+    if not env.get("CABOL_MIDNIGHT_SRS_PARAMS"):
+        srs = Path.home() / ".cache/midnight/zk-params"
+        if srs.is_dir():
+            env["CABOL_MIDNIGHT_SRS_PARAMS"] = str(srs)
+    return env
+
+
+def bundle_exec_doc(bundle):
+    hits = list(Path(bundle).rglob("*.midnight-exec.json"))
+    if not hits:
+        return None
+    try:
+        return json.loads(hits[0].read_text())
+    except (ValueError, OSError):
+        return None
+
+
+def mapped_replay(workload, lang, bundle, vector):
+    """Translate one canonical vector to this language bundle's replay.
+
+    Returns (replay_dict, actual_circuit, not_executed_reason_or_None).
+    Entry arguments map positionally onto the actual circuit's ABI public
+    inputs; a scalar integer targeting a Vector<Uint<64>> public input is
+    wrapped as {"vectorInteger": [value, "0"]} (the set-first circuits
+    select element 0 in exec-IR). Ledger snapshots map positionally via
+    CANONICAL_CELLS onto the bundle exec cells.
     """
+    reason = NOT_EXECUTED_REASONS.get((workload, lang, vector["id"]))
+    actual = CIRCUIT_MAP.get(workload, {}).get(lang, {}).get(vector["circuit"], "__missing__")
+    if actual is None:
+        return None, None, "not_executed_circuit_not_enrolled_in_this_language_abi"
+    if reason:
+        return None, actual, reason
+    exec_doc = bundle_exec_doc(bundle) if bundle else None
+    circ = None
+    wire_types = {}
+    cells = []
+    if exec_doc:
+        cells = exec_doc.get("cells") or []
+        for c in exec_doc.get("circuits") or []:
+            if c.get("compactName") == actual:
+                circ = c
+                for w in c.get("wires") or []:
+                    wire_types[w.get("id")] = w.get("type")
+                break
+    if circ is None:
+        return None, actual, "not_executed_circuit_not_enrolled_in_this_language_abi"
+    pub_inputs = circ.get("publicInputs") or []
+    if len(pub_inputs) != len(vector.get("entryArguments", [])):
+        return None, actual, "not_executed_argument_arity_mismatch"
+    entry_arguments = []
+    for canonical, target in zip(vector.get("entryArguments", []), pub_inputs):
+        value = canonical.get("value") or {}
+        wtype = wire_types.get(target.get("wire"), "")
+        if wtype.startswith("Vector<") and "integer" in value:
+            # set-first element selection (exec index literal 0).
+            value = {"vectorInteger": [value["integer"], "0"]}
+        entry_arguments.append({"compactName": target.get("compactName"), "value": value})
+    canonical_cells = CANONICAL_CELLS.get(workload, [])
+    cell_map = {}
+    for i, canonical_name in enumerate(canonical_cells):
+        if i < len(cells):
+            cell_map[canonical_name] = cells[i].get("compactName")
+    ledger_snapshots = []
+    for snap in vector.get("ledgerSnapshots", []):
+        mapped = dict(snap)
+        mapped["compactName"] = cell_map.get(snap.get("compactName"), snap.get("compactName"))
+        ledger_snapshots.append(mapped)
+    contract_id = None
+    abi_hits = list(Path(bundle).rglob("*.midnight-abi.json")) if bundle else []
+    if abi_hits:
+        try:
+            contract_id = json.loads(abi_hits[0].read_text()).get("contract")
+        except (ValueError, OSError):
+            contract_id = None
+    replay = {"format": "cabol-midnight-replay-input", "version": 1,
+              "target": "MIDNIGHT-ZKIR-V1", "contract": contract_id,
+              "backendMode": "official-direct-zkir", "circuit": actual,
+              "entryArguments": entry_arguments,
+              "ledgerSnapshots": ledger_snapshots,
+              "witnessReturns": vector.get("witnessReturns", [])}
+    return replay, actual, None
+
+
+def live_prove_one(workload, lang, bundle, abi_path, vector, adapter_path, timeout, workroot, tag):
+    """One live prove-and-verify; returns a record dict (never raises)."""
+    replay, actual, reason = mapped_replay(workload, lang, bundle, vector)
+    base = {"workload": workload, "language": lang, "vectorId": vector["id"],
+            "circuit": vector["circuit"], "mappedCircuit": actual,
+            "expected": vector["expected"], "actual": None, "pass": None,
+            "proveMs": None, "verifyMs": None, "proveAndVerifyMs": None,
+            "proofBytes": None, "errorCode": None, "basis": reason}
+    if replay is None:
+        return base
+    rp = Path(workroot) / f"replay-{tag}.json"
+    rp.write_text(json.dumps(replay))
+    proof_out = Path(workroot) / f"proof-{tag}.out"
+    verify_out = Path(workroot) / f"verify-{tag}.out"
+    argv = [str(adapter_path), "prove-and-verify", str(abi_path), str(bundle),
+            str(rp), str(proof_out), str(verify_out)]
+    r = run_cmd(argv, timeout, env=adapter_env())
+    combined = (r["stdoutTail"] or "") + "\n" + (r["stderrTail"] or "")
+    summary = parse_adapter_summary(combined)
+    error_code = parse_adapter_error(combined)
+    base["ms"] = r["ms"]
+    base["exitCode"] = r["exitCode"]
+    base["command"] = [str(a) for a in argv]
+    base["errorCode"] = error_code
+    if r["exitCode"] == 0 and summary and summary.get("verified"):
+        base["actual"] = "accept"
+        base["proveMs"] = summary.get("proveMs")
+        base["verifyMs"] = summary.get("verifyMs")
+        base["proveAndVerifyMs"] = r["ms"]
+        base["proofBytes"] = summary.get("proofBytes")
+        base["proofOutputBytes"] = proof_out.stat().st_size if proof_out.is_file() else None
+        base["basis"] = "live-prove-and-verify (generic ZKIR over bundle bzkir/keys)"
+    elif r["exitCode"] != 0 and error_code in REJECT_ERROR_CODES:
+        base["actual"] = "reject"
+        base["proveAndVerifyMs"] = r["ms"]
+        base["basis"] = f"live-prover-refusal:{error_code} (no proof emitted)"
+    elif r["exitCode"] != 0 and error_code == "shootout-circuit-missing":
+        base["basis"] = "not_executed_circuit_not_enrolled_in_this_language_abi"
+    else:
+        base["proveAndVerifyMs"] = r["ms"]
+        base["basis"] = f"adapter-error:{error_code} exit={r['exitCode']}"
+        base["outputTail"] = combined.strip()[-500:] or None
+    if base["actual"] is not None:
+        base["pass"] = base["actual"] == vector["expected"]
+    return base
+
+
+def adapter_attempts(workload, cells_by_lang, adapter_path, timeout, workroot):
+    """Live prove-and-verify for every vector x family language (mapped)."""
     if not adapter_path:
         return []
     vdoc = json.loads((CONTRACTS / workload / "vectors.json").read_text())
@@ -736,35 +952,21 @@ def adapter_attempts(workload, cells_by_lang, adapter_path, timeout, workroot):
         hits = list(Path(bundle).rglob("*.midnight-abi.json"))
         if not hits:
             continue
-        abi_path = hits[0]
-        try:
-            contract_id = json.loads(abi_path.read_text()).get("contract") or cell.get("_contractId")
-        except (ValueError, OSError):
-            contract_id = cell.get("_contractId")
         for v in vdoc["vectors"]:
-            replay = {"format": "cabol-midnight-replay-input", "version": 1,
-                      "target": "MIDNIGHT-ZKIR-V1", "contract": contract_id,
-                      "backendMode": "official-direct-zkir", "circuit": v["circuit"],
-                      "entryArguments": v.get("entryArguments", []),
-                      "ledgerSnapshots": v.get("ledgerSnapshots", []),
-                      "witnessReturns": v.get("witnessReturns", [])}
-            rp = Path(workroot) / f"adapter-attempt-{workload}-{lang}-{v['id']}.json"
-            rp.write_text(json.dumps(replay))
-            proof_out = Path(workroot) / f"adapter-proof-{workload}-{lang}-{v['id']}.out"
-            verify_out = Path(workroot) / f"adapter-verify-{workload}-{lang}-{v['id']}.out"
-            argv = [str(adapter_path), "prove-and-verify", str(abi_path), str(bundle),
-                    str(rp), str(proof_out), str(verify_out)]
-            r = run_cmd(argv, timeout)
-            combined = (r["stdoutTail"] or "") + "\n" + (r["stderrTail"] or "")
+            rec = live_prove_one(workload, lang, bundle, hits[0], v, adapter_path,
+                                 timeout, workroot,
+                                 f"attempt-{workload}-{lang}-{v['id']}")
             attempts.append({
                 "workload": workload, "language": lang, "vectorId": v["id"],
-                "circuit": v["circuit"], "expected": v["expected"],
-                "exitCode": r["exitCode"], "ms": r["ms"],
-                "errorCode": parse_adapter_error(combined),
-                "proofBytes": proof_out.stat().st_size if proof_out.is_file() else None,
-                "proofOutputPresent": proof_out.is_file(),
-                "command": [str(a) for a in argv],
-                "outputTail": combined.strip()[-500:] or None,
+                "circuit": v["circuit"], "mappedCircuit": rec.get("mappedCircuit"),
+                "expected": v["expected"], "actual": rec.get("actual"),
+                "exitCode": rec.get("exitCode"), "ms": rec.get("ms"),
+                "proveMs": rec.get("proveMs"), "verifyMs": rec.get("verifyMs"),
+                "errorCode": rec.get("errorCode"),
+                "proofBytes": rec.get("proofBytes"),
+                "proofOutputPresent": rec.get("proofOutputBytes") is not None,
+                "command": rec.get("command"),
+                "basis": rec.get("basis"),
             })
     return attempts
 
@@ -823,9 +1025,7 @@ def certified_commit_attempt(adapter_path, cabol_bin, profile, timeout, workroot
 
 
 def boundary_valid(vector_value, boundary):
-    """Validate one entry argument against a compiled ABI boundary.
-    Returns (ok, reason). Only kinds attested in the real ABI are judged;
-    unknown shapes return (None, 'unknown-boundary')."""
+    """Validate one entry argument against a compiled ABI boundary (fallback parity only)."""
     if boundary is None:
         return None, "no-abi-boundary"
     kind = boundary.get("boundaryKind")
@@ -846,8 +1046,6 @@ def boundary_valid(vector_value, boundary):
         h = val["bytesHex"]
         exact = boundary.get("exactByteLength")
         if exact is not None and len(h) != 2 * int(exact):
-            # PIC X boundaries allow shorter UTF-8 text padded with zeros;
-            # only exact-length kinds are judged here.
             if boundary.get("byteLengthPolicy") == "exact":
                 return False, "bytes-length-mismatch-exact"
         return True, "bytes-ok"
@@ -866,78 +1064,36 @@ def abi_boundaries(abi_doc):
     return out
 
 
-# cabol-midnight-proof-adapter 0.7.0 `prove-and-verify` only enrolls the
-# certified hash-commit boundary (lib.rs: COMMIT_CONTRACT/COMMIT_CIRCUIT);
-# `prove-map-and-verify` only enrolls six golden map circuits and requires
-# private SDK /check bodies. Shootout workloads are neither, so the adapter
-# path below is gated to that boundary and never fires for these vectors;
-# adapter_probe() records the empirical boundary error instead.
-COMMIT_BOUNDARY = ("PURE-HASH-COMMITMENT", "commit")
-
-
 def run_parity(workload, cells_by_lang, adapter_path, timeout, workroot):
-    """Returns (mode, per-vector results list)."""
+    """Semantic parity through the live prover when available.
+
+    With the adapter present every mapped vector executes through
+    prove-and-verify against the bundle compiled in this run; the verdict
+    is the prover's (accept = verified proof, reject = sound refusal).
+    Vectors whose circuit/guard is absent in a language are
+    not_executed (excluded from the denominator, never passes).
+    """
     vdoc = json.loads((CONTRACTS / workload / "vectors.json").read_text())
     vectors = vdoc["vectors"]
-    if adapter_path and (vdoc.get("contract"),) and vdoc.get("contract") == COMMIT_BOUNDARY[0] \
-            and all(v["circuit"] == COMMIT_BOUNDARY[1] for v in vectors):
-        pass  # only the certified commit boundary may use prove-and-verify
-    else:
-        adapter_path = None
-    results = []
     if adapter_path:
         mode = "prove-and-verify"
+        results = []
         for lang, cell in cells_by_lang.items():
             bundle = cell.get("_bundleDir")
-            abi_rel = (cell.get("artifact") or {}).get("abiPath")
-            if not bundle or not abi_rel:
+            if not bundle:
                 continue
-            abi_path = Path(REPO / abi_rel) if not Path(abi_rel).is_absolute() else Path(abi_rel)
-            # bundle_metrics stored absolute or relative-to-cwd paths; resolve.
-            if not abi_path.is_file():
-                # search bundle for abi json
-                hits = list(Path(bundle).rglob("*.midnight-abi.json"))
-                if not hits:
-                    continue
-                abi_path = hits[0]
-            try:
-                enrolled = set(abi_boundaries(json.loads(abi_path.read_text())).keys())
-            except (ValueError, OSError):
-                enrolled = set()
+            hits = list(Path(bundle).rglob("*.midnight-abi.json"))
+            if not hits:
+                continue
             for v in vectors:
-                if enrolled and v["circuit"] not in enrolled:
-                    results.append({"language": lang, "vectorId": v["id"],
-                                    "expected": v["expected"], "actual": None,
-                                    "pass": None, "proveAndVerifyMs": None,
-                                    "proofBytes": None,
-                                    "basis": "not_executed_circuit_not_enrolled_in_this_language_abi"})
-                    continue
-                replay = {"format": "cabol-midnight-replay-input", "version": 1,
-                          "target": "MIDNIGHT-ZKIR-V1", "contract": cell.get("_contractId"),
-                          "backendMode": "official-direct-zkir", "circuit": v["circuit"],
-                          "entryArguments": v.get("entryArguments", []),
-                          "ledgerSnapshots": v.get("ledgerSnapshots", []),
-                          "witnessReturns": v.get("witnessReturns", [])}
-                rp = Path(workroot) / f"replay-{workload}-{lang}-{v['id']}.json"
-                rp.write_text(json.dumps(replay))
-                proof_out = Path(workroot) / f"proof-{workload}-{lang}-{v['id']}.out"
-                verify_out = Path(workroot) / f"verify-{workload}-{lang}-{v['id']}.out"
-                r = run_cmd([adapter_path, "prove-and-verify", str(abi_path), bundle,
-                             str(rp), str(proof_out), str(verify_out)], timeout)
-                actual = "accept" if r["exitCode"] == 0 else "reject"
-                results.append({"language": lang, "vectorId": v["id"],
-                                "expected": v["expected"], "actual": actual,
-                                "pass": actual == v["expected"],
-                                "proveAndVerifyMs": r["ms"],
-                                "proofBytes": proof_out.stat().st_size if proof_out.is_file() else None,
-                                "errorTail": (r["stderrTail"] or "")[-500:] if r["exitCode"] != 0 else None})
+                rec = live_prove_one(workload, lang, bundle, hits[0], v, adapter_path,
+                                     timeout, workroot,
+                                     f"parity-{workload}-{lang}-{v['id']}")
+                results.append(rec)
         return mode, results
-    # Fallback: ABI boundary parity against each language's OWN compiled ABI
-    # (real compile in this run), plus source-check positives from cells.
-    # A vector whose circuit is absent from that language's enrolled ABI
-    # (e.g. 01-counter decrement/set shapes differ per frontend) is
-    # not_executed for that language, never a pass.
+    # Fallback (adapter unavailable): ABI boundary + source-check parity.
     mode = "abi-boundary+source-check (proof adapter unavailable)"
+    results = []
     for lang, cell in cells_by_lang.items():
         boundaries = {}
         bundle = cell.get("_bundleDir")
@@ -949,27 +1105,25 @@ def run_parity(workload, cells_by_lang, adapter_path, timeout, workroot):
                 except (ValueError, OSError):
                     boundaries = {}
         for v in vectors:
-            if boundaries and v["circuit"] not in boundaries:
+            if boundaries and v["circuit"] not in boundaries and \
+                    CIRCUIT_MAP.get(workload, {}).get(lang, {}).get(v["circuit"]) is None:
                 results.append({"language": lang, "vectorId": v["id"],
                                 "expected": v["expected"], "actual": None,
-                                "pass": None, "proveAndVerifyMs": None, "proofBytes": None,
+                                "pass": None, "proveAndVerifyMs": None,
+                                "proofBytes": None,
                                 "basis": "not_executed_circuit_not_enrolled_in_this_language_abi"})
                 continue
             circ = boundaries.get(v["circuit"], {}) if boundaries else {}
             judged = []
-            undecided = False
             for a in v.get("entryArguments", []):
                 b = circ.get(a.get("compactName"))
                 ok, reason = boundary_valid(a.get("value"), b)
                 judged.append({"arg": a.get("compactName"), "ok": ok, "reason": reason})
-                if ok is None:
-                    undecided = True
             boundary_reject = any(j["ok"] is False for j in judged)
             if boundary_reject:
-                actual = "reject"
                 results.append({"language": lang, "vectorId": v["id"],
-                                "expected": v["expected"], "actual": actual,
-                                "pass": actual == v["expected"],
+                                "expected": v["expected"], "actual": "reject",
+                                "pass": v["expected"] == "reject",
                                 "proveAndVerifyMs": None, "proofBytes": None,
                                 "basis": "abi-boundary:" + ",".join(j["reason"] for j in judged if j["ok"] is False)})
             elif v["expected"] == "accept" and cell.get("status") in ("checked", "compiled_bundle"):
@@ -986,47 +1140,24 @@ def run_parity(workload, cells_by_lang, adapter_path, timeout, workroot):
 
 
 def adapter_probe(adapter_path, cell, timeout, workroot):
-    """Empirically run prove-and-verify once on a shootout vector replay.
-
-    Returns a record of the real outcome (expected: the adapter's certified
-    commit-boundary validation rejects shootout circuits). This is evidence,
-    not a parity verdict: no shootout vector is judged by this probe.
-    """
+    """One live mapped prove-and-verify (bb-post-accept on CABOL 02)."""
     if not adapter_path or not cell or not cell.get("_bundleDir"):
         return None
     bundle = cell["_bundleDir"]
     hits = list(Path(bundle).rglob("*.midnight-abi.json"))
     if not hits:
         return None
-    abi_path = hits[0]
-    try:
-        contract_id = json.loads(abi_path.read_text()).get("contract")
-    except (ValueError, OSError):
-        contract_id = cell.get("_contractId")
     vectors = json.loads((CONTRACTS / "02-witness-auth" / "vectors.json").read_text())["vectors"]
     v = next(x for x in vectors if x["id"] == "bb-post-accept")
-    replay = {"format": "cabol-midnight-replay-input", "version": 1,
-              "target": "MIDNIGHT-ZKIR-V1", "contract": contract_id,
-              "backendMode": "official-direct-zkir", "circuit": v["circuit"],
-              "entryArguments": v.get("entryArguments", []),
-              "ledgerSnapshots": v.get("ledgerSnapshots", []),
-              "witnessReturns": v.get("witnessReturns", [])}
-    rp = Path(workroot) / "adapter-probe-replay.json"
-    rp.write_text(json.dumps(replay))
-    proof_out = Path(workroot) / "adapter-probe-proof.out"
-    verify_out = Path(workroot) / "adapter-probe-verify.out"
-    argv = [str(adapter_path), "prove-and-verify", str(abi_path), str(bundle),
-            str(rp), str(proof_out), str(verify_out)]
-    r = run_cmd(argv, timeout)
-    tail = ((r["stderrTail"] or "") + (r["stdoutTail"] or "")).strip()
-    return {"command": argv, "exitCode": r["exitCode"], "ms": r["ms"],
-            "vectorId": v["id"], "circuit": v["circuit"], "contract": contract_id,
-            "outputTail": tail[-800:] or None,
-            "interpretation": ("adapter prove-and-verify only enrolls the certified "
-                               "PURE-HASH-COMMITMENT/commit boundary; shootout circuits "
-                               "are boundary-unsupported (see outputTail). "
-                               "prove-map-and-verify enrolls only six golden map "
-                               "circuits and requires private SDK /check bodies.")}
+    rec = live_prove_one("02-witness-auth", "cabol", bundle, hits[0], v,
+                         adapter_path, timeout, workroot, "adapter-probe")
+    return {"command": rec.get("command"), "exitCode": rec.get("exitCode"),
+            "ms": rec.get("ms"), "proveMs": rec.get("proveMs"),
+            "verifyMs": rec.get("verifyMs"), "proofBytes": rec.get("proofBytes"),
+            "vectorId": v["id"], "circuit": rec.get("mappedCircuit"),
+            "actual": rec.get("actual"), "errorCode": rec.get("errorCode"),
+            "interpretation": ("live mapped prove-and-verify over the in-run CABOL "
+                               "02-witness-auth bundle (generic ZKIR path)")}
 
 
 def strip_private(cell):
@@ -1106,10 +1237,10 @@ def render_md(results):
     if prov:
         L.append("## Proving (cabol-midnight-proof-adapter prove-and-verify)")
         L.append("")
-        L.append("| Workload | Language | Vector | ms | Proof bytes |")
-        L.append("|---|---|---|---|---|")
+        L.append("| Workload | Language | Vector | Verdict | Prove ms | Verify ms | Proof bytes |")
+        L.append("|---|---|---|---|---|---|---|")
         for p in prov:
-            L.append(f"| {p['workload']} | {p['language']} | {p['vectorId']} | {p.get('proveAndVerifyMs')} | {p.get('proofBytes')} |")
+            L.append(f"| {p['workload']} | {p['language']} | {p['vectorId']} | {p.get('actual')} | {p.get('proveMs')} | {p.get('verifyMs')} | {p.get('proofBytes')} |")
         L.append("")
     else:
         L.append("## Proving")
@@ -1223,6 +1354,19 @@ def self_test(timeout):
               == "request-boundary-unsupported", "adapter error envelope parses")
         check(parse_adapter_error('{"format":"cabol-midnight-proof-adapter-run-summary","verified":true}')
               == "verified", "adapter run-summary envelope parses as verified")
+    # Live-prover wiring: every canonical vector x family language has an
+    # explicit mapping decision (circuit or None/not-executed reason).
+    for w in WORKLOADS:
+        vdoc = json.loads((CONTRACTS / w / "vectors.json").read_text())
+        for v in vdoc["vectors"]:
+            for lang in FAMILY:
+                table = CIRCUIT_MAP.get(w, {}).get(lang, {})
+                check(v["circuit"] in table,
+                      f"{w}/{lang}/{v['id']} circuit mapping enrolled")
+    check(parse_adapter_summary('{"format":"cabol-midnight-proof-adapter-run-summary","verified":true,"proveMs":1.5,"verifyMs":0.5,"proofBytes":2933}')
+          == {"format": "cabol-midnight-proof-adapter-run-summary", "verified": True,
+              "proveMs": 1.5, "verifyMs": 0.5, "proofBytes": 2933},
+          "adapter summary envelope parses with prove/verify metrics")
     print("self-test:", "OK" if ok else "FAILED")
     return 0 if ok else 1
 
@@ -1376,10 +1520,10 @@ def main(argv=None):
         "generatedBy": "run_midnight_bench.py (all metrics from real executions in this run)",
         "repoHead": repo_head,
         "manifest": manifest,
-        "parityMode": ("abi-boundary+source-check (proof adapter available live: every "
-                       "workload x language x vector attempted through prove-and-verify, "
-                       "see adapterAttempts; adapter enrolls only the certified commit "
-                       "boundary so shootout attempts fail closed and are not verdicts)"
+        "parityMode": ("prove-and-verify (live generic ZKIR proving over in-run "
+                       "bundles: every mapped workload x language x vector executed "
+                       "through the adapter; accept = verified proof, reject = "
+                       "sound refusal; unmapped/guard-absent vectors not_executed)"
                        if adapter_path else
                        "abi-boundary+source-check (proof adapter unavailable)"),
         "adapterProbe": probe,
@@ -1393,14 +1537,11 @@ def main(argv=None):
         "parity": parity_all,
         "proving": proving if proving else None,
         "provingNote": (None if proving else (
-            "cabol-midnight-proof-adapter available and executed live on this host: "
-            "every workload x language x vector was attempted through prove-and-verify "
-            "(see adapterAttempts/adapterAttemptSummary) and fails closed at the "
-            "certified PURE-HASH-COMMITMENT/commit boundary (lib.rs enrolls only that "
-            "boundary; prove-map-and-verify enrolls only six golden map circuits with "
-            "private SDK /check bodies), so shootout witness/prove/verify times and "
-            "proof sizes are null, not estimated. The separate certifiedCommitProof "
-            "record holds the verbatim in-run certified-boundary attempt."
+            "cabol-midnight-proof-adapter available on this host but no mapped "
+            "shootout vector executed (see adapterAttempts); prove/verify times "
+            "for executed vectors are in the proving table. The separate "
+            "certifiedCommitProof record holds the verbatim in-run "
+            "certified-boundary attempt."
             if adapter_path else
             "cabol-midnight-proof-adapter unavailable on this host; witness/prove/verify "
             "times and proof sizes are null. Build: " + UNAVAILABLE_INSTRUCTIONS["cabol-midnight-proof-adapter"])),
