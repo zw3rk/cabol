@@ -1,0 +1,293 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. TOP30-AUCTION-BID.
+       AUTHOR. "TOP30-WAVE2A".
+       DATE-WRITTEN. "2026-12-18".
+       SCRIPT-PURPOSE. SPENDING.
+      *
+      * English auction settlement (Top-30 #18, Batch
+      * Wave 2A). Datum Constr 0 [seller, reserve,
+      * deadline, highBid, highBidder, locked].
+      * Redeemer Constr 0 [amt, bidder] Bid | Constr 1
+      * Settle | Constr 2 Cancel. Exactly one input at
+      * this script, its lovelace equals locked. Bid
+      * needs the bidder signature, amt at least reserve
+      * and above the high bid, a closed finite validity
+      * upper bound at or before the deadline, previous
+      * high bidder repaid at least the high bid, one
+      * continuation locking amt as the new high bid.
+      * Settle needs seller signature, validity after
+      * deadline, high bid at least reserve, nothing back
+      * here, seller paid at least the high bid. Cancel
+      * (no bids) needs seller signature, validity after
+      * deadline, seller repaid at least locked.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-CONST.
+          05 WS-ADA-POL PIC X(1) VALUE x"".
+          05 WS-ADA-NAME PIC X(1) VALUE x"".
+       01 WS-DAT.
+          05 WS-SELLER PIC X(28).
+          05 WS-RESERVE PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-DL PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-HIGH PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-HBIDDER PIC X(28).
+          05 WS-LOCK PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-NEXT.
+          05 WS-N-SELLER PIC X(28).
+          05 WS-N-RESERVE PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-N-DL PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-N-HIGH PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-N-HBIDDER PIC X(28).
+          05 WS-N-LOCK PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-WORK.
+          05 WS-ACT PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-IDX PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-LEN PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NTH PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NIN PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NOUT PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-INADA PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OUTADA PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-PAID PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-FROM PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-AMT PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-WHO PIC X(28).
+          05 WS-LIM PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-TAG PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-QTY PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OWN PIC X(28).
+          05 WS-HASH PIC X(28).
+          05 WS-ADDR USAGE DATA.
+          05 WS-CRED USAGE DATA.
+          05 WS-OOUT USAGE DATA.
+          05 WS-INLINE USAGE DATA.
+          05 WS-BODY USAGE DATA.
+      *
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT USAGE DATA TAG 0.
+          02 TX-INFO USAGE DATA TAG 0.
+             03 AUC-INPUTS USAGE DATA OCCURS DYNAMIC.
+             03 FILLER USAGE DATA.
+             03 AUC-OUTPUTS USAGE DATA OCCURS DYNAMIC.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 TIME-RANGE USAGE POSIX-TIME-RANGE.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+          02 AUC-REDEEMER USAGE DATA.
+          02 SPENDING-INFO USAGE DATA TAG SPENDING.
+             03 FILLER USAGE DATA TAG 0.
+             03 AUC-DATUM USAGE DATA TAG 0 OPTIONAL.
+      *
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       VALIDATE-AUCTION.
+           IF AUC-DATUM IS OMITTED
+              REJECT BECAUSE "SPENDING DATUM IS REQUIRED"
+           END-IF
+           CALL "data-constr-tag"
+              USING AUC-REDEEMER RETURNING WS-ACT
+           CALL "data-constr-field-bytes"
+              USING AUC-DATUM 0 RETURNING WS-SELLER
+           CALL "data-constr-field-int"
+              USING AUC-DATUM 1 RETURNING WS-RESERVE
+           CALL "data-constr-field-int"
+              USING AUC-DATUM 2 RETURNING WS-DL
+           CALL "data-constr-field-int"
+              USING AUC-DATUM 3 RETURNING WS-HIGH
+           CALL "data-constr-field-bytes"
+              USING AUC-DATUM 4 RETURNING WS-HBIDDER
+           CALL "data-constr-field-int"
+              USING AUC-DATUM 5 RETURNING WS-LOCK
+           CALL "own-script-hash" RETURNING WS-OWN
+           PERFORM COUNT-SCRIPT-INPUTS
+           IF WS-NIN IS NOT EQUAL TO 1
+              REJECT BECAUSE "EXACTLY ONE AUCTION INPUT"
+           END-IF
+           IF WS-INADA IS NOT EQUAL TO WS-LOCK
+              REJECT BECAUSE "INPUT LOVELACE MUST EQUAL LOCKED"
+           END-IF
+           EVALUATE WS-ACT
+              WHEN 0
+                 PERFORM BID-ARM
+              WHEN 1
+                 PERFORM SETTLE-ARM
+              WHEN 2
+                 PERFORM CANCEL-ARM
+              WHEN OTHER
+                 REJECT BECAUSE "UNKNOWN AUCTION ACTION"
+           END-EVALUATE
+           ACCEPT.
+      *
+       BID-ARM.
+           CALL "data-constr-field-int"
+              USING AUC-REDEEMER 0 RETURNING WS-AMT
+           CALL "data-constr-field-bytes"
+              USING AUC-REDEEMER 1 RETURNING WS-WHO
+           VALIDATE SIGNATURE OF WS-WHO
+           IF WS-AMT IS LESS THAN WS-RESERVE
+              REJECT BECAUSE "BID BELOW THE RESERVE"
+           END-IF
+           IF WS-AMT IS NOT GREATER THAN WS-HIGH
+              REJECT BECAUSE "BID MUST BEAT THE HIGH BID"
+           END-IF
+           COMPUTE WS-LIM = WS-DL + 1
+           VALIDATE TIME-RANGE OF TX-INFO OF SCRIPT-CONTEXT
+               IS BEFORE WS-LIM
+           CALL "value-paid-to-pubkey"
+              USING WS-HBIDDER WS-ADA-POL WS-ADA-NAME
+              RETURNING WS-PAID
+           IF WS-PAID IS LESS THAN WS-HIGH
+              REJECT BECAUSE "PREVIOUS BIDDER MUST BE REPAID"
+           END-IF
+           PERFORM FIND-ONE-CONTINUATION
+           IF WS-NOUT IS NOT EQUAL TO 1
+              REJECT BECAUSE "BID NEEDS ONE CONTINUATION"
+           END-IF
+           IF WS-OUTADA IS NOT EQUAL TO WS-AMT
+              REJECT BECAUSE "CONTINUATION MUST LOCK THE BID"
+           END-IF
+           PERFORM READ-NEXT
+           IF NOT FUNCTION EQUALS-BYTES(WS-N-SELLER, WS-SELLER)
+              REJECT BECAUSE "SELLER MUST STAY"
+           END-IF
+           IF WS-N-RESERVE IS NOT EQUAL TO WS-RESERVE
+              REJECT BECAUSE "RESERVE MUST STAY"
+           END-IF
+           IF WS-N-DL IS NOT EQUAL TO WS-DL
+              REJECT BECAUSE "DEADLINE MUST STAY"
+           END-IF
+           IF WS-N-HIGH IS NOT EQUAL TO WS-AMT
+              REJECT BECAUSE "HIGH BID MUST BECOME THE BID"
+           END-IF
+           IF NOT FUNCTION EQUALS-BYTES(WS-N-HBIDDER, WS-WHO)
+              REJECT BECAUSE "HIGH BIDDER MUST BECOME BIDDER"
+           END-IF
+           IF WS-N-LOCK IS NOT EQUAL TO WS-AMT
+              REJECT BECAUSE "LOCKED MUST BECOME THE BID"
+           END-IF.
+      *
+       SETTLE-ARM.
+           VALIDATE SIGNATURE OF WS-SELLER
+           VALIDATE TIME-RANGE OF TX-INFO OF SCRIPT-CONTEXT
+               IS AFTER WS-DL
+           IF WS-HIGH IS LESS THAN WS-RESERVE
+              REJECT BECAUSE "HIGH BID BELOW THE RESERVE"
+           END-IF
+           CALL "count-tx-outputs-at-script"
+              USING WS-OWN RETURNING WS-NOUT
+           IF WS-NOUT IS NOT EQUAL TO 0
+              REJECT BECAUSE "NOTHING MAY REMAIN AT THE SCRIPT"
+           END-IF
+           CALL "value-paid-to-pubkey"
+              USING WS-SELLER WS-ADA-POL WS-ADA-NAME
+              RETURNING WS-PAID
+           IF WS-PAID IS LESS THAN WS-HIGH
+              REJECT BECAUSE "SELLER MUST RECEIVE THE BID"
+           END-IF.
+      *
+       CANCEL-ARM.
+           VALIDATE SIGNATURE OF WS-SELLER
+           VALIDATE TIME-RANGE OF TX-INFO OF SCRIPT-CONTEXT
+               IS AFTER WS-DL
+           IF WS-HIGH IS NOT EQUAL TO 0
+              REJECT BECAUSE "CANCEL NEEDS NO BIDS"
+           END-IF
+           CALL "count-tx-outputs-at-script"
+              USING WS-OWN RETURNING WS-NOUT
+           IF WS-NOUT IS NOT EQUAL TO 0
+              REJECT BECAUSE "NOTHING MAY REMAIN AT THE SCRIPT"
+           END-IF
+           CALL "value-paid-to-pubkey"
+              USING WS-SELLER WS-ADA-POL WS-ADA-NAME
+              RETURNING WS-PAID
+           IF WS-PAID IS LESS THAN WS-LOCK
+              REJECT BECAUSE "SELLER MUST BE REPAID"
+           END-IF.
+      *
+       COUNT-SCRIPT-INPUTS.
+           MOVE 0 TO WS-NIN
+           MOVE 0 TO WS-INADA
+           COMPUTE WS-LEN = LENGTH OF AUC-INPUTS
+           PERFORM VARYING WS-IDX FROM 1 BY 1
+               UNTIL WS-IDX > WS-LEN
+               CALL "data-constr-field-data"
+                   USING AUC-INPUTS(WS-IDX) 1 RETURNING WS-OOUT
+               CALL "data-constr-field-data"
+                   USING WS-OOUT 0 RETURNING WS-ADDR
+               CALL "data-constr-field-data"
+                   USING WS-ADDR 0 RETURNING WS-CRED
+               CALL "data-constr-tag" USING WS-CRED RETURNING WS-TAG
+               IF WS-TAG IS EQUAL TO 1
+                   CALL "data-constr-field-bytes"
+                       USING WS-CRED 0 RETURNING WS-HASH
+                   IF FUNCTION EQUALS-BYTES(WS-HASH, WS-OWN)
+                       ADD 1 TO WS-NIN
+                       COMPUTE WS-NTH = WS-IDX - 1
+                       CALL "value-of-nth-input-asset"
+                           USING WS-NTH WS-ADA-POL WS-ADA-NAME
+                           RETURNING WS-QTY
+                       ADD WS-QTY TO WS-INADA
+                   END-IF
+               END-IF
+           END-PERFORM.
+      *
+       FIND-ONE-CONTINUATION.
+           MOVE 0 TO WS-NOUT
+           MOVE 0 TO WS-OUTADA
+           COMPUTE WS-LEN = LENGTH OF AUC-OUTPUTS
+           PERFORM VARYING WS-IDX FROM 1 BY 1
+               UNTIL WS-IDX > WS-LEN
+               CALL "data-constr-field-data"
+                   USING AUC-OUTPUTS(WS-IDX) 0 RETURNING WS-ADDR
+               CALL "data-constr-field-data"
+                   USING WS-ADDR 0 RETURNING WS-CRED
+               CALL "data-constr-tag" USING WS-CRED RETURNING WS-TAG
+               IF WS-TAG IS EQUAL TO 1
+                   CALL "data-constr-field-bytes"
+                       USING WS-CRED 0 RETURNING WS-HASH
+                   IF FUNCTION EQUALS-BYTES(WS-HASH, WS-OWN)
+                       ADD 1 TO WS-NOUT
+                       COMPUTE WS-NTH = WS-IDX - 1
+                       CALL "value-of-nth-output-asset"
+                           USING WS-NTH WS-ADA-POL WS-ADA-NAME
+                           RETURNING WS-OUTADA
+                       CALL "data-constr-field-data"
+                           USING AUC-OUTPUTS(WS-IDX) 2
+                           RETURNING WS-INLINE
+                       EVALUATE MATCHING WS-INLINE
+                          WHEN CONSTR 2 (WS-BODY)
+                             CONTINUE
+                          WHEN OTHER
+                             REJECT BECAUSE "CONTINUATION DATUM REQUIRED"
+                       END-EVALUATE
+                   END-IF
+               END-IF
+           END-PERFORM.
+      *
+       READ-NEXT.
+           CALL "data-constr-field-bytes"
+              USING WS-BODY 0 RETURNING WS-N-SELLER
+           CALL "data-constr-field-int"
+              USING WS-BODY 1 RETURNING WS-N-RESERVE
+           CALL "data-constr-field-int"
+              USING WS-BODY 2 RETURNING WS-N-DL
+           CALL "data-constr-field-int"
+              USING WS-BODY 3 RETURNING WS-N-HIGH
+           CALL "data-constr-field-bytes"
+              USING WS-BODY 4 RETURNING WS-N-HBIDDER
+           CALL "data-constr-field-int"
+              USING WS-BODY 5 RETURNING WS-N-LOCK.
+      *
+       END CONTRACT TOP30-AUCTION-BID.

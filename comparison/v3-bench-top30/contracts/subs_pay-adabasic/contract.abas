@@ -1,0 +1,116 @@
+' Subscription recurring payment (Top-30 #20, Batch Wave 2A).
+' SPENDING. Datum Constr 0 [subscriber, merchant, amount,
+' period, nextDue, rounds, locked]. Redeemer Constr 0 []
+' Pay | Constr 1 [] Cancel. Exactly one input at this
+' script, its lovelace equals locked. Pay needs the
+' subscriber signature, a finite validity lower bound at
+' or after nextDue, at least amount paid to the merchant,
+' and one continuation with locked minus amount,
+' nextDue plus period, and rounds plus one. Cancel needs
+' the subscriber signature, nothing back here, and at
+' least locked paid to the subscriber.
+CONTRACT SubsPay
+TARGET Cardano.PlutusV3
+
+CHOICE Edge
+  CASE NegInf CONSTR 0
+  CASE Finite(Time AS Integer) CONSTR 1
+  CASE PosInf CONSTR 2
+END CHOICE
+
+TYPE Bound CONSTR 0
+  Pos AS Edge
+  Closed AS Boolean
+END TYPE
+
+TYPE Span CONSTR 0
+  Lower AS Bound
+  Upper AS Bound
+END TYPE
+
+TYPE SubState CONSTR 0
+  Subscriber AS PaymentKeyHash
+  Merchant AS PaymentKeyHash
+  Amount AS Integer
+  Period AS Integer
+  NextDue AS Integer
+  Rounds AS Integer
+  Locked AS Integer
+END TYPE
+
+CHOICE SubAction
+  CASE Pay CONSTR 0
+  CASE Cancel CONSTR 1
+END CHOICE
+
+VALIDATOR SpendSubs SPENDING CONTEXT Ctx
+  DIM D AS SubState = Ctx.Datum
+  DIM Act AS SubAction = Ctx.Redeemer
+  DIM Own AS ScriptHash = Ctx.OwnScriptHash
+  DIM NIn AS Integer = 0
+  DIM InAda AS Integer = 0
+  FOR EACH Inp IN Ctx.Inputs
+    IF IN_AT_SCRIPT(Inp, Own) THEN
+      NIn = NIn + 1
+      InAda = IN_LOVELACE(Inp)
+    END IF
+  NEXT Inp
+  REQUIRE NIn = 1
+  REQUIRE InAda = D.Locked
+  SELECT CASE Act
+    CASE Pay
+      REQUIRE D.Subscriber IN Ctx.Signers
+      DIM Iv AS Span = Ctx.RawValidity
+      DIM Lower AS Integer = 0
+      SELECT CASE Iv.Lower.Pos
+        CASE Finite(T)
+          Lower = T
+        CASE ELSE
+          REJECT
+      END SELECT
+      REQUIRE Lower >= D.NextDue
+      REQUIRE D.Locked >= D.Amount
+      DIM Paid AS Integer = 0
+      FOR EACH Out IN Ctx.Outputs
+        IF OUTPUT_PAYS_PKH(Out, D.Merchant) THEN
+          Paid = Paid + Out.Lovelace
+        END IF
+      NEXT Out
+      REQUIRE Paid >= D.Amount
+      DIM NOut AS Integer = 0
+      FOR EACH Out IN Ctx.Outputs
+        IF OUTPUT_AT_SCRIPT(Out, Own) THEN
+          NOut = NOut + 1
+          REQUIRE Out.Lovelace = D.Locked - D.Amount
+          DIM NextDatum AS SubState = OUTPUT_INLINE_DATUM(Out, SubState)
+          REQUIRE NextDatum.Subscriber = D.Subscriber
+          REQUIRE NextDatum.Merchant = D.Merchant
+          REQUIRE NextDatum.Amount = D.Amount
+          REQUIRE NextDatum.Period = D.Period
+          REQUIRE NextDatum.NextDue = D.NextDue + D.Period
+          REQUIRE NextDatum.Rounds = D.Rounds + 1
+          REQUIRE NextDatum.Locked = D.Locked - D.Amount
+        END IF
+      NEXT Out
+      REQUIRE NOut = 1
+      ACCEPT
+    CASE Cancel
+      REQUIRE D.Subscriber IN Ctx.Signers
+      DIM Back AS Integer = 0
+      DIM Paid2 AS Integer = 0
+      FOR EACH Out IN Ctx.Outputs
+        IF OUTPUT_AT_SCRIPT(Out, Own) THEN
+          Back = Back + 1
+        END IF
+        IF OUTPUT_PAYS_PKH(Out, D.Subscriber) THEN
+          Paid2 = Paid2 + Out.Lovelace
+        END IF
+      NEXT Out
+      REQUIRE Back = 0
+      REQUIRE Paid2 >= D.Locked
+      ACCEPT
+    CASE ELSE
+      REJECT
+  END SELECT
+END VALIDATOR
+END CONTRACT

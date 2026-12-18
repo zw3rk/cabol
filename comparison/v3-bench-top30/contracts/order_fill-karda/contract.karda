@@ -1,0 +1,77 @@
+/ Orderbook limit-order fill (Top-30 #17,
+/ Batch Wave 2A). SPENDING. Baked token policy
+/ 0xa3*28, token name ORD. Datum Constr 0 [maker,
+/ prenum, preden, remaining, expiry]. Redeemer
+/ Constr 0 [fillamt] Fill | Constr 1 [] Cancel.
+/ Exactly one input at this script. Fill needs a
+/ positive fill amount not above remaining, a positive
+/ price denominator, a closed finite validity upper
+/ bound at or before expiry, the maker paid at least
+/ floor(fillamt*prenum/preden) lovelace, and one
+/ continuation holding the remaining token quantity
+/ with the reduced remaining in its datum. Cancel
+/ needs the maker signature, validity starting after
+/ expiry, nothing back here, and the maker receiving
+/ at least the remaining tokens.
+imports:`PlutusV3;
+
+State: PlutusV3.constr[0; `maker`prenum`preden`remaining`expiry ! (
+         `pkh;`int;`int;`int;`int)];
+Action: PlutusV3.variant[`Fill`Cancel ! (
+          PlutusV3.constr[0; `amt ! ,`int];
+          PlutusV3.constr[1; ()!()])];
+Flag: PlutusV3.variant[`No`Yes ! (
+        PlutusV3.constr[0; ()!()];
+        PlutusV3.constr[1; ()!()])];
+Ext: PlutusV3.variant[`NegInf`Finite`PosInf ! (
+       PlutusV3.constr[0; ()!()];
+       PlutusV3.constr[1; `t ! ,`int];
+       PlutusV3.constr[2; ()!()])];
+Bound: PlutusV3.constr[0; `ext`closed ! (Ext;Flag)];
+Iv: PlutusV3.constr[0; `lo`hi ! (Bound;Bound)];
+
+tokpol: 0xa3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3;
+tokname: 0x4f5244;
+
+hasSig: {[tx;who] (tx.sigs ? who) < #tx.sigs};
+paidKey: {[tx;who] +/ tx.out.lovelace * tx.out.pkh = who};
+paidTok: {[tx;who] +/ (tx.out.asset . (tokpol; tokname)) * tx.out.pkh = who};
+
+orderLogic: {[tx;d;r;own]
+  sidx: & (tx.in.ref ~ tx.spent);
+  nscr: +/ tx.in.script = own;
+  $[1 = #sidx;
+    $[ (nscr = 1) & (d.preden > 0);
+      $[r.tag ~ `Fill;
+        [ iv: Iv $ tx.validity;
+          oidx: & tx.out.script = own;
+          cost: (r.amt * d.prenum) % d.preden;
+          $[1 = #oidx;
+            [ oi: *oidx;
+              nd: State $ tx.out.datum @ oi;
+              qty: (tx.out.asset . (tokpol; tokname)) @ oi;
+              $[iv.hi.ext.tag ~ `Finite;
+                $[iv.hi.closed.tag ~ `Yes;
+                  (r.amt > 0) & (r.amt <= d.remaining)
+                    & (iv.hi.ext.t <= d.expiry)
+                    & (paidKey[tx; d.maker] >= cost)
+                    & (qty = (d.remaining - r.amt))
+                    & (nd.maker = d.maker) & (nd.prenum = d.prenum)
+                    & (nd.preden = d.preden)
+                    & (nd.remaining = (d.remaining - r.amt))
+                    & (nd.expiry = d.expiry);
+                  0b];
+                0b] ];
+            0b] ];
+        $[r.tag ~ `Cancel;
+          hasSig[tx; d.maker]
+            & (tx.valid.from > d.expiry)
+            & (0 = +/ tx.out.script = own)
+            & (paidTok[tx; d.maker] >= d.remaining);
+          0b]];
+      0b];
+    0b]
+ };
+
+validator: PlutusV3.spending[State; Action; orderLogic];
+PlutusV3.export[`validator; validator];

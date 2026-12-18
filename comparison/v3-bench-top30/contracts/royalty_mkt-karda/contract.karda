@@ -1,0 +1,42 @@
+/ Multi-asset royalty marketplace (Top-30 #27,
+/ Wave 2A Batch 3). SPENDING. Datum Constr 0
+/ [seller, recip, price, pct, locked].
+/ Redeemer Constr 0 Buy | Constr 1 Cancel.
+/ Exactly one input at this script, price positive,
+/ pct between 0 and 100. Buy pays the seller at
+/ least price minus floor(price*pct/100) lovelace
+/ and the royalty recipient at least that royalty,
+/ with nothing back at this script. Cancel needs
+/ the seller signature, at least locked paid to
+/ the seller, and nothing back at this script.
+imports:`PlutusV3;
+
+State: PlutusV3.constr[0; `seller`recip`price`pct`locked ! (
+         `pkh;`pkh;`int;`int;`int)];
+Action: PlutusV3.variant[`Buy`Cancel ! (
+          PlutusV3.constr[0; ()!()];
+          PlutusV3.constr[1; ()!()])];
+
+hasSig: {[tx;who] (tx.sigs ? who) < #tx.sigs};
+paidKey: {[tx;who] +/ tx.out.lovelace * tx.out.pkh = who};
+
+orderLogic: {[tx;d;r;own]
+  sidx: & (tx.in.ref ~ tx.spent);
+  nscr: +/ tx.in.script = own;
+  back: +/ tx.out.script = own;
+  royalty: (d.price * d.pct) % 100;
+  $[1 = #sidx;
+    $[ (nscr = 1) & (d.price > 0) & (d.pct >= 0) & (d.pct <= 100)
+         & (back = 0);
+      $[r.tag ~ `Buy;
+        (paidKey[tx; d.seller] >= (d.price - royalty))
+          & (paidKey[tx; d.recip] >= royalty);
+        $[r.tag ~ `Cancel;
+          hasSig[tx; d.seller] & (paidKey[tx; d.seller] >= d.locked);
+          0b]];
+      0b];
+    0b]
+ };
+
+validator: PlutusV3.spending[State; Action; orderLogic];
+PlutusV3.export[`validator; validator];

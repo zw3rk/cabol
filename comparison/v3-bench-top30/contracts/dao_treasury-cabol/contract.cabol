@@ -1,0 +1,198 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. TOP30-DAO-TREASURY.
+       AUTHOR. "TOP30-WAVE2A".
+       DATE-WRITTEN. "2026-12-18".
+       SCRIPT-PURPOSE. SPENDING.
+      *
+      * Time-locked DAO treasury proposal
+      * (Top-30 #28, Wave 2A Batch 3). Baked
+      * council keys (0xE4*28, 0xE5*28, 0xE6*28).
+      * Datum Constr 0 [recipient, amount,
+      * deadline, locked]. Redeemer Constr 0
+      * Execute | Constr 1 Cancel. Exactly one
+      * input at this script, amount positive,
+      * nothing back at this script. Execute
+      * needs at least two council signatures,
+      * validity starting strictly after the
+      * deadline, and at least amount paid to
+      * the recipient. Cancel needs at least two
+      * council signatures and at least locked
+      * paid to the first council key.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-CONST.
+          05 WS-ADA-POL PIC X(1) VALUE x"".
+          05 WS-ADA-NAME PIC X(1) VALUE x"".
+          05 WS-C1 PIC X(28) VALUE
+             x"e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4".
+          05 WS-C2 PIC X(28) VALUE
+             x"e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5".
+          05 WS-C3 PIC X(28) VALUE
+             x"e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6".
+       01 WS-DAT.
+          05 WS-RECIP PIC X(28).
+          05 WS-AMOUNT PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-DEADLINE PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-LOCK PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-WORK.
+          05 WS-ACT PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-IDX PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-LEN PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NIN PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NOUT PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-PAID PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-FROM PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-QUORUM PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-F1 PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-F2 PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-F3 PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-TAG PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OWN PIC X(28).
+          05 WS-HASH PIC X(28).
+          05 WS-ADDR USAGE DATA.
+          05 WS-CRED USAGE DATA.
+          05 WS-OOUT USAGE DATA.
+      *
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT USAGE DATA TAG 0.
+          02 TX-INFO USAGE DATA TAG 0.
+             03 DAO-INPUTS USAGE DATA OCCURS DYNAMIC.
+             03 FILLER USAGE DATA.
+             03 DAO-OUTPUTS USAGE DATA OCCURS DYNAMIC.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 DAO-SIGNERS USAGE DATA OCCURS DYNAMIC.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+          02 DAO-REDEEMER USAGE DATA.
+          02 SPENDING-INFO USAGE DATA TAG SPENDING.
+             03 FILLER USAGE DATA TAG 0.
+             03 DAO-DATUM USAGE DATA TAG 0 OPTIONAL.
+      *
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       VALIDATE-TREASURY.
+           IF DAO-DATUM IS OMITTED
+              REJECT BECAUSE "SPENDING DATUM IS REQUIRED"
+           END-IF
+           CALL "data-constr-tag"
+              USING DAO-REDEEMER RETURNING WS-ACT
+           CALL "data-constr-field-bytes"
+              USING DAO-DATUM 0 RETURNING WS-RECIP
+           CALL "data-constr-field-int"
+              USING DAO-DATUM 1 RETURNING WS-AMOUNT
+           CALL "data-constr-field-int"
+              USING DAO-DATUM 2 RETURNING WS-DEADLINE
+           CALL "data-constr-field-int"
+              USING DAO-DATUM 3 RETURNING WS-LOCK
+           CALL "own-script-hash" RETURNING WS-OWN
+           PERFORM COUNT-SCRIPT-INPUTS
+           IF WS-NIN IS NOT EQUAL TO 1
+              REJECT BECAUSE "EXACTLY ONE TREASURY INPUT"
+           END-IF
+           IF WS-AMOUNT IS NOT GREATER THAN 0
+              REJECT BECAUSE "AMOUNT MUST BE POSITIVE"
+           END-IF
+           CALL "count-tx-outputs-at-script"
+              USING WS-OWN RETURNING WS-NOUT
+           IF WS-NOUT IS NOT EQUAL TO 0
+              REJECT BECAUSE "NOTHING MAY REMAIN AT THE SCRIPT"
+           END-IF
+           PERFORM COUNT-COUNCIL
+           IF WS-QUORUM IS LESS THAN 2
+              REJECT BECAUSE "COUNCIL QUORUM NOT MET"
+           END-IF
+           EVALUATE WS-ACT
+              WHEN 0
+                 PERFORM EXECUTE-ARM
+              WHEN 1
+                 PERFORM CANCEL-ARM
+              WHEN OTHER
+                 REJECT BECAUSE "UNKNOWN TREASURY ACTION"
+           END-EVALUATE
+           ACCEPT.
+      *
+       EXECUTE-ARM.
+           CALL "tx-valid-from" RETURNING WS-FROM
+           IF WS-FROM IS NOT GREATER THAN WS-DEADLINE
+              REJECT BECAUSE "TIMELOCK HAS NOT EXPIRED"
+           END-IF
+           CALL "value-paid-to-pubkey"
+              USING WS-RECIP WS-ADA-POL WS-ADA-NAME
+              RETURNING WS-PAID
+           IF WS-PAID IS LESS THAN WS-AMOUNT
+              REJECT BECAUSE "RECIPIENT MUST BE PAID"
+           END-IF.
+      *
+       CANCEL-ARM.
+           CALL "value-paid-to-pubkey"
+              USING WS-C1 WS-ADA-POL WS-ADA-NAME
+              RETURNING WS-PAID
+           IF WS-PAID IS LESS THAN WS-LOCK
+              REJECT BECAUSE "COUNCIL CHAIR MUST BE REPAID"
+           END-IF.
+      *
+       COUNT-COUNCIL.
+           MOVE 0 TO WS-QUORUM
+           MOVE 0 TO WS-F1
+           MOVE 0 TO WS-F2
+           MOVE 0 TO WS-F3
+           COMPUTE WS-LEN = LENGTH OF DAO-SIGNERS
+           PERFORM VARYING WS-IDX FROM 1 BY 1
+               UNTIL WS-IDX > WS-LEN
+               CALL "data-as-bytestring"
+                   USING DAO-SIGNERS(WS-IDX) RETURNING WS-HASH
+               IF FUNCTION EQUALS-BYTES(WS-HASH, WS-C1)
+                   IF WS-F1 IS EQUAL TO 0
+                       MOVE 1 TO WS-F1
+                       ADD 1 TO WS-QUORUM
+                   END-IF
+               END-IF
+               IF FUNCTION EQUALS-BYTES(WS-HASH, WS-C2)
+                   IF WS-F2 IS EQUAL TO 0
+                       MOVE 1 TO WS-F2
+                       ADD 1 TO WS-QUORUM
+                   END-IF
+               END-IF
+               IF FUNCTION EQUALS-BYTES(WS-HASH, WS-C3)
+                   IF WS-F3 IS EQUAL TO 0
+                       MOVE 1 TO WS-F3
+                       ADD 1 TO WS-QUORUM
+                   END-IF
+               END-IF
+           END-PERFORM.
+      *
+       COUNT-SCRIPT-INPUTS.
+           MOVE 0 TO WS-NIN
+           COMPUTE WS-LEN = LENGTH OF DAO-INPUTS
+           PERFORM VARYING WS-IDX FROM 1 BY 1
+               UNTIL WS-IDX > WS-LEN
+               CALL "data-constr-field-data"
+                   USING DAO-INPUTS(WS-IDX) 1 RETURNING WS-OOUT
+               CALL "data-constr-field-data"
+                   USING WS-OOUT 0 RETURNING WS-ADDR
+               CALL "data-constr-field-data"
+                   USING WS-ADDR 0 RETURNING WS-CRED
+               CALL "data-constr-tag" USING WS-CRED RETURNING WS-TAG
+               IF WS-TAG IS EQUAL TO 1
+                   CALL "data-constr-field-bytes"
+                       USING WS-CRED 0 RETURNING WS-HASH
+                   IF FUNCTION EQUALS-BYTES(WS-HASH, WS-OWN)
+                       ADD 1 TO WS-NIN
+                   END-IF
+               END-IF
+           END-PERFORM.
+      *
+       END CONTRACT TOP30-DAO-TREASURY.

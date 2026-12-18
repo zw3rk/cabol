@@ -1,0 +1,102 @@
+{ State-thread one-shot NFT policy
+  (Top-30 #29, Wave 2A Batch 3). MINTING.
+  Baked owner (0xE7*28), genesis seed TxOutRef
+  (0xAA*32, index 7), token name THREAD under
+  the own policy. Redeemer Constr 0 Mint:
+  some spent input is exactly the genesis ref
+  and this policy mints exactly one entry
+  (THREAD, 1). Redeemer Constr 1 Burn: the
+  owner signs and this policy burns exactly
+  (THREAD, -1) as its only entry. Other tags
+  reject. }
+program ThreadNft;
+uses PlutusV3;
+plutus v3;
+
+const
+  OwnerKey: TPubKeyHash =
+    TPubKeyHash('e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7');
+  ThreadName: TAssetName = TAssetName('THREAD');
+  SeedTxId: Bytes =
+    Hex('aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa');
+
+type
+  TSeedRef = record [constr 0]
+    TxId  : Bytes;
+    Index : Integer;
+  end;
+
+  TAction = (
+    Mint [constr 0],
+    Burn [constr 1]
+  );
+
+  TMint = record
+    Policy   : TPolicyId;
+    Token    : TAssetName;
+    Quantity : Integer;
+  end;
+
+function IsSeedRef(const Cand: Data): Boolean;
+var
+  R : TSeedRef;
+begin
+  R := Cand as TSeedRef;
+  IsSeedRef := (R.TxId = SeedTxId) and (R.Index = 7)
+end;
+
+params Ctx: TScriptContext;
+
+var
+  Mnt       : TMintingScript;
+  Action    : TAction;
+  Entry     : TMint;
+  Inp       : Data;
+  SeedFound : Integer;
+  OwnN      : Integer;
+  OwnQ      : Integer;
+
+begin
+  Mnt    := Ctx.ScriptInfo as TMintingScript;
+  Action := Ctx.Redeemer as TAction;
+
+  case Action of
+    Mint:
+      begin
+        SeedFound := 0;
+        for Inp in Ctx.TxInfo.Inputs do
+          if IsSeedRef(Inp.OutRef) then
+            SeedFound := 1;
+        require(SeedFound = 1);
+        OwnN := 0;
+        OwnQ := 0;
+        for Entry in Ctx.TxInfo.Mint do
+          if Entry.Policy = Mnt.Policy then
+          begin
+            OwnN := OwnN + 1;
+            OwnQ := Entry.Quantity;
+            require(Entry.Token = ThreadName)
+          end;
+        require(OwnN = 1);
+        require(OwnQ = 1);
+        accept
+      end;
+
+    Burn:
+      begin
+        require(SignedBy(Ctx.TxInfo, OwnerKey));
+        OwnN := 0;
+        OwnQ := 0;
+        for Entry in Ctx.TxInfo.Mint do
+          if Entry.Policy = Mnt.Policy then
+          begin
+            OwnN := OwnN + 1;
+            OwnQ := Entry.Quantity;
+            require(Entry.Token = ThreadName)
+          end;
+        require(OwnN = 1);
+        require(OwnQ = -1);
+        accept
+      end
+  end
+end.

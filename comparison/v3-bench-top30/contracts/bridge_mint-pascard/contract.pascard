@@ -1,0 +1,105 @@
+{ Wrapped-asset bridge mint/burn policy
+  (Top-30 #26, Wave 2A Batch 3). MINTING.
+  Baked guardians (0xE1*28, 0xE2*28, 0xE3*28);
+  wrapped token name WRAP under the own policy.
+  Redeemer Constr 0 [amt, dest] Mint: amt positive,
+  at least two guardians sign, this policy mints
+  exactly one entry (WRAP, amt), and outputs paying
+  dest carry at least amt WRAP under this policy.
+  Redeemer Constr 1 [amt] Burn: amt positive, this
+  policy burns exactly (WRAP, -amt) as its only
+  entry, and spent inputs carry at least amt WRAP
+  under this policy. Other tags reject. }
+program BridgeMint;
+uses PlutusV3;
+plutus v3;
+
+const
+  G1: TPubKeyHash =
+    TPubKeyHash('e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1');
+  G2: TPubKeyHash =
+    TPubKeyHash('e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2');
+  G3: TPubKeyHash =
+    TPubKeyHash('e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3');
+  WrapName: TAssetName = TAssetName('WRAP');
+
+type
+  TAction = (
+    Mint [constr 0] (Amt : Integer; Dest : TPubKeyHash),
+    Burn [constr 1] (Amt : Integer)
+  );
+
+  TMint = record
+    Policy   : TPolicyId;
+    Token    : TAssetName;
+    Quantity : Integer;
+  end;
+
+params Ctx: TScriptContext;
+
+var
+  Mnt    : TMintingScript;
+  Action : TAction;
+  Entry  : TMint;
+  Inp    : Data;
+  Out    : TTxOut;
+  Quorum : Integer;
+  OwnN   : Integer;
+  OwnQ   : Integer;
+  Paid   : Integer;
+  Held   : Integer;
+
+begin
+  Mnt    := Ctx.ScriptInfo as TMintingScript;
+  Action := Ctx.Redeemer as TAction;
+
+  case Action of
+    Mint(Amt, Dest):
+      begin
+        require(Amt > 0);
+        Quorum := 0;
+        if SignedBy(Ctx.TxInfo, G1) then Quorum := Quorum + 1;
+        if SignedBy(Ctx.TxInfo, G2) then Quorum := Quorum + 1;
+        if SignedBy(Ctx.TxInfo, G3) then Quorum := Quorum + 1;
+        require(Quorum >= 2);
+        OwnN := 0;
+        OwnQ := 0;
+        for Entry in Ctx.TxInfo.Mint do
+          if Entry.Policy = Mnt.Policy then
+          begin
+            OwnN := OwnN + 1;
+            OwnQ := Entry.Quantity;
+            require(Entry.Token = WrapName)
+          end;
+        require(OwnN = 1);
+        require(OwnQ = Amt);
+        Paid := 0;
+        for Out in Ctx.TxInfo.Outputs do
+          if Out.PaymentKey = SomeKey(Dest) then
+            Paid := Paid + AssetOf(Out.Value, Mnt.Policy, WrapName);
+        require(Paid >= Amt);
+        accept
+      end;
+
+    Burn(Amt):
+      begin
+        require(Amt > 0);
+        OwnN := 0;
+        OwnQ := 0;
+        for Entry in Ctx.TxInfo.Mint do
+          if Entry.Policy = Mnt.Policy then
+          begin
+            OwnN := OwnN + 1;
+            OwnQ := Entry.Quantity;
+            require(Entry.Token = WrapName)
+          end;
+        require(OwnN = 1);
+        require(OwnQ = -Amt);
+        Held := 0;
+        for Inp in Ctx.TxInfo.Inputs do
+          Held := Held + AssetOf(Inp.Output.Value, Mnt.Policy, WrapName);
+        require(Held >= Amt);
+        accept
+      end
+  end
+end.

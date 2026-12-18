@@ -1,0 +1,148 @@
+{ Streaming linear payment channel (Top-30 #19,
+  Batch Wave 2A). SPENDING. Datum Constr 0 [sender,
+  receiver, rate, start, cap, claimed], rate in lovelace
+  per millisecond. Redeemer Constr 0 [] Claim |
+  Constr 1 [] Close. Exactly one input at this script,
+  its lovelace equals cap. Claim needs the receiver
+  signature, a finite validity lower bound at or after
+  start, vested = min(cap, rate*(lower-start)) strictly
+  above claimed, at least the newly vested amount paid
+  to the receiver, and one continuation holding the
+  unclaimed remainder with claimed advanced. Close needs
+  the sender signature, a lower bound at or after the
+  full-vesting end, nothing back here, and the receiver
+  paid at least cap minus claimed. }
+program StreamPay;
+uses PlutusV3;
+plutus v3;
+
+type
+  TState = record [constr 0]
+    Sender   : TPubKeyHash;
+    Receiver : TPubKeyHash;
+    Rate     : Integer;
+    Start    : Integer;
+    Cap      : Integer;
+    Claimed  : Integer;
+  end;
+
+  TAction = (
+    Claim [constr 0],
+    Close [constr 1]
+  );
+
+  TExt = (
+    NegInf [constr 0],
+    Finite [constr 1] (T : Integer),
+    PosInf [constr 2]
+  );
+
+  TBound = record [constr 0]
+    Ext    : TExt;
+    Closed : Boolean;
+  end;
+
+  TInterval = record [constr 0]
+    Lo : TBound;
+    Hi : TBound;
+  end;
+
+params Ctx: TScriptContext;
+
+var
+  Spend   : TSpendingScript;
+  Datum   : TState;
+  Action  : TAction;
+  Own     : TScriptHash;
+  Inp     : Data;
+  Out     : TTxOut;
+  NIn     : Integer;
+  InAda   : Integer;
+  NOut    : Integer;
+  Cont    : TTxOut;
+  Next    : TState;
+  Paid    : Integer;
+  Iv      : TInterval;
+  Lower   : Integer;
+  Vested  : Integer;
+  Payable : Integer;
+  EndAt   : Integer;
+
+begin
+  Spend  := Ctx.ScriptInfo as TSpendingScript;
+  Datum  := Spend.Datum as TState;
+  Action := Ctx.Redeemer as TAction;
+  Own    := OwnScriptHash(Ctx.TxInfo, Spend.TxOutRef);
+
+  NIn := 0;
+  InAda := 0;
+  for Inp in Ctx.TxInfo.Inputs do
+    if Inp.Output.ScriptHash = SomeScript(Own) then
+    begin
+      NIn := NIn + 1;
+      InAda := Inp.Output.Lovelace
+    end;
+  require(NIn = 1);
+  require(InAda = Datum.Cap);
+  require(Datum.Rate > 0);
+
+  Iv := Ctx.TxInfo.Validity as TInterval;
+  Lower := 0;
+  case Iv.Lo.Ext of
+    Finite(T):
+      Lower := T
+    else
+      require(false)
+  end;
+
+  case Action of
+    Claim:
+      begin
+        require(SignedBy(Ctx.TxInfo, Datum.Receiver));
+        require(Lower >= Datum.Start);
+        Vested := Datum.Rate * (Lower - Datum.Start);
+        if Vested > Datum.Cap then
+          Vested := Datum.Cap;
+        Payable := Vested - Datum.Claimed;
+        require(Payable > 0);
+        Paid := 0;
+        for Out in Ctx.TxInfo.Outputs do
+          if Out.PaymentKey = SomeKey(Datum.Receiver) then
+            Paid := Paid + Out.Lovelace;
+        require(Paid >= Payable);
+        NOut := 0;
+        for Out in Ctx.TxInfo.Outputs do
+          if Out.ScriptHash = SomeScript(Own) then
+          begin
+            NOut := NOut + 1;
+            Cont := Out
+          end;
+        require(NOut = 1);
+        require(Cont.Lovelace = Datum.Cap - Payable);
+        Next := Cont.InlineDatum as TState;
+        require(Next.Sender = Datum.Sender);
+        require(Next.Receiver = Datum.Receiver);
+        require(Next.Rate = Datum.Rate);
+        require(Next.Start = Datum.Start);
+        require(Next.Cap = Datum.Cap - Payable);
+        require(Next.Claimed = Datum.Claimed + Payable);
+        accept
+      end;
+
+    Close:
+      begin
+        require(SignedBy(Ctx.TxInfo, Datum.Sender));
+        EndAt := Datum.Start + (Datum.Cap div Datum.Rate);
+        require(Lower >= EndAt);
+        Paid := 0;
+        for Out in Ctx.TxInfo.Outputs do
+        begin
+          require(Out.ScriptHash <> SomeScript(Own));
+          if Out.PaymentKey = SomeKey(Datum.Receiver) then
+            Paid := Paid + Out.Lovelace
+        end;
+        require(Paid >= Datum.Cap - Datum.Claimed);
+        accept
+      end
+  end
+end.

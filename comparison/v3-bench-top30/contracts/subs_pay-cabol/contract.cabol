@@ -1,0 +1,267 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. TOP30-SUBS-PAY.
+       AUTHOR. "TOP30-WAVE2A".
+       DATE-WRITTEN. "2026-12-18".
+       SCRIPT-PURPOSE. SPENDING.
+      *
+      * Subscription recurring payment (Top-30 #20,
+      * Batch Wave 2A). Datum Constr 0 [subscriber,
+      * merchant, amount, period, nextDue, rounds,
+      * locked]. Redeemer Constr 0 Pay | Constr 1
+      * Cancel. Exactly one input at this script, its
+      * lovelace equals locked. Pay needs the subscriber
+      * signature, a finite validity lower bound at or
+      * after nextDue, at least amount paid to the
+      * merchant, and one continuation with locked minus
+      * amount, nextDue plus period, rounds plus one.
+      * Cancel needs the subscriber signature, nothing
+      * back here, at least locked paid to subscriber.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-CONST.
+          05 WS-ADA-POL PIC X(1) VALUE x"".
+          05 WS-ADA-NAME PIC X(1) VALUE x"".
+       01 WS-DAT.
+          05 WS-SUB PIC X(28).
+          05 WS-MER PIC X(28).
+          05 WS-AMT PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-PER PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-DUE PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-RND PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-LOCK PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-NEXT.
+          05 WS-N-SUB PIC X(28).
+          05 WS-N-MER PIC X(28).
+          05 WS-N-AMT PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-N-PER PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-N-DUE PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-N-RND PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-N-LOCK PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-WORK.
+          05 WS-ACT PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-IDX PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-LEN PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NTH PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NIN PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NOUT PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-INADA PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OUTADA PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-PAID PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-FROM PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-TAG PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-QTY PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OWN PIC X(28).
+          05 WS-HASH PIC X(28).
+          05 WS-ADDR USAGE DATA.
+          05 WS-CRED USAGE DATA.
+          05 WS-OOUT USAGE DATA.
+          05 WS-INLINE USAGE DATA.
+          05 WS-BODY USAGE DATA.
+      *
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT USAGE DATA TAG 0.
+          02 TX-INFO USAGE DATA TAG 0.
+             03 SUB-INPUTS USAGE DATA OCCURS DYNAMIC.
+             03 FILLER USAGE DATA.
+             03 SUB-OUTPUTS USAGE DATA OCCURS DYNAMIC.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+          02 SUB-REDEEMER USAGE DATA.
+          02 SPENDING-INFO USAGE DATA TAG SPENDING.
+             03 FILLER USAGE DATA TAG 0.
+             03 SUB-DATUM USAGE DATA TAG 0 OPTIONAL.
+      *
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       VALIDATE-SUBS.
+           IF SUB-DATUM IS OMITTED
+              REJECT BECAUSE "SPENDING DATUM IS REQUIRED"
+           END-IF
+           CALL "data-constr-tag"
+              USING SUB-REDEEMER RETURNING WS-ACT
+           CALL "data-constr-field-bytes"
+              USING SUB-DATUM 0 RETURNING WS-SUB
+           CALL "data-constr-field-bytes"
+              USING SUB-DATUM 1 RETURNING WS-MER
+           CALL "data-constr-field-int"
+              USING SUB-DATUM 2 RETURNING WS-AMT
+           CALL "data-constr-field-int"
+              USING SUB-DATUM 3 RETURNING WS-PER
+           CALL "data-constr-field-int"
+              USING SUB-DATUM 4 RETURNING WS-DUE
+           CALL "data-constr-field-int"
+              USING SUB-DATUM 5 RETURNING WS-RND
+           CALL "data-constr-field-int"
+              USING SUB-DATUM 6 RETURNING WS-LOCK
+           CALL "own-script-hash" RETURNING WS-OWN
+           PERFORM COUNT-SCRIPT-INPUTS
+           IF WS-NIN IS NOT EQUAL TO 1
+              REJECT BECAUSE "EXACTLY ONE SUBSCRIPTION INPUT"
+           END-IF
+           IF WS-INADA IS NOT EQUAL TO WS-LOCK
+              REJECT BECAUSE "INPUT LOVELACE MUST EQUAL LOCKED"
+           END-IF
+           EVALUATE WS-ACT
+              WHEN 0
+                 PERFORM PAY-ARM
+              WHEN 1
+                 PERFORM CANCEL-ARM
+              WHEN OTHER
+                 REJECT BECAUSE "UNKNOWN SUBSCRIPTION ACTION"
+           END-EVALUATE
+           ACCEPT.
+      *
+       PAY-ARM.
+           VALIDATE SIGNATURE OF WS-SUB
+           CALL "tx-valid-from" RETURNING WS-FROM
+           IF WS-FROM IS LESS THAN WS-DUE
+              REJECT BECAUSE "SUBSCRIPTION IS NOT DUE"
+           END-IF
+           IF WS-LOCK IS LESS THAN WS-AMT
+              REJECT BECAUSE "LOCKED BELOW THE AMOUNT"
+           END-IF
+           CALL "value-paid-to-pubkey"
+              USING WS-MER WS-ADA-POL WS-ADA-NAME
+              RETURNING WS-PAID
+           IF WS-PAID IS LESS THAN WS-AMT
+              REJECT BECAUSE "MERCHANT MUST BE PAID"
+           END-IF
+           PERFORM FIND-ONE-CONTINUATION
+           IF WS-NOUT IS NOT EQUAL TO 1
+              REJECT BECAUSE "PAY NEEDS ONE CONTINUATION"
+           END-IF
+           COMPUTE WS-QTY = WS-LOCK - WS-AMT
+           IF WS-OUTADA IS NOT EQUAL TO WS-QTY
+              REJECT BECAUSE "CONTINUATION MUST HOLD THE REST"
+           END-IF
+           PERFORM READ-NEXT
+           IF NOT FUNCTION EQUALS-BYTES(WS-N-SUB, WS-SUB)
+              REJECT BECAUSE "SUBSCRIBER MUST STAY"
+           END-IF
+           IF NOT FUNCTION EQUALS-BYTES(WS-N-MER, WS-MER)
+              REJECT BECAUSE "MERCHANT MUST STAY"
+           END-IF
+           IF WS-N-AMT IS NOT EQUAL TO WS-AMT
+              REJECT BECAUSE "AMOUNT MUST STAY"
+           END-IF
+           IF WS-N-PER IS NOT EQUAL TO WS-PER
+              REJECT BECAUSE "PERIOD MUST STAY"
+           END-IF
+           COMPUTE WS-QTY = WS-DUE + WS-PER
+           IF WS-N-DUE IS NOT EQUAL TO WS-QTY
+              REJECT BECAUSE "NEXT DUE MUST ADVANCE"
+           END-IF
+           COMPUTE WS-QTY = WS-RND + 1
+           IF WS-N-RND IS NOT EQUAL TO WS-QTY
+              REJECT BECAUSE "ROUNDS MUST INCREMENT"
+           END-IF
+           COMPUTE WS-QTY = WS-LOCK - WS-AMT
+           IF WS-N-LOCK IS NOT EQUAL TO WS-QTY
+              REJECT BECAUSE "LOCKED MUST SHRINK BY AMOUNT"
+           END-IF.
+      *
+       CANCEL-ARM.
+           VALIDATE SIGNATURE OF WS-SUB
+           CALL "count-tx-outputs-at-script"
+              USING WS-OWN RETURNING WS-NOUT
+           IF WS-NOUT IS NOT EQUAL TO 0
+              REJECT BECAUSE "NOTHING MAY REMAIN AT THE SCRIPT"
+           END-IF
+           CALL "value-paid-to-pubkey"
+              USING WS-SUB WS-ADA-POL WS-ADA-NAME
+              RETURNING WS-PAID
+           IF WS-PAID IS LESS THAN WS-LOCK
+              REJECT BECAUSE "SUBSCRIBER MUST BE REPAID"
+           END-IF.
+      *
+       COUNT-SCRIPT-INPUTS.
+           MOVE 0 TO WS-NIN
+           MOVE 0 TO WS-INADA
+           COMPUTE WS-LEN = LENGTH OF SUB-INPUTS
+           PERFORM VARYING WS-IDX FROM 1 BY 1
+               UNTIL WS-IDX > WS-LEN
+               CALL "data-constr-field-data"
+                   USING SUB-INPUTS(WS-IDX) 1 RETURNING WS-OOUT
+               CALL "data-constr-field-data"
+                   USING WS-OOUT 0 RETURNING WS-ADDR
+               CALL "data-constr-field-data"
+                   USING WS-ADDR 0 RETURNING WS-CRED
+               CALL "data-constr-tag" USING WS-CRED RETURNING WS-TAG
+               IF WS-TAG IS EQUAL TO 1
+                   CALL "data-constr-field-bytes"
+                       USING WS-CRED 0 RETURNING WS-HASH
+                   IF FUNCTION EQUALS-BYTES(WS-HASH, WS-OWN)
+                       ADD 1 TO WS-NIN
+                       COMPUTE WS-NTH = WS-IDX - 1
+                       CALL "value-of-nth-input-asset"
+                           USING WS-NTH WS-ADA-POL WS-ADA-NAME
+                           RETURNING WS-QTY
+                       ADD WS-QTY TO WS-INADA
+                   END-IF
+               END-IF
+           END-PERFORM.
+      *
+       FIND-ONE-CONTINUATION.
+           MOVE 0 TO WS-NOUT
+           MOVE 0 TO WS-OUTADA
+           COMPUTE WS-LEN = LENGTH OF SUB-OUTPUTS
+           PERFORM VARYING WS-IDX FROM 1 BY 1
+               UNTIL WS-IDX > WS-LEN
+               CALL "data-constr-field-data"
+                   USING SUB-OUTPUTS(WS-IDX) 0 RETURNING WS-ADDR
+               CALL "data-constr-field-data"
+                   USING WS-ADDR 0 RETURNING WS-CRED
+               CALL "data-constr-tag" USING WS-CRED RETURNING WS-TAG
+               IF WS-TAG IS EQUAL TO 1
+                   CALL "data-constr-field-bytes"
+                       USING WS-CRED 0 RETURNING WS-HASH
+                   IF FUNCTION EQUALS-BYTES(WS-HASH, WS-OWN)
+                       ADD 1 TO WS-NOUT
+                       COMPUTE WS-NTH = WS-IDX - 1
+                       CALL "value-of-nth-output-asset"
+                           USING WS-NTH WS-ADA-POL WS-ADA-NAME
+                           RETURNING WS-OUTADA
+                       CALL "data-constr-field-data"
+                           USING SUB-OUTPUTS(WS-IDX) 2
+                           RETURNING WS-INLINE
+                       EVALUATE MATCHING WS-INLINE
+                          WHEN CONSTR 2 (WS-BODY)
+                             CONTINUE
+                          WHEN OTHER
+                             REJECT BECAUSE "CONTINUATION DATUM REQUIRED"
+                       END-EVALUATE
+                   END-IF
+               END-IF
+           END-PERFORM.
+      *
+       READ-NEXT.
+           CALL "data-constr-field-bytes"
+              USING WS-BODY 0 RETURNING WS-N-SUB
+           CALL "data-constr-field-bytes"
+              USING WS-BODY 1 RETURNING WS-N-MER
+           CALL "data-constr-field-int"
+              USING WS-BODY 2 RETURNING WS-N-AMT
+           CALL "data-constr-field-int"
+              USING WS-BODY 3 RETURNING WS-N-PER
+           CALL "data-constr-field-int"
+              USING WS-BODY 4 RETURNING WS-N-DUE
+           CALL "data-constr-field-int"
+              USING WS-BODY 5 RETURNING WS-N-RND
+           CALL "data-constr-field-int"
+              USING WS-BODY 6 RETURNING WS-N-LOCK.
+      *
+       END CONTRACT TOP30-SUBS-PAY.

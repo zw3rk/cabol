@@ -1,0 +1,74 @@
+' Directional constant-product AMM swap with explicit
+' amountOut and fee-adjusted invariant (Top-30 #21,
+' Wave 2A Batch 2). SPENDING. Baked tokenA
+' (0xB0*28, TA), tokenB (0xB1*28, TB), fee 997/1000.
+' Datum Constr 0 [r0, r1]. Redeemer Constr 0
+' [amountIn, amountOut, minOut, trader]: tokenA in,
+' tokenB out. The trader must sign and be paid at
+' least amountOut of tokenB at a payment-key output.
+' Fee-adjusted product must not fall:
+' (r0*1000 + amountIn*997) * (r1 - amountOut)
+' at least r0*1000*r1. Exactly one input at this
+' script. One continuation at this script holds the
+' input lovelace, the updated reserves as its datum
+' and as exact TA/TB quantities.
+CONTRACT AmmSwap
+TARGET Cardano.PlutusV3
+
+CONST TAPol AS PolicyId = PolicyId("b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0")
+CONST TBPol AS PolicyId = PolicyId("b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1")
+CONST TAName AS AssetName = AssetName("5441")
+CONST TBName AS AssetName = AssetName("5442")
+
+TYPE SwapDatum CONSTR 0
+  R0 AS Integer
+  R1 AS Integer
+END TYPE
+
+TYPE Swap CONSTR 0
+  AmtIn AS Integer
+  AmtOut AS Integer
+  MinOut AS Integer
+  Trader AS PaymentKeyHash
+END TYPE
+
+VALIDATOR SpendSwap SPENDING CONTEXT Ctx
+  DIM D AS SwapDatum = Ctx.Datum
+  DIM R AS Swap = Ctx.Redeemer
+  DIM Own AS ScriptHash = Ctx.OwnScriptHash
+  REQUIRE R.Trader IN Ctx.Signers
+  REQUIRE R.AmtIn > 0
+  REQUIRE R.AmtOut > 0
+  REQUIRE R.AmtOut >= R.MinOut
+  REQUIRE ((D.R0 * 1000) + (R.AmtIn * 997)) * (D.R1 - R.AmtOut) >= (D.R0 * 1000 * D.R1)
+  DIM NIn AS Integer = 0
+  DIM InAda AS Integer = 0
+  FOR EACH Inp IN Ctx.Inputs
+    IF IN_AT_SCRIPT(Inp, Own) THEN
+      NIn = NIn + 1
+      InAda = IN_LOVELACE(Inp)
+    END IF
+  NEXT Inp
+  REQUIRE NIn = 1
+  DIM Paid AS Integer = 0
+  FOR EACH Out IN Ctx.Outputs
+    IF OUTPUT_PAYS_PKH(Out, R.Trader) THEN
+      Paid = Paid + OUTPUT_ASSET(Out, TBPol, TBName)
+    END IF
+  NEXT Out
+  REQUIRE Paid >= R.AmtOut
+  DIM NOut AS Integer = 0
+  FOR EACH Out IN Ctx.Outputs
+    IF OUTPUT_AT_SCRIPT(Out, Own) THEN
+      NOut = NOut + 1
+      REQUIRE Out.Lovelace = InAda
+      DIM Expected AS SwapDatum = SwapDatum(D.R0 + R.AmtIn, D.R1 - R.AmtOut)
+      REQUIRE OUTPUT_INLINE_DATUM(Out, SwapDatum) = Expected
+      REQUIRE OUTPUT_ASSET(Out, TAPol, TAName) = D.R0 + R.AmtIn
+      REQUIRE OUTPUT_ASSET(Out, TBPol, TBName) = D.R1 - R.AmtOut
+    END IF
+  NEXT Out
+  REQUIRE NOut = 1
+  ACCEPT
+END VALIDATOR
+END CONTRACT

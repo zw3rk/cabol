@@ -1,0 +1,41 @@
+% Batcher fee/order aggregation (Top-30 #30,
+% Wave 2A Batch 3). SPENDING. Datum Constr 0
+% [owner, batcher, minOut, maxFee, locked].
+% Redeemer Constr 0 Fill | Constr 1 Cancel.
+% Exactly one input at this script, nothing back
+% at this script. Fill needs the batcher
+% signature, at least minOut paid to the owner,
+% and at most maxFee paid to the batcher.
+% Cancel needs the owner signature and at least
+% locked paid to the owner.
+:- module(batch_order, [spend/1]).
+:- use_module(cardano_plutus_v3).
+
+:- data batch_state/5 = [
+     batch_state(bytes, bytes, integer, integer, integer) -> constr(0)
+   ].
+:- data batch_action/0 = [
+     fill -> constr(0),
+     cancel -> constr(1)
+   ].
+
+:- mode(spend(in), semidet).
+spend(script_context(Tx, Redeemer, spending_script(OwnRef, just(Raw)))) :-
+    decode_data(Raw, Datum),
+    decode_data(Redeemer, Action),
+    own_script_hash(Tx, OwnRef, Own),
+    count_all(I, (tx_input(Tx, I, In), in_output(In, InOut), out_script_hash(InOut, Own)), 1),
+    count_all(J, (tx_output(Tx, J, O), out_script_hash(O, Own)), 0),
+    batch_arm(Tx, Datum, Action).
+
+batch_arm(Tx, batch_state(Owner, Batcher, MinOut, MaxFee, _Locked), fill) :-
+    tx_signed_by(Tx, Batcher),
+    sum_all(Ada, (tx_output(Tx, _, Out), out_pkh(Out, Owner), out_lovelace(Out, Ada)), PaidO),
+    PaidO >= MinOut,
+    sum_all(Ada2, (tx_output(Tx, _, Out2), out_pkh(Out2, Batcher), out_lovelace(Out2, Ada2)), PaidB),
+    PaidB =< MaxFee.
+
+batch_arm(Tx, batch_state(Owner, _Batcher, _MinOut, _MaxFee, Locked), cancel) :-
+    tx_signed_by(Tx, Owner),
+    sum_all(Ada, (tx_output(Tx, _, Out), out_pkh(Out, Owner), out_lovelace(Out, Ada)), PaidO),
+    PaidO >= Locked.

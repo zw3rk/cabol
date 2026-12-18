@@ -1,0 +1,81 @@
+/ Collateralized lending and liquidation
+/ (Top-30 #16, Batch Wave 2A). SPENDING. Datum
+/ Constr 0 [borrower, lender, collateral, debt,
+/ rationum, ratioden, deadline]. Redeemer Constr 0
+/ [amt] Borrow | Constr 1 [amt] Repay | Constr 2 []
+/ Liquidate. Exactly one input at this script, its
+/ lovelace equals collateral. Borrow needs the borrower
+/ signature, a positive amount paid to the borrower, and
+/ collateral*ratioden at least the new debt times
+/ rationum, with one continuation holding collateral
+/ minus amt and the increased debt. Repay needs the
+/ borrower signature, a positive amount not above the
+/ debt paid to the lender, and one continuation holding
+/ collateral plus amt and the decreased debt. Liquidate
+/ needs a positive unhealthy debt (collateral*ratioden
+/ below debt*rationum), validity starting after the
+/ deadline, nothing back here, and the lender paid at
+/ least the debt.
+imports:`PlutusV3;
+
+State: PlutusV3.constr[0; `borrower`lender`collateral`debt`rationum`ratioden`deadline ! (
+         `pkh;`pkh;`int;`int;`int;`int;`int)];
+Action: PlutusV3.variant[`Borrow`Repay`Liquidate ! (
+          PlutusV3.constr[0; `amt ! ,`int];
+          PlutusV3.constr[1; `amt ! ,`int];
+          PlutusV3.constr[2; ()!()])];
+
+hasSig: {[tx;who] (tx.sigs ? who) < #tx.sigs};
+paidKey: {[tx;who] +/ tx.out.lovelace * tx.out.pkh = who};
+
+lendLogic: {[tx;d;r;own]
+  sidx: & (tx.in.ref ~ tx.spent);
+  nscr: +/ tx.in.script = own;
+  $[1 = #sidx;
+    [ si: *sidx;
+      inAda: tx.in.lovelace @ si;
+      $[ (nscr = 1) & (inAda = d.collateral) & (d.ratioden > 0);
+        $[r.tag ~ `Borrow;
+          [ oidx: & tx.out.script = own;
+            $[1 = #oidx;
+              [ oi: *oidx;
+                nd: State $ tx.out.datum @ oi;
+                outAda: tx.out.lovelace @ oi;
+                hasSig[tx; d.borrower]
+                  & (r.amt > 0)
+                  & ((d.collateral * d.ratioden) >= ((d.debt + r.amt) * d.rationum))
+                  & (paidKey[tx; d.borrower] >= r.amt)
+                  & (nd.borrower = d.borrower) & (nd.lender = d.lender)
+                  & (nd.collateral = d.collateral) & (nd.debt = (d.debt + r.amt))
+                  & (nd.rationum = d.rationum) & (nd.ratioden = d.ratioden)
+                  & (nd.deadline = d.deadline)
+                  & (outAda = (d.collateral - r.amt)) ];
+              0b] ];
+          $[r.tag ~ `Repay;
+            [ oidx: & tx.out.script = own;
+              $[1 = #oidx;
+                [ oi: *oidx;
+                  nd: State $ tx.out.datum @ oi;
+                  outAda: tx.out.lovelace @ oi;
+                  hasSig[tx; d.borrower]
+                    & (r.amt > 0) & (r.amt <= d.debt)
+                    & (paidKey[tx; d.lender] >= r.amt)
+                    & (nd.borrower = d.borrower) & (nd.lender = d.lender)
+                    & (nd.collateral = d.collateral) & (nd.debt = (d.debt - r.amt))
+                    & (nd.rationum = d.rationum) & (nd.ratioden = d.ratioden)
+                    & (nd.deadline = d.deadline)
+                    & (outAda = (d.collateral + r.amt)) ];
+                0b] ];
+            $[r.tag ~ `Liquidate;
+              (d.debt > 0)
+                & ((d.collateral * d.ratioden) < (d.debt * d.rationum))
+                & (tx.valid.from > d.deadline)
+                & (0 = +/ tx.out.script = own)
+                & (paidKey[tx; d.lender] >= d.debt);
+              0b]]];
+        0b] ];
+    0b]
+ };
+
+validator: PlutusV3.spending[State; Action; lendLogic];
+PlutusV3.export[`validator; validator];

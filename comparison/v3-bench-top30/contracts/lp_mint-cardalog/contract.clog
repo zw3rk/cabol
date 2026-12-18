@@ -1,0 +1,60 @@
+% LP token mint/burn policy (Top-30 #22, Wave 2A
+% Batch 2). MINTING. Baked pool script (0xD4*28),
+% pool NFT (0xD5*28, POOLNFT). LP token name LP
+% under the own policy. Redeemer Constr 0 [amt]
+% Mint: amt positive, some input at the pool script
+% carries the pool NFT, this policy mints exactly
+% one entry (LP, amt), and exactly one output at
+% the pool script carries exactly amt LP.
+% Redeemer Constr 1 [amt] Burn: amt positive, some
+% input at the pool script carries at least amt LP,
+% this policy burns exactly that (LP, -amt) as its
+% only entry, and no LP remains at the pool script
+% outputs. Other tags reject.
+:- module(lp_mint, [mint/1]).
+:- use_module(cardano_plutus_v3).
+
+:- data lp_action/0 = [
+     mint_lp(integer) -> constr(0),
+     burn_lp(integer) -> constr(1)
+   ].
+
+:- mode(mint(in), semidet).
+
+mint(script_context(Tx, Redeemer, minting_script(Policy))) :-
+    decode_data(Redeemer, Action),
+    lp_arm(Tx, Policy, Action).
+
+lp_arm(Tx, Policy, mint_lp(Amt)) :-
+    Amt > 0,
+    count_all(I1, (tx_input(Tx, I1, In1), in_output(In1, Out1),
+                   out_script_hash(Out1, script_hash('d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4')),
+                   out_asset(Out1, policy_id('d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5'), asset_name('504f4f4c4e4654'), Q1),
+                   Q1 >= 1), Hits),
+    Hits >= 1,
+    count_all(I2, (tx_mint(Tx, I2, P2, _T2, _Q2), P2 = Policy), 1),
+    sum_all(Q3, (tx_mint(Tx, _I3, P3, T3, Q3), P3 = Policy,
+                 T3 = asset_name('4c50')), OwnQty),
+    OwnQty =:= Amt,
+    count_all(I5, (tx_output(Tx, I5, O5),
+                   out_script_hash(O5, script_hash('d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4'))), 1),
+    tx_output(Tx, _, Out5),
+    out_script_hash(Out5, script_hash('d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4')),
+    out_asset(Out5, Policy, asset_name('4c50'), OutQty),
+    OutQty =:= Amt.
+
+lp_arm(Tx, Policy, burn_lp(Amt)) :-
+    Amt > 0,
+    count_all(I1, (tx_input(Tx, I1, In1), in_output(In1, Out1),
+                   out_script_hash(Out1, script_hash('d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4')),
+                   out_asset(Out1, Policy, asset_name('4c50'), Q1),
+                   Q1 >= Amt), Hits),
+    Hits >= 1,
+    count_all(I2, (tx_mint(Tx, I2, P2, _T2, _Q2), P2 = Policy), 1),
+    sum_all(Q3, (tx_mint(Tx, _I3, P3, T3, Q3), P3 = Policy,
+                 T3 = asset_name('4c50')), OwnQty),
+    OwnQty =:= -Amt,
+    sum_all(Q5, (tx_output(Tx, _I5, O5),
+                 out_script_hash(O5, script_hash('d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4')),
+                 out_asset(O5, Policy, asset_name('4c50'), Q5)), Left),
+    Left =:= 0.

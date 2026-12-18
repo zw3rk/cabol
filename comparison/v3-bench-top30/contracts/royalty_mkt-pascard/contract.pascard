@@ -1,0 +1,90 @@
+{ Multi-asset royalty marketplace (Top-30 #27,
+  Wave 2A Batch 3). SPENDING. Datum Constr 0
+  [seller, royaltyRecip, price, pct, locked].
+  Redeemer Constr 0 Buy | Constr 1 Cancel.
+  Exactly one input at this script, price positive,
+  pct between 0 and 100. Buy pays the seller at
+  least price minus floor(price*pct/100) lovelace
+  and the royalty recipient at least that royalty,
+  with nothing back at this script. Cancel needs
+  the seller signature, at least locked paid to
+  the seller, and nothing back at this script. }
+program RoyaltyMkt;
+uses PlutusV3;
+plutus v3;
+
+type
+  TState = record [constr 0]
+    Seller : TPubKeyHash;
+    Recip  : TPubKeyHash;
+    Price  : Integer;
+    Pct    : Integer;
+    Locked : Integer;
+  end;
+
+  TAction = (
+    Buy    [constr 0],
+    Cancel [constr 1]
+  );
+
+params Ctx: TScriptContext;
+
+var
+  Spend   : TSpendingScript;
+  Datum   : TState;
+  Action  : TAction;
+  Own     : TScriptHash;
+  Inp     : Data;
+  Out     : TTxOut;
+  NIn     : Integer;
+  Back    : Integer;
+  PaidS   : Integer;
+  PaidR   : Integer;
+  Royalty : Integer;
+
+begin
+  Spend  := Ctx.ScriptInfo as TSpendingScript;
+  Datum  := Spend.Datum as TState;
+  Action := Ctx.Redeemer as TAction;
+  Own    := OwnScriptHash(Ctx.TxInfo, Spend.TxOutRef);
+
+  NIn := 0;
+  for Inp in Ctx.TxInfo.Inputs do
+    if Inp.Output.ScriptHash = SomeScript(Own) then
+      NIn := NIn + 1;
+  require(NIn = 1);
+  require(Datum.Price > 0);
+  require(Datum.Pct >= 0);
+  require(Datum.Pct <= 100);
+
+  Back := 0;
+  PaidS := 0;
+  PaidR := 0;
+  for Out in Ctx.TxInfo.Outputs do
+  begin
+    if Out.ScriptHash = SomeScript(Own) then
+      Back := Back + 1;
+    if Out.PaymentKey = SomeKey(Datum.Seller) then
+      PaidS := PaidS + Out.Lovelace;
+    if Out.PaymentKey = SomeKey(Datum.Recip) then
+      PaidR := PaidR + Out.Lovelace
+  end;
+  require(Back = 0);
+
+  case Action of
+    Buy:
+      begin
+        Royalty := (Datum.Price * Datum.Pct) div 100;
+        require(PaidS >= Datum.Price - Royalty);
+        require(PaidR >= Royalty);
+        accept
+      end;
+
+    Cancel:
+      begin
+        require(SignedBy(Ctx.TxInfo, Datum.Seller));
+        require(PaidS >= Datum.Locked);
+        accept
+      end
+  end
+end.

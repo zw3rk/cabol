@@ -1,0 +1,162 @@
+{ English auction settlement (Top-30 #18,
+  Batch Wave 2A). SPENDING. Datum Constr 0 [seller,
+  reserve, deadline, highBid, highBidder, locked].
+  Redeemer Constr 0 [amt, bidder] Bid | Constr 1 []
+  Settle | Constr 2 [] Cancel. Exactly one input at
+  this script, its lovelace equals locked. Bid needs the
+  bidder signature, amt at least reserve and above the
+  high bid, a closed finite validity upper bound at or
+  before the deadline, the previous high bidder repaid
+  at least the high bid, and one continuation locking
+  amt as the new high bid. Settle needs the seller
+  signature, validity starting after the deadline, a
+  high bid at least reserve, nothing back here, and the
+  seller paid at least the high bid. Cancel (no bids)
+  needs the seller signature, validity after the
+  deadline, and the seller repaid at least locked. }
+program AuctionBid;
+uses PlutusV3;
+plutus v3;
+
+type
+  TState = record [constr 0]
+    Seller     : TPubKeyHash;
+    Reserve    : Integer;
+    Deadline   : Integer;
+    HighBid    : Integer;
+    HighBidder : TPubKeyHash;
+    Locked     : Integer;
+  end;
+
+  TAction = (
+    Bid    [constr 0] (Amt : Integer; Who : TPubKeyHash),
+    Settle [constr 1],
+    Cancel [constr 2]
+  );
+
+  TExt = (
+    NegInf [constr 0],
+    Finite [constr 1] (T : Integer),
+    PosInf [constr 2]
+  );
+
+  TBound = record [constr 0]
+    Ext    : TExt;
+    Closed : Boolean;
+  end;
+
+  TInterval = record [constr 0]
+    Lo : TBound;
+    Hi : TBound;
+  end;
+
+params Ctx: TScriptContext;
+
+var
+  Spend  : TSpendingScript;
+  Datum  : TState;
+  Action : TAction;
+  Own    : TScriptHash;
+  Inp    : Data;
+  Out    : TTxOut;
+  NIn    : Integer;
+  InAda  : Integer;
+  NOut   : Integer;
+  Cont   : TTxOut;
+  Next   : TState;
+  Paid   : Integer;
+  Iv     : TInterval;
+  Upper  : Integer;
+
+begin
+  Spend  := Ctx.ScriptInfo as TSpendingScript;
+  Datum  := Spend.Datum as TState;
+  Action := Ctx.Redeemer as TAction;
+  Own    := OwnScriptHash(Ctx.TxInfo, Spend.TxOutRef);
+
+  NIn := 0;
+  InAda := 0;
+  for Inp in Ctx.TxInfo.Inputs do
+    if Inp.Output.ScriptHash = SomeScript(Own) then
+    begin
+      NIn := NIn + 1;
+      InAda := Inp.Output.Lovelace
+    end;
+  require(NIn = 1);
+  require(InAda = Datum.Locked);
+
+  case Action of
+    Bid(Amt, Who):
+      begin
+        require(SignedBy(Ctx.TxInfo, Who));
+        require(Amt >= Datum.Reserve);
+        require(Amt > Datum.HighBid);
+        Iv := Ctx.TxInfo.Validity as TInterval;
+        Upper := 0;
+        case Iv.Hi.Ext of
+          Finite(T):
+            begin
+              require(Iv.Hi.Closed);
+              Upper := T
+            end
+          else
+            require(false)
+        end;
+        require(Upper <= Datum.Deadline);
+        Paid := 0;
+        for Out in Ctx.TxInfo.Outputs do
+          if Out.PaymentKey = SomeKey(Datum.HighBidder) then
+            Paid := Paid + Out.Lovelace;
+        require(Paid >= Datum.HighBid);
+        NOut := 0;
+        for Out in Ctx.TxInfo.Outputs do
+          if Out.ScriptHash = SomeScript(Own) then
+          begin
+            NOut := NOut + 1;
+            Cont := Out
+          end;
+        require(NOut = 1);
+        require(Cont.Lovelace = Amt);
+        Next := Cont.InlineDatum as TState;
+        require(Next.Seller = Datum.Seller);
+        require(Next.Reserve = Datum.Reserve);
+        require(Next.Deadline = Datum.Deadline);
+        require(Next.HighBid = Amt);
+        require(Next.HighBidder = Who);
+        require(Next.Locked = Amt);
+        accept
+      end;
+
+    Settle:
+      begin
+        require(SignedBy(Ctx.TxInfo, Datum.Seller));
+        require(StartsAfter(Ctx.TxInfo.Validity, Datum.Deadline));
+        require(Datum.HighBid >= Datum.Reserve);
+        Paid := 0;
+        for Out in Ctx.TxInfo.Outputs do
+        begin
+          require(Out.ScriptHash <> SomeScript(Own));
+          if Out.PaymentKey = SomeKey(Datum.Seller) then
+            Paid := Paid + Out.Lovelace
+        end;
+        require(Paid >= Datum.HighBid);
+        accept
+      end;
+
+    Cancel:
+      begin
+        require(SignedBy(Ctx.TxInfo, Datum.Seller));
+        require(StartsAfter(Ctx.TxInfo.Validity, Datum.Deadline));
+        require(Datum.HighBid = 0);
+        Paid := 0;
+        for Out in Ctx.TxInfo.Outputs do
+        begin
+          require(Out.ScriptHash <> SomeScript(Own));
+          if Out.PaymentKey = SomeKey(Datum.Seller) then
+            Paid := Paid + Out.Lovelace
+        end;
+        require(Paid >= Datum.Locked);
+        accept
+      end
+  end
+end.

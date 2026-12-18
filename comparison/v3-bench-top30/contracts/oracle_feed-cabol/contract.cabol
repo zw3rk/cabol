@@ -1,0 +1,251 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. TOP30-ORACLE-FEED.
+       AUTHOR. "TOP30-WAVE2A".
+       DATE-WRITTEN. "2026-12-18".
+       SCRIPT-PURPOSE. SPENDING.
+      *
+      * Oracle price-feed update with freshness
+      * window and multi-signer quorum (Top-30
+      * #23, Wave 2A Batch 2). Baked oracle keys
+      * (0xD7*28, 0xD8*28, 0xD9*28), freshness
+      * window 60000 ms. Datum Constr 0
+      * [price, ts, seq]. Redeemer Constr 0
+      * [newPrice, newTs, newSeq] Update. At
+      * least two of the three oracle keys must
+      * sign. newPrice positive, newTs strictly
+      * after the datum ts, newSeq exactly
+      * seq + 1. The validity range must start
+      * at or after newTs and end at or before
+      * newTs + 60000. Exactly one input at this
+      * script; one continuation keeps the input
+      * lovelace and carries the updated datum.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-CONST.
+          05 WS-ADA-POL PIC X(1) VALUE x"".
+          05 WS-ADA-NAME PIC X(1) VALUE x"".
+          05 WS-O1 PIC X(28) VALUE
+             x"d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7".
+          05 WS-O2 PIC X(28) VALUE
+             x"d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8".
+          05 WS-O3 PIC X(28) VALUE
+             x"d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9".
+          05 WS-F1 PIC 9(1) VALUE 0.
+          05 WS-F2 PIC 9(1) VALUE 0.
+          05 WS-F3 PIC 9(1) VALUE 0.
+       01 WS-DAT.
+          05 WS-PRICE PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-TS PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-SEQ PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-RED.
+          05 WS-NPRICE PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NTS PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NSEQ PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-WORK.
+          05 WS-IDX PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-LEN PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NTH PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NIN PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-INADA PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NOUT PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OUTADA PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-QTY PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-TAG PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-QUORUM PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-LIMIT PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OWN PIC X(28).
+          05 WS-HASH PIC X(28).
+          05 WS-ADDR USAGE DATA.
+          05 WS-OOUT USAGE DATA.
+          05 WS-CRED USAGE DATA.
+          05 WS-INLINE USAGE DATA.
+          05 WS-BODY USAGE DATA.
+      *
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT USAGE DATA TAG 0.
+          02 TX-INFO USAGE DATA TAG 0.
+             03 FEED-INPUTS USAGE DATA OCCURS DYNAMIC.
+             03 FILLER USAGE DATA.
+             03 FEED-OUTPUTS USAGE DATA OCCURS DYNAMIC.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 TIME-RANGE USAGE POSIX-TIME-RANGE.
+             03 FEED-SIGNERS USAGE DATA OCCURS DYNAMIC.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+          02 FEED-REDEEMER USAGE DATA.
+          02 SPENDING-INFO USAGE DATA TAG SPENDING.
+             03 FILLER USAGE DATA TAG 0.
+             03 FEED-DATUM USAGE DATA TAG 0 OPTIONAL.
+      *
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       VALIDATE-FEED.
+           IF FEED-DATUM IS OMITTED
+              REJECT BECAUSE "SPENDING DATUM IS REQUIRED"
+           END-IF
+           CALL "data-constr-tag"
+              USING FEED-REDEEMER RETURNING WS-TAG
+           IF WS-TAG IS NOT EQUAL TO 0
+              REJECT BECAUSE "ONLY THE UPDATE ARM IS LIVE"
+           END-IF
+           CALL "data-constr-field-int"
+              USING FEED-DATUM 0 RETURNING WS-PRICE
+           CALL "data-constr-field-int"
+              USING FEED-DATUM 1 RETURNING WS-TS
+           CALL "data-constr-field-int"
+              USING FEED-DATUM 2 RETURNING WS-SEQ
+           CALL "data-constr-field-int"
+              USING FEED-REDEEMER 0 RETURNING WS-NPRICE
+           CALL "data-constr-field-int"
+              USING FEED-REDEEMER 1 RETURNING WS-NTS
+           CALL "data-constr-field-int"
+              USING FEED-REDEEMER 2 RETURNING WS-NSEQ
+           PERFORM COUNT-ORACLE-SIGNERS
+           IF WS-QUORUM IS LESS THAN 2
+              REJECT BECAUSE "ORACLE QUORUM NOT MET"
+           END-IF
+           IF WS-NPRICE IS NOT GREATER THAN 0
+              REJECT BECAUSE "NEW PRICE MUST BE POSITIVE"
+           END-IF
+           IF WS-NTS IS NOT GREATER THAN WS-TS
+              REJECT BECAUSE "NEW TS MUST ADVANCE"
+           END-IF
+           COMPUTE WS-QTY = WS-SEQ + 1
+           IF WS-NSEQ IS NOT EQUAL TO WS-QTY
+              REJECT BECAUSE "SEQ MUST INCREMENT BY ONE"
+           END-IF
+           VALIDATE TIME-RANGE OF TX-INFO OF SCRIPT-CONTEXT
+               IS AT OR AFTER WS-NTS
+           COMPUTE WS-LIMIT = WS-NTS + 60000
+           VALIDATE TIME-RANGE IS AT OR BEFORE WS-LIMIT
+           CALL "own-script-hash" RETURNING WS-OWN
+           PERFORM COUNT-SCRIPT-INPUTS
+           IF WS-NIN IS NOT EQUAL TO 1
+              REJECT BECAUSE "EXACTLY ONE FEED INPUT"
+           END-IF
+           PERFORM FIND-CONTINUATION
+           IF WS-NOUT IS NOT EQUAL TO 1
+              REJECT BECAUSE "EXACTLY ONE CONTINUATION"
+           END-IF
+           IF WS-OUTADA IS NOT EQUAL TO WS-INADA
+              REJECT BECAUSE "CONTINUATION MUST KEEP THE LOVELACE"
+           END-IF
+           CALL "data-constr-field-int"
+              USING WS-BODY 0 RETURNING WS-QTY
+           IF WS-QTY IS NOT EQUAL TO WS-NPRICE
+              REJECT BECAUSE "CONTINUATION PRICE MISMATCH"
+           END-IF
+           CALL "data-constr-field-int"
+              USING WS-BODY 1 RETURNING WS-QTY
+           IF WS-QTY IS NOT EQUAL TO WS-NTS
+              REJECT BECAUSE "CONTINUATION TS MISMATCH"
+           END-IF
+           CALL "data-constr-field-int"
+              USING WS-BODY 2 RETURNING WS-QTY
+           IF WS-QTY IS NOT EQUAL TO WS-NSEQ
+              REJECT BECAUSE "CONTINUATION SEQ MISMATCH"
+           END-IF
+           ACCEPT.
+      *
+       COUNT-ORACLE-SIGNERS.
+           MOVE 0 TO WS-QUORUM
+           MOVE 0 TO WS-F1
+           MOVE 0 TO WS-F2
+           MOVE 0 TO WS-F3
+           COMPUTE WS-LEN = LENGTH OF FEED-SIGNERS
+           PERFORM VARYING WS-IDX FROM 1 BY 1
+               UNTIL WS-IDX > WS-LEN
+               CALL "data-as-bytestring"
+                   USING FEED-SIGNERS(WS-IDX) RETURNING WS-HASH
+               IF FUNCTION EQUALS-BYTES(WS-HASH, WS-O1)
+                   IF WS-F1 IS EQUAL TO 0
+                       MOVE 1 TO WS-F1
+                       ADD 1 TO WS-QUORUM
+                   END-IF
+               END-IF
+               IF FUNCTION EQUALS-BYTES(WS-HASH, WS-O2)
+                   IF WS-F2 IS EQUAL TO 0
+                       MOVE 1 TO WS-F2
+                       ADD 1 TO WS-QUORUM
+                   END-IF
+               END-IF
+               IF FUNCTION EQUALS-BYTES(WS-HASH, WS-O3)
+                   IF WS-F3 IS EQUAL TO 0
+                       MOVE 1 TO WS-F3
+                       ADD 1 TO WS-QUORUM
+                   END-IF
+               END-IF
+           END-PERFORM.
+      *
+       COUNT-SCRIPT-INPUTS.
+           MOVE 0 TO WS-NIN
+           MOVE 0 TO WS-INADA
+           COMPUTE WS-LEN = LENGTH OF FEED-INPUTS
+           PERFORM VARYING WS-IDX FROM 1 BY 1
+               UNTIL WS-IDX > WS-LEN
+               CALL "data-constr-field-data"
+                   USING FEED-INPUTS(WS-IDX) 1 RETURNING WS-OOUT
+               CALL "data-constr-field-data"
+                   USING WS-OOUT 0 RETURNING WS-ADDR
+               CALL "data-constr-field-data"
+                   USING WS-ADDR 0 RETURNING WS-CRED
+               CALL "data-constr-tag" USING WS-CRED RETURNING WS-TAG
+               IF WS-TAG IS EQUAL TO 1
+                   CALL "data-constr-field-bytes"
+                       USING WS-CRED 0 RETURNING WS-HASH
+                   IF FUNCTION EQUALS-BYTES(WS-HASH, WS-OWN)
+                       ADD 1 TO WS-NIN
+                       COMPUTE WS-NTH = WS-IDX - 1
+                       CALL "value-of-nth-input-asset"
+                           USING WS-NTH WS-ADA-POL WS-ADA-NAME
+                           RETURNING WS-QTY
+                       ADD WS-QTY TO WS-INADA
+                   END-IF
+               END-IF
+           END-PERFORM.
+      *
+       FIND-CONTINUATION.
+           MOVE 0 TO WS-NOUT
+           MOVE 0 TO WS-OUTADA
+           COMPUTE WS-LEN = LENGTH OF FEED-OUTPUTS
+           PERFORM VARYING WS-IDX FROM 1 BY 1
+               UNTIL WS-IDX > WS-LEN
+               CALL "data-constr-field-data"
+                   USING FEED-OUTPUTS(WS-IDX) 0 RETURNING WS-ADDR
+               CALL "data-constr-field-data"
+                   USING WS-ADDR 0 RETURNING WS-CRED
+               CALL "data-constr-tag" USING WS-CRED RETURNING WS-TAG
+               IF WS-TAG IS EQUAL TO 1
+                   CALL "data-constr-field-bytes"
+                       USING WS-CRED 0 RETURNING WS-HASH
+                   IF FUNCTION EQUALS-BYTES(WS-HASH, WS-OWN)
+                       ADD 1 TO WS-NOUT
+                       COMPUTE WS-NTH = WS-IDX - 1
+                       CALL "value-of-nth-output-asset"
+                           USING WS-NTH WS-ADA-POL WS-ADA-NAME
+                           RETURNING WS-OUTADA
+                       CALL "data-constr-field-data"
+                           USING FEED-OUTPUTS(WS-IDX) 2
+                           RETURNING WS-INLINE
+                       EVALUATE MATCHING WS-INLINE
+                          WHEN CONSTR 2 (WS-BODY)
+                             CONTINUE
+                          WHEN OTHER
+                             REJECT BECAUSE "CONTINUATION DATUM REQUIRED"
+                       END-EVALUATE
+                   END-IF
+               END-IF
+           END-PERFORM.
+      *
+       END CONTRACT TOP30-ORACLE-FEED.

@@ -1,0 +1,67 @@
+' Batcher fee/order aggregation (Top-30 #30,
+' Wave 2A Batch 3). SPENDING. Datum Constr 0
+' [owner, batcher, minOut, maxFee, locked].
+' Redeemer Constr 0 Fill | Constr 1 Cancel.
+' Exactly one input at this script, nothing back
+' at this script. Fill needs the batcher
+' signature, at least minOut paid to the owner,
+' and at most maxFee paid to the batcher.
+' Cancel needs the owner signature and at least
+' locked paid to the owner.
+CONTRACT BatchOrder
+TARGET Cardano.PlutusV3
+
+TYPE BatchState CONSTR 0
+  Owner AS PaymentKeyHash
+  Batcher AS PaymentKeyHash
+  MinOut AS Integer
+  MaxFee AS Integer
+  Locked AS Integer
+END TYPE
+
+CHOICE BatchAction
+  CASE Fill CONSTR 0
+  CASE Cancel CONSTR 1
+END CHOICE
+
+VALIDATOR SpendBatch SPENDING CONTEXT Ctx
+  DIM D AS BatchState = Ctx.Datum
+  DIM Act AS BatchAction = Ctx.Redeemer
+  DIM Own AS ScriptHash = Ctx.OwnScriptHash
+  DIM NIn AS Integer = 0
+  FOR EACH Inp IN Ctx.Inputs
+    IF IN_AT_SCRIPT(Inp, Own) THEN
+      NIn = NIn + 1
+    END IF
+  NEXT Inp
+  REQUIRE NIn = 1
+  DIM Back AS Integer = 0
+  DIM PaidO AS Integer = 0
+  DIM PaidB AS Integer = 0
+  FOR EACH Out IN Ctx.Outputs
+    IF OUTPUT_AT_SCRIPT(Out, Own) THEN
+      Back = Back + 1
+    END IF
+    IF OUTPUT_PAYS_PKH(Out, D.Owner) THEN
+      PaidO = PaidO + Out.Lovelace
+    END IF
+    IF OUTPUT_PAYS_PKH(Out, D.Batcher) THEN
+      PaidB = PaidB + Out.Lovelace
+    END IF
+  NEXT Out
+  REQUIRE Back = 0
+  SELECT CASE Act
+    CASE Fill
+      REQUIRE D.Batcher IN Ctx.Signers
+      REQUIRE PaidO >= D.MinOut
+      REQUIRE PaidB <= D.MaxFee
+      ACCEPT
+    CASE Cancel
+      REQUIRE D.Owner IN Ctx.Signers
+      REQUIRE PaidO >= D.Locked
+      ACCEPT
+    CASE ELSE
+      REJECT
+  END SELECT
+END VALIDATOR
+END CONTRACT

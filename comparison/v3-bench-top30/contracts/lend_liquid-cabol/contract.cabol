@@ -1,0 +1,339 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. TOP30-LEND-LIQUID.
+       AUTHOR. "TOP30-WAVE2A".
+       DATE-WRITTEN. "2026-12-18".
+       SCRIPT-PURPOSE. SPENDING.
+      *
+      * Collateralized lending and liquidation
+      * (Top-30 #16, Batch Wave 2A). Datum Constr 0
+      * [borrower, lender, collateral, debt, ratioNum,
+      * ratioDen, deadline]. Redeemer Constr 0 [amt]
+      * Borrow | Constr 1 [amt] Repay | Constr 2 []
+      * Liquidate. Exactly one input at this script, its
+      * lovelace equals collateral. Borrow needs the
+      * borrower signature, a positive amount paid to
+      * the borrower, collateral*ratioDen at least the
+      * new debt times ratioNum, one continuation
+      * holding collateral minus amt and the increased
+      * debt. Repay needs the borrower signature, a
+      * positive amount not above the debt paid to the
+      * lender, one continuation holding collateral plus
+      * amt and the decreased debt. Liquidate needs a
+      * positive unhealthy debt, validity after the
+      * deadline, nothing back here, lender paid at
+      * least the debt.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-CONST.
+          05 WS-ADA-POL PIC X(1) VALUE x"".
+          05 WS-ADA-NAME PIC X(1) VALUE x"".
+       01 WS-DAT.
+          05 WS-BOR PIC X(28).
+          05 WS-LENDER PIC X(28).
+          05 WS-COLL PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-DEBT PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NUM PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-DEN PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-DL PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-NEXT.
+          05 WS-N-BOR PIC X(28).
+          05 WS-N-LEN PIC X(28).
+          05 WS-N-COLL PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-N-DEBT PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-N-NUM PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-N-DEN PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-N-DL PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-WORK.
+          05 WS-ACT PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-IDX PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-LEN PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NTH PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NIN PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NOUT PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-INADA PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OUTADA PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-PAID PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-FROM PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-AMT PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-LHS PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-RHS PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-TAG PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-QTY PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OWN PIC X(28).
+          05 WS-HASH PIC X(28).
+          05 WS-ADDR USAGE DATA.
+          05 WS-CRED USAGE DATA.
+          05 WS-OOUT USAGE DATA.
+          05 WS-INLINE USAGE DATA.
+          05 WS-BODY USAGE DATA.
+      *
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT USAGE DATA TAG 0.
+          02 TX-INFO USAGE DATA TAG 0.
+             03 LEND-INPUTS USAGE DATA OCCURS DYNAMIC.
+             03 FILLER USAGE DATA.
+             03 LEND-OUTPUTS USAGE DATA OCCURS DYNAMIC.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 TIME-RANGE USAGE POSIX-TIME-RANGE.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+          02 LEND-REDEEMER USAGE DATA.
+          02 SPENDING-INFO USAGE DATA TAG SPENDING.
+             03 FILLER USAGE DATA TAG 0.
+             03 LEND-DATUM USAGE DATA TAG 0 OPTIONAL.
+      *
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       VALIDATE-LEND.
+           IF LEND-DATUM IS OMITTED
+              REJECT BECAUSE "SPENDING DATUM IS REQUIRED"
+           END-IF
+           CALL "data-constr-tag"
+              USING LEND-REDEEMER RETURNING WS-ACT
+           CALL "data-constr-field-bytes"
+              USING LEND-DATUM 0 RETURNING WS-BOR
+           CALL "data-constr-field-bytes"
+              USING LEND-DATUM 1 RETURNING WS-LENDER
+           CALL "data-constr-field-int"
+              USING LEND-DATUM 2 RETURNING WS-COLL
+           CALL "data-constr-field-int"
+              USING LEND-DATUM 3 RETURNING WS-DEBT
+           CALL "data-constr-field-int"
+              USING LEND-DATUM 4 RETURNING WS-NUM
+           CALL "data-constr-field-int"
+              USING LEND-DATUM 5 RETURNING WS-DEN
+           CALL "data-constr-field-int"
+              USING LEND-DATUM 6 RETURNING WS-DL
+           CALL "own-script-hash" RETURNING WS-OWN
+           PERFORM COUNT-SCRIPT-INPUTS
+           IF WS-NIN IS NOT EQUAL TO 1
+              REJECT BECAUSE "EXACTLY ONE LENDING INPUT"
+           END-IF
+           IF WS-INADA IS NOT EQUAL TO WS-COLL
+              REJECT BECAUSE "INPUT LOVELACE MUST EQUAL COLLATERAL"
+           END-IF
+           IF WS-DEN IS NOT GREATER THAN 0
+              REJECT BECAUSE "RATIO DENOMINATOR MUST BE POSITIVE"
+           END-IF
+           EVALUATE WS-ACT
+              WHEN 0
+                 PERFORM BORROW-ARM
+              WHEN 1
+                 PERFORM REPAY-ARM
+              WHEN 2
+                 PERFORM LIQUIDATE-ARM
+              WHEN OTHER
+                 REJECT BECAUSE "UNKNOWN LENDING ACTION"
+           END-EVALUATE
+           ACCEPT.
+      *
+       BORROW-ARM.
+           CALL "data-constr-field-int"
+              USING LEND-REDEEMER 0 RETURNING WS-AMT
+           VALIDATE SIGNATURE OF WS-BOR
+           IF WS-AMT IS NOT GREATER THAN 0
+              REJECT BECAUSE "BORROW AMOUNT MUST BE POSITIVE"
+           END-IF
+           COMPUTE WS-LHS = WS-COLL * WS-DEN
+           COMPUTE WS-RHS = (WS-DEBT + WS-AMT) * WS-NUM
+           IF WS-LHS IS LESS THAN WS-RHS
+              REJECT BECAUSE "COLLATERAL RATIO TOO LOW"
+           END-IF
+           CALL "value-paid-to-pubkey"
+              USING WS-BOR WS-ADA-POL WS-ADA-NAME
+              RETURNING WS-PAID
+           IF WS-PAID IS LESS THAN WS-AMT
+              REJECT BECAUSE "BORROWER MUST RECEIVE THE LOAN"
+           END-IF
+           PERFORM FIND-ONE-CONTINUATION
+           IF WS-NOUT IS NOT EQUAL TO 1
+              REJECT BECAUSE "BORROW NEEDS ONE CONTINUATION"
+           END-IF
+           COMPUTE WS-QTY = WS-COLL - WS-AMT
+           IF WS-OUTADA IS NOT EQUAL TO WS-QTY
+              REJECT BECAUSE "CONTINUATION MUST HOLD THE REST"
+           END-IF
+           PERFORM READ-NEXT
+           IF NOT FUNCTION EQUALS-BYTES(WS-N-BOR, WS-BOR)
+              REJECT BECAUSE "BORROWER MUST STAY"
+           END-IF
+           IF NOT FUNCTION EQUALS-BYTES(WS-N-LEN, WS-LENDER)
+              REJECT BECAUSE "LENDER MUST STAY"
+           END-IF
+           IF WS-N-COLL IS NOT EQUAL TO WS-COLL
+              REJECT BECAUSE "COLLATERAL MUST STAY"
+           END-IF
+           COMPUTE WS-QTY = WS-DEBT + WS-AMT
+           IF WS-N-DEBT IS NOT EQUAL TO WS-QTY
+              REJECT BECAUSE "DEBT MUST INCREASE BY AMOUNT"
+           END-IF
+           IF WS-N-NUM IS NOT EQUAL TO WS-NUM
+              REJECT BECAUSE "RATIO NUMERATOR MUST STAY"
+           END-IF
+           IF WS-N-DEN IS NOT EQUAL TO WS-DEN
+              REJECT BECAUSE "RATIO DENOMINATOR MUST STAY"
+           END-IF
+           IF WS-N-DL IS NOT EQUAL TO WS-DL
+              REJECT BECAUSE "DEADLINE MUST STAY"
+           END-IF.
+      *
+       REPAY-ARM.
+           CALL "data-constr-field-int"
+              USING LEND-REDEEMER 0 RETURNING WS-AMT
+           VALIDATE SIGNATURE OF WS-BOR
+           IF WS-AMT IS NOT GREATER THAN 0
+              REJECT BECAUSE "REPAY AMOUNT MUST BE POSITIVE"
+           END-IF
+           IF WS-AMT IS GREATER THAN WS-DEBT
+              REJECT BECAUSE "REPAY ABOVE THE DEBT"
+           END-IF
+           CALL "value-paid-to-pubkey"
+              USING WS-LENDER WS-ADA-POL WS-ADA-NAME
+              RETURNING WS-PAID
+           IF WS-PAID IS LESS THAN WS-AMT
+              REJECT BECAUSE "LENDER MUST BE PAID"
+           END-IF
+           PERFORM FIND-ONE-CONTINUATION
+           IF WS-NOUT IS NOT EQUAL TO 1
+              REJECT BECAUSE "REPAY NEEDS ONE CONTINUATION"
+           END-IF
+           COMPUTE WS-QTY = WS-COLL + WS-AMT
+           IF WS-OUTADA IS NOT EQUAL TO WS-QTY
+              REJECT BECAUSE "CONTINUATION MUST HOLD THE GROWN POOL"
+           END-IF
+           PERFORM READ-NEXT
+           IF NOT FUNCTION EQUALS-BYTES(WS-N-BOR, WS-BOR)
+              REJECT BECAUSE "BORROWER MUST STAY"
+           END-IF
+           IF NOT FUNCTION EQUALS-BYTES(WS-N-LEN, WS-LENDER)
+              REJECT BECAUSE "LENDER MUST STAY"
+           END-IF
+           IF WS-N-COLL IS NOT EQUAL TO WS-COLL
+              REJECT BECAUSE "COLLATERAL MUST STAY"
+           END-IF
+           COMPUTE WS-QTY = WS-DEBT - WS-AMT
+           IF WS-N-DEBT IS NOT EQUAL TO WS-QTY
+              REJECT BECAUSE "DEBT MUST FALL BY AMOUNT"
+           END-IF
+           IF WS-N-NUM IS NOT EQUAL TO WS-NUM
+              REJECT BECAUSE "RATIO NUMERATOR MUST STAY"
+           END-IF
+           IF WS-N-DEN IS NOT EQUAL TO WS-DEN
+              REJECT BECAUSE "RATIO DENOMINATOR MUST STAY"
+           END-IF
+           IF WS-N-DL IS NOT EQUAL TO WS-DL
+              REJECT BECAUSE "DEADLINE MUST STAY"
+           END-IF.
+      *
+       LIQUIDATE-ARM.
+           IF WS-DEBT IS NOT GREATER THAN 0
+              REJECT BECAUSE "LIQUIDATION NEEDS A DEBT"
+           END-IF
+           COMPUTE WS-LHS = WS-COLL * WS-DEN
+           COMPUTE WS-RHS = WS-DEBT * WS-NUM
+           IF WS-LHS IS NOT LESS THAN WS-RHS
+              REJECT BECAUSE "POSITION IS HEALTHY"
+           END-IF
+           VALIDATE TIME-RANGE OF TX-INFO OF SCRIPT-CONTEXT
+               IS AFTER WS-DL
+           CALL "count-tx-outputs-at-script"
+              USING WS-OWN RETURNING WS-NOUT
+           IF WS-NOUT IS NOT EQUAL TO 0
+              REJECT BECAUSE "NOTHING MAY REMAIN AT THE SCRIPT"
+           END-IF
+           CALL "value-paid-to-pubkey"
+              USING WS-LENDER WS-ADA-POL WS-ADA-NAME
+              RETURNING WS-PAID
+           IF WS-PAID IS LESS THAN WS-DEBT
+              REJECT BECAUSE "LENDER MUST RECEIVE THE DEBT"
+           END-IF.
+      *
+       COUNT-SCRIPT-INPUTS.
+           MOVE 0 TO WS-NIN
+           MOVE 0 TO WS-INADA
+           COMPUTE WS-LEN = LENGTH OF LEND-INPUTS
+           PERFORM VARYING WS-IDX FROM 1 BY 1
+               UNTIL WS-IDX > WS-LEN
+               CALL "data-constr-field-data"
+                   USING LEND-INPUTS(WS-IDX) 1 RETURNING WS-OOUT
+               CALL "data-constr-field-data"
+                   USING WS-OOUT 0 RETURNING WS-ADDR
+               CALL "data-constr-field-data"
+                   USING WS-ADDR 0 RETURNING WS-CRED
+               CALL "data-constr-tag" USING WS-CRED RETURNING WS-TAG
+               IF WS-TAG IS EQUAL TO 1
+                   CALL "data-constr-field-bytes"
+                       USING WS-CRED 0 RETURNING WS-HASH
+                   IF FUNCTION EQUALS-BYTES(WS-HASH, WS-OWN)
+                       ADD 1 TO WS-NIN
+                       COMPUTE WS-NTH = WS-IDX - 1
+                       CALL "value-of-nth-input-asset"
+                           USING WS-NTH WS-ADA-POL WS-ADA-NAME
+                           RETURNING WS-QTY
+                       ADD WS-QTY TO WS-INADA
+                   END-IF
+               END-IF
+           END-PERFORM.
+      *
+       FIND-ONE-CONTINUATION.
+           MOVE 0 TO WS-NOUT
+           MOVE 0 TO WS-OUTADA
+           COMPUTE WS-LEN = LENGTH OF LEND-OUTPUTS
+           PERFORM VARYING WS-IDX FROM 1 BY 1
+               UNTIL WS-IDX > WS-LEN
+               CALL "data-constr-field-data"
+                   USING LEND-OUTPUTS(WS-IDX) 0 RETURNING WS-ADDR
+               CALL "data-constr-field-data"
+                   USING WS-ADDR 0 RETURNING WS-CRED
+               CALL "data-constr-tag" USING WS-CRED RETURNING WS-TAG
+               IF WS-TAG IS EQUAL TO 1
+                   CALL "data-constr-field-bytes"
+                       USING WS-CRED 0 RETURNING WS-HASH
+                   IF FUNCTION EQUALS-BYTES(WS-HASH, WS-OWN)
+                       ADD 1 TO WS-NOUT
+                       COMPUTE WS-NTH = WS-IDX - 1
+                       CALL "value-of-nth-output-asset"
+                           USING WS-NTH WS-ADA-POL WS-ADA-NAME
+                           RETURNING WS-OUTADA
+                       CALL "data-constr-field-data"
+                           USING LEND-OUTPUTS(WS-IDX) 2
+                           RETURNING WS-INLINE
+                       EVALUATE MATCHING WS-INLINE
+                          WHEN CONSTR 2 (WS-BODY)
+                             CONTINUE
+                          WHEN OTHER
+                             REJECT BECAUSE "CONTINUATION DATUM REQUIRED"
+                       END-EVALUATE
+                   END-IF
+               END-IF
+           END-PERFORM.
+      *
+       READ-NEXT.
+           CALL "data-constr-field-bytes"
+              USING WS-BODY 0 RETURNING WS-N-BOR
+           CALL "data-constr-field-bytes"
+              USING WS-BODY 1 RETURNING WS-N-LEN
+           CALL "data-constr-field-int"
+              USING WS-BODY 2 RETURNING WS-N-COLL
+           CALL "data-constr-field-int"
+              USING WS-BODY 3 RETURNING WS-N-DEBT
+           CALL "data-constr-field-int"
+              USING WS-BODY 4 RETURNING WS-N-NUM
+           CALL "data-constr-field-int"
+              USING WS-BODY 5 RETURNING WS-N-DEN
+           CALL "data-constr-field-int"
+              USING WS-BODY 6 RETURNING WS-N-DL.
+      *
+       END CONTRACT TOP30-LEND-LIQUID.

@@ -1,0 +1,52 @@
+% Wrapped-asset bridge mint/burn policy
+% (Top-30 #26, Wave 2A Batch 3). MINTING.
+% Baked guardians (0xE1*28, 0xE2*28, 0xE3*28);
+% wrapped token name WRAP under the own policy.
+% Redeemer Constr 0 [amt, dest] Mint: amt positive,
+% at least two guardians sign, this policy mints
+% exactly one entry (WRAP, amt), and outputs paying
+% dest carry at least amt WRAP under this policy.
+% Redeemer Constr 1 [amt] Burn: amt positive, this
+% policy burns exactly (WRAP, -amt) as its only
+% entry, and spent inputs carry at least amt WRAP
+% under this policy. Other tags reject.
+:- module(bridge_mint, [mint/1]).
+:- use_module(cardano_plutus_v3).
+
+:- data bridge_action/0 = [
+     mint_wrap(integer, bytes) -> constr(0),
+     burn_wrap(integer) -> constr(1)
+   ].
+
+:- mode(mint(in), semidet).
+
+mint(script_context(Tx, Redeemer, minting_script(Policy))) :-
+    decode_data(Redeemer, Action),
+    bridge_arm(Tx, Policy, Action).
+
+bridge_arm(Tx, Policy, mint_wrap(Amt, Dest)) :-
+    Amt > 0,
+    quorum(Tx),
+    count_all(I2, (tx_mint(Tx, I2, P2, _T2, _Q2), P2 = Policy), 1),
+    sum_all(Q3, (tx_mint(Tx, _I3, P3, T3, Q3), P3 = Policy,
+                 T3 = asset_name('57524150')), OwnQty),
+    OwnQty =:= Amt,
+    sum_all(Q5, (tx_output(Tx, _I5, O5), out_pkh(O5, Dest),
+                 out_asset(O5, Policy, asset_name('57524150'), Q5)), Paid),
+    Paid >= Amt.
+
+bridge_arm(Tx, Policy, burn_wrap(Amt)) :-
+    Amt > 0,
+    count_all(I2, (tx_mint(Tx, I2, P2, _T2, _Q2), P2 = Policy), 1),
+    sum_all(Q3, (tx_mint(Tx, _I3, P3, T3, Q3), P3 = Policy,
+                 T3 = asset_name('57524150')), OwnQty),
+    OwnQty =:= -Amt,
+    sum_all(Q5, (tx_input(Tx, _I5, In5), in_output(In5, Out5),
+                 out_asset(Out5, Policy, asset_name('57524150'), Q5)), Held),
+    Held >= Amt.
+
+quorum(Tx) :-
+    count_all(_, tx_signer(Tx, _, pkh('e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1')), A),
+    count_all(_, tx_signer(Tx, _, pkh('e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2')), B),
+    count_all(_, tx_signer(Tx, _, pkh('e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3')), C),
+    A + B + C >= 2.

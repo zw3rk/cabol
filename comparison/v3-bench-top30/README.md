@@ -1,11 +1,17 @@
-# v3-bench-top30: Top-30 next-gen shootout, Batches 1–3 (15/30)
+# v3-bench-top30: Top-30 next-gen shootout, Batches 1–3 + Wave 2A (30/30 COMPLETE)
 
-Fifteen permissive-licensed Plutus V3 contracts from the Top-30
-blueprint (`/tmp/cabol-corpus-study/IN_DEPTH_STUDY.md` section 5)
-and the Batch 2–3 additions, each translated into all five
-CABOL-family languages and measured through pinned `pluc` at
-`-O3` checked **and** `-O3 --unchecked`. That is 75 translations
-and 150 cells (15 contracts × 5 languages × 2 modes).
+Thirty permissive-licensed Plutus V3 contracts from the Top-30
+blueprint (`/tmp/cabol-corpus-study/IN_DEPTH_STUDY.md` section 5),
+the Batch 2–3 additions, and the Wave 2A originals (`lend_liquid`, `order_fill`,
+`auction_bid`, `stream_pay`, `subs_pay`, `amm_swap`, `lp_mint`, `oracle_feed`,
+`gov_vote`, `stake_reward`, `bridge_mint`, `royalty_mkt`, `dao_treasury`,
+`thread_nft`, `batch_order`), each translated into all five CABOL-family
+languages and measured through pinned `pluc` at `-O3` checked
+**and** `-O3 --unchecked`. That is 150 translations and 300
+cells (30 contracts × 5 languages × 2 modes), all passing with
+`failures: []` and a maximum Flat size of 2,184 B (envelope
+16,384 B), plus 100% `Eval_reference` parity over the same
+business batteries.
 
 | Batch | Slug | Category | Upstream | Purpose (translated arm) |
 |---|---|---|---|---|
@@ -24,6 +30,21 @@ and 150 cells (15 contracts × 5 languages × 2 modes).
 | 3 | `vault_v3` | vault | scalus | SPENDING (four arms) |
 | 3 | `pricebet` | oracle-bet | scalus | SPENDING (Join, Win, Timeout) |
 | 3 | `midgard_sig` | l2-fraud-proof | aiken | SPENDING (invalid-signature step 02) |
+| 2A | `lend_liquid` (#16) | lending-liquidation | native | SPENDING (Borrow, Repay, Liquidate) |
+| 2A | `order_fill` (#17) | orderbook | native | SPENDING (Fill, Cancel) |
+| 2A | `auction_bid` (#18) | auction | native | SPENDING (Bid, Settle, Cancel) |
+| 2A | `stream_pay` (#19) | payment-streaming | native | SPENDING (Claim, Close) |
+| 2A | `subs_pay` (#20) | subscription | native | SPENDING (Pay, Cancel) |
+| 2A-B2 | `amm_swap` (#21) | amm-swap | native | SPENDING (Swap) |
+| 2A-B2 | `lp_mint` (#22) | liquidity-mint-burn | native | MINTING (Mint, Burn) |
+| 2A-B2 | `oracle_feed` (#23) | oracle-price-feed | native | SPENDING (Update) |
+| 2A-B2 | `gov_vote` (#24) | governance-voting | native | VOTING (DRep vote) |
+| 2A-B2 | `stake_reward` (#25) | staking-rewards | native | REWARDING (Withdraw) |
+| 2A-B3 | `bridge_mint` (#26) | bridge-mint-burn | native | MINTING (Mint, Burn) |
+| 2A-B3 | `royalty_mkt` (#27) | royalty-marketplace | native | SPENDING (Buy, Cancel) |
+| 2A-B3 | `dao_treasury` (#28) | dao-treasury-timelock | native | SPENDING (Execute, Cancel) |
+| 2A-B3 | `thread_nft` (#29) | state-thread-nft | native | MINTING (Mint, Burn) |
+| 2A-B3 | `batch_order` (#30) | batcher-orders | native | SPENDING (Fill, Cancel) |
 
 Provenance (pinned commit, raw URL, license, wire ABI, and the
 per-contract narrowing / baked-parameter encoding) is in
@@ -72,7 +93,7 @@ verdicts in all five languages at both `-O3` checked and
 ## Layout
 
 ```
-contracts/<slug>-<lang>/contract.<ext>   75 translations (15/30)
+contracts/<slug>-<lang>/contract.<ext>   150 translations (30/30)
   cabol (.cabol)  pascard (.pascard)  adabasic (.abas)
   cardalog (.clog)  karda (.karda)
 vectors.py        wire ABIs + scenario batteries

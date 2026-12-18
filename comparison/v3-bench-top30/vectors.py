@@ -1272,6 +1272,819 @@ def midgard_sig_structural() -> list[Vector]:
                        redeemer=Constr(0, (B(MID_VK), B(BAD_SIG), B(pre))),
                        info=minting(MID_SCRIPT)))]
 
+
+# ---------------------------------------------------------------- Wave 2A
+LEND_BOR, LEND_LEN = _rep(0x51), _rep(0x52)
+LEND_SCRIPT = _rep(0xC3)
+LEND_COLL, LEND_DEBT, LEND_NUM, LEND_DEN, LEND_DL = 30_000_000, 10_000_000, 150, 100, 1_000_000
+
+ORD_POL, ORD_NAME, ORD_SCRIPT = _rep(0xA3), b"ORD", _rep(0xC4)
+ORD_MAKER, ORD_NUM, ORD_DEN, ORD_REM, ORD_EXP = _rep(0x61), 300_000, 1, 100, 1_000_000
+
+AUC_SELLER, AUC_B1, AUC_B2 = _rep(0x81), _rep(0x82), _rep(0x83)
+AUC_SCRIPT, AUC_ZERO = _rep(0xC5), bytes(28)
+AUC_RESERVE, AUC_DL = 10_000_000, 1_000_000
+
+STR_SEN, STR_REC, STR_SCRIPT = _rep(0x91), _rep(0x92), _rep(0xC6)
+STR_RATE, STR_START, STR_CAP = 10, 100_000, 10_000_000
+
+SUB_SUB, SUB_MER, SUB_SCRIPT = _rep(0x93), _rep(0x94), _rep(0xC7)
+SUB_AMT, SUB_PER, SUB_DUE, SUB_LOCK = 2_000_000, 1_000_000, 500_000, 10_000_000
+
+
+def _lend_datum(coll, debt, num=LEND_NUM, den=LEND_DEN, dl=LEND_DL):
+    return Constr(0, (B(LEND_BOR), B(LEND_LEN), I(coll), I(debt), I(num), I(den), I(dl)))
+
+
+def _lend_out(coll, debt, lovelace):
+    return txout(addr_script(LEND_SCRIPT), lovelace, inline=_lend_datum(coll, debt))
+
+
+def lend_liquid_vectors() -> list[Vector]:
+    def l(debt, redeemer, outputs, rng, sigs, in_lovelace=LEND_COLL, coll=LEND_COLL):
+        own = txin(txout(addr_script(LEND_SCRIPT), in_lovelace))
+        return ctx(inputs=[own], outputs=outputs, rng=rng, sigs=sigs,
+                   redeemer=redeemer, info=spending(_lend_datum(coll, debt)))
+
+    idle = range_(fin(0), POS)
+    after = range_(fin(LEND_DL + 1), POS)
+    V = Vector
+    return [
+        V("A1-borrow", True, l(LEND_DEBT, Constr(0, (I(1_000_000),)),
+            [txout(addr_pkh(LEND_BOR), 1_000_000), _lend_out(LEND_COLL, 11_000_000, 29_000_000)], idle, (LEND_BOR,))),
+        V("A2-repay", True, l(LEND_DEBT, Constr(1, (I(2_000_000),)),
+            [txout(addr_pkh(LEND_LEN), 2_000_000), _lend_out(LEND_COLL, 8_000_000, 32_000_000)], idle, (LEND_BOR,))),
+        V("A3-liquidate", True, l(25_000_000, Constr(2, ()),
+            [txout(addr_pkh(LEND_LEN), 25_000_000)], after, ())),
+        V("R1-borrow-breaches-ratio", False, l(LEND_DEBT, Constr(0, (I(11_000_000),)),
+            [txout(addr_pkh(LEND_BOR), 11_000_000), _lend_out(LEND_COLL, 21_000_000, 19_000_000)], idle, (LEND_BOR,))),
+        V("R2-borrow-unsigned", False, l(LEND_DEBT, Constr(0, (I(1_000_000),)),
+            [txout(addr_pkh(LEND_BOR), 1_000_000), _lend_out(LEND_COLL, 11_000_000, 29_000_000)], idle, ())),
+        V("R3-borrow-short-credit", False, l(LEND_DEBT, Constr(0, (I(1_000_000),)),
+            [txout(addr_pkh(LEND_BOR), 999_999), _lend_out(LEND_COLL, 11_000_000, 29_000_000)], idle, (LEND_BOR,))),
+        V("R4-repay-over-debt", False, l(LEND_DEBT, Constr(1, (I(10_000_001),)),
+            [txout(addr_pkh(LEND_LEN), 10_000_001), _lend_out(LEND_COLL, -1, 40_000_001)], idle, (LEND_BOR,))),
+        V("R5-repay-unsigned", False, l(LEND_DEBT, Constr(1, (I(2_000_000),)),
+            [txout(addr_pkh(LEND_LEN), 2_000_000), _lend_out(LEND_COLL, 8_000_000, 32_000_000)], idle, ())),
+        V("R6-liquidate-healthy", False, l(LEND_DEBT, Constr(2, ()),
+            [txout(addr_pkh(LEND_LEN), 10_000_000)], after, ())),
+        V("R7-liquidate-early", False, l(25_000_000, Constr(2, ()),
+            [txout(addr_pkh(LEND_LEN), 25_000_000)], range_(fin(LEND_DL), POS), ())),
+        V("R8-input-not-collateral", False, l(LEND_DEBT, Constr(0, (I(1_000_000),)),
+            [txout(addr_pkh(LEND_BOR), 1_000_000), _lend_out(LEND_COLL, 11_000_000, 29_000_000)], idle, (LEND_BOR,),
+            in_lovelace=29_000_000)),
+        V("R9-borrow-zero", False, l(LEND_DEBT, Constr(0, (I(0),)),
+            [_lend_out(LEND_COLL, LEND_DEBT, LEND_COLL)], idle, (LEND_BOR,))),
+    ]
+
+
+def lend_liquid_structural() -> list[Vector]:
+    return [Vector("S1-wrong-purpose-minting", False,
+                   ctx(inputs=[txin(txout(addr_script(LEND_SCRIPT), LEND_COLL))],
+                       rng=range_(fin(0), POS), redeemer=Constr(2, ()),
+                       info=minting(LEND_SCRIPT)))]
+
+
+def _ord_datum(rem, num=ORD_NUM, den=ORD_DEN, exp=ORD_EXP):
+    return Constr(0, (B(ORD_MAKER), I(num), I(den), I(rem), I(exp)))
+
+
+def _ord_cont(left, tokqty=None):
+    q = left if tokqty is None else tokqty
+    assets = [(ORD_POL, ORD_NAME, q)] if q else []
+    return txout(addr_script(ORD_SCRIPT), 2_000_000, assets, _ord_datum(left))
+
+
+def _ord_in():
+    return txin(txout(addr_script(ORD_SCRIPT), 2_000_000, [(ORD_POL, ORD_NAME, ORD_REM)]))
+
+
+def order_fill_vectors() -> list[Vector]:
+    def o(redeemer, outputs, rng, sigs=(), rem=ORD_REM):
+        return ctx(inputs=[_ord_in()], outputs=outputs, rng=rng, sigs=sigs,
+                   redeemer=redeemer, info=spending(_ord_datum(rem)))
+
+    open_rng = range_(fin(0), fin(ORD_EXP))
+    after = range_(fin(ORD_EXP + 1), POS)
+    V = Vector
+    return [
+        V("A1-fill", True, o(Constr(0, (I(10),)),
+            [txout(addr_pkh(ORD_MAKER), 3_000_000), _ord_cont(90)], open_rng)),
+        V("A2-fill-all", True, o(Constr(0, (I(100),)),
+            [txout(addr_pkh(ORD_MAKER), 30_000_000), _ord_cont(0)], open_rng)),
+        V("A3-cancel-after-expiry", True, o(Constr(1, ()),
+            [txout(addr_pkh(ORD_MAKER), 2_000_000, [(ORD_POL, ORD_NAME, 100)])], after, (ORD_MAKER,))),
+        V("R1-fill-over-remaining", False, o(Constr(0, (I(101),)),
+            [txout(addr_pkh(ORD_MAKER), 30_300_000), _ord_cont(-1)], open_rng)),
+        V("R2-fill-zero", False, o(Constr(0, (I(0),)),
+            [_ord_cont(100)], open_rng)),
+        V("R3-fill-underpay", False, o(Constr(0, (I(10),)),
+            [txout(addr_pkh(ORD_MAKER), 2_999_999), _ord_cont(90)], open_rng)),
+        V("R4-fill-after-expiry", False, o(Constr(0, (I(10),)),
+            [txout(addr_pkh(ORD_MAKER), 3_000_000), _ord_cont(90)], range_(fin(0), fin(ORD_EXP + 1)))),
+        V("R5-fill-infinite-validity", False, o(Constr(0, (I(10),)),
+            [txout(addr_pkh(ORD_MAKER), 3_000_000), _ord_cont(90)], range_(fin(0), POS))),
+        V("R6-cancel-early", False, o(Constr(1, ()),
+            [txout(addr_pkh(ORD_MAKER), 2_000_000, [(ORD_POL, ORD_NAME, 100)])], range_(fin(ORD_EXP), POS), (ORD_MAKER,))),
+        V("R7-cancel-unsigned", False, o(Constr(1, ()),
+            [txout(addr_pkh(ORD_MAKER), 2_000_000, [(ORD_POL, ORD_NAME, 100)])], after, ())),
+        V("R8-cancel-leaves-order", False, o(Constr(1, ()),
+            [txout(addr_pkh(ORD_MAKER), 2_000_000, [(ORD_POL, ORD_NAME, 100)]), _ord_cont(100)], after, (ORD_MAKER,))),
+        V("R9-continuation-token-wrong", False, o(Constr(0, (I(10),)),
+            [txout(addr_pkh(ORD_MAKER), 3_000_000), _ord_cont(90, tokqty=91)], open_rng)),
+    ]
+
+
+def order_fill_structural() -> list[Vector]:
+    return [Vector("S1-wrong-purpose-minting", False,
+                   ctx(inputs=[_ord_in()], rng=range_(fin(0), POS),
+                       redeemer=Constr(0, (I(10),)), info=minting(ORD_SCRIPT)))]
+
+
+def _auc_datum(high, bidder, locked):
+    return Constr(0, (B(AUC_SELLER), I(AUC_RESERVE), I(AUC_DL), I(high), B(bidder), I(locked)))
+
+
+def _auc_out(high, bidder, locked, lovelace):
+    return txout(addr_script(AUC_SCRIPT), lovelace, inline=_auc_datum(high, bidder, locked))
+
+
+def auction_bid_vectors() -> list[Vector]:
+    def a(high, bidder, locked, redeemer, outputs, rng, sigs):
+        own = txin(txout(addr_script(AUC_SCRIPT), locked))
+        return ctx(inputs=[own], outputs=outputs, rng=rng, sigs=sigs,
+                   redeemer=redeemer, info=spending(_auc_datum(high, bidder, locked)))
+
+    open_rng = range_(fin(0), fin(AUC_DL))
+    after = range_(fin(AUC_DL + 1), POS)
+    bid1 = Constr(0, (I(10_000_000), B(AUC_B1)))
+    cont1 = _auc_out(10_000_000, AUC_B1, 10_000_000, 10_000_000)
+    V = Vector
+    return [
+        V("A1-first-bid", True, a(0, AUC_ZERO, 2_000_000, bid1, [cont1], open_rng, (AUC_B1,))),
+        V("A2-outbid-refunds-first", True, a(10_000_000, AUC_B1, 10_000_000,
+            Constr(0, (I(15_000_000), B(AUC_B2))),
+            [txout(addr_pkh(AUC_B1), 10_000_000), _auc_out(15_000_000, AUC_B2, 15_000_000, 15_000_000)],
+            open_rng, (AUC_B2,))),
+        V("A3-settle", True, a(15_000_000, AUC_B2, 15_000_000, Constr(1, ()),
+            [txout(addr_pkh(AUC_SELLER), 15_000_000)], after, (AUC_SELLER,))),
+        V("A4-cancel-no-bids", True, a(0, AUC_ZERO, 2_000_000, Constr(2, ()),
+            [txout(addr_pkh(AUC_SELLER), 2_000_000)], after, (AUC_SELLER,))),
+        V("R1-bid-below-reserve", False, a(0, AUC_ZERO, 2_000_000, Constr(0, (I(9_999_999), B(AUC_B1))),
+            [_auc_out(9_999_999, AUC_B1, 9_999_999, 9_999_999)], open_rng, (AUC_B1,))),
+        V("R2-bid-not-higher", False, a(10_000_000, AUC_B1, 10_000_000, bid1,
+            [txout(addr_pkh(AUC_B1), 10_000_000), cont1], open_rng, (AUC_B1,))),
+        V("R3-bid-unsigned", False, a(0, AUC_ZERO, 2_000_000, bid1, [cont1], open_rng, ())),
+        V("R4-bid-after-deadline", False, a(0, AUC_ZERO, 2_000_000, bid1, [cont1],
+            range_(fin(0), fin(AUC_DL + 1)), (AUC_B1,))),
+        V("R5-bid-no-refund", False, a(10_000_000, AUC_B1, 10_000_000,
+            Constr(0, (I(15_000_000), B(AUC_B2))),
+            [_auc_out(15_000_000, AUC_B2, 15_000_000, 15_000_000)], open_rng, (AUC_B2,))),
+        V("R6-settle-early", False, a(15_000_000, AUC_B2, 15_000_000, Constr(1, ()),
+            [txout(addr_pkh(AUC_SELLER), 15_000_000)], range_(fin(AUC_DL), POS), (AUC_SELLER,))),
+        V("R7-settle-below-reserve", False, a(5_000_000, AUC_B1, 5_000_000, Constr(1, ()),
+            [txout(addr_pkh(AUC_SELLER), 5_000_000)], after, (AUC_SELLER,))),
+        V("R8-settle-unsigned", False, a(15_000_000, AUC_B2, 15_000_000, Constr(1, ()),
+            [txout(addr_pkh(AUC_SELLER), 15_000_000)], after, ())),
+        V("R9-cancel-with-bids", False, a(10_000_000, AUC_B1, 10_000_000, Constr(2, ()),
+            [txout(addr_pkh(AUC_SELLER), 10_000_000)], after, (AUC_SELLER,))),
+        V("R10-continuation-lovelace-wrong", False, a(0, AUC_ZERO, 2_000_000, bid1,
+            [_auc_out(10_000_000, AUC_B1, 10_000_000, 9_999_999)], open_rng, (AUC_B1,))),
+    ]
+
+
+def auction_bid_structural() -> list[Vector]:
+    return [Vector("S1-wrong-purpose-minting", False,
+                   ctx(inputs=[txin(txout(addr_script(AUC_SCRIPT), 2_000_000))],
+                       rng=range_(fin(0), POS), redeemer=Constr(1, ()),
+                       sigs=(AUC_SELLER,), info=minting(AUC_SCRIPT)))]
+
+
+def _str_datum(cap, claimed):
+    return Constr(0, (B(STR_SEN), B(STR_REC), I(STR_RATE), I(STR_START), I(cap), I(claimed)))
+
+
+def _str_out(cap, claimed, lovelace):
+    return txout(addr_script(STR_SCRIPT), lovelace, inline=_str_datum(cap, claimed))
+
+
+def stream_pay_vectors() -> list[Vector]:
+    def st(cap, claimed, redeemer, outputs, rng, sigs):
+        own = txin(txout(addr_script(STR_SCRIPT), cap))
+        return ctx(inputs=[own], outputs=outputs, rng=rng, sigs=sigs,
+                   redeemer=redeemer, info=spending(_str_datum(cap, claimed)))
+
+    V = Vector
+    return [
+        V("A1-claim-vested", True, st(STR_CAP, 0, Constr(0, ()),
+            [txout(addr_pkh(STR_REC), 1_000_000), _str_out(9_000_000, 1_000_000, 9_000_000)],
+            range_(fin(200_000), POS), (STR_REC,))),
+        V("A2-claim-after-end", True, st(STR_CAP, 0, Constr(0, ()),
+            [txout(addr_pkh(STR_REC), 10_000_000), _str_out(0, 10_000_000, 0)],
+            range_(fin(2_000_000), POS), (STR_REC,))),
+        V("A3-close-after-end", True, st(STR_CAP, 9_000_000, Constr(1, ()),
+            [txout(addr_pkh(STR_REC), 1_000_000)],
+            range_(fin(1_100_000), POS), (STR_SEN,))),
+        V("R1-claim-before-start", False, st(STR_CAP, 0, Constr(0, ()),
+            [txout(addr_pkh(STR_REC), 1_000_000), _str_out(9_000_000, 1_000_000, 9_000_000)],
+            range_(fin(99_999), POS), (STR_REC,))),
+        V("R2-claim-nothing-new", False, st(9_000_000, 1_000_000, Constr(0, ()),
+            [txout(addr_pkh(STR_REC), 1_000_000), _str_out(8_000_000, 2_000_000, 8_000_000)],
+            range_(fin(200_000), POS), (STR_REC,))),
+        V("R3-claim-unsigned", False, st(STR_CAP, 0, Constr(0, ()),
+            [txout(addr_pkh(STR_REC), 1_000_000), _str_out(9_000_000, 1_000_000, 9_000_000)],
+            range_(fin(200_000), POS), ())),
+        V("R4-claim-underpaid", False, st(STR_CAP, 0, Constr(0, ()),
+            [txout(addr_pkh(STR_REC), 999_999), _str_out(9_000_000, 1_000_000, 9_000_000)],
+            range_(fin(200_000), POS), (STR_REC,))),
+        V("R5-close-early", False, st(STR_CAP, 9_000_000, Constr(1, ()),
+            [txout(addr_pkh(STR_REC), 1_000_000)],
+            range_(fin(1_099_999), POS), (STR_SEN,))),
+        V("R6-close-unsigned", False, st(STR_CAP, 9_000_000, Constr(1, ()),
+            [txout(addr_pkh(STR_REC), 1_000_000)],
+            range_(fin(1_100_000), POS), ())),
+    ]
+
+
+def stream_pay_structural() -> list[Vector]:
+    return [Vector("S1-wrong-purpose-minting", False,
+                   ctx(inputs=[txin(txout(addr_script(STR_SCRIPT), STR_CAP))],
+                       rng=range_(fin(0), POS), redeemer=Constr(0, ()),
+                       info=minting(STR_SCRIPT)))]
+
+
+def _sub_datum(due, rounds, locked):
+    return Constr(0, (B(SUB_SUB), B(SUB_MER), I(SUB_AMT), I(SUB_PER), I(due), I(rounds), I(locked)))
+
+
+def _sub_out(due, rounds, locked, lovelace):
+    return txout(addr_script(SUB_SCRIPT), lovelace, inline=_sub_datum(due, rounds, locked))
+
+
+def subs_pay_vectors() -> list[Vector]:
+    def sb(due, rounds, locked, redeemer, outputs, rng, sigs):
+        own = txin(txout(addr_script(SUB_SCRIPT), locked))
+        return ctx(inputs=[own], outputs=outputs, rng=rng, sigs=sigs,
+                   redeemer=redeemer, info=spending(_sub_datum(due, rounds, locked)))
+
+    paid = [txout(addr_pkh(SUB_MER), SUB_AMT), _sub_out(1_500_000, 1, 8_000_000, 8_000_000)]
+    V = Vector
+    return [
+        V("A1-pay-due", True, sb(SUB_DUE, 0, SUB_LOCK, Constr(0, ()), paid,
+            range_(fin(SUB_DUE), POS), (SUB_SUB,))),
+        V("A2-pay-second", True, sb(1_500_000, 1, 8_000_000, Constr(0, ()),
+            [txout(addr_pkh(SUB_MER), SUB_AMT), _sub_out(2_500_000, 2, 6_000_000, 6_000_000)],
+            range_(fin(1_500_000), POS), (SUB_SUB,))),
+        V("A3-cancel", True, sb(SUB_DUE, 0, SUB_LOCK, Constr(1, ()),
+            [txout(addr_pkh(SUB_SUB), SUB_LOCK)], range_(fin(0), POS), (SUB_SUB,))),
+        V("R1-pay-early", False, sb(SUB_DUE, 0, SUB_LOCK, Constr(0, ()), paid,
+            range_(fin(SUB_DUE - 1), POS), (SUB_SUB,))),
+        V("R2-pay-unsigned", False, sb(SUB_DUE, 0, SUB_LOCK, Constr(0, ()), paid,
+            range_(fin(SUB_DUE), POS), ())),
+        V("R3-pay-underpaid", False, sb(SUB_DUE, 0, SUB_LOCK, Constr(0, ()),
+            [txout(addr_pkh(SUB_MER), SUB_AMT - 1), _sub_out(1_500_000, 1, 8_000_000, 8_000_000)],
+            range_(fin(SUB_DUE), POS), (SUB_SUB,))),
+        V("R4-pay-insufficient-locked", False, sb(SUB_DUE, 0, 1_000_000, Constr(0, ()),
+            [txout(addr_pkh(SUB_MER), SUB_AMT), _sub_out(1_500_000, 1, -1_000_000, 0)],
+            range_(fin(SUB_DUE), POS), (SUB_SUB,))),
+        V("R5-cancel-unsigned", False, sb(SUB_DUE, 0, SUB_LOCK, Constr(1, ()),
+            [txout(addr_pkh(SUB_SUB), SUB_LOCK)], range_(fin(0), POS), ())),
+        V("R6-cancel-underpaid", False, sb(SUB_DUE, 0, SUB_LOCK, Constr(1, ()),
+            [txout(addr_pkh(SUB_SUB), SUB_LOCK - 1)], range_(fin(0), POS), (SUB_SUB,))),
+        V("R7-continuation-rounds-wrong", False, sb(SUB_DUE, 0, SUB_LOCK, Constr(0, ()),
+            [txout(addr_pkh(SUB_MER), SUB_AMT), _sub_out(1_500_000, 0, 8_000_000, 8_000_000)],
+            range_(fin(SUB_DUE), POS), (SUB_SUB,))),
+    ]
+
+
+def subs_pay_structural() -> list[Vector]:
+    return [Vector("S1-wrong-purpose-minting", False,
+                   ctx(inputs=[txin(txout(addr_script(SUB_SCRIPT), SUB_LOCK))],
+                       rng=range_(fin(0), POS), redeemer=Constr(0, ()),
+                       sigs=(SUB_SUB,), info=minting(SUB_SCRIPT)))]
+
+
+# ----------------------------------------------------------------- amm_swap
+AMMSW_SCRIPT = bytes([0xD1]) * 28
+TA_POL = bytes([0xB0]) * 28
+TB_POL = bytes([0xB1]) * 28
+TA_NAME = b"TA"
+TB_NAME = b"TB"
+SW_TRADER = bytes([0xD2]) * 28
+SW_R0, SW_R1, SW_ADA = 1000, 2000, 2_000_000
+
+
+def _sw_datum(r0, r1):
+    return Constr(0, (I(r0), I(r1)))
+
+
+def _sw_in(r0=SW_R0, r1=SW_R1):
+    return txin(txout(addr_script(AMMSW_SCRIPT), SW_ADA,
+                      [(TA_POL, TA_NAME, r0), (TB_POL, TB_NAME, r1)]))
+
+
+def _sw_cont(n0, n1, ada=SW_ADA, q1=None):
+    return txout(addr_script(AMMSW_SCRIPT), ada,
+                 [(TA_POL, TA_NAME, n0), (TB_POL, TB_NAME, n1 if q1 is None else q1)],
+                 inline=_sw_datum(n0, n1))
+
+
+def _sw_paid(qty):
+    return txout(addr_pkh(SW_TRADER), SW_ADA, [(TB_POL, TB_NAME, qty)])
+
+
+def amm_swap_vectors() -> list[Vector]:
+    def sw(amt_in, amt_out, min_out, outputs, sigs=(SW_TRADER,), r0=SW_R0, r1=SW_R1):
+        return ctx(inputs=[_sw_in(r0, r1)], outputs=outputs,
+                   rng=range_(fin(0), POS),
+                   redeemer=Constr(0, (I(amt_in), I(amt_out), I(min_out), B(SW_TRADER))),
+                   sigs=sigs, info=spending(_sw_datum(r0, r1)))
+
+    V = Vector
+    return [
+        V("A1-swap-exact-fee-boundary", True, sw(100, 181, 181, [_sw_paid(181), _sw_cont(1100, 1819)])),
+        V("A2-swap-with-surplus", True, sw(100, 100, 90, [_sw_paid(100), _sw_cont(1100, 1900)])),
+        V("A3-trader-overpaid", True, sw(100, 181, 0, [_sw_paid(200), _sw_cont(1100, 1819)])),
+        V("R1-k-breaks-by-one", False, sw(100, 182, 0, [_sw_paid(182), _sw_cont(1100, 1818)])),
+        V("R2-trader-underpaid", False, sw(100, 181, 181, [_sw_paid(180), _sw_cont(1100, 1819)])),
+        V("R3-below-min-out", False, sw(100, 181, 182, [_sw_paid(181), _sw_cont(1100, 1819)])),
+        V("R4-unsigned", False, sw(100, 181, 181, [_sw_paid(181), _sw_cont(1100, 1819)], sigs=())),
+        V("R5-zero-in", False, sw(0, 181, 0, [_sw_paid(181), _sw_cont(1000, 1819)])),
+        V("R6-zero-out", False, sw(100, 0, 0, [_sw_cont(1100, 2000)])),
+        V("R7-continuation-datum-wrong", False, sw(100, 181, 181, [_sw_paid(181), _sw_cont(1100, 1820, q1=1819)])),
+        V("R8-continuation-qty-wrong", False, sw(100, 181, 181, [_sw_paid(181), _sw_cont(1100, 1819, q1=1818)])),
+        V("R9-two-continuations", False, sw(100, 181, 181, [_sw_paid(181), _sw_cont(1100, 1819), _sw_cont(1100, 1819)])),
+        V("R10-continuation-lovelace-wrong", False, sw(100, 181, 181, [_sw_paid(181), _sw_cont(1100, 1819, ada=SW_ADA - 1)])),
+    ]
+
+
+def amm_swap_structural() -> list[Vector]:
+    return [Vector("S1-wrong-purpose-minting", False,
+                   ctx(inputs=[_sw_in()], rng=range_(fin(0), POS),
+                       redeemer=Constr(0, (I(100), I(181), I(0), B(SW_TRADER))),
+                       sigs=(SW_TRADER,), info=minting(AMMSW_SCRIPT)))]
+
+
+# ------------------------------------------------------------------ lp_mint
+LP_POL = bytes([0xD3]) * 28
+LP_POOL_SCRIPT = bytes([0xD4]) * 28
+LP_POOL_POL = bytes([0xD5]) * 28
+LP_POOL_NAME = b"POOLNFT"
+LP_NAME = b"LP"
+
+
+def _lp_pool_in(assets):
+    return txin(txout(addr_script(LP_POOL_SCRIPT), 2_000_000, assets))
+
+
+def lp_mint_vectors() -> list[Vector]:
+    nft_in = _lp_pool_in([(LP_POOL_POL, LP_POOL_NAME, 1)])
+    lp_in = _lp_pool_in([(LP_POL, LP_NAME, 500)])
+    plain_in = txin(txout(addr_pkh(RANDOM), 2_000_000))
+
+    def lp(tag, amt, mint_entries, inputs, outputs):
+        return ctx(inputs=inputs, outputs=outputs, rng=range_(fin(0), POS),
+                   redeemer=Constr(tag, (I(amt),)), info=minting(LP_POL),
+                   mint=mint_value(*mint_entries))
+
+    V = Vector
+    return [
+        V("A1-mint", True, lp(0, 500, [(LP_POL, LP_NAME, 500)], [nft_in],
+                              [txout(addr_script(LP_POOL_SCRIPT), 2_000_000, [(LP_POL, LP_NAME, 500)])])),
+        V("A2-burn", True, lp(1, 200, [(LP_POL, LP_NAME, -200)], [lp_in],
+                              [txout(addr_pkh(RANDOM), 2_000_000)])),
+        V("R1-mint-zero", False, lp(0, 0, [(LP_POL, LP_NAME, 0)], [nft_in],
+                                   [txout(addr_script(LP_POOL_SCRIPT), 2_000_000, [(LP_POL, LP_NAME, 0)])])),
+        V("R2-mint-qty-mismatch", False, lp(0, 500, [(LP_POL, LP_NAME, 499)], [nft_in],
+                                           [txout(addr_script(LP_POOL_SCRIPT), 2_000_000, [(LP_POL, LP_NAME, 500)])])),
+        V("R3-mint-no-pool-nft", False, lp(0, 500, [(LP_POL, LP_NAME, 500)], [plain_in],
+                                          [txout(addr_script(LP_POOL_SCRIPT), 2_000_000, [(LP_POL, LP_NAME, 500)])])),
+        V("R4-mint-extra-entry", False, lp(0, 500, [(LP_POL, LP_NAME, 500), (LP_POL, b"OTHER", 1)], [nft_in],
+                                          [txout(addr_script(LP_POOL_SCRIPT), 2_000_000, [(LP_POL, LP_NAME, 500)])])),
+        V("R5-mint-output-qty-wrong", False, lp(0, 500, [(LP_POL, LP_NAME, 500)], [nft_in],
+                                               [txout(addr_script(LP_POOL_SCRIPT), 2_000_000, [(LP_POL, LP_NAME, 499)])])),
+        V("R6-mint-output-not-at-pool", False, lp(0, 500, [(LP_POL, LP_NAME, 500)], [nft_in],
+                                                 [txout(addr_pkh(RANDOM), 2_000_000, [(LP_POL, LP_NAME, 500)])])),
+        V("R7-burn-mints-positive", False, lp(1, 200, [(LP_POL, LP_NAME, 200)], [lp_in],
+                                             [txout(addr_pkh(RANDOM), 2_000_000)])),
+        V("R8-burn-exceeds-input", False, lp(1, 200, [(LP_POL, LP_NAME, -200)],
+                                            [_lp_pool_in([(LP_POL, LP_NAME, 100)])],
+                                            [txout(addr_pkh(RANDOM), 2_000_000)])),
+        V("R9-burn-leaves-lp-at-pool", False, lp(1, 200, [(LP_POL, LP_NAME, -200)], [lp_in],
+                                                [txout(addr_script(LP_POOL_SCRIPT), 2_000_000, [(LP_POL, LP_NAME, 50)])])),
+        V("R10-bad-redeemer-tag", False, lp(2, 500, [(LP_POL, LP_NAME, 500)], [nft_in],
+                                           [txout(addr_script(LP_POOL_SCRIPT), 2_000_000, [(LP_POL, LP_NAME, 500)])])),
+    ]
+
+
+def lp_mint_structural() -> list[Vector]:
+    return [Vector("S1-wrong-purpose-spending", False,
+                   ctx(inputs=[_lp_pool_in([(LP_POOL_POL, LP_POOL_NAME, 1)])],
+                       rng=range_(fin(0), POS),
+                       redeemer=Constr(0, (I(500),)),
+                       info=spending(Constr(0, ())),
+                       mint=mint_value((LP_POL, LP_NAME, 500))))]
+
+
+# -------------------------------------------------------------- oracle_feed
+OF_SCRIPT = bytes([0xD6]) * 28
+OF_O1 = bytes([0xD7]) * 28
+OF_O2 = bytes([0xD8]) * 28
+OF_O3 = bytes([0xD9]) * 28
+OF_PRICE, OF_TS, OF_SEQ, OF_WIN = 100, 1_000_000, 7, 60_000
+
+
+def _of_datum(price, ts, seq):
+    return Constr(0, (I(price), I(ts), I(seq)))
+
+
+def oracle_feed_vectors() -> list[Vector]:
+    def of(new_price, new_ts, new_seq, outputs, sigs, rng=None, price=OF_PRICE, ts=OF_TS, seq=OF_SEQ):
+        r = rng if rng is not None else range_(fin(new_ts), fin(new_ts + OF_WIN))
+        return ctx(inputs=[txin(txout(addr_script(OF_SCRIPT), 2_000_000))],
+                   outputs=outputs, rng=r,
+                   redeemer=Constr(0, (I(new_price), I(new_ts), I(new_seq))),
+                   sigs=sigs, info=spending(_of_datum(price, ts, seq)))
+
+    def cont(p, t, s):
+        return txout(addr_script(OF_SCRIPT), 2_000_000, inline=_of_datum(p, t, s))
+
+    nt = OF_TS + 100_000
+    V = Vector
+    return [
+        V("A1-update-quorum2", True, of(105, nt, 8, [cont(105, nt, 8)], (OF_O1, OF_O2))),
+        V("A2-update-quorum3", True, of(99, nt, 8, [cont(99, nt, 8)], (OF_O1, OF_O2, OF_O3))),
+        V("A3-update-exact-window-end", True, of(105, nt, 8, [cont(105, nt, 8)], (OF_O2, OF_O3))),
+        V("R1-quorum-one", False, of(105, nt, 8, [cont(105, nt, 8)], (OF_O1,))),
+        V("R2-ts-not-advancing", False, of(105, OF_TS, 8, [cont(105, OF_TS, 8)], (OF_O1, OF_O2),
+                                          rng=range_(fin(OF_TS), fin(OF_TS + OF_WIN)))),
+        V("R3-seq-skip", False, of(105, nt, 9, [cont(105, nt, 9)], (OF_O1, OF_O2))),
+        V("R4-upper-past-window", False, of(105, nt, 8, [cont(105, nt, 8)], (OF_O1, OF_O2),
+                                           rng=range_(fin(nt), fin(nt + OF_WIN + 1)))),
+        V("R5-lower-before-ts", False, of(105, nt, 8, [cont(105, nt, 8)], (OF_O1, OF_O2),
+                                         rng=range_(fin(nt - 1), fin(nt + OF_WIN)))),
+        V("R6-infinite-upper", False, of(105, nt, 8, [cont(105, nt, 8)], (OF_O1, OF_O2),
+                                        rng=range_(fin(nt), POS))),
+        V("R7-zero-price", False, of(0, nt, 8, [cont(0, nt, 8)], (OF_O1, OF_O2))),
+        V("R8-continuation-price-wrong", False, of(105, nt, 8, [cont(106, nt, 8)], (OF_O1, OF_O2))),
+        V("R9-two-continuations", False, of(105, nt, 8, [cont(105, nt, 8), cont(105, nt, 8)], (OF_O1, OF_O2))),
+        V("R10-unsigned", False, of(105, nt, 8, [cont(105, nt, 8)], ())),
+    ]
+
+
+def oracle_feed_structural() -> list[Vector]:
+    return [Vector("S1-wrong-purpose-minting", False,
+                   ctx(inputs=[txin(txout(addr_script(OF_SCRIPT), 2_000_000))],
+                       rng=range_(fin(0), POS),
+                       redeemer=Constr(0, (I(105), I(OF_TS + 100_000), I(8))),
+                       sigs=(OF_O1, OF_O2), info=minting(OF_SCRIPT)))]
+
+
+# ----------------------------------------------------------------- gov_vote
+GV_SCRIPT_HASH = bytes([0xDB]) * 28
+GV_HOT = bytes([0xDC]) * 28
+GV_OTHER = bytes([0x99]) * 28
+
+
+def _cred_script(h):
+    return Constr(1, (B(h),))
+
+
+def _cred_pubkey(h):
+    return Constr(0, (B(h),))
+
+
+def gov_vote_vectors() -> list[Vector]:
+    dummy = txin(txout(addr_pkh(RANDOM), 2_000_000))
+
+    def gv(choice, who, voter, sigs=(GV_HOT,)):
+        return ctx(inputs=[dummy], rng=range_(fin(0), POS),
+                   redeemer=Constr(0, (I(choice), who)), sigs=sigs,
+                   info=Constr(4, (voter,)))
+
+    drep_ok = Constr(1, (_cred_script(GV_SCRIPT_HASH),))
+    V = Vector
+    return [
+        V("A1-yay", True, gv(1, _cred_script(GV_SCRIPT_HASH), drep_ok)),
+        V("A2-abstain", True, gv(2, _cred_script(GV_SCRIPT_HASH), drep_ok)),
+        V("A3-nay", True, gv(0, _cred_script(GV_SCRIPT_HASH), drep_ok)),
+        V("R1-choice-three", False, gv(3, _cred_script(GV_SCRIPT_HASH), drep_ok)),
+        V("R2-choice-negative", False, gv(-1, _cred_script(GV_SCRIPT_HASH), drep_ok)),
+        V("R3-committee-voter", False, gv(1, _cred_script(GV_SCRIPT_HASH), Constr(0, (_cred_script(GV_SCRIPT_HASH),)))),
+        V("R4-pool-voter", False, gv(1, _cred_script(GV_SCRIPT_HASH), Constr(2, (B(GV_SCRIPT_HASH),)))),
+        V("R5-drep-pubkey-cred", False, gv(1, _cred_script(GV_SCRIPT_HASH), Constr(1, (_cred_pubkey(GV_SCRIPT_HASH),)))),
+        V("R6-drep-wrong-script", False, gv(1, _cred_script(GV_SCRIPT_HASH), Constr(1, (_cred_script(GV_OTHER),)))),
+        V("R7-who-mismatch", False, gv(1, _cred_script(GV_OTHER), drep_ok)),
+        V("R8-unsigned-hot", False, gv(1, _cred_script(GV_SCRIPT_HASH), drep_ok, sigs=())),
+        V("R9-who-pubkey", False, gv(1, _cred_pubkey(GV_SCRIPT_HASH), drep_ok)),
+    ]
+
+
+def gov_vote_structural() -> list[Vector]:
+    dummy = txin(txout(addr_pkh(RANDOM), 2_000_000))
+    return [Vector("S1-wrong-purpose-spending", False,
+                   ctx(inputs=[dummy], rng=range_(fin(0), POS),
+                       redeemer=Constr(0, (I(1), _cred_script(GV_SCRIPT_HASH))),
+                       sigs=(GV_HOT,), info=spending(Constr(0, ()))))]
+
+
+# ------------------------------------------------------------- stake_reward
+SR_SCRIPT_HASH = bytes([0xDD]) * 28
+SR_OWNER = bytes([0xDE]) * 28
+SR_OTHER = bytes([0x99]) * 28
+
+
+def stake_reward_vectors() -> list[Vector]:
+    dummy = txin(txout(addr_pkh(RANDOM), 2_000_000))
+
+    def sr(amt, cred, wdrl_cred, wdrl_amt=5_000_000, sigs=(SR_OWNER,)):
+        wdrls = Map(((wdrl_cred, I(wdrl_amt)),))
+        return ctx(inputs=[dummy], rng=range_(fin(0), POS),
+                   redeemer=Constr(0, (I(amt),)), sigs=sigs,
+                   info=Constr(2, (cred,)), withdrawals=wdrls)
+
+    ok = _cred_script(SR_SCRIPT_HASH)
+    V = Vector
+    return [
+        V("A1-withdraw-partial", True, sr(3_000_000, ok, ok)),
+        V("A2-withdraw-exact", True, sr(5_000_000, ok, ok)),
+        V("R1-zero-amount", False, sr(0, ok, ok)),
+        V("R2-amount-above-withdrawal", False, sr(6_000_000, ok, ok)),
+        V("R3-unsigned-owner", False, sr(3_000_000, ok, ok, sigs=())),
+        V("R4-pubkey-credential", False, sr(3_000_000, _cred_pubkey(SR_OWNER), _cred_pubkey(SR_OWNER))),
+        V("R5-wrong-script-cred", False, sr(3_000_000, _cred_script(SR_OTHER), _cred_script(SR_OTHER))),
+        V("R6-no-withdrawal-for-cred", False, sr(3_000_000, ok, _cred_script(SR_OTHER))),
+    ]
+
+
+def stake_reward_structural() -> list[Vector]:
+    dummy = txin(txout(addr_pkh(RANDOM), 2_000_000))
+    return [Vector("S1-wrong-purpose-spending", False,
+                   ctx(inputs=[dummy], rng=range_(fin(0), POS),
+                       redeemer=Constr(0, (I(3_000_000),)), sigs=(SR_OWNER,),
+                       info=spending(Constr(0, ())),
+                       withdrawals=Map(((_cred_script(SR_SCRIPT_HASH), I(5_000_000)),))))]
+
+
+# ------------------------------------------------------------- bridge_mint
+BR_POL = bytes([0xE0]) * 28
+BR_G1 = bytes([0xE1]) * 28
+BR_G2 = bytes([0xE2]) * 28
+BR_G3 = bytes([0xE3]) * 28
+BR_DEST = bytes([0xF1]) * 28
+BR_WRAP = b"WRAP"
+
+
+def bridge_mint_vectors() -> list[Vector]:
+    plain_in = txin(txout(addr_pkh(RANDOM), 2_000_000))
+    held_in = txin(txout(addr_pkh(RANDOM), 2_000_000, [(BR_POL, BR_WRAP, 500)]))
+
+    def br(redeemer, mint_entries, inputs, outputs, sigs=()):
+        return ctx(inputs=inputs, outputs=outputs, rng=range_(fin(0), POS),
+                   redeemer=redeemer, sigs=sigs, info=minting(BR_POL),
+                   mint=mint_value(*mint_entries))
+
+    def dest_out(qty, who=BR_DEST):
+        return txout(addr_pkh(who), 2_000_000, [(BR_POL, BR_WRAP, qty)])
+
+    V = Vector
+    return [
+        V("A1-mint-quorum2", True, br(Constr(0, (I(500), B(BR_DEST))),
+            [(BR_POL, BR_WRAP, 500)], [plain_in], [dest_out(500)], (BR_G1, BR_G2))),
+        V("A2-mint-quorum3-overpay", True, br(Constr(0, (I(100), B(BR_DEST))),
+            [(BR_POL, BR_WRAP, 100)], [plain_in], [dest_out(150)], (BR_G1, BR_G2, BR_G3))),
+        V("A3-burn", True, br(Constr(1, (I(200),)), [(BR_POL, BR_WRAP, -200)],
+            [held_in], [txout(addr_pkh(RANDOM), 2_000_000)])),
+        V("R1-quorum-one", False, br(Constr(0, (I(500), B(BR_DEST))),
+            [(BR_POL, BR_WRAP, 500)], [plain_in], [dest_out(500)], (BR_G1,))),
+        V("R2-mint-zero", False, br(Constr(0, (I(0), B(BR_DEST))),
+            [(BR_POL, BR_WRAP, 0)], [plain_in], [txout(addr_pkh(BR_DEST), 2_000_000)], (BR_G1, BR_G2))),
+        V("R3-mint-qty-mismatch", False, br(Constr(0, (I(500), B(BR_DEST))),
+            [(BR_POL, BR_WRAP, 499)], [plain_in], [dest_out(500)], (BR_G1, BR_G2))),
+        V("R4-dest-underpaid", False, br(Constr(0, (I(500), B(BR_DEST))),
+            [(BR_POL, BR_WRAP, 500)], [plain_in], [dest_out(499)], (BR_G1, BR_G3))),
+        V("R5-dest-wrong-pkh", False, br(Constr(0, (I(500), B(BR_DEST))),
+            [(BR_POL, BR_WRAP, 500)], [plain_in], [dest_out(500, RANDOM)], (BR_G2, BR_G3))),
+        V("R6-burn-exceeds-input", False, br(Constr(1, (I(200),)), [(BR_POL, BR_WRAP, -200)],
+            [txin(txout(addr_pkh(RANDOM), 2_000_000, [(BR_POL, BR_WRAP, 100)]))],
+            [txout(addr_pkh(RANDOM), 2_000_000)])),
+        V("R7-burn-positive", False, br(Constr(1, (I(200),)), [(BR_POL, BR_WRAP, 200)],
+            [held_in], [txout(addr_pkh(RANDOM), 2_000_000)])),
+        V("R8-mint-extra-entry", False, br(Constr(0, (I(500), B(BR_DEST))),
+            [(BR_POL, BR_WRAP, 500), (BR_POL, b"OTHER", 1)], [plain_in], [dest_out(500)], (BR_G1, BR_G2))),
+        V("R9-bad-redeemer-tag", False, br(Constr(2, (I(500),)), [(BR_POL, BR_WRAP, 500)],
+            [plain_in], [dest_out(500)], (BR_G1, BR_G2))),
+    ]
+
+
+def bridge_mint_structural() -> list[Vector]:
+    return [Vector("S1-wrong-purpose-spending", False,
+                   ctx(inputs=[txin(txout(addr_pkh(RANDOM), 2_000_000))],
+                       rng=range_(fin(0), POS),
+                       redeemer=Constr(0, (I(500), B(BR_DEST))),
+                       sigs=(BR_G1, BR_G2), info=spending(Constr(0, ())),
+                       mint=mint_value((BR_POL, BR_WRAP, 500))))]
+
+
+# ------------------------------------------------------------- royalty_mkt
+ROY_SCRIPT = bytes([0xE8]) * 28
+ROY_SELLER = bytes([0xF2]) * 28
+ROY_RECIP = bytes([0xF3]) * 28
+ROY_PRICE, ROY_PCT, ROY_LOCK = 10_000_000, 10, 2_000_000
+
+
+def _roy_datum(price=ROY_PRICE, pct=ROY_PCT, locked=ROY_LOCK):
+    return Constr(0, (B(ROY_SELLER), B(ROY_RECIP), I(price), I(pct), I(locked)))
+
+
+def royalty_mkt_vectors() -> list[Vector]:
+    def roy(redeemer, outputs, sigs=(), datum=None, ninputs=1):
+        ins = [txin(txout(addr_script(ROY_SCRIPT), ROY_LOCK))] * ninputs
+        return ctx(inputs=ins, outputs=outputs, rng=range_(fin(0), POS),
+                   redeemer=redeemer, sigs=sigs,
+                   info=spending(datum if datum is not None else _roy_datum()))
+
+    buy = [txout(addr_pkh(ROY_SELLER), 9_000_000), txout(addr_pkh(ROY_RECIP), 1_000_000)]
+    V = Vector
+    return [
+        V("A1-buy-exact", True, roy(Constr(0, ()), buy)),
+        V("A2-buy-overpay", True, roy(Constr(0, ()),
+            [txout(addr_pkh(ROY_SELLER), 10_000_000), txout(addr_pkh(ROY_RECIP), 1_500_000)])),
+        V("A3-cancel", True, roy(Constr(1, ()), [txout(addr_pkh(ROY_SELLER), ROY_LOCK)], (ROY_SELLER,))),
+        V("R1-seller-underpaid", False, roy(Constr(0, ()),
+            [txout(addr_pkh(ROY_SELLER), 8_999_999), txout(addr_pkh(ROY_RECIP), 1_000_000)])),
+        V("R2-royalty-underpaid", False, roy(Constr(0, ()),
+            [txout(addr_pkh(ROY_SELLER), 9_000_000), txout(addr_pkh(ROY_RECIP), 999_999)])),
+        V("R3-pct-over-100", False, roy(Constr(0, ()), buy, datum=_roy_datum(pct=101))),
+        V("R4-price-zero", False, roy(Constr(0, ()), buy, datum=_roy_datum(price=0))),
+        V("R5-cancel-unsigned", False, roy(Constr(1, ()), [txout(addr_pkh(ROY_SELLER), ROY_LOCK)])),
+        V("R6-cancel-underpaid", False, roy(Constr(1, ()), [txout(addr_pkh(ROY_SELLER), ROY_LOCK - 1)], (ROY_SELLER,))),
+        V("R7-buy-back-at-script", False, roy(Constr(0, ()),
+            buy + [txout(addr_script(ROY_SCRIPT), ROY_LOCK)])),
+        V("R8-bad-redeemer-tag", False, roy(Constr(2, ()), buy)),
+        V("R9-two-script-inputs", False, roy(Constr(0, ()), buy, ninputs=2)),
+    ]
+
+
+def royalty_mkt_structural() -> list[Vector]:
+    return [Vector("S1-wrong-purpose-minting", False,
+                   ctx(inputs=[txin(txout(addr_script(ROY_SCRIPT), ROY_LOCK))],
+                       rng=range_(fin(0), POS), redeemer=Constr(0, ()),
+                       info=minting(ROY_SCRIPT)))]
+
+
+# ------------------------------------------------------------ dao_treasury
+DAO_SCRIPT = bytes([0xE9]) * 28
+DAO_C1 = bytes([0xE4]) * 28
+DAO_C2 = bytes([0xE5]) * 28
+DAO_C3 = bytes([0xE6]) * 28
+DAO_RECIP = bytes([0xF4]) * 28
+DAO_AMT, DAO_DL, DAO_LOCK = 5_000_000, 1_000_000, 20_000_000
+
+
+def _dao_datum(amount=DAO_AMT, deadline=DAO_DL, locked=DAO_LOCK):
+    return Constr(0, (B(DAO_RECIP), I(amount), I(deadline), I(locked)))
+
+
+def dao_treasury_vectors() -> list[Vector]:
+    def dao(redeemer, outputs, sigs=(), rng=None, datum=None):
+        r = rng if rng is not None else range_(fin(DAO_DL + 1), POS)
+        return ctx(inputs=[txin(txout(addr_script(DAO_SCRIPT), DAO_LOCK))],
+                   outputs=outputs, rng=r, redeemer=redeemer, sigs=sigs,
+                   info=spending(datum if datum is not None else _dao_datum()))
+
+    V = Vector
+    return [
+        V("A1-execute-quorum2", True, dao(Constr(0, ()),
+            [txout(addr_pkh(DAO_RECIP), DAO_AMT)], (DAO_C1, DAO_C2))),
+        V("A2-execute-quorum3-overpay", True, dao(Constr(0, ()),
+            [txout(addr_pkh(DAO_RECIP), DAO_AMT + 1_000_000)], (DAO_C1, DAO_C2, DAO_C3))),
+        V("A3-cancel-quorum2", True, dao(Constr(1, ()),
+            [txout(addr_pkh(DAO_C1), DAO_LOCK)], (DAO_C2, DAO_C3), rng=range_(fin(0), POS))),
+        V("R1-quorum-one", False, dao(Constr(0, ()),
+            [txout(addr_pkh(DAO_RECIP), DAO_AMT)], (DAO_C1,))),
+        V("R2-execute-at-deadline", False, dao(Constr(0, ()),
+            [txout(addr_pkh(DAO_RECIP), DAO_AMT)], (DAO_C1, DAO_C2),
+            rng=range_(fin(DAO_DL), POS))),
+        V("R3-execute-underpaid", False, dao(Constr(0, ()),
+            [txout(addr_pkh(DAO_RECIP), DAO_AMT - 1)], (DAO_C1, DAO_C3))),
+        V("R4-amount-zero", False, dao(Constr(0, ()),
+            [txout(addr_pkh(DAO_RECIP), DAO_AMT)], (DAO_C1, DAO_C2),
+            datum=_dao_datum(amount=0))),
+        V("R5-cancel-quorum-one", False, dao(Constr(1, ()),
+            [txout(addr_pkh(DAO_C1), DAO_LOCK)], (DAO_C1,), rng=range_(fin(0), POS))),
+        V("R6-cancel-underpaid", False, dao(Constr(1, ()),
+            [txout(addr_pkh(DAO_C1), DAO_LOCK - 1)], (DAO_C1, DAO_C2), rng=range_(fin(0), POS))),
+        V("R7-execute-back-at-script", False, dao(Constr(0, ()),
+            [txout(addr_pkh(DAO_RECIP), DAO_AMT), txout(addr_script(DAO_SCRIPT), DAO_LOCK)],
+            (DAO_C1, DAO_C2))),
+        V("R8-bad-redeemer-tag", False, dao(Constr(2, ()),
+            [txout(addr_pkh(DAO_RECIP), DAO_AMT)], (DAO_C1, DAO_C2))),
+    ]
+
+
+def dao_treasury_structural() -> list[Vector]:
+    return [Vector("S1-wrong-purpose-minting", False,
+                   ctx(inputs=[txin(txout(addr_script(DAO_SCRIPT), DAO_LOCK))],
+                       rng=range_(fin(DAO_DL + 1), POS), redeemer=Constr(0, ()),
+                       sigs=(DAO_C1, DAO_C2), info=minting(DAO_SCRIPT)))]
+
+
+# -------------------------------------------------------------- thread_nft
+TH_POL = bytes([0xEA]) * 28
+TH_OWNER = bytes([0xE7]) * 28
+TH_SEED_TXID = bytes([0xAA]) * 32
+TH_SEED_IDX = 7
+TH_NAME = b"THREAD"
+
+
+def thread_nft_vectors() -> list[Vector]:
+    plain_out = txout(addr_pkh(RANDOM), 2_000_000)
+    seed_in = txin_ref(plain_out, ref(TH_SEED_TXID, TH_SEED_IDX))
+    plain_in = txin(plain_out)
+
+    def th(tag, mint_entries, inputs, sigs=(), refs=()):
+        return ctx(inputs=inputs, outputs=[plain_out], rng=range_(fin(0), POS),
+                   redeemer=Constr(tag, ()), sigs=sigs, info=minting(TH_POL),
+                   mint=mint_value(*mint_entries), reference_inputs=refs)
+
+    V = Vector
+    return [
+        V("A1-mint-seed", True, th(0, [(TH_POL, TH_NAME, 1)], [seed_in])),
+        V("A2-burn-owner", True, th(1, [(TH_POL, TH_NAME, -1)], [plain_in], (TH_OWNER,))),
+        V("R1-mint-wrong-seed-index", False, th(0, [(TH_POL, TH_NAME, 1)],
+            [txin_ref(plain_out, ref(TH_SEED_TXID, 0))])),
+        V("R2-mint-qty-two", False, th(0, [(TH_POL, TH_NAME, 2)], [seed_in])),
+        V("R3-mint-no-entry", False, th(0, [], [seed_in])),
+        V("R4-burn-unsigned", False, th(1, [(TH_POL, TH_NAME, -1)], [plain_in])),
+        V("R5-burn-qty-minus-two", False, th(1, [(TH_POL, TH_NAME, -2)], [plain_in], (TH_OWNER,))),
+        V("R6-mint-extra-entry", False, th(0, [(TH_POL, TH_NAME, 1), (TH_POL, b"OTHER", 1)], [seed_in])),
+        V("R7-seed-only-as-reference", False, th(0, [(TH_POL, TH_NAME, 1)], [plain_in], refs=[seed_in])),
+        V("R8-bad-redeemer-tag", False, th(2, [(TH_POL, TH_NAME, 1)], [seed_in])),
+    ]
+
+
+def thread_nft_structural() -> list[Vector]:
+    return [Vector("S1-wrong-purpose-spending", False,
+                   ctx(inputs=[txin_ref(txout(addr_pkh(RANDOM), 2_000_000),
+                                         ref(TH_SEED_TXID, TH_SEED_IDX))],
+                       rng=range_(fin(0), POS), redeemer=Constr(0, ()),
+                       info=spending(Constr(0, ())),
+                       mint=mint_value((TH_POL, TH_NAME, 1))))]
+
+
+# ------------------------------------------------------------- batch_order
+BA_SCRIPT = bytes([0xEB]) * 28
+BA_OWNER = bytes([0xF5]) * 28
+BA_BATCHER = bytes([0xF6]) * 28
+BA_MINOUT, BA_MAXFEE, BA_LOCK = 5_000_000, 200_000, 10_000_000
+
+
+def _ba_datum(minout=BA_MINOUT, maxfee=BA_MAXFEE, locked=BA_LOCK):
+    return Constr(0, (B(BA_OWNER), B(BA_BATCHER), I(minout), I(maxfee), I(locked)))
+
+
+def batch_order_vectors() -> list[Vector]:
+    def ba(redeemer, outputs, sigs=(), datum=None):
+        return ctx(inputs=[txin(txout(addr_script(BA_SCRIPT), BA_LOCK))],
+                   outputs=outputs, rng=range_(fin(0), POS),
+                   redeemer=redeemer, sigs=sigs,
+                   info=spending(datum if datum is not None else _ba_datum()))
+
+    V = Vector
+    return [
+        V("A1-fill-exact-fee", True, ba(Constr(0, ()),
+            [txout(addr_pkh(BA_OWNER), BA_MINOUT), txout(addr_pkh(BA_BATCHER), BA_MAXFEE)],
+            (BA_BATCHER,))),
+        V("A2-fill-zero-fee", True, ba(Constr(0, ()),
+            [txout(addr_pkh(BA_OWNER), BA_MINOUT)], (BA_BATCHER,))),
+        V("A3-cancel", True, ba(Constr(1, ()), [txout(addr_pkh(BA_OWNER), BA_LOCK)], (BA_OWNER,))),
+        V("R1-fill-unsigned", False, ba(Constr(0, ()),
+            [txout(addr_pkh(BA_OWNER), BA_MINOUT), txout(addr_pkh(BA_BATCHER), BA_MAXFEE)])),
+        V("R2-owner-underpaid", False, ba(Constr(0, ()),
+            [txout(addr_pkh(BA_OWNER), BA_MINOUT - 1), txout(addr_pkh(BA_BATCHER), BA_MAXFEE)],
+            (BA_BATCHER,))),
+        V("R3-fee-over-cap", False, ba(Constr(0, ()),
+            [txout(addr_pkh(BA_OWNER), BA_MINOUT), txout(addr_pkh(BA_BATCHER), BA_MAXFEE + 1)],
+            (BA_BATCHER,))),
+        V("R4-cancel-unsigned", False, ba(Constr(1, ()), [txout(addr_pkh(BA_OWNER), BA_LOCK)])),
+        V("R5-cancel-underpaid", False, ba(Constr(1, ()),
+            [txout(addr_pkh(BA_OWNER), BA_LOCK - 1)], (BA_OWNER,))),
+        V("R6-fill-back-at-script", False, ba(Constr(0, ()),
+            [txout(addr_pkh(BA_OWNER), BA_MINOUT), txout(addr_script(BA_SCRIPT), BA_LOCK)],
+            (BA_BATCHER,))),
+        V("R7-bad-redeemer-tag", False, ba(Constr(2, ()),
+            [txout(addr_pkh(BA_OWNER), BA_MINOUT)], (BA_BATCHER,))),
+    ]
+
+
+def batch_order_structural() -> list[Vector]:
+    return [Vector("S1-wrong-purpose-minting", False,
+                   ctx(inputs=[txin(txout(addr_script(BA_SCRIPT), BA_LOCK))],
+                       rng=range_(fin(0), POS), redeemer=Constr(0, ()),
+                       sigs=(BA_BATCHER,), info=minting(BA_SCRIPT)))]
+
+
 WORKLOADS = {
     "escrow3": escrow3_vectors,
     "propose20": propose20_vectors,
@@ -1288,6 +2101,21 @@ WORKLOADS = {
     "vault_v3": vault_v3_vectors,
     "pricebet": pricebet_vectors,
     "midgard_sig": midgard_sig_vectors,
+    "lend_liquid": lend_liquid_vectors,
+    "order_fill": order_fill_vectors,
+    "auction_bid": auction_bid_vectors,
+    "stream_pay": stream_pay_vectors,
+    "subs_pay": subs_pay_vectors,
+    "amm_swap": amm_swap_vectors,
+    "lp_mint": lp_mint_vectors,
+    "oracle_feed": oracle_feed_vectors,
+    "gov_vote": gov_vote_vectors,
+    "stake_reward": stake_reward_vectors,
+    "bridge_mint": bridge_mint_vectors,
+    "royalty_mkt": royalty_mkt_vectors,
+    "dao_treasury": dao_treasury_vectors,
+    "thread_nft": thread_nft_vectors,
+    "batch_order": batch_order_vectors,
 }
 
 STRUCTURAL = {
@@ -1306,6 +2134,21 @@ STRUCTURAL = {
     "vault_v3": vault_v3_structural,
     "pricebet": pricebet_structural,
     "midgard_sig": midgard_sig_structural,
+    "lend_liquid": lend_liquid_structural,
+    "order_fill": order_fill_structural,
+    "auction_bid": auction_bid_structural,
+    "stream_pay": stream_pay_structural,
+    "subs_pay": subs_pay_structural,
+    "amm_swap": amm_swap_structural,
+    "lp_mint": lp_mint_structural,
+    "oracle_feed": oracle_feed_structural,
+    "gov_vote": gov_vote_structural,
+    "stake_reward": stake_reward_structural,
+    "bridge_mint": bridge_mint_structural,
+    "royalty_mkt": royalty_mkt_structural,
+    "dao_treasury": dao_treasury_structural,
+    "thread_nft": thread_nft_structural,
+    "batch_order": batch_order_structural,
 }
 
 if __name__ == "__main__":

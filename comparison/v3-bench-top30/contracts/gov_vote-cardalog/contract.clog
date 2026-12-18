@@ -1,0 +1,31 @@
+% CIP-1694 DRep voting (Top-30 #24, Wave 2A
+% Batch 2). VOTING. The voter must be a DRep voter
+% whose credential is the baked script credential
+% (0xDB*28), the redeemer must name that same
+% credential, the baked hot key (0xDC*28) must
+% sign, and the choice must be 0 (nay), 1 (yay) or
+% 2 (abstain). Redeemer Constr 0 [choice, who].
+% Committee and stake-pool voters, and public-key
+% DRep credentials, reject.
+:- module(gov_vote, [vote/1]).
+:- use_module(cardano_plutus_v3).
+
+:- data cred/0 = [
+     pubkey_cred(bytes) -> constr(0),
+     script_cred(bytes) -> constr(1)
+   ].
+:- data voter/0 = [
+     committee_voter(cred) -> constr(0),
+     drep_voter(cred) -> constr(1),
+     pool_voter(bytes) -> constr(2)
+   ].
+:- data vote/2 = [vote(integer, cred) -> constr(0)].
+
+:- mode(vote(in), semidet).
+vote(script_context(Tx, Redeemer, voting_script(RawVoter))) :-
+    decode_data(Redeemer, vote(Choice, script_cred(Who))),
+    Who = bytes('dbdbdbdbdbdbdbdbdbdbdbdbdbdbdbdbdbdbdbdbdbdbdbdbdbdbdbdb'),
+    Choice >= 0,
+    Choice =< 2,
+    tx_signed_by(Tx, pkh('dcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdc')),
+    decode_data(RawVoter, drep_voter(script_cred(Who))).

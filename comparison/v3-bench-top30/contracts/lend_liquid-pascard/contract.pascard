@@ -1,0 +1,153 @@
+{ Collateralized lending and liquidation
+  (Top-30 #16, Batch Wave 2A). SPENDING. Datum
+  Constr 0 [borrower, lender, collateral, debt,
+  ratioNum, ratioDen, deadline]. Redeemer Constr 0
+  [amt] Borrow | Constr 1 [amt] Repay | Constr 2 []
+  Liquidate. Exactly one input at this script, its
+  lovelace equals collateral. Borrow needs the borrower
+  signature, a positive amount paid to the borrower, and
+  collateral*ratioDen at least the new debt times
+  ratioNum, with one continuation holding collateral
+  minus amt and the increased debt. Repay needs the
+  borrower signature, a positive amount not above the
+  debt paid to the lender, and one continuation holding
+  collateral plus amt and the decreased debt. Liquidate
+  needs a positive unhealthy debt (collateral*ratioDen
+  below debt*ratioNum), validity starting after the
+  deadline, nothing back here, and the lender paid at
+  least the debt. }
+program LendLiquid;
+uses PlutusV3;
+plutus v3;
+
+type
+  TState = record [constr 0]
+    Borrower : TPubKeyHash;
+    Lender   : TPubKeyHash;
+    Collateral : Integer;
+    Debt     : Integer;
+    RatioNum : Integer;
+    RatioDen : Integer;
+    Deadline : Integer;
+  end;
+
+  TAction = (
+    Borrow    [constr 0] (Amt : Integer),
+    Repay     [constr 1] (Amt : Integer),
+    Liquidate [constr 2]
+  );
+
+params Ctx: TScriptContext;
+
+var
+  Spend  : TSpendingScript;
+  Datum  : TState;
+  Action : TAction;
+  Own    : TScriptHash;
+  Inp    : Data;
+  Out    : TTxOut;
+  NIn    : Integer;
+  InAda  : Integer;
+  NOut   : Integer;
+  Cont   : TTxOut;
+  Next   : TState;
+  Paid   : Integer;
+
+begin
+  Spend  := Ctx.ScriptInfo as TSpendingScript;
+  Datum  := Spend.Datum as TState;
+  Action := Ctx.Redeemer as TAction;
+  Own    := OwnScriptHash(Ctx.TxInfo, Spend.TxOutRef);
+
+  NIn := 0;
+  InAda := 0;
+  for Inp in Ctx.TxInfo.Inputs do
+    if Inp.Output.ScriptHash = SomeScript(Own) then
+    begin
+      NIn := NIn + 1;
+      InAda := Inp.Output.Lovelace
+    end;
+  require(NIn = 1);
+  require(InAda = Datum.Collateral);
+  require(Datum.RatioDen > 0);
+
+  case Action of
+    Borrow(Amt):
+      begin
+        require(SignedBy(Ctx.TxInfo, Datum.Borrower));
+        require(Amt > 0);
+        require(Datum.Collateral * Datum.RatioDen
+          >= (Datum.Debt + Amt) * Datum.RatioNum);
+        Paid := 0;
+        for Out in Ctx.TxInfo.Outputs do
+          if Out.PaymentKey = SomeKey(Datum.Borrower) then
+            Paid := Paid + Out.Lovelace;
+        require(Paid >= Amt);
+        NOut := 0;
+        for Out in Ctx.TxInfo.Outputs do
+          if Out.ScriptHash = SomeScript(Own) then
+          begin
+            NOut := NOut + 1;
+            Cont := Out
+          end;
+        require(NOut = 1);
+        require(Cont.Lovelace = Datum.Collateral - Amt);
+        Next := Cont.InlineDatum as TState;
+        require(Next.Borrower = Datum.Borrower);
+        require(Next.Lender = Datum.Lender);
+        require(Next.Collateral = Datum.Collateral);
+        require(Next.Debt = Datum.Debt + Amt);
+        require(Next.RatioNum = Datum.RatioNum);
+        require(Next.RatioDen = Datum.RatioDen);
+        require(Next.Deadline = Datum.Deadline);
+        accept
+      end;
+
+    Repay(Amt):
+      begin
+        require(SignedBy(Ctx.TxInfo, Datum.Borrower));
+        require(Amt > 0);
+        require(Amt <= Datum.Debt);
+        Paid := 0;
+        for Out in Ctx.TxInfo.Outputs do
+          if Out.PaymentKey = SomeKey(Datum.Lender) then
+            Paid := Paid + Out.Lovelace;
+        require(Paid >= Amt);
+        NOut := 0;
+        for Out in Ctx.TxInfo.Outputs do
+          if Out.ScriptHash = SomeScript(Own) then
+          begin
+            NOut := NOut + 1;
+            Cont := Out
+          end;
+        require(NOut = 1);
+        require(Cont.Lovelace = Datum.Collateral + Amt);
+        Next := Cont.InlineDatum as TState;
+        require(Next.Borrower = Datum.Borrower);
+        require(Next.Lender = Datum.Lender);
+        require(Next.Collateral = Datum.Collateral);
+        require(Next.Debt = Datum.Debt - Amt);
+        require(Next.RatioNum = Datum.RatioNum);
+        require(Next.RatioDen = Datum.RatioDen);
+        require(Next.Deadline = Datum.Deadline);
+        accept
+      end;
+
+    Liquidate:
+      begin
+        require(Datum.Debt > 0);
+        require(Datum.Collateral * Datum.RatioDen
+          < Datum.Debt * Datum.RatioNum);
+        require(StartsAfter(Ctx.TxInfo.Validity, Datum.Deadline));
+        Paid := 0;
+        for Out in Ctx.TxInfo.Outputs do
+        begin
+          require(Out.ScriptHash <> SomeScript(Own));
+          if Out.PaymentKey = SomeKey(Datum.Lender) then
+            Paid := Paid + Out.Lovelace
+        end;
+        require(Paid >= Datum.Debt);
+        accept
+      end
+  end
+end.

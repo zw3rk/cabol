@@ -1,0 +1,155 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. TOP30-BATCH-ORDER.
+       AUTHOR. "TOP30-WAVE2A".
+       DATE-WRITTEN. "2026-12-18".
+       SCRIPT-PURPOSE. SPENDING.
+      *
+      * Batcher fee/order aggregation
+      * (Top-30 #30, Wave 2A Batch 3). Datum
+      * Constr 0 [owner, batcher, minOut,
+      * maxFee, locked]. Redeemer Constr 0 Fill
+      * | Constr 1 Cancel. Exactly one input at
+      * this script, nothing back at this
+      * script. Fill needs the batcher
+      * signature, at least minOut paid to the
+      * owner, and at most maxFee paid to the
+      * batcher. Cancel needs the owner
+      * signature and at least locked paid to
+      * the owner.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-CONST.
+          05 WS-ADA-POL PIC X(1) VALUE x"".
+          05 WS-ADA-NAME PIC X(1) VALUE x"".
+       01 WS-DAT.
+          05 WS-OWNER PIC X(28).
+          05 WS-BATCHER PIC X(28).
+          05 WS-MINOUT PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-MAXFEE PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-LOCK PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-WORK.
+          05 WS-ACT PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-IDX PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-LEN PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NIN PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NOUT PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-PAID PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-TAG PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OWN PIC X(28).
+          05 WS-HASH PIC X(28).
+          05 WS-ADDR USAGE DATA.
+          05 WS-CRED USAGE DATA.
+          05 WS-OOUT USAGE DATA.
+      *
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT USAGE DATA TAG 0.
+          02 TX-INFO USAGE DATA TAG 0.
+             03 BAT-INPUTS USAGE DATA OCCURS DYNAMIC.
+             03 FILLER USAGE DATA.
+             03 BAT-OUTPUTS USAGE DATA OCCURS DYNAMIC.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+          02 BAT-REDEEMER USAGE DATA.
+          02 SPENDING-INFO USAGE DATA TAG SPENDING.
+             03 FILLER USAGE DATA TAG 0.
+             03 BAT-DATUM USAGE DATA TAG 0 OPTIONAL.
+      *
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       VALIDATE-BATCH.
+           IF BAT-DATUM IS OMITTED
+              REJECT BECAUSE "SPENDING DATUM IS REQUIRED"
+           END-IF
+           CALL "data-constr-tag"
+              USING BAT-REDEEMER RETURNING WS-ACT
+           CALL "data-constr-field-bytes"
+              USING BAT-DATUM 0 RETURNING WS-OWNER
+           CALL "data-constr-field-bytes"
+              USING BAT-DATUM 1 RETURNING WS-BATCHER
+           CALL "data-constr-field-int"
+              USING BAT-DATUM 2 RETURNING WS-MINOUT
+           CALL "data-constr-field-int"
+              USING BAT-DATUM 3 RETURNING WS-MAXFEE
+           CALL "data-constr-field-int"
+              USING BAT-DATUM 4 RETURNING WS-LOCK
+           CALL "own-script-hash" RETURNING WS-OWN
+           PERFORM COUNT-SCRIPT-INPUTS
+           IF WS-NIN IS NOT EQUAL TO 1
+              REJECT BECAUSE "EXACTLY ONE BATCH INPUT"
+           END-IF
+           CALL "count-tx-outputs-at-script"
+              USING WS-OWN RETURNING WS-NOUT
+           IF WS-NOUT IS NOT EQUAL TO 0
+              REJECT BECAUSE "NOTHING MAY REMAIN AT THE SCRIPT"
+           END-IF
+           EVALUATE WS-ACT
+              WHEN 0
+                 PERFORM FILL-ARM
+              WHEN 1
+                 PERFORM CANCEL-ARM
+              WHEN OTHER
+                 REJECT BECAUSE "UNKNOWN BATCH ACTION"
+           END-EVALUATE
+           ACCEPT.
+      *
+       FILL-ARM.
+           VALIDATE SIGNATURE OF WS-BATCHER
+           CALL "value-paid-to-pubkey"
+              USING WS-OWNER WS-ADA-POL WS-ADA-NAME
+              RETURNING WS-PAID
+           IF WS-PAID IS LESS THAN WS-MINOUT
+              REJECT BECAUSE "OWNER MUST BE PAID"
+           END-IF
+           CALL "value-paid-to-pubkey"
+              USING WS-BATCHER WS-ADA-POL WS-ADA-NAME
+              RETURNING WS-PAID
+           IF WS-PAID IS GREATER THAN WS-MAXFEE
+              REJECT BECAUSE "BATCHER FEE EXCEEDS CAP"
+           END-IF.
+      *
+       CANCEL-ARM.
+           VALIDATE SIGNATURE OF WS-OWNER
+           CALL "value-paid-to-pubkey"
+              USING WS-OWNER WS-ADA-POL WS-ADA-NAME
+              RETURNING WS-PAID
+           IF WS-PAID IS LESS THAN WS-LOCK
+              REJECT BECAUSE "OWNER MUST BE REPAID"
+           END-IF.
+      *
+       COUNT-SCRIPT-INPUTS.
+           MOVE 0 TO WS-NIN
+           COMPUTE WS-LEN = LENGTH OF BAT-INPUTS
+           PERFORM VARYING WS-IDX FROM 1 BY 1
+               UNTIL WS-IDX > WS-LEN
+               CALL "data-constr-field-data"
+                   USING BAT-INPUTS(WS-IDX) 1 RETURNING WS-OOUT
+               CALL "data-constr-field-data"
+                   USING WS-OOUT 0 RETURNING WS-ADDR
+               CALL "data-constr-field-data"
+                   USING WS-ADDR 0 RETURNING WS-CRED
+               CALL "data-constr-tag" USING WS-CRED RETURNING WS-TAG
+               IF WS-TAG IS EQUAL TO 1
+                   CALL "data-constr-field-bytes"
+                       USING WS-CRED 0 RETURNING WS-HASH
+                   IF FUNCTION EQUALS-BYTES(WS-HASH, WS-OWN)
+                       ADD 1 TO WS-NIN
+                   END-IF
+               END-IF
+           END-PERFORM.
+      *
+       END CONTRACT TOP30-BATCH-ORDER.

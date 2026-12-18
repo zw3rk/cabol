@@ -1,0 +1,126 @@
+' Streaming linear payment channel (Top-30 #19,
+' Batch Wave 2A). SPENDING. Datum Constr 0 [sender,
+' receiver, rate, start, cap, claimed], rate in lovelace
+' per millisecond. Redeemer Constr 0 [] Claim |
+' Constr 1 [] Close. Exactly one input at this script,
+' its lovelace equals cap. Claim needs the receiver
+' signature, a finite validity lower bound at or after
+' start, vested = min(cap, rate*(lower-start)) strictly
+' above claimed, at least the newly vested amount paid
+' to the receiver, and one continuation holding the
+' unclaimed remainder with claimed advanced. Close needs
+' the sender signature, a lower bound at or after the
+' full-vesting end, nothing back here, and the receiver
+' paid at least cap minus claimed.
+CONTRACT StreamPay
+TARGET Cardano.PlutusV3
+
+CHOICE Edge
+  CASE NegInf CONSTR 0
+  CASE Finite(Time AS Integer) CONSTR 1
+  CASE PosInf CONSTR 2
+END CHOICE
+
+TYPE Bound CONSTR 0
+  Pos AS Edge
+  Closed AS Boolean
+END TYPE
+
+TYPE Span CONSTR 0
+  Lower AS Bound
+  Upper AS Bound
+END TYPE
+
+TYPE StreamState CONSTR 0
+  Sender AS PaymentKeyHash
+  Receiver AS PaymentKeyHash
+  Rate AS Integer
+  StartTime AS Integer
+  Cap AS Integer
+  Claimed AS Integer
+END TYPE
+
+CHOICE StreamAction
+  CASE Claim CONSTR 0
+  CASE Close CONSTR 1
+END CHOICE
+
+VALIDATOR SpendStream SPENDING CONTEXT Ctx
+  DIM D AS StreamState = Ctx.Datum
+  DIM Act AS StreamAction = Ctx.Redeemer
+  DIM Own AS ScriptHash = Ctx.OwnScriptHash
+  DIM NIn AS Integer = 0
+  DIM InAda AS Integer = 0
+  FOR EACH Inp IN Ctx.Inputs
+    IF IN_AT_SCRIPT(Inp, Own) THEN
+      NIn = NIn + 1
+      InAda = IN_LOVELACE(Inp)
+    END IF
+  NEXT Inp
+  REQUIRE NIn = 1
+  REQUIRE InAda = D.Cap
+  REQUIRE D.Rate > 0
+  DIM Iv AS Span = Ctx.RawValidity
+  DIM Lower AS Integer = 0
+  SELECT CASE Iv.Lower.Pos
+    CASE Finite(T)
+      Lower = T
+    CASE ELSE
+      REJECT
+  END SELECT
+  SELECT CASE Act
+    CASE Claim
+      REQUIRE D.Receiver IN Ctx.Signers
+      REQUIRE Lower >= D.StartTime
+      DIM Raw AS Integer = D.Rate * (Lower - D.StartTime)
+      DIM Vested AS Integer = Raw
+      IF Raw > D.Cap THEN
+        Vested = D.Cap
+      END IF
+      DIM Payable AS Integer = Vested - D.Claimed
+      REQUIRE Payable > 0
+      DIM Paid AS Integer = 0
+      FOR EACH Out IN Ctx.Outputs
+        IF OUTPUT_PAYS_PKH(Out, D.Receiver) THEN
+          Paid = Paid + Out.Lovelace
+        END IF
+      NEXT Out
+      REQUIRE Paid >= Payable
+      DIM NOut AS Integer = 0
+      FOR EACH Out IN Ctx.Outputs
+        IF OUTPUT_AT_SCRIPT(Out, Own) THEN
+          NOut = NOut + 1
+          REQUIRE Out.Lovelace = D.Cap - Payable
+          DIM NextDatum AS StreamState = OUTPUT_INLINE_DATUM(Out, StreamState)
+          REQUIRE NextDatum.Sender = D.Sender
+          REQUIRE NextDatum.Receiver = D.Receiver
+          REQUIRE NextDatum.Rate = D.Rate
+          REQUIRE NextDatum.StartTime = D.StartTime
+          REQUIRE NextDatum.Cap = D.Cap - Payable
+          REQUIRE NextDatum.Claimed = D.Claimed + Payable
+        END IF
+      NEXT Out
+      REQUIRE NOut = 1
+      ACCEPT
+    CASE Close
+      REQUIRE D.Sender IN Ctx.Signers
+      DIM EndAt AS Integer = D.StartTime + FLOORDIV(D.Cap, D.Rate)
+      REQUIRE Lower >= EndAt
+      DIM Back AS Integer = 0
+      DIM Paid2 AS Integer = 0
+      FOR EACH Out IN Ctx.Outputs
+        IF OUTPUT_AT_SCRIPT(Out, Own) THEN
+          Back = Back + 1
+        END IF
+        IF OUTPUT_PAYS_PKH(Out, D.Receiver) THEN
+          Paid2 = Paid2 + Out.Lovelace
+        END IF
+      NEXT Out
+      REQUIRE Back = 0
+      REQUIRE Paid2 >= D.Cap - D.Claimed
+      ACCEPT
+    CASE ELSE
+      REJECT
+  END SELECT
+END VALIDATOR
+END CONTRACT

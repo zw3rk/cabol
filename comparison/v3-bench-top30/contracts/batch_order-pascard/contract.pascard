@@ -1,0 +1,85 @@
+{ Batcher fee/order aggregation (Top-30 #30,
+  Wave 2A Batch 3). SPENDING. Datum Constr 0
+  [owner, batcher, minOut, maxFee, locked].
+  Redeemer Constr 0 Fill | Constr 1 Cancel.
+  Exactly one input at this script, nothing back
+  at this script. Fill needs the batcher
+  signature, at least minOut paid to the owner,
+  and at most maxFee paid to the batcher.
+  Cancel needs the owner signature and at least
+  locked paid to the owner. }
+program BatchOrder;
+uses PlutusV3;
+plutus v3;
+
+type
+  TState = record [constr 0]
+    Owner   : TPubKeyHash;
+    Batcher : TPubKeyHash;
+    MinOut  : Integer;
+    MaxFee  : Integer;
+    Locked  : Integer;
+  end;
+
+  TAction = (
+    Fill   [constr 0],
+    Cancel [constr 1]
+  );
+
+params Ctx: TScriptContext;
+
+var
+  Spend   : TSpendingScript;
+  Datum   : TState;
+  Action  : TAction;
+  Own     : TScriptHash;
+  Inp     : Data;
+  Out     : TTxOut;
+  NIn     : Integer;
+  Back    : Integer;
+  PaidO   : Integer;
+  PaidB   : Integer;
+
+begin
+  Spend  := Ctx.ScriptInfo as TSpendingScript;
+  Datum  := Spend.Datum as TState;
+  Action := Ctx.Redeemer as TAction;
+  Own    := OwnScriptHash(Ctx.TxInfo, Spend.TxOutRef);
+
+  NIn := 0;
+  for Inp in Ctx.TxInfo.Inputs do
+    if Inp.Output.ScriptHash = SomeScript(Own) then
+      NIn := NIn + 1;
+  require(NIn = 1);
+
+  Back := 0;
+  PaidO := 0;
+  PaidB := 0;
+  for Out in Ctx.TxInfo.Outputs do
+  begin
+    if Out.ScriptHash = SomeScript(Own) then
+      Back := Back + 1;
+    if Out.PaymentKey = SomeKey(Datum.Owner) then
+      PaidO := PaidO + Out.Lovelace;
+    if Out.PaymentKey = SomeKey(Datum.Batcher) then
+      PaidB := PaidB + Out.Lovelace
+  end;
+  require(Back = 0);
+
+  case Action of
+    Fill:
+      begin
+        require(SignedBy(Ctx.TxInfo, Datum.Batcher));
+        require(PaidO >= Datum.MinOut);
+        require(PaidB <= Datum.MaxFee);
+        accept
+      end;
+
+    Cancel:
+      begin
+        require(SignedBy(Ctx.TxInfo, Datum.Owner));
+        require(PaidO >= Datum.Locked);
+        accept
+      end
+  end
+end.

@@ -1,0 +1,46 @@
+/ LP token mint/burn policy (Top-30 #22, Wave 2A
+/ Batch 2). MINTING. Baked pool script (0xD4*28),
+/ pool NFT (0xD5*28, POOLNFT). LP token name LP
+/ under the own policy. Redeemer Constr 0 [amt]
+/ Mint: amt positive, some input at the pool script
+/ carries the pool NFT, this policy mints exactly
+/ one entry (LP, amt), and exactly one output at
+/ the pool script carries exactly amt LP.
+/ Redeemer Constr 1 [amt] Burn: amt positive, some
+/ input at the pool script carries at least amt LP,
+/ this policy burns exactly that (LP, -amt) as its
+/ only entry, and no LP remains at the pool script
+/ outputs. Other tags reject.
+imports:`PlutusV3;
+
+Action: PlutusV3.variant[`Mint`Burn ! (
+          PlutusV3.constr[0; `amt ! ,`int];
+          PlutusV3.constr[1; `amt ! ,`int])];
+
+poolScript: 0xd4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4;
+poolPol: 0xd5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5;
+poolName: 0x504f4f4c4e4654;
+lpName: 0x4c50;
+
+mintLogic: {[tx;r;own]
+  ownCount: +/ tx.mint.pol = own;
+  ownQty: +/ tx.mint.qty * (tx.mint.pol = own) * (tx.mint.tok = lpName);
+  $[r.tag ~ `Mint;
+    [ inHits: +/ (tx.in.script = poolScript) * ((tx.in.asset . (poolPol;poolName)) >= 1);
+      oidx: & tx.out.script = poolScript;
+      $[1 = #oidx;
+        [ oi: *oidx;
+          outQty: (tx.out.asset . (own; lpName)) @ oi;
+          (r.amt > 0) & (inHits >= 1) & (ownCount = 1)
+            & (ownQty = r.amt) & (outQty = r.amt) ];
+        0b] ];
+    $[r.tag ~ `Burn;
+      [ inHits: +/ (tx.in.script = poolScript) * ((tx.in.asset . (own;lpName)) >= r.amt);
+        left: +/ (tx.out.asset . (own; lpName)) * (tx.out.script = poolScript);
+        (r.amt > 0) & (inHits >= 1) & (ownCount = 1)
+          & (ownQty = -r.amt) & (left = 0) ];
+      0b]]
+ };
+
+validator: PlutusV3.minting[Action; mintLogic];
+PlutusV3.export[`validator; validator];

@@ -1,0 +1,106 @@
+% Streaming linear payment channel (Top-30 #19,
+% Batch Wave 2A). SPENDING. Datum Constr 0 [sender,
+% receiver, rate, start, cap, claimed], rate in lovelace
+% per millisecond. Redeemer Constr 0 [] Claim |
+% Constr 1 [] Close. Exactly one input at this script,
+% its lovelace equals cap. Claim needs the receiver
+% signature, a finite validity lower bound at or after
+% start, vested = min(cap, rate*(lower-start)) strictly
+% above claimed, at least the newly vested amount paid
+% to the receiver, and one continuation holding the
+% unclaimed remainder with claimed advanced. Close needs
+% the sender signature, a lower bound at or after the
+% full-vesting end, nothing back here, and the receiver
+% paid at least cap minus claimed.
+:- module(stream_pay, [spend/1]).
+:- use_module(cardano_plutus_v3).
+
+:- data stream_state/6 = [
+     stream_state(bytes, bytes, integer, integer, integer, integer) -> constr(0)
+   ].
+:- data stream_action/0 = [
+     claim -> constr(0),
+     close -> constr(1)
+   ].
+:- data time_ext/0 = [
+     neg_inf -> constr(0),
+     finite(integer) -> constr(1),
+     pos_inf -> constr(2)
+   ].
+:- data time_closure/0 = [open_b -> constr(0), closed_b -> constr(1)].
+:- data time_bound/2 = [time_bound(time_ext, time_closure) -> constr(0)].
+:- data time_interval/2 = [time_interval(time_bound, time_bound) -> constr(0)].
+
+:- mode(spend(in), semidet).
+spend(script_context(Tx, Redeemer, spending_script(OwnRef, just(Raw)))) :-
+    decode_data(Raw, Datum),
+    decode_data(Redeemer, Action),
+    own_script_hash(Tx, OwnRef, Own),
+    own_out_ref(Tx, OwnRef, OwnRefData),
+    count_all(I, (tx_input(Tx, I, In), in_output(In, InOut), out_script_hash(InOut, Own)), 1),
+    tx_input(Tx, _, OwnIn),
+    in_out_ref(OwnIn, OwnRefData),
+    in_output(OwnIn, OwnOut),
+    out_lovelace(OwnOut, InAda),
+    Datum = stream_state(_Sen, _Rec, Rate, _Start, Cap, _Claimed),
+    Rate > 0,
+    InAda =:= Cap,
+    stream_arm(Tx, Own, Datum, Action).
+
+stream_arm(Tx, Own, stream_state(Sender, Receiver, Rate, Start, Cap, Claimed), claim) :-
+    tx_signed_by(Tx, Receiver),
+    tx_validity(Tx, Iv),
+    decode_data(Iv, time_interval(time_bound(finite(Lower), _), _)),
+    Lower >= Start,
+    Raw is Rate * (Lower - Start),
+    Raw > Cap,
+    Vested = Cap,
+    Payable is Vested - Claimed,
+    Payable > 0,
+    sum_all(Ada, (tx_output(Tx, _, Out), out_pkh(Out, Receiver), out_lovelace(Out, Ada)), Paid),
+    Paid >= Payable,
+    count_all(I, (tx_output(Tx, I, O), out_script_hash(O, Own)), 1),
+    tx_output(Tx, _, Cont),
+    out_script_hash(Cont, Own),
+    out_lovelace(Cont, Remain),
+    Remain =:= Cap - Payable,
+    out_inline_datum(Cont, RawNext),
+    decode_data(RawNext, Next),
+    Next = stream_state(Sender, Receiver, Rate, Start, Cap2, Claimed2),
+    Cap2 =:= Cap - Payable,
+    Claimed2 =:= Claimed + Payable.
+
+
+stream_arm(Tx, Own, stream_state(Sender, Receiver, Rate, Start, Cap, Claimed), claim) :-
+    tx_signed_by(Tx, Receiver),
+    tx_validity(Tx, Iv),
+    decode_data(Iv, time_interval(time_bound(finite(Lower), _), _)),
+    Lower >= Start,
+    Raw is Rate * (Lower - Start),
+    Raw =< Cap,
+    Vested = Raw,
+    Payable is Vested - Claimed,
+    Payable > 0,
+    sum_all(Ada, (tx_output(Tx, _, Out), out_pkh(Out, Receiver), out_lovelace(Out, Ada)), Paid),
+    Paid >= Payable,
+    count_all(I, (tx_output(Tx, I, O), out_script_hash(O, Own)), 1),
+    tx_output(Tx, _, Cont),
+    out_script_hash(Cont, Own),
+    out_lovelace(Cont, Remain),
+    Remain =:= Cap - Payable,
+    out_inline_datum(Cont, RawNext),
+    decode_data(RawNext, Next),
+    Next = stream_state(Sender, Receiver, Rate, Start, Cap2, Claimed2),
+    Cap2 =:= Cap - Payable,
+    Claimed2 =:= Claimed + Payable.
+
+stream_arm(Tx, Own, stream_state(Sender, Receiver, Rate, Start, Cap, Claimed), close) :-
+    tx_signed_by(Tx, Sender),
+    tx_validity(Tx, Iv),
+    decode_data(Iv, time_interval(time_bound(finite(Lower), _), _)),
+    EndAt is Start + (Cap div Rate),
+    Lower >= EndAt,
+    count_all(I, (tx_output(Tx, I, O), out_script_hash(O, Own)), 0),
+    sum_all(Ada, (tx_output(Tx, _, Out), out_pkh(Out, Receiver), out_lovelace(Out, Ada)), Paid),
+    Rest is Cap - Claimed,
+    Paid >= Rest.

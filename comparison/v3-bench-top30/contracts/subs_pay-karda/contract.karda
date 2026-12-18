@@ -1,0 +1,69 @@
+/ Subscription recurring payment (Top-30 #20, Batch Wave 2A).
+/ SPENDING. Datum Constr 0 [subscriber, merchant, amount,
+/ period, nextDue, rounds, locked]. Redeemer Constr 0 []
+/ Pay | Constr 1 [] Cancel. Exactly one input at this
+/ script, its lovelace equals locked. Pay needs the
+/ subscriber signature, a finite validity lower bound at
+/ or after nextDue, at least amount paid to the merchant,
+/ and one continuation with locked minus amount,
+/ nextDue plus period, and rounds plus one. Cancel needs
+/ the subscriber signature, nothing back here, and at
+/ least locked paid to the subscriber.
+imports:`PlutusV3;
+
+State: PlutusV3.constr[0; `subscriber`merchant`amount`period`nextdue`rounds`locked ! (
+         `pkh;`pkh;`int;`int;`int;`int;`int)];
+Action: PlutusV3.variant[`Pay`Cancel ! (
+          PlutusV3.constr[0; ()!()];
+          PlutusV3.constr[1; ()!()])];
+Flag: PlutusV3.variant[`No`Yes ! (
+        PlutusV3.constr[0; ()!()];
+        PlutusV3.constr[1; ()!()])];
+Ext: PlutusV3.variant[`NegInf`Finite`PosInf ! (
+       PlutusV3.constr[0; ()!()];
+       PlutusV3.constr[1; `t ! ,`int];
+       PlutusV3.constr[2; ()!()])];
+Bound: PlutusV3.constr[0; `ext`closed ! (Ext;Flag)];
+Iv: PlutusV3.constr[0; `lo`hi ! (Bound;Bound)];
+
+hasSig: {[tx;who] (tx.sigs ? who) < #tx.sigs};
+paidKey: {[tx;who] +/ tx.out.lovelace * tx.out.pkh = who};
+
+subsLogic: {[tx;d;r;own]
+  sidx: & (tx.in.ref ~ tx.spent);
+  nscr: +/ tx.in.script = own;
+  $[1 = #sidx;
+    [ si: *sidx;
+      inAda: tx.in.lovelace @ si;
+      $[ (nscr = 1) & (inAda = d.locked);
+        $[r.tag ~ `Pay;
+          [ iv: Iv $ tx.validity;
+            oidx: & tx.out.script = own;
+            $[1 = #oidx;
+              [ oi: *oidx;
+                nd: State $ tx.out.datum @ oi;
+                outAda: tx.out.lovelace @ oi;
+                $[iv.lo.ext.tag ~ `Finite;
+                  hasSig[tx; d.subscriber]
+                    & (iv.lo.ext.t >= d.nextdue)
+                    & (d.locked >= d.amount)
+                    & (paidKey[tx; d.merchant] >= d.amount)
+                    & (nd.subscriber = d.subscriber) & (nd.merchant = d.merchant)
+                    & (nd.amount = d.amount) & (nd.period = d.period)
+                    & (nd.nextdue = (d.nextdue + d.period))
+                    & (nd.rounds = (d.rounds + 1))
+                    & (nd.locked = (d.locked - d.amount))
+                    & (outAda = (d.locked - d.amount));
+                  0b] ];
+              0b] ];
+          $[r.tag ~ `Cancel;
+            hasSig[tx; d.subscriber]
+              & (0 = +/ tx.out.script = own)
+              & (paidKey[tx; d.subscriber] >= d.locked);
+            0b]];
+        0b] ];
+    0b]
+ };
+
+validator: PlutusV3.spending[State; Action; subsLogic];
+PlutusV3.export[`validator; validator];

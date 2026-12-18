@@ -1,0 +1,61 @@
+/ Directional constant-product AMM swap with explicit
+/ amountOut and fee-adjusted invariant (Top-30 #21,
+/ Wave 2A Batch 2). SPENDING. Baked tokenA
+/ (0xB0*28, TA), tokenB (0xB1*28, TB), fee 997/1000.
+/ Datum Constr 0 [r0, r1]. Redeemer Constr 0
+/ [amtin, amountout, minout, trader]: tokenA in,
+/ tokenB out. The trader must sign and be paid at
+/ least amountout of tokenB at a payment-key output.
+/ Fee-adjusted product must not fall:
+/ (r0*1000 + amtin*997) * (r1 - amountout)
+/ at least r0*1000*r1. Exactly one input at this
+/ script. One continuation at this script holds the
+/ input lovelace, the updated reserves as its datum
+/ and as exact TA/TB quantities.
+imports:`PlutusV3;
+
+Datum: PlutusV3.constr[0; `r0`r1 ! (`int;`int)];
+Action: PlutusV3.variant[`Swap ! (
+          PlutusV3.constr[0; `amtin`amountout`minout`trader ! (`int;`int;`int;`bytes)])];
+
+tapol: 0xb0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0;
+tbpol: 0xb1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1;
+taname: 0x5441;
+tbname: 0x5442;
+
+hasSig: {[tx;who] (tx.sigs ? who) < #tx.sigs};
+paidTokB: {[tx;who] +/ (tx.out.asset . (tbpol;tbname)) * (tx.out.pkh = who)};
+
+swapLogic: {[tx;d;r;own]
+  $[r.tag ~ `Swap;
+    [ sidx: & (tx.in.ref ~ tx.spent);
+      $[1 = #sidx;
+        [ si: *sidx;
+          inAda: tx.in.lovelace @ si;
+          oidx: & tx.out.script = own;
+          $[1 = #oidx;
+            [ oi: *oidx;
+              nd: Datum $ tx.out.datum @ oi;
+              outAda: tx.out.lovelace @ oi;
+              q0: (tx.out.asset . (tapol; taname)) @ oi;
+              q1: (tx.out.asset . (tbpol; tbname)) @ oi;
+              sg: hasSig[tx; r.trader];
+              pd: paidTokB[tx; r.trader];
+              sg
+                & (r.amtin > 0) & (r.amountout > 0)
+                & (r.amountout >= r.minout)
+                & ((((d.r0 * 1000) + (r.amtin * 997)) * (d.r1 - r.amountout))
+                   >= (d.r0 * 1000 * d.r1))
+                & (pd >= r.amountout)
+                & (outAda = inAda)
+                & (nd.r0 = (d.r0 + r.amtin))
+                & (nd.r1 = (d.r1 - r.amountout))
+                & (q0 = (d.r0 + r.amtin))
+                & (q1 = (d.r1 - r.amountout)) ];
+            0b] ];
+        0b] ];
+    0b]
+ };
+
+validator: PlutusV3.spending[Datum; Action; swapLogic];
+PlutusV3.export[`validator; validator];

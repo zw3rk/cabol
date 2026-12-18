@@ -1,0 +1,51 @@
+% Directional constant-product AMM swap with explicit
+% amountOut and fee-adjusted invariant (Top-30 #21,
+% Wave 2A Batch 2). SPENDING. Baked tokenA
+% (0xB0*28, TA), tokenB (0xB1*28, TB), fee 997/1000.
+% Datum Constr 0 [r0, r1]. Redeemer Constr 0
+% [amountIn, amountOut, minOut, trader]: tokenA in,
+% tokenB out. The trader must sign and be paid at
+% least amountOut of tokenB at a payment-key output.
+% Fee-adjusted product must not fall:
+% (r0*1000 + amountIn*997) * (r1 - amountOut)
+% at least r0*1000*r1. Exactly one input at this
+% script. One continuation at this script holds the
+% input lovelace, the updated reserves as its datum
+% and as exact TA/TB quantities.
+:- module(amm_swap, [spend/1]).
+:- use_module(cardano_plutus_v3).
+
+:- data swap_datum/2 = [swap_datum(integer, integer) -> constr(0)].
+:- data swap/4 = [swap(integer, integer, integer, pkh) -> constr(0)].
+
+:- mode(spend(in), semidet).
+spend(script_context(Tx, Redeemer, spending_script(OwnRef, just(Raw)))) :-
+    decode_data(Raw, swap_datum(R0, R1)),
+    decode_data(Redeemer, swap(AmtIn, AmtOut, MinOut, Trader)),
+    tx_signed_by(Tx, Trader),
+    AmtIn > 0,
+    AmtOut > 0,
+    AmtOut >= MinOut,
+    (R0 * 1000 + AmtIn * 997) * (R1 - AmtOut) >= R0 * 1000 * R1,
+    own_script_hash(Tx, OwnRef, Own),
+    count_all(I, (tx_input(Tx, I, In), in_output(In, InOut), out_script_hash(InOut, Own)), 1),
+    tx_input(Tx, _, OwnIn),
+    in_out_ref(OwnIn, OwnRefData),
+    own_out_ref(Tx, OwnRef, OwnRefData),
+    in_output(OwnIn, OwnOut),
+    out_lovelace(OwnOut, InAda),
+    sum_all(Q, (tx_output(Tx, _, Out), out_pkh(Out, Trader),
+                out_asset(Out, policy_id('b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1'), asset_name('5442'), Q)), Paid),
+    Paid >= AmtOut,
+    count_all(J, (tx_output(Tx, J, O), out_script_hash(O, Own)), 1),
+    tx_output(Tx, _, Cont),
+    out_script_hash(Cont, Own),
+    out_lovelace(Cont, InAda),
+    NR0 is R0 + AmtIn,
+    NR1 is R1 - AmtOut,
+    out_inline_datum(Cont, RawNext),
+    decode_data(RawNext, swap_datum(NR0, NR1)),
+    out_asset(Cont, policy_id('b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0'), asset_name('5441'), Q0),
+    Q0 =:= NR0,
+    out_asset(Cont, policy_id('b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1'), asset_name('5442'), Q1),
+    Q1 =:= NR1.

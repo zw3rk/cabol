@@ -1,0 +1,249 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. TOP30-AMM-SWAP.
+       AUTHOR. "TOP30-WAVE2A".
+       DATE-WRITTEN. "2026-12-18".
+       SCRIPT-PURPOSE. SPENDING.
+      *
+      * Directional constant-product AMM swap with
+      * explicit amountOut and fee-adjusted invariant
+      * (Top-30 #21, Wave 2A Batch 2). Baked tokenA
+      * (0xB0*28, TA), tokenB (0xB1*28, TB), fee
+      * 997/1000. Datum Constr 0 [r0, r1]. Redeemer
+      * Constr 0 [amountIn, amountOut, minOut,
+      * trader]: tokenA in, tokenB out. The trader
+      * must sign and be paid at least amountOut of
+      * tokenB. Fee-adjusted product must not fall.
+      * Exactly one input at this script. One
+      * continuation holds the input lovelace, the
+      * updated reserves as datum and quantities.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-CONST.
+          05 WS-ADA-POL PIC X(1) VALUE x"".
+          05 WS-ADA-NAME PIC X(1) VALUE x"".
+          05 WS-TA-POL PIC X(28) VALUE
+             x"b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0".
+          05 WS-TB-POL PIC X(28) VALUE
+             x"b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1".
+          05 WS-TA PIC X(2) VALUE "TA".
+          05 WS-TB PIC X(2) VALUE "TB".
+       01 WS-DAT.
+          05 WS-R0 PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-R1 PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-RED.
+          05 WS-IN-D USAGE DATA.
+          05 WS-OUT-D USAGE DATA.
+          05 WS-MIN-D USAGE DATA.
+          05 WS-TRADER-D USAGE DATA.
+          05 WS-IN PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OUT PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-MIN PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-TRADER PIC X(28).
+       01 WS-WORK.
+          05 WS-IDX PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-LEN PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NTH PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NIN PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-INADA PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NOUT PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OUTADA PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-PAID PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-LHS PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-RHS PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-TAG PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-QTY PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OWN PIC X(28).
+          05 WS-HASH PIC X(28).
+          05 WS-ADDR USAGE DATA.
+          05 WS-OOUT USAGE DATA.
+          05 WS-CRED USAGE DATA.
+          05 WS-INLINE USAGE DATA.
+          05 WS-BODY USAGE DATA.
+          05 WS-N0 PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-N1 PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT USAGE DATA TAG 0.
+          02 TX-INFO USAGE DATA TAG 0.
+             03 SWAP-INPUTS USAGE DATA OCCURS DYNAMIC.
+             03 FILLER USAGE DATA.
+             03 SWAP-OUTPUTS USAGE DATA OCCURS DYNAMIC.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 TIME-RANGE USAGE POSIX-TIME-RANGE.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+          02 SWAP-REDEEMER USAGE DATA.
+          02 SPENDING-INFO USAGE DATA TAG SPENDING.
+             03 FILLER USAGE DATA TAG 0.
+             03 SWAP-DATUM USAGE DATA TAG 0 OPTIONAL.
+      *
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       VALIDATE-SWAP.
+           IF SWAP-DATUM IS OMITTED
+              REJECT BECAUSE "SPENDING DATUM IS REQUIRED"
+           END-IF
+           CALL "data-constr-field-int"
+              USING SWAP-DATUM 0 RETURNING WS-R0
+           CALL "data-constr-field-int"
+              USING SWAP-DATUM 1 RETURNING WS-R1
+           CALL "data-constr-field-int"
+              USING SWAP-REDEEMER 0 RETURNING WS-IN
+           CALL "data-constr-field-int"
+              USING SWAP-REDEEMER 1 RETURNING WS-OUT
+           CALL "data-constr-field-int"
+              USING SWAP-REDEEMER 2 RETURNING WS-MIN
+           CALL "data-constr-field-bytes"
+              USING SWAP-REDEEMER 3 RETURNING WS-TRADER
+           VALIDATE SIGNATURE OF WS-TRADER
+           IF WS-IN IS NOT GREATER THAN 0
+              REJECT BECAUSE "AMOUNT IN MUST BE POSITIVE"
+           END-IF
+           IF WS-OUT IS NOT GREATER THAN 0
+              REJECT BECAUSE "AMOUNT OUT MUST BE POSITIVE"
+           END-IF
+           IF WS-OUT IS LESS THAN WS-MIN
+              REJECT BECAUSE "OUTPUT BELOW THE MINIMUM"
+           END-IF
+           COMPUTE WS-LHS =
+               (WS-R0 * 1000 + WS-IN * 997) * (WS-R1 - WS-OUT)
+           COMPUTE WS-RHS = WS-R0 * 1000 * WS-R1
+           IF WS-LHS IS LESS THAN WS-RHS
+              REJECT BECAUSE "FEE-ADJUSTED PRODUCT BROKEN"
+           END-IF
+           CALL "own-script-hash" RETURNING WS-OWN
+           PERFORM COUNT-SCRIPT-INPUTS
+           IF WS-NIN IS NOT EQUAL TO 1
+              REJECT BECAUSE "EXACTLY ONE POOL INPUT"
+           END-IF
+           PERFORM SUM-TRADER-PAID
+           IF WS-PAID IS LESS THAN WS-OUT
+              REJECT BECAUSE "TRADER MUST RECEIVE THE OUTPUT"
+           END-IF
+           PERFORM FIND-CONTINUATION
+           IF WS-NOUT IS NOT EQUAL TO 1
+              REJECT BECAUSE "EXACTLY ONE CONTINUATION"
+           END-IF
+           IF WS-OUTADA IS NOT EQUAL TO WS-INADA
+              REJECT BECAUSE "CONTINUATION MUST KEEP THE LOVELACE"
+           END-IF
+           COMPUTE WS-N0 = WS-R0 + WS-IN
+           COMPUTE WS-N1 = WS-R1 - WS-OUT
+           CALL "data-constr-field-int"
+              USING WS-BODY 0 RETURNING WS-QTY
+           IF WS-QTY IS NOT EQUAL TO WS-N0
+              REJECT BECAUSE "CONTINUATION RESERVE0 MISMATCH"
+           END-IF
+           CALL "data-constr-field-int"
+              USING WS-BODY 1 RETURNING WS-QTY
+           IF WS-QTY IS NOT EQUAL TO WS-N1
+              REJECT BECAUSE "CONTINUATION RESERVE1 MISMATCH"
+           END-IF
+           CALL "value-of-nth-output-asset"
+              USING WS-NTH WS-TA-POL WS-TA RETURNING WS-QTY
+           IF WS-QTY IS NOT EQUAL TO WS-N0
+              REJECT BECAUSE "TOKENA QUANTITY MISMATCH"
+           END-IF
+           CALL "value-of-nth-output-asset"
+              USING WS-NTH WS-TB-POL WS-TB RETURNING WS-QTY
+           IF WS-QTY IS NOT EQUAL TO WS-N1
+              REJECT BECAUSE "TOKENB QUANTITY MISMATCH"
+           END-IF
+           ACCEPT.
+      *
+       COUNT-SCRIPT-INPUTS.
+           MOVE 0 TO WS-NIN
+           MOVE 0 TO WS-INADA
+           COMPUTE WS-LEN = LENGTH OF SWAP-INPUTS
+           PERFORM VARYING WS-IDX FROM 1 BY 1
+               UNTIL WS-IDX > WS-LEN
+               CALL "data-constr-field-data"
+                   USING SWAP-INPUTS(WS-IDX) 1 RETURNING WS-OOUT
+               CALL "data-constr-field-data"
+                   USING WS-OOUT 0 RETURNING WS-ADDR
+               CALL "data-constr-field-data"
+                   USING WS-ADDR 0 RETURNING WS-CRED
+               CALL "data-constr-tag" USING WS-CRED RETURNING WS-TAG
+               IF WS-TAG IS EQUAL TO 1
+                   CALL "data-constr-field-bytes"
+                       USING WS-CRED 0 RETURNING WS-HASH
+                   IF FUNCTION EQUALS-BYTES(WS-HASH, WS-OWN)
+                       ADD 1 TO WS-NIN
+                       COMPUTE WS-NTH = WS-IDX - 1
+                       CALL "value-of-nth-input-asset"
+                           USING WS-NTH WS-ADA-POL WS-ADA-NAME
+                           RETURNING WS-QTY
+                       ADD WS-QTY TO WS-INADA
+                   END-IF
+               END-IF
+           END-PERFORM.
+      *
+       SUM-TRADER-PAID.
+           MOVE 0 TO WS-PAID
+           COMPUTE WS-LEN = LENGTH OF SWAP-OUTPUTS
+           PERFORM VARYING WS-IDX FROM 1 BY 1
+               UNTIL WS-IDX > WS-LEN
+               CALL "data-constr-field-data"
+                   USING SWAP-OUTPUTS(WS-IDX) 0 RETURNING WS-ADDR
+               CALL "data-constr-field-data"
+                   USING WS-ADDR 0 RETURNING WS-CRED
+               CALL "data-constr-tag" USING WS-CRED RETURNING WS-TAG
+               IF WS-TAG IS EQUAL TO 0
+                   CALL "data-constr-field-bytes"
+                       USING WS-CRED 0 RETURNING WS-HASH
+                   IF FUNCTION EQUALS-BYTES(WS-HASH, WS-TRADER)
+                       COMPUTE WS-NTH = WS-IDX - 1
+                       CALL "value-of-nth-output-asset"
+                           USING WS-NTH WS-TB-POL WS-TB
+                           RETURNING WS-QTY
+                       ADD WS-QTY TO WS-PAID
+                   END-IF
+               END-IF
+           END-PERFORM.
+      *
+       FIND-CONTINUATION.
+           MOVE 0 TO WS-NOUT
+           MOVE 0 TO WS-OUTADA
+           COMPUTE WS-LEN = LENGTH OF SWAP-OUTPUTS
+           PERFORM VARYING WS-IDX FROM 1 BY 1
+               UNTIL WS-IDX > WS-LEN
+               CALL "data-constr-field-data"
+                   USING SWAP-OUTPUTS(WS-IDX) 0 RETURNING WS-ADDR
+               CALL "data-constr-field-data"
+                   USING WS-ADDR 0 RETURNING WS-CRED
+               CALL "data-constr-tag" USING WS-CRED RETURNING WS-TAG
+               IF WS-TAG IS EQUAL TO 1
+                   CALL "data-constr-field-bytes"
+                       USING WS-CRED 0 RETURNING WS-HASH
+                   IF FUNCTION EQUALS-BYTES(WS-HASH, WS-OWN)
+                       ADD 1 TO WS-NOUT
+                       COMPUTE WS-NTH = WS-IDX - 1
+                       CALL "value-of-nth-output-asset"
+                           USING WS-NTH WS-ADA-POL WS-ADA-NAME
+                           RETURNING WS-OUTADA
+                       CALL "data-constr-field-data"
+                           USING SWAP-OUTPUTS(WS-IDX) 2
+                           RETURNING WS-INLINE
+                       EVALUATE MATCHING WS-INLINE
+                          WHEN CONSTR 2 (WS-BODY)
+                             CONTINUE
+                          WHEN OTHER
+                             REJECT BECAUSE "CONTINUATION DATUM REQUIRED"
+                       END-EVALUATE
+                   END-IF
+               END-IF
+           END-PERFORM.
+      *
+       END CONTRACT TOP30-AMM-SWAP.

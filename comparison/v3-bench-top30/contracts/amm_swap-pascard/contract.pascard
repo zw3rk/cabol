@@ -1,0 +1,96 @@
+{ Directional constant-product AMM swap with explicit
+  amountOut and fee-adjusted invariant (Top-30 #21,
+  Wave 2A Batch 2). SPENDING. Baked tokenA
+  (0xB0*28, TA), tokenB (0xB1*28, TB), fee 997/1000.
+  Datum Constr 0 [r0, r1]. Redeemer Constr 0
+  [amountIn, amountOut, minOut, trader]: tokenA in,
+  tokenB out. The trader must sign and be paid at
+  least amountOut of tokenB at a payment-key output.
+  Fee-adjusted product must not fall:
+  (r0*1000 + amountIn*997) * (r1 - amountOut)
+  at least r0*1000*r1. Exactly one input at this
+  script. One continuation at this script holds the
+  input lovelace, the updated reserves as its datum
+  and as exact TA/TB quantities. }
+program AmmSwap;
+uses PlutusV3;
+plutus v3;
+
+const
+  TAPol: TPolicyId =
+    TPolicyId('b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0');
+  TBPol: TPolicyId =
+    TPolicyId('b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1');
+  TAName: TAssetName = TAssetName('TA');
+  TBName: TAssetName = TAssetName('TB');
+
+type
+  TDatum = record [constr 0]
+    R0 : Integer;
+    R1 : Integer;
+  end;
+
+  TSwap = record [constr 0]
+    AmtIn  : Integer;
+    AmtOut : Integer;
+    MinOut : Integer;
+    Trader : TPubKeyHash;
+  end;
+
+params Ctx: TScriptContext;
+
+var
+  Spend  : TSpendingScript;
+  Datum  : TDatum;
+  Swap   : TSwap;
+  Own    : TScriptHash;
+  Inp    : Data;
+  Out    : TTxOut;
+  NIn    : Integer;
+  InAda  : Integer;
+  NOut   : Integer;
+  Cont   : TTxOut;
+  Next   : TDatum;
+  Paid   : Integer;
+
+begin
+  Spend := Ctx.ScriptInfo as TSpendingScript;
+  Datum := Spend.Datum as TDatum;
+  Swap  := Ctx.Redeemer as TSwap;
+  Own   := OwnScriptHash(Ctx.TxInfo, Spend.TxOutRef);
+  require(SignedBy(Ctx.TxInfo, Swap.Trader));
+  require(Swap.AmtIn > 0);
+  require(Swap.AmtOut > 0);
+  require(Swap.AmtOut >= Swap.MinOut);
+  require((Datum.R0 * 1000 + Swap.AmtIn * 997)
+    * (Datum.R1 - Swap.AmtOut) >= Datum.R0 * 1000 * Datum.R1);
+  NIn := 0;
+  InAda := 0;
+  for Inp in Ctx.TxInfo.Inputs do
+    if Inp.Output.ScriptHash = SomeScript(Own) then
+    begin
+      NIn := NIn + 1;
+      InAda := Inp.Output.Lovelace
+    end;
+  require(NIn = 1);
+  Paid := 0;
+  for Out in Ctx.TxInfo.Outputs do
+    if Out.PaymentKey = SomeKey(Swap.Trader) then
+      Paid := Paid + AssetOf(Out.Value, TBPol, TBName);
+  require(Paid >= Swap.AmtOut);
+  NOut := 0;
+  for Out in Ctx.TxInfo.Outputs do
+    if Out.ScriptHash = SomeScript(Own) then
+    begin
+      NOut := NOut + 1;
+      Cont := Out
+    end;
+  require(NOut = 1);
+  require(Cont.Lovelace = InAda);
+  Next := Cont.InlineDatum as TDatum;
+  require(Next.R0 = Datum.R0 + Swap.AmtIn);
+  require(Next.R1 = Datum.R1 - Swap.AmtOut);
+  require(AssetOf(Cont.Value, TAPol, TAName) = Next.R0);
+  require(AssetOf(Cont.Value, TBPol, TBName) = Next.R1);
+  accept
+end.

@@ -1,0 +1,56 @@
+' CIP-1694 DRep voting (Top-30 #24, Wave 2A
+' Batch 2). VOTING. The voter must be a DRep voter
+' whose credential is the baked script credential
+' (0xDB*28), the redeemer must name that same
+' credential, the baked hot key (0xDC*28) must
+' sign, and the choice must be 0 (nay), 1 (yay) or
+' 2 (abstain). Redeemer Constr 0 [choice, who].
+' Committee and stake-pool voters, and public-key
+' DRep credentials, reject.
+CONTRACT GovVote
+TARGET Cardano.PlutusV3
+
+CONST BakedScript AS ByteString = ByteString("dbdbdbdbdbdbdbdbdbdbdbdbdbdbdbdbdbdbdbdbdbdbdbdbdbdbdbdb")
+CONST HotKey AS PaymentKeyHash = PaymentKeyHash("dcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdc")
+
+CHOICE Cred
+  CASE KeyCred(Hash AS ByteString) CONSTR 0
+  CASE ScriptCred(Hash AS ByteString) CONSTR 1
+END CHOICE
+
+CHOICE Voter
+  CASE Committee(Cred AS Credential) CONSTR 0
+  CASE DRep(Cred AS Credential)      CONSTR 1
+  CASE Pool(Id AS PaymentKeyHash)    CONSTR 2
+END CHOICE
+
+TYPE Vote CONSTR 0
+  VoteChoice AS Integer
+  Who AS Credential
+END TYPE
+
+VALIDATOR VoteGov VOTING CONTEXT Ctx
+  DIM V AS Voter = Ctx.Subject
+  DIM R AS Vote = Ctx.Redeemer
+  REQUIRE (R.VoteChoice >= 0) AND (R.VoteChoice <= 2)
+  REQUIRE HotKey IN Ctx.Signers
+  DIM WC AS Cred = R.Who
+  SELECT CASE WC
+    CASE KeyCred(H)
+      REJECT "redeemer credential must be the script credential"
+    CASE ScriptCred(W)
+      REQUIRE W = BakedScript
+  END SELECT
+  SELECT CASE V
+    CASE Committee(C)
+      REJECT "committee voters cannot vote here"
+    CASE DRep(C)
+      REQUIRE C = R.Who
+      ACCEPT
+    CASE Pool(Id)
+      REJECT "stake pools cannot vote here"
+    CASE ELSE
+      REJECT
+  END SELECT
+END VALIDATOR
+END CONTRACT

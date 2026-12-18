@@ -1,0 +1,206 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. TOP30-BRIDGE-MINT.
+       AUTHOR. "TOP30-WAVE2A".
+       DATE-WRITTEN. "2026-12-18".
+       SCRIPT-PURPOSE. MINTING.
+      *
+      * Wrapped-asset bridge mint/burn policy
+      * (Top-30 #26, Wave 2A Batch 3). Baked
+      * guardians (0xE1*28, 0xE2*28, 0xE3*28);
+      * wrapped token name WRAP under the own
+      * policy. Redeemer Constr 0 [amt, dest]
+      * Mint: amt positive, at least two guardians
+      * sign, this policy mints exactly one entry
+      * (WRAP, amt), and outputs paying dest carry
+      * at least amt WRAP under this policy.
+      * Redeemer Constr 1 [amt] Burn: amt positive,
+      * this policy burns exactly (WRAP, -amt) as
+      * its only entry, and spent inputs carry at
+      * least amt WRAP under this policy.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-CONST.
+          05 WS-G1 PIC X(28) VALUE
+             x"e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1".
+          05 WS-G2 PIC X(28) VALUE
+             x"e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2".
+          05 WS-G3 PIC X(28) VALUE
+             x"e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3".
+          05 WS-WRAP PIC X(4) VALUE "WRAP".
+       01 WS-WORK.
+          05 WS-AMT PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-AMT-D USAGE DATA.
+          05 WS-DEST-D USAGE DATA.
+          05 WS-DEST PIC X(28).
+          05 WS-N PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-Q PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-RET PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-QUORUM PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-F1 PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-F2 PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-F3 PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-IDX PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-LEN PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NTH PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-TAG PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-HASH PIC X(28).
+          05 WS-ADDR USAGE DATA.
+          05 WS-CRED USAGE DATA.
+      *
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT USAGE DATA TAG 0.
+          02 TX-INFO USAGE DATA TAG 0.
+             03 BR-INPUTS USAGE DATA OCCURS DYNAMIC.
+             03 FILLER USAGE DATA.
+             03 BR-OUTPUTS USAGE DATA OCCURS DYNAMIC.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 BR-SIGNERS USAGE DATA OCCURS DYNAMIC.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+          02 BR-REDEEMER USAGE DATA.
+          02 SCRIPT-INFO USAGE DATA.
+             03 FILLER PIC X(1).
+      *
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       VALIDATE-BRIDGE.
+           EVALUATE MATCHING BR-REDEEMER
+              WHEN CONSTR 0 (WS-AMT-D, WS-DEST-D)
+                 CALL "data-as-integer" USING WS-AMT-D
+                    RETURNING WS-AMT
+                 CALL "data-as-bytestring" USING WS-DEST-D
+                    RETURNING WS-DEST
+                 PERFORM MINT-ARM
+              WHEN CONSTR 1 (WS-AMT-D)
+                 CALL "data-as-integer" USING WS-AMT-D
+                    RETURNING WS-AMT
+                 PERFORM BURN-ARM
+              WHEN OTHER
+                 REJECT BECAUSE "UNRECOGNISED BRIDGE ACTION"
+           END-EVALUATE
+           ACCEPT.
+      *
+       COUNT-GUARDIANS.
+           MOVE 0 TO WS-QUORUM
+           MOVE 0 TO WS-F1
+           MOVE 0 TO WS-F2
+           MOVE 0 TO WS-F3
+           COMPUTE WS-LEN = LENGTH OF BR-SIGNERS
+           PERFORM VARYING WS-IDX FROM 1 BY 1
+               UNTIL WS-IDX > WS-LEN
+               CALL "data-as-bytestring"
+                   USING BR-SIGNERS(WS-IDX) RETURNING WS-HASH
+               IF FUNCTION EQUALS-BYTES(WS-HASH, WS-G1)
+                   IF WS-F1 IS EQUAL TO 0
+                       MOVE 1 TO WS-F1
+                       ADD 1 TO WS-QUORUM
+                   END-IF
+               END-IF
+               IF FUNCTION EQUALS-BYTES(WS-HASH, WS-G2)
+                   IF WS-F2 IS EQUAL TO 0
+                       MOVE 1 TO WS-F2
+                       ADD 1 TO WS-QUORUM
+                   END-IF
+               END-IF
+               IF FUNCTION EQUALS-BYTES(WS-HASH, WS-G3)
+                   IF WS-F3 IS EQUAL TO 0
+                       MOVE 1 TO WS-F3
+                       ADD 1 TO WS-QUORUM
+                   END-IF
+               END-IF
+           END-PERFORM.
+      *
+       MINT-ARM.
+           IF WS-AMT IS NOT GREATER THAN 0
+              REJECT BECAUSE "MINT AMOUNT MUST BE POSITIVE"
+           END-IF
+           PERFORM COUNT-GUARDIANS
+           IF WS-QUORUM IS LESS THAN 2
+              REJECT BECAUSE "GUARDIAN QUORUM NOT MET"
+           END-IF
+           CALL "count-mint-assets-under-policy"
+              USING CURRENT-POLICY-ID RETURNING WS-N
+           IF WS-N IS NOT EQUAL TO 1
+              REJECT BECAUSE "MUST MINT ONLY THE WRAP TOKEN"
+           END-IF
+           CALL "value-of-mint-asset"
+              USING CURRENT-POLICY-ID WS-WRAP RETURNING WS-Q
+           IF WS-Q IS NOT EQUAL TO WS-AMT
+              REJECT BECAUSE "MINTED WRAP MUST EQUAL AMOUNT"
+           END-IF
+           PERFORM SCAN-DEST-OUTPUTS
+           IF WS-Q IS LESS THAN WS-AMT
+              REJECT BECAUSE "DESTINATION MUST RECEIVE THE WRAP"
+           END-IF.
+      *
+       BURN-ARM.
+           IF WS-AMT IS NOT GREATER THAN 0
+              REJECT BECAUSE "BURN AMOUNT MUST BE POSITIVE"
+           END-IF
+           CALL "count-mint-assets-under-policy"
+              USING CURRENT-POLICY-ID RETURNING WS-N
+           IF WS-N IS NOT EQUAL TO 1
+              REJECT BECAUSE "MUST BURN ONLY THE WRAP TOKEN"
+           END-IF
+           CALL "value-of-mint-asset"
+              USING CURRENT-POLICY-ID WS-WRAP RETURNING WS-Q
+           COMPUTE WS-NTH = 0 - WS-AMT
+           IF WS-Q IS NOT EQUAL TO WS-NTH
+              REJECT BECAUSE "BURNED WRAP MUST EQUAL AMOUNT"
+           END-IF
+           PERFORM SCAN-INPUTS
+           IF WS-Q IS LESS THAN WS-AMT
+              REJECT BECAUSE "INPUT WRAP TOO SMALL"
+           END-IF.
+      *
+       SCAN-DEST-OUTPUTS.
+      *    WS-Q <- WRAP paid to the destination key.
+           MOVE 0 TO WS-Q
+           COMPUTE WS-LEN = LENGTH OF BR-OUTPUTS
+           PERFORM VARYING WS-IDX FROM 1 BY 1
+               UNTIL WS-IDX > WS-LEN
+               CALL "data-constr-field-data"
+                   USING BR-OUTPUTS(WS-IDX) 0 RETURNING WS-ADDR
+               CALL "data-constr-field-data"
+                   USING WS-ADDR 0 RETURNING WS-CRED
+               CALL "data-constr-tag" USING WS-CRED RETURNING WS-TAG
+               IF WS-TAG IS EQUAL TO 0
+                   CALL "data-constr-field-bytes"
+                       USING WS-CRED 0 RETURNING WS-HASH
+                   IF FUNCTION EQUALS-BYTES(WS-HASH, WS-DEST)
+                       COMPUTE WS-NTH = WS-IDX - 1
+                       CALL "value-of-nth-output-asset"
+                           USING WS-NTH CURRENT-POLICY-ID WS-WRAP
+                           RETURNING WS-RET
+                       ADD WS-RET TO WS-Q
+                   END-IF
+               END-IF
+           END-PERFORM.
+      *
+       SCAN-INPUTS.
+      *    WS-Q <- total WRAP under the own policy in inputs.
+           MOVE 0 TO WS-Q
+           COMPUTE WS-LEN = LENGTH OF BR-INPUTS
+           PERFORM VARYING WS-IDX FROM 1 BY 1
+               UNTIL WS-IDX > WS-LEN
+               COMPUTE WS-NTH = WS-IDX - 1
+               CALL "value-of-nth-input-asset"
+                   USING WS-NTH CURRENT-POLICY-ID WS-WRAP
+                   RETURNING WS-RET
+               ADD WS-RET TO WS-Q
+           END-PERFORM.
+      *
+       END CONTRACT TOP30-BRIDGE-MINT.

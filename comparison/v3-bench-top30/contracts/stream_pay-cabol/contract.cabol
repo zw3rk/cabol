@@ -1,0 +1,279 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. TOP30-STREAM-PAY.
+       AUTHOR. "TOP30-WAVE2A".
+       DATE-WRITTEN. "2026-12-18".
+       SCRIPT-PURPOSE. SPENDING.
+      *
+      * Streaming linear payment channel (Top-30 #19,
+      * Batch Wave 2A). Datum Constr 0 [sender,
+      * receiver, rate, start, cap, claimed], rate in
+      * lovelace per millisecond. Redeemer Constr 0
+      * Claim | Constr 1 Close. Exactly one input at
+      * this script, its lovelace equals cap. Claim
+      * needs the receiver signature, a finite validity
+      * lower bound at or after start, vested = min(cap,
+      * rate*(lower-start)) strictly above claimed, at
+      * least the newly vested amount paid to the
+      * receiver, one continuation holding the unclaimed
+      * remainder with claimed advanced. Close needs the
+      * sender signature, a lower bound at or after the
+      * full-vesting end, nothing back here, receiver
+      * paid at least cap minus claimed.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-CONST.
+          05 WS-ADA-POL PIC X(1) VALUE x"".
+          05 WS-ADA-NAME PIC X(1) VALUE x"".
+       01 WS-DAT.
+          05 WS-SEN PIC X(28).
+          05 WS-REC PIC X(28).
+          05 WS-RATE PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-START PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-CAP PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-CLAIMED PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-NEXT.
+          05 WS-N-SEN PIC X(28).
+          05 WS-N-REC PIC X(28).
+          05 WS-N-RATE PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-N-START PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-N-CAP PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-N-CLAIMED PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-WORK.
+          05 WS-ACT PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-IDX PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-LEN PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NTH PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NIN PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NOUT PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-INADA PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OUTADA PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-PAID PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-FROM PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-RAW PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-VEST PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-PAYABLE PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-END PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-TAG PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-QTY PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OWN PIC X(28).
+          05 WS-HASH PIC X(28).
+          05 WS-ADDR USAGE DATA.
+          05 WS-CRED USAGE DATA.
+          05 WS-OOUT USAGE DATA.
+          05 WS-INLINE USAGE DATA.
+          05 WS-BODY USAGE DATA.
+      *
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT USAGE DATA TAG 0.
+          02 TX-INFO USAGE DATA TAG 0.
+             03 STREAM-INPUTS USAGE DATA OCCURS DYNAMIC.
+             03 FILLER USAGE DATA.
+             03 STREAM-OUTPUTS USAGE DATA OCCURS DYNAMIC.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+          02 STREAM-REDEEMER USAGE DATA.
+          02 SPENDING-INFO USAGE DATA TAG SPENDING.
+             03 FILLER USAGE DATA TAG 0.
+             03 STREAM-DATUM USAGE DATA TAG 0 OPTIONAL.
+      *
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       VALIDATE-STREAM.
+           IF STREAM-DATUM IS OMITTED
+              REJECT BECAUSE "SPENDING DATUM IS REQUIRED"
+           END-IF
+           CALL "data-constr-tag"
+              USING STREAM-REDEEMER RETURNING WS-ACT
+           CALL "data-constr-field-bytes"
+              USING STREAM-DATUM 0 RETURNING WS-SEN
+           CALL "data-constr-field-bytes"
+              USING STREAM-DATUM 1 RETURNING WS-REC
+           CALL "data-constr-field-int"
+              USING STREAM-DATUM 2 RETURNING WS-RATE
+           CALL "data-constr-field-int"
+              USING STREAM-DATUM 3 RETURNING WS-START
+           CALL "data-constr-field-int"
+              USING STREAM-DATUM 4 RETURNING WS-CAP
+           CALL "data-constr-field-int"
+              USING STREAM-DATUM 5 RETURNING WS-CLAIMED
+           CALL "own-script-hash" RETURNING WS-OWN
+           PERFORM COUNT-SCRIPT-INPUTS
+           IF WS-NIN IS NOT EQUAL TO 1
+              REJECT BECAUSE "EXACTLY ONE STREAM INPUT"
+           END-IF
+           IF WS-INADA IS NOT EQUAL TO WS-CAP
+              REJECT BECAUSE "INPUT LOVELACE MUST EQUAL CAP"
+           END-IF
+           IF WS-RATE IS NOT GREATER THAN 0
+              REJECT BECAUSE "RATE MUST BE POSITIVE"
+           END-IF
+           EVALUATE WS-ACT
+              WHEN 0
+                 PERFORM CLAIM-ARM
+              WHEN 1
+                 PERFORM CLOSE-ARM
+              WHEN OTHER
+                 REJECT BECAUSE "UNKNOWN STREAM ACTION"
+           END-EVALUATE
+           ACCEPT.
+      *
+       CLAIM-ARM.
+           VALIDATE SIGNATURE OF WS-REC
+           CALL "tx-valid-from" RETURNING WS-FROM
+           IF WS-FROM IS LESS THAN WS-START
+              REJECT BECAUSE "STREAM HAS NOT STARTED"
+           END-IF
+           COMPUTE WS-RAW = WS-RATE * (WS-FROM - WS-START)
+           IF WS-RAW IS GREATER THAN WS-CAP
+              MOVE WS-CAP TO WS-VEST
+           ELSE
+              MOVE WS-RAW TO WS-VEST
+           END-IF
+           COMPUTE WS-PAYABLE = WS-VEST - WS-CLAIMED
+           IF WS-PAYABLE IS NOT GREATER THAN 0
+              REJECT BECAUSE "NOTHING NEWLY VESTED"
+           END-IF
+           CALL "value-paid-to-pubkey"
+              USING WS-REC WS-ADA-POL WS-ADA-NAME
+              RETURNING WS-PAID
+           IF WS-PAID IS LESS THAN WS-PAYABLE
+              REJECT BECAUSE "RECEIVER MUST BE PAID"
+           END-IF
+           PERFORM FIND-ONE-CONTINUATION
+           IF WS-NOUT IS NOT EQUAL TO 1
+              REJECT BECAUSE "CLAIM NEEDS ONE CONTINUATION"
+           END-IF
+           COMPUTE WS-QTY = WS-CAP - WS-PAYABLE
+           IF WS-OUTADA IS NOT EQUAL TO WS-QTY
+              REJECT BECAUSE "CONTINUATION MUST HOLD THE REST"
+           END-IF
+           PERFORM READ-NEXT
+           IF NOT FUNCTION EQUALS-BYTES(WS-N-SEN, WS-SEN)
+              REJECT BECAUSE "SENDER MUST STAY"
+           END-IF
+           IF NOT FUNCTION EQUALS-BYTES(WS-N-REC, WS-REC)
+              REJECT BECAUSE "RECEIVER MUST STAY"
+           END-IF
+           IF WS-N-RATE IS NOT EQUAL TO WS-RATE
+              REJECT BECAUSE "RATE MUST STAY"
+           END-IF
+           IF WS-N-START IS NOT EQUAL TO WS-START
+              REJECT BECAUSE "START MUST STAY"
+           END-IF
+           IF WS-N-CAP IS NOT EQUAL TO WS-QTY
+              REJECT BECAUSE "CAP MUST SHRINK BY PAYABLE"
+           END-IF
+           COMPUTE WS-QTY = WS-CLAIMED + WS-PAYABLE
+           IF WS-N-CLAIMED IS NOT EQUAL TO WS-QTY
+              REJECT BECAUSE "CLAIMED MUST ADVANCE"
+           END-IF.
+      *
+       CLOSE-ARM.
+           VALIDATE SIGNATURE OF WS-SEN
+           CALL "tx-valid-from" RETURNING WS-FROM
+           COMPUTE WS-END = WS-START + (WS-CAP / WS-RATE)
+           IF WS-FROM IS LESS THAN WS-END
+              REJECT BECAUSE "STREAM NOT FULLY VESTED"
+           END-IF
+           CALL "count-tx-outputs-at-script"
+              USING WS-OWN RETURNING WS-NOUT
+           IF WS-NOUT IS NOT EQUAL TO 0
+              REJECT BECAUSE "NOTHING MAY REMAIN AT THE SCRIPT"
+           END-IF
+           CALL "value-paid-to-pubkey"
+              USING WS-REC WS-ADA-POL WS-ADA-NAME
+              RETURNING WS-PAID
+           COMPUTE WS-QTY = WS-CAP - WS-CLAIMED
+           IF WS-PAID IS LESS THAN WS-QTY
+              REJECT BECAUSE "RECEIVER MUST GET THE REST"
+           END-IF.
+      *
+       COUNT-SCRIPT-INPUTS.
+           MOVE 0 TO WS-NIN
+           MOVE 0 TO WS-INADA
+           COMPUTE WS-LEN = LENGTH OF STREAM-INPUTS
+           PERFORM VARYING WS-IDX FROM 1 BY 1
+               UNTIL WS-IDX > WS-LEN
+               CALL "data-constr-field-data"
+                   USING STREAM-INPUTS(WS-IDX) 1 RETURNING WS-OOUT
+               CALL "data-constr-field-data"
+                   USING WS-OOUT 0 RETURNING WS-ADDR
+               CALL "data-constr-field-data"
+                   USING WS-ADDR 0 RETURNING WS-CRED
+               CALL "data-constr-tag" USING WS-CRED RETURNING WS-TAG
+               IF WS-TAG IS EQUAL TO 1
+                   CALL "data-constr-field-bytes"
+                       USING WS-CRED 0 RETURNING WS-HASH
+                   IF FUNCTION EQUALS-BYTES(WS-HASH, WS-OWN)
+                       ADD 1 TO WS-NIN
+                       COMPUTE WS-NTH = WS-IDX - 1
+                       CALL "value-of-nth-input-asset"
+                           USING WS-NTH WS-ADA-POL WS-ADA-NAME
+                           RETURNING WS-QTY
+                       ADD WS-QTY TO WS-INADA
+                   END-IF
+               END-IF
+           END-PERFORM.
+      *
+       FIND-ONE-CONTINUATION.
+           MOVE 0 TO WS-NOUT
+           MOVE 0 TO WS-OUTADA
+           COMPUTE WS-LEN = LENGTH OF STREAM-OUTPUTS
+           PERFORM VARYING WS-IDX FROM 1 BY 1
+               UNTIL WS-IDX > WS-LEN
+               CALL "data-constr-field-data"
+                   USING STREAM-OUTPUTS(WS-IDX) 0 RETURNING WS-ADDR
+               CALL "data-constr-field-data"
+                   USING WS-ADDR 0 RETURNING WS-CRED
+               CALL "data-constr-tag" USING WS-CRED RETURNING WS-TAG
+               IF WS-TAG IS EQUAL TO 1
+                   CALL "data-constr-field-bytes"
+                       USING WS-CRED 0 RETURNING WS-HASH
+                   IF FUNCTION EQUALS-BYTES(WS-HASH, WS-OWN)
+                       ADD 1 TO WS-NOUT
+                       COMPUTE WS-NTH = WS-IDX - 1
+                       CALL "value-of-nth-output-asset"
+                           USING WS-NTH WS-ADA-POL WS-ADA-NAME
+                           RETURNING WS-OUTADA
+                       CALL "data-constr-field-data"
+                           USING STREAM-OUTPUTS(WS-IDX) 2
+                           RETURNING WS-INLINE
+                       EVALUATE MATCHING WS-INLINE
+                          WHEN CONSTR 2 (WS-BODY)
+                             CONTINUE
+                          WHEN OTHER
+                             REJECT BECAUSE "CONTINUATION DATUM REQUIRED"
+                       END-EVALUATE
+                   END-IF
+               END-IF
+           END-PERFORM.
+      *
+       READ-NEXT.
+           CALL "data-constr-field-bytes"
+              USING WS-BODY 0 RETURNING WS-N-SEN
+           CALL "data-constr-field-bytes"
+              USING WS-BODY 1 RETURNING WS-N-REC
+           CALL "data-constr-field-int"
+              USING WS-BODY 2 RETURNING WS-N-RATE
+           CALL "data-constr-field-int"
+              USING WS-BODY 3 RETURNING WS-N-START
+           CALL "data-constr-field-int"
+              USING WS-BODY 4 RETURNING WS-N-CAP
+           CALL "data-constr-field-int"
+              USING WS-BODY 5 RETURNING WS-N-CLAIMED.
+      *
+       END CONTRACT TOP30-STREAM-PAY.

@@ -1,0 +1,55 @@
+/ Oracle price-feed update with freshness window and
+/ multi-signer quorum (Top-30 #23, Wave 2A
+/ Batch 2). SPENDING. Baked oracle keys
+/ (0xD7*28, 0xD8*28, 0xD9*28), freshness window
+/ 60000 ms. Datum Constr 0 [price, ts, seq].
+/ Redeemer Constr 0 [newprice, newts, newseq]
+/ Update. At least two of the three oracle keys
+/ must sign. newprice positive, newts strictly
+/ after the datum ts, newseq exactly seq + 1.
+/ The validity range must start at or after
+/ newts and end at or before newts + 60000
+/ (closed finite bounds). Exactly one input at
+/ this script; one continuation keeps the input
+/ lovelace and carries the updated datum.
+imports:`PlutusV3;
+
+Datum: PlutusV3.constr[0; `price`ts`seq ! (`int;`int;`int)];
+Action: PlutusV3.variant[`Update ! (
+          PlutusV3.constr[0; `newprice`newts`newseq ! (`int;`int;`int)])];
+
+o1: 0xd7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7;
+o2: 0xd8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8;
+o3: 0xd9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9;
+
+feedLogic: {[tx;d;r;own]
+  $[r.tag ~ `Update;
+    [ sidx: & (tx.in.ref ~ tx.spent);
+      $[1 = #sidx;
+        [ si: *sidx;
+          inAda: tx.in.lovelace @ si;
+          oidx: & tx.out.script = own;
+          $[1 = #oidx;
+            [ oi: *oidx;
+              nd: Datum $ tx.out.datum @ oi;
+              outAda: tx.out.lovelace @ oi;
+              s1: (tx.sigs ? o1) < #tx.sigs;
+              s2: (tx.sigs ? o2) < #tx.sigs;
+              s3: (tx.sigs ? o3) < #tx.sigs;
+              ((s1 & s2) | (s1 & s3) | (s2 & s3))
+                & (r.newprice > 0)
+                & (r.newts > d.ts)
+                & (r.newseq = (d.seq + 1))
+                & (tx.valid.from >= r.newts)
+                & (tx.valid.before <= (r.newts + 60000))
+                & (outAda = inAda)
+                & (nd.price = r.newprice)
+                & (nd.ts = r.newts)
+                & (nd.seq = r.newseq) ];
+            0b] ];
+        0b] ];
+    0b]
+ };
+
+validator: PlutusV3.spending[Datum; Action; feedLogic];
+PlutusV3.export[`validator; validator];

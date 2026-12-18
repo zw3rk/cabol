@@ -1,0 +1,42 @@
+/ CIP-1694 DRep voting (Top-30 #24, Wave 2A
+/ Batch 2). VOTING. The voter must be a DRep voter
+/ whose credential is the baked script credential
+/ (0xDB*28), the redeemer must name that same
+/ credential, the baked hot key (0xDC*28) must
+/ sign, and the choice must be 0 (nay), 1 (yay) or
+/ 2 (abstain). Redeemer Constr 0 [choice, who].
+/ Committee and stake-pool voters, and public-key
+/ DRep credentials, reject.
+imports:`PlutusV3;
+
+Cred: PlutusV3.variant[`Key`Script ! (
+        PlutusV3.constr[0; `h ! ,`bytes];
+        PlutusV3.constr[1; `h ! ,`bytes])];
+VoterT: PlutusV3.variant[`Committee`DRep`Pool ! (
+          PlutusV3.constr[0; `cred ! ,Cred];
+          PlutusV3.constr[1; `cred ! ,Cred];
+          PlutusV3.constr[2; `id ! ,`bytes28])];
+Action: PlutusV3.constr[0; `choice`who ! (`int;Cred)];
+
+bakedScript: 0xdbdbdbdbdbdbdbdbdbdbdbdbdbdbdbdbdbdbdbdbdbdbdbdbdbdbdbdb;
+hotKey: 0xdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdc;
+
+hasSig: {[tx;who] (tx.sigs ? who) < #tx.sigs};
+
+voteLogic: {[tx;r;voter]
+  v: VoterT $ voter;
+  $[v.tag ~ `DRep;
+    [ vc: v.cred;
+      wc: r.who;
+      $[vc.tag ~ `Script;
+        $[wc.tag ~ `Script;
+          (vc.h = bakedScript) & (wc.h = bakedScript)
+            & (r.choice >= 0) & (r.choice <= 2)
+            & hasSig[tx; hotKey];
+          0b];
+        0b] ];
+    0b]
+ };
+
+validator: PlutusV3.voting[Action; voteLogic];
+PlutusV3.export[`validator; validator];
