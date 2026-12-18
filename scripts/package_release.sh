@@ -116,19 +116,27 @@ verify_linkage() {
 
 # --- version invocation ----------------------------------------------------
 # cabol/pascard/adabasic/cardalog/karda print a banner for --version and for
-# the `version` subcommand; cabol-dap is a stdio DAP server whose --version
-# exits 0 silently, so fall back to --help there.
+# the `version` subcommand; cabol-dap is a stdio DAP server whose CLI entry
+# point only implements --help (otherwise reading DAP messages from stdin).
+# Always close stdin (</dev/null) so invocations never block on an open TTY/pipe.
 verify_version() {
   local bin="$1" out rc
-  out="$(timeout 30 "$bin" --version 2>&1)" && rc=0 || rc=$?
+  if [ "$(basename "$bin")" = "cabol-dap" ]; then
+    out="$(timeout 30 "$bin" --help </dev/null 2>&1)" && rc=0 || rc=$?
+    [ "$rc" -eq 0 ] || fail "$bin: --help failed (exit $rc): $out"
+    [ -n "$out" ] || fail "$bin: no output from --help"
+    echo "version ok: $bin -> $(printf '%s' "$out" | head -n 1)"
+    return 0
+  fi
+  out="$(timeout 30 "$bin" --version </dev/null 2>&1)" && rc=0 || rc=$?
   if [ "$rc" -ne 0 ]; then
-    out="$(timeout 30 "$bin" version 2>&1)" && rc=0 || rc=$?
+    out="$(timeout 30 "$bin" version </dev/null 2>&1)" && rc=0 || rc=$?
   fi
   if [ "$rc" -ne 0 ]; then
     fail "$bin: version invocation failed (exit $rc): $out"
   fi
   if [ -z "$out" ]; then
-    out="$(timeout 30 "$bin" --help 2>&1)" && rc=0 || rc=$?
+    out="$(timeout 30 "$bin" --help </dev/null 2>&1)" && rc=0 || rc=$?
     [ "$rc" -eq 0 ] || fail "$bin: --help fallback failed (exit $rc)"
     [ -n "$out" ] || fail "$bin: no output from --version/--help"
   fi
