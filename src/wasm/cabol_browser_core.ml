@@ -402,7 +402,11 @@ let trace_of_eval = function
   | other -> Eval_reference.string_of_outcome other
 
 (** Compile [src] and step it to completion on the DAP CEK engine to
-    obtain the CEK-step ExBudget estimate (see [Dap_engine]). *)
+    obtain the Cardano-exact Plutus V3 ExBudget (see [Dap_engine] and
+    [Plutus_v3_cost_model]). Budget values are [Int64.t] internally
+    (js_of_ocaml [int] is 32-bit) and serialized below as Yojson
+    [`Intlit], so JS receives exact JSON numbers with no 32-bit
+    truncation. *)
 let dap_budget_of lang arts ~arg_constant =
   let compiled : Cabol_dap.Dap_compile.compiled =
     {
@@ -432,8 +436,8 @@ let eval_json fields =
         [
           ("ok", `Bool true);
           ("verdict", `String (verdict_of_eval outcome));
-          ("cpu", `Int budget.Cabol_dap.Dap_engine.cpu);
-          ("mem", `Int budget.Cabol_dap.Dap_engine.mem);
+          ("cpu", `Intlit (Int64.to_string budget.Cabol_dap.Dap_engine.cpu));
+          ("mem", `Intlit (Int64.to_string budget.Cabol_dap.Dap_engine.mem));
           ("trace", `String (trace_of_eval outcome));
           ("diagnostics", `List []);
         ]
@@ -587,10 +591,10 @@ let dap_state_json session_id sess outcome =
       ( "budget",
         `Assoc
           [
-            ("cpu", `Int budget.Cabol_dap.Dap_engine.cpu);
-            ("mem", `Int budget.Cabol_dap.Dap_engine.mem);
-            ("deltaCpu", `Int budget.Cabol_dap.Dap_engine.delta_cpu);
-            ("deltaMem", `Int budget.Cabol_dap.Dap_engine.delta_mem);
+            ("cpu", `Intlit (Int64.to_string budget.Cabol_dap.Dap_engine.cpu));
+            ("mem", `Intlit (Int64.to_string budget.Cabol_dap.Dap_engine.mem));
+            ("deltaCpu", `Intlit (Int64.to_string budget.Cabol_dap.Dap_engine.delta_cpu));
+            ("deltaMem", `Intlit (Int64.to_string budget.Cabol_dap.Dap_engine.delta_mem));
             ("steps", `Int budget.Cabol_dap.Dap_engine.steps);
             ("lastKind", `String budget.Cabol_dap.Dap_engine.last_kind);
           ] );

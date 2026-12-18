@@ -158,9 +158,12 @@ let send_output st text =
 let send_budget_output st (engine : Dap_engine.t) prefix =
   let b = Dap_engine.budget engine in
   send_output st
-    (Printf.sprintf "%s delta_cpu=%d delta_mem=%d cpu=%d mem=%d steps=%d kind=%s\n"
-       prefix b.Dap_engine.delta_cpu b.Dap_engine.delta_mem b.Dap_engine.cpu
-       b.Dap_engine.mem b.Dap_engine.steps b.Dap_engine.last_kind)
+    (Printf.sprintf
+       "%s delta_cpu=%s delta_mem=%s cpu=%s mem=%s steps=%d kind=%s\n" prefix
+       (Int64.to_string b.Dap_engine.delta_cpu)
+       (Int64.to_string b.Dap_engine.delta_mem)
+       (Int64.to_string b.Dap_engine.cpu) (Int64.to_string b.Dap_engine.mem)
+       b.Dap_engine.steps b.Dap_engine.last_kind)
 
 let emit_outcome st (sess : session) outcome =
   if sess.terminated_sent then ()
@@ -425,8 +428,10 @@ let stack_trace_body (engine : Dap_engine.t) args =
                    ("column", `Int col);
                    ( "presentationHint",
                      `String
-                       (Printf.sprintf "cpu=%d mem=%d step=%s" b.Dap_engine.cpu
-                          b.Dap_engine.mem b.Dap_engine.last_kind) );
+                       (Printf.sprintf "cpu=%s mem=%s step=%s"
+                          (Int64.to_string b.Dap_engine.cpu)
+                          (Int64.to_string b.Dap_engine.mem)
+                          b.Dap_engine.last_kind) );
                  ])
              sliced) );
       ("totalFrames", `Int total);
@@ -470,10 +475,10 @@ let budget_variables (engine : Dap_engine.t) =
       ]
   in
   [
-    mk "cpu" (string_of_int b.Dap_engine.cpu);
-    mk "mem" (string_of_int b.Dap_engine.mem);
-    mk "delta_cpu" (string_of_int b.Dap_engine.delta_cpu);
-    mk "delta_mem" (string_of_int b.Dap_engine.delta_mem);
+    mk "cpu" (Int64.to_string b.Dap_engine.cpu);
+    mk "mem" (Int64.to_string b.Dap_engine.mem);
+    mk "delta_cpu" (Int64.to_string b.Dap_engine.delta_cpu);
+    mk "delta_mem" (Int64.to_string b.Dap_engine.delta_mem);
     mk "step" (string_of_int b.Dap_engine.steps);
     mk "kind" b.Dap_engine.last_kind;
   ]

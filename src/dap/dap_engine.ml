@@ -10,6 +10,7 @@
 
 module U = Cabol_uplc.Uplc_ast
 module ER = Cabol_backend.Eval_reference
+module CM = Cabol_backend.Plutus_v3_cost_model
 module DC = Dap_compile
 
 type loc = { file : string; line : int; column : int }
@@ -39,10 +40,10 @@ type state =
   | Failed of string
 
 type budget = {
-  cpu : int;
-  mem : int;
-  delta_cpu : int;
-  delta_mem : int;
+  cpu : Int64.t;
+  mem : Int64.t;
+  delta_cpu : Int64.t;
+  delta_mem : Int64.t;
   steps : int;
   last_kind : string;
 }
@@ -57,30 +58,53 @@ type t = {
   mutable cur_loc : loc option;
   mutable cur_env : ER.env;
   mutable cur_kind : string;
-  mutable cpu : int;
-  mutable mem : int;
-  mutable win_cpu : int;
-  mutable win_mem : int;
+  mutable cpu : Int64.t;
+  mutable mem : Int64.t;
+  mutable win_cpu : Int64.t;
+  mutable win_mem : Int64.t;
   mutable steps : int;
   mutable breakpoints : (string * int) list;
       (** (file as requested, resolved line) *)
   mutable last_outcome : ER.t option;
 }
 
-let cek_cpu = 16000
-let cek_mem = 100
 let max_micro_steps = 20_000_000
 let max_charged_steps = 100_000_000
 
+(* Exact Plutus V3 CEK pricing (see [Plutus_v3_cost_model]): each
+   entered node charges its cek step (16_000 CPU / 100 mem; the
+   [Error] node charges 0), and a saturated builtin charges its
+   pinned builtin cost on top of the [Builtin] node's own step.
+   Saturation is not a CEK transition, so it does not count in
+   [steps]; it does set [last_kind] to ["builtin"]. All budget
+   arithmetic is saturating [Int64] (32-bit-safe under js_of_ocaml). *)
+let cek_step_of_kind = function
+  | ER.KVar -> CM.Var
+  | ER.KConst -> CM.Const
+  | ER.KLam -> CM.Lam
+  | ER.KDelay -> CM.Delay
+  | ER.KForce -> CM.Force
+  | ER.KApply -> CM.Apply
+  | ER.KBuiltin -> CM.Builtin
+  | ER.KCase -> CM.Case
+  | ER.KConstr -> CM.Constr
+  | ER.KError -> CM.Error
+
+let add_cost t (c : CM.cost) =
+  t.cpu <- CM.sat_add t.cpu c.cpu;
+  t.mem <- CM.sat_add t.mem c.mem;
+  t.win_cpu <- CM.sat_add t.win_cpu c.cpu;
+  t.win_mem <- CM.sat_add t.win_mem c.mem
+
 let charge t kind =
-  t.cpu <- t.cpu + cek_cpu;
-  t.mem <- t.mem + cek_mem;
-  t.win_cpu <- t.win_cpu + cek_cpu;
-  t.win_mem <- t.win_mem + cek_mem;
+  add_cost t (CM.cek_cost (cek_step_of_kind kind));
   t.steps <- t.steps + 1;
-  t.cur_kind <- kind;
-  if t.steps > max_charged_steps then
-    failwith "step budget exhausted"
+  t.cur_kind <- ER.step_name kind;
+  if t.steps > max_charged_steps then failwith "step budget exhausted"
+
+let charge_builtin t b args =
+  add_cost t (CM.builtin_cost b args);
+  t.cur_kind <- "builtin"
 
 let loc_of_ast frontend (l : Cabol_common.Ast.loc) : loc =
   let col =
@@ -103,10 +127,10 @@ let create (compiled : DC.compiled) ~arg =
       cur_loc = None;
       cur_env = ER.empty_env;
       cur_kind = "startup";
-      cpu = 100;
-      mem = 100;
-      win_cpu = 0;
-      win_mem = 0;
+      cpu = CM.startup_cost.cpu;
+      mem = CM.startup_cost.mem;
+      win_cpu = 0L;
+      win_mem = 0L;
       steps = 0;
       breakpoints = [];
       last_outcome = None;
@@ -150,7 +174,7 @@ let apply_value t fv xv =
       if List.length acc' < ER.builtin_arity b then
         t.state <- ReturnV (ER.VBuiltin (b, acc', fc))
       else if List.length acc' = ER.builtin_arity b then begin
-        charge t (ER.step_name ER.KBuiltin);
+        charge_builtin t b acc';
         match ER.saturate_builtin b acc' with
         | ER.Success v ->
             (* Strict, like the legacy reference evaluator and the
@@ -182,35 +206,35 @@ let step_enter t term env =
       t.cur_loc <- Some (loc_of_ast t.frontend l);
       t.state <- Enter (body, env)
   | U.Constant c ->
-      charge t (ER.step_name ER.KConst);
+      charge t ER.KConst;
       t.state <- ReturnV (ER.VConst c)
   | U.Lambda (n, body) ->
-      charge t (ER.step_name ER.KLam);
+      charge t ER.KLam;
       t.state <- ReturnV (ER.VClosure (env, n, body))
   | U.Var n -> (
-      charge t (ER.step_name ER.KVar);
+      charge t ER.KVar;
       match ER.lookup_value env n with
       | Some v -> t.state <- ReturnV v
       | None -> t.state <- Failed (Printf.sprintf "unbound name %s" (name_string n)))
   | U.Builtin b ->
-      charge t (ER.step_name ER.KBuiltin);
+      charge t ER.KBuiltin;
       t.state <- ReturnV (ER.VBuiltin (b, [], 0))
   | U.Delay body ->
-      charge t (ER.step_name ER.KDelay);
+      charge t ER.KDelay;
       t.state <- ReturnV (ER.VDelay (env, body))
   | U.Error ->
-      charge t (ER.step_name ER.KError);
+      charge t ER.KError;
       t.state <- Failed "error term"
   | U.Apply (f, x) ->
-      charge t (ER.step_name ER.KApply);
+      charge t ER.KApply;
       t.cont <- CApplyFun (x, env) :: t.cont;
       t.state <- Enter (f, env)
   | U.Force body ->
-      charge t (ER.step_name ER.KForce);
+      charge t ER.KForce;
       t.cont <- CForce :: t.cont;
       t.state <- Enter (body, env)
   | U.Constr (tag, fields) ->
-      charge t (ER.step_name ER.KConstr);
+      charge t ER.KConstr;
       if tag < 0 then
         t.state <- Failed (Printf.sprintf "constr: negative tag %d" tag)
       else (
@@ -220,7 +244,7 @@ let step_enter t term env =
             t.cont <- CConstrFields (tag, rest, [], env) :: t.cont;
             t.state <- Enter (first, env))
   | U.Case (scrutinee, branches) ->
-      charge t (ER.step_name ER.KCase);
+      charge t ER.KCase;
       t.cont <- CCase (branches, env) :: t.cont;
       t.state <- Enter (scrutinee, env)
 
@@ -412,8 +436,8 @@ let finish_if_terminal t =
   | _ -> None
 
 let run_until t ~reason stop_pred =
-  t.win_cpu <- 0;
-  t.win_mem <- 0;
+  t.win_cpu <- 0L;
+  t.win_mem <- 0L;
   match finish_if_terminal t with
   | Some o -> o
   | None ->
@@ -608,10 +632,10 @@ let evaluate t ~frame_id expr =
     match frame with Some f -> f.frame_env | None -> t.cur_env
   in
   match expr with
-  | "$cpu" -> Ok (string_of_int b.cpu)
-  | "$mem" -> Ok (string_of_int b.mem)
-  | "$delta_cpu" -> Ok (string_of_int b.delta_cpu)
-  | "$delta_mem" -> Ok (string_of_int b.delta_mem)
+  | "$cpu" -> Ok (Int64.to_string b.cpu)
+  | "$mem" -> Ok (Int64.to_string b.mem)
+  | "$delta_cpu" -> Ok (Int64.to_string b.delta_cpu)
+  | "$delta_mem" -> Ok (Int64.to_string b.delta_mem)
   | "$step" -> Ok (string_of_int b.steps)
   | "$kind" -> Ok b.last_kind
   | _ -> (
