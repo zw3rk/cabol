@@ -10,6 +10,16 @@
 > `lode/GAPS.md` / `lode/DEBT.md` track open items; family readiness lives
 > in `lode/language-family/LANGUAGE-READINESS.md`.
 
+## Current Blaster qualification (2026-12-18)
+
+The registry records **15/24 product-closed** at clean proof revision
+`a83ba3f52` (9 direct proofs and 6 refinements). All were rebuilt and resealed
+under the cache-safe runner, with only the three standard Lean axioms.
+The approved twin-bank and lending bounds have inhabited-domain controls;
+twin-bank remains fuel-blocked and lending's product attempt is inconclusive.
+Nine rows remain open. Fresh-checkout status, fast and 24/24 identity gates
+passed at `05ebb984b`. See `lode/BLASTER_NEXT.md` for evidence and limits.
+
 ## v0.6.0 Final Integration (2026-12-18)
 
 - Astra's v0.6.0 Blaster milestone `9a2205d06` merged `--no-ff -S` into

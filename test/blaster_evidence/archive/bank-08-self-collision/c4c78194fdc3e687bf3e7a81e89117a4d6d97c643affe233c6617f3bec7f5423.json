@@ -1,0 +1,255 @@
+{
+  "axiomCheck": {
+    "declarationSetDigest": "deac1971abc774adfc7514e94bdb6290d3bb2c3167886e3ec923479ac3d75869",
+    "logPath": "test/blaster_evidence/campaign-v03/bank-08-self-collision/attempt-3/axiom.log",
+    "outcome": "pass",
+    "policyVersion": "cabol.blaster.axiom-policy/v2"
+  },
+  "cabol": "test/contracts/bank_08_self_collision_token_escape_defect.cabol",
+  "cabolHash": "02a3b92f1a623945c3e386f0140bb82104d57c08f0a0c1c4fa59ed67966ffa83",
+  "digest": "8c7d456dfe0da80885712d77313dc57ff39aa83f503f71293478eb7b29cba5c8",
+  "evidenceFormat": "proof-run-v3",
+  "formalMethodsOnly": true,
+  "id": "bank-08-self-collision",
+  "logDigest": "8c7d456dfe0da80885712d77313dc57ff39aa83f503f71293478eb7b29cba5c8",
+  "logPath": "test/blaster_evidence/campaign-v03/bank-08-self-collision/attempt-3/bounded.log",
+  "note": "campaign-v03 attempt 3",
+  "recordedAt": "2026-12-17T13:42:03Z",
+  "result": "Valid",
+  "runnerExit": 0,
+  "schemaVersion": 3,
+  "sealedCompletion": {
+    "evidenceEligible": true,
+    "outcome": "Valid",
+    "phase": "terminal-proof",
+    "proofToolDigest": "9347d07b3fcda51ea3878f2b8969ff976ac9136b3123654d52195f5be0ab24b2",
+    "provenanceDigest": "3ff579bc3bb46601b973897370d9c91da977a7c8483dcaa7ed45ebe6ea48a383",
+    "runnerExit": 0,
+    "schema": "cabol.blaster.proof-completion/v1",
+    "targets": [
+      "CabolBlaster.Prepared",
+      "CabolBlaster.Obligations",
+      "CabolBlaster.Theorems",
+      "CabolBlaster.Diagnostics"
+    ],
+    "theoremObject": {
+      "path": "test/blaster_evidence/campaign-v03/bank-08-self-collision/attempt-3/workspace/bank-08-self-collision.blaster/.lake/build/lib/lean/CabolBlaster/Theorems.olean",
+      "sha256": "d7877c53a43b8e53df1499bdaaacddbf5ad19e9d129439e3af4c1a69a6276bcb"
+    },
+    "toolIdentityDigest": "261fcfea96514874107ca88b7469e7c9bc5f851e488051aff347a4e4a36f4890",
+    "toolMode": "nix-flake"
+  },
+  "sealedCompletionDigest": "71902d036deb1510a978646a19925c707bb14dd3bd7d144697b023ffb6e2697e",
+  "sealedProvenance": {
+    "artifacts": {
+      "flat": {
+        "path": "test/blaster_evidence/campaign-v03/bank-08-self-collision/attempt-3/workspace/bank-08-self-collision.blaster/artifacts/bank_08_self_collision_token_escape_defect.flat",
+        "sha256": "684f7fbfc5ce82bdbaa9f72d2370cb144fe33d862faf8a7bed0578b0da908d78"
+      },
+      "singleCborHex": {
+        "path": "test/blaster_evidence/campaign-v03/bank-08-self-collision/attempt-3/workspace/bank-08-self-collision.blaster/artifacts/bank_08_self_collision_token_escape_defect.single-cbor.hex",
+        "sha256": "76efbda08dec509fd6d6f1ba70fdd8ae4620ff4fd4b61e6b9e5b940bcb10b4e2"
+      },
+      "uplc": {
+        "path": "test/blaster_evidence/campaign-v03/bank-08-self-collision/attempt-3/workspace/bank-08-self-collision.blaster/artifacts/bank_08_self_collision_token_escape_defect.uplc",
+        "sha256": "dc97bf964401b1e8276333c4d3fd8567b05b451a0e67f01b93f57c9dd95a3548"
+      }
+    },
+    "buildInputs": {
+      "lakeManifest": {
+        "path": "test/blaster_evidence/campaign-v03/bank-08-self-collision/attempt-3/workspace/bank-08-self-collision.blaster/lake-manifest.json",
+        "sha256": "374fde587bf18be7b38f053cae16d71c4157069ce22966e972e3f8263885643a"
+      },
+      "lakefile": {
+        "path": "test/blaster_evidence/campaign-v03/bank-08-self-collision/attempt-3/workspace/bank-08-self-collision.blaster/lakefile.lean",
+        "sha256": "dbef3a91c46b1ec4f818bc212441cae8b950ea4834bd8b72504dbe82166299d9"
+      },
+      "leanToolchain": {
+        "path": "test/blaster_evidence/campaign-v03/bank-08-self-collision/attempt-3/workspace/bank-08-self-collision.blaster/lean-toolchain",
+        "sha256": "42779d67b81608af8a12aa4328d2ab47ca201925b3b2bd68369587b5340bb434"
+      }
+    },
+    "dependencies": {
+      "declared": {
+        "CardanoLedgerApiBlaster": {
+          "rev": "577e3eb03b5be09354cfdb1c0d0c12e9e16541a0",
+          "url": "https://github.com/input-output-hk/CardanoLedgerApiBlaster"
+        },
+        "Lean-blaster": {
+          "rev": "402f6d22c1fc42e6e26255faac77e15b2450e4ab",
+          "url": "https://github.com/input-output-hk/Lean-blaster"
+        },
+        "PlutusCoreBlaster": {
+          "rev": "0cc9b4604afc33eb3df9c1d44faeeadf63044869",
+          "url": "https://github.com/input-output-hk/PlutusCoreBlaster"
+        }
+      },
+      "declaredDigest": "014219611214a5f2b3854b002e54614fe4ac45eb2be5cdb70e69e892f381f662",
+      "treePolicy": {
+        "excludedDirectories": [
+          ".build",
+          ".cache",
+          ".direnv",
+          ".git",
+          ".lake",
+          "__pycache__",
+          "_build",
+          "build",
+          "dist",
+          "result"
+        ],
+        "excludedSuffixes": [
+          ".olean",
+          ".ilean",
+          ".o",
+          ".a",
+          ".so",
+          ".dylib",
+          ".dll",
+          ".trace",
+          ".pyc"
+        ],
+        "schema": "cabol.blaster.dependency-tree/v1",
+        "symlinks": "reject"
+      },
+      "treeSetDigest": "91450255ba4aae27ba530dedeea287c0a0576094216cf030d1f49b405a432a61",
+      "trees": [
+        {
+          "byteCount": 2110304,
+          "declaredName": "Lean-blaster",
+          "fileCount": 214,
+          "lockType": "path",
+          "name": "Blaster",
+          "path": "test/blaster_evidence/campaign-v03/bank-08-self-collision/attempt-3/workspace/bank-08-self-collision.blaster/.lake/packages/Blaster",
+          "rev": "402f6d22c1fc42e6e26255faac77e15b2450e4ab",
+          "sha256": "694bfbc7503e38d151aafc3cdf5171dc80aee8835b4f1062aa78c4c50de55f34",
+          "url": "https://github.com/input-output-hk/Lean-blaster"
+        },
+        {
+          "byteCount": 292761,
+          "declaredName": "CardanoLedgerApiBlaster",
+          "fileCount": 53,
+          "lockType": "path",
+          "name": "CardanoLedgerApi",
+          "path": "test/blaster_evidence/campaign-v03/bank-08-self-collision/attempt-3/workspace/bank-08-self-collision.blaster/.lake/packages/CardanoLedgerApi",
+          "rev": "577e3eb03b5be09354cfdb1c0d0c12e9e16541a0",
+          "sha256": "9c380ce7cae63e45f63a93079307abe63b6dbc168ee2033763ce5734f437e01c",
+          "url": "https://github.com/input-output-hk/CardanoLedgerApiBlaster"
+        },
+        {
+          "byteCount": 2724813,
+          "declaredName": "PlutusCoreBlaster",
+          "fileCount": 1187,
+          "lockType": "path",
+          "name": "PlutusCore",
+          "path": "test/blaster_evidence/campaign-v03/bank-08-self-collision/attempt-3/workspace/bank-08-self-collision.blaster/.lake/packages/PlutusCore",
+          "rev": "0cc9b4604afc33eb3df9c1d44faeeadf63044869",
+          "sha256": "01fb8aa18313b119f6b33941b10e34f15fa703e06d50986ab1a69674df4ca6fe",
+          "url": "https://github.com/input-output-hk/PlutusCoreBlaster"
+        }
+      ]
+    },
+    "leanSources": {
+      "diagnostics": {
+        "path": "test/blaster_evidence/campaign-v03/bank-08-self-collision/attempt-3/workspace/bank-08-self-collision.blaster/CabolBlaster/Diagnostics.lean",
+        "sha256": "487bfae6e1ca72c018e023167db7b8f24a2b3c5fae34c2155da1123ea7612265"
+      },
+      "obligations": {
+        "path": "test/blaster_evidence/campaign-v03/bank-08-self-collision/attempt-3/workspace/bank-08-self-collision.blaster/CabolBlaster/Obligations.lean",
+        "sha256": "118d3e15acaf22ba81c4baa6a30fd01909ae0d2d173885771ddb7beb5ab015f9"
+      },
+      "optimize": {
+        "path": "test/blaster_evidence/campaign-v03/bank-08-self-collision/attempt-3/workspace/bank-08-self-collision.blaster/CabolBlaster/Optimize.lean",
+        "sha256": "6f7cb888f66d39b40de1aa5244003b0215427cab0d21b44b08824a4bab3f848f"
+      },
+      "prepared": {
+        "path": "test/blaster_evidence/campaign-v03/bank-08-self-collision/attempt-3/workspace/bank-08-self-collision.blaster/CabolBlaster/Prepared.lean",
+        "sha256": "7fd31400e8d0c4998bc587e3bbc24a0d5fa57e87d2da4401dcd1bd79cf80b7e5"
+      },
+      "root": {
+        "path": "test/blaster_evidence/campaign-v03/bank-08-self-collision/attempt-3/workspace/bank-08-self-collision.blaster/CabolBlaster.lean",
+        "sha256": "314f2a26e53af6bdb72388157d9cee7b32ba6a220f129da32c232839c2219709"
+      },
+      "spec": {
+        "path": "test/blaster_evidence/campaign-v03/bank-08-self-collision/attempt-3/workspace/bank-08-self-collision.blaster/CabolBlaster/Spec.lean",
+        "sha256": "6fb4e4efb83501f52671af52f5ee8e8aad7e6bc29bf25aadaefbc7ca4cd18a26"
+      },
+      "theorems": {
+        "path": "test/blaster_evidence/campaign-v03/bank-08-self-collision/attempt-3/workspace/bank-08-self-collision.blaster/CabolBlaster/Theorems.lean",
+        "sha256": "9828eb2462a42ee2dc166f66e29297cfe55e4892bbcb9060dc801c9f67b448b0"
+      }
+    },
+    "phase": "post-generation-post-patch",
+    "prepCekPatch": {
+      "path": "scripts/blaster_prep_cek.patch",
+      "sha256": "e16ba44a3cbaf005a8755c414623c56f3ea55b06de44eaf5cbe99b77235d105b",
+      "state": "applied",
+      "targetPath": "test/blaster_evidence/campaign-v03/bank-08-self-collision/attempt-3/workspace/bank-08-self-collision.blaster/.lake/packages/PlutusCore/PlutusCore/UPLC/PreProcess.lean",
+      "targetSha256": "c26279b78875dbbc2e4dbd2fa9b49d9ac7dbb1f22d0c6aae71c1b9509e3e984d"
+    },
+    "projectManifest": {
+      "path": "test/blaster_evidence/campaign-v03/bank-08-self-collision/attempt-3/workspace/bank-08-self-collision.blaster/manifest.json",
+      "sha256": "ce3a43a79603ed302f8de2b0c31b109c9a526314c95bc9cd08268f7673357767"
+    },
+    "proofTool": {
+      "authority": "nix-flake",
+      "flakeLock": {
+        "path": "/Users/angerman/Projects/zw3rk/cabol-wt-v04-blaster/flake.lock",
+        "sha256": "00c2bc281dca5dbdffe286dacf1e19dc5707e5350691b0d5d1c86000eca50516"
+      },
+      "flakeNix": {
+        "path": "/Users/angerman/Projects/zw3rk/cabol-wt-v04-blaster/flake.nix",
+        "sha256": "9be9e229f0e71ff0d5be3b911fc6fcf13552bd789641497d50bb9591ac14a63b"
+      },
+      "lakePath": "/nix/store/9yqfk4j4ax9npy258c7sf0jmwipz36dv-cabol-blaster-proof-tools/bin/lake",
+      "lakeResolvedPath": "/nix/store/qarsig4d3j17yidjqa8rnigvkijr131z-lean/bin/lake",
+      "lakeSha256": "e31f24a67f16a10b9f1a296831e73426d27bc482bc411e13d2e8849be749729d",
+      "proofToolsPath": "/nix/store/9yqfk4j4ax9npy258c7sf0jmwipz36dv-cabol-blaster-proof-tools"
+    },
+    "schema": "cabol.blaster.provenance/v1",
+    "source": {
+      "path": "test/contracts/bank_08_self_collision_token_escape_defect.cabol",
+      "sha256": "02a3b92f1a623945c3e386f0140bb82104d57c08f0a0c1c4fa59ed67966ffa83"
+    },
+    "toolIdentity": {
+      "generator": {
+        "path": "/Users/angerman/Projects/zw3rk/cabol-wt-v04-blaster/.blaster-lake-cache/repair/v06/build-v2-dir/default/src/cabol.exe",
+        "sha256": "7ee5431729e3bac7574d335236c06df51e0cf2689370d46cde4df452cd66f501"
+      },
+      "generatorRevision": {
+        "dirty": false,
+        "gitRevision": "374170a68dbc0773c3d1b01e26d226178d76391b"
+      },
+      "provenance": {
+        "path": "scripts/blaster_provenance.py",
+        "sha256": "902f7076d4ff40475549694b5f323709664b6be15575a5dfce53fb14ff439f00"
+      },
+      "runner": {
+        "path": "scripts/run_blaster_manifest.sh",
+        "sha256": "a96238986830bd5668c12fbb9bb7dd52154c90bfc215ef68a7237e746a6ecfe5"
+      }
+    }
+  },
+  "sealedProvenanceDigest": "3ff579bc3bb46601b973897370d9c91da977a7c8483dcaa7ed45ebe6ea48a383",
+  "theoremRole": "product-final",
+  "toolIdentity": {
+    "generator": {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-wt-v04-blaster/.blaster-lake-cache/repair/v06/build-v2-dir/default/src/cabol.exe",
+      "sha256": "7ee5431729e3bac7574d335236c06df51e0cf2689370d46cde4df452cd66f501"
+    },
+    "generatorRevision": {
+      "dirty": false,
+      "gitRevision": "374170a68dbc0773c3d1b01e26d226178d76391b"
+    },
+    "provenance": {
+      "path": "scripts/blaster_provenance.py",
+      "sha256": "902f7076d4ff40475549694b5f323709664b6be15575a5dfce53fb14ff439f00"
+    },
+    "runner": {
+      "path": "scripts/run_blaster_manifest.sh",
+      "sha256": "a96238986830bd5668c12fbb9bb7dd52154c90bfc215ef68a7237e746a6ecfe5"
+    }
+  },
+  "toolIdentityDigest": "261fcfea96514874107ca88b7469e7c9bc5f851e488051aff347a4e4a36f4890",
+  "wallClockSeconds": 193.619
+}

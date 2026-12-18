@@ -4060,6 +4060,8 @@ It reports recorded and live counts separately. Use
 `--print` and `--write` require the local build products and dependency trees
 for each live closure. Keep the proof and lift logs, manifests and axiom logs
 named by accepted receipts when committing a refreshed registry.
+Create verification clones outside any parent Dune project so Dune resolves
+the intended checkout root.
 
 Generate a Lean/Lake proof project alongside the UPLC:
 ```bash
@@ -4205,6 +4207,18 @@ make test-blaster          # generate + prove smoke theorem when lake is availab
 make test-blaster-strict   # require lake (full sweep)
 make test-blaster-nix      # prove reusing the nix-built Lean dep closure (see below)
 ```
+
+For selected corpus fixtures, run `test/blaster_witness/run.sh <generated-project>`
+after building `CabolBlaster.Prepared` and `CabolBlaster.Obligations`. These
+bounded checks establish concrete domain witnesses or report a domain/fuel
+blocker. Lending checks the repaired three-output domain in all six output
+orders, plus missing-payment and excess-output rejections. Twin-bank and
+free-mint check inhabitants that exhaust the fixed reference-CEK fuel on
+wide canonical Values; their small controls accept.
+These diagnostics do not produce product-closure receipts. See
+`lode/BLASTER_NEXT.md` for the current findings. When keeping test temporary
+files inside a checkout, set `GIT_CEILING_DIRECTORIES` to the same directory
+as `TMPDIR` so Git-free test fixtures cannot discover the parent repository.
 
 ### Lean dependency build caching
 

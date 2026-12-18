@@ -567,6 +567,13 @@ resolve_blaster_generator() {
 
 remove_prior_theorem_object() {
   local workspace=$1
+  # #import_uplc reads CBOR outside Lake's module dependency graph. The Lean
+  # source can be identical after recompiling a contract, so replaying its
+  # old Prepared object would prove the previous script under a new stamp.
+  # Rebuild the import for every run, retaining the dependency package cache.
+  rm -f -- \
+    "$workspace/.lake/build/lib/lean/CabolBlaster/Prepared.olean" \
+    "$workspace/.lake/build/lib/lean/CabolBlaster/Prepared.ilean"
   [ "$provenance_required" -eq 1 ] || return 0
   rm -f -- \
     "$workspace/.lake/build/lib/lean/CabolBlaster/Theorems.olean" \

@@ -1,0 +1,123 @@
+{
+  "contract": "BANK-11-CHEQUES-UNBOUND-KEY-DEFECT",
+  "purpose": "SPENDING",
+  "source": {
+    "filename": "test/contracts/bank_11_cheques_unbound_key_defect.cabol"
+  },
+  "artifacts": {
+    "uplc": "artifacts/bank_11_cheques_unbound_key_defect.uplc",
+    "flat": "artifacts/bank_11_cheques_unbound_key_defect.flat",
+    "singleCborHex": "artifacts/bank_11_cheques_unbound_key_defect.single-cbor.hex"
+  },
+  "lean": {
+    "toolchain": "leanprover/lean4:v4.24.0",
+    "root": "CabolBlaster.lean",
+    "rootTarget": "CabolBlaster",
+    "spec": "CabolBlaster/Spec.lean",
+    "prepared": "CabolBlaster/Prepared.lean",
+    "obligations": "CabolBlaster/Obligations.lean",
+    "theorems": "CabolBlaster/Theorems.lean",
+    "diagnostics": "CabolBlaster/Diagnostics.lean",
+    "optimize": "CabolBlaster/Optimize.lean",
+    "buildTargets": [
+      "CabolBlaster.Spec",
+      "CabolBlaster.Prepared",
+      "CabolBlaster.Obligations",
+      "CabolBlaster.Theorems",
+      "CabolBlaster.Diagnostics",
+      "CabolBlaster.Optimize"
+    ],
+    "prepFuel": 10000,
+    "solverTimeoutSeconds": 10
+  },
+  "requirements": {
+    "runner": "scripts/run_blaster_manifest.sh",
+    "requiredCommands": ["lake", "git", "cvc5", "z3"],
+    "nixFallback": "nix develop . --command lake",
+    "wallClockTimeoutEnv": "BLASTER_LAKE_TIMEOUT_SECONDS"
+  },
+  "proofPreparation": {
+    "recursiveUplc": true,
+    "recursiveListWalker": false,
+    "preparedPhase": "recursive-uplc",
+    "uplcTextBytes": 34811,
+    "uplcTextLines": 198,
+    "uplcBuiltinCount": 51
+  },
+  "blasterDependencies": {
+    "PlutusCoreBlaster": {
+      "url": "https://github.com/input-output-hk/PlutusCoreBlaster",
+      "rev": "0cc9b4604afc33eb3df9c1d44faeeadf63044869"
+    },
+    "CardanoLedgerApiBlaster": {
+      "url": "https://github.com/input-output-hk/CardanoLedgerApiBlaster",
+      "rev": "577e3eb03b5be09354cfdb1c0d0c12e9e16541a0"
+    },
+    "Lean-blaster": {
+      "url": "https://github.com/input-output-hk/Lean-blaster",
+      "rev": "402f6d22c1fc42e6e26255faac77e15b2450e4ab"
+    }
+  },
+  "theorems": ["ATTACKER-CHEQUE-KEY-CAN-SPEND-VICTIM-ACCOUNT"],
+  "theoremParameters": [],
+  "sourceTheorems": [{
+      "theorem": "ATTACKER-CHEQUE-KEY-CAN-SPEND-VICTIM-ACCOUNT",
+      "leanName": "attacker_cheque_key_can_spend_victim_account",
+      "leanTheorem": {
+        "module": "CabolBlaster.Theorems",
+        "name": "attacker_cheque_key_can_spend_victim_account"
+      },
+      "diagnostics": {
+        "module": "CabolBlaster.Obligations",
+        "validContext": "cabolBlasterDiagnostic_attacker_cheque_key_can_spend_victim_account_valid_context",
+        "sourceHypotheses": "cabolBlasterDiagnostic_attacker_cheque_key_can_spend_victim_account_source_hypotheses",
+        "hypotheses": "cabolBlasterDiagnostic_attacker_cheque_key_can_spend_victim_account_hypotheses",
+        "goal": "cabolBlasterDiagnostic_attacker_cheque_key_can_spend_victim_account_goal",
+        "obligation": "cabolBlasterDiagnostic_attacker_cheque_key_can_spend_victim_account_obligation"
+      },
+      "forPurpose": "SPENDING",
+      "forPurposeSource": "explicit",
+      "sourceLocation": {
+        "filename": "test/contracts/bank_11_cheques_unbound_key_defect.cabol",
+        "lineStart": 67,
+        "lineEnd": 99,
+        "columnStart": 7,
+        "columnEnd": 19
+      },
+      "assumeValidLedgerContext": true,
+      "assumptions": ["VALID LEDGER CONTEXT"],
+      "parameters": [],
+      "direction": "predicates-imply-accepts",
+      "conclusion": "CURRENT-REDEEMER CONSTR-TAG IS 2 AND CURRENT-REDEEMER DATA-FIELD 0 EQUAL TO CHEQUE-AMOUNT OF ACCOUNT-REDEEMER AND CURRENT-REDEEMER DATA-FIELD 1 EQUAL TO CHEQUE-KEY OF ACCOUNT-REDEEMER AND FUNCTION VERIFY-ED25519-SIGNATURE(CHEQUE-KEY OF ACCOUNT-REDEEMER, FUNCTION SERIALISE-DATA(CHEQUE-AMOUNT OF ACCOUNT-REDEEMER), CHEQUE-SIGNATURE OF ACCOUNT-REDEEMER) IS TRUE AND INPUT 0 AT SCRIPT-HASH BANK-SCRIPT AND INPUTS AT SCRIPT-HASH ACCOUNT-SCRIPT COUNT 1 AND INPUT 1 AT SCRIPT-HASH ACCOUNT-SCRIPT WITH DATUM-FIELD 0 EQUAL TO ACCOUNT-BALANCE OF ACCOUNT-DATUM AND OUTPUTS AT SCRIPT-HASH ACCOUNT-SCRIPT COUNT 1 AND OUTPUT 0 AT SCRIPT-HASH ACCOUNT-SCRIPT WITH DATUM-FIELD 0 EQUAL TO ACCOUNT-BALANCE-AFTER OF ACCOUNT-REDEEMER AND OUTPUT 0 AT SCRIPT-HASH ACCOUNT-SCRIPT WITH DATUM-FIELD 1 EQUAL TO OWNER-PKH OF ACCOUNT-DATUM AND OUTPUT 2 AT ADDRESS ATTACKER-ADDRESS OF ACCOUNT-REDEEMER WITH LOVELACE AT LEAST CHEQUE-AMOUNT OF ACCOUNT-REDEEMER AND FUNCTION EQ-INTEGER(ACCOUNT-BALANCE-AFTER OF ACCOUNT-REDEEMER, FUNCTION SUBTRACT-INTEGER(ACCOUNT-BALANCE OF ACCOUNT-DATUM, CHEQUE-AMOUNT OF ACCOUNT-REDEEMER)) IS TRUE THEN SCRIPT ACCEPTS",
+      "predicates": ["CURRENT-REDEEMER CONSTR-TAG IS 2", "CURRENT-REDEEMER DATA-FIELD 0 EQUAL TO CHEQUE-AMOUNT OF ACCOUNT-REDEEMER", "CURRENT-REDEEMER DATA-FIELD 1 EQUAL TO CHEQUE-KEY OF ACCOUNT-REDEEMER", "FUNCTION VERIFY-ED25519-SIGNATURE(CHEQUE-KEY OF ACCOUNT-REDEEMER, FUNCTION SERIALISE-DATA(CHEQUE-AMOUNT OF ACCOUNT-REDEEMER), CHEQUE-SIGNATURE OF ACCOUNT-REDEEMER) IS TRUE", "INPUT 0 AT SCRIPT-HASH BANK-SCRIPT", "INPUTS AT SCRIPT-HASH ACCOUNT-SCRIPT COUNT 1", "INPUT 1 AT SCRIPT-HASH ACCOUNT-SCRIPT WITH DATUM-FIELD 0 EQUAL TO ACCOUNT-BALANCE OF ACCOUNT-DATUM", "OUTPUTS AT SCRIPT-HASH ACCOUNT-SCRIPT COUNT 1", "OUTPUT 0 AT SCRIPT-HASH ACCOUNT-SCRIPT WITH DATUM-FIELD 0 EQUAL TO ACCOUNT-BALANCE-AFTER OF ACCOUNT-REDEEMER", "OUTPUT 0 AT SCRIPT-HASH ACCOUNT-SCRIPT WITH DATUM-FIELD 1 EQUAL TO OWNER-PKH OF ACCOUNT-DATUM", "OUTPUT 2 AT ADDRESS ATTACKER-ADDRESS OF ACCOUNT-REDEEMER WITH LOVELACE AT LEAST CHEQUE-AMOUNT OF ACCOUNT-REDEEMER", "FUNCTION EQ-INTEGER(ACCOUNT-BALANCE-AFTER OF ACCOUNT-REDEEMER, FUNCTION SUBTRACT-INTEGER(ACCOUNT-BALANCE OF ACCOUNT-DATUM, CHEQUE-AMOUNT OF ACCOUNT-REDEEMER)) IS TRUE"]
+    }],
+  "theoremDeclarations": [{
+      "theorem": "ATTACKER-CHEQUE-KEY-CAN-SPEND-VICTIM-ACCOUNT",
+      "sourceLocation": {
+        "filename": "test/contracts/bank_11_cheques_unbound_key_defect.cabol",
+        "lineStart": 67,
+        "lineEnd": 99,
+        "columnStart": 7,
+        "columnEnd": 19
+      },
+      "module": "CabolBlaster.Theorems",
+      "name": "attacker_cheque_key_can_spend_victim_account",
+      "leanName": "attacker_cheque_key_can_spend_victim_account"
+    }],
+  "theoremDiagnostics": [{
+      "theorem": "ATTACKER-CHEQUE-KEY-CAN-SPEND-VICTIM-ACCOUNT",
+      "sourceLocation": {
+        "filename": "test/contracts/bank_11_cheques_unbound_key_defect.cabol",
+        "lineStart": 67,
+        "lineEnd": 99,
+        "columnStart": 7,
+        "columnEnd": 19
+      },
+      "module": "CabolBlaster.Obligations",
+      "validContext": "cabolBlasterDiagnostic_attacker_cheque_key_can_spend_victim_account_valid_context",
+      "sourceHypotheses": "cabolBlasterDiagnostic_attacker_cheque_key_can_spend_victim_account_source_hypotheses",
+      "hypotheses": "cabolBlasterDiagnostic_attacker_cheque_key_can_spend_victim_account_hypotheses",
+      "goal": "cabolBlasterDiagnostic_attacker_cheque_key_can_spend_victim_account_goal",
+      "obligation": "cabolBlasterDiagnostic_attacker_cheque_key_can_spend_victim_account_obligation"
+    }]
+}

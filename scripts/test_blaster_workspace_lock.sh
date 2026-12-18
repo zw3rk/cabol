@@ -64,6 +64,12 @@ set -euo pipefail
 if [ "${1:-}" = "update" ]; then
   exit 0
 fi
+if [ "${FAKE_LAKE_CHECK_IMPORT_CACHE:-0}" = "1" ]; then
+  test ! -e .lake/build/lib/lean/CabolBlaster/Prepared.olean
+  test ! -e .lake/build/lib/lean/CabolBlaster/Prepared.ilean
+  test -f .lake/packages/PlutusCore/.lake/build/lib/lean/Unchanged.olean
+  test "$(cat artifacts/import.single-cbor.hex)" = "new-cbor"
+fi
 if [ "${FAKE_LAKE_BLOCK:-0}" = "1" ]; then
   pgid=$(ps -o pgid= -p $$ | tr -d '[:space:]')
   sleep 300 &
@@ -91,6 +97,27 @@ workspace=$(find "$cache" -mindepth 1 -maxdepth 1 -type d \
   fail "initial run created more than one shared workspace"
 
 lockdir="$workspace.lock"
+
+# Import text stays unchanged when only its referenced CBOR changes. A warm
+# workspace must discard that generated import, while keeping package objects.
+mkdir -p "$project/artifacts" \
+  "$workspace/.lake/build/lib/lean/CabolBlaster" \
+  "$workspace/.lake/packages/PlutusCore/.lake/build/lib/lean"
+printf '%s\n' 'new-cbor' > "$project/artifacts/import.single-cbor.hex"
+printf '%s\n' 'stale-script' > "$workspace/.lake/build/lib/lean/CabolBlaster/Prepared.olean"
+printf '%s\n' 'stale-script' > "$workspace/.lake/build/lib/lean/CabolBlaster/Prepared.ilean"
+printf '%s\n' 'dependency' > "$workspace/.lake/packages/PlutusCore/.lake/build/lib/lean/Unchanged.olean"
+timeout 10 env \
+  FAKE_LAKE_CHECK_IMPORT_CACHE=1 \
+  BLASTER_LAKE_WORKSPACE_CACHE="$cache" \
+  BLASTER_LAKE_TIMEOUT_SECONDS=30 \
+  LAKE="$fake_lake" \
+  "$RUNNER" "$project" CabolBlaster.Spec \
+  >"$tmpdir/import-cache.out" 2>&1 || {
+    cat "$tmpdir/import-cache.out" >&2
+    fail "warm workspace reused a stale script import or removed dependency objects"
+  }
+
 mkdir "$lockdir"
 printf '%s\n' 2147483647 > "$lockdir/owner"
 

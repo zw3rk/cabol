@@ -2,15 +2,16 @@
 
 **Corpus:** 24 defect fixtures (10 CTF + 14 bank) from
 [Invariant-0/cardano-ctf](https://github.com/Invariant-0/cardano-ctf).  
-**Registry:** `lode/BLASTER_STATUS.json` — **productClosedCount = 0/24**
-(machine-derived; `make test-blaster-status`). All prior proof receipts bind
-older CABOL source hashes and predate sealed v2 proof-log provenance. They are
-stale historical evidence for the current corpus.
+**Registry:** `lode/BLASTER_STATUS.json` — **productClosedCount = 15/24**
+(machine-derived; `make test-blaster-status`), at clean proof revision
+`a83ba3f52`: 9 direct proofs and 6 refinements, freshly rebuilt and resealed
+with only `propext`, `Classical.choice` and `Quot.sound`. Nine rows remain
+open; see `lode/BLASTER_NEXT.md` for domain, fuel and qualification limits.
 **Upstream mapping:** `scripts/cardano_ctf_mappings.sh`.  
 **Local audit:** `make audit-cardano-ctf` / `scripts/audit_cardano_ctf_corpus.sh`
 (requires Invariant-0 marker + one `predicates-imply-accepts` theorem per file).  
-**Evidence:** `test/blaster_evidence/<id>.json` records the former Valid runs;
-fresh `proof-run-v3` receipts must seal canonical pre-build and terminal-completion records
+**Evidence:** `test/blaster_evidence/<id>.json` records per-row evidence.
+Current `proof-run-v3` receipts seal canonical pre-build and terminal-completion records
 from the same bounded log. The seal covers the current source, all generated
 artifacts and Lean inputs, root build/toolchain files, and every locked
 dependency source tree after patching. Only the exact current-flake Nix proof
@@ -23,7 +24,7 @@ Retain `test/blaster_evidence/campaign-v03/` locally, including the sealed
 log and project for every attempt. Refinements also need a current
 `universallift-rebuild-v2` receipt. Product v2 receipts cannot close a row.
 
-**Original close date:** 2026-08-06. **Current revalidation:** 2026-08-23.
+**Original close date:** 2026-08-06. **Current revalidation:** 2026-12-18.
 
 For each contract this document answers:
 
@@ -140,8 +141,8 @@ CABOL paths are under `test/contracts/`. Wall times from evidence `wallClockSeco
 
 > **Historical scope (2026-11-29):** every `4. Proved … Valid` cell from
 > ctf-01 through bank-13 records the *former* evidence runs
-> (`test/blaster_evidence/<id>.json`, 2026-08-06/07 source hashes). All rows
-> are **currently stale** — authoritative product state is **0/24** in
+> (`test/blaster_evidence/<id>.json`, 2026-08-06/07 source hashes). Those historical runs
+> are not current evidence. Authoritative product state is **15/24** in
 > `lode/BLASTER_STATUS.json`. Nothing below is a current proof claim.
 
 ## ctf-01-sell-nft
@@ -321,7 +322,7 @@ re-prove — re-running baseline is thrash, per the lane hard rule).
 
 > **Historical scope (2026-11-29):** every `4. Proved … Valid` cell below
 > records the *former* evidence runs (2026-08-06/07 source hashes), now
-> **stale** — authoritative product state is **0/24** in
+> **historical** — authoritative product state is **15/24** in
 > `lode/BLASTER_STATUS.json`. Nothing below is a current proof claim.
 
 ## bank-00-core-invariant (direct)

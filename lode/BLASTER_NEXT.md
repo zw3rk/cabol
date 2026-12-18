@@ -2,9 +2,14 @@
 
 **Updated** 2026-12-18
 
-**Current product state** is **15/24** at signed revision `374170a68`.
-The registry counts 9 direct proofs and 6 refinements. Earlier receipts
-are historical unless they match this campaign revision.
+**Current product state** is **15/24** at signed proof revision `a83ba3f52`:
+9 direct proofs and 6 refinements. All 15 products and all 6 UniversalLifts
+were rebuilt and resealed after the runner cache-freshness fix `3019dd35d`
+invalidated the previous runner identity. The fresh status gate first rejected
+those stale receipts; no evidence check was relaxed. New immutable attempts
+use fresh imported scripts, vendor-only dependency caches, the official writer
+and live classifier. Every product and lift final was separately checked to
+use only `propext`, `Classical.choice` and `Quot.sound`. Nine rows remain open.
 
 ## Integrated verification replay
 
@@ -16,39 +21,38 @@ exclude lift generation and receipt verification.
 
 | Fixture | Attempt | Direct wall seconds | Product proof |
 | --- | ---: | ---: | --- |
-| nft-sale | 18 | 225.5 | Direct |
-| vesting | 15 | 595.6 | Direct |
-| treasury | 2 | 286.5 | Direct |
-| tipjar | 6 | 256.7 | Direct |
-| mutual-exclusion | 2 | 265.9 | Direct |
-| increase | 4 | 289.1 | Direct |
-| cheques | 3 | 543.2 | Direct |
-| free-pass | 4 | 530.8 | Direct |
-| almost-there | 5 | 895.8 | Direct |
-| bank | 13 | 226.9 | UniversalLift |
-| lifecycle | 5 | 369.3 | UniversalLift |
-| misconfiguration | 5 | 142.5 | UniversalLift |
-| no-mint | 5 | 203.4 | UniversalLift |
-| self-collision | 3 | 193.6 | UniversalLift |
-| transfer | 7 | 364.2 | UniversalLift (reverse only) |
-
-The generator passed 480 checks and the two generated trees matched
-for all 24 fixtures. Compared with v0.5.0, 21 Flat, UPLC and single-CBOR
-triples are identical. The three revised bounds are treasury (two inputs),
-self-collision (three inputs) and transfer (three inputs and three outputs).
+| nft-sale | 19 | 98.3 | Direct |
+| vesting | 16 | 256.9 | Direct |
+| treasury | 3 | 147.2 | Direct |
+| tipjar | 7 | 117.6 | Direct |
+| mutual-exclusion | 3 | 29.3 | Direct |
+| increase | 5 | 28.9 | Direct |
+| cheques | 4 | 288.8 | Direct |
+| free-pass | 5 | 479.6 | Direct |
+| almost-there | 6 | 1336.6 | Direct |
+| bank | 14 | 54.2 | UniversalLift |
+| lifecycle | 6 | 70.1 | UniversalLift |
+| misconfiguration | 6 | 39.0 | UniversalLift |
+| no-mint | 6 | 67.3 | UniversalLift |
+| self-collision | 4 | 63.6 | UniversalLift |
+| transfer | 8 | 93.7 | UniversalLift (reverse only) |
 
 ### Verification checks
 
-* The live status and drift checks agreed on 15 products at the proof
-  revision. Under host load, Nix resolution sometimes timed out before a
-  proof started or while recording a successful run. For the final registry
+* The live registry agrees on 15 products at the proof revision. Earlier
+  runs under host load sometimes timed out in Nix resolution before a proof
+  started or while recording a successful run. For the final registry
   check, resolve the pinned tools once in the status process before
   classifying the rows. A failed resolution is inconclusive.
-* A clean local clone of `c8bd15eb3` passed both `make test-blaster-status`
-  and `make test-blaster-fast`. It verified 15 recorded products and had
-  zero live workspaces. The latter gate built the local compiler and passed
-  all 480 generator tests, 69 receipt tests, the 70-module structural check
-  and the 24-project identity check. Neither gate constitutes a proof run.
+* A fresh external clone of signed evidence commit `05ebb984b` passed
+  `timeout 900 make test-blaster-status` and
+  `timeout 3600 make test-blaster-fast`. It verified 15 recorded products
+  with zero live proof workspaces and stayed clean. The fast gate built the
+  local compiler and passed all 481 generator tests, 69 status/receipt tests,
+  the 70-module structural check and 24/24 byte-for-byte project identities.
+  Neither gate constitutes a proof run. The first nested-clone fast attempt
+  stopped before compilation because Dune discovered the parent project;
+  moving the clone outside the repository resolved it without code changes.
 * Nine rows are open. Only the 15 rows in the table above were resealed
   for this revision. Earlier failures in the ledger describe their original
   runs, not new solver verdicts.
@@ -159,18 +163,117 @@ On warmed dependencies, 51 base checks, the symbolic checks and both
 six-cell legacy profiles passed. The repeated-spine regression compares
 the reference evaluator at 16 and 64 fuel. The manifest runner tests passed.
 
+### Current open-row diagnostics
+
+* **Twin-bank:** At `afe42a011`, `test/blaster_witness/TwinBankDomain.lean`
+  proved that the complete one-policy hypotheses imply `False`, with only `propext`
+  and `Quot.sound`. The canonical output Value starts with ADA. The declared
+  one-policy scan therefore returns zero for the native account token, while
+  source hypothesis 7 requires a total of one. All output spines, including
+  arbitrary tails, are covered. This is an empty-domain diagnostic, not a
+  product proof. The user has now approved input/output policy bounds 1→2,
+  preserving all runtime checks and rejection assertions. The repair is
+  applied. Fresh Prepared and Obligations builds passed (Prepared took
+  848 seconds within the 900-second cap on a contended host). The replacement
+  diagnostic proves the complete repaired hypotheses for a canonical
+  ADA-plus-native context, using only the three standard axioms. The
+  reference CEK accepts the positive control at 10,000 steps and explicitly
+  rejects the negative balance control; the rejection trace retains the
+  final state to exclude fuel exhaustion. A further checked witness satisfies
+  the complete repaired hypotheses with
+  512 sorted native policies after the account token. The bounded reference
+  evaluator returns `Error`, while the state-preserving 10,000-step replay
+  is still in `Eval` or `Return`. This is a verified fuel blocker, not an
+  explicit rejection; the small control accepts. Both inhabitants use only
+  the three standard axioms. Keep this row open without restricting nested
+  Values. The old UniversalLift also describes a superseded two-input shape
+  and ASCII policy key, and the v08 PinSpecModel attempt failed; neither
+  qualifies the repaired row.
+
+* **Free-mint:** `test/blaster_witness/FreeMint.lean` proves the complete
+  generated hypotheses for two concrete contexts (zero and 512 earlier
+  sorted, 28-byte mint policy keys), using only the three allowed standard
+  axioms. The reference CEK accepts the small control. At exactly 10,000
+  steps the large control returns the bounded evaluator's `Error`, while
+  replaying the same steps without discarding the last state leaves `Eval`
+  or `Return`. This is fuel exhaustion, not an explicit rejection. Mint
+  policy position is unbounded in the current hypotheses. The prepared
+  residual is noncomputable and was not claimed as a separately executed
+  check. Keep this row open under the current executable and fuel policy.
+
+* **Lending:** At `afe42a011`, `test/blaster_witness/LendingDomain.lean`
+  proved that the complete two-output hypotheses imply `False`, using only
+  the three allowed standard axioms. The output cap is two and both outputs must use the
+  lending script credential. The first borrower must also receive a payment,
+  but its credential tag is constrained to PubKey. These addresses cannot
+  match. The user has now approved output bound 2→3, preserving the two
+  script continuations, distinct borrower payment, and every runtime check.
+  The repair is applied. `LendingDomain.lean` proves the complete hypotheses
+  for all six output permutations, with the current script spending the
+  second input, using only the three standard axioms. The reference CEK
+  accepts each at 10,000 steps. Missing-payment and four-output controls
+  explicitly reject even with a state-preserving replay. A separate scratch
+  control also proves the complete hypotheses and accepts with 100 extra
+  canonical policies in the borrower payment; this is not an arbitrary-domain
+  fuel proof. The unchanged generated Theorems attempt was stopped after
+  about 10m40s while sampled in optimizer/evaluator activity, with no solver
+  verdict (exit 143, not the 3,600-second timeout). Qualification remains
+  inconclusive; no receipt has been issued for the new bound.
+
+At the previous signed milestone, `test/blaster_witness/run.sh` passed for twin-bank,
+lending and free-mint after fresh Prepared/Obligations builds. Each printed
+axiom set is a subset of the three allowed standard axioms. The local
+compiler build (`timeout 600 nix develop -c dune build -j 1 @install`) and
+`timeout 1800 nix develop -c make test-blaster-fast` passed: 481 generator
+tests, 24/24 unchanged generated project trees, and 15 recorded/live
+products. Temporary files stayed in this worktree. The first fast run exposed
+parent-Git discovery in the no-metadata fixture; setting
+`GIT_CEILING_DIRECTORIES` to the task's `TMPDIR` isolated it, and the full
+rerun passed. No new product receipt was issued.
+
+### Approved bounds generation
+
+The fresh baseline matches all 24 committed generator identities. After the
+approved repairs, only twin-bank and lending change. Their Flat, UPLC and
+single-CBOR triples change with the bounds; the other 22 triples and complete
+generated projects are identical. Twin-bank adds the second policy branch in
+its quantity premises. Lending adds the third output to cardinality and payment
+premises; the existing generator selects its three-output proof strategy.
+Only these two reviewed generator identities are updated.
+
+### Imported-script cache freshness
+
+The repaired twin-bank scratch build exposed Lake replaying a copied
+`Prepared.olean` after its CBOR changed: `#import_uplc` does not register that
+external artifact in Lake's dependency graph. Discarded that replay as evidence.
+Signed commit `3019dd35d` makes both runner paths remove `Prepared.olean` and
+`Prepared.ilean` before building, retaining dependency package caches. The
+manifest-runner and shared-workspace lock/cache regressions pass. Direct scratch
+`lake` commands bypass this safeguard: clear the generated module cache after
+replacing artifacts, or use a fresh project with vendor-only caches. New product
+qualification must use fresh imports and the unchanged standard-axiom audit.
+
 ### Next verification steps
 
-1. Purchase-offer admits a nested asset with trailing fields. Lean checked
-   the hypotheses for any suffix with only the standard axioms. The reference
-   CEK halts with two fields and returns `State.Error` with a third.
-   Run `test/blaster_witness/run.sh` on the generated purchase-offer
-   project after building Prepared and Obligations to reproduce it. Leave
-   this product open pending a decision on the nested record domain.
-2. Rebuild twin with reverse-only transport. Isolate its pin obligation
-   from product replay. Trace the remaining core and free-mint residuals
-   before extending the shared tactics.
-3. Recheck tipjar-v2, multisig-v2, lending, multisig-v3 and king.
+1. Purchase-offer now checks the nested asset width against the declared
+   record. Lean proves that the example satisfies the hypotheses exactly
+   when the two asset fields have no suffix, both with ADA alone and with
+   100 additional sorted policies. The reference CEK halts on the small
+   example and rejects a third field. On the wider output it is still
+   evaluating at 10,000 steps. The source predicate inspects one policy
+   and one token, but the compiled fold continues through the entire Value.
+   Run `test/blaster_witness/run.sh` after Prepared and Obligations to
+   reproduce both checks. All compiled scripts are unchanged.
+   Keep this row open with the user-selected wider output domain. Do not
+   restrict canonical outputs to ADA-only singleton values.
+2. Qualify the approved lending repair. Keep twin-bank and free-mint open
+   for the verified fuel blockers above.
+   Core's fresh Prepared and Obligations builds pass. The scratch output-only
+   proof in `.blaster-lake-cache/repair/v07/Core.lean` reaches the payment
+   comparisons but remains incomplete and has no product receipt. Preserve
+   both two- and three-output shapes, every permitted payment position, and
+   arbitrary canonical nested Values when continuing this proof.
+3. Recheck tipjar-v2, multisig-v2, multisig-v3 and king.
    Assigned metavariables now instantiate before translation. A translated
    goal alone is insufficient evidence of closure.
 

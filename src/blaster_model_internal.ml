@@ -1463,7 +1463,7 @@ let outputs_occurs_bound program =
    by a theorem. Physical fields include FILLER but exclude REDEFINES and
    condition names. A filler-only placeholder supplies no typed payload
    and a sum of tagged alternatives has no single record width. *)
-let linkage_record_arity program role =
+let linkage_record_arity ?(path = []) program role =
   let module L = Cabol_common.Linkage_role in
   let records = program.data.node.linkage_records in
   let skip =
@@ -1489,9 +1489,14 @@ let linkage_record_arity program role =
     Option.bind name (fun n ->
       List.find_opt (fun (d : data_description) -> L.same d.name n) candidates)
   in
-  match payload with
-  | Some d when d.occurs = None && not d.occurs_dynamic &&
-                d.declared_type = None && d.map_of = None ->
+  (* Field paths are zero-based physical positions, including FILLER.
+     Stop at a sum, optional, table, or opaque payload. Those do not
+     describe a single nested constructor with this positional layout. *)
+  let nested = path <> [] in
+  let rec width path (d : data_description) =
+    if d.occurs <> None || d.occurs_dynamic || d.declared_type <> None ||
+       d.map_of <> None || (nested && d.optional_item) then None
+    else
       let children = L.groups d.subordinates in
       let physical = List.filter (fun (f : data_description) -> f.redefines = None) children in
       let named = List.filter L.named children in
@@ -1499,8 +1504,11 @@ let linkage_record_arity program role =
          || (List.length named >= 2 &&
              List.for_all (fun (f : data_description) -> f.tag <> None) named)
       then None
-      else Some (List.length physical)
-  | _ -> None
+      else match path with
+      | [] -> Some (List.length physical)
+      | i :: rest -> Option.bind (List.nth_opt physical i) (width rest)
+  in
+  Option.bind payload (width path)
 
 let linkage_occurs_bound_by_name linkage_records names =
   let normalized = List.map String.uppercase_ascii names in

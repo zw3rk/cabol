@@ -237,9 +237,9 @@ let proper_prefixes = function
       go [] [] path
 
 let theorem_constructor_guard_expr ~program source path =
-  let root role value pattern =
+  let record role value pattern =
     let fields, guard =
-      match linkage_record_arity program role with
+      match linkage_record_arity ~path program role with
       | None -> "_", "True"
       | Some width -> "fields", Printf.sprintf "fields.length = %d" width
     in
@@ -248,15 +248,14 @@ let theorem_constructor_guard_expr ~program source path =
   in
   match source, path with
   | SourceDatum, [] ->
-      root `Datum "cabolSpendingDatum ctx" "some (Data.Constr 0 %s)"
+      record `Datum "cabolSpendingDatum ctx" "some (Data.Constr 0 %s)"
   | SourceRedeemer, [] ->
-      root `Redeemer "ctx.scriptContextRedeemer" "Data.Constr 0 %s"
+      record `Redeemer "ctx.scriptContextRedeemer" "Data.Constr 0 %s"
   | (SourceDatum | SourceRedeemer), _ ->
-      Some
-        (Printf.sprintf
-           "(match %s %s ctx with | some (Data.Constr 0 _) => True | _ => False)"
-           (lean_data_path_accessor source)
-           (lean_nat_list path))
+      let role = if source = SourceDatum then `Datum else `Redeemer in
+      record role
+        (Printf.sprintf "%s %s ctx" (lean_data_path_accessor source) (lean_nat_list path))
+        "some (Data.Constr 0 %s)"
   | (SourceCurrentCertificate
     | SourceReferenceInput _
     | SourceCurrentProposalAction
