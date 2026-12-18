@@ -1260,6 +1260,14 @@ test-blaster-generator-identity: ## Pin every emitted byte for the 24-case Blast
 	@dune build src/cabol.exe
 	@python3 ./scripts/test_blaster_generator_identity.py
 
+.PHONY: test-blaster-safety-decoders test-blaster-fixed-vesting
+test-blaster-safety-decoders: ## Check safety decoders in Lean without contract witness imports (requires prepared vendor deps)
+	@cd test/blaster_safety && ../../scripts/run_lake_timeout.sh 900 -- $${LAKE:-lake} build CabolBlasterSafety.DecoderChecks
+
+test-blaster-fixed-vesting: ## Check repaired vesting boundaries in pluc and Eval_reference (no universal proof claim)
+	@timeout 600 dune build -j 1 src/cabol.exe
+	@timeout 300 python3 scripts/check_blaster_fixed_vesting.py
+
 test-blaster-strict: ## Generate Blaster projects and require Lake, using nix develop if needed
 	@dune build src/cabol.exe
 	@REQUIRE_LAKE=1 ./scripts/test_blaster.sh

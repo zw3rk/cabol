@@ -2,6 +2,45 @@
 
 **Updated** 2026-12-18
 
+## v0.7 defensive verification progress
+
+The vesting safety specification now decodes the finite endpoint inside the
+ledger lower-bound wrapper. `CabolBlasterSafety.DecoderChecks` checks this
+specification independently of contract witnesses. Shared `assetQty` now
+searches every token under a matching policy, including the second token.
+The separate repaired vesting contract uses an inclusive lower-time fence
+and checks the raw lower timestamp, preserving `Safe` for open bounds too.
+Its concrete evaluator evidence is in `BLASTER_FIXED_SAFETY_STATUS.{json,md}`;
+universal compiled-UPLC `safety_holds` is still pending. The 120-cell family
+replay matrix and the other repaired programs are not completed.
+
+Focused validation: `make test-blaster-safety-decoders` checks 12 Lean
+specification theorems (axiom union: `propext` only);
+`python3 scripts/check_blaster_fixed_vesting.py` checks seven cases in each
+evaluator. `make test-blaster-status` passes with 15 recorded closures and
+0 live closures in this worktree; `python3 scripts/test_blaster_generator_identity.py`
+passes 24/24. Run with the pinned Lake and pluc tools on PATH; the compiler
+was built with `nix develop -c dune build -j 1 src/cabol.exe`.
+
+The existing 24 baseline safety receipts describe the earlier revision;
+they were not regenerated after these specification/helper changes. Do not
+treat the old 24/24 safety summary as fresh evidence for this revision.
+The product-closure registry and generator-identity expectations are unchanged.
+
+Read-only decoder audit findings still requiring work before a complete
+safety-predicate validity claim:
+
+- CTF03 owner decoding drops malformed entries and defaults malformed datums
+  to an empty owner list. Bank00/10 balance decoding defaults malformed data
+  to zero; Bank01 owner decoding defaults missing owners to empty bytes;
+  Bank03 balance decoding also defaults to zero. These can mask decode failure.
+- Bank04/07 account-token presence checks do not validate a positive quantity.
+- `atScript` compares the full address including absence of a staking
+  credential. CTF05 counts unrelated funding inputs as filled offers.
+  Confirm intended semantics before changing these predicates.
+- Bank02 and Bank06 predicates contain fixed identifiers; arbitrary-context
+  universal claims require context-derived identifiers or explicit scope.
+
 **Current product state** is **15/24** at signed proof revision `a83ba3f52`:
 9 direct proofs and 6 refinements. All 15 products and all 6 UniversalLifts
 were rebuilt and resealed after the runner cache-freshness fix `3019dd35d`

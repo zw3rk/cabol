@@ -1,0 +1,54 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CTF-02-VESTING-FIXED.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       77 WS-LEDGER-INPUTS-SIZE PIC 9(4).
+       77 WS-SIG-COUNT PIC S9(18) USAGE COMP-5.
+       77 WS-LOWER-BOUND USAGE DATA.
+       77 WS-LOWER-ENDPOINT USAGE DATA.
+       77 WS-LOWER-TIMESTAMP PIC S9(18) USAGE COMP-5.
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 VESTING-TRANSACTION.
+          10 SCR-INPUTS FIELD-INDEX INPUTS
+             OCCURS 0 TO 1 TIMES DEPENDING ON WS-LEDGER-INPUTS-SIZE.
+          10 SCR-SIGNATORIES FIELD-INDEX SIGNATORIES
+             OCCURS 0 TO 10 TIMES DEPENDING ON WS-SIG-COUNT.
+             15 SCR-SIGNATORY-PKH PIC X(56).
+          10 SCR-VALID-RANGE FIELD-INDEX VALID-RANGE USAGE DATA.
+       05 VESTING-REDEEMER.
+          10 FILLER               PIC X(1).
+       05 SCRIPT-INFO.
+
+       10 VESTING-DATUM.
+          15 LOCK-UNTIL-TIMESTAMP PIC S9(18) USAGE COMP-5.
+          15 BENEFICIARY-PKH      PIC X(56).
+      * Unlock requires a beneficiary signature and a lower endpoint
+      * at or after the datum lock time. The baseline remains unchanged.
+       PROCEDURE DIVISION.
+       MAIN.
+           IF WS-SIG-COUNT < 1
+              REJECT BECAUSE "expected at least one signatory"
+           END-IF.
+           VALIDATE SIGNATURE OF BENEFICIARY-PKH.
+           VALIDATE TIME-RANGE IS AT OR AFTER LOCK-UNTIL-TIMESTAMP.
+      * The safety specification compares the raw lower timestamp.
+      * The TIME-RANGE fence normalizes open bounds, so also require
+      * the raw endpoint to meet the lock time for either closure.
+           CALL "data-constr-field-data" USING SCR-VALID-RANGE 0
+              RETURNING WS-LOWER-BOUND.
+           CALL "data-constr-field-data" USING WS-LOWER-BOUND 0
+              RETURNING WS-LOWER-ENDPOINT.
+           CALL "data-constr-field-int" USING WS-LOWER-ENDPOINT 0
+              RETURNING WS-LOWER-TIMESTAMP.
+           IF WS-LOWER-TIMESTAMP < LOCK-UNTIL-TIMESTAMP
+              REJECT BECAUSE "lower timestamp precedes lock"
+           END-IF.
+           ACCEPT.
+
+       END CONTRACT CTF-02-VESTING-FIXED.

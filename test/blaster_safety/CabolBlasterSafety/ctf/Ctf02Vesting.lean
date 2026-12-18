@@ -1,4 +1,5 @@
 import CabolBlasterSafety.Common
+import CabolBlasterSafety.VestingSpec
 import PlutusCore.UPLC
 
 open CabolBlasterSafety.Common
@@ -36,19 +37,13 @@ def Accepts (ctx : ScriptContext) : Prop :=
 /-- Intended safety invariant: an accepted unlock cannot happen before
 the lock time, i.e. the validity-range lower bound is at least the
 datum lock timestamp. -/
-def rangeLo : Data → Option Integer
-  | .Constr _ [lower, _] => match lower with
-    | .Constr _ [.I lo] => some lo
-    | _ => none
-  | _ => none
+abbrev rangeLo := CabolBlasterSafety.VestingSpec.rangeLo
 
-def Safe (ctx : ScriptContext) : Prop :=
-  match spendingDatum ctx with
-  | some datum => match fieldInt datum 0,
-                        rangeLo ctx.scriptContextTxInfo.txInfoValidRange with
-    | some lock, some lo => lo ≥ lock
-    | _, _ => False
-  | none => False
+/-- Decode the finite endpoint inside the ledger's lower-bound wrapper. -/
+theorem rangeLo_rangeData (lo hi : Integer) :
+    rangeLo (rangeData lo hi) = some lo := rfl
+
+abbrev Safe := CabolBlasterSafety.VestingSpec.Safe
 
 @[reducible] def beneficiary : PubKeyHash := ⟨"1111111111111111111111111111"⟩
 
@@ -65,6 +60,19 @@ the range end, so it accepts although the range starts before the lock. -/
     vestingDatum (.Constr 0 [.B ""])
 
 #guard (PlutusCore.UPLC.Utils.fromHaltState (reference02 exampleCtx)).isSome
+
+/-- Positive boundary regression: a valid finite range starting at the
+lock timestamp satisfies the invariant. This fails if the decoder
+mistakes the bound wrapper for the finite endpoint itself. -/
+theorem legitimate_window_is_safe :
+    Safe { exampleCtx with scriptContextTxInfo :=
+      { exampleCtx.scriptContextTxInfo with txInfoValidRange := rangeData 100 200 } } := by
+  decide +kernel
+
+theorem later_window_is_safe :
+    Safe { exampleCtx with scriptContextTxInfo :=
+      { exampleCtx.scriptContextTxInfo with txInfoValidRange := rangeData 101 200 } } := by
+  decide +kernel
 
 theorem witness_violates_safety :
     CanonicalSpending exampleCtx ∧ Accepts exampleCtx ∧ ¬ Safe exampleCtx := by
