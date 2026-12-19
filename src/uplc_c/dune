@@ -1,0 +1,13 @@
+; C99/C11 surface -> shared Cardano_ir -> compile_from_cps.
+(library
+ (name cabol_uplc_c)
+ (public_name cabol.uplc_c)
+ (modules uplc_c uplc_c_ast uplc_c_preprocess uplc_c_lex uplc_c_parse uplc_c_check uplc_c_lower uplc_c_pragmas)
+ (private_modules uplc_c_check)
+ (libraries cabol.backend cabol.common cabol.kernel cabol.uplc cabol.blaster cabol.testing zarith))
+
+(executable
+ (name uplcc_main)
+ (public_name uplcc)
+ (modules uplcc_main)
+ (libraries cabol.uplc_c cabol.backend cabol.common cabol.uplc cabol.blaster cabol.testing unix))

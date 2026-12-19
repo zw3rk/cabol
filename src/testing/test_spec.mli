@@ -23,7 +23,7 @@
     [signatory], [signatories], [lovelace], [fee],
     [validity-lower], [validity-upper], [validity], [value]. *)
 
-type lang = Caboll | Pascard | Adabasic | Cardalog | Karda | Cardaql
+type lang = Caboll | Pascard | Adabasic | Cardalog | Karda | Cardaql | Uplc_c
 
 val lang_of_extension : string -> lang option
 (** [.cabol] / [.pascard] / [.abas] / [.clog] / [.karda]. *)
@@ -80,3 +80,6 @@ val pp_literal : literal -> string
 val pp_assignments : lang -> (string * literal) list -> string list
 (** Minimal counterexample lines in the source language's own
     syntax. *)
+
+(** One #pragma test payload after preprocessing. *)
+val parse_uplc_pragma : string -> (test_case, string) result

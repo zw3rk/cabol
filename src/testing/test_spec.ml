@@ -1,4 +1,4 @@
-type lang = Caboll | Pascard | Adabasic | Cardalog | Karda | Cardaql
+type lang = Caboll | Pascard | Adabasic | Cardalog | Karda | Cardaql | Uplc_c
 
 let bytes_of_int_list xs =
   Bytes.init (List.length xs) (fun i -> Char.chr (List.nth xs i))
@@ -11,6 +11,7 @@ let lang_name = function
   | Cardalog -> "cardalog"
   | Karda -> "karda"
   | Cardaql -> "cardaql"
+  | Uplc_c -> "uplc-c"
 
 let lang_of_extension ext =
   match String.lowercase_ascii ext with
@@ -20,6 +21,7 @@ let lang_of_extension ext =
   | ".clog" -> Some Cardalog
   | ".karda" -> Some Karda
   | ".upql" -> Some Cardaql
+  | ".upc" -> Some Uplc_c
   | _ -> None
 
 type expectation = Accept | Reject | Budget of int option * int option
@@ -310,6 +312,27 @@ let finish_case ~is_property name vars stmts =
 
 let stmts_of_core_strings strs =
   List.filter_map parse_core_stmt strs
+
+(** Parse one preprocessed C test pragma. The C frontend owns directive
+    recognition, so disabled #ifdef branches and comments never create tests. *)
+let parse_uplc_pragma text =
+  try
+    let text = trim text in
+    if String.length text = 0 || text.[0] <> '"' then
+      fail "expected #pragma test \"name\" : SET field = value; EXPECT ACCEPT";
+    let stop = match String.index_from_opt text 1 '"' with
+      | None -> fail "unterminated test name" | Some n -> n in
+    let name = String.sub text 1 (stop - 1) in
+    let rest = trim (String.sub text (stop + 1) (String.length text - stop - 1)) in
+    if rest = "" || rest.[0] <> ':' then fail "expected ':' after test name";
+    let body = String.sub rest 1 (String.length rest - 1) in
+    let stmts = split_top_level ~sep:';' body
+      |> List.filter (fun part -> trim part <> "")
+      |> List.map (fun part -> match parse_core_stmt part with
+          | Some stmt -> stmt
+          | None -> fail ("unknown uplC test statement: " ^ trim part)) in
+    Ok (finish_case ~is_property:false name [] stmts)
+  with Parse_error msg -> Error msg
 
 (* ---------- CABOL ---------- *)
 
@@ -880,6 +903,7 @@ let extract lang source =
     | Cardalog -> extract_cardalog source
     | Karda -> extract_karda source
     | Cardaql -> extract_cardaql source
+    | Uplc_c -> Error "uplC tests require the C frontend preprocessor"
   with Parse_error e -> Error e
 
 (* ---------- pretty printing ---------- *)
@@ -921,5 +945,6 @@ let pp_assignments lang assigns =
       | Adabasic -> Printf.sprintf "SET %s = %s" (String.uppercase_ascii f) lv
       | Cardalog -> Printf.sprintf "set(%s, %s)" f lv
       | Karda -> Printf.sprintf "set[%s;%s]" f lv
-      | Cardaql -> Printf.sprintf "-- @set %s = %s" f lv)
+      | Cardaql -> Printf.sprintf "-- @set %s = %s" f lv
+      | Uplc_c -> Printf.sprintf "SET %s = %s;" f lv)
     assigns

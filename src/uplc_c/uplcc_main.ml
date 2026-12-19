@@ -1,0 +1,238 @@
+(* Uniform uplC CLI. Parsing, lowering and evaluation are shared public seams. *)
+open Cabol_uplc_c
+open Cabol_backend
+module C = Cabol_common.Cli_common
+module P = Cabol_common.Check_policy
+module T = Cabol_testing.Test_spec
+module R = Cabol_testing.Test_runner
+module B = Cabol_blaster.Blaster_family
+
+exception Usage of string
+let usage () =
+  print_endline "Usage: uplcc COMMAND [FLAGS] FILE.upc [FLAGS]\n\
+    Commands: compile, check, run (eval), cost, test, blaster, version\n\
+    Common: -I DIR, --target TARGET, -O0..-O3, --unchecked[=CLASS,...], --checked[=all]\n\
+    compile: -o FILE, --stdout, --flat (always emits FILE.uplc.map beside text output)\n\
+    run/cost: --context DATA|@FILE, --datum DATA|@FILE, --redeemer DATA|@FILE, --pluc\n\
+    test: --cases N, --seed N, --max-shrinks N, --pluc\n\
+    blaster: -o DIR, --blaster-prep-fuel N, --blaster-solver-timeout N"
+
+let diagnostics ds = List.iter (fun d -> prerr_endline (Diagnostic.to_string d)) ds
+let value_options = ["-I";"-O";"-o";"--output";"--target";"--context";"--datum";
+    "--redeemer";"--cases";"--seed";"--max-shrinks";"--blaster-prep-fuel";
+    "--blaster-solver-timeout"]
+let get = function Ok x -> x | Error msg -> raise (Usage msg)
+
+type options = {
+  file : string; flags : C.partition; includes : string list;
+  level : Cabol_common.Optimization_level.t option;
+  target : string option; checks : P.t option;
+}
+
+(* uplC offers the conventional bare switches in addition to family class
+   lists. Consume value-taking options intact so their values are never flags. *)
+let normalize_checks args =
+  let all = String.concat "," (List.map P.name P.all) in
+  let rec loop = function
+    | [] -> []
+    | "--" :: rest -> "--" :: rest
+    | name :: value :: rest when List.mem name value_options -> name :: value :: loop rest
+    | "--unchecked=all" :: rest -> ("--unchecked=" ^ all) :: loop rest
+    | ("--unchecked" | "--checked" as flag) :: rest ->
+        let default = if flag = "--unchecked" then all else "all" in
+        let valid text = text = "all" || match P.add_unchecked P.empty_cli text with Ok _ -> true | Error _ -> false in
+        (match rest with
+         | value :: tail when valid value ->
+             let value = if value = "all" then default else value in
+             (flag ^ "=" ^ value) :: loop tail
+         | _ -> (flag ^ "=" ^ default) :: loop rest)
+    | x :: rest -> x :: loop rest in
+  loop args
+
+let parse command args =
+  let check_cli, args = match P.extract ~value_options (normalize_checks args) with
+    | Ok x -> x | Error (_,msg) -> raise (Usage msg) in
+  let flags = get (C.partition ~value_options args) in
+  let common = ["-I";"-O";"--no-optimize";"--target"] in
+  let accepted = common @ (match command with
+    | "compile" -> ["-o";"--output";"--stdout";"--flat";"--source-map"]
+    | "check" -> []
+    | "run" | "eval" | "cost" -> ["--context";"--datum";"--redeemer";"--pluc"]
+    | "test" -> ["--cases";"--seed";"--max-shrinks";"--pluc"]
+    | "blaster" -> ["-o";"--output";"--blaster-prep-fuel";"--blaster-solver-timeout"]
+    | _ -> raise (Usage ("unknown command " ^ command))) in
+  List.iter (fun (name,value) ->
+    if not (List.mem name accepted) then raise (Usage ("unknown option " ^ name));
+    if not (List.mem name value_options) && value <> None then
+      raise (Usage (name ^ " does not take a value"))) flags.options;
+  let flags = { flags with positionals = flags.positionals @ flags.trailing; trailing = [] } in
+  let file = get (C.single_file flags) in
+  let checks = if P.cli_requested check_cli then Some (P.merge ~cli:check_cli ~source:[]) else None in
+  Option.iter P.report checks;
+  { file; flags; includes = C.opt_values "-I" flags;
+    level = get (C.level_of_options flags.options);
+    target = C.last_opt "--target" flags; checks }
+
+let source o = match Uplc_c.read_file o.file with
+  | Ok source -> source
+  | Error d -> diagnostics [d]; raise (Usage "cannot read input")
+
+let compile o source =
+  let out = Uplc_c.compile_source_with ~filename:o.file ~include_dirs:o.includes
+      ?target:o.target ?requested_optimization:o.level ?cabol_checks:o.checks source in
+  diagnostics out.diagnostics;
+  if Diagnostic.has_error out.diagnostics then None else out.artifacts
+
+let parsed o source =
+  match Uplc_c.parse_source ~filename:o.file ~include_dirs:o.includes source with
+  | Error d -> Error d
+  | Ok ast -> Ok (match o.target with None -> ast | Some target -> { ast with target })
+
+let write_atomic path contents =
+  let temp = Filename.temp_file ~temp_dir:(Filename.dirname path) ".uplcc-" ".tmp" in
+  Fun.protect ~finally:(fun () -> if Sys.file_exists temp then Sys.remove temp) (fun () ->
+    Out_channel.with_open_bin temp (fun oc -> output_string oc contents);
+    Sys.rename temp path)
+
+let flat (arts : Backend_artifacts.t) =
+  let p = arts.uplc_program in
+  match Cabol_uplc.Flat_encode.encode_program p.version p.term with
+  | Some bytes -> bytes
+  | None -> raise (Usage "compiled program cannot be encoded as Flat")
+
+let output_path o = match C.last_opt "-o" o.flags, C.last_opt "--output" o.flags with
+  | Some a, Some b when a <> b -> raise (Usage "conflicting output paths")
+  | Some p, _ | _, Some p -> Some p
+  | _ -> None
+
+let compile_command o source =
+  let stdout_output = C.opt_present "--stdout" o.flags in
+  let output = output_path o in
+  if stdout_output && output <> None then raise (Usage "--stdout and -o cannot be combined");
+  match compile o source with
+  | None -> 1
+  | Some arts ->
+      let is_flat = C.opt_present "--flat" o.flags in
+      let text = if is_flat then Bytes.to_string (flat arts) else arts.uplc_text in
+      if stdout_output then (output_string stdout text; flush stdout)
+      else (
+        let stem = try Filename.chop_extension o.file with Invalid_argument _ -> o.file in
+        let path = Option.value output ~default:(stem ^ if is_flat then ".flat" else ".uplc") in
+        (match arts.source_map_v3 with
+         | None -> raise (Usage "backend did not produce the required source map")
+         | Some map -> write_atomic (path ^ ".map") map);
+        write_atomic path text;
+        Printf.printf "wrote %s and %s.map\n" path path);
+      0
+
+let inputs o =
+  let parse name = match C.last_opt name o.flags with
+    | None -> None
+    | Some text -> Some (get (Cli_eval.parse_data text)) in
+  { Cli_eval.datum = parse "--datum"; redeemer = parse "--redeemer"; context = parse "--context" }
+
+let evaluate command o source =
+  let input = inputs o in
+  match compile o source with
+  | None -> 1
+  | Some arts ->
+      if C.opt_present "--pluc" o.flags || command = "cost" then
+        (match Cli_eval.pluc_evaluate arts input with
+         | Error msg ->
+             if command = "cost" then List.iter print_endline (Cli_eval.cost_lines arts);
+             prerr_endline msg; 1
+         | Ok result ->
+             if command = "cost" then (
+               let costs = Pluc_process.cost_line_of_output
+                   (Bytes.to_string result.stdout ^ Bytes.to_string result.stderr) in
+               let cpu_mem = Option.map (fun (c : Pluc_process.cost) -> c.cpu,c.mem) costs in
+               List.iter print_endline (Cli_eval.cost_lines ?cpu_mem arts))
+             else (output_bytes stdout result.stdout; output_bytes stderr result.stderr);
+             match result.status with Pluc_process.Exited 0 -> 0 | _ -> 1)
+      else
+        let result = Cli_eval.evaluate arts input in
+        List.iter print_endline (Cli_eval.run_outcome_lines command result);
+        if Eval_reference.is_unit_success result then 0
+        else if Eval_reference.is_unsupported result then 3 else 1
+
+let nonnegative o name default = match C.last_opt name o.flags with
+  | None -> default
+  | Some s -> match int_of_string_opt s with
+      | Some n when n >= 0 -> n
+      | _ -> raise (Usage (name ^ " requires a nonnegative integer"))
+
+let tests o source =
+  match compile o source with
+  | None -> 1
+  | Some arts ->
+      match parsed o source with
+      | Error d -> diagnostics [d]; 1
+      | Ok ast ->
+          match Uplc_c_pragmas.tests ast with
+          | Error d -> diagnostics [d]; 2
+          | Ok spec ->
+              if not (T.has_tests spec) then raise (Usage "no #pragma test declarations");
+              let seed = match C.last_opt "--seed" o.flags with
+                | None -> 42L
+                | Some s -> match Int64.of_string_opt s with
+                    | Some n -> n | None -> raise (Usage "--seed requires a signed 64-bit integer") in
+              let config : R.config = {
+                cases = nonnegative o "--cases" 100; seed;
+                max_shrinks = nonnegative o "--max-shrinks" 500;
+                pluc = C.opt_present "--pluc" o.flags } in
+              let result = R.run T.Uplc_c arts spec config in
+              List.iter print_endline (R.summary_lines T.Uplc_c config result);
+              if result.cases_failed = 0 then 0 else 1
+
+let blaster o source =
+  let output_dir = match output_path o with
+    | Some p -> p | None -> raise (Usage "blaster requires -o DIR") in
+  match parsed o source with
+  | Error d -> diagnostics [d]; 1
+  | Ok ast ->
+      (* Compile first: native targets and ill-typed source must never emit proof artifacts. *)
+      match compile o source with
+      | None -> 1
+      | Some arts ->
+          match Uplc_c_pragmas.blaster ast with
+          | Error d -> diagnostics [d]; 1
+          | Ok (purpose, records, theorems) ->
+              let prep_fuel = nonnegative o "--blaster-prep-fuel" 200000 in
+              let solver_timeout = nonnegative o "--blaster-solver-timeout" 30000 in
+              if prep_fuel = 0 || solver_timeout = 0 then
+                raise (Usage "Blaster fuel and timeout must be positive");
+              B.emit_project ~language:B.Uplc_c
+                ~contract_id:(B.contract_id_of_filename o.file) ~purpose ~records
+                ~constants:[] ~occurs:[] ~theorems ~uplc_text:arts.uplc_text
+                ~flat_bytes:(flat arts) ~prep_fuel ~solver_timeout ~output_dir ();
+              Printf.printf "wrote Blaster project %s (proofs have not been run)\n" output_dir;
+              0
+
+let run () =
+  match Array.to_list Sys.argv with
+  | [_] | [_; "help"] | [_; "--help"] | [_; "-h"] -> usage (); 0
+  | [_; "version"] | [_; "--version"] ->
+      print_endline (C.version_banner ~tool:"uplcc" ~version:Uplc_c.language_version
+        ~language_id:Uplc_c.language_id); 0
+  | _ :: command :: args ->
+      if args = ["--help"] || args = ["-h"] then (usage (); 0) else
+      let o = parse command args in
+      let text = source o in
+      (match command with
+       | "compile" -> compile_command o text
+       | "check" ->
+           let ds = Uplc_c.check_source ~filename:o.file ~include_dirs:o.includes ?target:o.target text in
+           diagnostics ds; if Diagnostic.has_error ds then 1 else 0
+       | "run" | "eval" | "cost" -> evaluate command o text
+       | "test" -> tests o text
+       | "blaster" -> blaster o text
+       | _ -> raise (Usage ("unknown command " ^ command)))
+  | [] -> 2
+
+let () =
+  let code = try run () with
+    | Usage message -> prerr_endline ("uplcc: " ^ message); 2
+    | Sys_error message | Failure message -> prerr_endline ("uplcc: " ^ message); 1
+    | Unix.Unix_error (e, op, arg) ->
+        prerr_endline (Printf.sprintf "uplcc: %s %s: %s" op arg (Unix.error_message e)); 1 in
+  exit code

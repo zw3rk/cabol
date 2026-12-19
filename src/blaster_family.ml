@@ -2,7 +2,7 @@
 
 open Cabol_common.Ast
 
-type language = Cabol | Pascard | Adabasic | Cardalog | Karda | Cardaql
+type language = Cabol | Pascard | Adabasic | Cardalog | Karda | Cardaql | Uplc_c
 
 let language_name = function
   | Cabol -> "cabol"
@@ -11,6 +11,7 @@ let language_name = function
   | Cardalog -> "cardalog"
   | Karda -> "karda"
   | Cardaql -> "cardaql"
+  | Uplc_c -> "uplc-c"
 
 let language_of_string s =
   match String.lowercase_ascii (String.trim s) with
@@ -20,6 +21,7 @@ let language_of_string s =
   | "cardalog" -> Some Cardalog
   | "karda" -> Some Karda
   | "cardaql" -> Some Cardaql
+  | "uplc-c" | "uplcc" -> Some Uplc_c
   | _ -> None
 
 let purpose_of_string s =
@@ -2312,6 +2314,7 @@ let extract_surface ~language ~filename source =
           let t, r, c, b = scan_prolog ~filename (lex Trivia_prolog source) in
           (t, r, c, b)
       | Karda -> scan_k ~filename source
+      | Uplc_c -> boom "uplC annotations require the C frontend parser"
     in
     Ok (finish_surface ~filename source theorems ranges consts bounds)
   with Surface msg ->

@@ -1,0 +1,359 @@
+(* Type elaboration and expression checking. No contract-specific recognizers. *)
+open Uplc_c_ast
+module I = Cabol_backend.Cardano_ir
+module D = Cabol_backend.Diagnostic
+module M = Map.Make (String)
+exception Fail of D.t
+let fail_code code at message = raise (Fail (D.error ~code ~message ~primary:at ~origin:D.Typing ~language_id:"uplc_c" ()))
+let fail at message = fail_code "UPLC-E3001" at message
+type typ =
+  | Int | UInt of int | Bool | Bytes of int option | Str | Data | Unit
+  | Record of string * int * (string * typ) list
+  | Variant of string * string * string * arm list
+  | List of typ | Map of typ * typ | Pair of typ * typ | View of typ | Const of typ
+  | Context | Tx | Output | Input | Mint
+and arm = { tag : int; name : string; fields : (string * typ) list }
+type value = { ty : typ; ir : I.expr }
+type binding = { ty : typ; current : I.expr option; writable : bool; used : bool ref }
+type signature = { params : (string * typ) list; result : typ; ir_name : string }
+type ctx = {
+  types : (string * Uplc_c_ast.ty) list;
+  enums : (string * (string * Z.t) list) list;
+  mutable serial : int;
+  mutable functions : signature M.t;
+}
+type env = {
+  vars : binding M.t;
+  indexes : (string * string * value) list;
+  arms : (string * string * (string * value) list) list;
+}
+let empty_env = { vars=M.empty; indexes=[]; arms=[] }
+let fresh c label = c.serial <- c.serial + 1; Printf.sprintf "upc_%s_%d" label c.serial
+let rec base = function View t | Const t -> base t | t -> t
+let rec ir_ty = function
+  | Int | UInt _ -> I.TInt | Bool -> I.TBool | Unit -> I.TUnit
+  | Bytes (Some 28) -> I.THash28 | Bytes (Some 32) -> I.THash32
+  | Bytes _ | Str -> I.TBytes
+  | Data | Context | Tx | Output | Input -> I.TOpaqueData
+  | Mint -> I.TRecord {name="MintEntry";constr_tag=0;arity=I.Exact_arity;fields=["policy",I.TBytes;"token",I.TBytes;"quantity",I.TInt]}
+  | View t | Const t -> ir_ty t
+  | List t -> I.TList (ir_ty t)
+  | Map (k,v) -> I.TMap {key=ir_ty k;value=ir_ty v}
+  | Pair(k,v) -> I.TTuple [ir_ty k;ir_ty v]
+  | Record (name,constr_tag,fields) -> I.TRecord {name;constr_tag;arity=I.Exact_arity;fields=List.map (fun (n,t)->n,ir_ty t) fields}
+  | Variant (name,_,_,arms) -> I.TVariant {name;arms=List.map (fun a -> {I.arm_tag=a.tag;arm_name=a.name;arm_fields=List.map (fun (n,t)->n,ir_ty t) a.fields}) arms}
+let same a b = match base a,base b with
+  | UInt n, UInt m -> n=m
+  | a,b -> a=b
+let integer t = match base t with Int | UInt _ -> true | _ -> false
+let bytes t = match base t with Bytes _ -> true | _ -> false
+let int n at = I.EInt (Z.of_int n,at)
+let value ty ir = {ty;ir}
+let rec resolve c at ?(seen=[]) = function
+  | Uplc_c_ast.Const t -> Const(resolve c at ~seen t)
+  | Named n ->
+      (match n with
+      | "plutus_int_t" | "int" | "int64_t" | "int32_t" | "size_t" -> Int
+      | "uint8_t" -> UInt 8 | "uint32_t" -> UInt 32 | "uint64_t" -> UInt 64
+      | "bool" | "_Bool" -> Bool | "void" -> Unit
+      | "bytes_t" -> Bytes None
+      | "pkh_t" | "policy_id_t" | "bytes28_t" -> Bytes (Some 28)
+      | "tx_id_t" | "bytes32_t" -> Bytes (Some 32)
+      | "str_t" -> Str | "data_t" -> Data
+      | "ScriptContext" -> Context | "TxInfo" -> Tx | "TxOut" -> Output | "TxInInfo" -> Input
+      | "float" | "double" -> fail_code "UPLC-E3018" at "floating-point types are unavailable on cardano-uplc-v3"
+      | _ when List.mem_assoc n c.enums -> Int
+      | _ -> if List.mem n seen then fail at ("recursive data type: "^n);
+          match List.assoc_opt n c.types with
+          | None -> fail at ("unknown type '"^n^"'")
+          | Some (Named _ as t) -> resolve c at ~seen:(n::seen) t
+          | Some t ->
+              (match resolve c at ~seen:(n::seen) t with
+              | Record (_,tag,fs) -> Record(n,tag,fs)
+              | Variant (_,tf,uf,arms) -> Variant(n,tf,uf,arms)
+              | t -> t))
+  | Pointer (true,t) ->
+      let t=resolve c at ~seen t in
+      (match t with Record _ | Variant _ | Context | Output | Input -> View t
+       | _ -> fail_code "UPLC-E3012" at "const pointers are borrowed struct views only")
+  | Pointer (false,_) -> fail_code "UPLC-E3012" at "mutable raw pointers are unavailable on-chain; use const struct view parameters"
+  | Uplc_c_ast.List t -> List (resolve c at ~seen t)
+  | Uplc_c_ast.Map (k,v) -> Map (resolve c at ~seen k,resolve c at ~seen v)
+  | Uplc_c_ast.Union _ -> fail at "a union must belong to a struct with an enum tag"
+  | Uplc_c_ast.Record (tag,fs) ->
+      let unions=List.filter_map (function (n,Uplc_c_ast.Union xs)->Some(n,xs)|_->None) fs in
+      (match unions with
+       | [] -> Record("anonymous",tag,List.map(fun(n,t)->n,resolve c at ~seen t) fs)
+       | [(un,us)] ->
+           let tags=List.filter_map(function(n,Named en) when List.mem_assoc en c.enums -> Some(n,List.assoc en c.enums)|_->None) fs in
+           (match tags with
+            | [(tn,es)] when List.length fs=2 && List.length us<=List.length es ->
+                let arms=List.mapi(fun i (en,z)->
+                  let name,fields=if i>=List.length us then en,[] else
+                    let n,t=List.nth us i in
+                    match resolve c at ~seen t with
+                    | Record(_,_,fields)->n,fields
+                    | t->n,[("value",t)] in
+                  if not (Z.fits_int z) || Z.sign z<0 then fail at "constructor tags must be nonnegative machine integers";
+                  {tag=Z.to_int z;name;fields}) es in
+                Variant("anonymous",tn,un,arms)
+            | _ -> fail at "a tagged union requires exactly one enum tag and one union; arms follow enum declaration order")
+       | _ -> fail at "a tagged struct must have exactly one union")
+let lookup env at n = match M.find_opt n env.vars with Some b->b |None->fail at ("unknown identifier '"^n^"'")
+let read env at n = let b=lookup env at n in b.used := true; match b.current with Some ir->value b.ty ir |None->fail at ("read of uninitialized variable '"^n^"'")
+let bind env n ty ir writable = {env with vars=M.add n {ty;current=Some ir;writable;used=ref false} env.vars}
+let rec default at = function
+  | View t | Const t -> default at t
+  | Bool -> I.EBool(false,at) | Int | UInt _ -> int 0 at | Unit -> I.EUnit at
+  | Bytes (Some n) -> I.EBytes(Bytes.make n '\000',at)
+  | Bytes None | Str -> I.EBytes(Bytes.empty,at)
+  | List t -> I.EListNil(ir_ty t,at)
+  | Map (k,v) -> I.EUnop(I.DecodeData(ir_ty(Map(k,v))),I.EUnop(I.MapData,I.EListNil(I.TTuple[I.TOpaqueData;I.TOpaqueData],at),at),at)
+  | Record(_,_,fs) as t -> I.EMakeRecord(ir_ty t,List.map(fun(_,t)->default at t) fs,at)
+  | Variant(_,_,_,a::_) as t -> I.EMakeVariant(ir_ty t,a.tag,List.map(fun(_,t)->default at t)a.fields,at)
+  | _ -> I.EUnop(I.IData,int 0 at,at)
+let width_guard c at width e =
+  let n=fresh c "unsigned" in let v=I.EVar(n,at) in
+  I.ELet(n,I.TInt,e,I.EIf(I.EBinop(I.And,I.EBinop(I.Gte,v,int 0 at,at),I.EBinop(I.Lt,v,I.EInt(Z.shift_left Z.one width,at),at),at),v,I.EReject(I.TInt,"unsigned value outside declared width",at),at),at)
+let wrap_uint at width e = I.EBinop(I.Mod,e,I.EInt(Z.shift_left Z.one width,at),at)
+let coerce _c at dest (v:value) =
+  if same dest v.ty then v.ir else
+  match base dest,base v.ty with
+  | UInt w,(Int|UInt _) -> wrap_uint at w v.ir
+  | Int,UInt _ -> v.ir
+  | Str,Bytes _ -> v.ir
+  | Bool,(Int|UInt _) -> I.EBinop(I.Neq,v.ir,int 0 at,at)
+  | Int,Bool -> I.EIf(v.ir,int 1 at,int 0 at,at)
+  | Bytes _,(Bytes _|Str) ->
+      (match dest,v.ir with Bytes(Some n),I.EBytes(b,_) when Bytes.length b<>n -> fail at "byte literal has the wrong fixed width"|_->());
+      (match base dest with Bytes(Some _) ->
+        I.EUnop(I.DecodeData(ir_ty dest),I.EUnop(I.BData,v.ir,at),at)
+       |_->v.ir)
+  | Data,t when I.is_data_ty(ir_ty t) -> I.EUnop(I.EncodeData(ir_ty t),v.ir,at)
+  | _ -> fail at "incompatible types"
+let bool c at v = coerce c at Bool v
+(* Guard and induction-variable identities use SSA binders, not source names.
+   Shadowing or assignment therefore cannot reuse an old tag/index proof. *)
+let rec path env (e:expr) = match e.node with
+  | Name n ->
+      let rec identity = function
+        | I.EVar(v,_) -> v
+        | I.EProject(v,i,_) -> identity v ^ ".field" ^ string_of_int i
+        | I.EInt(z,_) -> "integer:" ^ Z.to_string z
+        | _ -> "constant:" ^ n in
+      (match M.find_opt n env.vars with Some {current=Some v;_}->identity v |_->n)
+  | Member(x,n)->path env x^"."^n
+  | Index(x,i)->path env x^"["^path env i^"]" | Int n -> Z.to_string n
+  | _ -> ""
+let rec expr c env (e:expr) : value =
+  let at=e.at in
+  match e.node with
+  | Int n -> value Int (I.EInt(n,at))
+  | Bool b -> value Bool (I.EBool(b,at))
+  | String s -> value Str (I.EBytes(Bytes.of_string s,at))
+  | Name n -> read env at n
+  | Init _ -> fail at "an initialize list needs a declared aggregate type"
+  | Cast(t,x) ->
+      let t=resolve c at t in
+      (match x.node with
+       | Init _ -> value t (initialize c env at t x)
+       | _ -> let v=expr c env x in
+         match base v.ty,t with
+         | Data,t when t<>Data -> value t (I.EUnop(I.DecodeData(ir_ty t),v.ir,at))
+         | _ -> value t (coerce c at t v))
+  | Member({node=Member(root,un);_},an) ->
+      (match List.find_opt(fun(r,a,_)->r=path env root && a=an) env.arms with
+       | Some(_,_,fields) ->
+           (match base (expr c env root).ty with Variant(_,_,union_name,_) when union_name=un -> () | _ -> fail at "unknown union field");
+           let t=Record("arm",0,List.map(fun(n,(v:value))->n,v.ty)fields) in
+           value t (I.EMakeRecord(ir_ty t,List.map(fun(_,v)->v.ir)fields,at))
+       | None -> member c env e (expr c env {node=Member(root,un);at}) an)
+  | Member(x,n) -> member c env e (expr c env x) n
+  | Index(xs,i) ->
+      (match List.find_opt(fun(a,n,_)->a=path env xs && n=path env i) env.indexes with
+       | Some(_,_,v)->v
+       | None ->
+          let xs=expr c env xs and i=expr c env i in
+          (match base xs.ty with
+           | List t ->
+               if not(integer i.ty) then fail at "list index must be integral";
+               let n=fresh c "item" in
+               value t (I.EMatchVariant(I.EListAt(xs.ir,i.ir,at),[
+                 {I.arm_tag=0;binders=[n,ir_ty t];arm_body=I.EVar(n,at)};
+                 {I.arm_tag=1;binders=[];arm_body=I.EReject(ir_ty t,"list index out of bounds",at)}],at))
+           | Bytes _ -> value Int (I.EBinop(I.IndexByte,xs.ir,i.ir,at))
+           | View _ -> fail_code "UPLC-E3012" at "pointer arithmetic is unavailable on borrowed views"
+           | _ -> fail at "subscript requires a list or bytes"))
+  | Unary(("&"|"*"),_) -> fail_code "UPLC-E3012" at "address-of and raw dereference are unavailable on-chain"
+  | Unary(op,x) ->
+      let v=expr c env x in
+      (match op with
+       | "!" -> value Bool (I.EUnop(I.Not,bool c at v,at))
+       | "+" when integer v.ty -> v
+       | "-" when integer v.ty -> value v.ty (match base v.ty with UInt w->wrap_uint at w (I.EUnop(I.Neg,v.ir,at))|_->I.EUnop(I.Neg,v.ir,at))
+       | "~" ->
+           (match base v.ty with
+            | Bytes _ -> value v.ty (I.EUnop(I.ComplementBytes,v.ir,at))
+            | UInt w -> value v.ty (I.EBinop(I.Sub,I.EInt(Z.pred(Z.shift_left Z.one w),at),v.ir,at))
+            | _ -> fail_code "UPLC-E3019" at "bitwise integer operators require an explicit unsigned fixed-width type")
+       | "&" | "*" -> fail_code "UPLC-E3012" at "address-of and raw dereference are unavailable on-chain"
+       | _ -> fail at ("unsupported unary operator "^op))
+  | Binary(op,a,b) -> binary c env at op a b
+  | Conditional(test,a,b) ->
+      let test=expr c env test and a=expr c env a and b=expr c env b in
+      value a.ty (I.EIf(bool c at test,a.ir,coerce c at a.ty b,at))
+  | Call(n,args) -> call c env at n args
+and member c _env (e:expr) (v:value) n =
+  let at=e.at in
+  match base v.ty,n with
+  | Context,"tx" -> value Tx v.ir
+  | Context,"own_policy_id" -> value (Bytes(Some 28)) (I.EUnop(I.UnBData,I.EScriptSubject at,at))
+  | Context,"redeemer" -> value Data (I.ERedeemer(I.TOpaqueData,at))
+  | Context,"datum" -> value Data (I.EDatum(I.TOpaqueData,at))
+  | Context,"script_info" -> value Data (I.EScriptInfo at)
+  | Tx,"signatories" -> value (List(Bytes None)) (I.ETxSignatories at)
+  | Tx,"outputs" -> value (List Output) (I.ETxOutputs at)
+  | Tx,"inputs" -> value (List Input) (I.ETxInputs at)
+  | Tx,"reference_inputs" -> value (List Input) (I.ETxRefInputs at)
+  | Tx,"fee" -> value Int (I.ETxFee at)
+  | Tx,("id"|"tx_id") -> value (Bytes(Some 32)) (I.ETxId at)
+  | Tx,"certificates" -> value (List Data) (I.ETxCerts at)
+  | Tx,"proposals" -> value (List Data) (I.ETxProposals at)
+  | Tx,"datums" -> value (Map(Bytes(Some 32),Data)) (I.ETxDatums at)
+  | Tx,"redeemers" -> value (Map(Data,Data)) (I.ETxRedeemers at)
+  | Tx,"withdrawals" -> value (Map(Data,Int)) (I.ETxWithdrawals at)
+  | Tx,"votes" -> value (Map(Data,Data)) (I.ETxVotes at)
+  | Tx,"mint" ->
+      let elem=fresh c "mint" and acc=fresh c "mints" and idx=fresh c "idx" in
+      value (List Mint) (I.EListRev(I.EFold({fold_coll=I.TxMintFlattened;fold_acc_ty=I.TList(ir_ty Mint);fold_acc_init=I.EListNil(ir_ty Mint,at);fold_acc=acc;fold_elem=elem;fold_index=idx;fold_pred=None;fold_body=I.EListCons(I.EUnop(I.DecodeData(ir_ty Mint),I.EVar(elem,at),at),I.EVar(acc,at),at)},at),at))
+  | List _,"items" -> v
+  | List _,"len" -> value Int (I.EListLen(v.ir,at))
+  | Bytes _,"len" -> value Int (I.EUnop(I.ByteLength,v.ir,at))
+  | Map(k,t),"items" -> value (List(Pair(k,t))) (I.EMapEntries(v.ir,at))
+  | Map _,"len" -> value Int (I.EListLen(I.EMapEntries(v.ir,at),at))
+  | Pair(k,_),"key" -> value k (I.EProject(v.ir,0,at))
+  | Pair(_,t),"value" -> value t (I.EProject(v.ir,1,at))
+  | Output,"lovelace" -> value Int (I.ETxOutProj(I.OutLovelace,v.ir,at))
+  | Output,("payment_pkh"|"address_pkh") -> value (Bytes(Some 28)) (I.ETxOutProj(I.OutPaymentPkh,v.ir,at))
+  | Output,"script_hash" -> value (Bytes(Some 28)) (I.ETxOutProj(I.OutScriptHash,v.ir,at))
+  | Output,"inline_datum" -> value Data (I.ETxOutProj(I.OutInlineDatum,v.ir,at))
+  | Output,"value" -> value (Map(Bytes None,Map(Bytes None,Int))) (I.ETxOutProj(I.OutValueData,v.ir,at))
+  | Input,("resolved"|"output") -> value Output (I.ETxInProj(I.InOutput,v.ir,at))
+  | Input,"tx_id" -> value (Bytes(Some 32)) (I.ETxInProj(I.InOutRefTxId,v.ir,at))
+  | Input,"output_index" -> value Int (I.ETxInProj(I.InOutRefIdx,v.ir,at))
+  | Input,"out_ref" -> value Data (I.ETxInProj(I.InOutRef,v.ir,at))
+  | Mint,("policy"|"policy_id") -> value (Bytes None) (I.EProject(v.ir,0,at))
+  | Mint,("token"|"asset_name") -> value (Bytes None) (I.EProject(v.ir,1,at))
+  | Mint,("quantity"|"qty") -> value Int (I.EProject(v.ir,2,at))
+  | Record(_,_,fs),_ ->
+      (match List.find_index(fun(k,_)->k=n)fs with
+       | None->fail at ("unknown record field '"^n^"'")
+       | Some i -> let t=snd(List.nth fs i) in let ir=I.EProject(v.ir,i,at) in
+           value t (match t with UInt w->width_guard c at w ir|_->ir))
+  | Variant(_,tf,_,_),n when n=tf -> value Int (I.EUnop(I.UnConstrTag,I.EUnop(I.EncodeData(ir_ty v.ty),v.ir,at),at))
+  | Variant _,_ -> fail_code "UPLC-E3021" at "union access requires the corresponding tag-checked switch case"
+  | _ -> fail at ("no field '"^n^"' on this type")
+and binary c env at op a b =
+  let a=expr c env a and b=expr c env b in
+  let bin op t x y = value t (I.EBinop(op,x,y,at)) in
+  if (match a.ty,b.ty with View _,_|_,View _->true|_->false) then fail_code "UPLC-E3012" at "borrowed views do not support pointer arithmetic or comparison";
+  match op with
+  | "&&" -> value Bool (I.EIf(bool c at a,bool c at b,I.EBool(false,at),at))
+  | "||" -> value Bool (I.EIf(bool c at a,I.EBool(true,at),bool c at b,at))
+  | ("==" | "!=") when base a.ty=Str && base b.ty=Str ->
+      let same=I.EBinop(I.EqualsString,I.EUnop(I.DecodeUtf8,a.ir,at),I.EUnop(I.DecodeUtf8,b.ir,at),at) in
+      value Bool (if op="==" then same else I.EUnop(I.Not,same,at))
+  | "==" | "!=" ->
+      let b=if integer a.ty && integer b.ty then b.ir else coerce c at a.ty b in
+      bin (if op="==" then I.Eq else I.Neq) Bool a.ir b
+  | "<" | "<=" | ">" | ">=" ->
+      if not(integer a.ty && integer b.ty) then fail at "ordered comparison requires integers";
+      bin (match op with "<"->I.Lt|"<="->I.Lte|">"->I.Gt|_->I.Gte) Bool a.ir b.ir
+  | "&" | "|" | "^" | "<<" | ">>" ->
+      let bop=match op with "&"->I.BitAnd|"|"->I.BitOr|"^"->I.BitXor|_->I.ShiftBytes in
+      let shift=op="<<" || op=">>" in
+      if bytes a.ty && (if shift then integer b.ty else bytes b.ty) then
+        bin bop (Bytes None) a.ir (if op=">>" then I.EUnop(I.Neg,b.ir,at) else b.ir)
+      else (match base a.ty,base b.ty with
+       | UInt w,(UInt _|Int) when shift || (match base b.ty with UInt _->true|_->false) ->
+           let w=if shift then w else (match base b.ty with UInt w2->max w w2|_->w) in
+           let to_bs v=I.ETernop(I.IntegerToByteString,I.EBool(true,at),int (w/8) at,wrap_uint at w v,at) in
+           let x=to_bs a.ir in let y=if shift then (if op=">>" then I.EUnop(I.Neg,b.ir,at) else b.ir) else to_bs b.ir in
+           let ir=I.EBinop(I.ByteStringToInteger,I.EBool(true,at),I.EBinop(bop,x,y,at),at) in
+           let ir=if shift then I.EIf(I.EBinop(I.And,I.EBinop(I.Gte,b.ir,int 0 at,at),I.EBinop(I.Lt,b.ir,int w at,at),at),ir,I.EReject(I.TInt,"shift count outside unsigned width",at),at) else ir in
+           value (UInt w) ir
+       | _ -> fail_code "UPLC-E3019" at "bitwise operators require bytes or explicit unsigned fixed-width integers")
+  | "+" | "-" | "*" | "/" | "%" ->
+      if not(integer a.ty && integer b.ty) then fail at "arithmetic requires integer operands";
+      let t=match a.ty,b.ty with UInt w,UInt x->UInt(max w x)|UInt w,Int|Int,UInt w->UInt w|_->Int in
+      let ir=I.EBinop((match op with "+"->I.Add|"-"->I.Sub|"*"->I.Mul|"/"->I.Quot|_->I.Rem),a.ir,b.ir,at) in
+      value t (match t with UInt w->wrap_uint at w ir|_->ir)
+  | _ -> fail at ("unsupported binary operator '"^op^"'")
+and call c env at n args =
+  if M.mem n env.vars then fail at ("local value is not callable: "^n);
+  if List.mem n ["malloc";"calloc";"realloc";"free";"alloca"] then fail_code "UPLC-E3012" at "heap allocation and raw pointers are unavailable on-chain";
+  let vs=List.map(expr c env)args in
+  let unary op t v=value t (I.EUnop(op,v.ir,at)) in
+  let expect_ctx (v:value)=if base v.ty<>Context then fail at "first argument must be a ScriptContext view" in
+  let out (v:value)=if not(List.mem (base v.ty) [Data;Output]) then fail at "expected TxOut Data" in
+  match n,vs with
+  | "plutus_starts_at_or_after",[ctx;ts] | "plutus_ends_before",[ctx;ts]
+  | "plutus_starts_after",[ctx;ts] | "plutus_ends_at_or_before",[ctx;ts] ->
+      expect_ctx ctx; if not(integer ts.ty) then fail at "time fence requires an integer timestamp";
+      value Bool (I.EFence((match n with "plutus_starts_at_or_after"->I.StartsAtOrAfter|"plutus_starts_after"->I.StartsAfter|"plutus_ends_at_or_before"->I.EndsAtOrBefore|_->I.EndsBefore),ts.ir,at))
+  | "plutus_signed_by",[ctx;p] -> expect_ctx ctx; if not(bytes p.ty) then fail at "signer must be bytes";
+      value Bool (I.EListMem(p.ir,I.ETxSignatories at,at))
+  | "plutus_own_script_hash",[ctx] -> expect_ctx ctx; value (Bytes(Some 28)) (I.EOwnScriptHash at)
+  | "plutus_own_policy_id",[ctx] -> expect_ctx ctx; value (Bytes(Some 28)) (I.EUnop(I.UnBData,I.EScriptSubject at,at))
+  | "plutus_own_output_ref",[ctx] -> expect_ctx ctx; value Data (I.EOwnTxOutRef at)
+  | "plutus_script_subject",[ctx] -> expect_ctx ctx; value Data (I.EScriptSubject at)
+  | "plutus_script_info",[ctx] -> expect_ctx ctx; value Data (I.EScriptInfo at)
+  | "plutus_cert_index",[ctx] -> expect_ctx ctx; value Int (I.EScriptInfoArg(I.SICertIndex,at))
+  | "plutus_proposal_index",[ctx] -> expect_ctx ctx; value Int (I.EScriptInfoArg(I.SIProposalIndex,at))
+  | "plutus_certificate",[ctx] -> expect_ctx ctx; value Data (I.EScriptInfoArg(I.SICert,at))
+  | "plutus_proposal",[ctx] -> expect_ctx ctx; value Data (I.EScriptInfoArg(I.SIProposal,at))
+  | "plutus_voter",[ctx] -> expect_ctx ctx; value Data (I.EScriptInfoArg(I.SIVoter,at))
+  | "plutus_reward_credential",[ctx] -> expect_ctx ctx; value Data (I.EScriptInfoArg(I.SIRewardCred,at))
+  | "plutus_pays_pkh",[o;p] -> out o; value Bool (I.ETxOutProj(I.OutPaysPkh p.ir,o.ir,at))
+  | "plutus_pays_script",[o;p] -> out o; value Bool (I.ETxOutProj(I.OutPaysScript p.ir,o.ir,at))
+  | "plutus_output_lovelace",[o] -> out o; value Int (I.ETxOutProj(I.OutLovelace,o.ir,at))
+  | "plutus_inline_datum",[o] -> out o; value Data (I.ETxOutProj(I.OutInlineDatum,o.ir,at))
+  | "plutus_has_inline_datum",[o] -> out o; value Bool (I.ETxOutProj(I.OutHasInlineDatum,o.ir,at))
+  | "plutus_output_asset",[o;p;t] -> out o; value Int (I.ETxOutProj(I.OutAsset{policy=p.ir;token=t.ir},o.ir,at))
+  | "plutus_mint_quantity",[ctx;p;t] -> expect_ctx ctx; value Int (I.EMintQty(p.ir,t.ir,at))
+  | "plutus_constr_tag",[d] -> unary I.UnConstrTag Int d
+  | "plutus_constr_fields",[d] -> unary I.UnConstrFields (List Data) d
+  | "plutus_integer",[d] -> unary I.UnIData Int d
+  | "plutus_bytes",[d] -> unary I.UnBData (Bytes None) d
+  | "plutus_list",[d] -> unary I.UnListData (List Data) d
+  | "plutus_serialise_data",[d] -> unary I.SerialiseData (Bytes None) d
+  | ("plutus_sha2_256"|"plutus_sha3_256"|"plutus_blake2b_256"),[d] ->
+      unary (match n with "plutus_sha2_256"->I.Sha2_256|"plutus_sha3_256"->I.Sha3_256|_->I.Blake2b_256) (Bytes(Some 32)) d
+  | "plutus_append_string",[{ty=Str;ir=a};{ty=Str;ir=b}] ->
+      value Str (I.EUnop(I.EncodeUtf8,I.EBinop(I.AppendString,I.EUnop(I.DecodeUtf8,a,at),I.EUnop(I.DecodeUtf8,b,at),at),at))
+  | "plutus_decode_utf8",[v] when bytes v.ty ->
+      value Str (I.EUnop(I.EncodeUtf8,I.EUnop(I.DecodeUtf8,v.ir,at),at))
+  | "plutus_encode_utf8",[{ty=Str;ir}] ->
+      value (Bytes None) (I.EUnop(I.EncodeUtf8,I.EUnop(I.DecodeUtf8,ir,at),at))
+  | "plutus_rotate_bytes",[d;k] -> value (Bytes None) (I.EBinop(I.RotateBytes,d.ir,k.ir,at))
+  | "plutus_verify_ed25519",[k;m;s] -> value Bool (I.ETernop(I.VerifyEd25519,k.ir,m.ir,s.ir,at))
+  | "bytes",[{ty=Str;ir=I.EBytes(b,_)}] ->
+      let s=Bytes.to_string b in let len=String.length s in
+      if len mod 2<>0 then fail at "bytes() requires an even-length hexadecimal string";
+      let digit ch=match ch with '0'..'9'->Char.code ch-48|'a'..'f'->Char.code ch-87|'A'..'F'->Char.code ch-55|_->fail at "invalid hexadecimal byte literal" in
+      let b=Bytes.init(len/2)(fun i->Char.chr(digit s.[i*2]*16+digit s.[i*2+1])) in
+      value (Bytes None) (I.EBytes(b,at))
+  | _ ->
+      match M.find_opt n c.functions with
+      | None -> fail at ("unknown function or invalid builtin arguments: "^n)
+      | Some f ->
+          if List.length vs<>List.length f.params then fail at ("wrong argument count for "^n);
+          value f.result (I.ECall(f.ir_name,List.map2(fun(_,t)v->coerce c at t v)f.params vs,at))
+and initialize c env at t (e:expr) = match base t,e.node with
+  | Record(_,_,fs),Init xs ->
+      let positional=ref 0 in
+      let supplied=List.map(fun(name,e)->let name=match name with Some n->n|None->if !positional>=List.length fs then fail at "too many initialize values"; let n=fst(List.nth fs !positional) in incr positional;n in name,e)xs in
+      if List.length(List.sort_uniq String.compare(List.map fst supplied))<>List.length supplied then fail at "duplicate designated initialize";
+      List.iter(fun(n,_)->if not(List.mem_assoc n fs)then fail at ("unknown initialize field "^n))supplied;
+      I.EMakeRecord(ir_ty t,List.map(fun(n,t)->match List.assoc_opt n supplied with None->default at t|Some e->initialize c env e.at t e)fs,at)
+  | _ -> coerce c at t (expr c env e)

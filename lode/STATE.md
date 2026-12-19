@@ -36,6 +36,30 @@
   See USAGE for commands and examples. Lean proof execution is not part of
   this frontend qualification.
 
+## v0.8.0 Wave 2 — uplC frontend (2026-12-19)
+
+- `uplcc` / `.upc`: C preprocessing and located AST → type checking and SSA
+  statement lowering → shared `Cardano_ir` → `compile_from_cps`. Includes
+  records, nested tagged unions, const views, static helpers, bounded loops,
+  six V3 purposes, C99 quotient/remainder, unsigned/bytes bitwise operations,
+  interval fences, source maps, and `-O0` through `-O3` / `--unchecked`.
+- CLI: `compile`, `check`, `run`/`eval`, `cost`, `test`, `blaster`, `version`.
+  Native targets and foreign declarations remain represented in the AST;
+  native code generation awaits Wave 1A. On-chain externs fail with
+  `FFI-E4001`. Blaster emits safety-proof projects; proof execution is not
+  claimed by this wave. Syntax and representation rules are in `USAGE.md`.
+- Verification: all 62 canonical shootout vectors, checked and unchecked,
+  agree with their expected verdicts under both `pluc` and `Eval_reference`.
+  The 39 serial uplC tests also cover six-purpose dispatch/ScriptInfo,
+  arithmetic, scope, tag guards, preprocessing, diagnostics, and CLI routes.
+  `nix develop -c dune build -j 1 @install`,
+  `nix develop -c dune runtest -j 1 test/uplc_c/`, and the 34 existing shared
+  testing cases (`dune runtest -j 1 test/testing/`) pass. The 190 existing
+  family CLI cases also pass (`dune exec -j 1 ./test/test_uniform_cli.exe
+  -- -runner sequential`).
+- The shared CLI's explicit `--datum` fixture now uses canonical Plutus
+  `Just=0` / `Nothing=1` tags, fixing its previously reversed encoding.
+
 ## v0.7.0 exact Plutus V3 ExBudget — DAP + browser cost parity with `pluc` (2026-12-18)
 
 - **New module** `src/backend/plutus_v3_cost_model.{ml,mli}` (in

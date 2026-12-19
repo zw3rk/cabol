@@ -1,0 +1,25 @@
+(rule
+ (target shootout_vectors.json)
+ (deps export_vectors.py ../../comparison/v3-bench/vectors.py
+       ../../scripts/cost/contexts.py ../../scripts/cost/__init__.py)
+ (action (setenv PYTHONDONTWRITEBYTECODE 1
+   (run python3 %{dep:export_vectors.py}
+        %{dep:../../comparison/v3-bench/vectors.py} %{target}))))
+
+(library
+ (name uplc_c_test_support)
+ (wrapped false)
+ (modules uplc_c_test_support)
+ (libraries cabol.uplc_c cabol.backend cabol.common cabol.uplc
+            ounit2 zarith unix yojson))
+
+(tests
+ (names test_uplc_c_language test_uplc_c_shootout test_uplc_c_collections test_uplc_c_cli)
+ (modules test_uplc_c_language test_uplc_c_shootout test_uplc_c_collections test_uplc_c_cli)
+ (libraries uplc_c_test_support cabol.uplc_c cabol.backend cabol.common
+            cabol.uplc ounit2 zarith unix yojson)
+ (deps shootout_vectors.json (source_tree fixtures)
+       ../../src/uplc_c/uplcc_main.exe
+       (source_tree ../../examples/uplc_c))
+ (package cabol)
+ (action (setenv OUNIT_RUNNER sequential (run %{test}))))
