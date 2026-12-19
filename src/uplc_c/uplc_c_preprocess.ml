@@ -189,7 +189,7 @@ let preprocess ~filename ?(include_dirs = []) text =
                 let contents = try In_channel.with_open_bin path In_channel.input_all
                   with Sys_error message -> fail at message in
                 file (depth+1) path contents
-            | None when List.mem name ["stdint.h"; "stdbool.h"; "stddef.h"; "plutus.h"] -> ()
+            | None when List.mem name ["stdint.h"; "stdbool.h"; "stddef.h"; "plutus.h"; "string.h"; "stdlib.h"; "limits.h"; "stdarg.h"; "ctype.h"] -> ()
             | None -> fail at ("Include file not found: " ^ name))
         | "pragma" ->
             let kind, body = split_word args in
@@ -201,7 +201,7 @@ let preprocess ~filename ?(include_dirs = []) text =
                 (match !explicit_target with
                 | Some old when old <> body -> fail at "Conflicting #pragma target declarations"
                 | _ -> explicit_target := Some body; target := body)
-            | "blaster" | "test" -> pragmas := { kind; text = body; at } :: !pragmas
+            | "blaster" | "test" | "pack" -> pragmas := { kind; text = body; at } :: !pragmas
             | _ -> fail at ("Unknown #pragma: " ^ kind))
         | "" -> ()
         | _ -> fail at ("Unsupported preprocessor directive #" ^ directive)

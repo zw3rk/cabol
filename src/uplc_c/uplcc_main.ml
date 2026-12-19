@@ -126,9 +126,13 @@ let flat o (arts : Backend_artifacts.t) =
           ~allow_uplcrane_ffi:allow_ffi ~allow_uplcrane_ext:allow_ext ~allow_uplcrane_v2:allow_v2 p.version p.term
     | None when has_ffi ->
         (* In-source #pragma target uplcrane without --target: the ext
-           gate is a superset, and flat tags are identical. *)
+           gate is a superset, and flat tags are identical. The v2 gate
+           follows the term itself so in-source uplcrane-v2 programs
+           (direct backend) encode without --target. *)
         Cabol_uplc.Flat_encode.encode_program_gated
-          ~allow_uplcrane_ffi:true ~allow_uplcrane_ext:true p.version p.term
+          ~allow_uplcrane_ffi:true ~allow_uplcrane_ext:true
+          ~allow_uplcrane_v2:(Cabol_uplc.Uplc_ast.term_contains_uplcrane_v2 p.term)
+          p.version p.term
     | None -> Cabol_uplc.Flat_encode.encode_program p.version p.term
   in
   match encoded with

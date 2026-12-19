@@ -2,7 +2,7 @@
 (library
  (name cabol_uplc_c)
  (public_name cabol.uplc_c)
- (modules uplc_c uplc_c_ast uplc_c_preprocess uplc_c_lex uplc_c_parse uplc_c_check uplc_c_lower uplc_c_pragmas)
+ (modules uplc_c uplc_c_ast uplc_c_preprocess uplc_c_lex uplc_c_parse uplc_c_check uplc_c_lower uplc_c_pragmas uplc_c_v2_ast uplc_c_v2_parse uplc_c_v2_backend)
  (private_modules uplc_c_check)
  (libraries cabol.backend cabol.common cabol.kernel cabol.uplc cabol.blaster cabol.testing zarith))
 

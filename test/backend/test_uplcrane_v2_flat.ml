@@ -326,6 +326,199 @@ let test_optimizer_safety _ =
   in
   (match packed_ok with U.Constr _ -> () | _ -> ())
 
+(* ---- direct-to-UPLC v2 backend (C99 -> Flat -> live uplcrane) ---- *)
+
+let string_contains hay needle =
+  let hl = String.length hay and nl = String.length needle in
+  let rec go i =
+    if i + nl > hl then false
+    else if String.sub hay i nl = needle then true
+    else go (i + 1)
+  in
+  go 0
+
+let default_uplcrane_bin =
+  "/Users/angerman/Projects/zw3rk/uplcrane/target/release/uplcrane"
+
+let uplcrane_bin () =
+  match Sys.getenv_opt "UPLCRANE_BIN" with
+  | Some p -> if Sys.file_exists p then Some p else None
+  | None -> if Sys.file_exists default_uplcrane_bin then Some default_uplcrane_bin else None
+
+let run_capture argv =
+  let rd, wr = Unix.pipe () in
+  let pid = Unix.fork () in
+  if pid = 0 then begin
+    Unix.dup2 wr Unix.stdout;
+    Unix.dup2 wr Unix.stderr;
+    Unix.close rd;
+    Unix.close wr;
+    (try Unix.execve (Array.get argv 0) argv (Unix.environment ())
+     with Unix.Unix_error _ -> ());
+    exit 127
+  end;
+  Unix.close wr;
+  let buf = Buffer.create 4096 in
+  let chunk = Bytes.create 4096 in
+  let deadline = Unix.gettimeofday () +. 60.0 in
+  let rec loop () =
+    if Unix.gettimeofday () > deadline then begin
+      Unix.kill pid Sys.sigkill;
+      ignore (Unix.waitpid [] pid);
+      assert_failure "uplcrane subprocess timed out"
+    end;
+    match Unix.select [ rd ] [] [] 1.0 with
+    | [ _ ], _, _ ->
+        (match Unix.read rd chunk 0 (Bytes.length chunk) with
+         | 0 -> ()
+         | n -> Buffer.add_subbytes buf chunk 0 n; loop ())
+    | _ -> loop ()
+  in
+  loop ();
+  ignore (Unix.waitpid [] pid);
+  Buffer.contents buf
+
+let write_all path bytes =
+  let oc = open_out_bin path in
+  output_bytes oc bytes;
+  close_out oc
+
+let compile_v2 name source =
+  let outcome =
+    Cabol_uplc_c.Uplc_c_v2_backend.compile_source_with ~filename:(name ^ ".c") source
+  in
+  assert_equal [] outcome.diagnostics ~msg:(name ^ ": diagnostics");
+  let arts =
+    match outcome.artifacts with
+    | Some a -> a
+    | None -> assert_failure (name ^ ": expected artifacts")
+  in
+  assert_bool (name ^ ": term uses v2 builtins")
+    (U.term_contains_uplcrane_v2 arts.uplc_program.term);
+  let flat =
+    match
+      Cabol_uplc.Flat_encode.encode_program_gated ~allow_uplcrane_v2:true
+        ~allow_uplcrane_ffi:true ~allow_uplcrane_ext:true arts.uplc_program.version
+        arts.uplc_program.term
+    with
+    | Some b -> b
+    | None -> assert_failure (name ^ ": gated flat encode failed")
+  in
+  (arts, flat)
+
+let live_eval name flat =
+  match uplcrane_bin () with
+  | None -> skip_if true ("uplcrane binary not found (" ^ name ^ ")"); ""
+  | Some bin ->
+      let path =
+        Filename.concat (match Sys.getenv_opt "TMPDIR" with Some d -> d | None -> "/tmp")
+          (Printf.sprintf "cabol_v2_%s_%d.flat" name (Unix.getpid ()))
+      in
+      write_all path flat;
+      let out = run_capture [| bin; "eval"; path; "--engine"; "fast" |] in
+      (try Unix.unlink path with _ -> ());
+      out
+
+let live_inspect name flat =
+  match uplcrane_bin () with
+  | None -> skip_if true ("uplcrane binary not found (" ^ name ^ ")"); ""
+  | Some bin ->
+      let path =
+        Filename.concat (match Sys.getenv_opt "TMPDIR" with Some d -> d | None -> "/tmp")
+          (Printf.sprintf "cabol_v2_inspect_%s_%d.flat" name (Unix.getpid ()))
+      in
+      write_all path flat;
+      let out = run_capture [| bin; "inspect"; path |] in
+      (try Unix.unlink path with _ -> ());
+      out
+
+let src_fixed = {|
+int main(void) {
+  int a = 131072;
+  int b = 131072;
+  int f = (int)(((long long)a * (long long)b) >> 16);
+  int g = __builtin_fixed_mul16(65536, 32768);
+  return f + g;
+}
+|}
+
+let src_packed = {|
+#pragma pack(push, 1)
+struct Packet { char kind; int value; short tag; };
+#pragma pack(pop)
+typedef int (*op_fn)(int, int);
+static int add2(int a, int b) { return a + b; }
+static int mul2(int a, int b) { return a * b; }
+static op_fn ops[2] = { add2, mul2 };
+static struct Packet pkt = { 2, 1000, 58 };
+int main(void) {
+  struct Packet p;
+  p.kind = 2; p.value = 1000; p.tag = 58;
+  op_fn f1 = ops[0];
+  op_fn f2 = ops[1];
+  int packed_size = (int)sizeof(struct Packet);
+  return (p.kind + p.value + p.tag) + (pkt.kind + pkt.value + pkt.tag)
+       + packed_size * 100000 + f1(10, 20) + f2(6, 7);
+}
+|}
+
+let src_loops = {|
+int main(void) {
+  int sum = 0;
+  for (int i = 0; i < 100; i++) {
+    if (i % 2 == 0) continue;
+    sum += i;
+  }
+  int n = 7;
+  int fact = 1;
+  while (n > 1) { fact *= n; n--; }
+  int j = 0;
+  do { j++; } while (j < 5);
+  return sum + fact + j;
+}
+|}
+
+let test_backend_fixed _ =
+  let arts, flat = compile_v2 "fixed" src_fixed in
+  assert_bool "textual output names fixedMul16"
+    (string_contains arts.uplc_text "fixedMul16");
+  assert_bool "live fixed+fused result"
+    (string_contains (live_eval "fixed" flat) "Integer(294912)")
+
+let test_backend_packed _ =
+  let _arts, flat = compile_v2 "packed" src_packed in
+  assert_bool "live packed struct + fnptr table result"
+    (string_contains (live_eval "packed" flat) "Integer(702192)")
+
+let test_backend_loops _ =
+  let _arts, flat = compile_v2 "loops" src_loops in
+  assert_bool "live loop result"
+    (string_contains (live_eval "loops" flat) "Integer(7545)");
+  assert_bool "inspect reports FuncKind::Loop"
+    (string_contains (live_inspect "loops" flat) "Loop(1)")
+
+let test_backend_goto _ =
+  let _arts, flat =
+    compile_v2 "goto"
+      "int main(void) { int i = 0; again: i++; if (i < 5) goto again; return i; }"
+  in
+  assert_bool "live goto result"
+    (string_contains (live_eval "goto" flat) "Integer(5)")
+
+let test_backend_route _ =
+  (* [#pragma target uplcrane-v2] in source routes the public uplcc entry
+     to the direct backend even without a config target. *)
+  let src = "#pragma target uplcrane-v2\n" ^ src_fixed in
+  let outcome =
+    Cabol_uplc_c.Uplc_c.compile_source_with ~filename:"route.c" src
+  in
+  assert_equal [] outcome.diagnostics;
+  match outcome.artifacts with
+  | Some a ->
+      assert_bool "pragma route emits v2 term"
+        (U.term_contains_uplcrane_v2 a.uplc_program.term)
+  | None -> assert_failure "pragma route: expected artifacts"
+
 let suite =
   "uplcrane_v2"
   >::: [
@@ -338,6 +531,11 @@ let suite =
          "eval_wall" >:: test_eval_wall;
          "target" >:: test_target;
          "optimizer_safety" >:: test_optimizer_safety;
+         "backend_fixed" >:: test_backend_fixed;
+         "backend_packed" >:: test_backend_packed;
+         "backend_loops" >:: test_backend_loops;
+         "backend_goto" >:: test_backend_goto;
+         "backend_route" >:: test_backend_route;
        ]
 
 let () = run_test_tt_main suite

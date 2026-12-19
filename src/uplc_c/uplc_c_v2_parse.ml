@@ -1,0 +1,761 @@
+(* Dedicated C99/C11 parser for the uplcrane-v2 backend. Reuses the shared
+   preprocessor and lexer; never feeds the Cardano V3 AST, so extending the
+   surface here (while/do/goto/arrays/function pointers/packed structs)
+   cannot change cardano-uplc-v3 behavior. *)
+open Uplc_c_v2_ast
+module L = Uplc_c_lex
+module D = Cabol_backend.Diagnostic
+
+exception Parse_error of D.t
+
+type state = {
+  tokens : L.token array;
+  mutable pos : int;
+  typedefs : (string, ty) Hashtbl.t;
+  struct_tags : (string, unit) Hashtbl.t;
+  enum_tags : (string, unit) Hashtbl.t;
+  constants : (string, Z.t) Hashtbl.t;
+  mutable structs_rev : struct_def list;
+  mutable enums_rev : (string * (string * Z.t) list) list;
+  mutable anon : int;
+  mutable decl_counter : int;
+  pack_pragmas : (Loc.t * string) list;
+}
+
+let fail ?(code = "UPLCC-V2-E3001") at message =
+  raise (Parse_error (D.error ~code ~message ~primary:at ~origin:D.Parser ~language_id:"uplc_c_v2" ()))
+let peek s = s.tokens.(min s.pos (Array.length s.tokens - 1))
+let at s = (peek s).L.at
+let take s = let t = peek s in s.pos <- s.pos + 1; t
+let is s spelling = match (peek s).L.kind with L.Id x | L.Symbol x -> x = spelling | _ -> false
+let accept s spelling = if is s spelling then (ignore (take s); true) else false
+let expect s spelling = if not (accept s spelling) then fail (at s) ("Expected '" ^ spelling ^ "'")
+let kind_at s i = if i < Array.length s.tokens then s.tokens.(i).L.kind else L.Eof
+
+let reserved =
+  [ "auto"; "break"; "case"; "char"; "const"; "continue"; "default"; "do";
+    "double"; "else"; "enum"; "extern"; "float"; "for"; "goto"; "if";
+    "inline"; "int"; "long"; "register"; "restrict"; "return"; "short";
+    "signed"; "sizeof"; "static"; "struct"; "switch"; "typedef"; "union";
+    "unsigned"; "void"; "volatile"; "while"; "_Alignas"; "_Alignof";
+    "_Atomic"; "_Bool"; "_Complex"; "_Generic"; "_Imaginary"; "_Noreturn";
+    "_Static_assert"; "_Thread_local" ]
+
+let identifier s =
+  match take s with
+  | { L.kind = L.Id name; at } ->
+      if List.mem name reserved then
+        fail at ("Reserved C keyword cannot name a declaration: " ^ name);
+      (name, at)
+  | token -> fail token.at "Expected identifier"
+
+let mk at node : expr = { node; at }
+let mkstmt at stmt : stmt = { stmt; at }
+let fresh s prefix = s.anon <- s.anon + 1; prefix ^ string_of_int s.anon
+let fresh_decl s = s.decl_counter <- s.decl_counter + 1; s.decl_counter
+
+let stdint_types =
+  [ ("int8_t", int_ty 8 true); ("uint8_t", int_ty 8 false);
+    ("int16_t", int_ty 16 true); ("uint16_t", int_ty 16 false);
+    ("int32_t", i32_ty); ("uint32_t", u32_ty);
+    ("int64_t", i64_ty); ("uint64_t", u64_ty);
+    ("intptr_t", i32_ty); ("uintptr_t", u32_ty);
+    ("size_t", u32_ty); ("ssize_t", i32_ty); ("ptrdiff_t", i32_ty);
+    ("intmax_t", i64_ty); ("uintmax_t", u64_ty);
+    ("bool", bool_ty); ("_Bool", bool_ty) ]
+
+let is_type_name s name =
+  Hashtbl.mem s.typedefs name || List.mem_assoc name stdint_types
+  || List.mem name [ "void"; "char"; "short"; "int"; "long"; "float"; "double" ]
+
+let type_start s =
+  match (peek s).L.kind with
+  | L.Id name ->
+      List.mem name
+        [ "const"; "volatile"; "restrict"; "static"; "extern"; "typedef";
+          "register"; "inline"; "struct"; "union"; "enum"; "signed";
+          "unsigned"; "_Atomic"; "_Noreturn"; "__attribute__"; "__extension__" ]
+      || is_type_name s name
+  | L.Symbol "[[" -> true
+  | _ -> false
+
+(* Pack limit in effect at [loc] from [#pragma pack] directives, in
+   chronological (location) order. Mirrors push/pop/N semantics. *)
+let pack_at s loc =
+  let key (l : Loc.t) = (l.D.filename, l.line_start, l.col_start) in
+  let loc_key = key loc in
+  let stack = ref [ 8 ] in
+  let limit = ref 8 in
+  List.iter
+    (fun (ploc, body) ->
+      if key ploc <= loc_key then begin
+        let body = String.trim body in
+        let toks =
+          String.split_on_char ',' body
+          |> List.map (fun t ->
+                 let t = String.trim t in
+                 let t = if String.starts_with ~prefix:"(" t then String.trim (String.sub t 1 (String.length t - 1)) else t in
+                 let t = if String.ends_with ~suffix:")" t then String.trim (String.sub t 0 (String.length t - 1)) else t in
+                 String.trim t)
+        in
+        (match toks with
+        | [ "push" ] -> stack := !limit :: !stack
+        | [ "push"; n ] -> (match int_of_string_opt n with Some n -> stack := !limit :: !stack; limit := n | None -> ())
+        | [ "pop" ] -> (match !stack with _ :: rest when rest <> [] -> stack := rest; limit := List.hd rest | _ -> ())
+        | [ "pop"; _ ] -> (match !stack with _ :: rest when rest <> [] -> stack := rest; limit := List.hd rest | _ -> ())
+        | [ n ] -> (match int_of_string_opt n with Some n -> limit := n | None -> ())
+        | _ -> ())
+      end)
+    s.pack_pragmas;
+  !limit
+
+let skip_balanced s open_sym close_sym =
+  if accept s open_sym then begin
+    let depth = ref 1 in
+    while !depth > 0 do
+      let t = take s in
+      (match t.L.kind with
+       | L.Symbol x when x = open_sym -> incr depth
+       | L.Symbol x when x = close_sym -> decr depth
+       | L.Eof -> fail t.at "Unterminated attribute"
+       | _ -> ())
+    done
+  end
+
+(* Returns (export_loop_seen, packed_seen). Consumes any run of
+   [[...]] and __attribute__((...)) items at the cursor. *)
+let scan_attributes s =
+  let export_loop = ref false and packed = ref false in
+  let rec loop () =
+    if accept s "[[" then begin
+      let rec inner () =
+        if accept s "]]" then ()
+        else if accept s "::" then inner ()
+        else if accept s "(" then (skip_balanced_after s; inner ())
+        else (match (take s).L.kind with
+              | L.Id "export_loop" | L.Id "export" -> export_loop := true; inner ()
+              | L.Eof -> fail (at s) "Unterminated [[attribute]]"
+              | _ -> inner ())
+      and skip_balanced_after _s = ()
+      in inner (); loop ()
+    end else if is s "__attribute__" then begin
+      ignore (take s);
+      if accept s "(" then begin
+        let depth = ref 1 in
+        while !depth > 0 do
+          let t = take s in
+          (match t.L.kind with
+           | L.Symbol "(" -> incr depth
+           | L.Symbol ")" -> decr depth
+           | L.Id "packed" -> packed := true
+           | L.Id "export_loop" -> export_loop := true
+           | L.Eof -> fail t.at "Unterminated __attribute__"
+           | _ -> ())
+        done
+      end;
+      loop ()
+    end
+  in loop (); (!export_loop, !packed)
+
+type declarator = { dname : string option; dwrap_name_at : Loc.t; wrap : ty -> ty }
+
+type spec = {
+  sty : ty;
+  sconst : bool;
+  sstatic : bool;
+  sextern : bool;
+  stypedef : bool;
+  sexport : bool;
+  spacked : bool;
+}
+
+let rec constant s (e : expr) : Z.t =
+  match e.node with
+  | IntLit n -> n
+  | Name name ->
+      (match Hashtbl.find_opt s.constants name with
+       | Some n -> n
+       | None -> fail e.at ("Expected integer constant; unknown " ^ name))
+  | Unary ("-", a) -> Z.neg (constant s a)
+  | Unary ("+", a) -> constant s a
+  | Unary ("~", a) -> Z.lognot (constant s a)
+  | Binary (op, a, b) ->
+      let a = constant s a and b = constant s b in
+      (match op with
+       | "+" -> Z.add a b | "-" -> Z.sub a b | "*" -> Z.mul a b
+       | "/" when not (Z.equal b Z.zero) -> Z.div a b
+       | "%" when not (Z.equal b Z.zero) -> Z.rem a b
+       | "|" -> Z.logor a b | "&" -> Z.logand a b | "^" -> Z.logxor a b
+       | "<<" | ">>" when Z.sign b >= 0 && Z.fits_int b && Z.to_int b <= 65536 ->
+           if op = "<<" then Z.shift_left a (Z.to_int b) else Z.shift_right a (Z.to_int b)
+       | _ -> fail e.at "Invalid integer constant expression")
+  | Cast (_, a) -> constant s a
+  | _ -> fail e.at "Expected integer constant expression"
+
+let precedence = function
+  | "||" -> 1 | "&&" -> 2 | "|" -> 3 | "^" -> 4 | "&" -> 5
+  | "==" | "!=" -> 6 | "<" | "<=" | ">" | ">=" -> 7 | "<<" | ">>" -> 8
+  | "+" | "-" -> 9 | "*" | "/" | "%" -> 10 | _ -> 0
+
+let rec expression s min_prec =
+  let lhs = unary s in
+  let rec tail (lhs : expr) =
+    let op = match (peek s).L.kind with L.Symbol op -> op | _ -> "" in
+    let prec = precedence op in
+    if prec > 0 && prec >= min_prec then begin
+      ignore (take s);
+      let rhs = expression s (prec + 1) in
+      tail (mk lhs.at (Binary (op, lhs, rhs)))
+    end else if min_prec <= 1 && accept s "?" then begin
+      let yes = parse_assign s in
+      expect s ":";
+      let no = parse_assign s in
+      mk lhs.at (Ternary (lhs, yes, no))
+    end else lhs
+  in tail lhs
+
+and parse_assign s =
+  let lhs = expression s 1 in
+  match (peek s).L.kind with
+  | L.Symbol ("=" | "+=" | "-=" | "*=" | "/=" | "%=" | "&=" | "|=" | "^=" | "<<=" | ">>=" as op) ->
+      ignore (take s);
+      let rhs = parse_assign s in
+      mk lhs.at (Assign (op, lhs, rhs))
+  | _ -> lhs
+
+and parse_comma s =
+  let first = parse_assign s in
+  let rec loop (acc : expr) =
+    if accept s "," then loop (mk acc.at (Comma (acc, parse_assign s))) else acc
+  in loop first
+
+and unary s =
+  let start = at s in
+  match (peek s).L.kind with
+  | L.Symbol ("++" | "--" as op) ->
+      ignore (take s);
+      let delta = if op = "++" then 1 else -1 in
+      mk start (IncDec (unary s, delta, false))
+  | L.Symbol ("!" | "~" | "+" | "-" | "&" | "*" as op) ->
+      ignore (take s); mk start (Unary (op, unary s))
+  | L.Id "sizeof" ->
+      ignore (take s);
+      if accept s "(" then begin
+        let saved = s.pos in
+        (try
+           let sp = specifier s in ignore (declarator s);
+           expect s ")";
+           mk start (SizeofTy sp.sty)
+         with Parse_error _ -> s.pos <- saved; expect s ")"; mk start (SizeofExpr (expression s 1)))
+      end else mk start (SizeofExpr (unary s))
+  | L.Symbol "(" ->
+      let saved = s.pos in
+      ignore (take s);
+      if type_start s then begin
+        (try
+           let sp = specifier s in
+           let d = declarator s in
+           expect s ")";
+           let ty = d.wrap sp.sty in
+           if is s "{" then mk start (Cast (ty, primary s))
+           else mk start (Cast (ty, unary s))
+         with Parse_error _ -> s.pos <- saved; postfix s (primary s))
+      end else begin s.pos <- saved; postfix s (primary s) end
+  | _ -> postfix s (primary s)
+
+and primary s =
+  let token = take s in
+  match token.L.kind with
+  | L.Integer n -> mk token.at (IntLit n)
+  | L.Float f -> mk token.at (FloatLit f)
+  | L.Str text ->
+      let buf = Buffer.create (String.length text) in
+      Buffer.add_string buf text;
+      let rec strings () =
+        match (peek s).L.kind with
+        | L.Str next -> ignore (take s); Buffer.add_string buf next; strings ()
+        | _ -> ()
+      in strings (); mk token.at (StringLit (Buffer.contents buf))
+  | L.Id "true" -> mk token.at (IntLit Z.one)
+  | L.Id "false" -> mk token.at (IntLit Z.zero)
+  | L.Id name -> mk token.at (Name name)
+  | L.Symbol "(" -> let e = parse_comma s in expect s ")"; e
+  | L.Symbol "{" ->
+      let rec items acc =
+        if accept s "}" then List.rev acc
+        else begin
+          let field =
+            if accept s "." then
+              let name, _ = identifier s in expect s "="; Some name
+            else None in
+          let value = parse_assign s in
+          let acc = (field, value) :: acc in
+          if accept s "," then items acc else (expect s "}"; List.rev acc)
+        end
+      in mk token.at (InitList (items []))
+  | _ -> fail token.at "Expected C expression"
+
+and postfix s (value : expr) =
+  let rec loop (value : expr) =
+    if accept s "." then begin
+      let name, _ = identifier s in loop (mk value.at (Member (value, name)))
+    end else if accept s "->" then begin
+      let name, _ = identifier s in loop (mk value.at (Arrow (value, name)))
+    end else if accept s "[" then begin
+      let idx = parse_assign s in expect s "]";
+      loop (mk value.at (Index (value, idx)))
+    end else if accept s "(" then begin
+      let rec args acc =
+        if accept s ")" then List.rev acc
+        else begin
+          let a = parse_assign s in
+          if accept s "," then args (a :: acc) else (expect s ")"; List.rev (a :: acc))
+        end
+      in loop (mk value.at (Call (value, args [])))
+    end else if is s "++" then (ignore (take s); mk value.at (IncDec (value, 1, true)))
+    else if is s "--" then (ignore (take s); mk value.at (IncDec (value, -1, true)))
+    else value
+  in loop value
+
+(* Declarator machinery *)
+and specifier s : spec =
+  let export_loop = ref false and packed = ref false in
+  let is_const = ref false and is_static = ref false in
+  let is_extern = ref false and is_typedef = ref false in
+  let note_attrs () =
+    let e, p = scan_attributes s in
+    if e then export_loop := true; if p then packed := true
+  in
+  let rec qualifiers () =
+    note_attrs ();
+    (match (peek s).L.kind with
+     | L.Id "const" -> ignore (take s); is_const := true; qualifiers ()
+     | L.Id ("volatile" | "restrict" | "register" | "inline" | "_Noreturn" | "__extension__") ->
+         ignore (take s); qualifiers ()
+     | L.Id "static" -> ignore (take s); is_static := true; qualifiers ()
+     | L.Id "extern" -> ignore (take s); is_extern := true; qualifiers ()
+     | L.Id "typedef" -> ignore (take s); is_typedef := true; qualifiers ()
+     | L.Id "_Atomic" ->
+         ignore (take s);
+         if accept s "(" then (ignore (specifier s); ignore (declarator s); expect s ")"; qualifiers ())
+         else qualifiers ()
+     | _ -> ())
+  in qualifiers ();
+  note_attrs ();
+  let start = at s in
+  let sign = ref 0 in (* -1 unsigned, 1 signed *)
+  let rec words () =
+    match (peek s).L.kind with
+    | L.Id "signed" -> ignore (take s); sign := 1; words ()
+    | L.Id "unsigned" -> ignore (take s); sign := -1; words ()
+    | _ -> ()
+  in words ();
+  let tz = take s in
+  let base : ty =
+    match tz.L.kind with
+    | L.Id "void" -> Void
+    | L.Id "float" -> FloatTy 32
+    | L.Id "double" -> ignore (accept s "long"); FloatTy 64
+    | L.Id "_Bool" | L.Id "bool" -> bool_ty
+    | L.Id "char" -> int_ty 8 (!sign >= 0)
+    | L.Id "short" -> ignore (accept s "int"); int_ty 16 (!sign >= 0)
+    | L.Id "long" ->
+        ignore (accept s "long"); ignore (accept s "int"); int_ty 64 (!sign >= 0)
+    | L.Id "int" -> ignore (accept s "long"); ignore (accept s "long"); int_ty 32 (!sign >= 0)
+    | L.Id ("struct" | "union" as kw) -> struct_or_union s kw start
+    | L.Id "enum" -> enum_type s start
+    | L.Id name ->
+        (match Hashtbl.find_opt s.typedefs name with
+         | Some ty -> ty
+         | None ->
+             (match List.assoc_opt name stdint_types with
+              | Some ty -> ty
+              | None -> fail tz.at ("Expected C type, found " ^ name)))
+    | _ -> fail tz.at "Expected C type"
+  in
+  note_attrs ();
+  { sty = base; sconst = !is_const; sstatic = !is_static; sextern = !is_extern;
+    stypedef = !is_typedef; sexport = !export_loop; spacked = !packed }
+
+and struct_or_union s kw start =
+  let is_struct = kw = "struct" in
+  let e, p = scan_attributes s in
+  ignore e;
+  let tag_opt =
+    match (peek s).L.kind with
+    | L.Id name when not (List.mem name reserved) ->
+        ignore (take s); Some name
+    | _ -> None
+  in
+  let _e2, p2 = scan_attributes s in
+  let packed_here = p || p2 in
+  if accept s "{" then begin
+    let tag = match tag_opt with Some t -> t | None -> fresh s "__anon_" in
+    if Hashtbl.mem s.struct_tags tag && tag_opt <> None then
+      fail start ("Repeated struct/union definition: " ^ tag);
+    Hashtbl.replace s.struct_tags tag ();
+    let rec fields acc =
+      if accept s "}" then List.rev acc
+      else begin
+        ignore (accept s ";");
+        if accept s "}" then List.rev acc
+        else begin
+          let fty = (specifier s).sty in
+          let rec declarators acc =
+            let d = declarator s in
+            if is s ":" then fail (at s) "Bitfields are unsupported in the uplcrane-v2 backend (UPLCC-V2-E3012)";
+            let fty2 = d.wrap fty in
+            let acc = (match d.dname with Some n -> (n, fty2) | None -> ("", fty2)) :: acc in
+            if accept s "," then declarators acc else acc
+          in
+          let acc = List.rev_append (declarators []) acc in
+          expect s ";";
+          fields acc
+        end
+      end
+    in
+    let flds = fields [] in
+    let pack = if packed_here then 1 else pack_at s start in
+    s.structs_rev <-
+      { stag = tag; skind = (if is_struct then `Struct else `Union); sfields = flds; spack = pack; sat = start } :: s.structs_rev;
+    if is_struct then Struct (tag, flds, pack) else Union (tag, flds, pack)
+  end else begin
+    match tag_opt with
+    | Some tag ->
+        if is_struct then Named tag
+        else Named tag (* union tags share the registry; backend reads kind *)
+    | None -> fail start "Expected struct/union tag or body"
+  end
+
+and enum_type s start =
+  let tag =
+    match (peek s).L.kind with
+    | L.Id name when not (List.mem name reserved) -> ignore (take s); name
+    | _ -> fresh s "__uplc_enum_"
+  in
+  if accept s "{" then begin
+    let rec values next acc =
+      if accept s "}" then List.rev acc
+      else begin
+        let member, where = identifier s in
+        let value =
+          if accept s "=" then
+            let v = constant s (parse_assign s) in v
+          else next
+        in
+        if Hashtbl.mem s.constants member then fail where ("Repeated enumerator: " ^ member);
+        Hashtbl.replace s.constants member value;
+        if accept s "," then values (Z.succ value) ((member, value) :: acc)
+        else (expect s "}"; List.rev ((member, value) :: acc))
+      end
+    in
+    let members = values Z.zero [] in
+    if members = [] then fail start "An enum must declare at least one enumerator";
+    Hashtbl.replace s.enum_tags tag ();
+    s.enums_rev <- (tag, members) :: s.enums_rev;
+    Named tag
+  end else Named tag
+
+and declarator (s : state) : declarator =
+  let stars = ref 0 in
+  let rec star_loop () =
+    if accept s "*" then begin
+      incr stars;
+      ignore (accept s "const"); ignore (accept s "volatile"); ignore (accept s "restrict");
+      scan_attributes s |> ignore;
+      star_loop ()
+    end
+  in star_loop ();
+  let star_wrap (ty : ty) : ty =
+    let rec go t n = if n <= 0 then t else go (Ptr t) (n - 1) in go ty !stars
+  in
+  let name = ref None and name_at = ref (at s) in
+  let inner_wrap = ref (fun (t : ty) -> t) in
+  if accept s "(" then begin
+    let inner = declarator s in
+    expect s ")";
+    inner_wrap := (fun t -> inner.wrap t);
+    (match inner.dname with Some n -> name := Some n; name_at := inner.dwrap_name_at | None -> ())
+  end else begin
+    match (peek s).L.kind with
+    | L.Id id when not (List.mem id reserved) ->
+        let n, where = identifier s in name := Some n; name_at := where
+    | _ -> ()
+  end;
+  (* suffixes: first suffix is outermost *)
+  let suffixes = ref [] in
+  let rec suffix_loop () =
+    if accept s "[" then begin
+      if accept s "static" then ();
+      ignore (accept s "const");
+      let len =
+        if is s "]" then -1 else Z.to_int (constant s (parse_assign s)) in
+      expect s "]";
+      let len = if len < -1 then fail (at s) "Negative array size" else len in
+      suffixes := (fun (t : ty) -> Array (t, len)) :: !suffixes;
+      suffix_loop ()
+    end else if is s "(" then begin
+      ignore (take s);
+      let params = parameter_list s in
+      suffixes := (fun (t : ty) -> Fn (t, params)) :: !suffixes;
+      suffix_loop ()
+    end
+  in suffix_loop ();
+  let suffix_wrap (ty : ty) : ty =
+    (* [!suffixes] is reverse-chronological (head = last suffix); folding
+       left applies the last suffix innermost and the first suffix
+       outermost, matching C declarator precedence (a[2][3] : [2] outer). *)
+    List.fold_left (fun t f -> f t) ty !suffixes
+  in
+  { dname = !name; dwrap_name_at = !name_at;
+    wrap = (fun ty -> !inner_wrap (suffix_wrap (star_wrap ty))) }
+
+and parameter_list s : (string * ty) list =
+  if accept s ")" then []
+  else if is s "void" && kind_at s (s.pos + 1) = L.Symbol ")" then begin
+    ignore (take s); ignore (take s); []
+  end else
+    let rec params acc =
+      if accept s "..." then (expect s ")"; List.rev acc)
+      else begin
+        let ty = (specifier s).sty in
+        let d = declarator s in
+        let ty = d.wrap ty in
+        let ty =
+          match ty with
+          | Array (el, _) -> Ptr el
+          | Fn _ -> Ptr ty
+          | t -> t
+        in
+        let name = match d.dname with Some n -> n | None -> fresh s "__arg_" in
+        if List.mem_assoc name acc then fail (at s) ("Duplicate parameter: " ^ name);
+        let acc = (name, ty) :: acc in
+        if accept s "," then params acc else (expect s ")"; List.rev acc)
+      end
+    in params []
+
+let rec parse_stmt s : stmt =
+  let start = at s in
+  if accept s "{" then mkstmt start (Block (block_items s))
+  else if accept s ";" then mkstmt start (Block [])
+  else if is s "_Static_assert" then begin
+    ignore (take s); expect s "("; ignore (parse_assign s);
+    if accept s "," then ignore (parse_assign s);
+    expect s ")"; expect s ";"; mkstmt start (Block [])
+  end else if accept s "if" then begin
+    expect s "("; let cond = parse_assign s in expect s ")";
+    let yes = parse_stmt s in
+    let no = if accept s "else" then Some (parse_stmt s) else None in
+    mkstmt start (If (cond, yes, no))
+  end else if accept s "while" then begin
+    expect s "("; let cond = parse_assign s in expect s ")";
+    mkstmt start (While (cond, parse_stmt s))
+  end else if accept s "do" then begin
+    let body = parse_stmt s in
+    expect s "while"; expect s "("; let cond = parse_assign s in expect s ")"; expect s ";";
+    mkstmt start (DoWhile (body, cond))
+  end else if accept s "for" then begin
+    expect s "(";
+    let init =
+      if accept s ";" then None
+      else if type_start s then Some (decl_stmt s)
+      else begin let e = parse_comma s in expect s ";"; Some (mkstmt start (ExprStmt (Some e))) end
+    in
+    let cond = if is s ";" then None else Some (parse_assign s) in
+    expect s ";";
+    let step = if is s ")" then None else Some (parse_comma s) in
+    expect s ")";
+    mkstmt start (For (init, cond, step, parse_stmt s))
+  end else if accept s "switch" then begin
+    expect s "("; let value = parse_assign s in expect s ")"; expect s "{";
+    let rec cases acc =
+      if accept s "}" then List.rev acc
+      else begin
+        let label =
+          if accept s "case" then Some (parse_assign s)
+          else if accept s "default" then None
+          else fail (at s) "Expected case/default label"
+        in
+        expect s ":";
+        let rec body acc =
+          if is s "case" || is s "default" || is s "}" then List.rev acc
+          else body (parse_stmt s :: acc)
+        in cases ((label, body []) :: acc)
+      end
+    in mkstmt start (Switch (value, cases []))
+  end else if accept s "break" then (expect s ";"; mkstmt start Break)
+  else if accept s "continue" then (expect s ";"; mkstmt start Continue)
+  else if accept s "return" then begin
+    if accept s ";" then mkstmt start (Return None)
+    else begin let v = parse_assign s in expect s ";"; mkstmt start (Return (Some v)) end
+  end else if accept s "goto" then begin
+    let name, _ = identifier s in expect s ";"; mkstmt start (Goto name)
+  end else if type_start s then decl_stmt s
+  else begin
+    (* label?  Id ':' stmt -- checked here because type_start excludes it *)
+    let label =
+      match (peek s).L.kind, kind_at s (s.pos + 1) with
+      | L.Id name, L.Symbol ":" when not (List.mem name reserved) -> Some name
+      | _ -> None
+    in
+    match label with
+    | Some name -> ignore (take s); ignore (take s); mkstmt start (Label (name, parse_stmt s))
+    | None ->
+        let e = parse_comma s in expect s ";"; mkstmt start (ExprStmt (Some e))
+  end
+
+and block_items s =
+  if accept s "}" then []
+  else if (peek s).L.kind = L.Eof then fail (at s) "Unterminated block"
+  else begin
+    (* label at block level *)
+    let is_label =
+      match (peek s).L.kind, kind_at s (s.pos + 1) with
+      | L.Id name, L.Symbol ":" when not (List.mem name reserved) -> true
+      | _ -> false
+    in
+    if is_label then begin
+      let start = at s in
+      let name, _ = identifier s in expect s ":";
+      let labelled = parse_stmt s in
+      mkstmt start (Label (name, labelled)) :: block_items s
+    end else begin
+      let head = parse_stmt s in
+      head :: block_items s
+    end
+  end
+
+and decl_stmt s : stmt =
+  let start = at s in
+  let sp = specifier s in
+  if sp.stypedef then begin
+    (* local typedef: register and emit nothing *)
+    let rec go () =
+      let d = declarator s in
+      (match d.dname with
+       | Some n -> Hashtbl.replace s.typedefs n (d.wrap sp.sty)
+       | None -> fail start "Typedef requires a name");
+      if accept s "," then go ()
+    in go (); expect s ";";
+    mkstmt start (Block [])
+  end else if accept s ";" then mkstmt start (Block [])
+  else begin
+    let base = sp.sty in
+    let rec declarators acc =
+      let d = declarator s in
+      let name =
+        match d.dname with
+        | Some n -> n
+        | None -> fail (at s) "Declaration requires a name"
+      in
+      let ty = d.wrap base in
+      let init =
+        if accept s "=" then Some (parse_assign s) else None
+      in
+      let info =
+        { dty = ty; dname = name; did = fresh_decl s; dinit = init;
+          dis_static = sp.sstatic; dis_const = sp.sconst; dat = start }
+      in
+      let acc = mkstmt start (Decl info) :: acc in
+      if accept s "," then declarators acc else acc
+    in
+    let decls = List.rev (declarators []) in
+    expect s ";";
+    (match decls with [single] -> single | _ -> mkstmt start (Block decls))
+  end
+
+(* One top-level declaration; returns the declarations it produces. *)
+let top_declaration s : declaration list =
+  let start = at s in
+  let _pre_export, _pre_packed = scan_attributes s in
+  if accept s ";" then []
+  else if is s "_Static_assert" then begin
+    ignore (take s); expect s "("; ignore (parse_assign s);
+    if accept s "," then ignore (parse_assign s);
+    expect s ")"; expect s ";"; []
+  end else begin
+    let sp = specifier s in
+    let _e2, _p2 = scan_attributes s in
+    if accept s ";" then []
+    else begin
+      let rec declarators acc =
+        let d = declarator s in
+        let name =
+          match d.dname with
+          | Some n -> n
+          | None -> fail (at s) "Top-level declaration requires a name"
+        in
+        let ty = d.wrap sp.sty in
+        let e3, _p3 = scan_attributes s in
+        let export_loop = sp.sexport || _pre_export || e3 in
+        (match ty with
+         | Fn (ret, params) when not sp.stypedef ->
+             let body =
+               if accept s "{" then begin
+                 s.pos <- s.pos - 1;
+                 Some (parse_stmt s)
+               end else None
+             in
+             if body = None then expect s ";";
+             let f =
+               { fname = name; fret = ret; fparams = params; fbody = body;
+                 fexport_loop = export_loop; fat = start }
+             in
+             acc @ [ FunctionDecl f ]
+         | _ ->
+             let init =
+               if accept s "=" then Some (parse_assign s) else None
+             in
+             if sp.stypedef then begin
+               Hashtbl.replace s.typedefs name ty;
+               acc @ [ TypedefDecl (name, ty, start) ]
+             end else
+               acc @ [ GlobalDecl
+                         { gty = ty; gname = name; ginit = init;
+                           gconst = sp.sconst; gextern = sp.sextern; gat = start } ])
+        |> fun acc ->
+        if accept s "," then declarators acc else acc
+      in
+      let decls = declarators [] in
+      if List.exists (function FunctionDecl _ -> true | _ -> false) decls then
+        (* function declarator already consumed ';' or body *)
+        decls
+      else (expect s ";"; decls)
+    end
+  end
+
+let parse ~filename ?include_dirs source =
+  match Uplc_c_preprocess.preprocess ~filename ?include_dirs source with
+  | Error d -> Error d
+  | Ok processed ->
+      (match L.lex processed.source with
+       | Error d -> Error d
+       | Ok tokens ->
+           let pack_pragmas =
+             List.filter_map
+               (fun (p : Uplc_c_ast.pragma) ->
+                 if p.kind = "pack" then Some (p.at, p.text) else None)
+               processed.pragmas
+           in
+           let s =
+             { tokens; pos = 0;
+               typedefs = Hashtbl.create 32;
+               struct_tags = Hashtbl.create 32;
+               enum_tags = Hashtbl.create 32;
+               constants = Hashtbl.create 32;
+               structs_rev = []; enums_rev = []; anon = 0; decl_counter = 0;
+               pack_pragmas }
+           in
+           List.iter (fun (n, ty) -> Hashtbl.replace s.typedefs n ty) stdint_types;
+           try
+             let rec decls acc =
+               if (peek s).L.kind = L.Eof then List.rev acc
+               else decls (List.rev_append (top_declaration s) acc)
+             in
+             let declarations = decls [] in
+             Ok { declarations;
+                  structs = List.rev s.structs_rev;
+                  enums = List.rev s.enums_rev;
+                  pack_pragmas;
+                  target = processed.target }
+           with Parse_error d -> Error d)

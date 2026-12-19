@@ -29,9 +29,54 @@ let effective_uplcrane_target config ast =
   in
   if Backend_config.is_uplcrane_target eff then Some eff else None
 
+(** In-source [#pragma target ...] spelling, scanned before parsing so the
+    uplcrane-v2 route can be taken even when the v2-only C surface (while,
+    goto, arrays, function pointers) would fail the Cardano V3 parser.
+    Only the directive line itself is read; all semantics stay in the
+    dedicated v2 frontend. *)
+let in_source_target_of_source source =
+  let found = ref None in
+  List.iter
+    (fun line ->
+      let line = String.trim line in
+      if String.starts_with ~prefix:"#pragma" line then begin
+        let rest = String.trim (String.sub line 7 (String.length line - 7)) in
+        if String.starts_with ~prefix:"target" rest then begin
+          let body = String.trim (String.sub rest 6 (String.length rest - 6)) in
+          let word =
+            let i = ref 0 in
+            while !i < String.length body
+                  && not (List.mem body.[!i] [' '; '\t'; '\r']) do incr i done;
+            String.sub body 0 !i
+          in
+          (match Backend_config.target_of_string_opt word with
+           | Some _ -> found := Some word
+           | None -> ())
+        end
+      end)
+    (String.split_on_char '\n' source);
+  !found
+
+let is_uplcrane_v2_route config ?target source =
+  let in_source =
+    match target with
+    | Some t -> Backend_config.target_of_string_opt t
+    | None ->
+        (match in_source_target_of_source source with
+         | Some w -> Backend_config.target_of_string_opt w
+         | None -> None)
+  in
+  let eff =
+    Ffi_program.effective_target ~cfg_target:config.Backend_config.target ~in_source
+  in
+  eff = Backend_config.Uplcrane_v2
+
 let compile_source_with ?requested_optimization ?config ?cabol_checks
     ?(filename = "<input>") ?include_dirs ?target ?check_lengths source =
   let config = Option.value config ~default:(default_config ()) in
+  if is_uplcrane_v2_route config ?target source then
+    Uplc_c_v2_backend.compile_source_with ~config ~filename ?include_dirs source
+  else
   match parse_source ~filename ?include_dirs source with
   | Error d -> { Compile.artifacts = None; diagnostics = [d] }
   | Ok ast0 ->
@@ -65,6 +110,9 @@ let program_of_source ?(path = "<input>") ?target source =
   | Error d -> Error [ d ]
 
 let check_source ?(filename = "<input>") ?include_dirs ?target source =
+  if is_uplcrane_v2_route (default_config ()) ?target source then
+    (Uplc_c_v2_backend.compile_source_with ~filename ?include_dirs source).diagnostics
+  else
   match parse_source ~filename ?include_dirs source with
   | Error d -> [d]
   | Ok ast0 ->
