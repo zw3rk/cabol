@@ -1,12 +1,12 @@
 #!/usr/bin/env node
-// Node smoke test for the unified 5-language browser engine
+// Node smoke test for the unified 6-language browser engine
 // (v0.5.0 Lane C Part 2, src/wasm).
 //
 // Loads the js_of_ocaml bundle built by
 //   nix develop .#wasm -c dune build --profile=browser -j 1 \
 //     src/wasm/cabol_browser_worker.bc.js
 // and verifies, for every language (cabol, pascard, adabasic,
-// cardalog, karda): compile, check (valid + invalid), eval,
+// cardalog, karda, cardaql): compile, check (valid + invalid), eval,
 // test (passing inline tests + a buggy property shrinking to a
 // counterexample), and the dapStep (cabol-dap) hook.
 //
@@ -119,6 +119,10 @@ paid_to(Tx, Who, Total) :-
     "paidLogic: {[tx;d;r;own] paidAda[tx;ben] >= 40};\n" +
     "validator: PlutusV3.spending[`data; `data; paidLogic];\n" +
     "PlutusV3.export[`validator; validator];\n",
+  cardaql: `TARGET CARDANO_UPLC_V3;
+CREATE VALIDATOR FeeGuard (SPENDING) AS
+  ASSERT fee_positive: tx_info.fee > 0;
+`,
 };
 
 const INLINE_TESTS = {
@@ -183,6 +187,17 @@ property(enough_paid, [lovelace:int(40, 500)]) :- set(beneficiary, 0x${BENC}), e
 /test[underpaid_rejects;set[beneficiary;0x${BENK}];set[lovelace;0];expect[reject]]
 /prop[enough_paid;lovelace:int(40,500);set[beneficiary;0x${BENK}];expect[accept]]
 `,
+  // CardaQL inline tests are SQL-comment annotations (unit tests only;
+  // the CardaQL extractor has no property form).
+  cardaql: `-- @test 'positive fee accepts'
+-- @set fee = 2
+-- @expect accept
+-- @end
+-- @test 'zero fee rejects'
+-- @set fee = 0
+-- @expect reject
+-- @end
+`,
 };
 
 // Buggy properties: each must FAIL and shrink to a counterexample.
@@ -211,10 +226,15 @@ END PROPERTY
 `,
   karda: `/prop[any_paid;lovelace:int(0,39);set[beneficiary;0x${BENK}];expect[accept]]
 `,
+  cardaql: `-- @test 'zero fee accepts'
+-- @set fee = 0
+-- @expect accept
+-- @end
+`,
 };
 
 const INVALID = "this is not valid source @@@";
-const LANGS = ["cabol", "pascard", "adabasic", "cardalog", "karda"];
+const LANGS = ["cabol", "pascard", "adabasic", "cardalog", "karda", "cardaql"];
 
 let failures = 0;
 function check(label, cond, detail = "") {
@@ -232,7 +252,7 @@ const isPosNumber = (v) => typeof v === "number" && Number.isFinite(v) && v > 0;
 const ping = JSON.parse(engine.dispatch(JSON.stringify({ method: "ping" })));
 check("ping ok", ping.ok === true && ping.engine === "cabol-browser-worker",
   JSON.stringify(ping).slice(0, 200));
-check("ping lists 5 languages",
+check("ping lists 6 languages",
   LANGS.every((l) => Array.isArray(ping.languages) && ping.languages.includes(l)),
   JSON.stringify(ping.languages));
 
@@ -315,6 +335,24 @@ if (init.ok === true) {
   check("dapStep close ok", closed.ok === true && closed.closed === true);
 }
 
+
+console.log("dapStep (cardaql):");
+const cqlInit = engine.dapStep({ op: "init", lang: "cardaql", source: CONTRACTS.cardaql });
+check("dapStep cardaql init ok", cqlInit.ok === true && Number.isInteger(cqlInit.session),
+  JSON.stringify(cqlInit).slice(0, 300));
+if (cqlInit.ok === true) {
+  const cqlStepped = engine.dapStep({ op: "stepIn", session: cqlInit.session });
+  check("dapStep cardaql stepIn ok", cqlStepped.ok === true,
+    JSON.stringify(cqlStepped.error ?? cqlStepped).slice(0, 300));
+  const cqlContinued = engine.dapStep({ op: "continue", session: cqlInit.session });
+  check("dapStep cardaql continue finished",
+    cqlContinued.ok === true && cqlContinued.finished === true &&
+      isPosNumber(cqlContinued.budget?.cpu) && isPosNumber(cqlContinued.budget?.mem) &&
+      isPosNumber(cqlContinued.budget?.steps),
+    JSON.stringify(cqlContinued.budget ?? cqlContinued).slice(0, 300));
+  const cqlClosed = engine.dapStep({ op: "close", session: cqlInit.session });
+  check("dapStep cardaql close ok", cqlClosed.ok === true && cqlClosed.closed === true);
+}
 
 // --- Plutus V3 / PV11 crypto parity (evalUplc) -------------------------
 // Every hash, signature-verification, BLS12-381 and pairing builtin,
@@ -580,4 +618,4 @@ if (failures > 0) {
   console.log(`\nFAIL: ${failures} check(s) failed`);
   process.exit(1);
 }
-console.log("\nPASS: all 5 languages (compile/check/eval/test/dapStep) verified in the browser bundle");
+console.log("\nPASS: all 6 languages (compile/check/eval/test/dapStep) verified in the browser bundle");

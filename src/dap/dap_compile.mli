@@ -1,11 +1,11 @@
-(** Debug compilation pipeline for [cabol-dap]: source (any of the five
+(** Debug compilation pipeline for [cabol-dap]: source (any of the six
     CABOL-family languages, dispatched by extension) -> UPLC program +
     Source Map V3 + a span table.
 
     The sibling routes mirror [Cabol_lsp.Frontend_adapter] and the CABOL
     route mirrors [Cabol_lsp.Compile_helper] (O1 by default, the level
     that "preserves richest statement/binding .uplc.map entries" for all
-    five languages), without linking the LSP library (and hence without
+    languages), without linking the LSP library (and hence without
     Lwt/Linol) into the debugger. *)
 
 type span = {

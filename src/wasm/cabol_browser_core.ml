@@ -6,8 +6,8 @@
     No [Js] dependency lives here, so the JSON-RPC dispatcher is
     verified natively and in Node.js through the same code path.
 
-    One JSON API across all five languages ([cabol], [pascard],
-    [adabasic], [cardalog], [karda]):
+    One JSON API across all six languages ([cabol], [pascard],
+    [adabasic], [cardalog], [karda], [cardaql]):
 
     - [compile]  -> [{ok, uplc, sourceMap, flatBytes, diagnostics}]
     - [check]    -> [{ok, diagnostics, symbols}]
@@ -34,7 +34,7 @@ module TR = Cabol_testing.Test_runner
 
 exception Unsupported_in_browser of string
 
-type lang = Caboll | Pascard | Adabasic | Cardalog | Karda
+type lang = Caboll | Pascard | Adabasic | Cardalog | Karda | Cardaql
 
 let lang_name = function
   | Caboll -> "cabol"
@@ -42,6 +42,7 @@ let lang_name = function
   | Adabasic -> "adabasic"
   | Cardalog -> "cardalog"
   | Karda -> "karda"
+  | Cardaql -> "cardaql"
 
 let filename_of_lang l =
   "browser." ^
@@ -51,6 +52,7 @@ let filename_of_lang l =
   | Adabasic -> "abas"
   | Cardalog -> "clog"
   | Karda -> "karda"
+  | Cardaql -> "upql"
 
 let test_lang = function
   | Caboll -> TS.Caboll
@@ -58,6 +60,7 @@ let test_lang = function
   | Adabasic -> TS.Adabasic
   | Cardalog -> TS.Cardalog
   | Karda -> TS.Karda
+  | Cardaql -> TS.Cardaql
 
 let lang_of_string = function
   | "cabol" | ".cabol" | "caboll" -> Some Caboll
@@ -65,6 +68,7 @@ let lang_of_string = function
   | "adabasic" | ".abas" | "adasbasic" -> Some Adabasic
   | "cardalog" | ".clog" -> Some Cardalog
   | "karda" | ".karda" -> Some Karda
+  | "cardaql" | ".upql" -> Some Cardaql
   | _ -> None
 
 let lang_of_extension ext = lang_of_string ext
@@ -153,7 +157,7 @@ let diags_json ds = `List (List.map diag_json ds)
 let has_error ds =
   List.exists (fun (d : D.t) -> d.D.severity = D.Error) ds
 
-(* ── Compile routes (mirror Dap_compile / the five CLIs) ─────────── *)
+(* ── Compile routes (mirror Dap_compile / the six CLIs) ─────────── *)
 
 let opt_level_of_fields fields =
   match field fields "optLevel" with
@@ -278,6 +282,17 @@ let compile_lang lang level ~unchecked ~filename src :
       | Ok outcome -> outcome_to_result outcome)
   | Karda -> (
       match Cabol_karda.Karda.compile_source ?requested_optimization:req ~path:filename src with
+      | Error ds -> Error ds
+      | Ok outcome -> outcome_to_result outcome)
+  | Cardaql -> (
+      match
+        Cabol_cardaql.Cardaql.compile_source ?requested_optimization:req
+          ?cabol_checks:
+            (Some
+               (Cabol_common.Check_policy.merge
+                  ~cli:(unchecked_cli unchecked) ~source:[]))
+            ~path:filename src
+      with
       | Error ds -> Error ds
       | Ok outcome -> outcome_to_result outcome)
 
@@ -964,7 +979,7 @@ let dispatch_json (request : J.t) : J.t =
              `List
                (List.map
                   (fun l -> `String (lang_name l))
-                  [ Caboll; Pascard; Adabasic; Cardalog; Karda ]));
+                  [ Caboll; Pascard; Adabasic; Cardalog; Karda; Cardaql ]));
           ]
     | other -> failwith ("unknown method: " ^ other)
   in
@@ -998,4 +1013,5 @@ let call method_ fields =
   let req = ("method", `String method_) :: fields in
   J.to_string (dispatch_json (`Assoc req))
 
-let languages = [ "cabol"; "pascard"; "adabasic"; "cardalog"; "karda" ]
+let languages =
+  [ "cabol"; "pascard"; "adabasic"; "cardalog"; "karda"; "cardaql" ]

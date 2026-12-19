@@ -1,5 +1,6 @@
-# Standalone static/portable release build of the five locked forward
-# compiler executables (cabol, pascard, karda, cardalog, adabasic).
+# Standalone static/portable release build of the locked forward
+# compiler executables (cabol, pascard, karda, cardalog, adabasic,
+# cardaql) plus the cabol-dap debug adapter.
 #
 # Hermetic by design: this derivation never touches the private `pluc`
 # flake input, so release runners without `pluc-private` SSH access can
@@ -13,7 +14,7 @@
 #   with libgmp.a linked statically (every other non-system C dependency
 #   likewise static), so `otool -L` shows only Apple /usr/lib system libs.
 #
-# The five binaries are installed RAW into $out/bin (no `wrapProgram`:
+# The binaries are installed RAW into $out/bin (no `wrapProgram`:
 # wrapProgram would leave a /nix/store interpreter reference, defeating
 # the portable-release purpose). Release-profile builds ignore every
 # CABOL_DEBUG_* knob (see src/common/debug_env.mli), so the installed
@@ -69,7 +70,7 @@ ocamlPackages.buildDunePackage {
     ocamlPackages.ppx_yojson_conv
     ocamlPackages.ppx_yojson_conv_lib
   ];
-  # Same five locked executables, same release profile as nix/cabol.nix.
+  # Same locked executables, same release profile as nix/cabol.nix.
   # On Linux/musl, OCAMLPARAM passes `-ccopt -static` to ocamlopt link
   # invocations so every emitted ELF binary is 100% statically linked.
   buildPhase = ''
@@ -83,6 +84,7 @@ ocamlPackages.buildDunePackage {
       src/karda/karda_main.exe \
       src/cardalog/cardalog_main.exe \
       src/adabasic/adabasic_main.exe \
+      src/cardaql/cardaql_main.exe \
       src/dap/cabol_dap_main.exe
     runHook postBuild
   '';
@@ -95,6 +97,7 @@ ocamlPackages.buildDunePackage {
     install -m755 _build/default/src/karda/karda_main.exe "$out/bin/karda"
     install -m755 _build/default/src/cardalog/cardalog_main.exe "$out/bin/cardalog"
     install -m755 _build/default/src/adabasic/adabasic_main.exe "$out/bin/adabasic"
+    install -m755 _build/default/src/cardaql/cardaql_main.exe "$out/bin/cardaql"
     install -m755 _build/default/src/dap/cabol_dap_main.exe "$out/bin/cabol-dap"
     runHook postInstall
   '';

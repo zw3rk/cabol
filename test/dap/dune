@@ -1,6 +1,6 @@
 ; Wave 3 Part 3: end-to-end DAP transcript tests. Spawns the real
 ; cabol-dap executable over stdio pipes (Content-Length framed JSON)
-; for all five languages. Deps keep the executable fresh under runtest.
+; for all six languages. Deps keep the executable fresh under runtest.
 (test
  (name test_dap)
  (libraries ounit2 unix yojson)

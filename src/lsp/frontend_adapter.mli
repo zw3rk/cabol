@@ -1,9 +1,9 @@
-(** Unified 5-language dispatch seam for the LSP server.
+(** Unified 6-language dispatch seam for the LSP server.
 
     CABOL keeps its dedicated implementation (AST, validator chain,
     [Diagnostics], [Compile_helper.compile_to_uplc]'s CABOL path) —
-    this module never re-implements it. The four sibling frontends
-    (PasCard, AdaBasic, CardaLog, Karda) are exposed through the
+    this module never re-implements it. The sibling frontends
+    (PasCard, AdaBasic, CardaLog, Karda, CardaQL) are exposed through the
     shared surface below: live diagnostics, in-memory UPLC +
     Source Map V3 compilation (via each frontend's route to the
     shared [Cardano_ir.program] and [Cardano_ir_lower.compile]),
@@ -13,8 +13,8 @@
     All positions returned are LSP positions (0-based line and
     character). Column-base differences between frontends are
     normalised here: PasCard and AdaBasic locations are 1-based in
-    both line and column; CardaLog and Karda locations are 1-based
-    in line and 0-based in column. *)
+    both line and column; CardaLog, Karda and CardaQL locations are
+    1-based in line and 0-based in column. *)
 
 open Lsp.Types
 

@@ -1,6 +1,7 @@
-(** Unified 5-language dispatch seam — see the [.mli]. CABOL is
-    delegated to its existing modules; the four sibling frontends
-    are served here through their real parse/check/lower routes. *)
+(** Unified 6-language dispatch seam — see the [.mli]. CABOL is
+    delegated to its existing modules; the sibling frontends
+    (PasCard, AdaBasic, CardaLog, Karda, CardaQL) are served here
+    through their real parse/check/lower routes. *)
 
 include Frontend_kind
 
@@ -29,7 +30,7 @@ let frontend_of_language_id = of_language_id
 let col_adjust (f : frontend) (c : int) : int =
   match f with
   | Pascard | Adabasic -> max 0 (c - 1)
-  | Cabol | Cardalog | Karda -> max 0 c
+  | Cabol | Cardalog | Karda | Cardaql -> max 0 c
 
 let pos_of (f : frontend) ~(line : int) ~(col : int) : Position.t =
   Position.create ~line:(max 0 (line - 1)) ~character:(col_adjust f col)
@@ -614,12 +615,69 @@ let karda_builtins =
     ("PlutusV3.takeConcat", "Plutus builtin: concatenated take");
   ]
 
+let cardaql_keywords =
+  [
+    ("TARGET", "Compilation target declaration (CARDANO_UPLC_V3)");
+    ("CREATE", "Declaration introducer (TYPE / VARIANT / VALIDATOR)");
+    ("TYPE", "Record type declaration (CREATE TYPE)");
+    ("VARIANT", "Variant type declaration (CREATE VARIANT)");
+    ("VALIDATOR", "Validator declaration (CREATE VALIDATOR)");
+    ("DATUM", "Datum parameter declaration");
+    ("REDEEMER", "Redeemer parameter declaration");
+    ("ASSERT", "Validator assertion (labelled predicate)");
+    ("BLASTER", "Blaster invariant declaration");
+    ("INVARIANT", "Blaster invariant body");
+    ("WITH", "Non-recursive common table expressions");
+    ("SELECT", "Query projection");
+    ("FROM", "Query source relation");
+    ("WHERE", "Query row predicate");
+    ("GROUP", "Query grouping (GROUP BY)");
+    ("ORDER", "Query ordering (ORDER BY)");
+    ("LIMIT", "Query row bound");
+    ("OFFSET", "Query row offset");
+    ("JOIN", "Bounded join");
+    ("ON", "Join condition");
+    ("EXISTS", "Existence subquery predicate");
+    ("CASE", "Searched CASE expression");
+    ("WHEN", "CASE branch condition");
+    ("THEN", "CASE branch result");
+    ("ELSE", "CASE fallback result");
+    ("END", "CASE terminator");
+    ("AND", "Boolean conjunction");
+    ("OR", "Boolean disjunction");
+    ("NOT", "Boolean negation");
+    ("IS", "IS NULL / IS arm predicate");
+    ("NULL", "SQL null value");
+    ("IN", "Membership predicate");
+    ("AS", "Alias / validator body introducer");
+  ]
+
+let cardaql_builtins =
+  [
+    ("COALESCE", "SQL coalesce: first non-NULL argument");
+    ("COUNT", "Aggregate: row count");
+    ("SUM", "Aggregate: sum over rows");
+    ("MIN", "Aggregate: minimum over rows");
+    ("MAX", "Aggregate: maximum over rows");
+    ("PAYS_PKH", "Plutus builtin: output pays a payment key hash");
+    ("PAYS_SCRIPT", "Plutus builtin: output pays a script hash");
+    ("VALIDITY_STARTS_AT_OR_AFTER", "Plutus builtin: validity lower bound");
+    ("VALIDITY_STARTS_AFTER", "Plutus builtin: validity lower bound (strict)");
+    ("VALIDITY_ENDS_AT_OR_BEFORE", "Plutus builtin: validity upper bound");
+    ("VALIDITY_ENDS_BEFORE", "Plutus builtin: validity upper bound (strict)");
+    ("HAS_DATUM_HASH", "Plutus builtin: output carries a datum hash");
+    ("ENCODE_DATA", "Plutus builtin: serialise Plutus Data");
+    ("SERIALISE_DATA", "Plutus builtin: serialise Plutus Data");
+    ("LENGTH", "Plutus builtin: byte-string / list length");
+  ]
+
 let keywords = function
   | Cabol -> []
   | Pascard -> pascard_keywords
   | Adabasic -> adabasic_keywords
   | Cardalog -> cardalog_keywords
   | Karda -> karda_keywords
+  | Cardaql -> cardaql_keywords
 
 let builtins = function
   | Cabol -> []
@@ -627,6 +685,7 @@ let builtins = function
   | Adabasic -> adabasic_builtins
   | Cardalog -> cardalog_builtins
   | Karda -> karda_builtins
+  | Cardaql -> cardaql_builtins
 
 let lookup_ci table word =
   let w = String.lowercase_ascii word in
@@ -644,6 +703,7 @@ module PA = Cabol_pascard.Pascard_ast
 module BA = Cabol_adabasic.Basic_ast
 module CA = Cabol_cardalog.Cardalog_ast
 module KA = Cabol_karda.Karda_ast
+module QA = Cabol_cardaql.Cardaql_ast
 
 let mk_sym ~name ~kind ~kind_text ~detail ~range ~selection_range ?parent ()
     : symbol =
@@ -1144,6 +1204,83 @@ let karda_symbols ~filename content : symbol list =
       List.iter (walk_expr ~parent:None) m.KA.stmts;
       List.rev !acc
 
+let cardaql_symbols ~filename content : symbol list =
+  let parse_or_empty () : QA.module_ option =
+    try Some (Cabol_cardaql.Cardaql_parse.parse_module ~path:filename content)
+    with _ -> None
+  in
+  match parse_or_empty () with
+  | None -> []
+  | Some m ->
+      let acc = ref [] in
+      let add s = acc := s :: !acc in
+      List.iter
+        (fun (t : QA.type_decl) ->
+          let range = range_of_loc Cardaql t.QA.type_span in
+          let (kind, kind_text) =
+            match t.QA.type_body with
+            | QA.Record _ -> (SymbolKind.Struct, "type")
+            | QA.Variant _ -> (SymbolKind.Enum, "variant")
+          in
+          add
+            (mk_sym ~name:t.QA.type_name ~kind ~kind_text
+               ~detail:(kind_text ^ " " ^ t.QA.type_name)
+               ~range
+               ~selection_range:
+                 (name_range_at_or_after Cardaql ~content
+                    ~from_line1:t.QA.type_span.D.line_start t.QA.type_name range)
+               ()))
+        m.QA.types;
+      let v = m.QA.validator in
+      let vrange = range_of_loc Cardaql v.QA.validator_span in
+      let purpose =
+        match v.QA.purpose with
+        | Cabol_kernel.Script_context.Spending -> "SPENDING"
+        | Cabol_kernel.Script_context.Minting -> "MINTING"
+        | Cabol_kernel.Script_context.Certifying -> "CERTIFYING"
+        | Cabol_kernel.Script_context.Rewarding -> "REWARDING"
+        | Cabol_kernel.Script_context.Voting -> "VOTING"
+        | Cabol_kernel.Script_context.Proposing -> "PROPOSING"
+      in
+      add
+        (mk_sym ~name:v.QA.validator_name ~kind:SymbolKind.Function
+           ~kind_text:"validator"
+           ~detail:
+             (Printf.sprintf "validator %s (%s)" v.QA.validator_name purpose)
+           ~range:vrange
+           ~selection_range:
+             (name_range_at_or_after Cardaql ~content
+                ~from_line1:v.QA.validator_span.D.line_start
+                v.QA.validator_name vrange)
+           ());
+      List.iter
+        (fun ((cte_name, q) : string * QA.query) ->
+          let range = range_of_loc Cardaql q.QA.query_span in
+          add
+            (mk_sym ~name:cte_name ~kind:SymbolKind.Variable
+               ~kind_text:"cte"
+               ~detail:("WITH " ^ cte_name ^ " AS ...")
+               ~range
+               ~selection_range:
+                 (name_range_at_or_after Cardaql ~content
+                    ~from_line1:q.QA.query_span.D.line_start cte_name range)
+               ~parent:v.QA.validator_name ()))
+        v.QA.ctes;
+      List.iter
+        (fun (a : QA.assertion) ->
+          let range = range_of_loc Cardaql a.QA.assertion_span in
+          add
+            (mk_sym ~name:a.QA.label ~kind:SymbolKind.Variable
+               ~kind_text:"assertion"
+               ~detail:("ASSERT " ^ a.QA.label)
+               ~range
+               ~selection_range:
+                 (name_range_at_or_after Cardaql ~content
+                    ~from_line1:a.QA.assertion_span.D.line_start a.QA.label range)
+               ~parent:v.QA.validator_name ()))
+        (v.QA.assertions @ v.QA.invariants);
+      List.rev !acc
+
 let extract_symbols (f : frontend) ~filename content : symbol list =
   try
     match f with
@@ -1152,6 +1289,7 @@ let extract_symbols (f : frontend) ~filename content : symbol list =
     | Adabasic -> basic_symbols ~filename content
     | Cardalog -> cardalog_symbols ~filename content
     | Karda -> karda_symbols ~filename content
+    | Cardaql -> cardaql_symbols ~filename content
   with _ -> []
 
 let document_symbols (f : frontend) ~filename content : DocumentSymbol.t list =
@@ -1246,6 +1384,7 @@ let to_ir_program (f : frontend) ~filename content :
       | Error ds -> Error ds
       | Ok (_, prog) -> Ok prog)
   | Karda -> Cabol_karda.Karda.program_of_source ~path:filename content
+  | Cardaql -> Cabol_cardaql.Cardaql.program_of_source ~path:filename content
 
 (** Backend diagnostics for a successfully lowered program
     (validation + the unconditional-accept warning), mirroring the
@@ -1280,6 +1419,7 @@ let frontend_diagnostics (f : frontend) ~filename content : D.t list =
             post_lower_diags f prog
             @ an.Cabol_cardalog.Cardalog_check.warnings)
     | Karda -> Cabol_karda.Karda.check_source ~path:filename content
+    | Cardaql -> Cabol_cardaql.Cardaql.check_source ~path:filename content
   with e ->
     [ D.error ~code:"LSP-FRONTEND" ~message:(Printexc.to_string e)
         ~origin:D.Backend ~language_id:(language_id f) () ]
@@ -1355,6 +1495,7 @@ let claims_midnight (f : frontend) ~filename content : bool =
              ~source:content
         || Cabol_cardalog.Midnight_syntax.claims_source ~filename
              ~source:content
+    | Cardaql -> false
     | Karda ->
         Cabol_karda.Midnight_vector_check.claims_source ~filename
           ~source:content
@@ -1611,6 +1752,7 @@ let prepare_midnight (f : frontend) ~filename content :
           | Error ds -> Error ds
           | Ok checked -> PS.prepare_checked checked)
         else Error [ midnight_not_claimed_diag f ~filename ]
+    | Cardaql -> Error [ midnight_not_claimed_diag f ~filename ]
   with e ->
     Error
       [
@@ -1966,6 +2108,8 @@ let lex_spans (f : frontend) (content : string) :
     | Pascard -> i + 1 < n && content.[i] = '/' && content.[i + 1] = '/'
     | Adabasic -> content.[i] = '\''
     | Cardalog -> content.[i] = '%'
+    | Cardaql ->
+        i + 1 < n && content.[i] = '-' && content.[i + 1] = '-'
     | Karda ->
         content.[i] = '/'
         && (let (line, _) = line_col_of i in
@@ -1990,12 +2134,17 @@ let lex_spans (f : frontend) (content : string) :
         if i + 1 < n && content.[i] = '/' && content.[i + 1] = '*'
         then Some "*/"
         else None
+    | Cardaql ->
+        if i + 1 < n && content.[i] = '/' && content.[i + 1] = '*'
+        then Some "*/"
+        else None
     | _ -> None
   in
   let string_quote_at i : char option =
     match f with
     | Pascard -> if content.[i] = '\'' then Some '\'' else None
     | Adabasic | Karda -> if content.[i] = '"' then Some '"' else None
+    | Cardaql -> if content.[i] = '\'' then Some '\'' else None
     | Cardalog ->
         if content.[i] = '\'' || content.[i] = '"' then Some content.[i]
         else None
@@ -2375,6 +2524,29 @@ let karda_folding ~filename content : FoldingRange.t list =
     List.rev !acc
   with _ -> []
 
+let cardaql_folding ~filename content : FoldingRange.t list =
+  try
+    let m = Cabol_cardaql.Cardaql_parse.parse_module ~path:filename content in
+    let acc = ref [] in
+    let add_span (span : D.loc) =
+      match
+        folding_range_lines (max 0 (span.D.line_start - 1))
+          (max 0 (span.D.line_end - 1))
+      with
+      | Some fr -> acc := fr :: !acc
+      | None -> ()
+    in
+    List.iter (fun (t : QA.type_decl) -> add_span t.QA.type_span) m.QA.types;
+    List.iter
+      (fun ((_, q) : string * QA.query) -> add_span q.QA.query_span)
+      m.QA.validator.QA.ctes;
+    List.iter
+      (fun (a : QA.assertion) -> add_span a.QA.assertion_span)
+      m.QA.validator.QA.assertions;
+    add_span m.QA.validator.QA.validator_span;
+    List.rev !acc
+  with _ -> []
+
 let folding_ranges (f : frontend) ~filename content : FoldingRange.t list =
   if is_cabol f then []
   else begin
@@ -2386,6 +2558,7 @@ let folding_ranges (f : frontend) ~filename content : FoldingRange.t list =
         | Adabasic -> basic_folding ~filename content
         | Cardalog -> cardalog_folding ~filename content
         | Karda -> karda_folding ~filename content
+        | Cardaql -> cardaql_folding ~filename content
       with _ -> []
     in
     let (_, blocks) = lex_spans f content in

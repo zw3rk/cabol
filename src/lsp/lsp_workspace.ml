@@ -80,7 +80,7 @@ let rec parse_symbols path =
   match Frontend_kind.of_filename path with
   | Frontend_kind.Cabol -> parse_cabol_symbols path
   | (Frontend_kind.Pascard | Frontend_kind.Adabasic | Frontend_kind.Cardalog
-    | Frontend_kind.Karda) as f -> (
+    | Frontend_kind.Karda | Frontend_kind.Cardaql) as f -> (
       try
         let content =
           In_channel.with_open_text path In_channel.input_all

@@ -13,6 +13,7 @@
   cabol.adabasic
   cabol.cardalog
   cabol.karda
+  cabol.cardaql
   yojson
   unix
   zarith))

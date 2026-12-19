@@ -262,7 +262,7 @@ let () =
        let all5 =
          "editorLangId == cabol || editorLangId == pascard || \
           editorLangId == adabasic || editorLangId == cardalog || \
-          editorLangId == karda"
+          editorLangId == karda || editorLangId == cardaql"
        in
        let count_subs haystack needle =
          let n = String.length needle and h = String.length haystack in

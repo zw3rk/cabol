@@ -6,6 +6,7 @@ type frontend =
   | Adabasic
   | Cardalog
   | Karda
+  | Cardaql
 
 val all : frontend list
 
@@ -23,5 +24,5 @@ val of_filename : string -> frontend
 
 val is_cabol : frontend -> bool
 
-(** Identifiers are case-insensitive in PasCard and AdaBasic. *)
+(** Identifiers are case-insensitive in PasCard, AdaBasic and CardaQL. *)
 val case_insensitive : frontend -> bool

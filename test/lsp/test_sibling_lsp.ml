@@ -166,6 +166,19 @@ let adabasic_broken = "CONTRACT Broken\nTARGET Cardano.PlutusV3\nVALIDATOR Main\
 let cardalog_broken = "spend(] :- broken.\n"
 let karda_broken = "imports:`PlutusV3;\nvalidator: PlutusV3.validator[;\n"
 
+let cardaql_src = {|TARGET CARDANO_UPLC_V3;
+CREATE TYPE FeeDatum AS (beneficiary BYTES(28), deadline INT);
+CREATE VALIDATOR FeeGuard (SPENDING) DATUM d FeeDatum AS
+  ASSERT beneficiary_signed:
+    EXISTS (SELECT 1 FROM tx_signatories s WHERE s.pkh = d.beneficiary);
+  ASSERT deadline_passed: VALIDITY_STARTS_AT_OR_AFTER(d.deadline + 1)
+    AND COALESCE((SELECT SUM(o.lovelace) FROM tx_outputs o
+                  WHERE PAYS_PKH(o, d.beneficiary)), 0) >= 0;
+|}
+
+let cardaql_broken =
+  "CREATE VALIDATOR Broken (SPENDING) AS ASSERT x: @@@;\n"
+
 (* ── Helpers ─────────────────────────────────────────────────────── *)
 
 (** 0-based [(line, character)] of the [occurrence]-th (1-based)
@@ -362,11 +375,13 @@ let pairs =
               assert_equal ~ctxt:ctx Adabasic (of_filename "x.abas");
               assert_equal ~ctxt:ctx Cardalog (of_filename "x.clog");
               assert_equal ~ctxt:ctx Karda (of_filename "x.karda");
+              assert_equal ~ctxt:ctx Cardaql (of_filename "x.upql");
               assert_equal ~ctxt:ctx Cabol (of_filename "x.unknown");
               assert_equal ~ctxt:ctx (Some Pascard) (of_language_id "pascard");
               assert_equal ~ctxt:ctx (Some Adabasic) (of_language_id "adabasic");
               assert_equal ~ctxt:ctx (Some Cardalog) (of_language_id "cardalog");
               assert_equal ~ctxt:ctx (Some Karda) (of_language_id "karda");
+              assert_equal ~ctxt:ctx (Some Cardaql) (of_language_id "cardaql");
               assert_equal ~ctxt:ctx None (of_language_id "plaintext") );
           ( "semantic legend keeps CABOL indices and appends sibling types"
           , fun ctx ->
@@ -389,6 +404,7 @@ let pairs =
               write "probe.abas" adabasic_src;
               write "probe.clog" cardalog_src;
               write "probe.karda" karda_src;
+              write "probe.upql" cardaql_src;
               Cabol_lsp.Lsp_workspace.clear_cache ();
               let names query =
                 Cabol_lsp.Lsp_workspace.workspace_symbols
@@ -399,6 +415,8 @@ let pairs =
                 (List.length (names "IsBig") >= 2);
               assert_bool ~ctxt:ctx "hello found (karda)"
                 (List.mem "hello" (names "hello"));
+              assert_bool ~ctxt:ctx "feedatum found (cardaql)"
+                (List.mem "feedatum" (names "feedatum"));
               assert_bool ~ctxt:ctx "spend found (cardalog)"
                 (List.exists
                    (fun n -> String.starts_with ~prefix:"spend" n)
@@ -420,6 +438,10 @@ let pairs =
             ~filename:"probe.karda" ~valid:karda_src ~broken:karda_broken
             ~symbol:"hello" ~word:"hello" ~builtin_label:"PlutusV3.sha256"
             ~keyword_label:"imports"
+        @ parity_tests ~name:"cardaql" ~frontend:FA.Cardaql
+            ~filename:"probe.upql" ~valid:cardaql_src
+            ~broken:cardaql_broken ~symbol:"feedatum" ~word:"FeeDatum"
+            ~builtin_label:"COALESCE" ~keyword_label:"ASSERT"
         @ [
           ( "pascard: definition, builtin hover, keyword hover, references"
           , fun ctx ->
@@ -629,7 +651,7 @@ let midnight_pairs =
         let all5 =
           "editorLangId == cabol || editorLangId == pascard || \
            editorLangId == adabasic || editorLangId == cardalog || \
-           editorLangId == karda"
+           editorLangId == karda || editorLangId == cardaql"
         in
         let count_subs haystack needle =
           let n = String.length needle and h = String.length haystack in

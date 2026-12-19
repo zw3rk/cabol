@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Validate the CABOL VS Code extension manifest and sources for 0.7.0.
 
-Checks editors/vscode/package.json (version 0.7.0, main entry, all five
+Checks editors/vscode/package.json (version 0.7.0, main entry, all six
 languages, Midnight commands/views, LSP/DAP settings and contributes,
 menus, grammars and language-configuration files present and valid JSON),
 runs `tsc --noEmit`, and -- with --build-vsix -- packages a .vsix into
@@ -27,6 +27,7 @@ LANGUAGES = {
     "adabasic": ".abas",
     "cardalog": ".clog",
     "karda": ".karda",
+    "cardaql": ".upql",
 }
 MIDNIGHT_COMMANDS = {"cabol.showGeneratedMidnight", "cabol.showGeneratedMidnightArtifact"}
 REQUIRED_COMMANDS = MIDNIGHT_COMMANDS | {"cabol.showOutput", "cabol.showGeneratedUplc"}
@@ -105,9 +106,9 @@ def validate_manifest(ext_dir):
     for d in debuggers:
         if d.get("type") == "cabol":
             langs_d = set(d.get("languages", []))
-            check(langs_d == set(LANGUAGES), f"DAP covers all five languages (got {sorted(langs_d)})")
+            check(langs_d == set(LANGUAGES), f"DAP covers all six languages (got {sorted(langs_d)})")
     bps = contributes.get("breakpoints", [])
-    check(any(set(b.get("languages", [])) == set(LANGUAGES) for b in bps), "breakpoints cover all five languages")
+    check(any(set(b.get("languages", [])) == set(LANGUAGES) for b in bps), "breakpoints cover all six languages")
     return pkg
 
 
@@ -149,7 +150,7 @@ VSIXMANIFEST = """<?xml version="1.0" encoding="UTF-8"?>
   <Metadata>
     <Identity Language="en-US" Id="cabol-vscode" Version="{version}" Publisher="zw3rk pte ltd"/>
     <DisplayName>CABOL Language Support</DisplayName>
-    <Description xml:space="preserve">Language support for CABOL, PasCard, AdaBasic, CardaLog, and Karda</Description>
+    <Description xml:space="preserve">Language support for CABOL, PasCard, AdaBasic, CardaLog, Karda, and CardaQL</Description>
   </Metadata>
   <Installation>
     <InstallationTarget Id="Microsoft.VisualStudio.Code"/>

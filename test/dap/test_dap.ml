@@ -1,4 +1,4 @@
-(** End-to-end DAP transcript tests for [cabol-dap] across all five
+(** End-to-end DAP transcript tests for [cabol-dap] across all six
     CABOL-family languages.
 
     Spawns the real [cabol-dap] executable (path via [CABOL_DAP_EXE],
@@ -111,6 +111,17 @@ let karda_source =
       "PlutusV3.export[`validator; validator];";
     ]
 
+(* CardaQL: bp on the ASSERT predicate line (4), probed against the
+   real cabol-dap source-map/span resolution. *)
+let cardaql_source =
+  join_lines
+    [
+      "TARGET CARDANO_UPLC_V3;";
+      "CREATE VALIDATOR FeeGuard (SPENDING) AS";
+      "  ASSERT fee_positive:";
+      "    tx_info.fee > 0;";
+    ]
+
 let langs =
   [
     {
@@ -146,6 +157,13 @@ let langs =
       file_name = "accept.karda";
       source = karda_source;
       bp_line = 2;
+      unchecked = [];
+    };
+    {
+      id = "cardaql";
+      file_name = "accept.upql";
+      source = cardaql_source;
+      bp_line = 4;
       unchecked = [];
     };
   ]
