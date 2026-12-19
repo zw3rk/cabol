@@ -1,0 +1,57 @@
+-- CU-005 English Auction: the shared v3-bench wire ABI and full golden contract.
+TARGET CARDANO_UPLC_V3;
+CREATE TYPE Bid AS (bidder BYTES(28), amount INT);
+CREATE VARIANT OptionalBid AS (SomeBid(bid Bid), NoBid());
+CREATE TYPE AuctionDatum AS (
+  seller BYTES(28), policy BYTES(28), token BYTES,
+  minimum_bid INT, deadline INT, top OptionalBid
+);
+CREATE VARIANT AuctionAction AS (
+  PlaceBid(bidder BYTES(28), amount INT), CloseAuction()
+);
+CREATE VALIDATOR Auction (SPENDING)
+  DATUM d AuctionDatum REDEEMER r AuctionAction AS
+  ASSERT valid_transition:
+    CASE
+      WHEN r IS PlaceBid(bidder, amount) THEN
+        EXISTS (SELECT 1 FROM tx_signatories s WHERE s.pkh = bidder)
+        AND VALIDITY_ENDS_BEFORE(d.deadline)
+        AND CASE
+          WHEN d.top IS SomeBid(previous) THEN
+            amount > previous.amount
+            AND COALESCE((SELECT SUM(o.lovelace) FROM tx_outputs o
+                          WHERE PAYS_PKH(o, previous.bidder)), 0) >= previous.amount
+          WHEN d.top IS NoBid() THEN amount >= d.minimum_bid
+        END
+        AND (SELECT COUNT(*) FROM tx_outputs o
+             WHERE PAYS_SCRIPT(o, own_input.script_hash)) = 1
+        AND EXISTS (
+          SELECT 1 FROM tx_outputs o
+          JOIN tx_output_assets a ON a.output_idx = o.idx
+          WHERE PAYS_SCRIPT(o, own_input.script_hash)
+            AND o.lovelace >= amount
+            AND a.policy_id = d.policy AND a.asset_name = d.token AND a.qty >= 1
+            AND o.inline_datum = ENCODE_DATA(AuctionDatum(
+              d.seller, d.policy, d.token, d.minimum_bid, d.deadline,
+              SomeBid(Bid(bidder, amount))))
+        )
+      WHEN r IS CloseAuction() THEN
+        VALIDITY_STARTS_AT_OR_AFTER(d.deadline)
+        AND CASE
+          WHEN d.top IS SomeBid(winner) THEN
+            (EXISTS (SELECT 1 FROM tx_signatories s WHERE s.pkh = d.seller)
+             OR EXISTS (SELECT 1 FROM tx_signatories s WHERE s.pkh = winner.bidder))
+            AND COALESCE((SELECT SUM(o.lovelace) FROM tx_outputs o
+                          WHERE PAYS_PKH(o, d.seller)), 0) >= winner.amount
+            AND COALESCE((SELECT SUM(a.qty) FROM tx_outputs o
+                          JOIN tx_output_assets a ON a.output_idx = o.idx
+                          WHERE PAYS_PKH(o, winner.bidder)
+                            AND a.policy_id = d.policy AND a.asset_name = d.token), 0) >= 1
+          WHEN d.top IS NoBid() THEN
+            EXISTS (SELECT 1 FROM tx_signatories s WHERE s.pkh = d.seller)
+            AND COALESCE((SELECT SUM(a.qty) FROM tx_outputs o
+                          JOIN tx_output_assets a ON a.output_idx = o.idx
+                          WHERE PAYS_PKH(o, d.seller)
+                            AND a.policy_id = d.policy AND a.asset_name = d.token), 0) >= 1
+        END
+    END;

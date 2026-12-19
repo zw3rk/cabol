@@ -10,6 +10,32 @@
 > `lode/GAPS.md` / `lode/DEBT.md` track open items; family readiness lives
 > in `lode/language-family/LANGUAGE-READINESS.md`.
 
+## v0.8.0 Wave 1C — CardaQL SQL frontend (2026-12-19)
+
+- `cardaql` / `.upql` implements the dedicated SQL dialect over the shared
+  `Cardano_ir` → CPS → UPLC path, with located diagnostics and source maps.
+  The charter permits SQL only in CardaQL; the retired CardaSQL backlog is
+  preserved in Git history.
+- All six Plutus V3 purposes expose read-only ledger relations. Structural
+  folds preserve list multiplicity, asset joins retain parent UTXO identity,
+  and nullable fields use guarded projections. CTE scope, scalar cardinality,
+  variant matching, and aggregate defaults have runtime regression coverage.
+- The four CardaQL shootout contracts use the existing 62 transaction vectors
+  unchanged. Checked and unchecked artifacts agree with their expected
+  verdicts under both `pluc` and `Eval_reference`; vesting also runs O0–O3.
+  `sell_nft.upql` separately checks payment, hash attribution, NFT delivery,
+  and input uniqueness. This is functional parity evidence, not a performance
+  result or completed formal proof.
+- Uniform CLI includes `compile`, `check`, `run`/`eval`, `cost`, `test`,
+  `blaster`, and `version`. SQL-comment tests use the shared runner. Blaster
+  emits separately compiled invariant predicates and acceptance implications;
+  its manifest explicitly records `emitted-not-proved`.
+- Passing gates: `nix develop -c dune build -j 1 @install`,
+  `nix develop -c dune runtest -j 1 test/cardaql/` (41 tests), and
+  `nix develop -c dune runtest -j 1 test/testing/` (34 tests).
+  See USAGE for commands and examples. Lean proof execution is not part of
+  this frontend qualification.
+
 ## v0.7.0 exact Plutus V3 ExBudget — DAP + browser cost parity with `pluc` (2026-12-18)
 
 - **New module** `src/backend/plutus_v3_cost_model.{ml,mli}` (in

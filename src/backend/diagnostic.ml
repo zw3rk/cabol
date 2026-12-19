@@ -67,8 +67,9 @@ let to_string d =
           d.message
     | Some loc ->
         Printf.sprintf "%s:%d:%d: %s: [%s] %s" loc.filename loc.line_start
-          (if d.language_id = Some "cabol" &&
+          (if d.language_id = Some "cardaql" || (d.language_id = Some "cabol" &&
               (d.origin = Lowering || String.starts_with ~prefix:"CBL-" d.code)
+             )
            then loc.col_start + 1 else loc.col_start)
           (string_of_severity d.severity) d.code d.message
   in

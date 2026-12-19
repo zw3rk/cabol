@@ -1,4 +1,4 @@
-type lang = Caboll | Pascard | Adabasic | Cardalog | Karda
+type lang = Caboll | Pascard | Adabasic | Cardalog | Karda | Cardaql
 
 let bytes_of_int_list xs =
   Bytes.init (List.length xs) (fun i -> Char.chr (List.nth xs i))
@@ -10,6 +10,7 @@ let lang_name = function
   | Adabasic -> "adabasic"
   | Cardalog -> "cardalog"
   | Karda -> "karda"
+  | Cardaql -> "cardaql"
 
 let lang_of_extension ext =
   match String.lowercase_ascii ext with
@@ -18,6 +19,7 @@ let lang_of_extension ext =
   | ".abas" -> Some Adabasic
   | ".clog" -> Some Cardalog
   | ".karda" -> Some Karda
+  | ".upql" -> Some Cardaql
   | _ -> None
 
 type expectation = Accept | Reject | Budget of int option * int option
@@ -832,6 +834,41 @@ let extract_karda source =
         ( String.concat "" (List.rev !segments @ [ tail ]),
           { cases = List.rev !cases } )
 
+(* SQL comments carry test metadata without extending the executable grammar.
+   Keep the original bytes: the SQL lexer already ignores these comments, so
+   source maps and compile output are identical with and without extraction. *)
+let extract_cardaql source =
+  let cases = ref [] and current = ref None in
+  List.iter (fun line ->
+    let line = trim line in
+    if String.starts_with ~prefix:"-- @" line then begin
+      let annotation = String.sub line 4 (String.length line - 4) |> trim in
+      let lower = lowercase annotation in
+      if starts_with_ci lower "test " then begin
+        if !current <> None then fail "nested CardaQL test annotation";
+        let text = String.sub annotation 5 (String.length annotation - 5) |> trim in
+        let n = String.length text in
+        if n < 2 || text.[0] <> '\'' || text.[n-1] <> '\'' then
+          fail "CardaQL -- @test requires a quoted name";
+        current := Some (String.sub text 1 (n-2), [])
+      end else if lower = "end" then begin
+        match !current with
+        | None -> fail "CardaQL -- @end without -- @test"
+        | Some (name, stmts) ->
+            cases := finish_case ~is_property:false name [] (List.rev stmts) :: !cases;
+            current := None
+      end else begin
+        match !current with
+        | None -> fail "CardaQL test statement outside -- @test"
+        | Some (name, stmts) ->
+            match parse_core_stmt annotation with
+            | None -> ()
+            | Some stmt -> current := Some (name, stmt :: stmts)
+      end
+    end) (lines_of source);
+  if !current <> None then fail "CardaQL -- @test without -- @end";
+  Ok (source, { cases = List.rev !cases })
+
 (* ---------- entry ---------- *)
 
 let extract lang source =
@@ -842,6 +879,7 @@ let extract lang source =
     | Adabasic -> extract_adabasic source
     | Cardalog -> extract_cardalog source
     | Karda -> extract_karda source
+    | Cardaql -> extract_cardaql source
   with Parse_error e -> Error e
 
 (* ---------- pretty printing ---------- *)
@@ -882,5 +920,6 @@ let pp_assignments lang assigns =
       | Pascard -> Printf.sprintf "set %s = %s;" f lv
       | Adabasic -> Printf.sprintf "SET %s = %s" (String.uppercase_ascii f) lv
       | Cardalog -> Printf.sprintf "set(%s, %s)" f lv
-      | Karda -> Printf.sprintf "set[%s;%s]" f lv)
+      | Karda -> Printf.sprintf "set[%s;%s]" f lv
+      | Cardaql -> Printf.sprintf "-- @set %s = %s" f lv)
     assigns

@@ -1,0 +1,17 @@
+-- v3-bench ABI: Constr 0 [buyer, seller, price]; Release tag 0, Refund tag 1.
+TARGET CARDANO_UPLC_V3;
+CREATE TYPE EscrowDatum AS (buyer BYTES(28), seller BYTES(28), price INT);
+CREATE VARIANT EscrowAction AS (Release(), Refund());
+CREATE VALIDATOR Escrow (SPENDING)
+  DATUM d EscrowDatum REDEEMER r EscrowAction AS
+  ASSERT authorized_payment:
+    CASE
+      WHEN r IS Release() THEN
+        EXISTS (SELECT 1 FROM tx_signatories s WHERE s.pkh = d.buyer)
+        AND COALESCE((SELECT SUM(o.lovelace) FROM tx_outputs o
+                      WHERE PAYS_PKH(o, d.seller)), 0) >= d.price
+      WHEN r IS Refund() THEN
+        EXISTS (SELECT 1 FROM tx_signatories s WHERE s.pkh = d.seller)
+        AND COALESCE((SELECT SUM(o.lovelace) FROM tx_outputs o
+                      WHERE PAYS_PKH(o, d.buyer)), 0) >= d.price
+    END;

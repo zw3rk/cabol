@@ -2,7 +2,7 @@
 
 open Cabol_common.Ast
 
-type language = Cabol | Pascard | Adabasic | Cardalog | Karda
+type language = Cabol | Pascard | Adabasic | Cardalog | Karda | Cardaql
 
 let language_name = function
   | Cabol -> "cabol"
@@ -10,6 +10,7 @@ let language_name = function
   | Adabasic -> "adabasic"
   | Cardalog -> "cardalog"
   | Karda -> "karda"
+  | Cardaql -> "cardaql"
 
 let language_of_string s =
   match String.lowercase_ascii (String.trim s) with
@@ -18,6 +19,7 @@ let language_of_string s =
   | "adabasic" -> Some Adabasic
   | "cardalog" -> Some Cardalog
   | "karda" -> Some Karda
+  | "cardaql" -> Some Cardaql
   | _ -> None
 
 let purpose_of_string s =
@@ -2295,7 +2297,7 @@ let extract_surface ~language ~filename source =
   try
     let theorems, ranges, consts, bounds =
       match language with
-      | Cabol -> ([], [], [], [])
+      | Cabol | Cardaql -> ([], [], [], [])
       | Pascard ->
           let t, r, c, b =
             scan_english ~filename ~basic:false (lex Trivia_pascal source)
@@ -2560,3 +2562,51 @@ let run_family_blaster ~language (args : blaster_args) compile =
               with Failure msg ->
                 Printf.eprintf "%s blaster: %s\n" lang msg;
                 1)))
+
+let emit_compiled_invariants ~language ~purpose ~validator ~invariants
+    ~prep_fuel ~solver_timeout ~output_dir =
+  if invariants = [] then invalid_arg "no invariant declared";
+  let module S = Blaster_scaffold_internal in
+  S.ensure_dir output_dir;
+  let path name = Filename.concat output_dir name in
+  S.ensure_dir (path "artifacts");
+  S.ensure_dir (path "CabolBlaster");
+  S.write_text_file (path "lakefile.lean") S.lakefile;
+  S.write_text_file (path "lean-toolchain") (S.lean_toolchain ^ "\n");
+  let prepared = Buffer.create 1024 and theorems = Buffer.create 1024 in
+  Buffer.add_string prepared
+    "import Blaster\nimport PlutusCore.Data\nimport PlutusCore.UPLC\nimport PlutusCore.UPLC.Utils\nimport CardanoLedgerApi.V3\n\nopen CardanoLedgerApi.V3\nopen PlutusCore.UPLC.Utils\nset_option maxHeartbeats 80000000\n\n";
+  Buffer.add_string theorems
+    "import CabolBlaster.Prepared\n\nopen CardanoLedgerApi.V3\nopen PlutusCore.UPLC.Utils\nset_option maxHeartbeats 80000000\n\n";
+  let artifact id text flat =
+    S.write_text_file (path ("artifacts/" ^ id ^ ".uplc")) text;
+    S.write_binary_file (path ("artifacts/" ^ id ^ ".flat")) flat;
+    let cbor = "artifacts/" ^ id ^ ".single-cbor.hex" in
+    S.write_text_file (path cbor) (S.single_cbor_wrap_hex flat ^ "\n");
+    Buffer.add_string prepared
+      (Printf.sprintf "#import_uplc %s PlutusV3 single_cbor_hex %S\n#prep_uplc applied_%s %s %s %d\n\n"
+        id cbor id id (S.lean_input_constructor purpose) prep_fuel)
+  in
+  let text, flat = validator in artifact "validator" text flat;
+  List.iteri (fun i (_name, text, flat) ->
+    let id = Printf.sprintf "invariant_%d" i in
+    artifact id text flat;
+    Buffer.add_string theorems
+      (Printf.sprintf
+        "theorem safety_%d : forall (ctx : ScriptContext),\n  isSuccessful (applied_validator.prop ctx) ->\n  isSuccessful (applied_%s.prop ctx) := by\n  intro ctx\n  blaster (timeout: %d)\n\n"
+        i id solver_timeout)) invariants;
+  S.write_text_file (path "CabolBlaster/Prepared.lean") (Buffer.contents prepared);
+  S.write_text_file (path "CabolBlaster/Theorems.lean") (Buffer.contents theorems);
+  S.write_text_file (path "CabolBlaster.lean") "import CabolBlaster.Theorems\n";
+  let json = `Assoc [
+    "language", `String (language_name language);
+    "status", `String "emitted-not-proved";
+    "semantics", `String "accepted validator implies accepted invariant (fuel-bounded CEK)";
+    "lean", `Assoc ["buildTargets", `List [`String "CabolBlaster.Theorems"];
+      "prepFuel", `Int prep_fuel; "solverTimeoutSeconds", `Int solver_timeout];
+    "invariants", `List (List.mapi (fun i (name, _, _) ->
+      `Assoc ["name", `String name; "theorem", `String (Printf.sprintf "safety_%d" i)]) invariants)
+  ] in
+  S.write_text_file (path "manifest.json") (Yojson.Safe.pretty_to_string json ^ "\n");
+  S.write_text_file (path "README.md")
+    "# Compiled safety invariants\n\nEach theorem states that an accepted transaction satisfies its separately\ncompiled SQL invariant. Validator and invariant use the same ScriptContext\nand the same explicit CEK fuel bound. These files are emitted obligations,\nnot completed proofs. Fuel exhaustion can change a result: replay any\ncounterexample through the production evaluator and check fuel sufficiency.\n\nRun `lake build CabolBlaster.Theorems` under the repository timeout wrapper.\n"

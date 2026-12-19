@@ -1,0 +1,43 @@
+TARGET CARDANO_UPLC_V3;
+
+CREATE TYPE SaleDatum AS (
+    seller      BYTES(28),
+    buyer       BYTES(28),
+    price       INT,
+    nft_policy  BYTES(28),
+    nft_name    BYTES
+);
+
+CREATE VALIDATOR SellNft (SPENDING)
+  DATUM d SaleDatum
+AS
+  ASSERT seller_paid_for_this_utxo:
+    EXISTS (
+      SELECT 1
+      FROM tx_outputs o
+      WHERE PAYS_PKH(o, d.seller)
+        AND o.lovelace >= d.price
+        AND HAS_DATUM_HASH(o, blake2b_256(serialise_data(own_input.output_ref)))
+    );
+
+  ASSERT nft_delivered_to_buyer:
+    EXISTS (
+      SELECT 1
+      FROM tx_outputs o
+      JOIN tx_output_assets a ON a.output_idx = o.idx
+      WHERE PAYS_PKH(o, d.buyer)
+        AND a.policy_id = d.nft_policy
+        AND a.asset_name = d.nft_name
+        AND a.qty >= 1
+    );
+
+  ASSERT no_double_satisfaction:
+    (SELECT COUNT(*)
+     FROM tx_inputs i
+     WHERE i.script_hash IS NOT NULL
+       AND i.script_hash = own_input.script_hash) = 1;
+
+  BLASTER INVARIANT unique_payment_per_utxo:
+    COALESCE((SELECT SUM(o.lovelace)
+              FROM tx_outputs o
+              WHERE PAYS_PKH(o, d.seller)), 0) >= d.price;
