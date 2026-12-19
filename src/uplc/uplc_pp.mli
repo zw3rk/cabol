@@ -35,6 +35,7 @@ val pp_term : Format.formatter -> term -> unit
 (** Pretty-print a term. Fails closed (FFI-E4001) on uplcrane builtins. *)
 
 val pp_term_gated :
+  ?allow_uplcrane_v2:bool ->
   allow_uplcrane_ffi:bool -> allow_uplcrane_ext:bool ->
   Format.formatter -> term -> unit
 (** Pretty-print admitting uplcrane builtins per the gate flags. *)
@@ -43,6 +44,7 @@ val pp_program : Format.formatter -> program -> unit
 (** Pretty-print a program *)
 
 val pp_program_gated :
+  ?allow_uplcrane_v2:bool ->
   allow_uplcrane_ffi:bool -> allow_uplcrane_ext:bool ->
   Format.formatter -> program -> unit
 
@@ -50,12 +52,15 @@ val string_of_term : term -> string
 (** Convert term to string *)
 
 val string_of_term_gated :
+  ?allow_uplcrane_v2:bool ->
   allow_uplcrane_ffi:bool -> allow_uplcrane_ext:bool -> term -> string
 
 val string_of_program_gated :
+  ?allow_uplcrane_v2:bool ->
   allow_uplcrane_ffi:bool -> allow_uplcrane_ext:bool -> program -> string
 
 val string_of_program_compact_gated :
+  ?allow_uplcrane_v2:bool ->
   allow_uplcrane_ffi:bool -> allow_uplcrane_ext:bool -> program -> string
 
 val string_of_program : program -> string

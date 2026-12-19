@@ -38,7 +38,8 @@ let total_static_arity = function
   | CountSetBits | FindFirstSetBit | Ripemd_160
   | Bls12_381_G1_neg | Bls12_381_G1_compress | Bls12_381_G1_uncompress
   | Bls12_381_G2_neg | Bls12_381_G2_compress | Bls12_381_G2_uncompress
-  | FfiOpen | FfiAlloc | FfiFree ->
+  | FfiOpen | FfiAlloc | FfiFree | MemLoadI8 | MemLoadU8 | MemLoadI16
+  | MemLoadU16 | MemLoadI32 | MemLoadU32 | MemLoadI64 ->
       Some 1
   | AddInteger | SubtractInteger | MultiplyInteger | DivideInteger
   | QuotientInteger | RemainderInteger | ModInteger | EqualsInteger
@@ -53,14 +54,18 @@ let total_static_arity = function
   | Bls12_381_millerLoop | Bls12_381_mulMlResult | Bls12_381_finalVerify
   | FfiSym | FfiRead | FfiWrite | FfiLoad32 | FfiLoadI8 | FfiLoadU8
   | FfiLoad16 | FfiLoad64 | F32Add | F32Sub | F32Mul | F32Div | F32Lt
-  | F64Add | F64Sub | F64Mul | F64Div | F64Lt ->
+  | F64Add | F64Sub | F64Mul | F64Div | F64Lt | MemStore8 | MemStore16
+  | MemStore32 | MemStore64 | MemInit | I32Add | I32Sub | I32Mul | I32DivS
+  | I32DivU | I32RemS | I32RemU | I32And | I32Or | I32Xor | I32Shl
+  | I32ShrU | I32Sar | FixedMul16 | FixedDiv16 ->
       Some 2
   | ChooseData -> Some 6
   | SliceByteString | VerifyEd25519Signature
   | VerifyEcdsaSecp256k1Signature | VerifySchnorrSecp256k1Signature
   | AndByteString | OrByteString | XorByteString | WriteBitByteString
   | IntegerToByteString | ExpModInteger | LookupCoin
-  | FfiCall | FfiStore32 | FfiStore8 | FfiStore16 | FfiStore64 ->
+  | FfiCall | FfiStore32 | FfiStore8 | FfiStore16 | FfiStore64 | MemCopy
+  | MemMove | MemSet | MemCmp ->
       Some 3
   | _ -> None
 

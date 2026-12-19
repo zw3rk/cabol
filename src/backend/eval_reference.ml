@@ -280,6 +280,20 @@ let builtin_arity = function
   | Uplc_ast.F64Div | Uplc_ast.F64Lt -> 2
   | Uplc_ast.FfiCall | Uplc_ast.FfiStore32 | Uplc_ast.FfiStore8
   | Uplc_ast.FfiStore16 | Uplc_ast.FfiStore64 -> 3
+  (* uplcrane-v2: arity only; evaluation refuses via [unsupported_reason]. *)
+  | Uplc_ast.MemLoadI8 | Uplc_ast.MemLoadU8 | Uplc_ast.MemLoadI16
+  | Uplc_ast.MemLoadU16 | Uplc_ast.MemLoadI32 | Uplc_ast.MemLoadU32
+  | Uplc_ast.MemLoadI64 ->
+      1
+  | Uplc_ast.MemStore8 | Uplc_ast.MemStore16 | Uplc_ast.MemStore32
+  | Uplc_ast.MemStore64 | Uplc_ast.MemInit | Uplc_ast.I32Add
+  | Uplc_ast.I32Sub | Uplc_ast.I32Mul | Uplc_ast.I32DivS | Uplc_ast.I32DivU
+  | Uplc_ast.I32RemS | Uplc_ast.I32RemU | Uplc_ast.I32And | Uplc_ast.I32Or
+  | Uplc_ast.I32Xor | Uplc_ast.I32Shl | Uplc_ast.I32ShrU | Uplc_ast.I32Sar
+  | Uplc_ast.FixedMul16 | Uplc_ast.FixedDiv16 ->
+      2
+  | Uplc_ast.MemCopy | Uplc_ast.MemMove | Uplc_ast.MemSet | Uplc_ast.MemCmp ->
+      3
 
 (** Builtins whose {e evaluation} is genuinely unavailable in-tree, with
     the reason. Reported as [Unsupported] naming the builtin the moment a

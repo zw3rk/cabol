@@ -181,6 +181,13 @@ let builtin_arity = function
   | FfiCall | FfiStore32 | FfiStore8 | FfiStore16 | FfiStore64 -> 3
   | F32Add | F32Sub | F32Mul | F32Div | F32Lt
   | F64Add | F64Sub | F64Mul | F64Div | F64Lt -> 2
+  | MemLoadI8 | MemLoadU8 | MemLoadI16 | MemLoadU16 | MemLoadI32
+  | MemLoadU32 | MemLoadI64 -> 1
+  | MemStore8 | MemStore16 | MemStore32 | MemStore64 | MemInit | I32Add
+  | I32Sub | I32Mul | I32DivS | I32DivU | I32RemS | I32RemU | I32And
+  | I32Or | I32Xor | I32Shl | I32ShrU | I32Sar | FixedMul16 | FixedDiv16 ->
+      2
+  | MemCopy | MemMove | MemSet | MemCmp -> 3
 
 (** Check if a name is bound in the environment *)
 let is_bound env name =
@@ -400,13 +407,15 @@ let validate_version (major, minor, patch) =
     admits upstream tags 101..110; [~allow_uplcrane_ext] additionally
     admits companion tags 111..126. Both default false (Cardano
     fail-closed). *)
-let find_uplcrane_violations ~allow_uplcrane_ffi ~allow_uplcrane_ext term =
+let find_uplcrane_violations ?(allow_uplcrane_v2 = false)
+    ~allow_uplcrane_ffi ~allow_uplcrane_ext term =
   let rec walk acc = function
     | TLocated (_, t) -> walk acc t
     | Builtin b ->
         let disallowed =
           (Uplc_ast.is_uplcrane_ffi b && not allow_uplcrane_ffi)
           || (Uplc_ast.is_uplcrane_ext_builtin b && not allow_uplcrane_ext)
+          || (Uplc_ast.is_uplcrane_v2_builtin b && not allow_uplcrane_v2)
         in
         if disallowed then UplcraneFfiNotAllowed b :: acc else acc
     | Apply (f, x) -> walk (walk acc f) x
@@ -418,7 +427,8 @@ let find_uplcrane_violations ~allow_uplcrane_ffi ~allow_uplcrane_ext term =
   List.rev (walk [] term)
 
 (** Main validation function *)
-let validate_program_gated ~allow_uplcrane_ffi ~allow_uplcrane_ext prog =
+let validate_program_gated ?(allow_uplcrane_v2 = false) ~allow_uplcrane_ffi
+      ~allow_uplcrane_ext prog =
   let version_errors = validate_version prog.version in
   let unique_errors = validate_binder_uniques prog.term in
   let term_errors = validate_term [] 0 prog.term in
@@ -426,7 +436,8 @@ let validate_program_gated ~allow_uplcrane_ffi ~allow_uplcrane_ext prog =
   let type_errors = validate_constant_types prog.term in
   
   let ffi_errors =
-    find_uplcrane_violations ~allow_uplcrane_ffi ~allow_uplcrane_ext prog.term
+    find_uplcrane_violations ~allow_uplcrane_v2 ~allow_uplcrane_ffi
+      ~allow_uplcrane_ext prog.term
   in
   let all_errors =
     version_errors @ unique_errors @ term_errors @ builtin_errors @ type_errors
@@ -473,8 +484,8 @@ let string_of_validation_error = function
       Printf.sprintf "Invalid boolean constant: %s" msg
   | UplcraneFfiNotAllowed b ->
       Printf.sprintf
-        "FFI-E4001: uplcrane builtin %s requires target uplcrane-v1 / \
-         uplcrane-v1-ext; refusing on Cardano target"
+        "FFI-E4001: uplcrane builtin %s requires target uplcrane-v1 / uplcrane-v1-ext / \
+         uplcrane-v2; refusing on Cardano target"
         (string_of_builtin b)
 
 let string_of_validation_result = function

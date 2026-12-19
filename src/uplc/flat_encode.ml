@@ -506,6 +506,37 @@ let builtin_tag = function
   | F64Mul -> 124
   | F64Div -> 125
   | F64Lt -> 126
+  | MemLoadI8 -> 127
+  | MemLoadU8 -> 127
+  | MemLoadI16 -> 127
+  | MemLoadU16 -> 127
+  | MemLoadI32 -> 127
+  | MemLoadU32 -> 127
+  | MemLoadI64 -> 127
+  | MemStore8 -> 127
+  | MemStore16 -> 127
+  | MemStore32 -> 127
+  | MemStore64 -> 127
+  | MemCopy -> 127
+  | MemMove -> 127
+  | MemSet -> 127
+  | MemCmp -> 127
+  | MemInit -> 127
+  | I32Add -> 127
+  | I32Sub -> 127
+  | I32Mul -> 127
+  | I32DivS -> 127
+  | I32DivU -> 127
+  | I32RemS -> 127
+  | I32RemU -> 127
+  | I32And -> 127
+  | I32Or -> 127
+  | I32Xor -> 127
+  | I32Shl -> 127
+  | I32ShrU -> 127
+  | I32Sar -> 127
+  | FixedMul16 -> 127
+  | FixedDiv16 -> 127
 
 (** Terms. [env] maps each enclosing named binder to its 1-based de
     Bruijn depth (innermost is 1). Returns [false] on free names and
@@ -515,12 +546,19 @@ let rec index_of name env depth =
   | [] -> None
   | binder :: rest -> if binder = name then Some depth else index_of name rest (depth + 1)
 
-type gate = { g_upstream : bool; g_ext : bool }
+type gate = { g_upstream : bool; g_ext : bool; g_v2 : bool }
 
 let gate_allows gate b =
   if is_uplcrane_ffi b then gate.g_upstream
   else if is_uplcrane_ext_builtin b then gate.g_ext
+  else if is_uplcrane_v2_builtin b then gate.g_v2
   else true
+
+(** Unsigned LEB128 varuint: 7 data bits per byte, low group first,
+    each byte's MSB is the continuation bit. Read MSB-first in the
+    flat stream this is exactly [emit_nat]'s framing (continuation
+    prefix bit, then the 7-bit group, groups low-first). *)
+let emit_leb128 w n = emit_nat w (Z.of_int n)
 
 let rec emit_term gate w env term =
   match term with
@@ -584,6 +622,9 @@ let rec emit_term gate w env term =
       if gate_allows gate b then (
         emit_bits w 4 7;
         emit_7 w (builtin_tag b);
+        (match uplcrane_v2_ext_id b with
+         | Some ext_id -> emit_leb128 w ext_id
+         | None -> ());
         true)
       else false
   | Constr (tag, fields) ->
@@ -616,8 +657,11 @@ let rec emit_term gate w env term =
     free/de Bruijn names or unrepresentable constants. Any internal
     anomaly (never on compiler-produced terms) fails closed to
     [None] rather than raising: the caller undoes the take. *)
-let encode_term_gated ~allow_uplcrane_ffi ~allow_uplcrane_ext term =
-  let gate = { g_upstream = allow_uplcrane_ffi; g_ext = allow_uplcrane_ext } in
+let encode_term_gated ?(allow_uplcrane_v2 = false) ~allow_uplcrane_ffi
+      ~allow_uplcrane_ext term =
+  let gate =
+    { g_upstream = allow_uplcrane_ffi; g_ext = allow_uplcrane_ext; g_v2 = allow_uplcrane_v2 }
+  in
   try
     let w = make_writer () in
     if emit_term gate w [] term then Some (Buffer.to_bytes w.buf) else None
@@ -629,9 +673,11 @@ let encode_term term =
 (** Encode a whole program: three naturals, the term, then the
     trailing filler. Byte lengths from this entry point are directly
     comparable with [pluc --output-format flat]. *)
-let encode_program_gated ~allow_uplcrane_ffi ~allow_uplcrane_ext
-    (major, minor, patch) term =
-  let gate = { g_upstream = allow_uplcrane_ffi; g_ext = allow_uplcrane_ext } in
+let encode_program_gated ?(allow_uplcrane_v2 = false) ~allow_uplcrane_ffi
+      ~allow_uplcrane_ext (major, minor, patch) term =
+  let gate =
+    { g_upstream = allow_uplcrane_ffi; g_ext = allow_uplcrane_ext; g_v2 = allow_uplcrane_v2 }
+  in
   try
     let w = make_writer () in
     emit_nat w (Z.of_int major);
@@ -648,8 +694,11 @@ let encode_program version term =
   encode_program_gated ~allow_uplcrane_ffi:false ~allow_uplcrane_ext:false
     version term
 
-let term_bits_gated ~allow_uplcrane_ffi ~allow_uplcrane_ext term =
-  let gate = { g_upstream = allow_uplcrane_ffi; g_ext = allow_uplcrane_ext } in
+let term_bits_gated ?(allow_uplcrane_v2 = false) ~allow_uplcrane_ffi
+      ~allow_uplcrane_ext term =
+  let gate =
+    { g_upstream = allow_uplcrane_ffi; g_ext = allow_uplcrane_ext; g_v2 = allow_uplcrane_v2 }
+  in
   try
     let w = make_writer () in
     if emit_term gate w [] term then Some (8 * Buffer.length w.buf + w.npending)

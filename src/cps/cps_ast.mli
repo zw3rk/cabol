@@ -168,12 +168,44 @@ type primop =
   | PF64Mul
   | PF64Div
   | PF64Lt
+  | PMemLoadI8
+  | PMemLoadU8
+  | PMemLoadI16
+  | PMemLoadU16
+  | PMemLoadI32
+  | PMemLoadU32
+  | PMemLoadI64
+  | PMemStore8
+  | PMemStore16
+  | PMemStore32
+  | PMemStore64
+  | PMemCopy
+  | PMemMove
+  | PMemSet
+  | PMemCmp
+  | PMemInit
+  | PI32Add
+  | PI32Sub
+  | PI32Mul
+  | PI32DivS
+  | PI32DivU
+  | PI32RemS
+  | PI32RemU
+  | PI32And
+  | PI32Or
+  | PI32Xor
+  | PI32Shl
+  | PI32ShrU
+  | PI32Sar
+  | PFixedMul16
+  | PFixedDiv16
 
 (** Three-tier effect class mirroring [Uplc_ast.effect_class]. *)
 type effect_class = Pure_total | Pure_may_fail | Impure_io_mem
 
 val effect_of_primop : primop -> effect_class
 val is_ffi_primop : primop -> bool
+val is_uplcrane_v2_primop : primop -> bool
 
 (** CPS terms - all control flow is explicit *)
 type term =

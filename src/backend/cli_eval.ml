@@ -69,8 +69,9 @@ let flat_bytes (arts : Backend_artifacts.t) =
 let flat_bytes_gated ~(target : Backend_config.target)
     (arts : Backend_artifacts.t) =
   let allow_ffi, allow_ext = Foreign_ffi.gate_for_target target in
+  let allow_v2 = Foreign_ffi.gate_for_target_v2 target in
   Flat_encode.encode_program_gated ~allow_uplcrane_ffi:allow_ffi
-    ~allow_uplcrane_ext:allow_ext arts.Backend_artifacts.uplc_program.version
+    ~allow_uplcrane_ext:allow_ext ~allow_uplcrane_v2:allow_v2 arts.Backend_artifacts.uplc_program.version
     arts.Backend_artifacts.uplc_program.term
 
 let spending_context_data ~datum ~redeemer : U.data =

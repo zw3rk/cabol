@@ -402,13 +402,15 @@ let find_invalid_constr_tags term =
   List.rev (check [] term)
 
 (** Collect uplcrane builtins the given gates forbid (FFI-E4001). *)
-let find_uplcrane_violations ~allow_uplcrane_ffi ~allow_uplcrane_ext term =
+let find_uplcrane_violations ?(allow_uplcrane_v2 = false)
+    ~allow_uplcrane_ffi ~allow_uplcrane_ext term =
   let rec walk acc = function
     | TLocated (_, t) -> walk acc t
     | Builtin b ->
         let disallowed =
           (is_uplcrane_ffi b && not allow_uplcrane_ffi)
           || (is_uplcrane_ext_builtin b && not allow_uplcrane_ext)
+          || (is_uplcrane_v2_builtin b && not allow_uplcrane_v2)
         in
         if disallowed then UplcraneFfiNotAllowed (string_of_builtin b) :: acc
         else acc
@@ -421,7 +423,8 @@ let find_uplcrane_violations ~allow_uplcrane_ffi ~allow_uplcrane_ext term =
   List.rev (walk [] term)
 
 (** Main structural validation *)
-let validate_structure_gated ~allow_uplcrane_ffi ~allow_uplcrane_ext term =
+let validate_structure_gated ?(allow_uplcrane_v2 = false)
+    ~allow_uplcrane_ffi ~allow_uplcrane_ext term =
   let issues = [] in
   
   (* Collect all issues — free variable check first (most critical) *)
@@ -438,7 +441,8 @@ let validate_structure_gated ~allow_uplcrane_ffi ~allow_uplcrane_ext term =
   let issues = issues @ find_invalid_constr_tags term in
   let issues =
     issues
-    @ find_uplcrane_violations ~allow_uplcrane_ffi ~allow_uplcrane_ext term
+    @ find_uplcrane_violations ~allow_uplcrane_v2 ~allow_uplcrane_ffi
+        ~allow_uplcrane_ext term
   in
   
   (* Classify by severity *)
@@ -492,8 +496,8 @@ let string_of_structural_issue = function
       Printf.sprintf "Invalid CIP-85 constructor tag (must be >= 0): %d" tag
   | UplcraneFfiNotAllowed name ->
       Printf.sprintf
-        "FFI-E4001: uplcrane builtin %s requires target uplcrane-v1 / \
-         uplcrane-v1-ext; refusing on Cardano target"
+        "FFI-E4001: uplcrane builtin %s requires target uplcrane-v1 / uplcrane-v1-ext / \
+         uplcrane-v2; refusing on Cardano target"
         name
 
 let string_of_structural_result result =
@@ -523,6 +527,7 @@ let validate_structure term =
 let validate_program_structure prog =
   validate_structure prog.term
 
-let validate_program_structure_gated ~allow_uplcrane_ffi ~allow_uplcrane_ext
-    prog =
-  validate_structure_gated ~allow_uplcrane_ffi ~allow_uplcrane_ext prog.term
+let validate_program_structure_gated ?(allow_uplcrane_v2 = false)
+    ~allow_uplcrane_ffi ~allow_uplcrane_ext prog =
+  validate_structure_gated ~allow_uplcrane_v2 ~allow_uplcrane_ffi
+    ~allow_uplcrane_ext prog.term

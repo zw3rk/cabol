@@ -204,7 +204,9 @@ let parse_cif s =
 
 let check_target target =
   match target with
-  | Backend_config.Uplcrane_v1 | Backend_config.Uplcrane_v1_ext -> Ok ()
+  | Backend_config.Uplcrane_v1 | Backend_config.Uplcrane_v1_ext
+  | Backend_config.Uplcrane_v2 ->
+      Ok ()
   | _ ->
       err "FFI-E4001"
         (Printf.sprintf
@@ -245,17 +247,22 @@ let validate_cif target c =
 
 let allows_builtin target b =
   match target with
-  | Backend_config.Uplcrane_v1_ext -> true
-  | Backend_config.Uplcrane_v1 -> not (is_uplcrane_ext_builtin b)
+  | Backend_config.Uplcrane_v2 -> true
+  | Backend_config.Uplcrane_v1_ext -> not (is_uplcrane_v2_builtin b)
+  | Backend_config.Uplcrane_v1 ->
+      not (is_uplcrane_ext_builtin b) && not (is_uplcrane_v2_builtin b)
   | Backend_config.Cardano_uplc_v1 | Backend_config.Cardano_uplc_v2
   | Backend_config.Cardano_uplc_v3 ->
       not (is_ffi_builtin b)
 
 let gate_for_target target =
   match target with
-  | Backend_config.Uplcrane_v1_ext -> (true, true)
+  | Backend_config.Uplcrane_v1_ext | Backend_config.Uplcrane_v2 ->
+      (true, true)
   | Backend_config.Uplcrane_v1 -> (true, false)
   | _ -> (false, false)
+
+let gate_for_target_v2 target = Backend_config.allows_uplcrane_v2 target
 
 let target_rejection target term =
   let rec walk = function

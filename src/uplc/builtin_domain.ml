@@ -34,6 +34,19 @@ let may_fail = function
   | Uplc_ast.FfiLoadI8 | Uplc_ast.FfiStore8 | Uplc_ast.FfiLoadU8
   | Uplc_ast.FfiLoad16 | Uplc_ast.FfiStore16 | Uplc_ast.FfiLoad64
   | Uplc_ast.FfiStore64 -> true
+  (* uplcrane-v2: linear-memory ops touch mutable memory and the
+     div/rem ops fail on zero / MIN/-1; other I32/Fixed ops are total. *)
+  | Uplc_ast.MemLoadI8 | Uplc_ast.MemLoadU8 | Uplc_ast.MemLoadI16
+  | Uplc_ast.MemLoadU16 | Uplc_ast.MemLoadI32 | Uplc_ast.MemLoadU32
+  | Uplc_ast.MemLoadI64 | Uplc_ast.MemStore8 | Uplc_ast.MemStore16
+  | Uplc_ast.MemStore32 | Uplc_ast.MemStore64 | Uplc_ast.MemCopy
+  | Uplc_ast.MemMove | Uplc_ast.MemSet | Uplc_ast.MemCmp | Uplc_ast.MemInit
+  | Uplc_ast.I32DivS | Uplc_ast.I32DivU | Uplc_ast.I32RemS | Uplc_ast.I32RemU ->
+      true
+  | Uplc_ast.I32Add | Uplc_ast.I32Sub | Uplc_ast.I32Mul | Uplc_ast.I32And
+  | Uplc_ast.I32Or | Uplc_ast.I32Xor | Uplc_ast.I32Shl | Uplc_ast.I32ShrU
+  | Uplc_ast.I32Sar | Uplc_ast.FixedMul16 | Uplc_ast.FixedDiv16 ->
+      false
   | Uplc_ast.F32Add | Uplc_ast.F32Sub | Uplc_ast.F32Mul | Uplc_ast.F32Div
   | Uplc_ast.F32Lt | Uplc_ast.F64Add | Uplc_ast.F64Sub | Uplc_ast.F64Mul
   | Uplc_ast.F64Div | Uplc_ast.F64Lt -> false

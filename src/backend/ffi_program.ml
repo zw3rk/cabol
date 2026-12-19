@@ -155,13 +155,14 @@ let finish ?config ~target ~language_id ctx body =
   in
   let prog = mk_program ~version:(1, 1, 0) term in
   let allow_ffi, allow_ext = Foreign_ffi.gate_for_target target in
+  let allow_v2 = Foreign_ffi.gate_for_target_v2 target in
   let uplc_text =
     Cabol_uplc.Uplc_pp.string_of_program_gated
-      ~allow_uplcrane_ffi:allow_ffi ~allow_uplcrane_ext:allow_ext prog
+      ~allow_uplcrane_ffi:allow_ffi ~allow_uplcrane_ext:allow_ext ~allow_uplcrane_v2:allow_v2 prog
   in
   let compact =
     Cabol_uplc.Uplc_pp.string_of_program_compact_gated
-      ~allow_uplcrane_ffi:allow_ffi ~allow_uplcrane_ext:allow_ext prog
+      ~allow_uplcrane_ffi:allow_ffi ~allow_uplcrane_ext:allow_ext ~allow_uplcrane_v2:allow_v2 prog
   in
   let artifacts : Backend_artifacts.t =
     {

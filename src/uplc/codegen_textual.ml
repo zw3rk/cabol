@@ -314,6 +314,37 @@ let convert_primop = function
   | PF64Mul -> F64Mul
   | PF64Div -> F64Div
   | PF64Lt -> F64Lt
+  | PMemLoadI8 -> MemLoadI8
+  | PMemLoadU8 -> MemLoadU8
+  | PMemLoadI16 -> MemLoadI16
+  | PMemLoadU16 -> MemLoadU16
+  | PMemLoadI32 -> MemLoadI32
+  | PMemLoadU32 -> MemLoadU32
+  | PMemLoadI64 -> MemLoadI64
+  | PMemStore8 -> MemStore8
+  | PMemStore16 -> MemStore16
+  | PMemStore32 -> MemStore32
+  | PMemStore64 -> MemStore64
+  | PMemCopy -> MemCopy
+  | PMemMove -> MemMove
+  | PMemSet -> MemSet
+  | PMemCmp -> MemCmp
+  | PMemInit -> MemInit
+  | PI32Add -> I32Add
+  | PI32Sub -> I32Sub
+  | PI32Mul -> I32Mul
+  | PI32DivS -> I32DivS
+  | PI32DivU -> I32DivU
+  | PI32RemS -> I32RemS
+  | PI32RemU -> I32RemU
+  | PI32And -> I32And
+  | PI32Or -> I32Or
+  | PI32Xor -> I32Xor
+  | PI32Shl -> I32Shl
+  | PI32ShrU -> I32ShrU
+  | PI32Sar -> I32Sar
+  | PFixedMul16 -> FixedMul16
+  | PFixedDiv16 -> FixedDiv16
 
 (** Generate UPLC term from CPS value *)
 let generate_value _env = function

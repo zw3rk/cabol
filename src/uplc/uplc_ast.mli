@@ -183,6 +183,38 @@ type default_fun =
   | F64Mul (* Integer -> Integer -> Integer *)
   | F64Div (* Integer -> Integer -> Integer *)
   | F64Lt (* Integer -> Integer -> Bool *)
+  (* uplcrane-v2 extended builtins (FLAT tag 127 + unsigned LEB128 ext_id 0..30) *)
+  | MemLoadI8
+  | MemLoadU8
+  | MemLoadI16
+  | MemLoadU16
+  | MemLoadI32
+  | MemLoadU32
+  | MemLoadI64
+  | MemStore8
+  | MemStore16
+  | MemStore32
+  | MemStore64
+  | MemCopy
+  | MemMove
+  | MemSet
+  | MemCmp
+  | MemInit
+  | I32Add
+  | I32Sub
+  | I32Mul
+  | I32DivS
+  | I32DivU
+  | I32RemS
+  | I32RemU
+  | I32And
+  | I32Or
+  | I32Xor
+  | I32Shl
+  | I32ShrU
+  | I32Sar
+  | FixedMul16
+  | FixedDiv16
 
 (** Three-tier effect class (spec section 3.2). *)
 type effect_class = Pure_total | Pure_may_fail | Impure_io_mem
@@ -196,8 +228,14 @@ val is_uplcrane_ffi : default_fun -> bool
 (** Companion tags 111..126. *)
 val is_uplcrane_ext_builtin : default_fun -> bool
 
-(** Any tag 101..126. *)
+(** uplcrane-v2 extended builtins (tag 127 + LEB128 ext_id 0..30). *)
+val is_uplcrane_v2_builtin : default_fun -> bool
+
+(** Any uplcrane builtin: tags 101..110, 111..126, or v2 tag 127. *)
 val is_ffi_builtin : default_fun -> bool
+
+val uplcrane_v2_ext_id : default_fun -> int option
+val uplcrane_v2_of_ext_id : int -> default_fun option
 
 (** FLAT tag for uplcrane builtins, [None] for Cardano builtins. *)
 val uplcrane_tag : default_fun -> int option
@@ -296,6 +334,7 @@ val string_of_builtin : default_fun -> string
 (** Does the term contain any [Impure_io_mem] builtin application? *)
 val term_contains_impure : term -> bool
 
-(** Does the term contain any uplcrane builtin (tags 101..126)? *)
+(** Does the term contain any uplcrane builtin (tags 101..126 or v2 tag 127)? *)
 val term_contains_ffi : term -> bool
+val term_contains_uplcrane_v2 : term -> bool
 val term_contains_builtin : (default_fun -> bool) -> term -> bool

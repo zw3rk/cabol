@@ -357,6 +357,8 @@ let backend_config_of_compile_opts
           Cabol_backend.Backend_config.Main_zero
       | Some ("uplcrane-v1-ext" | "UPLCRANE-V1-EXT" | "UPLCRANE_V1_EXT") ->
           Cabol_backend.Backend_config.Main_zero
+      | Some ("uplcrane-v2" | "UPLCRANE-V2" | "UPLCRANE_V2") ->
+          Cabol_backend.Backend_config.Main_zero
       | _ -> Cabol_backend.Backend_config.Validator_v3);
     optimization = opts.optimization_level;
     (* Non-map path: compact flag selects single-line; map path uses
@@ -461,9 +463,12 @@ and deploy the applied instance by its own hash \
     let allow_ffi, allow_ext =
       Cabol_backend.Foreign_ffi.gate_for_target config.target
     in
+    let allow_v2 =
+      Cabol_backend.Foreign_ffi.gate_for_target_v2 config.target
+    in
     match
       Cabol_uplc.Flat_encode.encode_program_gated
-        ~allow_uplcrane_ffi:allow_ffi ~allow_uplcrane_ext:allow_ext
+        ~allow_uplcrane_ffi:allow_ffi ~allow_uplcrane_ext:allow_ext ~allow_uplcrane_v2:allow_v2
         artifacts.uplc_program.version artifacts.uplc_program.term
     with
     | Some bytes -> write_output opts.output (Bytes.to_string bytes)
@@ -911,9 +916,10 @@ let ffi_compile_command (opts : Cli_args.compile_options) : bool =
         end;
         if opts.Cli_args.flat then begin
           let allow_ffi, allow_ext = FF.gate_for_target eff in
+          let allow_v2 = FF.gate_for_target_v2 eff in
           match
             Cabol_uplc.Flat_encode.encode_program_gated
-              ~allow_uplcrane_ffi:allow_ffi ~allow_uplcrane_ext:allow_ext
+              ~allow_uplcrane_ffi:allow_ffi ~allow_uplcrane_ext:allow_ext ~allow_uplcrane_v2:allow_v2
               artifacts.Cabol_backend.Backend_artifacts.uplc_program.version
               artifacts.Cabol_backend.Backend_artifacts.uplc_program.term
           with

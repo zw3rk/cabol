@@ -121,8 +121,9 @@ let flat o (arts : Backend_artifacts.t) =
     match uplcrane_target with
     | Some tg ->
         let allow_ffi, allow_ext = Foreign_ffi.gate_for_target tg in
+        let allow_v2 = Foreign_ffi.gate_for_target_v2 tg in
         Cabol_uplc.Flat_encode.encode_program_gated
-          ~allow_uplcrane_ffi:allow_ffi ~allow_uplcrane_ext:allow_ext p.version p.term
+          ~allow_uplcrane_ffi:allow_ffi ~allow_uplcrane_ext:allow_ext ~allow_uplcrane_v2:allow_v2 p.version p.term
     | None when has_ffi ->
         (* In-source #pragma target uplcrane without --target: the ext
            gate is a superset, and flat tags are identical. *)

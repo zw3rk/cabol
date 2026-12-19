@@ -177,6 +177,37 @@ type primop =
   | PF64Mul
   | PF64Div
   | PF64Lt
+  | PMemLoadI8
+  | PMemLoadU8
+  | PMemLoadI16
+  | PMemLoadU16
+  | PMemLoadI32
+  | PMemLoadU32
+  | PMemLoadI64
+  | PMemStore8
+  | PMemStore16
+  | PMemStore32
+  | PMemStore64
+  | PMemCopy
+  | PMemMove
+  | PMemSet
+  | PMemCmp
+  | PMemInit
+  | PI32Add
+  | PI32Sub
+  | PI32Mul
+  | PI32DivS
+  | PI32DivU
+  | PI32RemS
+  | PI32RemU
+  | PI32And
+  | PI32Or
+  | PI32Xor
+  | PI32Shl
+  | PI32ShrU
+  | PI32Sar
+  | PFixedMul16
+  | PFixedDiv16
 
 (** Three-tier effect class mirroring [Uplc_ast.effect_class]. *)
 type effect_class = Pure_total | Pure_may_fail | Impure_io_mem
@@ -186,6 +217,9 @@ let effect_of_primop = function
   | PFfiStore32 | PFfiLoadI8 | PFfiStore8 | PFfiLoadU8 | PFfiLoad16
   | PFfiStore16 | PFfiLoad64 | PFfiStore64 ->
       Impure_io_mem
+  | PMemLoadI8 | PMemLoadU8 | PMemLoadI16 | PMemLoadU16 | PMemLoadI32 | PMemLoadU32 | PMemLoadI64 | PMemStore8 | PMemStore16 | PMemStore32 | PMemStore64 | PMemCopy | PMemMove | PMemSet | PMemCmp | PMemInit ->
+      Impure_io_mem
+  | PI32DivS | PI32DivU | PI32RemS | PI32RemU -> Pure_may_fail
   | PFfiOpen | PFfiSym -> Pure_may_fail
   | PF32Add | PF32Sub | PF32Mul | PF32Div | PF32Lt | PF64Add | PF64Sub
   | PF64Mul | PF64Div | PF64Lt ->
@@ -207,6 +241,23 @@ let is_ffi_primop = function
   | PFfiLoadU8 | PFfiLoad16 | PFfiStore16 | PFfiLoad64 | PFfiStore64
   | PF32Add | PF32Sub | PF32Mul | PF32Div | PF32Lt | PF64Add | PF64Sub
   | PF64Mul | PF64Div | PF64Lt ->
+      true
+  | PMemLoadI8 | PMemLoadU8 | PMemLoadI16 | PMemLoadU16 | PMemLoadI32
+  | PMemLoadU32 | PMemLoadI64 | PMemStore8 | PMemStore16 | PMemStore32
+  | PMemStore64 | PMemCopy | PMemMove | PMemSet | PMemCmp | PMemInit
+  | PI32Add | PI32Sub | PI32Mul | PI32DivS | PI32DivU | PI32RemS
+  | PI32RemU | PI32And | PI32Or | PI32Xor | PI32Shl | PI32ShrU | PI32Sar
+  | PFixedMul16 | PFixedDiv16 ->
+      true
+  | _ -> false
+
+let is_uplcrane_v2_primop = function
+  | PMemLoadI8 | PMemLoadU8 | PMemLoadI16 | PMemLoadU16 | PMemLoadI32
+  | PMemLoadU32 | PMemLoadI64 | PMemStore8 | PMemStore16 | PMemStore32
+  | PMemStore64 | PMemCopy | PMemMove | PMemSet | PMemCmp | PMemInit
+  | PI32Add | PI32Sub | PI32Mul | PI32DivS | PI32DivU | PI32RemS
+  | PI32RemU | PI32And | PI32Or | PI32Xor | PI32Shl | PI32ShrU | PI32Sar
+  | PFixedMul16 | PFixedDiv16 ->
       true
   | _ -> false
 

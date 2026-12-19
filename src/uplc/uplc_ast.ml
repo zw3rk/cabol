@@ -183,6 +183,38 @@ type default_fun =
   | F64Mul (* Integer -> Integer -> Integer *)
   | F64Div (* Integer -> Integer -> Integer *)
   | F64Lt (* Integer -> Integer -> Bool *)
+  (* uplcrane-v2 extended builtins (FLAT tag 127 + unsigned LEB128 ext_id 0..30) *)
+  | MemLoadI8
+  | MemLoadU8
+  | MemLoadI16
+  | MemLoadU16
+  | MemLoadI32
+  | MemLoadU32
+  | MemLoadI64
+  | MemStore8
+  | MemStore16
+  | MemStore32
+  | MemStore64
+  | MemCopy
+  | MemMove
+  | MemSet
+  | MemCmp
+  | MemInit
+  | I32Add
+  | I32Sub
+  | I32Mul
+  | I32DivS
+  | I32DivU
+  | I32RemS
+  | I32RemU
+  | I32And
+  | I32Or
+  | I32Xor
+  | I32Shl
+  | I32ShrU
+  | I32Sar
+  | FixedMul16
+  | FixedDiv16
 
 (** Three-tier effect class for optimizer safety (spec section 3.2).
     [Pure_total] terms may be inlined, shared, dropped and floated;
@@ -197,6 +229,11 @@ let effect_of_fun = function
   | FfiStore32 | FfiLoadI8 | FfiStore8 | FfiLoadU8 | FfiLoad16
   | FfiStore16 | FfiLoad64 | FfiStore64 ->
       Impure_io_mem
+  | MemLoadI8 | MemLoadU8 | MemLoadI16 | MemLoadU16 | MemLoadI32
+  | MemLoadU32 | MemLoadI64 | MemStore8 | MemStore16 | MemStore32
+  | MemStore64 | MemCopy | MemMove | MemSet | MemCmp | MemInit ->
+      Impure_io_mem
+  | I32DivS | I32DivU | I32RemS | I32RemU -> Pure_may_fail
   | FfiOpen | FfiSym -> Pure_may_fail
   | F32Add | F32Sub | F32Mul | F32Div | F32Lt | F64Add | F64Sub | F64Mul
   | F64Div | F64Lt ->
@@ -230,7 +267,81 @@ let is_uplcrane_ext_builtin = function
       true
   | _ -> false
 
-let is_ffi_builtin b = is_uplcrane_ffi b || is_uplcrane_ext_builtin b
+let is_uplcrane_v2_builtin = function
+  | MemLoadI8 | MemLoadU8 | MemLoadI16 | MemLoadU16 | MemLoadI32 | MemLoadU32 | MemLoadI64 | MemStore8 | MemStore16 | MemStore32 | MemStore64 | MemCopy | MemMove | MemSet | MemCmp | MemInit | I32Add | I32Sub | I32Mul | I32DivS | I32DivU | I32RemS | I32RemU | I32And | I32Or | I32Xor | I32Shl | I32ShrU | I32Sar | FixedMul16 | FixedDiv16 ->
+      true
+  | _ -> false
+
+let is_ffi_builtin b =
+  is_uplcrane_ffi b || is_uplcrane_ext_builtin b || is_uplcrane_v2_builtin b
+
+let uplcrane_v2_ext_id : default_fun -> int option = function
+  | MemLoadI8 -> Some 0
+  | MemLoadU8 -> Some 1
+  | MemLoadI16 -> Some 2
+  | MemLoadU16 -> Some 3
+  | MemLoadI32 -> Some 4
+  | MemLoadU32 -> Some 5
+  | MemLoadI64 -> Some 6
+  | MemStore8 -> Some 7
+  | MemStore16 -> Some 8
+  | MemStore32 -> Some 9
+  | MemStore64 -> Some 10
+  | MemCopy -> Some 11
+  | MemMove -> Some 12
+  | MemSet -> Some 13
+  | MemCmp -> Some 14
+  | MemInit -> Some 15
+  | I32Add -> Some 16
+  | I32Sub -> Some 17
+  | I32Mul -> Some 18
+  | I32DivS -> Some 19
+  | I32DivU -> Some 20
+  | I32RemS -> Some 21
+  | I32RemU -> Some 22
+  | I32And -> Some 23
+  | I32Or -> Some 24
+  | I32Xor -> Some 25
+  | I32Shl -> Some 26
+  | I32ShrU -> Some 27
+  | I32Sar -> Some 28
+  | FixedMul16 -> Some 29
+  | FixedDiv16 -> Some 30
+  | _ -> None
+
+let uplcrane_v2_of_ext_id = function
+  | 0 -> Some MemLoadI8
+  | 1 -> Some MemLoadU8
+  | 2 -> Some MemLoadI16
+  | 3 -> Some MemLoadU16
+  | 4 -> Some MemLoadI32
+  | 5 -> Some MemLoadU32
+  | 6 -> Some MemLoadI64
+  | 7 -> Some MemStore8
+  | 8 -> Some MemStore16
+  | 9 -> Some MemStore32
+  | 10 -> Some MemStore64
+  | 11 -> Some MemCopy
+  | 12 -> Some MemMove
+  | 13 -> Some MemSet
+  | 14 -> Some MemCmp
+  | 15 -> Some MemInit
+  | 16 -> Some I32Add
+  | 17 -> Some I32Sub
+  | 18 -> Some I32Mul
+  | 19 -> Some I32DivS
+  | 20 -> Some I32DivU
+  | 21 -> Some I32RemS
+  | 22 -> Some I32RemU
+  | 23 -> Some I32And
+  | 24 -> Some I32Or
+  | 25 -> Some I32Xor
+  | 26 -> Some I32Shl
+  | 27 -> Some I32ShrU
+  | 28 -> Some I32Sar
+  | 29 -> Some FixedMul16
+  | 30 -> Some FixedDiv16
+  | _ -> None
 
 let uplcrane_tag = function
   | FfiOpen -> Some 101
@@ -373,6 +484,9 @@ let term_contains_impure t = term_contains_builtin is_impure_builtin t
 
 let term_contains_ffi t = term_contains_builtin is_ffi_builtin t
 
+let term_contains_uplcrane_v2 t =
+  term_contains_builtin is_uplcrane_v2_builtin t
+
 (** Render a name for textual UPLC. Named binders include their unique so
     distinct internal binders cannot collapse to one textual identifier. *)
 let textual_name = function
@@ -510,3 +624,34 @@ let string_of_builtin = function
   | F64Mul -> "f64Mul"
   | F64Div -> "f64Div"
   | F64Lt -> "f64Lt"
+  | MemLoadI8 -> "memLoadI8"
+  | MemLoadU8 -> "memLoadU8"
+  | MemLoadI16 -> "memLoadI16"
+  | MemLoadU16 -> "memLoadU16"
+  | MemLoadI32 -> "memLoadI32"
+  | MemLoadU32 -> "memLoadU32"
+  | MemLoadI64 -> "memLoadI64"
+  | MemStore8 -> "memStore8"
+  | MemStore16 -> "memStore16"
+  | MemStore32 -> "memStore32"
+  | MemStore64 -> "memStore64"
+  | MemCopy -> "memCopy"
+  | MemMove -> "memMove"
+  | MemSet -> "memSet"
+  | MemCmp -> "memCmp"
+  | MemInit -> "memInit"
+  | I32Add -> "i32Add"
+  | I32Sub -> "i32Sub"
+  | I32Mul -> "i32Mul"
+  | I32DivS -> "i32DivS"
+  | I32DivU -> "i32DivU"
+  | I32RemS -> "i32RemS"
+  | I32RemU -> "i32RemU"
+  | I32And -> "i32And"
+  | I32Or -> "i32Or"
+  | I32Xor -> "i32Xor"
+  | I32Shl -> "i32Shl"
+  | I32ShrU -> "i32ShrU"
+  | I32Sar -> "i32Sar"
+  | FixedMul16 -> "fixedMul16"
+  | FixedDiv16 -> "fixedDiv16"

@@ -46,12 +46,14 @@ val validate_version : int * int * int -> validation_error list
 val validate_program : Uplc_ast.program -> validation_result
 
 val validate_program_gated :
+  ?allow_uplcrane_v2:bool ->
   allow_uplcrane_ffi:bool -> allow_uplcrane_ext:bool ->
   Uplc_ast.program -> validation_result
 (** [validate_program] with the uplcrane target gate (both false =
     Cardano fail-closed). *)
 
 val find_uplcrane_violations :
+  ?allow_uplcrane_v2:bool ->
   allow_uplcrane_ffi:bool -> allow_uplcrane_ext:bool ->
   Uplc_ast.term -> validation_error list
 val string_of_validation_error : validation_error -> string

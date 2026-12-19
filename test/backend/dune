@@ -384,3 +384,8 @@
  (modules cir_test_support reg_effects)
  (libraries cabol.backend cabol.kernel cabol.uplc cabol.common cabol.cps
             ounit2 unix zarith))
+
+(test
+ (name test_uplcrane_v2_flat)
+ (modules test_uplcrane_v2_flat)
+ (libraries cabol.backend cabol.cps cabol.uplc cabol.dap cabol.common ounit2 zarith))

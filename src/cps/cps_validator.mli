@@ -28,6 +28,7 @@ type result = { errors : issue list }
 val validate_program : Cps_ast.program -> result
 
 val validate_program_gated :
+  ?allow_uplcrane_v2:bool ->
   allow_uplcrane_ffi:bool -> allow_uplcrane_ext:bool ->
   Cps_ast.program -> result
 (** [validate_program] plus the uplcrane target gate: FFI primops are

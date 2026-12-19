@@ -25,6 +25,8 @@ type target =
       (** Unmodified upstream [SeungheonOh/uplcrane] (tags 101..110). *)
   | Uplcrane_v1_ext
       (** Companion patchset columns (tags 101..126). *)
+  | Uplcrane_v2
+      (** uplcrane FFI + v1-ext + v2 extended builtins (tag 127). *)
 
 val string_of_target : target -> string
 val target_of_string_opt : string -> target option
@@ -34,7 +36,10 @@ val target_of_string : string -> target
 
 val is_uplcrane_target : target -> bool
 val allows_uplcrane_ext : target -> bool
-(** True only for [Uplcrane_v1_ext] (tags 111..126). *)
+(** True for [Uplcrane_v1_ext] and [Uplcrane_v2] (tags 111..126). *)
+
+val allows_uplcrane_v2 : target -> bool
+(** True only for [Uplcrane_v2] (tag 127 + LEB128 ext_id 0..30). *)
 
 (** Entry shape. [Validator_v3] is the Cardano path (ScriptContext
     preamble, unit-result check, depth cap). [Main_zero] / [Main_string]

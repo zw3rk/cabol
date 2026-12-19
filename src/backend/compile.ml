@@ -302,11 +302,12 @@ let print_uplc ~(config : Backend_config.t) ~(input : Backend_input.t)
     (uplc_prog : Cabol_uplc.Uplc_ast.program) :
     string * string option * string option =
   let allow_ffi, allow_ext = Foreign_ffi.gate_for_target config.target in
+  let allow_v2 = Foreign_ffi.gate_for_target_v2 config.target in
   let uplcrane = Backend_config.is_uplcrane_target config.target in
   let compact =
     if uplcrane then
       Cabol_uplc.Uplc_pp.string_of_program_compact_gated
-        ~allow_uplcrane_ffi:allow_ffi ~allow_uplcrane_ext:allow_ext uplc_prog
+        ~allow_uplcrane_ffi:allow_ffi ~allow_uplcrane_ext:allow_ext ~allow_uplcrane_v2:allow_v2 uplc_prog
     else Cabol_uplc.Uplc_pp.string_of_program_compact uplc_prog
   in
   if uplcrane then (compact, Some compact, None)
@@ -512,10 +513,11 @@ let compile_once ?requested_optimization ?size_rescue_threshold (config : Backen
     Backend_config.is_uplcrane_target config.Backend_config.target
   in
   let allow_ffi, allow_ext = Foreign_ffi.gate_for_target config.target in
+  let allow_v2 = Foreign_ffi.gate_for_target_v2 config.target in
   let target_diags =
     match config.Backend_config.target with
     | Backend_config.Cardano_uplc_v3 | Backend_config.Uplcrane_v1
-    | Backend_config.Uplcrane_v1_ext ->
+    | Backend_config.Uplcrane_v1_ext | Backend_config.Uplcrane_v2 ->
         []
     | other ->
         [ Diagnostic.error ~code:"BE-E011"
@@ -635,7 +637,7 @@ let compile_once ?requested_optimization ?size_rescue_threshold (config : Backen
     let cps_check =
       Phase_timings.with_phase Phase_timings.Cps_wf (fun () ->
         Cps_validator.validate_program_gated ~allow_uplcrane_ffi:allow_ffi
-          ~allow_uplcrane_ext:allow_ext final_prog)
+          ~allow_uplcrane_ext:allow_ext ~allow_uplcrane_v2:allow_v2 final_prog)
     in
     let cps_diags = cps_wf_diagnostics ~language_id cps_check in
     if cps_diags <> [] then outcome_error cps_diags
@@ -704,7 +706,7 @@ let compile_once ?requested_optimization ?size_rescue_threshold (config : Backen
                  Cabol_uplc.Structural_validator
                  .validate_program_structure_gated
                    ~allow_uplcrane_ffi:allow_ffi
-                   ~allow_uplcrane_ext:allow_ext uplc_prog)
+                   ~allow_uplcrane_ext:allow_ext ~allow_uplcrane_v2:allow_v2 uplc_prog)
           in
           let pre_diags =
             structural_diagnostics ~language_id ~phase:"pre-opt" pre
@@ -781,7 +783,7 @@ let compile_once ?requested_optimization ?size_rescue_threshold (config : Backen
                      Cabol_uplc.Structural_validator
                      .validate_program_structure_gated
                        ~allow_uplcrane_ffi:allow_ffi
-                       ~allow_uplcrane_ext:allow_ext uplc_prog)
+                       ~allow_uplcrane_ext:allow_ext ~allow_uplcrane_v2:allow_v2 uplc_prog)
               in
               let post_diags =
                 structural_diagnostics ~language_id ~phase:"post-opt" post
@@ -798,7 +800,7 @@ let compile_once ?requested_optimization ?size_rescue_threshold (config : Backen
                          match
                            Cabol_uplc.Validator.validate_program_gated
                              ~allow_uplcrane_ffi:allow_ffi
-                             ~allow_uplcrane_ext:allow_ext uplc_prog
+                             ~allow_uplcrane_ext:allow_ext ~allow_uplcrane_v2:allow_v2 uplc_prog
                          with
                          | Cabol_uplc.Validator.Valid -> false
                          | Cabol_uplc.Validator.Invalid errors ->

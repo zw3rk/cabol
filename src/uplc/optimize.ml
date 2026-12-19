@@ -1482,7 +1482,9 @@ let static_arity = function
   | Bls12_381_G2_scalarMul | Bls12_381_G2_equal | Bls12_381_G2_hashToGroup
   | Bls12_381_millerLoop | Bls12_381_mulMlResult | Bls12_381_finalVerify
   | F32Add | F32Sub | F32Mul | F32Div | F32Lt
-  | F64Add | F64Sub | F64Mul | F64Div | F64Lt ->
+  | F64Add | F64Sub | F64Mul | F64Div | F64Lt | I32Add | I32Sub | I32Mul
+  | I32DivS | I32DivU | I32RemS | I32RemU | I32And | I32Or | I32Xor | I32Shl
+  | I32ShrU | I32Sar | FixedMul16 | FixedDiv16 ->
       Some 2
   (* Plutus' real chooseData arity: the scrutinee plus FIVE branches.
      The in-tree O1 7-argument emission (data plus six lambdas) is
@@ -3412,7 +3414,9 @@ let factor_first_order_arity = function
   (* Pure_total FP ops are first-order; Impure_io_mem FFI ops are
      deliberately absent (never shared/factored). *)
   | F32Add | F32Sub | F32Mul | F32Div | F32Lt
-  | F64Add | F64Sub | F64Mul | F64Div | F64Lt ->
+  | F64Add | F64Sub | F64Mul | F64Div | F64Lt | I32Add | I32Sub | I32Mul
+  | I32DivS | I32DivU | I32RemS | I32RemU | I32And | I32Or | I32Xor | I32Shl
+  | I32ShrU | I32Sar | FixedMul16 | FixedDiv16 ->
       Some 2
   | _ -> None
 

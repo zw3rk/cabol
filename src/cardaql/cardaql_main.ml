@@ -60,7 +60,9 @@ let parse args =
    | None -> ()
    | Some s -> (
        match Backend_config.target_of_string_opt s with
-       | Some (Backend_config.Uplcrane_v1 | Backend_config.Uplcrane_v1_ext) ->
+       | Some
+           (Backend_config.Uplcrane_v1 | Backend_config.Uplcrane_v1_ext
+            | Backend_config.Uplcrane_v2) ->
            stop 2
              (Printf.sprintf
                 "--target %s is not supported by cardaql: CardaQL compiles \

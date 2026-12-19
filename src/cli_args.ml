@@ -37,7 +37,7 @@ type compile_options = {
   check_cli : Cabol_common.Check_policy.cli;
   compile_target : string option;
   (** [--target] spelling ([cardano-uplc-v3] / [uplcrane-v1] /
-      [uplcrane-v1-ext]); [None] = default Cardano V3. *)
+      [uplcrane-v1-ext] / [uplcrane-v2]); [None] = default Cardano V3. *)
   flat : bool;
   (** [--flat]: emit flat-encoded bytes directly via the gated
       [Flat_encode] encoder (never [pluc --output-format flat]). *)
@@ -294,7 +294,7 @@ let parse_args ?(raise_errors=false) () =
     ("--validate", Arg.Set validate,
      " Run validation checks on the contract");
     ("--target", Arg.String (fun s -> compile_target := Some s),
-     " compile target: cardano-uplc-v3 (default), uplcrane-v1, or uplcrane-v1-ext");
+     " compile target: cardano-uplc-v3 (default), uplcrane-v1, uplcrane-v1-ext, or uplcrane-v2");
     ("--flat", Arg.Set flat_flag,
      " emit flat-encoded program bytes (gated Flat_encode; never pluc)");
     ("--params", Arg.String (fun s -> params_sidecar := Some s),

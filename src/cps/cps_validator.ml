@@ -163,6 +163,37 @@ let ffi_primop_name = function
   | PF64Mul -> "f64Mul"
   | PF64Div -> "f64Div"
   | PF64Lt -> "f64Lt"
+  | PMemLoadI8 -> "memLoadI8"
+  | PMemLoadU8 -> "memLoadU8"
+  | PMemLoadI16 -> "memLoadI16"
+  | PMemLoadU16 -> "memLoadU16"
+  | PMemLoadI32 -> "memLoadI32"
+  | PMemLoadU32 -> "memLoadU32"
+  | PMemLoadI64 -> "memLoadI64"
+  | PMemStore8 -> "memStore8"
+  | PMemStore16 -> "memStore16"
+  | PMemStore32 -> "memStore32"
+  | PMemStore64 -> "memStore64"
+  | PMemCopy -> "memCopy"
+  | PMemMove -> "memMove"
+  | PMemSet -> "memSet"
+  | PMemCmp -> "memCmp"
+  | PMemInit -> "memInit"
+  | PI32Add -> "i32Add"
+  | PI32Sub -> "i32Sub"
+  | PI32Mul -> "i32Mul"
+  | PI32DivS -> "i32DivS"
+  | PI32DivU -> "i32DivU"
+  | PI32RemS -> "i32RemS"
+  | PI32RemU -> "i32RemU"
+  | PI32And -> "i32And"
+  | PI32Or -> "i32Or"
+  | PI32Xor -> "i32Xor"
+  | PI32Shl -> "i32Shl"
+  | PI32ShrU -> "i32ShrU"
+  | PI32Sar -> "i32Sar"
+  | PFixedMul16 -> "fixedMul16"
+  | PFixedDiv16 -> "fixedDiv16"
   | _ -> "<non-ffi primop>"
 
 let is_ext_primop = function
@@ -172,15 +203,20 @@ let is_ext_primop = function
       true
   | _ -> false
 
-let find_ffi_violations ~allow_uplcrane_ffi ~allow_uplcrane_ext term =
+let is_v2_primop = Cps_ast.is_uplcrane_v2_primop
+
+let find_ffi_violations ?(allow_uplcrane_v2 = false) ~allow_uplcrane_ffi
+    ~allow_uplcrane_ext term =
   let rec walk acc = function
     | TLocated (_, t) -> walk acc t
     | TPrimApp (op, args, _k) ->
         let acc =
           if is_ffi_primop op then
             let disallowed =
-              (is_ext_primop op && not allow_uplcrane_ext)
-              || (not (is_ext_primop op) && not allow_uplcrane_ffi)
+              (is_v2_primop op && not allow_uplcrane_v2)
+              || (is_ext_primop op && not allow_uplcrane_ext)
+              || ((not (is_ext_primop op) && not (is_v2_primop op))
+                  && not allow_uplcrane_ffi)
             in
             if disallowed then FfiTarget op :: acc else acc
           else acc
@@ -199,8 +235,8 @@ let find_ffi_violations ~allow_uplcrane_ffi ~allow_uplcrane_ext term =
   in
   List.rev (walk [] term)
 
-let validate_program_gated ~allow_uplcrane_ffi ~allow_uplcrane_ext
-    (prog : program) =
+let validate_program_gated ?(allow_uplcrane_v2 = false) ~allow_uplcrane_ffi
+      ~allow_uplcrane_ext (prog : program) =
   let bound = List.fold_left (fun s p -> S.add p s) S.empty prog.params in
   let locs = free_var_locs bound M.empty None prog.body in
   let var_errors =
@@ -209,7 +245,8 @@ let validate_program_gated ~allow_uplcrane_ffi ~allow_uplcrane_ext
   let fcs = free_conts S.empty prog.body in
   let cont_errors = List.map (fun k -> FreeCont k) (S.elements fcs) in
   let ffi_errors =
-    find_ffi_violations ~allow_uplcrane_ffi ~allow_uplcrane_ext prog.body
+    find_ffi_violations ~allow_uplcrane_v2 ~allow_uplcrane_ffi
+      ~allow_uplcrane_ext prog.body
   in
   { errors = var_errors @ cont_errors @ ffi_errors }
 

@@ -83,9 +83,11 @@ let selected ~claims_source args =
            Midnight targets; keep them on the language compile route. *)
         | "--target" :: v :: rest
           when List.mem v
-                 [ "uplcrane-v1"; "uplcrane-v1-ext"; "cardano-uplc-v3";
+                 [ "uplcrane-v1"; "uplcrane-v1-ext"; "uplcrane-v2";
+                   "cardano-uplc-v3";
                    "UPLCRANE-V1"; "UPLCRANE-V1-EXT"; "UPLCRANE_V1";
-                   "UPLCRANE_V1_EXT"; "Plutus V1"; "Plutus V2"; "Plutus V3" ] ->
+                   "UPLCRANE_V1_EXT"; "UPLCRANE-V2"; "UPLCRANE_V2";
+                   "Plutus V1"; "Plutus V2"; "Plutus V3" ] ->
             scan source rest
         | "--target" :: _ -> true
         | "--source" :: path :: rest -> scan (Some path) rest

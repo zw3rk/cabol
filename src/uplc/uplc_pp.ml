@@ -79,8 +79,8 @@ let string_literal_m = function
 let ffi_gate_error b =
   failwith
     (Printf.sprintf
-       "FFI-E4001: uplcrane builtin %s requires target uplcrane-v1 / \\
-        uplcrane-v1-ext; refusing to print on Cardano target"
+       "FFI-E4001: uplcrane builtin %s requires target uplcrane-v1 / uplcrane-v1-ext / \\
+        uplcrane-v2; refusing to print on Cardano target"
        (string_of_builtin b))
 
 (** Pretty-print a name *)
@@ -293,6 +293,37 @@ let pp_default_fun ppf = function
   | F64Mul -> fprintf ppf "f64Mul"
   | F64Div -> fprintf ppf "f64Div"
   | F64Lt -> fprintf ppf "f64Lt"
+  | MemLoadI8 -> fprintf ppf "memLoadI8"
+  | MemLoadU8 -> fprintf ppf "memLoadU8"
+  | MemLoadI16 -> fprintf ppf "memLoadI16"
+  | MemLoadU16 -> fprintf ppf "memLoadU16"
+  | MemLoadI32 -> fprintf ppf "memLoadI32"
+  | MemLoadU32 -> fprintf ppf "memLoadU32"
+  | MemLoadI64 -> fprintf ppf "memLoadI64"
+  | MemStore8 -> fprintf ppf "memStore8"
+  | MemStore16 -> fprintf ppf "memStore16"
+  | MemStore32 -> fprintf ppf "memStore32"
+  | MemStore64 -> fprintf ppf "memStore64"
+  | MemCopy -> fprintf ppf "memCopy"
+  | MemMove -> fprintf ppf "memMove"
+  | MemSet -> fprintf ppf "memSet"
+  | MemCmp -> fprintf ppf "memCmp"
+  | MemInit -> fprintf ppf "memInit"
+  | I32Add -> fprintf ppf "i32Add"
+  | I32Sub -> fprintf ppf "i32Sub"
+  | I32Mul -> fprintf ppf "i32Mul"
+  | I32DivS -> fprintf ppf "i32DivS"
+  | I32DivU -> fprintf ppf "i32DivU"
+  | I32RemS -> fprintf ppf "i32RemS"
+  | I32RemU -> fprintf ppf "i32RemU"
+  | I32And -> fprintf ppf "i32And"
+  | I32Or -> fprintf ppf "i32Or"
+  | I32Xor -> fprintf ppf "i32Xor"
+  | I32Shl -> fprintf ppf "i32Shl"
+  | I32ShrU -> fprintf ppf "i32ShrU"
+  | I32Sar -> fprintf ppf "i32Sar"
+  | FixedMul16 -> fprintf ppf "fixedMul16"
+  | FixedDiv16 -> fprintf ppf "fixedDiv16"
 
 (** Collect arguments from nested applications *)
 let rec view = function TLocated (_, term) -> view term | term -> term
@@ -305,41 +336,43 @@ let rec collect_args acc term =
 (** Pretty-print a term with proper parentheses and indentation.
     The Cardano [pp_term] fails closed (FFI-E4001) on any uplcrane
     builtin; [pp_term_m] admits them per the gate flags. *)
-let rec pp_term_m ~allow_uplcrane_ffi ~allow_uplcrane_ext mode ppf term =
+let rec pp_term_m ?(allow_uplcrane_v2 = false) ~allow_uplcrane_ffi
+      ~allow_uplcrane_ext mode ppf term =
   match view term with
   | Var name -> pp_name ppf name
   | Delay t ->
       fprintf ppf "@[<hv 2>(delay@ %a)@]"
-        (pp_term_m ~allow_uplcrane_ffi ~allow_uplcrane_ext mode)
+        (pp_term_m ~allow_uplcrane_ffi ~allow_uplcrane_ext ~allow_uplcrane_v2 mode)
         t
   | Lambda (name, body) ->
       fprintf ppf "@[<hv 2>(lam %a@ %a)@]" pp_name name
-        (pp_term_m ~allow_uplcrane_ffi ~allow_uplcrane_ext mode)
+        (pp_term_m ~allow_uplcrane_ffi ~allow_uplcrane_ext ~allow_uplcrane_v2 mode)
         body
   | Apply _ as app -> (
       let f, args = collect_args [] app in
       match args with
       | [] ->
-          pp_term_m ~allow_uplcrane_ffi ~allow_uplcrane_ext mode ppf f
+          pp_term_m ~allow_uplcrane_ffi ~allow_uplcrane_ext ~allow_uplcrane_v2 mode ppf f
       | _ ->
           fprintf ppf "@[<hv 2>[%a"
-            (pp_term_m ~allow_uplcrane_ffi ~allow_uplcrane_ext mode)
+            (pp_term_m ~allow_uplcrane_ffi ~allow_uplcrane_ext ~allow_uplcrane_v2 mode)
             f;
           List.iter
             (fprintf ppf "@ %a"
-               (pp_term_m ~allow_uplcrane_ffi ~allow_uplcrane_ext mode))
+               (pp_term_m ~allow_uplcrane_ffi ~allow_uplcrane_ext ~allow_uplcrane_v2 mode))
             args;
           fprintf ppf "]@]")
   | Constant c -> pp_constant_m mode ppf c
   | Force t ->
       fprintf ppf "@[<hv 2>(force@ %a)@]"
-        (pp_term_m ~allow_uplcrane_ffi ~allow_uplcrane_ext mode)
+        (pp_term_m ~allow_uplcrane_ffi ~allow_uplcrane_ext ~allow_uplcrane_v2 mode)
         t
   | Error -> fprintf ppf "(error)"
   | Builtin b ->
       let allowed =
         (is_uplcrane_ffi b && allow_uplcrane_ffi)
         || (is_uplcrane_ext_builtin b && allow_uplcrane_ext)
+        || (is_uplcrane_v2_builtin b && allow_uplcrane_v2)
         || not (is_ffi_builtin b)
       in
       if allowed then fprintf ppf "(builtin %a)" pp_default_fun b
@@ -349,16 +382,16 @@ let rec pp_term_m ~allow_uplcrane_ffi ~allow_uplcrane_ext mode ppf term =
       fprintf ppf "@[<hv 2>(constr %d" tag;
       List.iter
         (fprintf ppf "@ %a"
-           (pp_term_m ~allow_uplcrane_ffi ~allow_uplcrane_ext mode))
+           (pp_term_m ~allow_uplcrane_ffi ~allow_uplcrane_ext ~allow_uplcrane_v2 mode))
         fields;
       fprintf ppf ")@]"
   | Case (scrutinee, branches) ->
       fprintf ppf "@[<hv 2>(case@ %a"
-        (pp_term_m ~allow_uplcrane_ffi ~allow_uplcrane_ext mode)
+        (pp_term_m ~allow_uplcrane_ffi ~allow_uplcrane_ext ~allow_uplcrane_v2 mode)
         scrutinee;
       List.iter
         (fprintf ppf "@ %a"
-           (pp_term_m ~allow_uplcrane_ffi ~allow_uplcrane_ext mode))
+           (pp_term_m ~allow_uplcrane_ffi ~allow_uplcrane_ext ~allow_uplcrane_v2 mode))
         branches;
       fprintf ppf ")@]"
   | TLocated _ -> assert false
@@ -366,46 +399,55 @@ let rec pp_term_m ~allow_uplcrane_ffi ~allow_uplcrane_ext mode ppf term =
 let pp_term =
   pp_term_m ~allow_uplcrane_ffi:false ~allow_uplcrane_ext:false Cardano
 
-let pp_term_gated ~allow_uplcrane_ffi ~allow_uplcrane_ext =
-  pp_term_m ~allow_uplcrane_ffi ~allow_uplcrane_ext Uplcrane
+let pp_term_gated ?(allow_uplcrane_v2 = false) ~allow_uplcrane_ffi
+      ~allow_uplcrane_ext =
+  pp_term_m ~allow_uplcrane_v2 ~allow_uplcrane_ffi ~allow_uplcrane_ext Uplcrane
 
 (** Pretty-print a program *)
-let pp_program_m ~allow_uplcrane_ffi ~allow_uplcrane_ext mode ppf prog =
+let pp_program_m ?(allow_uplcrane_v2 = false) ~allow_uplcrane_ffi
+      ~allow_uplcrane_ext mode ppf prog =
   let major, minor, patch = prog.version in
   fprintf ppf "@[<v 0>(program %d.%d.%d@ %a)@]" major minor patch
-    (pp_term_m ~allow_uplcrane_ffi ~allow_uplcrane_ext mode)
+    (pp_term_m ~allow_uplcrane_ffi ~allow_uplcrane_ext ~allow_uplcrane_v2 mode)
     prog.term
 
 let pp_program ppf prog =
   pp_program_m ~allow_uplcrane_ffi:false ~allow_uplcrane_ext:false Cardano
     ppf prog
 
-let pp_program_gated ~allow_uplcrane_ffi ~allow_uplcrane_ext =
-  pp_program_m ~allow_uplcrane_ffi ~allow_uplcrane_ext Uplcrane
+let pp_program_gated ?(allow_uplcrane_v2 = false) ~allow_uplcrane_ffi
+      ~allow_uplcrane_ext =
+  pp_program_m ~allow_uplcrane_v2 ~allow_uplcrane_ffi ~allow_uplcrane_ext
+    Uplcrane
 
 (** Convert term to string *)
 let string_of_term t = asprintf "%a" pp_term t
 
-let string_of_term_gated ~allow_uplcrane_ffi ~allow_uplcrane_ext t =
+let string_of_term_gated ?(allow_uplcrane_v2 = false) ~allow_uplcrane_ffi
+      ~allow_uplcrane_ext t =
   asprintf "%a"
-    (pp_term_gated ~allow_uplcrane_ffi ~allow_uplcrane_ext)
+    (pp_term_gated ~allow_uplcrane_v2 ~allow_uplcrane_ffi ~allow_uplcrane_ext)
     t
 
 (** Convert program to string with gated uplcrane printing. *)
-let string_of_program_gated ~allow_uplcrane_ffi ~allow_uplcrane_ext p =
+let string_of_program_gated ?(allow_uplcrane_v2 = false) ~allow_uplcrane_ffi
+      ~allow_uplcrane_ext p =
   let buf = Buffer.create 1024 in
   let ppf = Format.formatter_of_buffer buf in
   Format.pp_set_margin ppf 80;
-  pp_program_gated ~allow_uplcrane_ffi ~allow_uplcrane_ext ppf p;
+  pp_program_gated ~allow_uplcrane_v2 ~allow_uplcrane_ffi ~allow_uplcrane_ext
+    ppf p;
   Format.pp_print_flush ppf ();
   Buffer.contents buf
 
-let string_of_program_compact_gated ~allow_uplcrane_ffi ~allow_uplcrane_ext p =
+let string_of_program_compact_gated ?(allow_uplcrane_v2 = false)
+    ~allow_uplcrane_ffi ~allow_uplcrane_ext p =
   let buf = Buffer.create 1024 in
   let ppf = Format.formatter_of_buffer buf in
   Format.pp_set_margin ppf 1_000_000_000;
   Format.pp_set_max_indent ppf 1_000_000_000;
-  pp_program_gated ~allow_uplcrane_ffi ~allow_uplcrane_ext ppf p;
+  pp_program_gated ~allow_uplcrane_v2 ~allow_uplcrane_ffi ~allow_uplcrane_ext
+    ppf p;
   Format.pp_print_flush ppf ();
   Buffer.contents buf
 

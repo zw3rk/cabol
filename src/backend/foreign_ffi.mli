@@ -68,9 +68,11 @@ val check_target :
 val allows_builtin : Backend_config.target -> default_fun -> bool
 (** Target gate for a builtin: Cardano targets allow no uplcrane
     builtin; [Uplcrane_v1] allows tags 101..110 only;
-    [Uplcrane_v1_ext] allows 101..126. *)
+    [Uplcrane_v1_ext] allows 101..126; [Uplcrane_v2] additionally
+    allows tag-127 builtins. *)
 
 val gate_for_target : Backend_config.target -> bool * bool
+val gate_for_target_v2 : Backend_config.target -> bool
 (** [(allow_upstream, allow_ext)] for the target. *)
 
 val target_rejection : Backend_config.target -> term -> string option

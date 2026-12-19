@@ -196,7 +196,7 @@ let preprocess ~filename ?(include_dirs = []) text =
             let body = expanded_text body in
             (match kind with
             | "target" ->
-                if not (List.mem body ["cardano-uplc-v3"; "uplcrane-v1"; "uplcrane-v1-ext"]) then
+                if not (List.mem body ["cardano-uplc-v3"; "uplcrane-v1"; "uplcrane-v1-ext"; "uplcrane-v2"]) then
                   fail at ("Unknown uplC target: " ^ body);
                 (match !explicit_target with
                 | Some old when old <> body -> fail at "Conflicting #pragma target declarations"

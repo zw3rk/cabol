@@ -6,6 +6,7 @@ type target =
   | Cardano_uplc_v3
   | Uplcrane_v1
   | Uplcrane_v1_ext
+  | Uplcrane_v2
 
 let string_of_target = function
   | Cardano_uplc_v1 -> "Plutus V1"
@@ -13,6 +14,7 @@ let string_of_target = function
   | Cardano_uplc_v3 -> "Plutus V3"
   | Uplcrane_v1 -> "uplcrane-v1"
   | Uplcrane_v1_ext -> "uplcrane-v1-ext"
+  | Uplcrane_v2 -> "uplcrane-v2"
 
 let target_of_string_opt = function
   | "cardano-uplc-v1" | "Plutus V1" -> Some Cardano_uplc_v1
@@ -21,6 +23,7 @@ let target_of_string_opt = function
   | "uplcrane-v1" | "UPLCRANE-V1" | "UPLCRANE_V1" -> Some Uplcrane_v1
   | "uplcrane-v1-ext" | "UPLCRANE-V1-EXT" | "UPLCRANE_V1_EXT" ->
       Some Uplcrane_v1_ext
+  | "uplcrane-v2" | "UPLCRANE-V2" | "UPLCRANE_V2" -> Some Uplcrane_v2
   | _ -> None
 
 let target_of_string s =
@@ -30,16 +33,18 @@ let target_of_string s =
       invalid_arg
         (Printf.sprintf
            "unknown compile target %S (expected cardano-uplc-v3, \
-            uplcrane-v1, or uplcrane-v1-ext)"
+            uplcrane-v1, uplcrane-v1-ext, or uplcrane-v2)"
            s)
 
 let is_uplcrane_target = function
-  | Uplcrane_v1 | Uplcrane_v1_ext -> true
+  | Uplcrane_v1 | Uplcrane_v1_ext | Uplcrane_v2 -> true
   | Cardano_uplc_v1 | Cardano_uplc_v2 | Cardano_uplc_v3 -> false
 
 let allows_uplcrane_ext = function
-  | Uplcrane_v1_ext -> true
+  | Uplcrane_v1_ext | Uplcrane_v2 -> true
   | _ -> false
+
+let allows_uplcrane_v2 = function Uplcrane_v2 -> true | _ -> false
 
 (** Entry shape: Plutus V3 validators vs uplcrane [main] forms. *)
 type entry_mode = Validator_v3 | Main_zero | Main_string
@@ -210,7 +215,7 @@ let extract_target_flags ~value_options args =
               (1,
                Printf.sprintf
                  "unknown target %S (expected cardano-uplc-v3, \
-                  uplcrane-v1, or uplcrane-v1-ext)"
+                  uplcrane-v1, uplcrane-v1-ext, or uplcrane-v2)"
                  value))
     | attached :: rest
       when String.length attached > 9
@@ -223,7 +228,7 @@ let extract_target_flags ~value_options args =
               (1,
                Printf.sprintf
                  "unknown target %S (expected cardano-uplc-v3, \
-                  uplcrane-v1, or uplcrane-v1-ext)"
+                  uplcrane-v1, uplcrane-v1-ext, or uplcrane-v2)"
                  value))
     | "--flat" :: rest -> go target true acc rest
     | opt :: value :: rest when List.mem opt value_options ->
