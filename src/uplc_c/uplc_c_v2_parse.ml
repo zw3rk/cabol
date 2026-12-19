@@ -30,6 +30,16 @@ let take s = let t = peek s in s.pos <- s.pos + 1; t
 let is s spelling = match (peek s).L.kind with L.Id x | L.Symbol x -> x = spelling | _ -> false
 let accept s spelling = if is s spelling then (ignore (take s); true) else false
 let expect s spelling = if not (accept s spelling) then fail (at s) ("Expected '" ^ spelling ^ "'")
+(* The shared lexer merges adjacent closers into the []] attribute
+   token, so [a[b[i]]] lexes with one []]] token. Splitting it here
+   lets nested subscripts parse: consume the first bracket virtually
+   by rewriting the token to a single ']'. *)
+let expect_close_bracket s =
+  if accept s "]" then ()
+  else if is s "]]" then begin
+    let t = peek s in
+    s.tokens.(s.pos) <- { t with L.kind = L.Symbol "]" }
+  end else fail (at s) "Expected ']'"
 let kind_at s i = if i < Array.length s.tokens then s.tokens.(i).L.kind else L.Eof
 
 let reserved =
@@ -243,9 +253,10 @@ and unary s =
       if accept s "(" then begin
         let saved = s.pos in
         (try
-           let sp = specifier s in ignore (declarator s);
+           let sp = specifier s in
+           let d = declarator s in
            expect s ")";
-           mk start (SizeofTy sp.sty)
+           mk start (SizeofTy (d.wrap sp.sty))
          with Parse_error _ ->
            s.pos <- saved;
            let e = expression s 1 in
@@ -306,7 +317,7 @@ and postfix s (value : expr) =
     end else if accept s "->" then begin
       let name, _ = identifier s in loop (mk value.at (Arrow (value, name)))
     end else if accept s "[" then begin
-      let idx = parse_assign s in expect s "]";
+      let idx = parse_assign s in expect_close_bracket s;
       loop (mk value.at (Index (value, idx)))
     end else if accept s "(" then begin
       let rec args acc =
@@ -348,14 +359,37 @@ and specifier s : spec =
   note_attrs ();
   let start = at s in
   let sign = ref 0 in (* -1 unsigned, 1 signed *)
+  (* C type words may appear in any order ([long unsigned int],
+     [unsigned long long]); gather the integer-word run first. *)
+  let n_long = ref 0 and saw_short = ref false and saw_char = ref false
+  and saw_int = ref false in
   let rec words () =
     match (peek s).L.kind with
     | L.Id "signed" -> ignore (take s); sign := 1; words ()
     | L.Id "unsigned" -> ignore (take s); sign := -1; words ()
+    | L.Id "long" -> ignore (take s); incr n_long; words ()
+    | L.Id "short" -> ignore (take s); saw_short := true; words ()
+    | L.Id "char" -> ignore (take s); saw_char := true; words ()
+    | L.Id "int" -> ignore (take s); saw_int := true; words ()
     | _ -> ()
-  in words ();
-  let tz = take s in
+  in
+  let peek_is_int_word =
+    match (peek s).L.kind with
+    | L.Id ("signed" | "unsigned" | "long" | "short" | "char" | "int") -> true
+    | _ -> false
+  in
+  if peek_is_int_word then words ();
+  let tz = if peek_is_int_word then (match (peek s).L.kind with L.Id w -> { L.kind = L.Id w; at = at s } | _ -> peek s) else take s in
   let base : ty =
+    if peek_is_int_word then
+      if !saw_char then int_ty 8 (!sign >= 0)
+      else if !saw_short then int_ty 16 (!sign >= 0)
+      else if !n_long >= 2 then int_ty 64 (!sign >= 0)
+      else if !n_long = 1 then begin
+        (* ILP32 wasm32: [long] is 32-bit, [long long] is 64-bit. *)
+        ignore !saw_int; int_ty 32 (!sign >= 0)
+      end else int_ty 32 (!sign >= 0)
+    else
     match tz.L.kind with
     | L.Id "void" -> Void
     | L.Id "float" -> FloatTy 32
@@ -377,6 +411,9 @@ and specifier s : spec =
               | None -> fail tz.at ("Expected C type, found " ^ name)))
     | _ -> fail tz.at "Expected C type"
   in
+  note_attrs ();
+  (* post-type qualifiers: [char const *p] *)
+  qualifiers ();
   note_attrs ();
   { sty = base; sconst = !is_const; sstatic = !is_static; sextern = !is_extern;
     stypedef = !is_typedef; sexport = !export_loop; spacked = !packed }
@@ -493,8 +530,8 @@ and declarator (s : state) : declarator =
       if accept s "static" then ();
       ignore (accept s "const");
       let len =
-        if is s "]" then -1 else Z.to_int (constant s (parse_assign s)) in
-      expect s "]";
+        if is s "]" || is s "]]" then -1 else Z.to_int (constant s (parse_assign s)) in
+      expect_close_bracket s;
       let len = if len < -1 then fail (at s) "Negative array size" else len in
       suffixes := (fun (t : ty) -> Array (t, len)) :: !suffixes;
       suffix_loop ()
@@ -737,7 +774,87 @@ let top_declaration s : declaration list =
     end
   end
 
+(* [clang -E] output can carry foreign [#pragma] directives the shared
+   preprocessor does not know (PureDOOM emits MSVC-style
+   [#pragma warning(...)]). The v2 frontend drops pragma lines whose
+   directive word is not one the shared preprocessor handles, keeping
+   line numbers intact; the Cardano V3 frontend is unaffected. *)
+let drop_unknown_pragmas source =
+  let known = [ "target"; "blaster"; "test"; "pack" ] in
+  let lines = String.split_on_char '\n' source in
+  let buf = Buffer.create (String.length source) in
+  let first = ref true in
+  List.iter
+    (fun line ->
+      if not !first then Buffer.add_char buf '\n';
+      first := false;
+      let trimmed = String.trim line in
+      let drop =
+        String.starts_with ~prefix:"#pragma" trimmed
+        && (let rest = String.trim (String.sub trimmed 7 (String.length trimmed - 7)) in
+            let endw = ref 0 in
+            while !endw < String.length rest
+                  && (let c = rest.[!endw] in
+                      (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c = '_') do
+              incr endw
+            done;
+            not (List.mem (String.sub rest 0 !endw) known))
+      in
+      if drop then () else Buffer.add_string buf line)
+    lines;
+  Buffer.contents buf
+
+(* [.867] leading-dot float literals: the shared lexer only starts a
+   number at a digit. Insert a [0] before a [.digit] that does not
+   follow an identifier/digit/dot (member access, [1.5], [...]) and is
+   outside any string/character literal. Runs before the shared
+   preprocessor so source origins stay consistent. *)
+let fix_leading_dot_floats source =
+  let n = String.length source in
+  let buf = Buffer.create n in
+  let quote = ref '\x00' in
+  let prev = ref '\x00' in
+  let is_digit c = c >= '0' && c <= '9' in
+  let is_ident c =
+    (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c = '_'
+  in
+  let i = ref 0 in
+  while !i < n do
+    let c = source.[!i] in
+    if !quote <> '\x00' then begin
+      Buffer.add_char buf c;
+      if c = '\\' && !i + 1 < n then begin
+        Buffer.add_char buf source.[!i + 1];
+        prev := source.[!i + 1];
+        i := !i + 2
+      end else begin
+        if c = !quote then quote := '\x00';
+        prev := c;
+        incr i
+      end
+    end else if c = '"' || c = '\'' then begin
+      Buffer.add_char buf c;
+      quote := c;
+      prev := c;
+      incr i
+    end else if
+      c = '.' && !i + 1 < n && is_digit source.[!i + 1]
+      && not (is_ident !prev || !prev = '.')
+    then begin
+      Buffer.add_char buf '0';
+      Buffer.add_char buf '.';
+      prev := '.';
+      incr i
+    end else begin
+      Buffer.add_char buf c;
+      prev := c;
+      incr i
+    end
+  done;
+  Buffer.contents buf
+
 let parse ~filename ?include_dirs source =
+  let source = fix_leading_dot_floats (drop_unknown_pragmas source) in
   match Uplc_c_preprocess.preprocess ~filename ?include_dirs source with
   | Error d -> Error d
   | Ok processed ->

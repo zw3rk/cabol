@@ -65,14 +65,11 @@ type pctx = {
   max_frame : int;
   max_args : int;
   export_fns : int list;
+  doom_abi : bool; (* doom_guest_* exports present: host Constr0 ABI *)
+  stack_top : int;
 }
 
 let fail_unreach msg = fail { filename = "<uplcrane-v2>"; line_start = 1; line_end = 1; col_start = 0; col_end = 0 } msg
-
-let lookup_struct ctx tag =
-  match Hashtbl.find_opt ctx.structs tag with
-  | Some d -> d
-  | None -> fail_unreach ("unknown struct/union tag " ^ tag)
 
 (* ---------- type layout (ILP32, packed-aware) ---------- *)
 
@@ -131,12 +128,14 @@ and struct_layout_of ctx ty =
       in
       Some (flat, align_up max_sz (min max_al pack), min max_al pack)
   | Named tag ->
-      let d = lookup_struct ctx tag in
-      let ty' =
-        if d.skind = `Struct then Struct (tag, d.sfields, d.spack)
-        else Union (tag, d.sfields, d.spack)
-      in
-      struct_layout_of ctx ty'
+      (match Hashtbl.find_opt ctx.structs tag with
+       | None -> None (* enum tag: no aggregate layout *)
+       | Some d ->
+           let ty' =
+             if d.skind = `Struct then Struct (tag, d.sfields, d.spack)
+             else Union (tag, d.sfields, d.spack)
+           in
+           struct_layout_of ctx ty')
   | _ -> None
 
 and size_align ctx ty =
@@ -150,17 +149,23 @@ and size_align ctx ty =
       if len < 0 then fail_unreach "incomplete array type has no size";
       let sz, al = size_align ctx el in
       (sz * len, al)
-  | (Struct _ | Union _ | Named _) ->
+  | (Struct _ | Union _) ->
       (match struct_layout_of ctx ty with
        | Some (_, total, al) -> (total, al)
        | None -> fail_unreach "bad aggregate type")
+  | Named _ ->
+      (match struct_layout_of ctx ty with
+       | Some (_, total, al) -> (total, al)
+       | None -> (4, 4)) (* enum tag *)
 
 let resolve ctx ty =
   match ty with
   | Named tag ->
-      let d = lookup_struct ctx tag in
-      if d.skind = `Struct then Struct (tag, d.sfields, d.spack)
-      else Union (tag, d.sfields, d.spack)
+      (match Hashtbl.find_opt ctx.structs tag with
+       | Some d ->
+           if d.skind = `Struct then Struct (tag, d.sfields, d.spack)
+           else Union (tag, d.sfields, d.spack)
+       | None -> i32_ty) (* enum tag *)
   | t -> t
 
 let ty_size ctx ty = size_align ctx ty |> fst
@@ -258,6 +263,9 @@ let contains_goto_or_label (s : stmt) =
 
 (* ---------- constant evaluation (initializers, case labels, sizes) ---------- *)
 
+let f64_bits_z f = Z.of_int64 (Int64.bits_of_float f)
+let f32_bits_z f = Z.of_int32 (Int32.bits_of_float f)
+
 let trunc_z_to_ty z ty =
   match ty with
   | Int { bits; signed; is_bool } ->
@@ -294,8 +302,16 @@ let rec const_addr ctx e =
             | None -> fail e.at ("constant address of unknown name " ^ n)))
   | StringLit s -> Z.of_int (string_addr ctx s)
   | Member (base, field) ->
-      let _ = base in
-      fail e.at ("unsupported constant member address: " ^ field)
+      let bty = resolve ctx (const_infer_ty ctx base) in
+      let off =
+        match struct_layout_of ctx bty with
+        | Some (fields, _, _) ->
+            (match List.find_opt (fun (n, _, _) -> n = field) fields with
+             | Some (_, _, o) -> o
+             | None -> fail e.at ("no field " ^ field))
+        | None -> fail e.at "constant member of non-aggregate"
+      in
+      Z.add (const_addr ctx base) (Z.of_int off)
   | Index (base, idx) ->
       let base_ty = const_infer_ty ctx base in
       let elem = match resolve ctx base_ty with Array (el, _) -> el | Ptr el -> el | _ -> fail e.at "constant index base" in
@@ -347,10 +363,70 @@ and field_ty_of ctx agg field at =
        | None -> fail at ("no field " ^ field))
   | None -> fail at "field access on non-aggregate"
 
+and const_float_opt ctx e : float option =
+  match e.node with
+  | FloatLit f -> Some f
+  | Cast (t, a) ->
+      (match resolve ctx t with
+       | FloatTy _ ->
+           (match const_float_opt ctx a with
+            | Some f -> Some f
+            | None ->
+                (try Some (Z.to_float (const_eval ctx a)) with V2Error _ -> None))
+       | _ -> const_float_opt ctx a)
+  | Unary ("-", a) -> Option.map (fun f -> -.f) (const_float_opt ctx a)
+  | Unary ("+", a) -> const_float_opt ctx a
+  | Binary (op, a, b) ->
+      let fa = const_float_opt ctx a and fb = const_float_opt ctx b in
+      if fa = None && fb = None then None
+      else begin
+        let va =
+          match fa with
+          | Some f -> Some f
+          | None -> (try Some (Z.to_float (const_eval ctx a)) with V2Error _ -> None)
+        in
+        let vb =
+          match fb with
+          | Some f -> Some f
+          | None -> (try Some (Z.to_float (const_eval ctx b)) with V2Error _ -> None)
+        in
+        match va, vb with
+        | Some x, Some y ->
+            Some
+              (match op with
+               | "+" -> x +. y | "-" -> x -. y | "*" -> x *. y | "/" -> x /. y
+               | "==" -> if x = y then 1.0 else 0.0
+               | "!=" -> if x <> y then 1.0 else 0.0
+               | "<" -> if x < y then 1.0 else 0.0
+               | "<=" -> if x <= y then 1.0 else 0.0
+               | ">" -> if x > y then 1.0 else 0.0
+               | ">=" -> if x >= y then 1.0 else 0.0
+               | _ -> 0.0)
+        | _ -> None
+      end
+  | Ternary (c, a, b) ->
+      (try
+         if Z.equal (const_eval ctx c) Z.zero then const_float_opt ctx b
+         else const_float_opt ctx a
+       with V2Error _ -> None)
+  | _ -> None
+
+and has_float_syntax (e : expr) : bool =
+  match e.node with
+  | FloatLit _ -> true
+  | Cast (FloatTy _, _) -> true
+  | Cast (_, a) | Unary (_, a) | SizeofExpr a | Member (a, _) | Arrow (a, _) ->
+      has_float_syntax a
+  | Binary (_, a, b) | Index (a, b) | Assign (_, a, b) | Comma (a, b) ->
+      has_float_syntax a || has_float_syntax b
+  | Ternary (a, b, c) -> has_float_syntax a || has_float_syntax b || has_float_syntax c
+  | Call _ | InitList _ -> false
+  | _ -> false
+
 and const_eval ctx e =
   match e.node with
   | IntLit z -> z
-  | FloatLit _ -> fail e.at "floating constant is unsupported in the uplcrane-v2 backend"
+  | FloatLit f -> f64_bits_z f
   | StringLit s -> Z.of_int (string_addr ctx s)
   | Name n ->
       (match Hashtbl.find_opt ctx.enum_consts n with
@@ -368,8 +444,14 @@ and const_eval ctx e =
                            | Some init -> trunc_z_to_ty (const_eval ctx init) g.gi_ty
                            | None -> Z.zero))
                  | None -> fail e.at ("unknown constant name " ^ n))))
-  | Unary ("-", a) -> Z.neg (const_eval ctx a)
-  | Unary ("+", a) -> const_eval ctx a
+  | Unary ("-", a) ->
+      (match const_float_opt ctx e with
+       | Some f when has_float_syntax e -> f64_bits_z f
+       | _ -> Z.neg (const_eval ctx a))
+  | Unary ("+", a) ->
+      (match const_float_opt ctx e with
+       | Some f when has_float_syntax e -> f64_bits_z f
+       | _ -> const_eval ctx a)
   | Unary ("~", a) -> Z.lognot (const_eval ctx a)
   | Unary ("!", a) -> if Z.equal (const_eval ctx a) Z.zero then Z.one else Z.zero
   | Unary ("&", a) ->
@@ -378,6 +460,11 @@ and const_eval ctx e =
        | _ -> const_addr ctx a)
   | Unary ("*", a) -> const_eval ctx a
   | Binary (op, a, b) ->
+      (match const_float_opt ctx e with
+       | Some f when has_float_syntax e
+                   && List.mem op [ "+"; "-"; "*"; "/"; "=="; "!="; "<"; "<="; ">"; ">=" ] ->
+           f64_bits_z f
+       | _ ->
       let x = const_eval ctx a and y = const_eval ctx b in
       (match op with
        | "+" -> Z.add x y | "-" -> Z.sub x y | "*" -> Z.mul x y
@@ -394,11 +481,97 @@ and const_eval ctx e =
        | ">=" -> if Z.compare x y >= 0 then Z.one else Z.zero
        | "&&" -> if Z.equal x Z.zero || Z.equal y Z.zero then Z.zero else Z.one
        | "||" -> if Z.equal x Z.zero && Z.equal y Z.zero then Z.zero else Z.one
-       | _ -> fail e.at ("unsupported constant operator " ^ op))
-  | Cast (t, a) -> trunc_z_to_ty (const_eval ctx a) (resolve ctx t)
+       | _ -> fail e.at ("unsupported constant operator " ^ op)))
+  | Cast (t, a) ->
+      let rt = resolve ctx t in
+      (match rt with
+       | FloatTy 64 ->
+           f64_bits_z
+             (match const_float_opt ctx e with
+              | Some f -> f
+              | None -> Z.to_float (const_eval ctx a))
+       | FloatTy 32 ->
+           f32_bits_z
+             (match const_float_opt ctx e with
+              | Some f -> f
+              | None -> Z.to_float (const_eval ctx a))
+       | _ ->
+           (match const_float_opt ctx a with
+            | Some f when has_float_syntax a ->
+                trunc_z_to_ty (Z.of_int64 (Int64.of_float f)) rt
+            | _ -> trunc_z_to_ty (const_eval ctx a) rt))
   | SizeofTy t -> Z.of_int (ty_size ctx t)
   | SizeofExpr a -> Z.of_int (ty_size ctx (const_infer_ty ctx a))
-  | Ternary (c, a, b) -> if Z.equal (const_eval ctx c) Z.zero then const_eval ctx b else const_eval ctx a
+  | Ternary (c, a, b) ->
+      (match const_float_opt ctx e with
+       | Some f when has_float_syntax e -> f64_bits_z f
+       | _ ->
+           if Z.equal (const_eval ctx c) Z.zero then const_eval ctx b
+           else const_eval ctx a)
+  | Index (base, idx) ->
+      let el_ty = const_infer_ty ctx e in
+      (match resolve ctx el_ty with
+       | Ptr _ | Array _ | Struct _ | Union _ -> const_addr ctx e
+       | _ ->
+           (* scalar element of a global initializer list / string *)
+           let i = Z.to_int (const_eval ctx idx) in
+           (match base.node with
+            | StringLit s ->
+                if i >= 0 && i < String.length s then Z.of_int (Char.code s.[i])
+                else Z.zero
+            | Name n ->
+                (match Hashtbl.find_opt ctx.gmap n with
+                 | Some g ->
+                     (match g.gi_init with
+                      | Some init ->
+                          (match init.node with
+                           | InitList items ->
+                               if i >= 0 && i < List.length items then
+                                 const_eval ctx (snd (List.nth items i))
+                               else Z.zero
+                           | StringLit s ->
+                               if i >= 0 && i < String.length s then
+                                 Z.of_int (Char.code s.[i])
+                               else Z.zero
+                           | _ -> Z.zero)
+                      | None -> Z.zero)
+                 | None -> fail e.at ("constant index of unknown " ^ n))
+            | _ -> fail e.at "not a constant expression"))
+  | Member (base, field) ->
+      let fty = const_infer_ty ctx e in
+      (match resolve ctx fty with
+       | Ptr _ | Array _ | Struct _ | Union _ -> const_addr ctx e
+       | _ ->
+           (match base.node with
+            | Name n ->
+                (match Hashtbl.find_opt ctx.gmap n with
+                 | Some g ->
+                     (match g.gi_init with
+                      | Some init when (match init.node with InitList _ -> true | _ -> false) ->
+                          let items = (match init.node with InitList items -> items | _ -> []) in
+                          let target_pos =
+                            match struct_layout_of ctx (resolve ctx (const_infer_ty ctx base)) with
+                            | Some (fields, _, _) ->
+                                let rec go i = function
+                                  | [] -> -1
+                                  | (n, _, _) :: _ when n = field -> i
+                                  | _ :: tl -> go (i + 1) tl
+                                in
+                                go 0 fields
+                            | None -> -1
+                          in
+                          let rec find pos = function
+                            | [] -> Z.zero
+                            | (Some fn, v) :: _ when fn = field -> const_eval ctx v
+                            | (None, v) :: tl ->
+                                if pos = target_pos then const_eval ctx v
+                                else find (pos + 1) tl
+                            | _ :: tl -> find (pos + 1) tl
+                          in
+                          find 0 items
+                      | _ -> Z.zero)
+                 | None -> fail e.at ("constant member of unknown " ^ n))
+            | _ -> fail e.at "not a constant expression"))
   | _ -> fail e.at "not a constant expression"
 
 (* ---------- UPLC term helpers ---------- *)
@@ -444,9 +617,11 @@ let z2_63 = Z.of_string "9223372036854775808"
 let z2_64 = Z.of_string "18446744073709551616"
 
 let wrap64 t =
+  (* ((v + 2^63) mod 2^64) - 2^63: two's-complement wrap of the
+     mathematical integer [v] into signed i64 range. *)
   bind t (fun v ->
     bind (capp U.ModInteger [ add_int v (cint z2_63); cint z2_64 ]) (fun y ->
-      ite (lt_int y (cint z2_63)) y (sub_int y (cint z2_64))))
+      sub_int y (cint z2_63)))
 
 let to_u64_math t =
   bind t (fun v ->
@@ -507,12 +682,224 @@ let decl_slot ctx (info : decl_info) : slot =
 
 let resolved_ty ctx ty = resolve ctx.pctx ty
 
+(* Z combinator in the exact shape uplcrane recognizes (Z1):
+   half = \x.\v. f (\_ -> x x v) form from ir.rs is_z_half. *)
+let z_comb () =
+  let f = fresh "zf" in
+  let mk_half () =
+    let x = fresh "zx" in
+    let v = fresh "zv" in
+    U.Lambda
+      ( x,
+        U.Apply
+          ( var f,
+            U.Lambda (v, U.Apply (U.Apply (var x, var x), var v)) ) )
+  in
+  U.Lambda (f, U.Apply (mk_half (), mk_half ()))
+
+let pow2_term _ctx nterm =
+  (* nterm: canonical small nonnegative integer term (already bound by caller
+     when reused); returns 2^n as integer. *)
+  let recn = fresh "powrec" and accn = fresh "powacc" and in_ = fresh "pown" in
+  let body =
+    ite (is_zero_bool (var in_)) (var accn)
+      (U.Apply
+         (U.Apply (var recn, mul_int (var accn) (cint_i 2)), sub_int (var in_) cone))
+  in
+  U.Apply
+    (U.Apply (U.Apply (z_comb (), U.Lambda (recn, U.Lambda (accn, U.Lambda (in_, body)))), cone),
+     capp U.ModInteger [ nterm; cint_i 64 ])
+
+(* ---------- floating point (raw-bits integers, F32/F64 builtins) ---------- *)
+
+let f64_one_bits = f64_bits_z 1.0
+let f32_one_bits = f32_bits_z 1.0
+
+let case2 t f =
+  let a = fresh "c2a" and b = fresh "c2b" in
+  U.Case (t, [ U.Lambda (a, U.Lambda (b, f (var a) (var b))) ])
+
+let z2_52 = Z.of_string "4503599627370496"
+let z2_53 = Z.of_string "9007199254740992"
+
+(* Mathematical integer [x] (signed for signed sources, unsigned math
+   otherwise) -> signed i64 pattern holding IEEE-754 double bits.
+   Exact for |x| < 2^53; larger magnitudes round toward zero by
+   repeated halving. *)
+let int_to_f64_bits xt =
+  bind xt (fun xv ->
+    let recn = fresh "i2frec" and un = fresh "i2fu" and en = fresh "i2fe" in
+    let call_rec u e =
+      U.Apply (U.Apply (var recn, u), e)
+    in
+    let body =
+      ite (lt_int (cint z2_53) (add_int (var un) cone))
+        (call_rec (capp U.DivideInteger [ var un; cint_i 2 ]) (add_int (var en) cone))
+        (ite (is_zero_bool (var un)) (U.Constr (0, [ var un; var en ]))
+           (ite (lt_int (var un) (cint z2_52))
+              (call_rec (mul_int (var un) (cint_i 2)) (sub_int (var en) cone))
+              (U.Constr (0, [ var un; var en ]))))
+    in
+    (* xv is signed math here; magnitude via ite, sign remembered *)
+    bind (ite (lt_int xv czero) (sub_int czero xv) xv) (fun mag ->
+      let loop2 =
+        U.Apply
+          (U.Apply
+             (U.Apply (z_comb (), U.Lambda (recn, U.Lambda (un, U.Lambda (en, body)))), mag),
+           czero)
+      in
+      ite (is_zero_bool mag) czero
+        (case2 loop2 (fun us e ->
+             let bits_math =
+               (* u_scaled in [2^52, 2^53): value = (u_scaled / 2^52) *
+                  2^(52+e), so the exponent field is e + 52 + 1023. *)
+               add_int
+                 (mul_int (add_int e (cint_i 1075)) (cint z2_52))
+                 (sub_int us (cint z2_52))
+             in
+             bind bits_math (fun bm ->
+               let with_sign =
+                 ite (lt_int xv czero) (add_int bm (cint z2_63)) bm
+               in
+               ite (lt_int with_sign (cint z2_63)) with_sign
+                 (sub_int with_sign (cint z2_64)))))))
+
+(* Signed i64 pattern of double bits -> mathematical integer, truncated
+   toward zero. Inf/NaN exponent yields 0 (C overflow is UB there). *)
+let f64_bits_to_int_math bt =
+  bind bt (fun bv ->
+    bind (to_u64_math bv) (fun um ->
+      let expf = capp U.ModInteger [ capp U.DivideInteger [ um; cint z2_52 ]; cint_i 2048 ] in
+      let frac = capp U.ModInteger [ um; cint z2_52 ] in
+      let mant = add_int frac (cint z2_52) in
+      let e = sub_int expf (cint_i 1023) in
+      bind e (fun ev ->
+        bind mant (fun mv ->
+          let mag =
+            (* mant in [2^52, 2^53): result = mant * 2^(e-52) truncated.
+               Shifts are kept within pow2_term's mod-64 range; wider
+               shifts saturate to 0 (down) or a large sentinel (up). *)
+            ite (capp U.EqualsInteger [ expf; cint_i 2047 ]) czero
+              (ite (lt_int ev (cint_i (-52))) czero
+                 (ite (lt_int ev (cint_i (-11)))
+                    (ite (lt_int ev czero) czero
+                       (capp U.DivideInteger
+                          [ mv; pow2_term () (sub_int (cint_i 52) ev) ]))
+                    (ite (lt_int ev czero)
+                       (capp U.DivideInteger
+                          [ mv; pow2_term () (sub_int (cint_i 52) ev) ])
+                       (ite (lt_int ev (cint_i 52))
+                          (capp U.DivideInteger
+                             [ mv; pow2_term () (sub_int (cint_i 52) ev) ])
+                          (ite (lt_int ev (cint_i 64))
+                             (mul_int mv (pow2_term () (sub_int ev (cint_i 52))))
+                             (mul_int mv (pow2_term () (cint_i 63))))))))
+          in
+          bind mag (fun mg ->
+            ite (lt_int um (cint z2_63)) mg (sub_int czero mg))))))
+
+let f32_bits_to_f64_bits bt =
+  bind bt (fun bv ->
+    bind (to_u32 bv) (fun um ->
+      let sign = capp U.DivideInteger [ um; cint (Z.of_string "2147483648") ] in
+      let expf = capp U.ModInteger
+          [ capp U.DivideInteger [ um; cint_i 8388608 ]; cint_i 256 ] in
+      let frac = capp U.ModInteger [ um; cint_i 8388608 ] in
+      bind sign (fun sv ->
+        bind expf (fun ev ->
+          bind frac (fun fv ->
+            let normal =
+              let exp64 = add_int (sub_int ev (cint_i 127)) (cint_i 1023) in
+              add_int (mul_int exp64 (cint z2_52)) (mul_int fv (cint_i 536870912))
+            in
+            let widened =
+              ite (is_zero_bool ev)
+                (ite (is_zero_bool fv) czero
+                   (bind (int_to_f64_bits fv) (fun ib ->
+                      sub_int (to_u64_math ib) (mul_int (cint_i 149) (cint z2_52)))))
+                normal
+            in
+            bind widened (fun wm ->
+              let with_sign = add_int wm (mul_int sv (cint z2_63)) in
+              ite (lt_int with_sign (cint z2_63)) with_sign
+                (sub_int with_sign (cint z2_64))))))))
+
+let f64_bits_to_f32_bits bt =
+  bind bt (fun bv ->
+    bind (to_u64_math bv) (fun um ->
+      let sign = capp U.DivideInteger [ um; cint z2_63 ] in
+      let expf = capp U.ModInteger [ capp U.DivideInteger [ um; cint z2_52 ]; cint_i 2048 ] in
+      let frac = capp U.ModInteger [ um; cint z2_52 ] in
+      let e = sub_int expf (cint_i 1023) in
+      bind sign (fun sv ->
+        bind e (fun ev ->
+          bind frac (fun fv ->
+            let sign32 = mul_int sv (cint_i 2147483648) in
+            let shifted = capp U.DivideInteger [ fv; cint_i 536870912 ] in
+            let dropped = capp U.ModInteger [ fv; cint_i 536870912 ] in
+            let mant_r =
+              bind shifted (fun sh ->
+                bind dropped (fun dr ->
+                  let up =
+                    ite (lt_int (cint_i 268435456) dr) cone
+                      (ite (capp U.EqualsInteger [ dr; cint_i 268435456 ])
+                         (capp U.ModInteger [ sh; cint_i 2 ])
+                         czero)
+                  in
+                  add_int sh up))
+            in
+            bind mant_r (fun mr ->
+              let exp32 = add_int ev (cint_i 127) in
+              let carry =
+                ite (lt_int mr (cint_i 8388608))
+                  (add_int (mul_int exp32 (cint_i 8388608)) mr)
+                  (mul_int (add_int exp32 cone) (cint_i 8388608))
+              in
+              let bits32 =
+                ite (capp U.EqualsInteger [ expf; cint_i 2047 ])
+                  (add_int (cint_i 2139095040) (mul_int sv (cint_i 2147483648)))
+                  (ite (lt_int ev (cint_i (-126))) sign32
+                     (ite (lt_int (cint_i 127) ev)
+                        (add_int (cint_i 2139095040) sign32)
+                        (add_int sign32 carry)))
+              in
+              bind bits32 (fun b32 ->
+                ite (lt_int b32 (cint_i 2147483648)) b32
+                  (sub_int b32 (cint (Z.of_string "4294967296"))))))))))
+
+let float_common_ty pctx a b =
+  match resolve pctx a, resolve pctx b with
+  | FloatTy 64, _ | _, FloatTy 64 -> FloatTy 64
+  | FloatTy 32, _ | _, FloatTy 32 -> FloatTy 32
+  | _ -> FloatTy 64
+
 (* Convert a value term (canonical for [from]) to the canonical form of
    integer/pointer type [to]. Aggregates/floats are handled by callers. *)
 let rec convert ctx t from to_ty =
   ignore ctx;
   let from = resolve ctx.pctx from and to_ty = resolve ctx.pctx to_ty in
+  (* Float sources: widen/narrow between float widths, or truncate to a
+     mathematical integer that the integer arms below then wrap. *)
+  let t, from =
+    match from, to_ty with
+    | FloatTy 64, FloatTy _ -> (t, from)
+    | FloatTy 64, _ -> (f64_bits_to_int_math t, i64_ty)
+    | FloatTy 32, FloatTy 32 -> (t, from)
+    | FloatTy 32, FloatTy 64 -> (f32_bits_to_f64_bits t, FloatTy 64)
+    | FloatTy 32, _ -> (f64_bits_to_int_math (f32_bits_to_f64_bits t), i64_ty)
+    | _, _ -> (t, from)
+  in
   match to_ty with
+  | FloatTy 64 ->
+      (match from with
+       | FloatTy 64 -> t
+       | FloatTy 32 -> f32_bits_to_f64_bits t
+       | _ -> int_to_f64_bits t)
+  | FloatTy 32 ->
+      (match from with
+       | FloatTy 32 -> t
+       | FloatTy 64 -> f64_bits_to_f32_bits t
+       | _ -> f64_bits_to_f32_bits (int_to_f64_bits t))
   | Int { bits = 64; signed = true; _ } ->
       (match from with
        | Int { bits = 32; signed = false; _ } -> to_u32 t
@@ -563,40 +950,12 @@ let field_layout ctx ty field at =
        | None -> fail at ("no field " ^ field))
   | None -> fail at "field access on a non-aggregate value"
 
-(* Z combinator in the exact shape uplcrane recognizes (Z1):
-   half = \x.\v. f (\_ -> x x v) form from ir.rs is_z_half. *)
-let z_comb () =
-  let f = fresh "zf" in
-  let mk_half () =
-    let x = fresh "zx" in
-    let v = fresh "zv" in
-    U.Lambda
-      ( x,
-        U.Apply
-          ( var f,
-            U.Lambda (v, U.Apply (U.Apply (var x, var x), var v)) ) )
-  in
-  U.Lambda (f, U.Apply (mk_half (), mk_half ()))
-
-let pow2_term _ctx nterm =
-  (* nterm: canonical small nonnegative integer term (already bound by caller
-     when reused); returns 2^n as integer. *)
-  let recn = fresh "powrec" and accn = fresh "powacc" and in_ = fresh "pown" in
-  let body =
-    ite (is_zero_bool (var in_)) (var accn)
-      (U.Apply
-         (U.Apply (var recn, mul_int (var accn) (cint_i 2)), sub_int (var in_) cone))
-  in
-  U.Apply
-    (U.Apply (U.Apply (z_comb (), U.Lambda (recn, U.Lambda (accn, U.Lambda (in_, body)))), cone),
-     capp U.ModInteger [ nterm; cint_i 64 ])
-
 (* ---------- type inference (for sizeof / lvalue disambiguation) ---------- *)
 
 let rec infer_ty ctx e =
   match e.node with
   | IntLit z -> magnitude_ty z
-  | FloatLit _ -> FloatTy 32
+  | FloatLit _ -> FloatTy 64
   | StringLit _ -> Ptr (int_ty 8 false)
   | Name n ->
       (match lookup_env ctx n with
@@ -641,6 +1000,7 @@ let rec infer_ty ctx e =
       else begin
         let ta = resolved_ty ctx (infer_ty ctx a) and tb = resolved_ty ctx (infer_ty ctx b) in
         match ta, tb with
+        | FloatTy _, _ | _, FloatTy _ -> float_common_ty ctx.pctx ta tb
         | Ptr _, Ptr _ when op = "-" -> i64_ty
         | Ptr _, _ -> ta
         | _, Ptr _ -> tb
@@ -651,6 +1011,7 @@ let rec infer_ty ctx e =
       (match resolved_ty ctx ta, resolved_ty ctx tb with
        | (Ptr _) as t, _ -> t
        | _, ((Ptr _) as t) -> t
+       | FloatTy _, _ | _, FloatTy _ -> float_common_ty ctx.pctx ta tb
        | _ -> common_int_ty ctx.pctx ta tb)
   | Cast (t, _) -> t
   | Assign (_, lhs, _) -> infer_ty ctx lhs
@@ -738,8 +1099,7 @@ let rec gen_addr ctx e : U.term * ty =
 and gen_expr ctx e : U.term * ty =
   match e.node with
   | IntLit z -> (cint z, magnitude_ty z)
-  | FloatLit f ->
-      (cint_i (Int32.to_int (Int32.bits_of_float f)), FloatTy 32)
+  | FloatLit f -> (cint (f64_bits_z f), FloatTy 64)
   | StringLit s -> (cint_i (string_addr ctx.pctx s), Ptr (int_ty 8 false))
   | Name n ->
       (match lookup_env ctx n with
@@ -765,6 +1125,20 @@ and gen_expr ctx e : U.term * ty =
       let addr, ty = gen_addr ctx e in decay_or_load ctx addr ty
   | Unary (op, a) ->
       let av, at = gen_expr ctx a in
+      (match resolved_ty ctx at with
+       | FloatTy bits when op = "-" || op = "+" || op = "!" ->
+           let ct = FloatTy bits in
+           let sub_b = if bits = 64 then U.F64Sub else U.F32Sub in
+           let lt_b = if bits = 64 then U.F64Lt else U.F32Lt in
+           (match op with
+            | "-" -> (capp sub_b [ czero; av ], ct)
+            | "+" -> (convert ctx av at ct, ct)
+            | _ ->
+                (bind av (fun v ->
+                   ite (capp lt_b [ v; czero ]) czero
+                     (ite (capp lt_b [ czero; v ]) czero cone)),
+                 i32_ty))
+       | _ ->
       (match op with
        | "!" -> (bind av (fun v -> ite (is_zero_bool v) cone czero), i32_ty)
        | "+" -> (convert ctx av at i32_ty, i32_ty)
@@ -788,7 +1162,7 @@ and gen_expr ctx e : U.term * ty =
               | Int { bits = 32; signed = false; _ } -> to_u32 (capp U.I32Xor [ v; cone_neg1 ])
               | _ -> capp U.I32Xor [ wrap32 v; cone_neg1 ]),
             ct)
-       | _ -> fail e.at ("unsupported unary operator " ^ op))
+       | _ -> fail e.at ("unsupported unary operator " ^ op)))
   | IncDec (target, delta, is_post) -> incdec_gen ctx target delta is_post e.at
   | Binary (op, a, b) -> binop_gen ctx op a b e.at
   | Assign (op, lhs, rhs) -> assign_gen ctx op lhs rhs e.at
@@ -800,6 +1174,7 @@ and gen_expr ctx e : U.term * ty =
         match resolved_ty ctx at, resolved_ty ctx bt with
         | (Ptr _) as t, _ -> t
         | _, ((Ptr _) as t) -> t
+        | FloatTy _, _ | _, FloatTy _ -> float_common_ty ctx.pctx at bt
         | _ -> common_int_ty ctx.pctx at bt
       in
       let av' = convert ctx av at common and bv' = convert ctx bv bt common in
@@ -842,9 +1217,19 @@ and incdec_gen ctx target delta is_post at =
         let new_raw =
           match ty_r with
           | Ptr _ -> add_int ov delta_term
+          | FloatTy 64 ->
+              capp (if delta >= 0 then U.F64Add else U.F64Sub)
+                [ ov; cint f64_one_bits ]
+          | FloatTy _ ->
+              capp (if delta >= 0 then U.F32Add else U.F32Sub)
+                [ ov; cint f32_one_bits ]
           | _ -> add_int (convert ctx ov ty_r i64_ty) delta_term
         in
-        let new_val = convert ctx new_raw i64_ty ty_r in
+        let new_val =
+          match ty_r with
+          | FloatTy _ -> new_raw
+          | _ -> convert ctx new_raw i64_ty ty_r
+        in
         bind new_val (fun nv ->
           seq (store_term ctx av ty_r nv) (if is_post then ov else nv))))
   in
@@ -854,10 +1239,40 @@ and incdec_gen ctx target delta is_post at =
 and binop_values ctx op (av, aty) (bv, bty) at =
   let aty_r = resolved_ty ctx aty and bty_r = resolved_ty ctx bty in
   let fail_op msg = fail at msg in
-  (match aty_r, bty_r with
-   | FloatTy _, _ | _, FloatTy _ ->
-       fail_op "floating-point arithmetic is unsupported in the uplcrane-v2 backend; use fixed-point"
-   | _ -> ());
+  (* floating-point arithmetic/comparisons on raw-bits integers *)
+  let float_result =
+    match aty_r, bty_r with
+    | FloatTy _, _ | _, FloatTy _ ->
+        let ct = float_common_ty ctx.pctx aty_r bty_r in
+        let bits =
+          match ct with FloatTy b -> b | _ -> fail_op "bad float type"
+        in
+        let av' = convert ctx av aty_r ct and bv' = convert ctx bv bty_r ct in
+        let is_cmp = List.mem op [ "=="; "!="; "<"; "<="; ">"; ">=" ] in
+        let body =
+          bind av' (fun va ->
+            bind bv' (fun vb ->
+              let add_b, sub_b, mul_b, div_b, lt_b =
+                if bits = 64 then (U.F64Add, U.F64Sub, U.F64Mul, U.F64Div, U.F64Lt)
+                else (U.F32Add, U.F32Sub, U.F32Mul, U.F32Div, U.F32Lt)
+              in
+              let lt_xy = capp lt_b [ va; vb ] and lt_yx = capp lt_b [ vb; va ] in
+              (match op with
+               | "+" -> capp add_b [ va; vb ]
+               | "-" -> capp sub_b [ va; vb ]
+               | "*" -> capp mul_b [ va; vb ]
+               | "/" -> capp div_b [ va; vb ]
+               | "<" -> ite lt_xy cone czero
+               | "<=" -> ite lt_yx czero cone
+               | ">" -> ite lt_yx cone czero
+               | ">=" -> ite lt_xy czero cone
+               | "==" -> ite lt_xy czero (ite lt_yx czero cone)
+               | "!=" -> ite lt_xy cone (ite lt_yx cone czero)
+               | _ -> fail_op ("unsupported floating-point operator " ^ op))))
+        in
+        Some (body, if is_cmp then i32_ty else ct)
+    | _ -> None
+  in
   (* pointer arithmetic / comparisons *)
   let ptr_result =
     match aty_r, bty_r, op with
@@ -886,6 +1301,9 @@ and binop_values ctx op (av, aty) (bv, bty) at =
     | _, Ptr _, _ -> fail_op ("unsupported pointer operator " ^ op)
     | _ -> None
   in
+  match float_result with
+  | Some r -> r
+  | None ->
   match ptr_result with
   | Some r -> r
   | None ->
@@ -999,11 +1417,14 @@ and trunc_div64 a b =
     bind b (fun vb ->
       bind (capp U.DivideInteger [ va; vb ]) (fun q ->
         bind (capp U.RemainderInteger [ va; vb ]) (fun r ->
+          (* floor->trunc adjustment when signs differ and r <> 0;
+             LessThanInteger yields Bool, so nest ite instead of
+             EqualsInteger over Bools. *)
           let adjust =
             ite (is_zero_bool r) q
-              (ite
-                 (capp U.EqualsInteger [ capp U.LessThanInteger [ va; czero ]; capp U.LessThanInteger [ czero; vb ] ])
-                 (add_int q cone) q)
+              (ite (lt_int va czero)
+                 (ite (lt_int czero vb) (add_int q cone) q)
+                 (ite (lt_int vb czero) (add_int q cone) q))
           in adjust))))
 
 and trunc_rem64 a b =
@@ -1116,30 +1537,6 @@ let table_right t =
   let a = fresh "tl" and b = fresh "tr" in
   U.Case (t, [ U.Lambda (a, U.Lambda (b, var b)) ])
 
-(* Deep-copy a term with freshly renamed binders (free variables kept).
-   Needed when one subtree is embedded in two dispatch branches. *)
-let rename_fresh term =
-  let rec go env = function
-    | U.TLocated (_, t) -> go env t
-    | U.Var n ->
-        (match List.assoc_opt n env with
-         | Some n' -> U.Var n'
-         | None -> U.Var n)
-    | U.Lambda (n, b) ->
-        let prefix =
-          match n with U.Name (s, _) -> s | U.DeBruijn _ -> "v"
-        in
-        let n' = fresh prefix in
-        U.Lambda (n', go ((n, n') :: env) b)
-    | U.Apply (f, a) -> U.Apply (go env f, go env a)
-    | U.Delay t -> U.Delay (go env t)
-    | U.Force t -> U.Force (go env t)
-    | U.Constr (tag, fields) -> U.Constr (tag, List.map (go env) fields)
-    | U.Case (s, branches) -> U.Case (go env s, List.map (go env) branches)
-    | (U.Constant _ | U.Builtin _ | U.Error) as t -> t
-  in
-  go [] term
-
 let rec dispatch_const ctx table_term lo hi idx args =
   ignore ctx;
   if hi - lo <= 1 then List.fold_left (fun f a -> U.Apply (f, a)) table_term args
@@ -1149,14 +1546,38 @@ let rec dispatch_const ctx table_term lo hi idx args =
     else dispatch_const ctx (table_right table_term) mid hi idx args
   end
 
-let rec dispatch_dyn ctx table_term lo hi idx_var args =
+let dispatch_dyn ctx table_term lo hi idx_var args =
   ignore ctx;
   if hi - lo <= 1 then List.fold_left (fun f a -> U.Apply (f, a)) table_term args
   else begin
-    let mid = lo + ((hi - lo) / 2) in
-    ite (lt_int idx_var (cint_i mid))
-      (dispatch_dyn ctx (table_left (rename_fresh table_term)) lo mid idx_var args)
-      (dispatch_dyn ctx (table_right (rename_fresh table_term)) mid hi idx_var args)
+    (* One loop term per call site walks the balanced table by index
+       range. The previous shape embedded a full ite tree over all
+       leaves at every indirect call site: O(#funcs) term size per
+       site (the dominant blowup on function-pointer-heavy code). *)
+    let recn = fresh "ddrec" and sub = fresh "ddsub" in
+    let lov = fresh "ddlo" and hiv = fresh "ddhi" in
+    let midt =
+      add_int (var lov)
+        (capp U.DivideInteger [ sub_int (var hiv) (var lov); cint_i 2 ])
+    in
+    let leaf = List.fold_left (fun f a -> U.Apply (f, a)) (var sub) args in
+    let call_rec sub' lo' hi' =
+      U.Apply (U.Apply (U.Apply (var recn, sub'), lo'), hi')
+    in
+    let body =
+      bind midt (fun midv ->
+        ite (lt_int (sub_int (var hiv) (var lov)) (cint_i 2)) leaf
+          (ite (lt_int idx_var midv)
+             (call_rec (table_left (var sub)) (var lov) midv)
+             (call_rec (table_right (var sub)) midv (var hiv))))
+    in
+    U.Apply
+      (U.Apply
+         (U.Apply
+            (U.Apply (z_comb (), U.Lambda (recn, U.Lambda (sub, U.Lambda (lov, U.Lambda (hiv, body))))),
+             table_term),
+          cint_i lo),
+       cint_i hi)
   end
 
 let extract_result t =
@@ -1571,7 +1992,9 @@ let rec write_init_term ctx addr_term ty e =
 let lower_decl ctx info k =
   let slot = decl_slot ctx info in
   let addr = slot_addr_term ctx slot in
-  let ty_r = resolved_ty ctx info.dty in
+  (* slot_ty carries the initializer-sized array length resolved at
+     frame layout; [info.dty] may still be incomplete ([int a[] = {...}]). *)
+  let ty_r = resolved_ty ctx slot.slot_ty in
   match info.dinit with
   | None -> k ()
   | Some init ->
@@ -1610,11 +2033,21 @@ and lower_stmt ctx (s : stmt) k =
   | ExprStmt (Some e) ->
       let v, _ = gen_expr ctx e in seq v (k ())
   | If (cond, yes, no) ->
+      (* Share the continuation: generating [k] at both branch leaves
+         duplicates the whole remaining program at every nested [if]
+         (exponential term growth on branchy functions). Bind a delayed
+         continuation once; branches force it. *)
       let cv, _ = gen_expr ctx cond in
-      bind cv (fun vv ->
-        ite (is_zero_bool vv)
-          (match no with Some n -> lower_stmt ctx n k | None -> k ())
-          (lower_stmt ctx yes k))
+      let kk = fresh "ifcont" in
+      let kb () = U.Force (var kk) in
+      let yes_t = lower_stmt ctx yes kb in
+      let no_t =
+        match no with Some n -> lower_stmt ctx n kb | None -> kb ()
+      in
+      let if_t =
+        bind cv (fun vv -> ite (is_zero_bool vv) no_t yes_t)
+      in
+      U.Apply (U.Lambda (kk, if_t), U.Delay (k ()))
   | While (cond, body) -> lower_while ctx cond body k
   | DoWhile (body, cond) -> lower_do_while ctx body cond k
   | For (init, cond, step, body) -> lower_for ctx init cond step body k
@@ -1740,6 +2173,11 @@ and lower_for ctx init cond step body k =
    | Some s -> lower_stmt ctx1 s (fun () -> loop_term))
 
 and lower_switch ctx value cases k =
+  (* Share the exit continuation across all cases (see [If]). *)
+  let kk = fresh "swcont" in
+  let kb () = U.Force (var kk) in
+  let k0 = k in
+  let k = kb in
   let vv, vt = gen_expr ctx value in
   let n = List.length cases in
   let default_idx =
@@ -1760,7 +2198,7 @@ and lower_switch ctx value cases k =
     let ctx_sw = { ctx with break_h = Some (fun () -> k ()) } in
     lower_block ctx_sw stmts k
   in
-  bind vv (fun var_v ->
+  let switch_t = bind vv (fun var_v ->
     let rec chain i =
       if i >= n then
         (match default_idx with Some d -> fall d | None -> k ())
@@ -1775,7 +2213,8 @@ and lower_switch ctx value cases k =
              in
              ite eq (fall i) (chain (i + 1)))
     in
-    chain 0)
+    chain 0) in
+  U.Apply (U.Lambda (kk, switch_t), U.Delay (k0 ()))
 
 (* ---------- pc-state-machine lowering (goto/label functions) ---------- *)
 
@@ -2141,7 +2580,14 @@ let rec write_image_init ctx bytes addr ty e =
        | Struct _ | Union _ | Array _ ->
            fail e.at "aggregate global initializer must be a brace-enclosed list"
        | _ ->
-           let z = const_eval ctx e in
+           let z =
+             match ty_r with
+             | FloatTy 32 ->
+                 (match const_float_opt ctx e with
+                  | Some f -> f32_bits_z f
+                  | None -> const_eval ctx e)
+             | _ -> const_eval ctx e
+           in
            let sz = ty_size ctx ty_r in
            write_le bytes addr z sz e.at)
 
@@ -2176,7 +2622,7 @@ let build_pctx (prog : program) : pctx =
       globals = []; gmap = Hashtbl.create 16; externs = Hashtbl.create 16;
       statics = Hashtbl.create 16; strings = Hashtbl.create 16;
       image = Bytes.empty; heap_start = 0; max_frame = 0; max_args = 1;
-      export_fns = [] }
+      export_fns = []; doom_abi = false; stack_top = stack_top }
   in
   let max_args = ref 1 in
   let see_ty ty = ty_walk (fun t -> match t with Fn (_, ps) -> max_args := max !max_args (List.length ps) | _ -> ()) ty in
@@ -2314,8 +2760,24 @@ let build_pctx (prog : program) : pctx =
        | None -> ()))
     funcs;
   let image_len = !data_end - image_base in
-  let heap_start = align_up !offset 8 in
-  if heap_start > stack_top - 1024 * 1024 then
+  (* doom-host ABI layout: the guest's own allocator owns the fixed
+     range [0x100000, 0xF00000) and the host places the WAD at
+     16 MiB in a 64 MiB linear memory. When the doom_guest_* exports
+     are present, the static image must end below the guest heap, the
+     backend bump heap starts above it (below the WAD slot), and the
+     shadow stack grows down from just under 64 MiB. *)
+  let doom_abi =
+    List.for_all (fun n -> Hashtbl.mem fidx n)
+      [ "doom_guest_init"; "doom_guest_tick"; "doom_guest_fb_ptr" ]
+  in
+  let host_stack_top = if doom_abi then 0x3FF0000 else stack_top in
+  if doom_abi && !offset > 0x100000 then
+    fail_unreach "doom linear-memory image overlaps the guest heap [0x100000, 0xF00000)";
+  let heap_start =
+    if doom_abi then max (align_up !offset 8) 0xF00000
+    else align_up !offset 8
+  in
+  if heap_start > host_stack_top - 1024 * 1024 then
     fail_unreach "linear-memory image overlaps the shadow stack region";
   let export_fns =
     List.filter_map
@@ -2325,7 +2787,8 @@ let build_pctx (prog : program) : pctx =
   let ctx0 =
     { prog; structs; enum_consts; funcs; fidx; func_ret; globals; gmap;
       externs; statics; strings; image = Bytes.empty; heap_start;
-      max_frame; max_args = !max_args; export_fns }
+      max_frame; max_args = !max_args; export_fns;
+      doom_abi; stack_top = host_stack_top }
   in
   let image = Bytes.make image_len '\x00' in
   List.iter
@@ -2341,11 +2804,38 @@ let build_pctx (prog : program) : pctx =
     strings;
   { ctx0 with image }
 
+let term_node_count t =
+  let count = ref 0 in
+  let stack = ref [ t ] in
+  while !stack <> [] do
+    let cur = List.hd !stack in
+    stack := List.tl !stack;
+    incr count;
+    match cur with
+    | U.TLocated (_, x) -> stack := x :: !stack
+    | U.Apply (a, b) -> stack := a :: b :: !stack
+    | U.Lambda (_, a) -> stack := a :: !stack
+    | U.Delay a | U.Force a -> stack := a :: !stack
+    | U.Constr (_, fs) -> stack := fs @ !stack
+    | U.Case (s, bs) -> stack := s :: bs @ !stack
+    | U.Var _ | U.Constant _ | U.Builtin _ | U.Error -> ()
+  done;
+  !count
+
 let build_program_term pctx =
   let n = Array.length pctx.funcs in
   if n = 0 then fail_unreach "no function definitions in the uplcrane-v2 program";
   let table_name = fresh "table" in
-  let fn_terms = List.init n (fun i -> gen_function pctx table_name i) in
+  let trace = Sys.getenv_opt "UPLCC_V2_TRACE" <> None in
+  let fn_terms =
+    List.init n (fun i ->
+      let t = gen_function pctx table_name i in
+      if trace then
+        prerr_endline
+          (Printf.sprintf "fn %d %s nodes=%d" i pctx.funcs.(i).fi_def.fname
+             (term_node_count t));
+      t)
+  in
   let rec build_tree = function
     | [ x ] -> x
     | xs ->
@@ -2363,8 +2853,52 @@ let build_program_term pctx =
       cur_fn = 0; env = []; break_h = None; continue_h = None;
       return_h = (fun x -> x) }
   in
+  (* doom-host exports: Constr 0 [init_fn, tick_fn, fb_info_fn] where
+     init takes Constr 0 [wad_ptr, wad_len], tick takes one integer,
+     and fb_info(unit) returns Constr 0 [fb_ptr, gametic]. *)
+  let call_export idx arg_terms =
+    let fi = pctx.funcs.(idx) in
+    let fb_c = cint_i (pctx.stack_top - fi.fi_frame_size) in
+    let padn = max 0 (pctx.max_args - List.length arg_terms) in
+    let args =
+      var table_name :: fb_c :: (arg_terms @ List.init padn (fun _ -> czero))
+    in
+    extract_result (dispatch_const dummy_ctx (var table_name) 0 n idx args)
+  in
+  let doom_result () =
+    let init_idx = Hashtbl.find pctx.fidx "doom_guest_init" in
+    let tick_idx = Hashtbl.find pctx.fidx "doom_guest_tick" in
+    let fb_idx = Hashtbl.find pctx.fidx "doom_guest_fb_ptr" in
+    let arg = fresh "expin" and wp = fresh "expwad" and wl = fresh "expwlen" in
+    let init_wrap =
+      U.Lambda
+        ( arg,
+          U.Case
+            ( var arg,
+              [ U.Lambda (wp, U.Lambda (wl, call_export init_idx [ var wp; var wl ])) ] ) )
+    in
+    let tic = fresh "exptic" in
+    let tick_wrap = U.Lambda (tic, call_export tick_idx [ var tic ]) in
+    let unit_v = fresh "expunit" in
+    let gametic_term =
+      match Hashtbl.find_opt pctx.fidx "doom_guest_gametic" with
+      | Some gi -> call_export gi []
+      | None ->
+          (match Hashtbl.find_opt pctx.gmap "gametic" with
+           | Some g -> capp U.MemLoadI32 [ cint_i g.gi_addr ]
+           | None -> czero)
+    in
+    let fb_wrap =
+      U.Lambda
+        ( unit_v,
+          bind (call_export fb_idx []) (fun fbp ->
+            bind gametic_term (fun gt -> U.Constr (0, [ fbp; gt ]))) )
+    in
+    U.Constr (0, [ init_wrap; tick_wrap; fb_wrap ])
+  in
   let result =
-    if pctx.export_fns <> [] then begin
+    if pctx.doom_abi then doom_result ()
+    else if pctx.export_fns <> [] then begin
       if List.length pctx.export_fns <> 3 then
         fail_unreach "[[uplcrane::export_loop]] requires exactly three exported functions (init, tick, fb_info)";
       let wraps =
@@ -2372,7 +2906,7 @@ let build_program_term pctx =
           (fun idx ->
             let vn = fresh "exp" in
             let fi = pctx.funcs.(idx) in
-            let fb_c = cint_i (stack_top - fi.fi_frame_size) in
+            let fb_c = cint_i (pctx.stack_top - fi.fi_frame_size) in
             let args = var table_name :: fb_c :: List.init pctx.max_args (fun _ -> czero) in
             let call =
               dispatch_const dummy_ctx (var table_name) 0 n idx args
@@ -2387,7 +2921,7 @@ let build_program_term pctx =
            fail_unreach "no main function and no [[uplcrane::export_loop]] exports in the uplcrane-v2 program"
        | Some idx ->
            let fi = pctx.funcs.(idx) in
-           let fb_c = cint_i (stack_top - fi.fi_frame_size) in
+           let fb_c = cint_i (pctx.stack_top - fi.fi_frame_size) in
            let args = var table_name :: fb_c :: List.init pctx.max_args (fun _ -> czero) in
            extract_result (dispatch_const dummy_ctx (var table_name) 0 n idx args))
     end

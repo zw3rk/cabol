@@ -775,6 +775,89 @@ int32_t entry_fn(void){
 |});
 ]
 
+(* Extra regression cases (v0.9.0 M2) kept outside the frozen 50-case
+   count above: i64 truncating div/mod, sizeof-with-declarator, nested
+   subscript, leading-dot float constants and double arithmetic. *)
+let extra_cases = [
+  ("i64_divmod_trunc", {|
+int32_t entry_fn(void){
+  int64_t a = -7, b = 2, c = 7, d = -2;
+  int32_t r = (int32_t)((a / b) * 1000 + (a % b) * 100 + (c / d) * 10 + (c % d));
+  int64_t e = ((int64_t)4000) / 35;
+  return r * 1000 + (int32_t)e;
+}|});
+  ("sizeof_declarator", {|
+int32_t entry_fn(void){
+  int32_t x = 4000;
+  int32_t aligned = (x + (int32_t)sizeof(void *) - 1) & ~(int32_t)(sizeof(void *) - 1);
+  return (int32_t)sizeof(int[3]) * 100000 + (int32_t)sizeof(char[7]) * 1000 + aligned;
+}|});
+  ("nested_subscript", {|
+int32_t entry_fn(void){
+  int32_t a[4];
+  int32_t b[4];
+  int32_t i;
+  for (i = 0; i < 4; i++) { a[i] = i + 1; b[i] = 3 - i; }
+  return a[b[2]] * 1000 + a[b[a[1]]] * 10 + a[b[0]];
+}|});
+  ("float_fixeddiv", {|
+static int32_t ga = (int32_t)(-.867 * ((1<<16)));
+int32_t entry_fn(void){
+  double c = ((double)7) / ((double)2) * (1<<16);
+  if (c >= 2147483648.0 || c < -2147483648.0) return -999;
+  return (int32_t)c + ga;
+}|});
+  ("float_fixeddiv_neg", {|
+static int32_t fixeddiv2(int32_t a, int32_t b){
+  double c = ((double)a) / ((double)b) * (1<<16);
+  if (c >= 2147483648.0 || c < -2147483648.0) return -999;
+  return (int32_t)c;
+}
+int32_t entry_fn(void){
+  return fixeddiv2(-100000, -7) / 1000 + fixeddiv2(100000, 3) / 1000
+         + fixeddiv2(-3, 100000) * 10 + (int32_t)(double)123456;
+}|});
+  ("type_words_any_order", {|
+typedef long unsigned int my_size_t;
+int32_t entry_fn(void){
+  my_size_t v = 70000;
+  unsigned long w = 4000000000u;
+  return (int32_t)(v / 7) + (int32_t)(w / 1000000u);
+}|});
+]
+
+let test_cpp_bridge _ =
+  match uplcrane_bin (), clang_bin () with
+  | None, _ -> skip_if true "uplcrane not found"
+  | Some _, None -> skip_if true "clang not found"
+  | Some uplcrane, Some _ ->
+      (* --cpp forwards -I/-D to clang -E (uplcrane-v2 only). *)
+      let dir = Filename.temp_file "uplcc_cpp_inc_" "" in
+      Unix.unlink dir;
+      Unix.mkdir dir 0o755;
+      let hdr = Filename.concat dir "cfg.h" in
+      let oc = open_out hdr in
+      output_string oc "#define CFGVAL 1234\n";
+      close_out oc;
+      let src =
+        write_temp "#include \"cfg.h\"\nint main(void){ return CFGVAL + EXTRA; }\n" ".c"
+      in
+      let flat = src ^ ".flat" in
+      let status, out =
+        run_capture 120.0
+          [| uplcc_exe; "compile"; "--target"; "uplcrane-v2"; "--cpp";
+             "-I"; dir; "-D"; "EXTRA=7"; "--flat"; src; "-o"; flat |]
+      in
+      if not (exit_code_ok status) then
+        assert_failure ("cpp-bridge: uplcc failed: " ^ out);
+      let status, out =
+        run_capture 60.0 [| uplcrane; "eval"; flat; "--engine"; "fast" |]
+      in
+      if not (exit_code_ok status) then
+        assert_failure ("cpp-bridge: uplcrane eval failed: " ^ out);
+      assert_equal ~msg:"cpp-bridge result" "1241"
+        (parse_integer_output "cpp-bridge" out) ~printer:(fun s -> s)
+
 let all_cases =
   arith_cases @ pointer_cases @ array_cases @ struct_cases @ global_cases
   @ fnptr_cases @ control_cases @ switch_goto_cases @ recursion_cases
@@ -818,8 +901,12 @@ let () =
   let diff_tests =
     List.map (fun case -> fst case >:: (fun _ -> check_case case)) all_cases
   in
+  let extra_tests =
+    List.map (fun case -> fst case >:: (fun _ -> check_case case)) extra_cases
+  in
   run_test_tt_main
     ("uplC uplcrane-v2 clang differential (50)"
      >::: ("case-count-50" >:: test_count)
           :: ("inspect-func-kind-loop" >:: test_inspect_loop)
-          :: diff_tests)
+          :: ("cpp-bridge" >:: test_cpp_bridge)
+          :: (diff_tests @ extra_tests))

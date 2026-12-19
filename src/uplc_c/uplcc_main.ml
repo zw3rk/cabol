@@ -13,12 +13,13 @@ let usage () =
     Commands: compile, check, run (eval), cost, test, blaster, version\n\
     Common: -I DIR, --target TARGET, -O0..-O3, --unchecked[=CLASS,...], --checked[=all]\n\
     compile: -o FILE, --stdout, --flat (always emits FILE.uplc.map beside text output)\n\
+    compile/check (uplcrane-v2 only): --cpp (clang -E -P -std=gnu11 -D__UPLC_V2__ -target wasm32), -D NAME[=VAL]\n\
     run/cost: --context DATA|@FILE, --datum DATA|@FILE, --redeemer DATA|@FILE, --pluc\n\
     test: --cases N, --seed N, --max-shrinks N, --pluc\n\
     blaster: -o DIR, --blaster-prep-fuel N, --blaster-solver-timeout N"
 
 let diagnostics ds = List.iter (fun d -> prerr_endline (Diagnostic.to_string d)) ds
-let value_options = ["-I";"-O";"-o";"--output";"--target";"--context";"--datum";
+let value_options = ["-I";"-D";"-O";"-o";"--output";"--target";"--context";"--datum";
     "--redeemer";"--cases";"--seed";"--max-shrinks";"--blaster-prep-fuel";
     "--blaster-solver-timeout"]
 let get = function Ok x -> x | Error msg -> raise (Usage msg)
@@ -27,6 +28,7 @@ type options = {
   file : string; flags : C.partition; includes : string list;
   level : Cabol_common.Optimization_level.t option;
   target : Backend_config.target option; flat : bool; checks : P.t option;
+  cpp : bool; defines : string list;
 }
 
 (* uplC offers the conventional bare switches in addition to family class
@@ -61,8 +63,8 @@ let parse command args =
   let flags = get (C.partition ~value_options args) in
   let common = ["-I";"-O";"--no-optimize";"--target"] in
   let accepted = common @ (match command with
-    | "compile" -> ["-o";"--output";"--stdout";"--flat";"--source-map"]
-    | "check" -> []
+    | "compile" -> ["-o";"--output";"--stdout";"--flat";"--source-map";"--cpp";"-D"]
+    | "check" -> ["--cpp";"-D"]
     | "run" | "eval" | "cost" -> ["--context";"--datum";"--redeemer";"--pluc"]
     | "test" -> ["--cases";"--seed";"--max-shrinks";"--pluc"]
     | "blaster" -> ["-o";"--output";"--blaster-prep-fuel";"--blaster-solver-timeout"]
@@ -75,13 +77,71 @@ let parse command args =
   let file = get (C.single_file flags) in
   let checks = if P.cli_requested check_cli then Some (P.merge ~cli:check_cli ~source:[]) else None in
   Option.iter P.report checks;
+  let cpp = C.opt_present "--cpp" flags in
+  (match cpp, extracted_target with
+   | true, Some Backend_config.Uplcrane_v2 -> ()
+   | true, _ -> raise (Usage "--cpp requires --target uplcrane-v2")
+   | false, _ -> ());
   { file; flags; includes = C.opt_values "-I" flags;
     level = get (C.level_of_options flags.options);
-    target = extracted_target; flat = extracted_flat; checks }
+    target = extracted_target; flat = extracted_flat; checks;
+    cpp; defines = C.opt_values "-D" flags }
 
 let source o = match Uplc_c.read_file o.file with
   | Ok source -> source
   | Error d -> diagnostics [d]; raise (Usage "cannot read input")
+
+(* [--cpp] bridge (uplcrane-v2 only): run [clang -E] for the wasm32 guest
+   target and feed the preprocessed text to the v2 parser. Forwarded
+   [-I]/[-D] flags reach clang; [$CLANG] overrides the binary. *)
+let cpp_preprocess o =
+  let clang = Option.value (Sys.getenv_opt "CLANG") ~default:"clang" in
+  let out_path = Filename.temp_file "uplcc-cpp-" ".i" in
+  let err_path = Filename.temp_file "uplcc-cpp-" ".err" in
+  let argv =
+    Array.of_list
+      ([ clang; "-E"; "-P"; "-std=gnu11"; "-D__UPLC_V2__"; "-target"; "wasm32";
+         "-fno-builtin" ]
+       @ List.concat_map (fun d -> [ "-D"; d ]) o.defines
+       @ List.concat_map (fun d -> [ "-I"; d ]) o.includes
+       @ [ o.file; "-o"; out_path ])
+  in
+  let pid = Unix.fork () in
+  if pid = 0 then begin
+    (* The nix cc-wrapper injects hardening flags (e.g.
+       [-fzero-call-used-regs]) that clang rejects for the wasm32
+       target; clearing the hardening list makes preprocessing work
+       both inside and outside the nix dev shell. *)
+    Unix.putenv "NIX_HARDENING_ENABLE" "";
+    let err_fd = Unix.openfile err_path [ Unix.O_WRONLY; Unix.O_TRUNC ] 0o600 in
+    Unix.dup2 err_fd Unix.stderr;
+    (try Unix.execvp clang argv with Unix.Unix_error _ -> ());
+    exit 127
+  end;
+  let cleanup () =
+    (try Sys.remove out_path with Sys_error _ -> ());
+    (try Sys.remove err_path with Sys_error _ -> ())
+  in
+  let _, status = Unix.waitpid [] pid in
+  let read_all p =
+    try In_channel.with_open_bin p In_channel.input_all with Sys_error _ -> ""
+  in
+  let stderr_text = read_all err_path in
+  let result =
+    match status with
+    | Unix.WEXITED 0 -> Ok (read_all out_path)
+    | Unix.WEXITED n ->
+        Error (Printf.sprintf "clang -E exited %d: %s" n (String.trim stderr_text))
+    | _ -> Error ("clang -E terminated by signal: " ^ String.trim stderr_text)
+  in
+  cleanup ();
+  match result with
+  | Ok text -> text
+  | Error msg -> raise (Usage msg)
+
+let effective_source o =
+  let text = source o in
+  if o.cpp then cpp_preprocess o else text
 
 let target_string o = Option.map Backend_config.string_of_target o.target
 
@@ -263,7 +323,7 @@ let run () =
   | _ :: command :: args ->
       if args = ["--help"] || args = ["-h"] then (usage (); 0) else
       let o = parse command args in
-      let text = source o in
+      let text = effective_source o in
       (match command with
        | "compile" -> compile_command o text
        | "check" ->
