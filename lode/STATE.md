@@ -44,8 +44,10 @@
   six V3 purposes, C99 quotient/remainder, unsigned/bytes bitwise operations,
   interval fences, source maps, and `-O0` through `-O3` / `--unchecked`.
 - CLI: `compile`, `check`, `run`/`eval`, `cost`, `test`, `blaster`, `version`.
-  Native targets and foreign declarations remain represented in the AST;
-  native code generation awaits Wave 1A. On-chain externs fail with
+  Uplcrane targets lower `int main(void)` through the shared
+  `Foreign_ffi`/`Ffi_program` substrate (externs, struct-by-value
+  returns, memory intrinsics; live-verified in `test/uplc_c/`).
+  On Cardano externs fail with
   `FFI-E4001`. Blaster emits safety-proof projects; proof execution is not
   claimed by this wave. Syntax and representation rules are in `USAGE.md`.
 - Verification: all 62 canonical shootout vectors, checked and unchecked,

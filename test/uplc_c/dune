@@ -14,8 +14,8 @@
             ounit2 zarith unix yojson))
 
 (tests
- (names test_uplc_c_language test_uplc_c_shootout test_uplc_c_collections test_uplc_c_cli)
- (modules test_uplc_c_language test_uplc_c_shootout test_uplc_c_collections test_uplc_c_cli)
+ (names test_uplc_c_language test_uplc_c_shootout test_uplc_c_collections test_uplc_c_cli test_uplc_c_uplcrane)
+ (modules test_uplc_c_language test_uplc_c_shootout test_uplc_c_collections test_uplc_c_cli test_uplc_c_uplcrane)
  (libraries uplc_c_test_support cabol.uplc_c cabol.backend cabol.common
             cabol.uplc ounit2 zarith unix yojson)
  (deps shootout_vectors.json (source_tree fixtures)

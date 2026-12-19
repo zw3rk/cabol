@@ -26,7 +26,7 @@ let get = function Ok x -> x | Error msg -> raise (Usage msg)
 type options = {
   file : string; flags : C.partition; includes : string list;
   level : Cabol_common.Optimization_level.t option;
-  target : string option; checks : P.t option;
+  target : Backend_config.target option; flat : bool; checks : P.t option;
 }
 
 (* uplC offers the conventional bare switches in addition to family class
@@ -52,6 +52,12 @@ let normalize_checks args =
 let parse command args =
   let check_cli, args = match P.extract ~value_options (normalize_checks args) with
     | Ok x -> x | Error (_,msg) -> raise (Usage msg) in
+  let extracted_target, extracted_flat, args =
+    match Backend_config.extract_target_flags ~value_options args with
+    | Ok (target, flat, rest) -> (target, flat, rest)
+    | Error (_,msg) -> raise (Usage msg) in
+  if extracted_flat && command <> "compile" then
+    raise (Usage "--flat is only valid for the compile command");
   let flags = get (C.partition ~value_options args) in
   let common = ["-I";"-O";"--no-optimize";"--target"] in
   let accepted = common @ (match command with
@@ -71,22 +77,34 @@ let parse command args =
   Option.iter P.report checks;
   { file; flags; includes = C.opt_values "-I" flags;
     level = get (C.level_of_options flags.options);
-    target = C.last_opt "--target" flags; checks }
+    target = extracted_target; flat = extracted_flat; checks }
 
 let source o = match Uplc_c.read_file o.file with
   | Ok source -> source
   | Error d -> diagnostics [d]; raise (Usage "cannot read input")
 
+let target_string o = Option.map Backend_config.string_of_target o.target
+
 let compile o source =
-  let out = Uplc_c.compile_source_with ~filename:o.file ~include_dirs:o.includes
-      ?target:o.target ?requested_optimization:o.level ?cabol_checks:o.checks source in
+  let cfg_target = Option.value o.target ~default:Backend_config.Cardano_uplc_v3 in
+  let config =
+    { (Uplc_c.default_config ()) with Backend_config.target = cfg_target }
+  in
+  let config =
+    if Backend_config.is_uplcrane_target cfg_target then
+      { config with Backend_config.entry_mode = Backend_config.Main_zero }
+    else config
+  in
+  let out = Uplc_c.compile_source_with ~config ~filename:o.file ~include_dirs:o.includes
+      ?target:(target_string o) ?requested_optimization:o.level ?cabol_checks:o.checks source in
   diagnostics out.diagnostics;
   if Diagnostic.has_error out.diagnostics then None else out.artifacts
 
 let parsed o source =
   match Uplc_c.parse_source ~filename:o.file ~include_dirs:o.includes source with
   | Error d -> Error d
-  | Ok ast -> Ok (match o.target with None -> ast | Some target -> { ast with target })
+  | Ok ast -> Ok (match o.target with None -> ast
+    | Some tg -> { ast with Uplc_c_ast.target = Backend_config.string_of_target tg })
 
 let write_atomic path contents =
   let temp = Filename.temp_file ~temp_dir:(Filename.dirname path) ".uplcc-" ".tmp" in
@@ -94,9 +112,25 @@ let write_atomic path contents =
     Out_channel.with_open_bin temp (fun oc -> output_string oc contents);
     Sys.rename temp path)
 
-let flat (arts : Backend_artifacts.t) =
+let flat o (arts : Backend_artifacts.t) =
   let p = arts.uplc_program in
-  match Cabol_uplc.Flat_encode.encode_program p.version p.term with
+  let uplcrane_target = Option.bind o.target (fun tg ->
+    if Backend_config.is_uplcrane_target tg then Some tg else None) in
+  let has_ffi = Foreign_ffi.target_rejection Backend_config.Cardano_uplc_v3 p.term <> None in
+  let encoded =
+    match uplcrane_target with
+    | Some tg ->
+        let allow_ffi, allow_ext = Foreign_ffi.gate_for_target tg in
+        Cabol_uplc.Flat_encode.encode_program_gated
+          ~allow_uplcrane_ffi:allow_ffi ~allow_uplcrane_ext:allow_ext p.version p.term
+    | None when has_ffi ->
+        (* In-source #pragma target uplcrane without --target: the ext
+           gate is a superset, and flat tags are identical. *)
+        Cabol_uplc.Flat_encode.encode_program_gated
+          ~allow_uplcrane_ffi:true ~allow_uplcrane_ext:true p.version p.term
+    | None -> Cabol_uplc.Flat_encode.encode_program p.version p.term
+  in
+  match encoded with
   | Some bytes -> bytes
   | None -> raise (Usage "compiled program cannot be encoded as Flat")
 
@@ -112,17 +146,24 @@ let compile_command o source =
   match compile o source with
   | None -> 1
   | Some arts ->
-      let is_flat = C.opt_present "--flat" o.flags in
-      let text = if is_flat then Bytes.to_string (flat arts) else arts.uplc_text in
+      let is_flat = o.flat in
+      let text = if is_flat then Bytes.to_string (flat o arts) else arts.uplc_text in
       if stdout_output then (output_string stdout text; flush stdout)
       else (
         let stem = try Filename.chop_extension o.file with Invalid_argument _ -> o.file in
         let path = Option.value output ~default:(stem ^ if is_flat then ".flat" else ".uplc") in
+        let uplcrane = match o.target with
+          | Some tg -> Backend_config.is_uplcrane_target tg
+          | None -> Foreign_ffi.target_rejection Backend_config.Cardano_uplc_v3 arts.uplc_program.term <> None in
         (match arts.source_map_v3 with
-         | None -> raise (Usage "backend did not produce the required source map")
-         | Some map -> write_atomic (path ^ ".map") map);
-        write_atomic path text;
-        Printf.printf "wrote %s and %s.map\n" path path);
+         | Some map ->
+             write_atomic (path ^ ".map") map;
+             write_atomic path text;
+             Printf.printf "wrote %s and %s.map\n" path path
+         | None when uplcrane ->
+             write_atomic path text;
+             Printf.printf "wrote %s\n" path
+         | None -> raise (Usage "backend did not produce the required source map")));
       0
 
 let inputs o =
@@ -204,7 +245,7 @@ let blaster o source =
               B.emit_project ~language:B.Uplc_c
                 ~contract_id:(B.contract_id_of_filename o.file) ~purpose ~records
                 ~constants:[] ~occurs:[] ~theorems ~uplc_text:arts.uplc_text
-                ~flat_bytes:(flat arts) ~prep_fuel ~solver_timeout ~output_dir ();
+                ~flat_bytes:(flat o arts) ~prep_fuel ~solver_timeout ~output_dir ();
               Printf.printf "wrote Blaster project %s (proofs have not been run)\n" output_dir;
               0
 
@@ -221,7 +262,7 @@ let run () =
       (match command with
        | "compile" -> compile_command o text
        | "check" ->
-           let ds = Uplc_c.check_source ~filename:o.file ~include_dirs:o.includes ?target:o.target text in
+           let ds = Uplc_c.check_source ~filename:o.file ~include_dirs:o.includes ?target:(target_string o) text in
            diagnostics ds; if Diagnostic.has_error ds then 1 else 0
        | "run" | "eval" | "cost" -> evaluate command o text
        | "test" -> tests o text

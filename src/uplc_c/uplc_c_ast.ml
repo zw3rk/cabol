@@ -10,7 +10,7 @@ type ty =
   | Union of (string * ty) list
 type expr = { node : expr_node; at : Loc.t }
 and expr_node =
-  | Int of Z.t | String of string | Bool of bool | Name of string
+  | Int of Z.t | FloatLit of float | String of string | Bool of bool | Name of string
   | Member of expr * string | Index of expr * expr
   | Call of string * expr list
   | Unary of string * expr | Binary of string * expr * expr

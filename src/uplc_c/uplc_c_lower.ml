@@ -263,3 +263,504 @@ let lower_program ~filename ?(check_policy=I.Strict_lengths) (ast:program) =
     let program={I.prog_name=entry.name;purpose=Some entry_purpose;script_params=[];check_policy;source_path=filename;fns=helpers;body}in
     (match I.validate program with Ok()->Ok program|Error(d::_)->Error d|Error[]->assert false)
   with C.Fail d -> Error d
+
+(* ---------- uplcrane FFI ([Main_zero]) lowering ----------
+   Direct UPLC term lowering for [int main(void)] on uplcrane targets.
+   All CIF marshaling goes through [Ffi_program] / [Foreign_ffi]; this
+   section only maps C surface types/statements onto that substrate
+   and evaluates statements left-to-right through strict let chains
+   (effect order for ffiAlloc/ffiStore32/ffiLoad32/ffiFree). *)
+module FF = Cabol_backend.Foreign_ffi
+module FP = Cabol_backend.Ffi_program
+module UA = Cabol_uplc.Uplc_ast
+
+type ffi_binding = { b_fty : FF.ffi_ty; b_term : UA.term; b_fields : FF.field_spec list option }
+type ffi_value = { v_fty : FF.ffi_ty; v_term : UA.term; v_fields : FF.field_spec list option }
+type ffi_decl_info = { info_decl : FP.decl; info_fields : FF.field_spec list option }
+type ffi_state = {
+  st_typedefs : (string * Uplc_c_ast.ty) list;
+  st_infos : ffi_decl_info M.t;
+  st_ctx : FP.ctx;
+}
+type ffi_env = ffi_binding M.t
+
+let ffi_fail at message = C.fail_code "FFI-E4002" at message
+let int_term z = UA.Constant (UA.Integer z)
+let zero_term = int_term Z.zero
+
+let ite c t e =
+  UA.Force (UA.Apply (UA.Apply (UA.Apply (UA.Force (UA.Builtin UA.IfThenElse), c), UA.Delay t), UA.Delay e))
+
+let f64_bits f = int_term (Z.of_int64 (Int64.bits_of_float f))
+let f32_bits f =
+  (* IEEE binary64 -> binary32, round-to-nearest-even (no stdlib helper). *)
+  let bits = Int64.bits_of_float f in
+  let sign = Int64.shift_left (Int64.shift_right bits 63) 31 in
+  let exp64 = Int64.to_int (Int64.logand (Int64.shift_right bits 52) 0x7ffL) in
+  let mant64 = Int64.logand bits 0xfffffffffffffL in
+  let rshift_rne m shift =
+    if shift >= 64 then 0L
+    else if shift <= 0 then m
+    else
+      let q = Int64.shift_right m shift in
+      let dropped = Int64.logand m (Int64.sub (Int64.shift_left 1L shift) 1L) in
+      let half = Int64.shift_left 1L (shift - 1) in
+      let cmp = Int64.compare dropped half in
+      if cmp > 0 || (cmp = 0 && Int64.logand q 1L = 1L) then Int64.add q 1L else q
+  in
+  let word =
+    if exp64 = 0x7ff then
+      if Int64.equal mant64 0L then Int64.logor sign 0x7f800000L
+      else Int64.logor sign 0x7fc00000L
+    else if exp64 = 0 then sign
+    else begin
+      let e = exp64 - 1023 + 127 in
+      let significand = Int64.logor mant64 0x10000000000000L in
+      if e >= 255 then Int64.logor sign 0x7f800000L
+      else if e <= 0 then
+        Int64.logor sign (rshift_rne significand (29 + (1 - e)))
+      else begin
+        let shifted = rshift_rne significand 29 in
+        if Int64.equal shifted 0x1000000L then
+          Int64.logor sign (Int64.of_int ((e + 1) lsl 23))
+        else
+          Int64.logor sign
+            (Int64.logor (Int64.of_int (e lsl 23))
+               (Int64.sub shifted 0x800000L))
+      end
+    end
+  in
+  int_term (Z.of_int64 word)
+
+let rec record_fields typedefs seen at = function
+  | Uplc_c_ast.Record (_, fields) -> fields
+  | Uplc_c_ast.Const t -> record_fields typedefs seen at t
+  | Uplc_c_ast.Named n ->
+      if List.mem n seen then fail at ("recursive FFI struct type: " ^ n);
+      (match List.assoc_opt n typedefs with
+       | None -> fail at ("FFI struct type '" ^ n ^ "' has no typedef")
+       | Some t -> record_fields typedefs (n :: seen) at t)
+  | _ -> fail at "FFI struct-returning type must be a record"
+
+let rec ffi_ty_of_atyp typedefs seen at = function
+  | Uplc_c_ast.Const t -> ffi_ty_of_atyp typedefs seen at t
+  | Uplc_c_ast.Pointer (_, t) ->
+      (match t with Uplc_c_ast.Named "char" -> FF.Ffi_cstr | _ -> FF.Ffi_ptr)
+  | Uplc_c_ast.Named n ->
+      (match n with
+       | "void" -> FF.Ffi_void
+       | "bool" | "_Bool" -> FF.Ffi_bool
+       | "char" | "signed char" | "int8_t" -> FF.Ffi_i8
+       | "unsigned char" | "uint8_t" -> FF.Ffi_u8
+       | "short" | "signed short" | "int16_t" -> FF.Ffi_i16
+       | "unsigned short" | "uint16_t" -> FF.Ffi_u16
+       | "int" | "signed int" | "signed" | "int32_t" -> FF.Ffi_i32
+       | "unsigned int" | "unsigned" | "uint32_t" -> FF.Ffi_u32
+       | "long" | "long int" | "long long" | "int64_t" | "plutus_int_t" -> FF.Ffi_i64
+       | "unsigned long" | "unsigned long long" | "uint64_t" -> FF.Ffi_u64
+       | "size_t" -> FF.Ffi_size_t
+       | "float" -> FF.Ffi_f32
+       | "double" -> FF.Ffi_f64
+       | "str_t" | "bytes_t" -> FF.Ffi_cstr
+       | "intptr_t" | "uintptr_t" -> FF.Ffi_ptr
+       | "..." -> ffi_fail at "variadic marker is not a fixed parameter type"
+       | _ ->
+           if List.mem n seen then fail at ("recursive FFI type: " ^ n);
+           (match List.assoc_opt n typedefs with
+            | None -> ffi_fail at ("unsupported FFI type '" ^ n ^ "'")
+            | Some (Uplc_c_ast.Record _ as t) ->
+                let fields = record_fields typedefs [n] at t in
+                FF.Ffi_struct (n, List.map (fun (_, ft) -> ffi_ty_of_atyp typedefs (n :: seen) at ft) fields)
+            | Some t -> ffi_ty_of_atyp typedefs (n :: seen) at t))
+  | Uplc_c_ast.Record (_, fields) ->
+      FF.Ffi_struct ("", List.map (fun (_, ft) -> ffi_ty_of_atyp typedefs seen at ft) fields)
+  | _ -> ffi_fail at "unsupported type in uplcrane FFI declaration"
+
+let fields_of_atyp typedefs at ty =
+  try
+    Some (List.map (fun (n, ft) ->
+      { FF.f_name = n; f_ty = ffi_ty_of_atyp typedefs [] at ft })
+      (record_fields typedefs [] at ty))
+  with C.Fail _ -> None
+
+let fields_of_fty typedefs at = function
+  | FF.Ffi_struct (name, _) when name <> "" ->
+      fields_of_atyp typedefs at (Uplc_c_ast.Named name)
+  | _ -> None
+
+let ffi_builtin_of_name = function
+  | "ffiAlloc" -> Some (UA.FfiAlloc, 1, FF.Ffi_ptr)
+  | "ffiFree" -> Some (UA.FfiFree, 1, FF.Ffi_void)
+  | "ffiStore32" -> Some (UA.FfiStore32, 3, FF.Ffi_void)
+  | "ffiLoad32" -> Some (UA.FfiLoad32, 2, FF.Ffi_i32)
+  | "ffiRead" -> Some (UA.FfiRead, 2, FF.Ffi_cstr)
+  | "ffiWrite" -> Some (UA.FfiWrite, 2, FF.Ffi_void)
+  | "ffiLoadU8" -> Some (UA.FfiLoadU8, 2, FF.Ffi_i32)
+  | "ffiLoadI8" -> Some (UA.FfiLoadI8, 2, FF.Ffi_i32)
+  | "ffiLoad16" -> Some (UA.FfiLoad16, 2, FF.Ffi_i32)
+  | "ffiLoad64" -> Some (UA.FfiLoad64, 2, FF.Ffi_i32)
+  | "ffiStore8" -> Some (UA.FfiStore8, 3, FF.Ffi_void)
+  | "ffiStore16" -> Some (UA.FfiStore16, 3, FF.Ffi_void)
+  | "ffiStore64" -> Some (UA.FfiStore64, 3, FF.Ffi_void)
+  | _ -> None
+
+let promoted = function
+  | FF.Ffi_i8 | FF.Ffi_i16 | FF.Ffi_u16 | FF.Ffi_bool -> FF.Ffi_i32
+  | FF.Ffi_f32 -> FF.Ffi_f64
+  | t -> t
+
+let not_bool c = ite c (UA.mk_bool false) (UA.mk_bool true)
+let and_bool a b = ite a b (UA.mk_bool false)
+let xor_bool a b = ite a (not_bool b) b
+
+let truthy at (v : ffi_value) =
+  match v.v_fty with
+  | FF.Ffi_struct _ | FF.Ffi_cstr | FF.Ffi_nullable_cstr | FF.Ffi_void ->
+      fail at "struct/string/void value used as a condition in uplcrane main"
+  | _ ->
+      not_bool (UA.apply_builtin UA.EqualsInteger [v.v_term; zero_term])
+
+let expect_scalar at what (v : ffi_value) =
+  match v.v_fty with
+  | FF.Ffi_struct _ | FF.Ffi_cstr | FF.Ffi_nullable_cstr | FF.Ffi_void ->
+      ffi_fail at (what ^ " requires a scalar operand in uplcrane main")
+  | _ -> v.v_term
+
+let rec ffi_eval (st : ffi_state) (env : ffi_env) (e : expr) : ffi_value =
+  let at = e.at in
+  match e.node with
+  | Int z -> { v_fty = FF.Ffi_i64; v_term = int_term z; v_fields = None }
+  | FloatLit f -> { v_fty = FF.Ffi_f64; v_term = f64_bits f; v_fields = None }
+  | Bool b ->
+      { v_fty = FF.Ffi_bool; v_term = int_term (Z.of_int (if b then 1 else 0)); v_fields = None }
+  | String s ->
+      { v_fty = FF.Ffi_cstr; v_term = UA.mk_bytestring (Bytes.of_string s); v_fields = None }
+  | Name n ->
+      (match M.find_opt n env with
+       | Some b -> { v_fty = b.b_fty; v_term = b.b_term; v_fields = b.b_fields }
+       | None -> fail at ("unknown identifier in uplcrane main: " ^ n))
+  | Member (base, field) ->
+      let bv = ffi_eval st env base in
+      (match bv.v_fields with
+       | None -> ffi_fail at ("member access on a non-struct value in uplcrane main: " ^ field)
+       | Some fields ->
+           let term =
+             try FF.extract_field_term fields field bv.v_term
+             with Invalid_argument msg -> ffi_fail base.at msg
+           in
+           let fty =
+             match List.find_opt (fun f -> f.FF.f_name = field) fields with
+             | Some f -> f.FF.f_ty
+             | None -> ffi_fail at ("unknown FFI struct field: " ^ field)
+           in
+           { v_fty = fty; v_term = term; v_fields = fields_of_fty st.st_typedefs at fty })
+  | Call (n, args) -> ffi_call st env at n args
+  | Unary (op, x) ->
+      (match op, x.node with
+       | "-", FloatLit f -> { v_fty = FF.Ffi_f64; v_term = f64_bits (-. f); v_fields = None }
+       | "-", _ ->
+           let t = expect_scalar at "unary '-'" (ffi_eval st env x) in
+           { v_fty = FF.Ffi_i64;
+             v_term = UA.apply_builtin UA.SubtractInteger [zero_term; t]; v_fields = None }
+       | "+", _ -> ffi_eval st env x
+       | "!", _ ->
+           let v = ffi_eval st env x in
+           { v_fty = FF.Ffi_i64; v_term = ite (truthy at v) zero_term (int_term Z.one); v_fields = None }
+       | _ -> fail at ("unsupported unary operator in uplcrane main: " ^ op))
+  | Binary (op, a, b) -> ffi_binary st env at op a b
+  | Conditional (c, a, b) ->
+      let cv = ffi_eval st env c and av = ffi_eval st env a and bv = ffi_eval st env b in
+      { av with v_term = ite (truthy at cv) av.v_term bv.v_term }
+  | Cast (ty, x) ->
+      let fty = ffi_ty_of_atyp st.st_typedefs [] at ty in
+      (match x.node with
+       | FloatLit f ->
+           let term = match fty with
+             | FF.Ffi_f32 -> f32_bits f
+             | FF.Ffi_f64 -> f64_bits f
+             | _ -> int_term (Z.of_int64 (Int64.of_float f)) in
+           { v_fty = fty; v_term = term; v_fields = fields_of_fty st.st_typedefs at fty }
+       | _ ->
+           let v = ffi_eval st env x in
+           { v_fty = fty; v_term = v.v_term; v_fields = fields_of_fty st.st_typedefs at fty })
+  | Index _ -> fail at "subscript is unsupported in uplcrane main"
+  | Init _ -> fail at "compound literals are unsupported in uplcrane main"
+
+and ffi_binary st env at op a b =
+  let va = ffi_eval st env a in
+  match op with
+  | "&&" ->
+      let vb = ffi_eval st env b in
+      { v_fty = FF.Ffi_i64;
+        v_term = ite (truthy at va) (ite (truthy at vb) (int_term Z.one) zero_term) zero_term;
+        v_fields = None }
+  | "||" ->
+      let vb = ffi_eval st env b in
+      { v_fty = FF.Ffi_i64;
+        v_term = ite (truthy at va) (int_term Z.one) (ite (truthy at vb) (int_term Z.one) zero_term);
+        v_fields = None }
+  | ("+" | "-" | "*" | "/" | "%") as bop ->
+      let vb = ffi_eval st env b in
+      let x = expect_scalar at "arithmetic" va and y = expect_scalar at "arithmetic" vb in
+      let term =
+        match bop with
+        | "+" -> UA.apply_builtin UA.AddInteger [x; y]
+        | "-" -> UA.apply_builtin UA.SubtractInteger [x; y]
+        | "*" -> UA.apply_builtin UA.MultiplyInteger [x; y]
+        | "/" ->
+            (* Plutus DivideInteger floors; C truncates toward zero. *)
+            let q = UA.apply_builtin UA.DivideInteger [x; y] in
+            let r = UA.apply_builtin UA.RemainderInteger [x; y] in
+            let adjust =
+              and_bool
+                (not_bool (UA.apply_builtin UA.EqualsInteger [r; zero_term]))
+                (xor_bool
+                   (UA.apply_builtin UA.LessThanInteger [x; zero_term])
+                   (UA.apply_builtin UA.LessThanInteger [y; zero_term]))
+            in
+            ite adjust (UA.apply_builtin UA.AddInteger [q; int_term Z.one]) q
+        | _ ->
+            let q = ffi_binary st env at "/" a b in
+            UA.apply_builtin UA.SubtractInteger
+              [x; UA.apply_builtin UA.MultiplyInteger [q.v_term; y]]
+      in
+      { v_fty = FF.Ffi_i64; v_term = term; v_fields = None }
+  | ("==" | "!=" | "<" | "<=" | ">" | ">=") ->
+      let vb = ffi_eval st env b in
+      let x = expect_scalar at "comparison" va and y = expect_scalar at "comparison" vb in
+      let cond =
+        match op with
+        | "==" -> UA.apply_builtin UA.EqualsInteger [x; y]
+        | "!=" -> not_bool (UA.apply_builtin UA.EqualsInteger [x; y])
+        | "<" -> UA.apply_builtin UA.LessThanInteger [x; y]
+        | "<=" -> UA.apply_builtin UA.LessThanEqualsInteger [x; y]
+        | ">" -> UA.apply_builtin UA.LessThanInteger [y; x]
+        | _ -> UA.apply_builtin UA.LessThanEqualsInteger [y; x]
+      in
+      { v_fty = FF.Ffi_i64; v_term = ite cond (int_term Z.one) zero_term; v_fields = None }
+  | _ -> fail at ("unsupported binary operator in uplcrane main: " ^ op)
+
+and ffi_call st env at n args =
+  match M.find_opt n st.st_infos with
+  | Some info ->
+      let d = info.info_decl in
+      let cif = d.FP.d_cif in
+      if (not cif.FF.cif_variadic) && List.length args <> List.length cif.FF.cif_args then
+        fail at ("wrong argument count for extern " ^ n);
+      if cif.FF.cif_variadic && List.length args < cif.FF.cif_fixed then
+        fail at ("too few arguments for variadic extern " ^ n);
+      let fixed_tys, extra_args =
+        if cif.FF.cif_variadic then
+          List.take cif.FF.cif_fixed cif.FF.cif_args, List.drop cif.FF.cif_fixed args
+        else cif.FF.cif_args, []
+      in
+      let fixed_args = List.take (List.length fixed_tys) args in
+      let data_of_arg param_fty arg =
+        match arg.node, param_fty with
+        | FloatLit f, FF.Ffi_f32 -> FP.data_arg param_fty (f32_bits f)
+        | _ -> FP.data_arg param_fty (ffi_eval st env arg).v_term
+      in
+      let fixed_data = List.map2 data_of_arg fixed_tys fixed_args in
+      let extra_data, extra_tys =
+        List.fold_right (fun arg (datas, tys) ->
+          let v = ffi_eval st env arg in
+          let t = promoted v.v_fty in
+          (FP.data_arg t v.v_term :: datas, t :: tys)) extra_args ([], [])
+      in
+      let call_decl =
+        if cif.FF.cif_variadic then
+          { d with FP.d_cif =
+              { cif with FF.cif_args = fixed_tys @ extra_tys } }
+        else d
+      in
+      let term = FP.call st.st_ctx call_decl (fixed_data @ extra_data) in
+      { v_fty = cif.FF.cif_ret; v_term = term; v_fields = info.info_fields }
+  | None ->
+      (match ffi_builtin_of_name n with
+       | Some (builtin, arity, ret_fty) ->
+           if List.length args <> arity then
+             fail at ("wrong argument count for intrinsic " ^ n);
+           let terms = List.map (fun a -> (ffi_eval st env a).v_term) args in
+           { v_fty = ret_fty; v_term = UA.apply_builtin builtin terms; v_fields = None }
+       | None ->
+           fail at ("unknown function in uplcrane main: " ^ n
+             ^ " (only declared externs and uplcrane intrinsics are callable)"))
+
+let let_bind name value body = UA.Apply (UA.Lambda (name, body), value)
+
+let ffi_default_term _at (_st : ffi_state) fty =
+  match fty with
+  | FF.Ffi_void -> UA.mk_unit
+  | FF.Ffi_cstr | FF.Ffi_nullable_cstr | FF.Ffi_struct _ -> FP.data_bytes_term (UA.mk_bytestring Bytes.empty)
+  | _ -> zero_term
+
+let rec ffi_stmts (st : ffi_state) (env : ffi_env) (ss : stmt list) (k : ffi_env -> UA.term) : UA.term =
+  match ss with
+  | [] -> k env
+  | s :: rest -> ffi_stmt st env s (fun env -> ffi_stmts st env rest k)
+
+and ffi_stmt (st : ffi_state) (env : ffi_env) (s : stmt) (k : ffi_env -> UA.term) : UA.term =
+  let at = s.at in
+  match s.stmt with
+  | Block ss ->
+      let names = List.filter_map (fun s -> match s.stmt with Decl (_, _, n, _) -> Some n | _ -> None) ss in
+      ffi_stmts st env ss (fun inner ->
+        let restored =
+          List.fold_left (fun m n ->
+            match M.find_opt n env with
+            | Some b -> M.add n b m
+            | None -> M.remove n m) inner names
+        in
+        k restored)
+  | Decl (ty, _, n, init) ->
+      let fty = ffi_ty_of_atyp st.st_typedefs [] at ty in
+      let fields = fields_of_fty st.st_typedefs at fty in
+      (match init, fty with
+       | None, _ ->
+           let fresh = UA.fresh_name ("ffi_" ^ n) in
+           let binding = { b_fty = fty; b_term = UA.Var fresh; b_fields = fields } in
+           let_bind fresh (ffi_default_term at st fty) (k (M.add n binding env))
+       | Some e, FF.Ffi_f32 when (match e.node with FloatLit _ -> true | _ -> false) ->
+           let f = match e.node with FloatLit f -> f | _ -> assert false in
+           let fresh = UA.fresh_name ("ffi_" ^ n) in
+           let binding = { b_fty = fty; b_term = UA.Var fresh; b_fields = fields } in
+           let_bind fresh (f32_bits f) (k (M.add n binding env))
+       | Some e, _ ->
+           let v = ffi_eval st env e in
+           let fresh = UA.fresh_name ("ffi_" ^ n) in
+           let binding =
+             { b_fty = fty; b_term = UA.Var fresh;
+               b_fields = (match v.v_fields with Some _ -> v.v_fields | None -> fields) } in
+           let_bind fresh v.v_term (k (M.add n binding env)))
+  | Assign (lhs, op, rhs) ->
+      let name, field_root =
+        match lhs.node with
+        | Name n -> n, None
+        | Member _ -> ffi_fail at "struct field assignment is unsupported in uplcrane main"
+        | _ -> fail at "assignment needs a local variable in uplcrane main"
+      in
+      let _ = field_root in
+      (match M.find_opt name env with
+       | None -> fail at ("unknown identifier in uplcrane main: " ^ name)
+       | Some old ->
+           let rhs_expr =
+             if op = "=" then rhs
+             else
+               let bop = String.sub op 0 (String.length op - 1) in
+               { node = Binary (bop, lhs, rhs); at }
+           in
+           let v = ffi_eval st env rhs_expr in
+           let fresh = UA.fresh_name ("ffi_" ^ name) in
+           let binding =
+             { b_fty = old.b_fty; b_term = UA.Var fresh;
+               b_fields = (match v.v_fields with Some _ -> v.v_fields | None -> old.b_fields) }
+           in
+           let_bind fresh v.v_term (k (M.add name binding env)))
+  | Expr e ->
+      let v = ffi_eval st env e in
+      let fresh = UA.fresh_name "ffi_discard" in
+      let_bind fresh v.v_term (k env)
+  | If (test, yes, no) ->
+      let v = ffi_eval st env test in
+      ite (truthy at v)
+        (ffi_stmt st env yes k)
+        (match no with None -> k env | Some s2 -> ffi_stmt st env s2 k)
+  | Return e ->
+      (match e with
+       | None -> UA.mk_unit
+       | Some e -> (ffi_eval st env e).v_term)
+  | Break | Continue ->
+      C.fail_code "UPLC-E3015" at "break/continue are unsupported in uplcrane main"
+  | Switch _ | For _ ->
+      C.fail_code "UPLC-E3015" at "switch/for statements are unsupported in uplcrane main"
+
+let compile_ffi_program ~filename ~target ~(config : Cabol_backend.Backend_config.t)
+    (ast : program) : Cabol_backend.Compile.compile_outcome =
+  let at0 =
+    { Cabol_backend.Diagnostic.filename; line_start = 1; line_end = 1; col_start = 0; col_end = 0 }
+  in
+  let diag3030 at message =
+    Cabol_backend.Diagnostic.error ~code:"UPLC-E3030" ~message
+      ~primary:at ~language_id:"uplc-c" ()
+  in
+  let no_main () =
+    FP.outcome_error
+      [diag3030 at0
+         "uplcrane targets require an `int main(void)` entry point (Main_zero); validator purposes compile to cardano-uplc-v3"]
+  in
+  try
+    let fns = List.filter_map (function Function f -> Some f | _ -> None) ast.declarations in
+    let typedefs =
+      List.filter_map (function Typedef (n, t, _) -> Some (n, t) | _ -> None) ast.declarations
+    in
+    if List.exists (fun f -> f.purpose <> None) fns then no_main ()
+    else
+      match List.find_opt (fun f -> f.name = "main" && f.body <> None && f.library = None) fns with
+      | None -> no_main ()
+      | Some main ->
+          if main.params <> [] then
+            FP.outcome_error
+              [diag3030 main.at
+                 "uplcrane `main` must take no parameters: int main(void)"]
+          else begin
+            let extern_fns =
+              List.filter (fun f -> f.library <> None && f.body = None) fns
+            in
+            let build_decl f =
+              let params = f.params in
+              let variadic_idx =
+                let rec find i = function
+                  | [] -> None
+                  | (_, Uplc_c_ast.Named "...") :: _ -> Some i
+                  | _ :: rest -> find (i + 1) rest
+                in
+                find 0 params
+              in
+              let fixed_params =
+                match variadic_idx with
+                | None -> params
+                | Some i -> List.take i params
+              in
+              let arg_tys =
+                List.map (fun (_, ty) -> ffi_ty_of_atyp typedefs [] f.at ty) fixed_params
+              in
+              let ret_fty = ffi_ty_of_atyp typedefs [] f.at f.result in
+              let decl : FP.decl =
+                { FP.d_name = f.name; d_lib = Option.value f.library ~default:"";
+                  d_symbol = f.name;
+                  d_cif =
+                    { FF.cif_args = arg_tys;
+                      cif_fixed = List.length arg_tys;
+                      cif_variadic = variadic_idx <> None;
+                      cif_ret = ret_fty } }
+              in
+              let info_fields = fields_of_atyp typedefs f.at f.result in
+              { info_decl = decl; info_fields }
+            in
+            let pairs : (fn * ffi_decl_info) list =
+              List.map (fun f -> (f, build_decl f)) extern_fns in
+            let infos = List.map snd pairs in
+            let decls = List.map (fun i -> i.info_decl) infos in
+            let check_result =
+              List.fold_left (fun acc ((f : fn), (info : ffi_decl_info)) ->
+                match acc with
+                | Error _ -> acc
+                | Ok () ->
+                    FP.check_decl ~language_id:"uplc-c" ~filename
+                      ~line:f.at.line_start target info.info_decl) (Ok ()) pairs
+            in
+            (match check_result with
+             | Error d -> FP.outcome_error [d]
+             | Ok () ->
+                 let fp_ctx = FP.make_ctx decls in
+                 let infos_map =
+                   List.fold_left (fun m i -> M.add i.info_decl.FP.d_name i m) M.empty infos
+                 in
+                 let st = { st_typedefs = typedefs; st_infos = infos_map; st_ctx = fp_ctx } in
+                 let body = Option.get main.body in
+                 let term =
+                   ffi_stmts st M.empty [body] (fun _ -> zero_term)
+                 in
+                 FP.finish ~config ~target ~language_id:"uplc-c" fp_ctx term)
+          end
+  with C.Fail d -> FP.outcome_error [d]

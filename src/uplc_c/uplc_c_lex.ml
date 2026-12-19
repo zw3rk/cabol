@@ -3,7 +3,7 @@ open Uplc_c_ast
 module P = Uplc_c_preprocess
 module D = Cabol_backend.Diagnostic
 
-type kind = Id of string | Integer of Z.t | Str of string | Symbol of string | Eof
+type kind = Id of string | Integer of Z.t | Float of float | Str of string | Symbol of string | Eof
 type token = { kind : kind; at : Loc.t }
 exception Error of D.t
 let ident_start = function 'a'..'z' | 'A'..'Z' | '_' -> true | _ -> false
@@ -78,13 +78,24 @@ let lex (source : P.source) =
       emit (Id (String.sub text i (!j-i))) i !j; scan !j
     end else if text.[i] >= '0' && text.[i] <= '9' then begin
       let j = ref (i+1) in
-      while !j < n && (ident_char text.[!j] || text.[!j] = '.') do incr j done;
+      let exponent_sign j =
+        !j > i && (text.[!j-1] = 'e' || text.[!j-1] = 'E' || text.[!j-1] = 'p' || text.[!j-1] = 'P')
+      in
+      while !j < n && (ident_char text.[!j] || text.[!j] = '.'
+                      || ((text.[!j] = '-' || text.[!j] = '+') && exponent_sign j)) do incr j done;
       let raw = String.sub text i (!j-i) in
       let hex = String.starts_with ~prefix:"0x" raw || String.starts_with ~prefix:"0X" raw in
-      if String.contains raw '.' || (not hex && (String.contains raw 'e' || String.contains raw 'E'))
-         || (hex && (String.contains raw 'p' || String.contains raw 'P')) then
+      if hex && (String.contains raw 'p' || String.contains raw 'P') then
         fail ~code:"UPLC-E3018" (location i !j)
-          "Floating-point literals are unavailable for the on-chain target";
+          "Hexadecimal floating-point literals are unavailable for the on-chain target"
+      else if not hex && (String.contains raw '.' || String.contains raw 'e' || String.contains raw 'E') then begin
+        let len = String.length raw in
+        let cleaned = if len > 0 && List.mem raw.[len-1] ['f'; 'F'; 'l'; 'L']
+          then String.sub raw 0 (len-1) else raw in
+        let value = try float_of_string cleaned with Invalid_argument _ ->
+          fail (location i !j) ("Invalid floating-point literal: " ^ raw) in
+        emit (Float value) i !j; scan !j
+      end else begin
       let last = ref (String.length raw) in
       while !last > 0 && List.mem raw.[!last-1] ['u'; 'U'; 'l'; 'L'] do decr last done;
       let literal = String.sub raw 0 !last in
@@ -94,6 +105,7 @@ let lex (source : P.source) =
       let value = try Z.of_string literal with Invalid_argument _ ->
         fail (location i !j) ("Invalid integer literal: " ^ raw) in
       emit (Integer value) i !j; scan !j
+      end
     end else if text.[i] = '"' || text.[i] = '\'' then begin
       let value, next = quoted text.[i] i in
       if text.[i] = '\'' then begin

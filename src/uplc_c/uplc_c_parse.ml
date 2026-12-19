@@ -125,6 +125,7 @@ and primary s =
   let token = take s in
   match token.L.kind with
   | Integer n -> mk token.at (Int n)
+  | Float f -> mk token.at (FloatLit f)
   | Str text ->
       let buf = Buffer.create (String.length text) in Buffer.add_string buf text;
       let rec strings () = match (peek s).L.kind with
@@ -340,6 +341,8 @@ let parameter_list s =
     (ignore (take s); ignore (take s); [])
   else
     let rec params acc =
+      if accept s "..." then (expect s ")"; List.rev (("__uplc_variadic", Named "...") :: acc))
+      else begin
       let typ, readonly = typ s in
       let typ = qualified_type readonly typ in
       let name = match (peek s).L.kind with
@@ -349,6 +352,7 @@ let parameter_list s =
       if is s "[" then fail ~code:"UPLC-E3012" (at s) "Array parameters are unavailable; use const struct views or list_t(T)";
       let acc = (name,typ)::acc in
       if accept s "," then params acc else (expect s ")"; List.rev acc)
+      end
     in params []
 
 let declaration s =

@@ -18,29 +18,66 @@ let lower_source ~filename ?include_dirs ?target ?check_lengths source =
       let ast = match target with None -> ast | Some target -> { ast with target } in
       Uplc_c_lower.lower_program ~filename ?check_policy:check_lengths ast
 
+(** Effective uplcrane target for [ast] under [config]: an explicit
+    uplcrane config target wins, then the in-source [#pragma target]
+    (already overridden by [?target] when present). *)
+let effective_uplcrane_target config ast =
+  let eff =
+    Ffi_program.effective_target
+      ~cfg_target:config.Backend_config.target
+      ~in_source:(Backend_config.target_of_string_opt ast.Uplc_c_ast.target)
+  in
+  if Backend_config.is_uplcrane_target eff then Some eff else None
+
 let compile_source_with ?requested_optimization ?config ?cabol_checks
     ?(filename = "<input>") ?include_dirs ?target ?check_lengths source =
-  match lower_source ~filename ?include_dirs ?target ?check_lengths source with
+  let config = Option.value config ~default:(default_config ()) in
+  match parse_source ~filename ?include_dirs source with
   | Error d -> { Compile.artifacts = None; diagnostics = [d] }
-  | Ok program ->
-      let config = Option.value config ~default:(default_config ()) in
-      let level = Option.value requested_optimization ~default:config.optimization in
-      let cabol_checks =
-        Option.map (Cabol_common.Check_policy.with_d2_for_level level) cabol_checks
-      in
-      match Cardano_ir_lower.compile ?requested_optimization ?cabol_checks config program with
-      | Ok outcome -> outcome
-      | Error diagnostics -> { Compile.artifacts = None; diagnostics }
+  | Ok ast0 ->
+      let ast = match target with None -> ast0 | Some target -> { ast0 with Uplc_c_ast.target } in
+      (match effective_uplcrane_target config ast with
+       | Some eff_target ->
+           let config =
+             { config with Backend_config.target = eff_target;
+                           Backend_config.entry_mode = Backend_config.Main_zero;
+                           optimization =
+                             Option.value requested_optimization ~default:config.optimization }
+           in
+           Uplc_c_lower.compile_ffi_program ~filename ~target:eff_target ~config ast
+       | None ->
+           (match Uplc_c_lower.lower_program ~filename ?check_policy:check_lengths ast with
+            | Error d -> { Compile.artifacts = None; diagnostics = [d] }
+            | Ok program ->
+                let level = Option.value requested_optimization ~default:config.optimization in
+                let cabol_checks =
+                  Option.map (Cabol_common.Check_policy.with_d2_for_level level) cabol_checks
+                in
+                match Cardano_ir_lower.compile ?requested_optimization ?cabol_checks config program with
+                | Ok outcome -> outcome
+                | Error diagnostics -> { Compile.artifacts = None; diagnostics }))
 
 let compile_source = compile_source_with
 
 let check_source ?(filename = "<input>") ?include_dirs ?target source =
-  match lower_source ~filename ?include_dirs ?target source with
+  match parse_source ~filename ?include_dirs source with
   | Error d -> [d]
-  | Ok program ->
-      match Cardano_ir.validate program with
-      | Error ds -> ds
-      | Ok () -> Option.to_list (Cardano_ir.unconditional_accept_warning program)
+  | Ok ast0 ->
+      let ast = match target with None -> ast0 | Some target -> { ast0 with Uplc_c_ast.target } in
+      (match effective_uplcrane_target (default_config ()) ast with
+       | Some eff_target ->
+           let config =
+             { (default_config ()) with Backend_config.target = eff_target;
+                 Backend_config.entry_mode = Backend_config.Main_zero }
+           in
+           (Uplc_c_lower.compile_ffi_program ~filename ~target:eff_target ~config ast).diagnostics
+       | None ->
+           (match Uplc_c_lower.lower_program ~filename ast with
+            | Error d -> [d]
+            | Ok program ->
+                (match Cardano_ir.validate program with
+                 | Error ds -> ds
+                 | Ok () -> Option.to_list (Cardano_ir.unconditional_accept_warning program))))
 
 let io_error path message =
   Diagnostic.error ~code:"UPLC-IO" ~message ~language_id

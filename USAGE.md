@@ -62,9 +62,22 @@ UTF-8 at Data boundaries and Plutus String builtins for text equality and
 `plutus_append_string`; `plutus_encode_utf8`/`plutus_decode_utf8` convert text
 and bytes. Decoding follows the shared backend's shallow, demand-driven rules.
 
+Under `#pragma target uplcrane-v1` (or `--target uplcrane-v1` /
+`uplcrane-v1-ext`), `uplcc` instead lowers an `int main(void)` entry point
+directly to UPLC through the shared `Foreign_ffi`/`Ffi_program` substrate:
+`extern "<lib>" <ret> <sym>(<params>);` declarations (including fixed-width
+integers, `const char *`, `void *`, `float`/`double` raw-bit CIFs, and
+struct-by-value returns such as `ldiv_t` sliced with
+`Foreign_ffi.extract_field_term`), plus the `ffiAlloc`, `ffiStore32`,
+`ffiLoad32`, and `ffiFree` intrinsics. Unused externs never `ffiOpen`.
+Any `extern` or intrinsic on `cardano-uplc-v3` fails with `FFI-E4001`;
+variadics on `uplcrane-v1` fail with `FFI-E4005`. `--flat` emits gated
+Flat bytes for uplcrane targets.
+
 ```bash
 nix develop -c dune build -j 1 @install
 uplcc compile examples/uplc_c/vesting.upc -O3 -o vesting.uplc
+uplcc compile --target uplcrane-v1 --flat ffi_main.upc -o ffi_main.flat
 uplcc -h
 uplcc check -I include contract.upc
 uplcc run contract.upc --context @context.cborhex

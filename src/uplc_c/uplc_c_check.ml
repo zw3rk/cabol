@@ -134,6 +134,9 @@ let coerce _c at dest (v:value) =
 let bool c at v = coerce c at Bool v
 (* Guard and induction-variable identities use SSA binders, not source names.
    Shadowing or assignment therefore cannot reuse an old tag/index proof. *)
+let ffi_intrinsics = ["ffiAlloc";"ffiStore32";"ffiLoad32";"ffiFree";
+  "ffiRead";"ffiWrite";"ffiLoadU8";"ffiLoadI8";"ffiLoad16";"ffiStore16";
+  "ffiStore8";"ffiLoad64";"ffiStore64"]
 let rec path env (e:expr) = match e.node with
   | Name n ->
       let rec identity = function
@@ -149,6 +152,7 @@ let rec expr c env (e:expr) : value =
   let at=e.at in
   match e.node with
   | Int n -> value Int (I.EInt(n,at))
+  | FloatLit _ -> fail_code "UPLC-E3018" at "floating-point literals are unavailable on cardano-uplc-v3"
   | Bool b -> value Bool (I.EBool(b,at))
   | String s -> value Str (I.EBytes(Bytes.of_string s,at))
   | Name n -> read env at n
@@ -345,6 +349,8 @@ and call c env at n args =
       value (Bytes None) (I.EBytes(b,at))
   | _ ->
       match M.find_opt n c.functions with
+      | None when List.mem n ffi_intrinsics ->
+          fail_code "FFI-E4001" at ("uplcrane memory intrinsic '"^n^"' is forbidden on cardano-uplc-v3; use --target uplcrane-v1")
       | None -> fail at ("unknown function or invalid builtin arguments: "^n)
       | Some f ->
           if List.length vs<>List.length f.params then fail at ("wrong argument count for "^n);
