@@ -150,7 +150,439 @@ let bind_sidecar (prog : Cardano_ir.program)
                       bound))
           | ds -> Error ds))
 
-let compile_source_with ?requested_optimization ?config ?purpose:_
+(* ------------------------------------------------------------------ *)
+(* Authentic foreign declarations: [external 'lib' name 'sym']         *)
+(* ------------------------------------------------------------------ *)
+
+module FP = Cabol_backend.Ffi_program
+module FF = Cabol_backend.Foreign_ffi
+module U = Cabol_uplc.Uplc_ast
+
+exception Ffi_refuse of Diagnostic.t
+
+let ffi_refuse ~filename ~code msg =
+  raise (Ffi_refuse (FP.diag ~language_id ~filename ~line:1 ~code msg))
+
+let pascal_ty = function
+  | "INT32" | "INTEGER" -> Some FF.Ffi_i32
+  | "UINT32" | "CARDINAL" -> Some FF.Ffi_u32
+  | "INT64" | "NATIVEINT" -> Some FF.Ffi_i64
+  | "UINT64" -> Some FF.Ffi_u64
+  | "SMALLINT" -> Some FF.Ffi_i16
+  | "WORD" -> Some FF.Ffi_u16
+  | "BYTE" -> Some FF.Ffi_u8
+  | "CHAR" -> Some FF.Ffi_i8
+  | "CSTRING" -> Some FF.Ffi_cstr
+  | "POINTER" -> Some FF.Ffi_ptr
+  | "FLOAT32" | "SINGLE" -> Some FF.Ffi_f32_int
+  | "FLOAT64" | "DOUBLE" -> Some FF.Ffi_f64_int
+  | "BOOLEAN" -> Some FF.Ffi_bool
+  | "VOID" -> Some FF.Ffi_void
+  | _ -> None
+
+type pp = { ps : string; mutable pi : int; pfile : string }
+
+let pp_ws p =
+  while p.pi < String.length p.ps && p.ps.[p.pi] = ' ' do p.pi <- p.pi + 1 done
+
+let pp_fail p msg = ffi_refuse ~filename:p.pfile ~code:"PASC-EFFI1" msg
+
+let pp_name p =
+  pp_ws p;
+  let start = p.pi in
+  while
+    p.pi < String.length p.ps
+    && ((p.ps.[p.pi] >= 'a' && p.ps.[p.pi] <= 'z')
+        || (p.ps.[p.pi] >= 'A' && p.ps.[p.pi] <= 'Z')
+        || p.ps.[p.pi] = '_'
+        || (p.ps.[p.pi] >= '0' && p.ps.[p.pi] <= '9'))
+  do p.pi <- p.pi + 1 done;
+  if p.pi = start then pp_fail p "expected a name";
+  String.sub p.ps start (p.pi - start)
+
+let pp_pascal_string p =
+  pp_ws p;
+  if p.pi >= String.length p.ps || p.ps.[p.pi] <> '\'' then
+    pp_fail p "expected a string literal";
+  p.pi <- p.pi + 1;
+  let buf = Buffer.create 8 in
+  let rec go () =
+    if p.pi >= String.length p.ps then pp_fail p "unterminated string";
+    let c = p.ps.[p.pi] in
+    if c = '\'' then begin
+      if p.pi + 1 < String.length p.ps && p.ps.[p.pi + 1] = '\'' then begin
+        Buffer.add_char buf '\'';
+        p.pi <- p.pi + 2;
+        go ()
+      end
+      else p.pi <- p.pi + 1
+    end
+    else begin
+      Buffer.add_char buf c;
+      p.pi <- p.pi + 1;
+      go ()
+    end
+  in
+  go ();
+  Buffer.contents buf
+
+let pp_expect_ci p want =
+  let got = pp_name p in
+  if String.uppercase_ascii got <> String.uppercase_ascii want then
+    pp_fail p (Printf.sprintf "expected %s, found %s" want got)
+
+let pascal_target_of src =
+  match FP.find_ci_from src 0 "{$target" with
+  | -1 -> None
+  | i ->
+      let rest = String.sub src i (String.length src - i) in
+      (match String.index_opt rest '}' with
+      | None -> None
+      | Some j ->
+          let inner = String.trim (String.sub rest 0 j) in
+          let ws =
+            String.split_on_char ' ' inner
+            |> List.map String.trim
+            |> List.filter (fun w -> w <> "")
+          in
+          (match ws with
+          | _ :: w :: _ -> Backend_config.target_of_string_opt w
+          | _ -> None))
+
+let parse_pascal_decls ~filename src : FP.decl list =
+  let frags = FP.split_top_level ';' src in
+  let decls = ref [] in
+  let pending = ref "" in
+  List.iter
+    (fun frag ->
+      if FP.contains_ci frag "external" then begin
+        let head = !pending ^ ";" ^ frag in
+        let kw =
+          let fi = FP.find_ci_from head 0 "function" in
+          let pi = FP.find_ci_from head 0 "procedure" in
+          if fi >= 0 && (pi < 0 || fi < pi) then fi else pi
+        in
+        if kw < 0 then
+          ffi_refuse ~filename ~code:"PASC-EFFI1"
+            "external without function/procedure";
+        let text = String.sub head kw (String.length head - kw) in
+        let p = { ps = text; pi = 0; pfile = filename } in
+        let kind = String.lowercase_ascii (pp_name p) in
+        let name = pp_name p in
+        pp_ws p;
+        let params_s =
+          if p.pi < String.length p.ps && p.ps.[p.pi] = '(' then begin
+            let start = p.pi in
+            let rec find j depth =
+              if j >= String.length p.ps then String.length p.ps
+              else if p.ps.[j] = '(' then find (j + 1) (depth + 1)
+              else if p.ps.[j] = ')' then
+                if depth <= 1 then j else find (j + 1) (depth - 1)
+              else find (j + 1) depth
+            in
+            let close = find (start + 1) 1 in
+            p.pi <- close + 1;
+            String.sub p.ps (start + 1) (close - start - 1)
+          end
+          else ""
+        in
+        let arg_tys =
+          if String.trim params_s = "" then []
+          else
+            List.concat_map
+              (fun param ->
+                let param = String.trim param in
+                match String.index_opt param ':' with
+                | None -> pp_fail p "foreign parameter needs a type"
+                | Some ci ->
+                    let ty_s =
+                      String.trim (String.sub param (ci + 1)
+                                     (String.length param - ci - 1))
+                    in
+                    let ty_s =
+                      String.lowercase_ascii ty_s |> String.uppercase_ascii
+                    in
+                    (match pascal_ty ty_s with
+                    | Some ty ->
+                        let names =
+                          String.sub param 0 ci
+                          |> FP.split_top_level ','
+                          |> List.map String.trim
+                          |> List.filter (fun n ->
+                                 let u = String.uppercase_ascii n in
+                                 u <> "CONST" && u <> "VAR" && n <> "")
+                        in
+                        List.map (fun _ -> ty) names
+                    | None ->
+                        pp_fail p
+                          (Printf.sprintf "unknown PasCard foreign type %s" ty_s)))
+              (FP.split_top_level ';' params_s)
+        in
+        let ret =
+          if kind = "function" then begin
+            pp_ws p;
+            if p.pi < String.length p.ps && p.ps.[p.pi] = ':' then begin
+              p.pi <- p.pi + 1;
+              let ty_s =
+                String.uppercase_ascii (String.lowercase_ascii (pp_name p))
+              in
+              (match pascal_ty ty_s with
+              | Some ty -> ty
+              | None -> pp_fail p "unknown PasCard return type")
+            end
+            else pp_fail p "foreign function needs a return type"
+          end
+          else FF.Ffi_void
+        in
+        (* The [external] tail: ['lib' name 'sym']. *)
+        let ext_at = p.pi in
+        ignore ext_at;
+        let tail = String.sub p.ps p.pi (String.length p.ps - p.pi) in
+        let tp = { ps = tail; pi = 0; pfile = filename } in
+        (* Skip anything up to [external]. *)
+        let eidx = FP.find_ci_from tail 0 "external" in
+        if eidx < 0 then pp_fail p "expected external";
+        tp.pi <- eidx;
+        pp_expect_ci tp "external";
+        let lib = pp_pascal_string tp in
+        pp_expect_ci tp "name";
+        let sym = pp_pascal_string tp in
+        decls :=
+          !decls
+          @ [
+              {
+                FP.d_name = name;
+                d_lib = lib;
+                d_symbol = sym;
+                d_cif =
+                  {
+                    FF.cif_args = arg_tys;
+                    cif_fixed = List.length arg_tys;
+                    cif_variadic = false;
+                    cif_ret = ret;
+                  };
+              };
+            ];
+        pending := ""
+      end
+      else pending := !pending ^ ";" ^ frag)
+    frags;
+  !decls
+
+let eval_pascal_main ~filename ~ctx src =
+  let env : (string, U.term) Hashtbl.t = Hashtbl.create 8 in
+  let key n = String.lowercase_ascii n in
+  let rec expr p =
+    let t = term p in
+    let rec loop acc =
+      pp_ws p;
+      if p.pi < String.length p.ps && (p.ps.[p.pi] = '+' || p.ps.[p.pi] = '-')
+      then begin
+        let op = p.ps.[p.pi] in
+        p.pi <- p.pi + 1;
+        loop (binop op acc (term p))
+      end
+      else acc
+    in
+    loop t
+  and binop op a b =
+    match (a, b) with
+    | U.Constant (U.Integer x), U.Constant (U.Integer y) ->
+        FP.int_term
+          (match op with '+' -> Z.add x y | '-' -> Z.sub x y | _ -> Z.mul x y)
+    | _ ->
+        U.apply_builtin
+          (match op with
+          | '+' -> U.AddInteger
+          | '-' -> U.SubtractInteger
+          | _ -> U.MultiplyInteger)
+          [ a; b ]
+  and term p =
+    let t = factor p in
+    let rec loop acc =
+      pp_ws p;
+      if p.pi < String.length p.ps && p.ps.[p.pi] = '*' then begin
+        p.pi <- p.pi + 1;
+        loop (binop '*' acc (factor p))
+      end
+      else acc
+    in
+    loop t
+  and factor p =
+    pp_ws p;
+    if p.pi >= String.length p.ps then pp_fail p "expected an expression";
+    match p.ps.[p.pi] with
+    | '-' ->
+        p.pi <- p.pi + 1;
+        (match factor p with
+        | U.Constant (U.Integer z) -> FP.int_term (Z.neg z)
+        | t -> U.apply_builtin U.SubtractInteger [ FP.int_term Z.zero; t ])
+    | '+' -> p.pi <- p.pi + 1; factor p
+    | '(' ->
+        p.pi <- p.pi + 1;
+        let t = expr p in
+        pp_ws p;
+        if p.pi < String.length p.ps && p.ps.[p.pi] = ')' then p.pi <- p.pi + 1
+        else pp_fail p "expected ')'";
+        t
+    | c when c >= '0' && c <= '9' ->
+        let start = p.pi in
+        while p.pi < String.length p.ps && p.ps.[p.pi] >= '0'
+              && p.ps.[p.pi] <= '9'
+        do p.pi <- p.pi + 1 done;
+        FP.int_term (Z.of_string (String.sub p.ps start (p.pi - start)))
+    | '\'' -> FP.bytes_term (pp_pascal_string p)
+    | _ ->
+        let name = pp_name p in
+        pp_ws p;
+        if p.pi < String.length p.ps && p.ps.[p.pi] = '(' then begin
+          match FP.find_decl ctx name with
+          | None ->
+              pp_fail p
+                (Printf.sprintf "call to undeclared foreign %s" name)
+          | Some d ->
+              p.pi <- p.pi + 1;
+              let args = ref [] in
+              pp_ws p;
+              if p.pi < String.length p.ps && p.ps.[p.pi] = ')' then
+                p.pi <- p.pi + 1
+              else begin
+                let rec more () =
+                  args := !args @ [ expr p ];
+                  pp_ws p;
+                  if p.pi < String.length p.ps && p.ps.[p.pi] = ',' then begin
+                    p.pi <- p.pi + 1;
+                    more ()
+                  end
+                in
+                more ();
+                pp_ws p;
+                if p.pi < String.length p.ps && p.ps.[p.pi] = ')' then
+                  p.pi <- p.pi + 1
+                else pp_fail p "expected ')' after foreign arguments"
+              end;
+              let tys = d.FP.d_cif.FF.cif_args in
+              if List.length !args <> List.length tys then
+                pp_fail p
+                  (Printf.sprintf "%s expects %d argument(s)" name
+                     (List.length tys));
+              FP.call ctx d
+                (List.map2 (fun ty a -> FP.data_arg ty a) tys !args)
+        end
+        else
+          (match Hashtbl.find_opt env (key name) with
+          | Some t -> t
+          | None -> FP.int_term Z.zero)
+  in
+  (* Main block: after the last [begin], up to its [end]. *)
+  let begin_at =
+    let rec last_from from acc =
+      let i = FP.find_ci_from src from "begin" in
+      if i < 0 then acc
+      else last_from (i + 5) i
+    in
+    last_from 0 (-1)
+  in
+  if begin_at < 0 then
+    ffi_refuse ~filename ~code:"PASC-EFFI1"
+      "foreign program has no begin...end main block";
+  let body =
+    String.sub src (begin_at + 5)
+      (String.length src - begin_at - 5)
+  in
+  let body =
+    match FP.find_ci_from body 0 "end" with
+    | -1 -> body
+    | i -> String.sub body 0 i
+  in
+  let last = ref None in
+  List.iter
+    (fun stmt ->
+      let stmt = String.trim stmt in
+      if stmt <> "" then begin
+        let p = { ps = stmt; pi = 0; pfile = filename } in
+        let saved = p.pi in
+        let assign =
+          try
+            let name = pp_name p in
+            pp_ws p;
+            if p.pi + 1 < String.length p.ps && p.ps.[p.pi] = ':'
+               && p.ps.[p.pi + 1] = '='
+            then Some name
+            else None
+          with Ffi_refuse _ -> None
+        in
+        p.pi <- saved;
+        match assign with
+        | Some name ->
+            ignore (pp_name p);
+            pp_ws p;
+            p.pi <- p.pi + 2;
+            let v = expr p in
+            Hashtbl.replace env (key name) v;
+            last := Some v
+        | None ->
+            let v = expr p in
+            last := Some v
+      end)
+    (FP.split_top_level ';' body);
+  match !last with
+  | Some t -> t
+  | None ->
+      ffi_refuse ~filename ~code:"PASC-EFFI1"
+        "foreign program main block is empty"
+
+let ffi_outcome_pascal ?config ~filename src :
+    [ `Not_ffi | `Failed of Diagnostic.t list | `Outcome of Compile.compile_outcome ] =
+  let decls =
+    try parse_pascal_decls ~filename src with Ffi_refuse d -> raise (Ffi_refuse d)
+  in
+  if decls = [] then `Not_ffi
+  else
+    let cfg = Option.value config ~default:(default_config ()) in
+    try
+      let eff =
+        FP.effective_target ~cfg_target:cfg.Backend_config.target
+          ~in_source:(pascal_target_of src)
+      in
+      match FP.guard_target ~language_id ~filename ~line:1 eff with
+      | Error d -> `Failed [ d ]
+      | Ok () ->
+          let rec check_all = function
+            | [] -> Ok ()
+            | d :: rest -> (
+                match FP.check_decl ~language_id ~filename ~line:1 eff d with
+                | Error diag -> Error diag
+                | Ok () -> check_all rest)
+          in
+          (match check_all decls with
+          | Error diag -> `Failed [ diag ]
+          | Ok () ->
+              let ctx = FP.make_ctx decls in
+              let body = eval_pascal_main ~filename ~ctx src in
+              let cfg =
+                {
+                  cfg with
+                  Backend_config.target = eff;
+                  Backend_config.entry_mode = Backend_config.Main_zero;
+                }
+              in
+              `Outcome (FP.finish ~config:cfg ~target:eff ~language_id ctx body))
+    with Ffi_refuse d -> `Failed [ d ]
+
+let ffi_outcome ?config ~filename src =
+  match ffi_outcome_pascal ?config ~filename src with
+  | `Not_ffi -> None
+  | `Failed ds -> Some (Error ds)
+  | `Outcome o -> Some (Ok o)
+
+let ffi_validate ~filename src : Diagnostic.t list option =
+  match ffi_outcome_pascal ~filename src with
+  | `Not_ffi -> None
+  | `Failed ds -> Some ds
+  | `Outcome _ -> Some []
+
+let compile_source_with_cardano ?requested_optimization ?config ?purpose:_
     ?params_sidecar ?cabol_checks ?check_policy ?(filename = "<input>")
     ?output_file:_ ?debug_labels ?check_lengths (src : string) :
     Compile.compile_outcome =
@@ -200,6 +632,18 @@ let compile_source_with ?requested_optimization ?config ?purpose:_
               | Error ds -> failed ds
               | Ok out -> out)))
 
+let compile_source_with ?requested_optimization ?config ?purpose ?params_sidecar
+    ?cabol_checks ?check_policy ?filename ?output_file ?debug_labels
+    ?check_lengths (src : string) : Compile.compile_outcome =
+  let filename = Option.value filename ~default:"<input>" in
+  match ffi_outcome ?config ~filename src with
+  | Some (Error ds) -> failed ds
+  | Some (Ok o) -> o
+  | None ->
+      compile_source_with_cardano ?requested_optimization ?config ?purpose
+        ?params_sidecar ?cabol_checks ?check_policy ~filename ?output_file
+        ?debug_labels ?check_lengths src
+
 let compile_source ?config ?purpose ?params_sidecar ?cabol_checks
     ?check_policy ?filename src =
   compile_source_with ?config ?purpose ?params_sidecar ?cabol_checks
@@ -207,12 +651,17 @@ let compile_source ?config ?purpose ?params_sidecar ?cabol_checks
 
 (** Parse + lower + validate; no backend compile and no artifacts. *)
 let check_source ?(filename = "<input>") (src : string) : Diagnostic.t list =
-  match lower_source ~filename src with
-  | Error d -> [ d ]
-  | Ok prog -> (
-      match Cardano_ir.validate prog with
-      | Error ds -> ds
-      | Ok () -> Option.to_list (Cardano_ir.unconditional_accept_warning prog))
+  match ffi_validate ~filename src with
+  | Some ds -> ds
+  | None -> (
+      match lower_source ~filename src with
+      | Error d -> [ d ]
+      | Ok prog -> (
+          match Cardano_ir.validate prog with
+          | Error ds -> ds
+          | Ok () ->
+              Option.to_list
+                (Cardano_ir.unconditional_accept_warning prog)))
 
 let read_source path =
   try Ok (In_channel.with_open_bin path In_channel.input_all)

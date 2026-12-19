@@ -56,6 +56,17 @@ val cabol_checks_for_level :
   Cabol_common.Check_policy.t option ->
   Cabol_common.Check_policy.t option
 
+(** Authentic foreign program probe: [Some] iff the source declares
+    [external] functions/procedures, compiling via the shared uplcrane
+    FFI lowering ([FFI-E4001] on a Cardano target). [None] means the
+    ordinary Cardano route applies. *)
+val ffi_outcome :
+  ?config:Cabol_backend.Backend_config.t ->
+  filename:string ->
+  string ->
+  (Cabol_backend.Compile.compile_outcome, Cabol_backend.Diagnostic.t list)
+  result option
+
 (** {1 Compile} *)
 
 (** Parse and lower to the shared IR (no backend compile). *)

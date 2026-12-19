@@ -224,22 +224,400 @@ let compile_program ?requested_optimization ?params_sidecar ?debug_labels
            ~default:(Cabol_backend.Backend_config.default ()))
         prog
 
+(* ------------------------------------------------------------------ *)
+(* Authentic foreign (uplcrane) programs: [Fn: "lib" 2: ("sym"; "cif")] *)
+(* ------------------------------------------------------------------ *)
+
+module Backend_config = Cabol_backend.Backend_config
+module Foreign_ffi = Cabol_backend.Foreign_ffi
+
+exception Ffi_refuse of D.t
+
+let ffi_refuse ~path ~line ~code msg =
+  raise
+    (Ffi_refuse
+       (Cabol_backend.Ffi_program.diag ~language_id ~filename:path ~line
+          ~code msg))
+
+type ffi_scan = {
+  fs_decls : (string * string * string * string * int) list;
+      (** [(name, lib, symbol, cif, line)] in source order. *)
+  fs_target : Backend_config.target option;
+  fs_stmts : (string * int) list; (** [(statement text, line)] *)
+}
+
+type fp = { s : string; mutable i : int; line : int; path : string }
+
+let fp_ws p =
+  while p.i < String.length p.s && (p.s.[p.i] = ' ' || p.s.[p.i] = '\t')
+  do
+    p.i <- p.i + 1
+  done
+
+let fp_peek p =
+  if p.i < String.length p.s then Some p.s.[p.i] else None
+
+let fp_fail p msg = ffi_refuse ~path:p.path ~line:p.line ~code:"KARD-EFFI1" msg
+
+let fp_char p c =
+  fp_ws p;
+  match fp_peek p with
+  | Some x when x = c -> p.i <- p.i + 1
+  | _ -> fp_fail p (Printf.sprintf "expected %C in foreign syntax" c)
+
+let fp_name p =
+  fp_ws p;
+  let start = p.i in
+  let is_alpha c =
+    (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c = '_'
+  in
+  (match fp_peek p with
+  | Some c when is_alpha c -> ()
+  | _ -> fp_fail p "expected a name");
+  while
+    p.i < String.length p.s
+    && (is_alpha p.s.[p.i]
+        || (p.s.[p.i] >= '0' && p.s.[p.i] <= '9'))
+  do
+    p.i <- p.i + 1
+  done;
+  String.sub p.s start (p.i - start)
+
+let fp_int p =
+  fp_ws p;
+  let start = p.i in
+  while
+    p.i < String.length p.s && p.s.[p.i] >= '0' && p.s.[p.i] <= '9'
+  do
+    p.i <- p.i + 1
+  done;
+  if p.i = start then fp_fail p "expected an integer literal";
+  Z.of_string (String.sub p.s start (p.i - start))
+
+let fp_string p =
+  fp_ws p;
+  (match fp_peek p with
+  | Some '"' -> p.i <- p.i + 1
+  | _ -> fp_fail p "expected a string literal");
+  let buf = Buffer.create 16 in
+  let rec go () =
+    match fp_peek p with
+    | None -> fp_fail p "unterminated string literal"
+    | Some '"' -> p.i <- p.i + 1
+    | Some '\\' -> (
+        p.i <- p.i + 1;
+        match fp_peek p with
+        | Some 'n' -> Buffer.add_char buf '\n'; p.i <- p.i + 1
+        | Some 't' -> Buffer.add_char buf '\t'; p.i <- p.i + 1
+        | Some c -> Buffer.add_char buf c; p.i <- p.i + 1
+        | None -> fp_fail p "unterminated string literal")
+    | Some c -> Buffer.add_char buf c; p.i <- p.i + 1; go ()
+  in
+  go ();
+  Buffer.contents buf
+
+let fp_end p =
+  fp_ws p;
+  if p.i < String.length p.s then fp_fail p "unexpected trailing text"
+
+let parse_ffi_decl_line ~path ~line text :
+    (string * string * string * string) option =
+  let is_decl_start =
+    try
+      let p = { s = text; i = 0; line; path } in
+      ignore (fp_name p);
+      fp_char p ':';
+      ignore (fp_string p);
+      fp_ws p;
+      fp_peek p = Some '2'
+    with Ffi_refuse _ -> false
+  in
+  if not is_decl_start then None
+  else
+    let p = { s = text; i = 0; line; path } in
+    let name = fp_name p in
+    fp_char p ':';
+    let lib = fp_string p in
+    fp_char p '2';
+    fp_char p ':';
+    fp_char p '(';
+    let sym = fp_string p in
+    fp_char p ';';
+    let cif = fp_string p in
+    fp_char p ')';
+    fp_end p;
+    Some (name, lib, sym, cif)
+
+let ffi_target_of_line text =
+  let t = String.trim text in
+  let word_after prefix =
+    if String.length t >= String.length prefix
+       && String.sub t 0 (String.length prefix) = prefix
+    then
+      let rest = String.trim (String.sub t (String.length prefix)
+                       (String.length t - String.length prefix)) in
+      let w =
+        match String.index_opt rest ' ' with
+        | Some i -> String.sub rest 0 i
+        | None -> rest
+      in
+      Backend_config.target_of_string_opt w
+    else None
+  in
+  match word_after "--target" with
+  | Some _ as r -> r
+  | None -> word_after "--target="
+
+let scan_ffi ~path src : ffi_scan option =
+  let lines = String.split_on_char '\n' src in
+  let decls = ref [] and target = ref None and stmts = ref [] in
+  let line_no = ref 0 in
+  let handle_line raw =
+    incr line_no;
+    let text = String.trim raw in
+    if text <> "" then
+      match parse_ffi_decl_line ~path ~line:!line_no text with
+      | Some (name, lib, sym, cif) ->
+          decls := !decls @ [ (name, lib, sym, cif, !line_no) ]
+      | None -> (
+          match ffi_target_of_line text with
+          | Some t -> target := Some t
+          | None ->
+              let pieces =
+                Cabol_backend.Ffi_program.split_top_level ';' text
+              in
+              List.iter
+                (fun piece ->
+                  let piece = String.trim piece in
+                  if piece <> "" then
+                    stmts := !stmts @ [ (piece, !line_no) ])
+                pieces)
+  in
+  List.iter handle_line lines;
+  if !decls = [] then None
+  else Some { fs_decls = !decls; fs_target = !target; fs_stmts = !stmts }
+
+let resolve_ffi ~path ~cfg_target (scan : ffi_scan) :
+    (Backend_config.target * Cabol_backend.Ffi_program.decl list, D.t list)
+    result =
+  let open Cabol_backend.Ffi_program in
+  let eff = effective_target ~cfg_target ~in_source:scan.fs_target in
+  match guard_target ~language_id ~filename:path ~line:1 eff with
+  | Error d -> Error [ d ]
+  | Ok () ->
+      let rec go acc = function
+        | [] -> Ok (eff, List.rev acc)
+        | (name, lib, sym, cif_s, line) :: rest -> (
+            match Cabol_backend.Foreign_ffi.parse_cif cif_s with
+            | Error e ->
+                Error
+                  [ diag ~language_id ~filename:path ~line
+                      ~code:e.Cabol_backend.Foreign_ffi.code
+                      (Printf.sprintf "invalid CIF for %s: %s" name
+                         e.Cabol_backend.Foreign_ffi.message) ]
+            | Ok cif ->
+                let d =
+                  { d_name = name; d_lib = lib; d_symbol = sym; d_cif = cif }
+                in
+                (match check_decl ~language_id ~filename:path ~line eff d with
+                | Error diag -> Error [ diag ]
+                | Ok () -> go (d :: acc) rest))
+      in
+      go [] scan.fs_decls
+
+module U = Cabol_uplc.Uplc_ast
+
+let eval_ffi_stmts ~path ~ctx (stmts : (string * int) list) =
+  let env : (string, U.term) Hashtbl.t = Hashtbl.create 8 in
+  let open Cabol_backend.Ffi_program in
+  let rec expr p =
+    let t = term p in
+    let rec loop acc =
+      fp_ws p;
+      match fp_peek p with
+      | Some ('+' | '-' as op) ->
+          p.i <- p.i + 1;
+          let r = term p in
+          loop (binop op acc r)
+      | _ -> acc
+    in
+    loop t
+  and binop op a b =
+    match (a, b) with
+    | U.Constant (U.Integer x), U.Constant (U.Integer y) ->
+        int_term
+          (match op with '+' -> Z.add x y | '-' -> Z.sub x y | _ -> Z.mul x y)
+    | _ ->
+        U.apply_builtin
+          (match op with
+          | '+' -> U.AddInteger
+          | '-' -> U.SubtractInteger
+          | _ -> U.MultiplyInteger)
+          [ a; b ]
+  and term p =
+    let t = factor p in
+    let rec loop acc =
+      fp_ws p;
+      match fp_peek p with
+      | Some '*' ->
+          p.i <- p.i + 1;
+          loop (binop '*' acc (factor p))
+      | _ -> acc
+    in
+    loop t
+  and factor p =
+    fp_ws p;
+    match fp_peek p with
+    | Some '-' ->
+        p.i <- p.i + 1;
+        (match factor p with
+        | U.Constant (U.Integer z) -> int_term (Z.neg z)
+        | t -> U.apply_builtin U.SubtractInteger [ int_term Z.zero; t ])
+    | Some '(' ->
+        p.i <- p.i + 1;
+        let t = expr p in
+        fp_char p ')';
+        t
+    | Some ch when ch >= '0' && ch <= '9' -> int_term (fp_int p)
+    | Some '"' -> bytes_term (fp_string p)
+    | Some _ -> (
+        let name = fp_name p in
+        fp_ws p;
+        match find_decl ctx name with
+        | Some d -> (
+            (match fp_peek p with
+            | Some '[' ->
+                p.i <- p.i + 1;
+                let args = ref [] in
+                let rec more () =
+                  args := !args @ [ expr p ];
+                  fp_ws p;
+                  match fp_peek p with
+                  | Some ';' -> p.i <- p.i + 1; more ()
+                  | _ -> ()
+                in
+                (match fp_peek p with Some ']' -> () | _ -> more ());
+                fp_char p ']';
+                ffi_apply p d !args
+            | _ ->
+                let arg = factor p in
+                ffi_apply p d [ arg ]))
+        | None -> (
+            match Hashtbl.find_opt env name with
+            | Some t -> t
+            | None ->
+                fp_fail p
+                  (Printf.sprintf "unbound name %S in foreign main" name)))
+    | None -> fp_fail p "expected an expression"
+  and ffi_apply p d args =
+    let tys = d.d_cif.Foreign_ffi.cif_args in
+    if List.length args <> List.length tys then
+      fp_fail p
+        (Printf.sprintf "%s expects %d argument(s), got %d" d.d_name
+           (List.length tys) (List.length args));
+    let data_args =
+      List.map2 (fun ty a -> data_arg ty a) tys args
+    in
+    call ctx d data_args
+  in
+  let last = ref None in
+  List.iter
+    (fun (text, line) ->
+      let p = { s = text; i = 0; line; path } in
+      (* Assignment? [name: expr] (a lone trailing [2:] decl was
+         already consumed by the scanner). *)
+      let saved = p.i in
+      let is_assign =
+        try
+          ignore (fp_name p);
+          fp_char p ':';
+          fp_peek p <> Some '2'
+        with Ffi_refuse _ -> false
+      in
+      p.i <- saved;
+      if is_assign then (
+        let name = fp_name p in
+        fp_char p ':';
+        let v = expr p in
+        fp_end p;
+        Hashtbl.replace env name v;
+        last := Some v)
+      else
+        let v = expr p in
+        fp_end p;
+        last := Some v)
+    stmts;
+  match !last with
+  | Some t -> t
+  | None ->
+      ffi_refuse ~path ~line:1 ~code:"KARD-EFFI1"
+        "foreign program has no main expression"
+
+let try_compile_ffi ?config ~path src :
+    [ `Not_ffi | `Failed of D.t list | `Outcome of Cabol_backend.Compile.compile_outcome ] =
+  match scan_ffi ~path src with
+  | None -> `Not_ffi
+  | Some scan -> (
+      let cfg =
+        Option.value config
+          ~default:(Cabol_backend.Backend_config.default ())
+      in
+      try
+        match
+          resolve_ffi ~path ~cfg_target:cfg.Backend_config.target scan
+        with
+        | Error ds -> `Failed ds
+        | Ok (eff, decls) ->
+            let ctx = Cabol_backend.Ffi_program.make_ctx decls in
+            let body = eval_ffi_stmts ~path ~ctx scan.fs_stmts in
+            let cfg =
+              {
+                cfg with
+                Backend_config.target = eff;
+                Backend_config.entry_mode = Backend_config.Main_zero;
+              }
+            in
+            `Outcome
+              (Cabol_backend.Ffi_program.finish ~config:cfg ~target:eff
+                 ~language_id ctx body)
+      with Ffi_refuse d -> `Failed [ d ])
+
 let compile_source ?requested_optimization ?params_sidecar ?debug_labels
     ?config ?check_policy ?cabol_checks ~(path : string) (src : string) :
     (Cabol_backend.Compile.compile_outcome, D.t list) result =
-  let level = Option.value requested_optimization ~default:Cabol_common.Optimization_level.default in
-  let share_reductions = level = Cabol_common.Optimization_level.O3 in
-  match elaborate ~share_reductions ?check_policy ~path src with
-  | Error ds -> Error ds
-  | Ok prog ->
-      compile_program ?requested_optimization ?params_sidecar ?debug_labels
-        ?config ?cabol_checks prog
+  match try_compile_ffi ?config ~path src with
+  | `Failed ds -> Error ds
+  | `Outcome o -> Ok o
+  | `Not_ffi ->
+      let level = Option.value requested_optimization ~default:Cabol_common.Optimization_level.default in
+      let share_reductions = level = Cabol_common.Optimization_level.O3 in
+      (match elaborate ~share_reductions ?check_policy ~path src with
+      | Error ds -> Error ds
+      | Ok prog ->
+          compile_program ?requested_optimization ?params_sidecar ?debug_labels
+            ?config ?cabol_checks prog)
 
 (** Parse and check without a backend run: diagnostics only. *)
 let check_source ?check_policy ~(path : string) (src : string) : D.t list =
-  match program_of_source ?check_policy ~path src with
-  | Error ds -> ds
-  | Ok prog -> (
-      match IR.unconditional_accept_warning prog with
-      | Some w -> [ w ]
-      | None -> [])
+  let ffi_diags () =
+    match scan_ffi ~path src with
+    | None -> None
+    | Some scan ->
+        let cfg_target =
+          (Backend_config.default ()).Backend_config.target
+        in
+        (try
+           match resolve_ffi ~path ~cfg_target scan with
+           | Error ds -> Some ds
+           | Ok _ -> Some []
+         with Ffi_refuse d -> Some [ d ])
+  in
+  match ffi_diags () with
+  | Some ds -> ds
+  | None -> (
+      match program_of_source ?check_policy ~path src with
+      | Error ds -> ds
+      | Ok prog -> (
+          match IR.unconditional_accept_warning prog with
+          | Some w -> [ w ]
+          | None -> []))

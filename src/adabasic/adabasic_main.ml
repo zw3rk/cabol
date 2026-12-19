@@ -341,7 +341,7 @@ let cmd_check args =
 
 (** Compile [path]/[src] through the single lowering path to backend
     artifacts (shared by [compile], [run]/[eval], and [cost]). *)
-let compile_to_artifacts check_cli o path src :
+let compile_to_artifacts_cardano check_cli o path src :
     (Cabol_backend.Backend_artifacts.t * CP.t, int) result =
   match Adabasic.check ~filename:path src with
   | Error ds ->
@@ -395,6 +395,25 @@ let compile_to_artifacts check_cli o path src :
                           print_diags out.Cabol_backend.Compile.diagnostics;
                           Error 1
                       | Some a -> Ok (a, policy))))))
+
+let compile_to_artifacts check_cli o path src :
+    (Cabol_backend.Backend_artifacts.t * CP.t, int) result =
+  match
+    Adabasic.ffi_outcome ?config:(config_of_target o.compile_target)
+      ~filename:path src
+  with
+  | Some (Error ds) ->
+      print_diags ds;
+      Error 1
+  | Some (Ok out) -> (
+      List.iter
+        (fun d -> prerr_endline (D.to_string d))
+        out.Cabol_backend.Compile.diagnostics;
+      match out.Cabol_backend.Compile.artifacts with
+      | None -> Error 1
+      | Some a ->
+          Ok (a, CP.merge ~cli:check_cli ~source:[]))
+  | None -> compile_to_artifacts_cardano check_cli o path src
 
 let cmd_compile args =
   match

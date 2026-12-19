@@ -9,6 +9,19 @@
  (modules test_uplcrane_live)
  (libraries cabol.backend cabol.cps cabol.uplc cabol.common ounit2 unix zarith))
 
+; Wave 3A part 2: authentic foreign syntax across all five languages,
+; live libc abs(-7)=7 on the companion uplcrane binary per language.
+(test
+ (name test_cross_family_ffi)
+ (modules test_cross_family_ffi)
+ (libraries cabol.backend cabol.pascard cabol.adabasic cabol.cardalog cabol.karda
+            cabol.uplc cabol.common ounit2 unix zarith)
+ (deps ../../src/cabol.exe)
+ (action
+  (setenv CROSS_FFI_CABOL %{dep:../../src/cabol.exe}
+   (setenv OUNIT_RUNNER sequential
+    (run %{test})))))
+
 (test
  (name test_located_backend)
  (modules test_located_backend)

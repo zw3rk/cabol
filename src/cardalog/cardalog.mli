@@ -20,6 +20,17 @@ val ir_of_source :
 (** Names of the leading script parameters declared with [:- param/2]. *)
 val declared_params : Cardalog_check.analysis -> string list
 
+(** Authentic foreign program probe: [Some] iff the source declares
+    [:- foreign(...)] predicates, compiling via the shared uplcrane
+    FFI lowering ([FFI-E4001] on a Cardano target, static bans on
+    impure calls inside [\+]/[sum_all]/[count_all]). [None] means the
+    ordinary Cardano route applies. *)
+val ffi_outcome :
+  ?config:Cabol_backend.Backend_config.t ->
+  filename:string ->
+  string ->
+  (Cabol_backend.Compile.compile_outcome, D.t list) result option
+
 (** Full compile. [?params] are the valued [SUB-PARAM-1] sidecar entries;
     [?debug_labels] is for batteries only (see [Cardano_ir_lower]).
     [?check_policy] is the FAM-2 length policy ([--lenient-lengths]);

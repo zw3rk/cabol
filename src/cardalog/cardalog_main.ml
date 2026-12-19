@@ -268,6 +268,19 @@ and compile_to_artifacts_stripped ?requested_optimization ?(check_cli = CP.empty
     ((Cabol_backend.Backend_artifacts.t * CP.t * string list), int) result =
   let policy, cabol_checks = resolve_check_policy check_cli in
   match
+    Cabol_cardalog.Cardalog.ffi_outcome
+      ?config:(config_of_target o.compile_target) ~filename:path source
+  with
+  | Some (Error ds) ->
+      print_diagnostics ds;
+      Error 1
+  | Some (Ok out) -> (
+      print_diagnostics out.Cabol_backend.Compile.diagnostics;
+      match out.Cabol_backend.Compile.artifacts with
+      | None -> Error 1
+      | Some a -> Ok (a, policy, []))
+  | None -> (
+  match
     Cabol_cardalog.Cardalog.ir_of_source ~check_policy:(lengths_policy o)
       ~filename:path source
   with
@@ -316,7 +329,7 @@ and compile_to_artifacts_stripped ?requested_optimization ?(check_cli = CP.empty
               print_diagnostics out.Cabol_backend.Compile.diagnostics;
               match out.Cabol_backend.Compile.artifacts with
               | None -> Error 1
-              | Some a -> Ok (a, policy, declared))))
+              | Some a -> Ok (a, policy, declared)))))
 
 let cmd_compile ?requested_optimization ?compile_target ?(flat = false)
     ?(check_cli = CP.empty_cli) args =

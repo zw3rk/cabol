@@ -91,6 +91,15 @@ val prologue_bindings : extern_decl list -> (name * term) list
     reachable-filtered by the caller via [hoisted_symbols], so unused
     optional libraries never [dlopen]. *)
 
+val prologue_bindings_named :
+  (string * name) list -> extern_decl list -> (name * term) list
+(** Like [prologue_bindings], but each symbol binding uses the
+    caller-supplied name keyed by symbol ([(symbol, name) list]). A
+    declaration whose symbol has no entry keeps a fresh name. Lets a
+    caller build its call terms first (recording reachability) and
+    hoist only the used declarations afterwards, under the very names
+    the call terms already reference. *)
+
 val data_list_term : term list -> term
 (** Build a UPLC [List Data] term from Data-valued element terms. *)
 

@@ -346,6 +346,12 @@ let compiler_switches ~file src =
               fail start_pos "compiler switch must end with '}'"
             else (
               advance '}';
+              if String.uppercase_ascii name = "TARGET" then
+                (* [{$TARGET ...}]: the uplcrane target selector, owned
+                   by the foreign-declaration scan in [Pascard], not a
+                   check-class switch. *)
+                Ok (None, i + 1)
+              else
               match String.uppercase_ascii state with
               | "ON" -> (
                   match switch_class name with

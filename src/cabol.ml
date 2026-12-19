@@ -502,7 +502,438 @@ and deploy the applied instance by its own hash \
   end;
   exit 0
 
+(* ------------------------------------------------------------------ *)
+(* Authentic foreign declarations: [FOREIGN-LIBRARY ...] (uplcrane)    *)
+(* ------------------------------------------------------------------ *)
+
+module FP = Cabol_backend.Ffi_program
+module FF = Cabol_backend.Foreign_ffi
+module U = Cabol_uplc.Uplc_ast
+
+let ffi_fail (opts : Cli_args.compile_options) ~code msg =
+  let d =
+    FP.diag ~language_id:"cabol" ~filename:opts.Cli_args.input_file ~line:1
+      ~code msg
+  in
+  Printf.eprintf "error: %s\n" (Cabol_backend.Diagnostic.to_string d);
+  compile_error_exit opts "INPUT"
+
+let pic_ty_of_text (t : string) : FF.ffi_ty =
+  let norm =
+    String.split_on_char ' ' t
+    |> List.map String.trim
+    |> List.filter (fun w -> w <> "")
+    |> String.concat " "
+    |> String.uppercase_ascii
+  in
+  let has needle = FP.contains_ci norm needle in
+  if has "POINTER" then FF.Ffi_ptr
+  else if has "ANY LENGTH" || has "CSTR" || has "PIC X" then FF.Ffi_cstr
+  else if has "S9(18)" then FF.Ffi_i64
+  else if has "9(18)" then FF.Ffi_u64
+  else if has "S9(9)" then FF.Ffi_i32
+  else if has "9(9)" then FF.Ffi_u32
+  else if has "S9(4)" then FF.Ffi_i16
+  else if has "9(4)" then FF.Ffi_u16
+  else if has "S9(2)" then FF.Ffi_i8
+  else if has "9(2)" then FF.Ffi_u8
+  else FF.Ffi_void
+
+type cp = { cs : string; mutable ci : int }
+
+let cp_ws p =
+  while
+    p.ci < String.length p.cs
+    && (p.cs.[p.ci] = ' ' || p.cs.[p.ci] = '\t' || p.cs.[p.ci] = '\n'
+        || p.cs.[p.ci] = '\r')
+  do
+    p.ci <- p.ci + 1
+  done
+
+let cp_word p =
+  cp_ws p;
+  let start = p.ci in
+  while
+    p.ci < String.length p.cs
+    && ((p.cs.[p.ci] >= 'a' && p.cs.[p.ci] <= 'z')
+        || (p.cs.[p.ci] >= 'A' && p.cs.[p.ci] <= 'Z')
+        || (p.cs.[p.ci] >= '0' && p.cs.[p.ci] <= '9')
+        || p.cs.[p.ci] = '-')
+  do
+    p.ci <- p.ci + 1
+  done;
+  String.sub p.cs start (p.ci - start)
+
+let cp_quoted p =
+  cp_ws p;
+  if p.ci >= String.length p.cs || p.cs.[p.ci] <> '"' then ""
+  else begin
+    p.ci <- p.ci + 1;
+    let buf = Buffer.create 8 in
+    let rec go () =
+      if p.ci < String.length p.cs then
+        let c = p.cs.[p.ci] in
+        if c = '"' then begin
+          if p.ci + 1 < String.length p.cs && p.cs.[p.ci + 1] = '"' then begin
+            Buffer.add_char buf '"';
+            p.ci <- p.ci + 2;
+            go ()
+          end
+          else p.ci <- p.ci + 1
+        end
+        else begin
+          Buffer.add_char buf c;
+          p.ci <- p.ci + 1;
+          go ()
+        end
+    in
+    go ();
+    Buffer.contents buf
+  end
+
+let cabol_ffi_target_of src =
+  match FP.find_ci_from src 0 "compiler-target" with
+  | -1 -> None
+  | i ->
+      let p = { cs = src; ci = i + String.length "compiler-target" } in
+      cp_ws p;
+      (if p.ci < String.length p.cs && p.cs.[p.ci] = '.' then p.ci <- p.ci + 1);
+      let w = cp_word p in
+      Cabol_backend.Backend_config.target_of_string_opt w
+
+let parse_cabol_decls _opts src : FP.decl list =
+  let decls = ref [] in
+  let pos = ref 0 in
+  let rec more () =
+    let i = FP.find_ci_from src !pos "foreign-library" in
+    if i >= 0 then begin
+      let p = { cs = src; ci = i } in
+      ignore (cp_word p);
+      let lib = cp_quoted p in
+      ignore (cp_word p);
+      let sym = cp_quoted p in
+      ignore (cp_word p);
+      let name = cp_word p in
+      ignore (cp_word p);
+      ignore (cp_word p);
+      ignore (cp_word p);
+      let rest_start = p.ci in
+      let dot =
+        match String.index_from_opt src rest_start '.' with
+        | Some j -> j
+        | None -> String.length src
+      in
+      let ret_at = FP.find_ci_from src rest_start "returning" in
+      let types_s, ret_ty =
+        if ret_at >= 0 && ret_at < dot then begin
+          let types_s = String.sub src rest_start (ret_at - rest_start) in
+          let ret_s =
+            String.sub src (ret_at + String.length "returning")
+              (dot - ret_at - String.length "returning")
+          in
+          (types_s, pic_ty_of_text ret_s)
+        end
+        else
+          (String.sub src rest_start (dot - rest_start), FF.Ffi_void)
+      in
+      let arg_tys =
+        types_s
+        |> FP.split_top_level ','
+        |> List.map String.trim
+        |> List.filter (fun t -> t <> "")
+        |> List.map pic_ty_of_text
+      in
+      decls :=
+        !decls
+        @ [
+            {
+              FP.d_name = name;
+              d_lib = lib;
+              d_symbol = sym;
+              d_cif =
+                {
+                  FF.cif_args = arg_tys;
+                  cif_fixed = List.length arg_tys;
+                  cif_variadic = false;
+                  cif_ret = ret_ty;
+                };
+            };
+          ];
+      pos := dot + 1;
+      more ()
+    end
+  in
+  more ();
+  !decls
+
+let cabol_ffi_vars src =
+  let env : (string, U.term) Hashtbl.t = Hashtbl.create 16 in
+  let kinds : (string, bool) Hashtbl.t = Hashtbl.create 16 in
+  List.iter
+    (fun piece ->
+      let t = String.trim piece in
+      let is01 =
+        String.length t >= 2 && t.[0] = '0' && t.[1] = '1'
+        && (String.length t = 2 || t.[2] = ' ' || t.[2] = '\t'
+            || t.[2] = '\n')
+      in
+      if is01 then begin
+        let words =
+          String.split_on_char ' ' t
+          |> List.map String.trim
+          |> List.filter (fun w -> w <> "")
+        in
+        (match words with
+        | _ :: name :: _ ->
+            let uname = String.uppercase_ascii name in
+            let is_str = FP.contains_ci t "pic x" in
+            Hashtbl.replace kinds uname is_str;
+            let value =
+              match FP.find_ci_from t 0 "value" with
+              | -1 -> None
+              | vi ->
+                  let after =
+                    String.trim
+                      (String.sub t (vi + 5) (String.length t - vi - 5))
+                  in
+                  if String.length after > 0 && after.[0] = '"' then begin
+                    let p = { cs = after; ci = 0 } in
+                    Some (FP.bytes_term (cp_quoted p))
+                  end
+                  else begin
+                    let p =
+                      {
+                        cs = after;
+                        ci = (if String.length after > 0 && after.[0] = '-' then 1 else 0);
+                      }
+                    in
+                    let digits = ref p.ci in
+                    while
+                      !digits < String.length after
+                      && after.[!digits] >= '0' && after.[!digits] <= '9'
+                    do incr digits done;
+                    if !digits > p.ci then
+                      Some
+                        (FP.int_term
+                           (Z.of_string
+                              (String.sub after 0 !digits)))
+                    else None
+                  end
+            in
+            (match value with
+            | Some v -> Hashtbl.replace env uname v
+            | None ->
+                Hashtbl.replace env uname
+                  (if is_str then FP.bytes_term "" else FP.int_term Z.zero))
+        | _ -> ())
+      end)
+    (FP.split_top_level '.' src);
+  (env, kinds)
+
+let ffi_compile_command (opts : Cli_args.compile_options) : bool =
+  let src =
+    try
+      let ic = open_in_bin opts.Cli_args.input_file in
+      Fun.protect ~finally:(fun () -> close_in_noerr ic) (fun () ->
+          really_input_string ic (in_channel_length ic))
+    with Sys_error _ -> ""
+  in
+  if not (FP.contains_ci src "foreign-library") then false
+  else begin
+    let decls = parse_cabol_decls opts src in
+    let cfg_target =
+      match opts.Cli_args.compile_target with
+      | Some s ->
+          Cabol_backend.Backend_config.target_of_string_opt s
+          |> Option.value
+               ~default:Cabol_backend.Backend_config.Cardano_uplc_v3
+      | None -> Cabol_backend.Backend_config.Cardano_uplc_v3
+    in
+    let eff =
+      FP.effective_target ~cfg_target ~in_source:(cabol_ffi_target_of src)
+    in
+    (match
+       FP.guard_target ~language_id:"cabol"
+         ~filename:opts.Cli_args.input_file ~line:1 eff
+     with
+    | Error d ->
+        Printf.eprintf "error: %s\n" (Cabol_backend.Diagnostic.to_string d);
+        compile_error_exit opts "INPUT"
+    | Ok () -> ());
+    List.iter
+      (fun d ->
+        match
+          FP.check_decl ~language_id:"cabol"
+            ~filename:opts.Cli_args.input_file ~line:1 eff d
+        with
+        | Error diag ->
+            Printf.eprintf "error: %s\n"
+              (Cabol_backend.Diagnostic.to_string diag);
+            compile_error_exit opts "INPUT"
+        | Ok () -> ())
+      decls;
+    let ctx = FP.make_ctx decls in
+    let env, kinds = cabol_ffi_vars src in
+    let eval_arg text =
+      let t = String.trim text in
+      if String.length t > 0 && t.[0] = '"' then begin
+        let p = { cs = t; ci = 0 } in
+        FP.bytes_term (cp_quoted p)
+      end
+      else if
+        t <> ""
+        && ((t.[0] >= '0' && t.[0] <= '9')
+            || (t.[0] = '-' && String.length t > 1
+                && t.[1] >= '0' && t.[1] <= '9'))
+        && String.for_all
+             (fun c -> (c >= '0' && c <= '9') || c = '-')
+             t
+      then FP.int_term (Z.of_string t)
+      else
+        let uname = String.uppercase_ascii t in
+        (match Hashtbl.find_opt env uname with
+        | Some v -> v
+        | None ->
+            if Option.value (Hashtbl.find_opt kinds uname) ~default:false
+            then FP.bytes_term ""
+            else FP.int_term Z.zero)
+    in
+    let proc_at = FP.find_ci_from src 0 "procedure division" in
+    let proc =
+      if proc_at < 0 then ""
+      else
+        String.sub src (proc_at + String.length "procedure division")
+          (String.length src - proc_at - String.length "procedure division")
+    in
+    let last = ref None in
+    List.iter
+      (fun stmt ->
+        let t = String.trim stmt in
+        let upper = String.uppercase_ascii t in
+        if FP.contains_ci t "call " && FP.find_ci_from upper 0 "call " = 0
+        then begin
+          let p = { cs = t; ci = 0 } in
+          ignore (cp_word p);
+          let name = cp_word p in
+          (match FP.find_decl ctx name with
+          | None -> ffi_fail opts ~code:"CBL-EFFI1"
+                        (Printf.sprintf "CALL to undeclared foreign %s" name)
+          | Some d ->
+              let using_at = FP.find_ci_from t p.ci "using" in
+              let args_start =
+                if using_at < 0 then p.ci
+                else using_at + String.length "using"
+              in
+              let ret_at = FP.find_ci_from t args_start "returning" in
+              let args_end =
+                if ret_at < 0 then String.length t else ret_at
+              in
+              let args_s =
+                String.sub t args_start (args_end - args_start)
+              in
+              let dest =
+                if ret_at < 0 then None
+                else begin
+                  let rp =
+                    {
+                      cs = t;
+                      ci = ret_at + String.length "returning";
+                    }
+                  in
+                  let w = cp_word rp in
+                  if w = "" then None else Some (String.uppercase_ascii w)
+                end
+              in
+              let arg_texts =
+                args_s
+                |> FP.split_top_level ','
+                |> List.map String.trim
+                |> List.filter (fun a -> a <> "")
+              in
+              let tys = d.FP.d_cif.FF.cif_args in
+              if List.length arg_texts <> List.length tys then
+                ffi_fail opts ~code:"CBL-EFFI1"
+                  (Printf.sprintf "%s expects %d argument(s)" name
+                     (List.length tys));
+              let data_args =
+                List.map2
+                  (fun ty a -> FP.data_arg ty (eval_arg a))
+                  tys arg_texts
+              in
+              let result = FP.call ctx d data_args in
+              (match dest with
+              | Some dn -> Hashtbl.replace env dn result
+              | None -> ());
+              last := Some result)
+        end
+        else if String.length upper >= 7
+                && String.sub upper 0 7 = "DISPLAY"
+        then begin
+          let rest =
+            String.trim (String.sub t 7 (String.length t - 7))
+          in
+          (match FP.split_top_level ' ' rest with
+          | w :: _ when w <> "" -> last := Some (eval_arg w)
+          | _ -> ())
+        end)
+      (FP.split_top_level '.' proc);
+    let body =
+      match !last with
+      | Some t -> t
+      | None ->
+          ffi_fail opts ~code:"CBL-EFFI1"
+            "foreign program has no CALL in PROCEDURE DIVISION"
+    in
+    let base = backend_config_of_compile_opts ~script_params:[] opts in
+    let cfg =
+      {
+        base with
+        Cabol_backend.Backend_config.target = eff;
+        Cabol_backend.Backend_config.entry_mode =
+          Cabol_backend.Backend_config.Main_zero;
+      }
+    in
+    let outcome = FP.finish ~config:cfg ~target:eff ~language_id:"cabol" ctx body in
+    (match outcome.Cabol_backend.Compile.artifacts with
+    | None ->
+        List.iter
+          (fun d ->
+            Printf.eprintf "error: %s\n"
+              (Cabol_backend.Diagnostic.to_string d))
+          outcome.Cabol_backend.Compile.diagnostics;
+        compile_error_exit opts "INPUT"
+    | Some artifacts ->
+        if opts.Cli_args.source_map then begin
+          Printf.eprintf
+            "error: [BE-SOURCEMAP] source map requested but FFI programs \
+             emit no source map\n";
+          compile_error_exit opts "INPUT"
+        end;
+        if opts.Cli_args.flat then begin
+          let allow_ffi, allow_ext = FF.gate_for_target eff in
+          match
+            Cabol_uplc.Flat_encode.encode_program_gated
+              ~allow_uplcrane_ffi:allow_ffi ~allow_uplcrane_ext:allow_ext
+              artifacts.Cabol_backend.Backend_artifacts.uplc_program.version
+              artifacts.Cabol_backend.Backend_artifacts.uplc_program.term
+          with
+          | Some bytes ->
+              write_output opts.Cli_args.output (Bytes.to_string bytes)
+          | None ->
+              Printf.eprintf
+                "error: [FFI-E4001] flat encoding refused (uplcrane \
+                 builtin on Cardano target, or unencodable term)\n";
+              compile_error_exit opts "INPUT"
+        end
+        else
+          write_output opts.Cli_args.output
+            artifacts.Cabol_backend.Backend_artifacts.uplc_text);
+    exit 0
+  end
+
 let compile_command_raw (opts : Cli_args.compile_options) =
+  if ffi_compile_command opts then ()
+  else
   match
     Cabol_common.Phase_timings.with_phase Cabol_common.Phase_timings.Parse
       (fun () -> Parse.parse_file ~copy_dirs:opts.copy_dirs opts.input_file)

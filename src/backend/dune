@@ -35,6 +35,7 @@
   source_map_v3_reader
   flagship_envelope_core
   foreign_ffi
+  ffi_program
   cli_eval)
  ; Seal the operation-parameterized cores in their public facade modules.
  (preprocessor_deps pluc_process_contained_core.ml publication_fs_core.ml

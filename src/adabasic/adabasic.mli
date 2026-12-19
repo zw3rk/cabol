@@ -52,6 +52,17 @@ val cabol_checks_for_level :
   Cabol_common.Check_policy.t option ->
   Cabol_common.Check_policy.t option
 
+(** Authentic foreign program probe: [Some] iff the source declares
+    [DECLARE SUB/FUNCTION ... LIB ... ALIAS ...], compiling via the
+    shared uplcrane FFI lowering ([FFI-E4001] on a Cardano target).
+    [None] means the ordinary Cardano route applies. *)
+val ffi_outcome :
+  ?config:Cabol_backend.Backend_config.t ->
+  filename:string ->
+  string ->
+  (Cabol_backend.Compile.compile_outcome, Cabol_backend.Diagnostic.t list)
+  result option
+
 (** Source → UPLC + Source Map v3 through [Cardano_ir_lower.compile].
     [?cabol_checks] is the run-time check-class policy; the FAM-2
     length policy stays the source's [OPTION LENIENT], independent of

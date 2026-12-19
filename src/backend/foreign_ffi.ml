@@ -325,6 +325,34 @@ let prologue_bindings decls =
     decls;
   List.rev !bindings
 
+let prologue_bindings_named named decls =
+  let handles : (string, name) Hashtbl.t = Hashtbl.create 8 in
+  let handle_of lib =
+    match Hashtbl.find_opt handles lib with
+    | Some h -> h
+    | None ->
+        let h = fresh_name ("ffi_handle_" ^ sanitize lib) in
+        Hashtbl.replace handles lib h;
+        h
+  in
+  let bindings = ref [] in
+  List.iter
+    (fun d ->
+      let h = handle_of d.lib in
+      if List.for_all (fun (n, _) -> n <> h) !bindings then
+        bindings :=
+          (h, apply_builtin FfiOpen [ mk_string d.lib ]) :: !bindings;
+      let sym =
+        match List.assoc_opt d.symbol named with
+        | Some n -> n
+        | None -> fresh_name ("ffi_sym_" ^ sanitize d.symbol)
+      in
+      bindings :=
+        (sym, apply_builtin FfiSym [ Var h; mk_string d.symbol ])
+        :: !bindings)
+    decls;
+  List.rev !bindings
+
 let data_list_term elems =
   let nil =
     (* [mkNilData] has force-count 0 in uplcrane (no type variable);
