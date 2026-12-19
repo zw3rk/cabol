@@ -530,9 +530,9 @@ let test_foreign_ffi _ =
   | Ok () -> assert_failure "callbacks must be refused");
   (* Unsupported widths: FFI-E4007 on v1, allowed on ext. *)
   let wide =
-    match FF.parse_cif "y->i" with
+    match FF.parse_cif "c->i" with
     | Ok c -> c
-    | Error e -> assert_failure ("parse y->i: " ^ e.code)
+    | Error e -> assert_failure ("parse c->i: " ^ e.code)
   in
   (match FF.validate_cif BC.Uplcrane_v1 wide with
   | Error e -> assert_equal "FFI-E4007" e.code
@@ -632,7 +632,8 @@ let test_pp_list_and_strings _ =
       ~allow_uplcrane_ext:false
       (U.mk_program (U.Constant (U.String bell)))
   in
-  assert_bool "uplcrane control escape" (contains text2 "\\u0007")
+  assert_bool "uplcrane control escape" (contains text2 "\\a");
+  assert_bool "no unicode escape" (not (contains text2 "\\u"))
 
 let test_eval_parser _ =
   assert_equal (Ok "Constant (Integer 0)")

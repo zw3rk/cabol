@@ -202,7 +202,7 @@ let cabol_checks_for_level requested_optimization cabol_checks =
     cabol_checks
 
 let compile_program ?requested_optimization ?params_sidecar ?debug_labels
-    ?cabol_checks (prog : IR.program) :
+    ?config ?cabol_checks (prog : IR.program) :
     (Cabol_backend.Compile.compile_outcome, D.t list) result =
   let params =
     match params_sidecar with
@@ -219,11 +219,13 @@ let compile_program ?requested_optimization ?params_sidecar ?debug_labels
         cabol_checks_for_level requested_optimization cabol_checks
       in
       Lower.compile ?requested_optimization ?params ?debug_labels
-        ?cabol_checks (Cabol_backend.Backend_config.default ())
+        ?cabol_checks
+        (Option.value config
+           ~default:(Cabol_backend.Backend_config.default ()))
         prog
 
 let compile_source ?requested_optimization ?params_sidecar ?debug_labels
-    ?check_policy ?cabol_checks ~(path : string) (src : string) :
+    ?config ?check_policy ?cabol_checks ~(path : string) (src : string) :
     (Cabol_backend.Compile.compile_outcome, D.t list) result =
   let level = Option.value requested_optimization ~default:Cabol_common.Optimization_level.default in
   let share_reductions = level = Cabol_common.Optimization_level.O3 in
@@ -231,7 +233,7 @@ let compile_source ?requested_optimization ?params_sidecar ?debug_labels
   | Error ds -> Error ds
   | Ok prog ->
       compile_program ?requested_optimization ?params_sidecar ?debug_labels
-        ?cabol_checks prog
+        ?config ?cabol_checks prog
 
 (** Parse and check without a backend run: diagnostics only. *)
 let check_source ?check_policy ~(path : string) (src : string) : D.t list =

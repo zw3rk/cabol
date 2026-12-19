@@ -6416,7 +6416,8 @@ let note_uplc_pass name term =
     except the final factoring pass, so other O3 savings cannot mask a
     factoring fee regression (round 5: the full-O3 comparisons are
     paired factor-disabled versus enabled). *)
-let optimize_o3_term ~factor ?(data_roundtrips = false) ?depth_guard term =
+let optimize_o3_term ~factor ?(data_roundtrips = false) ?(uplcrane_mode = false)
+    ?depth_guard term =
   (* Depth-guarded tail (depth-rescue rung of [ensure_encodable_depth]):
      when [depth_guard] is supplied (the [depth_fits] predicate), a tail
      shaping pass that would push a fitting term over the encodable
@@ -7049,7 +7050,7 @@ let optimize_o3_term ~factor ?(data_roundtrips = false) ?depth_guard term =
        (Compact.direct ~is_z:is_z_combinator ~uses:count_name_uses ~subst:uplc_subst_name)))
   |> note_uplc_pass "o3-direct"
   |> timed ~round:0 "tuple" (gate "tuple" (guarded
-       (Compact.prelude ~closed_lambda:(fun t -> NameSet.is_empty (free_name_set t)))))
+       (Compact.prelude ~uplcrane_mode ~closed_lambda:(fun t -> NameSet.is_empty (free_name_set t)))))
   |> note_uplc_pass "o3-tuple"
 
 (** Nesting-depth guard (lane 91 r9b, R2-B2): the pinned evaluator
@@ -7287,10 +7288,12 @@ let finish_o3 term =
   |> step "pack" (Pack.run ~fits:depth_fits)
 
 (** O3 with the factoring pass disabled (paired factoring control). *)
-let optimize_o3_without_factor term = optimize_o3_term ~factor:false term |> finish_o3
+let optimize_o3_without_factor ?(uplcrane_mode = false) term =
+  optimize_o3_term ~factor:false ~uplcrane_mode term |> finish_o3
 
 (** Apply optimizations based on level *)
-let optimize_at_level ?(data_roundtrips = false) ?size_rescue_threshold level term =
+let optimize_at_level ?(data_roundtrips = false) ?(uplcrane_mode = false)
+    ?size_rescue_threshold level term =
   match level with
   | Cabol_common.Optimization_level.O0 ->
       term  (* No optimizations *)
@@ -7317,7 +7320,7 @@ let optimize_at_level ?(data_roundtrips = false) ?size_rescue_threshold level te
       |> eliminate_dead_bindings_fixpoint
       |> note_uplc_pass "o2-deadbind2"
   | Cabol_common.Optimization_level.O3 ->
-      optimize_o3_term ~data_roundtrips ~factor:true term
+      optimize_o3_term ~data_roundtrips ~uplcrane_mode ~factor:true term
       |> gate "size-rescue" (fun t ->
           Cabol_common.Phase_timings.with_pass ~round:0 "size-rescue"
             (fun () -> Size_rescue.shrink ~fits:depth_fits ?threshold:size_rescue_threshold t))

@@ -23,6 +23,23 @@ module Test_cli = Cabol_testing.Test_cli
 module Test_spec = Cabol_testing.Test_spec
 let mode_label (arts : Backend_artifacts.t) = match arts.residual_mode with Some Backend_artifacts.Host_fold -> "host-fold" | Some Backend_artifacts.Residual -> "residual" | Some Backend_artifacts.Fixture_residual -> "fixture-residual" | None -> "host-fold"
 let mode_stamp (arts : Backend_artifacts.t) = Backend_artifacts.cli_stamp_of_option arts.residual_mode
+
+(** [--target] config for the compile routes: uplcrane targets compile
+    as [Main_zero] entries; absent target keeps the Cardano default. *)
+let config_of_target = function
+  | None -> None
+  | Some target ->
+      Some
+        { (Backend_config.default ()) with
+          target;
+          entry_mode =
+            (if Backend_config.is_uplcrane_target target then
+               Backend_config.Main_zero
+             else Backend_config.Validator_v3) }
+
+let target_of_config = function
+  | Some (c : Backend_config.t) -> c.target
+  | None -> Backend_config.Cardano_uplc_v3
 let read_file path = try Ok (In_channel.with_open_text path In_channel.input_all) with Sys_error msg -> Error msg
 
 let print_diagnostics (diags : Diagnostic.t list) =
@@ -249,7 +266,7 @@ let cmd_parse path =
     [Backend_config.script_params] and the compile emits the applied
     instance (SUB-PARAM-1). A missing/unreadable sidecar file is a CLI
     usage error (exit 2) before the source is read. *)
-let cmd_compile_raw ?requested_optimization
+let cmd_compile_raw ?requested_optimization ?config ?(flat = false)
     ?(check_cli = Cabol_common.Check_policy.empty_cli) path out_opt ~source_map
     ~cost_report ~blueprint ~family_diagnostic ~params_sidecar ~verbose =
   let fail_check_diag diag =
@@ -284,7 +301,7 @@ let cmd_compile_raw ?requested_optimization
   let out =
     match params_sidecar with
     | None ->
-        Pascard.compile_file_with ?requested_optimization ?output_file
+        Pascard.compile_file_with ?requested_optimization ?config ?output_file
           ?cabol_checks path
     | Some sidecar_path -> (
         match
@@ -308,7 +325,7 @@ let cmd_compile_raw ?requested_optimization
                 ];
             }
         | Ok text ->
-            Pascard.compile_file_with ?requested_optimization ?output_file
+            Pascard.compile_file_with ?requested_optimization ?config ?output_file
               ?cabol_checks ~params_sidecar:(sidecar_path, text) path)
   in
   let emit_stubs () =
@@ -348,11 +365,22 @@ let cmd_compile_raw ?requested_optimization
           | None when source_map -> Some (default_uplc_path path)
           | None -> None
         in
+        let uplc_text =
+          if flat then
+            Option.map Bytes.to_string
+              (Cli_eval.flat_bytes_gated ~target:(target_of_config config) arts)
+          else Some arts.uplc_text
+        in
+        let flat_failed = flat && uplc_text = None in
         (* Law 7: when --source-map is requested, confirm the sidecar exists
            before writing, then stage/rename the pair so a map I/O failure
            cannot leave UPLC overwritten. *)
         let map_plan =
-          if not source_map then Ok None
+          if flat_failed then
+            Error
+              "pascard compile: [FFI-E4001] flat encoding refused \
+               (uplcrane builtin on Cardano target, or unencodable term)"
+          else if not source_map then Ok None
           else
             match (uplc_path, arts.source_map_v3) with
             | None, _ ->
@@ -375,7 +403,7 @@ let cmd_compile_raw ?requested_optimization
             prerr_endline msg;
             1
         | Ok None -> (
-            match publish_uplc_only ~path_opt:uplc_path arts.uplc_text with
+            match publish_uplc_only ~path_opt:uplc_path (Option.value uplc_text ~default:"") with
             | Error msg ->
                 prerr_endline msg;
                 1
@@ -388,7 +416,7 @@ let cmd_compile_raw ?requested_optimization
                 0)
         | Ok (Some (uplc, map_json)) -> (
             match
-              publish_uplc_map_pair ~uplc_path:uplc ~uplc_text:arts.uplc_text
+              publish_uplc_map_pair ~uplc_path:uplc ~uplc_text:(Option.value uplc_text ~default:"")
                 ~map_json
             with
             | Error msg ->
@@ -572,13 +600,13 @@ let with_silenced_stderr f =
       Unix.close saved)
     f
 
-let cmd_compile ?requested_optimization
+let cmd_compile ?requested_optimization ?config ?(flat = false)
     ?(check_cli = Cabol_common.Check_policy.empty_cli) path out_opt ~source_map
     ~cost_report ~blueprint ~family_diagnostic ~params_sidecar ~verbose =
   match
     Test_cli.with_stripped_file Test_spec.Pascard ~path
       ~f:(fun eff ->
-        cmd_compile_raw ?requested_optimization ~check_cli eff out_opt
+        cmd_compile_raw ?requested_optimization ?config ~flat ~check_cli eff out_opt
           ~source_map ~cost_report ~blueprint ~family_diagnostic
           ~params_sidecar ~verbose)
   with
@@ -587,7 +615,7 @@ let cmd_compile ?requested_optimization
       prerr_endline ("pascard compile: " ^ msg);
       2
 
-let cmd_compile_public_profile_raw ?requested_optimization
+let cmd_compile_public_profile_raw ?requested_optimization ?config
     ?(check_cli = Cabol_common.Check_policy.empty_cli)
     (profile : public_compile_profile) =
   match reject_public_profile_aliases profile with
@@ -614,7 +642,7 @@ let cmd_compile_public_profile_raw ?requested_optimization
   | None -> (
   let outcome =
     with_silenced_stderr (fun () ->
-        Pascard.compile_file_with ?requested_optimization
+        Pascard.compile_file_with ?requested_optimization ?config
           ~output_file:profile.pretty ?cabol_checks profile.source)
   in
   if Diagnostic.has_error outcome.diagnostics then (
@@ -687,13 +715,13 @@ let cmd_compile_public_profile_raw ?requested_optimization
                   prerr_endline message;
                   2)))
 
-let cmd_compile_public_profile ?requested_optimization
+let cmd_compile_public_profile ?requested_optimization ?config
     ?(check_cli = Cabol_common.Check_policy.empty_cli)
     (profile : public_compile_profile) =
   match
     Test_cli.with_stripped_file Test_spec.Pascard ~path:profile.source
       ~f:(fun eff ->
-        cmd_compile_public_profile_raw ?requested_optimization ~check_cli
+        cmd_compile_public_profile_raw ?requested_optimization ?config ~check_cli
           { profile with source = eff })
   with
   | Ok code -> code
@@ -1321,6 +1349,17 @@ let main () =
       with
       | Error status -> status
       | Ok (requested_optimization, rest) ->
+      match
+        Backend_config.extract_target_flags
+          ~value_options:
+            (["-o"; "--params"] @ Backend_config.public_profile_value_options)
+          rest
+      with
+      | Error (code, message) ->
+          prerr_endline (Printf.sprintf "pascard compile: %s" message);
+          code
+      | Ok (compile_target, flat, rest) ->
+      let config = config_of_target compile_target in
       (* DEF-H-08: route the public profile by flag position — ["--source"]
          must appear as a flag, never as another flag's value. Both compile
          grammars' value-taking flags consume the following token. *)
@@ -1330,8 +1369,15 @@ let main () =
             prerr_endline msg;
             2
         | Ok profile ->
-            cmd_compile_public_profile ?requested_optimization ~check_cli
-              profile)
+            if flat then begin
+              prerr_endline
+                "pascard compile: --flat is not supported with the public \
+                 (--source) profile; use the legacy compile route with -o";
+              2
+            end
+            else
+              cmd_compile_public_profile ?requested_optimization ?config
+                ~check_cli profile)
       else
         (match parse_compile_args rest with
         | Error msg ->
@@ -1346,7 +1392,7 @@ let main () =
               blueprint,
               family_diagnostic,
               verbose ) ->
-            cmd_compile ?requested_optimization ~check_cli path out_opt
+            cmd_compile ?requested_optimization ?config ~flat ~check_cli path out_opt
               ~source_map ~cost_report ~blueprint ~family_diagnostic
               ~params_sidecar ~verbose))
   | _ :: other :: _ ->

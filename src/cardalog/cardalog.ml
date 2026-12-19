@@ -29,12 +29,13 @@ let cabol_checks_for_level requested_optimization cabol_checks =
     cabol_checks
 
 let compile_source ?requested_optimization ?params ?check_policy ?cabol_checks
-    ?debug_labels ~filename source =
+    ?config ?debug_labels ~filename source =
   match ir_of_source ?check_policy ~filename source with
   | Error ds -> Error ds
   | Ok (_, prog) ->
       let cfg =
-        { (Cabol_backend.Backend_config.default ()) with
+        { (Option.value config
+             ~default:(Cabol_backend.Backend_config.default ())) with
           language_id;
           language_version }
       in

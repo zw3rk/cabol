@@ -238,12 +238,18 @@ val factor_lovelace_per_byte : float
 
 val optimize_at_level :
   ?data_roundtrips:bool ->
+  ?uplcrane_mode:bool ->
   ?size_rescue_threshold:int ->
   Cabol_common.Optimization_level.t ->
   Uplc_ast.term ->
   Uplc_ast.term
+(** [~uplcrane_mode] (default [false], so Cardano V3 call sites are
+    unchanged) threads to [Compact.prelude]: Z/self-pass loop
+    bindings are not packed, preserving the loop shape the uplcrane
+    JIT classifies as [FuncKind::Loop]. *)
 
-val optimize_o3_without_factor : Uplc_ast.term -> Uplc_ast.term
+val optimize_o3_without_factor :
+  ?uplcrane_mode:bool -> Uplc_ast.term -> Uplc_ast.term
 (** O3 with the factoring pass disabled (paired factoring control for
     the factoring regressions: every other O3 pass still runs). *)
 

@@ -19,8 +19,10 @@ type ffi_ty =
   | Ffi_i64
   | Ffi_u64
   | Ffi_size_t
-  | Ffi_f32
-  | Ffi_f64
+  | Ffi_f32 (** IEEE bits as Integer Data; CIF [F]. *)
+  | Ffi_f64 (** IEEE bits as Integer Data; CIF [D]. *)
+  | Ffi_f32_int (** Integer-to-f32 conversion; CIF [f]. *)
+  | Ffi_f64_int (** Integer-to-f64 conversion; CIF [d]. *)
   | Ffi_ptr
   | Ffi_cstr
   | Ffi_nullable_cstr

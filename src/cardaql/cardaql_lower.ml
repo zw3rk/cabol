@@ -24,14 +24,14 @@ let program_of_source ?check_policy ~path source =
   try program_of_module ?check_policy (Cardaql_parse.parse_module ~path source)
   with Cardaql_ast.Refuse(code,span,message)->
     Error [D.error ~code ~message ~primary:span ~origin:D.Parser ~language_id ()]
-let compile_source ?requested_optimization ?debug_labels ?check_policy ?cabol_checks ~path source =
+let compile_source ?requested_optimization ?config ?debug_labels ?check_policy ?cabol_checks ~path source =
   match program_of_source ?check_policy ~path source with
   | Error ds -> Error ds
   | Ok program ->
       let level=Option.value requested_optimization ~default:Cabol_common.Optimization_level.default in
       let cabol_checks=Option.map (Cabol_common.Check_policy.with_d2_for_level level) cabol_checks in
       match Cabol_backend.Cardano_ir_lower.compile ?requested_optimization ?debug_labels ?cabol_checks
-        { (Cabol_backend.Backend_config.default ()) with language_id; language_version } program with
+        { (Option.value config ~default:(Cabol_backend.Backend_config.default ())) with language_id; language_version } program with
       | Ok result -> Ok {result with diagnostics=brand result.diagnostics}
       | Error ds -> Error (brand ds)
 let check_source ?check_policy ~path source =

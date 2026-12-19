@@ -62,6 +62,7 @@ val compile :
   ?params:(string * Cabol_uplc.Uplc_ast.data) list ->
   ?debug_labels:bool ->
   ?validator:string ->
+  ?config:Cabol_backend.Backend_config.t ->
   ?cabol_checks:Cabol_common.Check_policy.t ->
   filename:string ->
   string ->

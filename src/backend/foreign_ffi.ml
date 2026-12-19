@@ -14,8 +14,10 @@ type ffi_ty =
   | Ffi_i64
   | Ffi_u64
   | Ffi_size_t
-  | Ffi_f32
-  | Ffi_f64
+  | Ffi_f32 (** IEEE bits carried as Integer Data (uplcrane [F]). *)
+  | Ffi_f64 (** IEEE bits carried as Integer Data (uplcrane [D]). *)
+  | Ffi_f32_int (** Integer value converted to f32 (uplcrane [f]). *)
+  | Ffi_f64_int (** Integer value converted to f64 (uplcrane [d]). *)
   | Ffi_ptr
   | Ffi_cstr
   | Ffi_nullable_cstr
@@ -36,6 +38,8 @@ let string_of_ffi_ty = function
   | Ffi_size_t -> "size_t"
   | Ffi_f32 -> "f32"
   | Ffi_f64 -> "f64"
+  | Ffi_f32_int -> "f32_int"
+  | Ffi_f64_int -> "f64_int"
   | Ffi_ptr -> "ptr"
   | Ffi_cstr -> "cstr"
   | Ffi_nullable_cstr -> "nullable_cstr"
@@ -56,9 +60,14 @@ let string_of_abi_error e =
 
 let err code message = Stdlib.Error { code; message }
 
+(* CIF codes reconciled against uplcrane [src/ffi.rs] [parse_one_type]:
+   v,b,c,h,H,i,u,l,L,z,p,s,S,f,F,d,D,{...}. Note uplcrane has no bool
+   code: [b] is U8, and [_Bool] shares its 1-byte layout, so [Ffi_bool]
+   also encodes as [b] (parsing [b] yields [Ffi_u8]). [F]/[D] carry raw
+   IEEE bits as Integer Data; [f]/[d] convert an Integer value. *)
 let cif_char_of_ty = function
   | Ffi_void -> Some 'v'
-  | Ffi_bool -> Some 'b'
+  | Ffi_bool | Ffi_u8 -> Some 'b'
   | Ffi_i32 -> Some 'i'
   | Ffi_u32 -> Some 'u'
   | Ffi_i64 -> Some 'l'
@@ -67,17 +76,18 @@ let cif_char_of_ty = function
   | Ffi_ptr -> Some 'p'
   | Ffi_f32 -> Some 'F'
   | Ffi_f64 -> Some 'D'
-  | Ffi_i8 -> Some 'y'
-  | Ffi_u8 -> Some 'c'
+  | Ffi_f32_int -> Some 'f'
+  | Ffi_f64_int -> Some 'd'
+  | Ffi_i8 -> Some 'c'
   | Ffi_i16 -> Some 'h'
-  | Ffi_u16 -> Some 't'
-  | Ffi_u64 -> Some 'g'
+  | Ffi_u16 -> Some 'H'
+  | Ffi_u64 -> Some 'L'
   | Ffi_size_t -> Some 'z'
   | Ffi_struct _ | Ffi_fn_ptr -> None
 
 let ty_of_cif_char = function
   | 'v' -> Some Ffi_void
-  | 'b' -> Some Ffi_bool
+  | 'b' -> Some Ffi_u8
   | 'i' -> Some Ffi_i32
   | 'u' -> Some Ffi_u32
   | 'l' -> Some Ffi_i64
@@ -86,42 +96,39 @@ let ty_of_cif_char = function
   | 'p' -> Some Ffi_ptr
   | 'F' -> Some Ffi_f32
   | 'D' -> Some Ffi_f64
-  | 'y' -> Some Ffi_i8
-  | 'c' -> Some Ffi_u8
+  | 'f' -> Some Ffi_f32_int
+  | 'd' -> Some Ffi_f64_int
+  | 'c' -> Some Ffi_i8
   | 'h' -> Some Ffi_i16
-  | 't' -> Some Ffi_u16
-  | 'g' -> Some Ffi_u64
+  | 'H' -> Some Ffi_u16
+  | 'L' -> Some Ffi_u64
   | 'z' -> Some Ffi_size_t
   | _ -> None
 
+let rec string_of_ty_cif ty =
+  match cif_char_of_ty ty with
+  | Some ch -> String.make 1 ch
+  | None -> (
+      match ty with
+      | Ffi_struct (_, fields) ->
+          (* Name is documentation only; uplcrane struct codes are anonymous. *)
+          "{" ^ String.concat "" (List.map string_of_ty_cif fields) ^ "}"
+      | _ -> "?")
+
 let string_of_cif c =
-  let arg_chars =
-    List.filter_map cif_char_of_ty c.cif_args |> List.to_seq
-    |> Seq.map (String.make 1) |> List.of_seq
-  in
+  let arg_strs = List.map string_of_ty_cif c.cif_args in
   let args =
     if c.cif_variadic then
-      let fixed, rest =
-        let rec split n xs =
-          if n <= 0 then ([], xs)
-          else
-            match xs with
-            | [] -> ([], [])
-            | x :: r ->
-                let a, b = split (n - 1) r in
-                (x :: a, b)
-        in
-        split c.cif_fixed arg_chars
+      let fixed =
+        List.filteri (fun i _ -> i < c.cif_fixed) arg_strs
+      in
+      let rest =
+        List.filteri (fun i _ -> i >= c.cif_fixed) arg_strs
       in
       String.concat "" fixed ^ "|" ^ String.concat "" rest
-    else String.concat "" arg_chars
+    else String.concat "" arg_strs
   in
-  let ret =
-    match cif_char_of_ty c.cif_ret with
-    | Some ch -> String.make 1 ch
-    | None -> "?"
-  in
-  args ^ "->" ^ ret
+  args ^ "->" ^ string_of_ty_cif c.cif_ret
 
 let parse_cif s =
   let fail msg = err "FFI-E4002" (Printf.sprintf "invalid CIF %S: %s" s msg) in
@@ -131,59 +138,69 @@ let parse_cif s =
   else
     let args_s = String.sub s 0 arrow in
     let ret_s = String.sub s (arrow + 2) (String.length s - arrow - 2) in
-    if String.length ret_s <> 1 then fail "return type must be one code"
-    else
-      match ty_of_cif_char ret_s.[0] with
-      | None -> fail "unknown return type code"
-      | Some ret -> (
-          match String.split_on_char '|' args_s with
-          | [ fixed_s ] | [ fixed_s; "" ] ->
-              let parse_side side =
-                let rec go i acc =
-                  if i >= String.length side then Ok (List.rev acc)
-                  else
-                    match ty_of_cif_char side.[i] with
-                    | Some t -> go (i + 1) (t :: acc)
-                    | None -> Stdlib.Error side.[i]
-                in
-                go 0 []
-              in
-              (match parse_side fixed_s with
-              | Ok fixed ->
-                  Ok
-                    {
-                      cif_args = fixed;
-                      cif_fixed = List.length fixed;
-                      cif_variadic = false;
-                      cif_ret = ret;
-                    }
-              | Stdlib.Error ch ->
-                  fail
-                    (Printf.sprintf "unknown argument type code %C" ch))
-          | [ fixed_s; var_s ] ->
-              let parse_side side =
-                let rec go i acc =
-                  if i >= String.length side then Ok (List.rev acc)
-                  else
-                    match ty_of_cif_char side.[i] with
-                    | Some t -> go (i + 1) (t :: acc)
-                    | None -> Stdlib.Error side.[i]
-                in
-                go 0 []
-              in
-              (match (parse_side fixed_s, parse_side var_s) with
-              | Ok fixed, Ok variadic ->
-                  Ok
-                    {
-                      cif_args = fixed @ variadic;
-                      cif_fixed = List.length fixed;
-                      cif_variadic = variadic <> [];
-                      cif_ret = ret;
-                    }
-              | Stdlib.Error ch, _ | _, Stdlib.Error ch ->
-                  fail
-                    (Printf.sprintf "unknown argument type code %C" ch))
-          | _ -> fail "multiple '|' variadic boundaries")
+    (* Type-token parser over one side: single codes plus nested
+       [{...}] struct codes, mirroring uplcrane [parse_type_list]. *)
+    let parse_ty_list side =
+      let n = String.length side in
+      let rec list stop_at_brace i acc =
+        if i >= n then
+          if stop_at_brace then Stdlib.Error '}' else Ok (List.rev acc, i)
+        else if stop_at_brace && side.[i] = '}' then Ok (List.rev acc, i + 1)
+        else if side.[i] = ' ' || side.[i] = '\t' || side.[i] = ',' then
+          list stop_at_brace (i + 1) acc
+        else
+          (match one i with
+           | Ok (t, j) -> list stop_at_brace j (t :: acc)
+           | Stdlib.Error _ as e -> e)
+      and one i =
+        if side.[i] = '{' then
+          (match list true (i + 1) [] with
+           | Ok (fields, j) -> Ok (Ffi_struct ("", fields), j)
+           | Stdlib.Error _ as e -> e)
+        else
+          (match ty_of_cif_char side.[i] with
+           | Some t -> Ok (t, i + 1)
+           | None -> Stdlib.Error side.[i])
+      in
+      list false 0 []
+    in
+    let parse_side side =
+      match parse_ty_list side with
+      | Ok (tys, _) -> Ok tys
+      | Stdlib.Error ch -> Stdlib.Error ch
+    in
+    (match parse_side ret_s with
+     | Stdlib.Error _ -> fail "unknown return type code"
+     | Ok [ ret ] -> (
+         match String.split_on_char '|' args_s with
+         | [ fixed_s ] | [ fixed_s; "" ] -> (
+             match parse_side fixed_s with
+             | Ok fixed ->
+                 Ok
+                   {
+                     cif_args = fixed;
+                     cif_fixed = List.length fixed;
+                     cif_variadic = false;
+                     cif_ret = ret;
+                   }
+             | Stdlib.Error ch ->
+                 fail
+                   (Printf.sprintf "unknown argument type code %C" ch))
+         | [ fixed_s; var_s ] -> (
+             match (parse_side fixed_s, parse_side var_s) with
+             | Ok fixed, Ok variadic ->
+                 Ok
+                   {
+                     cif_args = fixed @ variadic;
+                     cif_fixed = List.length fixed;
+                     cif_variadic = variadic <> [];
+                     cif_ret = ret;
+                   }
+             | Stdlib.Error ch, _ | _, Stdlib.Error ch ->
+                 fail
+                   (Printf.sprintf "unknown argument type code %C" ch))
+         | _ -> fail "multiple '|' variadic boundaries")
+     | Ok _ -> fail "return type must be exactly one code")
 
 let check_target target =
   match target with
@@ -195,11 +212,15 @@ let check_target target =
             target (got %s)"
            (Backend_config.string_of_target target))
 
+let rec flatten_tys = function
+  | Ffi_struct (_, fields) -> List.concat_map flatten_tys fields
+  | t -> [ t ]
+
 let validate_cif target c =
   match check_target target with
   | Stdlib.Error _ as e -> e
   | Ok () ->
-      let tys = c.cif_args @ [ c.cif_ret ] in
+      let tys = List.concat_map flatten_tys (c.cif_args @ [ c.cif_ret ]) in
       if List.exists (fun t -> t = Ffi_fn_ptr) tys then
         err "FFI-E4006"
           "C callbacks / function-pointer parameters are rejected \\
@@ -306,7 +327,9 @@ let prologue_bindings decls =
 
 let data_list_term elems =
   let nil =
-    Apply (Force (Builtin MkNilData), mk_unit)
+    (* [mkNilData] has force-count 0 in uplcrane (no type variable);
+       forcing it is a runtime type error. *)
+    Apply (Builtin MkNilData, mk_unit)
   in
   List.fold_right
     (fun e acc -> Apply (Apply (Force (Builtin MkCons), e), acc))
@@ -317,7 +340,10 @@ let ffi_call_term handle_name cif args =
     [
       Var handle_name;
       mk_string (string_of_cif cif);
-      apply_builtin ListData [ data_list_term args ];
+      (* Live uplcrane expects a raw [List Data] value here (its
+         FfiCall handler reads a heap list), not a [listData]-wrapped
+         Data value. *)
+      data_list_term args;
     ]
 
 type field_spec = { f_name : string; f_ty : ffi_ty }
@@ -326,8 +352,8 @@ let rec size_align_of_ty = function
   | Ffi_void | Ffi_fn_ptr -> (0, 1)
   | Ffi_bool | Ffi_i8 | Ffi_u8 -> (1, 1)
   | Ffi_i16 | Ffi_u16 -> (2, 2)
-  | Ffi_i32 | Ffi_u32 | Ffi_f32 -> (4, 4)
-  | Ffi_i64 | Ffi_u64 | Ffi_f64 | Ffi_ptr | Ffi_size_t -> (8, 8)
+  | Ffi_i32 | Ffi_u32 | Ffi_f32 | Ffi_f32_int -> (4, 4)
+  | Ffi_i64 | Ffi_u64 | Ffi_f64 | Ffi_f64_int | Ffi_ptr | Ffi_size_t -> (8, 8)
   | Ffi_cstr | Ffi_nullable_cstr -> (8, 8)
   | Ffi_struct (_, fields) ->
       let _, total = struct_layout_of_fields fields in
@@ -365,11 +391,13 @@ let sign_extend bits v_term =
     apply_builtin SubtractInteger [ v_term; Constant (Integer range) ]
   in
   (* IfThenElse takes 1 force for its type variable; branches are
-     delays evaluated only when chosen. *)
-  Apply
-    ( Apply
-        ( Apply (Force (Builtin IfThenElse), cond), Delay v_term ),
-      Delay sub )
+     delays evaluated only when chosen, and the delayed result is
+     forced so the field value is a plain Integer. *)
+  Force
+    (Apply
+       ( Apply
+           ( Apply (Force (Builtin IfThenElse), cond), Delay v_term ),
+         Delay sub ))
 
 let extract_field_term fields name data_term =
   let layout, _total = struct_layout fields in
@@ -401,8 +429,8 @@ let extract_field_term fields name data_term =
       apply_builtin IndexByteString [ bytes; int_term 0 ]
   | Ffi_i8 -> sign_extend 8 unsigned
   | Ffi_i16 -> sign_extend 16 unsigned
-  | Ffi_i32 | Ffi_f32 -> sign_extend 32 unsigned
-  | Ffi_i64 | Ffi_f64 -> sign_extend 64 unsigned
+  | Ffi_i32 | Ffi_f32 | Ffi_f32_int -> sign_extend 32 unsigned
+  | Ffi_i64 | Ffi_f64 | Ffi_f64_int -> sign_extend 64 unsigned
   | Ffi_u16 | Ffi_u32 | Ffi_u64 | Ffi_size_t -> unsigned
   | Ffi_bool -> apply_builtin LessThanInteger [ int_term 0; unsigned ]
   | Ffi_ptr | Ffi_cstr | Ffi_nullable_cstr -> bytes
@@ -415,7 +443,28 @@ let extract_field_term fields name data_term =
 let opaque_passthrough t = t
 
 let parse_uplcrane_eval_output s =
-  let trimmed = String.trim s in
+  (* Real [uplcrane eval --engine fast] stdout is prefixed, e.g.
+     [JIT-Fast (248.54 us): Ok(Constant(Integer(42)))]; bare [Ok(...)]
+     is also accepted. Locate the result payload at end of line. *)
+  let trimmed =
+    let t = String.trim s in
+    let find_last needle =
+      let n = String.length needle and m = String.length t in
+      let rec go i =
+        if i + n > m then None
+        else if String.sub t i n = needle then
+          (match go (i + 1) with Some _ as r -> r | None -> Some i)
+        else go (i + 1)
+      in
+      go 0
+    in
+    match find_last ": Ok(" with
+    | Some i -> String.sub t (i + 2) (String.length t - i - 2)
+    | None -> (
+        match find_last ": Err(" with
+        | Some i -> String.sub t (i + 2) (String.length t - i - 2)
+        | None -> t)
+  in
   let strip_prefix p x =
     let n = String.length p in
     if String.length x >= n && String.sub x 0 n = p then

@@ -41,6 +41,21 @@ let read_file path =
 let print_diagnostics ds =
   List.iter (fun d -> prerr_endline (D.to_string d)) ds
 
+let config_of_target = function
+  | None -> None
+  | Some target ->
+      Some
+        { (Cabol_backend.Backend_config.default ()) with
+          target;
+          entry_mode =
+            (if Cabol_backend.Backend_config.is_uplcrane_target target then
+               Cabol_backend.Backend_config.Main_zero
+             else Cabol_backend.Backend_config.Validator_v3) }
+
+let target_of_config = function
+  | Some (c : Cabol_backend.Backend_config.t) -> c.target
+  | None -> Cabol_backend.Backend_config.Cardano_uplc_v3
+
 let write_file path contents =
   try
     Out_channel.with_open_bin path (fun oc -> output_string oc contents);
@@ -62,6 +77,8 @@ type opts = {
   redeemer : string option;
   context : string option;
   pluc : bool;
+  compile_target : Cabol_backend.Backend_config.target option;
+  flat : bool;
 }
 
 let parse_opts args =
@@ -98,7 +115,7 @@ let parse_opts args =
         if o.file <> None then Error "more than one input file"
         else go { o with file = Some f } rest
   in
-  go { file = None; out = None; source_map = false; params = None; lenient = false; labels = false; blueprint = false; datum = None; redeemer = None; context = None; pluc = false } args
+  go { file = None; out = None; source_map = false; params = None; lenient = false; labels = false; blueprint = false; datum = None; redeemer = None; context = None; pluc = false; compile_target = None; flat = false } args
 
 (** FAM-2 length policy ([--lenient-lengths]); independent of the
     run-time check classes below. *)
@@ -287,6 +304,7 @@ and compile_to_artifacts_stripped ?requested_optimization ?(check_cli = CP.empty
       | Ok params -> (
           match
             Cabol_cardalog.Cardalog.compile_source ?requested_optimization
+              ?config:(config_of_target o.compile_target)
               ?params ?cabol_checks
               ~check_policy:(lengths_policy o) ~debug_labels:o.labels
               ~filename:path source
@@ -300,11 +318,13 @@ and compile_to_artifacts_stripped ?requested_optimization ?(check_cli = CP.empty
               | None -> Error 1
               | Some a -> Ok (a, policy, declared))))
 
-let cmd_compile ?requested_optimization ?(check_cli = CP.empty_cli) args =
+let cmd_compile ?requested_optimization ?compile_target ?(flat = false)
+    ?(check_cli = CP.empty_cli) args =
   match parse_opts args with
   | Error m -> prerr_endline ("cardalog compile: " ^ m); 1
   | Ok { file = None; _ } -> prerr_endline "cardalog compile: missing FILE"; 1
-  | Ok ({ file = Some path; _ } as o) -> (
+  | Ok ({ file = Some path; _ } as o) ->
+      let o = { o with compile_target; flat } in (
       match read_file path with
       | Error m -> prerr_endline (Printf.sprintf "cardalog compile: cannot read %S: %s" path m); 1
       | Ok source -> (
@@ -318,9 +338,19 @@ let cmd_compile ?requested_optimization ?(check_cli = CP.empty_cli) args =
                   (Printf.sprintf
                      "cardalog compile: warning: BE-PARAM-AUDIT: parameter(s) %s have no sidecar value; the artifact is the curried audit form and is NOT deployable (SUB-PARAM-1)"
                      (String.concat ", " declared));
-              let uplc = newline_terminated a.Cabol_backend.Backend_artifacts.uplc_text in
+              let uplc_opt =
+                if flat then
+                  Option.map Bytes.to_string
+                    (Cabol_backend.Cli_eval.flat_bytes_gated
+                       ~target:(target_of_config (config_of_target compile_target)) a)
+                else Some (newline_terminated a.Cabol_backend.Backend_artifacts.uplc_text)
+              in
+              let uplc = Option.value uplc_opt ~default:"" in
               let result =
-                match o.out with
+                if flat && uplc_opt = None then
+                  Error "[FFI-E4001] flat encoding refused (uplcrane builtin \
+                         on Cardano target, or unencodable term)"
+                else match o.out with
                 | None -> print_string uplc; Ok ()
                 | Some p -> (
                     match write_file p uplc with
@@ -476,7 +506,7 @@ let cmd_test args =
             { file = Some opts.file; out = None; source_map = false;
               params = None; lenient = false; labels = false;
               blueprint = false; datum = None; redeemer = None;
-              context = None; pluc = false }
+              context = None; pluc = false; compile_target = None; flat = false }
           in
           match
             compile_to_artifacts ?requested_optimization:level ~check_cli o
@@ -521,7 +551,16 @@ let main () =
       with
       | Error status -> status
       | Ok (requested_optimization, rest) ->
-          cmd_compile ?requested_optimization ~check_cli rest))
+      match
+        Cabol_backend.Backend_config.extract_target_flags
+          ~value_options:["-o"; "--params"; "--datum"; "--redeemer"; "--context"]
+          rest
+      with
+      | Error (code, message) ->
+          prerr_endline (Printf.sprintf "cardalog compile: %s" message);
+          code
+      | Ok (compile_target, flat, rest) ->
+          cmd_compile ?requested_optimization ?compile_target ~flat ~check_cli rest))
   | _ :: ("run" | "eval" as label) :: rest -> (
       match
         CP.consume ~tool:("cardalog " ^ label)

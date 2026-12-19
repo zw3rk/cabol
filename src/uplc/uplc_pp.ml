@@ -39,9 +39,12 @@ let string_literal s =
     s;
   Buffer.contents buf
 
-(** Full control-character escapes for uplcrane textual UPLC: named
-    escapes plus [\\u00XX] for remaining control characters (Cardano
-    textual keeps the DEF-A-09 fail-loud behavior above). *)
+(** Control-character escapes accepted by uplcrane's parser
+    ([src/parser.rs] [parse_string_lit]): named escapes plus [\\^X]
+    control escapes and [\\DEL]. Note uplcrane rejects [\\u00XX] —
+    an earlier version of this printer emitted that form, which the
+    live parser refuses as an unknown escape. (Cardano textual keeps
+    the DEF-A-09 fail-loud behavior above.) *)
 let string_literal_uplcrane s =
   let buf = Buffer.create (String.length s + 2) in
   String.iter
@@ -52,9 +55,14 @@ let string_literal_uplcrane s =
       | '\n' -> Buffer.add_string buf "\\n"
       | '\r' -> Buffer.add_string buf "\\r"
       | '\t' -> Buffer.add_string buf "\\t"
-      | c when Char.code c < 0x20 || Char.code c = 0x7f ->
+      | '\012' -> Buffer.add_string buf "\\f"
+      | '\008' -> Buffer.add_string buf "\\b"
+      | '\007' -> Buffer.add_string buf "\\a"
+      | '\011' -> Buffer.add_string buf "\\v"
+      | c when Char.code c < 0x20 ->
           Buffer.add_string buf
-            (Printf.sprintf "\\u%04x" (Char.code c))
+            (Printf.sprintf "\\^%c" (Char.chr (Char.code c + 64)))
+      | '\127' -> Buffer.add_string buf "\\DEL"
       | c -> Buffer.add_char buf c)
     s;
   Buffer.contents buf

@@ -756,6 +756,7 @@ let compile_once ?requested_optimization ?size_rescue_threshold (config : Backen
                       let level_term =
                         Cabol_uplc.Optimize.optimize_at_level
                           ~data_roundtrips:(language_id = Some "cardano-ir")
+                          ~uplcrane_mode:uplcrane_target
                           ?size_rescue_threshold
                           optimization uplc_prog.term
                       in

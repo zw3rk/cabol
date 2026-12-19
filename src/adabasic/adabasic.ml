@@ -99,7 +99,7 @@ let cabol_checks_for_level requested_optimization cabol_checks =
     resolved (and reported) here; an explicit value is trusted as-is
     (the CLI already merged and reported). *)
 let compile ?requested_optimization ?params ?debug_labels ?validator
-    ?cabol_checks ~filename source :
+    ?config ?cabol_checks ~filename source :
     (Cabol_backend.Compile.compile_outcome, D.t list) result =
   match check ~filename source with
   | Error ds -> Error ds
@@ -127,4 +127,6 @@ let compile ?requested_optimization ?params ?debug_labels ?validator
               in
               Cabol_backend.Cardano_ir_lower.compile ?requested_optimization
                 ?params ?debug_labels ?cabol_checks
-                (Cabol_backend.Backend_config.default ()) prog))
+                (Option.value config
+                   ~default:(Cabol_backend.Backend_config.default ()))
+                prog))

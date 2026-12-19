@@ -31,6 +31,7 @@ val compile_source :
   ?params:(string * Cabol_uplc.Uplc_ast.data) list ->
   ?check_policy:Cabol_backend.Cardano_ir.check_policy ->
   ?cabol_checks:Cabol_common.Check_policy.t ->
+  ?config:Cabol_backend.Backend_config.t ->
   ?debug_labels:bool ->
   filename:string ->
   string ->

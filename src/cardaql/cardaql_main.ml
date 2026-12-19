@@ -14,7 +14,7 @@ let read path =
   with Sys_error message -> stop 1 ("cannot read " ^ path ^ ": " ^ message)
 let print_diags ds = List.iter (fun d -> prerr_endline (Diagnostic.to_string d)) ds
 let values = [ "-O"; "-o"; "--output"; "--map-output"; "--datum";
-               "--redeemer"; "--context" ]
+               "--redeemer"; "--context"; "--target" ]
 
 (* A bare --unchecked means all classes. Explicit class lists retain the
    established family spelling, and --checked still wins. *)
@@ -54,6 +54,29 @@ let parse args =
                           "--flat"; "--verbose" ] in
   List.iter (fun (name, _) -> if not (List.mem name allowed) then
     stop 2 ("unknown option " ^ name)) p.options;
+  (* CardaQL is CARDANO_UPLC_V3 only in v0.8.0: uplcrane targets are
+     rejected cleanly rather than silently ignored. *)
+  (match CC.last_opt "--target" p with
+   | None -> ()
+   | Some s -> (
+       match Backend_config.target_of_string_opt s with
+       | Some (Backend_config.Uplcrane_v1 | Backend_config.Uplcrane_v1_ext) ->
+           stop 2
+             (Printf.sprintf
+                "--target %s is not supported by cardaql: CardaQL compiles \
+                 to CARDANO_UPLC_V3 only in v0.8.0 (use cardano-uplc-v3)"
+                s)
+       | Some Backend_config.Cardano_uplc_v3 -> ()
+       | Some other ->
+           stop 2
+             (Printf.sprintf
+                "--target %s is not supported by cardaql: CardaQL compiles \
+                 to CARDANO_UPLC_V3 only in v0.8.0 (got %s)"
+                s (Backend_config.string_of_target other))
+       | None ->
+           stop 2
+             (Printf.sprintf
+                "unknown target %S (expected cardano-uplc-v3)" s)));
   let path = result (CC.single_file {p with positionals = p.positionals @ p.trailing}) in
   let level = Option.value (result (CC.level_of_options p.options))
       ~default:Cabol_common.Optimization_level.O3 in
@@ -99,9 +122,9 @@ let ordinary command args =
           | Some _ as x -> x | None -> CC.last_opt "--output" p in
         let flat = CC.opt_present "--flat" p in
         let text = if flat then
-            (match Cabol_uplc.Flat_encode.encode_program art.uplc_program.version art.uplc_program.term with
+            (match Cli_eval.flat_bytes_gated ~target:Backend_config.Cardano_uplc_v3 art with
              | Some bytes -> Bytes.to_string bytes
-             | None -> stop 1 "artifact cannot be encoded as Flat")
+             | None -> stop 1 "artifact cannot be encoded as Flat (gated encoder refused)")
           else art.uplc_text in
         (match output with
          | None ->

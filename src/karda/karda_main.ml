@@ -17,6 +17,22 @@ let emit_machine_diagnostic diags =
   if Family_diagnostic_emit.emit_failure ~empty_stdout:true diags then ()
   else print_diagnostics diags
 
+(** [--target] config for the compile routes (see pascard). *)
+let config_of_target = function
+  | None -> None
+  | Some target ->
+      Some
+        { (Backend_config.default ()) with
+          target;
+          entry_mode =
+            (if Backend_config.is_uplcrane_target target then
+               Backend_config.Main_zero
+             else Backend_config.Validator_v3) }
+
+let target_of_config = function
+  | Some (c : Backend_config.t) -> c.target
+  | None -> Backend_config.Cardano_uplc_v3
+
 (** Resolve the command-line check classes (no Karda source directives
     feed this merge). Reports each class left off, exactly as
     PasCard/AdaBasic do. Returns the policy to record in the source
@@ -591,7 +607,7 @@ let parse_public_compile_args (args : string list) :
 
 (** Exact installed family profile: compile, validate five artifacts, then
     publish them as one transaction. Failures exit 2 with empty stdout. *)
-let cmd_compile_public_profile ?requested_optimization
+let cmd_compile_public_profile ?requested_optimization ?config
     ?(check_cli = CP.empty_cli) (profile : public_compile_profile) =
   let policy, cabol_checks = resolve_check_policy check_cli in
   match reject_public_profile_aliases profile with
@@ -622,7 +638,7 @@ let cmd_compile_public_profile ?requested_optimization
       | Ok _ ->
       let outcome =
         without_compiler_chatter (fun () ->
-            Karda.compile_source ?requested_optimization ?cabol_checks
+            Karda.compile_source ?requested_optimization ?config ?cabol_checks
               ~path:profile.source source)
       in
       match outcome with
@@ -777,7 +793,7 @@ let report_diagnostics ~family_diagnostic diags =
 
 (** Compile [a.path] to backend artifacts (shared by [compile],
     [run]/[eval], and [cost]). *)
-let compile_to_artifacts ?requested_optimization ~check_cli
+let compile_to_artifacts ?requested_optimization ?config ~check_cli
     (a : compile_args) :
     (Backend_artifacts.t * CP.t, int) result =
   let policy, cabol_checks = resolve_check_policy check_cli in
@@ -823,7 +839,7 @@ let compile_to_artifacts ?requested_optimization ~check_cli
               in
               match
                 Karda.compile_source ~requested_optimization:requested
-                  ?params_sidecar ?cabol_checks ~check_policy ~path:a.path src
+                  ?config ?params_sidecar ?cabol_checks ~check_policy ~path:a.path src
               with
               | Error diags ->
                   report_diagnostics ~family_diagnostic:a.family_diagnostic diags;
@@ -845,9 +861,9 @@ let compile_to_artifacts ?requested_optimization ~check_cli
                         Ok (art, policy)))))
 
 (** [karda compile FILE]: parse, check, lower, write UPLC (stdout or [-o]). *)
-let cmd_compile ?requested_optimization ?(check_cli = CP.empty_cli)
-    (a : compile_args) : int =
-  match compile_to_artifacts ?requested_optimization ~check_cli a with
+let cmd_compile ?requested_optimization ?config ?(flat = false)
+    ?(check_cli = CP.empty_cli) (a : compile_args) : int =
+  match compile_to_artifacts ?requested_optimization ?config ~check_cli a with
   | Error status -> status
   | Ok (art, policy) -> (
       Backend_config.warn_if_not_applied ~tool:"karda compile"
@@ -862,7 +878,19 @@ let cmd_compile ?requested_optimization ?(check_cli = CP.empty_cli)
         Printf.printf "stamp=%s ok\n"
           (Backend_artifacts.cli_stamp_of_option art.residual_mode)
       in
-      if a.source_map && a.map_output = None && a.out = None then (
+      let uplc_text_opt =
+        if flat then
+          Option.map Bytes.to_string
+            (Cli_eval.flat_bytes_gated ~target:(target_of_config config) art)
+        else Some art.uplc_text
+      in
+      let uplc_text = Option.value uplc_text_opt ~default:"" in
+      if flat && uplc_text_opt = None then (
+        prerr_endline
+          "karda compile: [FFI-E4001] flat encoding refused \
+           (uplcrane builtin on Cardano target, or unencodable term)";
+        1)
+      else if a.source_map && a.map_output = None && a.out = None then (
         prerr_endline
           "karda compile: --source-map requires -o OUT.uplc (or --map-output MAP)";
         1)
@@ -880,7 +908,7 @@ let cmd_compile ?requested_optimization ?(check_cli = CP.empty_cli)
           | Some uplc_path -> (
               match
                 write_compile_outputs ~uplc_path ~map_path
-                  ~uplc_text:art.uplc_text
+                  ~uplc_text
                   ~source_map:(CP.annotate_json source_map policy)
               with
               | Error message ->
@@ -890,7 +918,7 @@ let cmd_compile ?requested_optimization ?(check_cli = CP.empty_cli)
                   stamp ();
                   0))
       | None, _ ->
-          write_uplc ~path_opt:a.out art.uplc_text;
+          write_uplc ~path_opt:a.out uplc_text;
           stamp ();
           0)
 
@@ -1102,20 +1130,40 @@ let main () =
       with
       | Error status -> status
       | Ok (requested_optimization, rest) ->
+      match
+        Backend_config.extract_target_flags
+          ~value_options:
+            (["-o"; "--map-output"; "--params"]
+             @ Backend_config.public_profile_value_options)
+          rest
+      with
+      | Error (code, message) ->
+          prerr_endline (Printf.sprintf "karda compile: %s" message);
+          code
+      | Ok (compile_target, flat, rest) ->
+      let config = config_of_target compile_target in
           if List.mem "--source" rest then (
             match parse_public_compile_args rest with
             | Error message ->
                 prerr_endline message;
                 2
             | Ok profile ->
-                cmd_compile_public_profile ?requested_optimization ~check_cli
-                  profile)
+                if flat then begin
+                  prerr_endline
+                    "karda compile: --flat is not supported with the public \
+                     (--source) profile; use the legacy compile route with -o";
+                  2
+                end
+                else
+                  cmd_compile_public_profile ?requested_optimization ?config
+                    ~check_cli profile)
           else (
             match parse_compile_args rest with
             | Error msg ->
                 prerr_endline msg;
                 1
-            | Ok args -> cmd_compile ?requested_optimization ~check_cli args)))
+            | Ok args ->
+                cmd_compile ?requested_optimization ?config ~flat ~check_cli args)))
   | _ :: "check" :: rest -> cmd_check rest
   | _ :: "test" :: rest -> cmd_test rest
   | _ :: (("run" | "eval") as label) :: rest -> (

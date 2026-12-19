@@ -33,6 +33,7 @@ val compile_source :
   ?requested_optimization:Cabol_common.Optimization_level.t ->
   ?params_sidecar:string * string ->
   ?debug_labels:bool ->
+  ?config:Cabol_backend.Backend_config.t ->
   ?check_policy:Cabol_backend.Cardano_ir.check_policy ->
   ?cabol_checks:Cabol_common.Check_policy.t ->
   path:string ->

@@ -29,6 +29,17 @@ module Test_spec = Cabol_testing.Test_spec
 
 let print_diags ds = List.iter (fun d -> prerr_endline (D.to_string d)) ds
 
+let config_of_target = function
+  | None -> None
+  | Some target ->
+      Some
+        { (Cabol_backend.Backend_config.default ()) with
+          target;
+          entry_mode =
+            (if Cabol_backend.Backend_config.is_uplcrane_target target then
+               Cabol_backend.Backend_config.Main_zero
+             else Cabol_backend.Backend_config.Validator_v3) }
+
 let usage () =
   List.iter prerr_endline
     [ "Usage:";
@@ -79,13 +90,15 @@ type opts = {
   mutable redeemer : string option;
   mutable context : string option;
   mutable pluc : bool;
+  mutable compile_target : Cabol_backend.Backend_config.target option;
+  mutable flat : bool;
 }
 
 let parse_opts args =
   let o =
     { out = None; level = None; validator = None; params = []; sidecar = None;
       source_map = false; files = []; datum = None; redeemer = None;
-      context = None; pluc = false }
+      context = None; pluc = false; compile_target = None; flat = false }
   in
   let rec go = function
     | [] -> Ok o
@@ -364,7 +377,8 @@ let compile_to_artifacts check_cli o path src :
                   match
                     Cabol_backend.Cardano_ir_lower.compile
                       ?requested_optimization:o.level ?params ?cabol_checks
-                      (Cabol_backend.Backend_config.default ())
+                      (Option.value (config_of_target o.compile_target)
+                         ~default:(Cabol_backend.Backend_config.default ()))
                       prog
                   with
                   | Error ds ->
@@ -384,6 +398,15 @@ let compile_to_artifacts check_cli o path src :
 
 let cmd_compile args =
   match
+    Cabol_backend.Backend_config.extract_target_flags
+      ~value_options:["-o"; "--validator"; "--param"; "--params"; "--datum"; "--redeemer"; "--context"]
+      args
+  with
+  | Error (code, message) ->
+      prerr_endline (Printf.sprintf "adabasic compile: %s" message);
+      code
+  | Ok (compile_target, flat, args) ->
+  match
     CP.consume_compile ~tool:"adabasic compile"
       ~legacy_values:[ "-o"; "--validator"; "--param"; "--params" ]
       args
@@ -395,13 +418,32 @@ let cmd_compile args =
       prerr_endline m;
       1
   | Ok o -> (
+      o.compile_target <- compile_target;
+      o.flat <- flat;
       match o.files with
       | [ path ] ->
           with_source path (fun src ->
               match compile_to_artifacts check_cli o path src with
               | Error status -> status
               | Ok (a, policy) ->
-                  let text = a.Cabol_backend.Backend_artifacts.uplc_text in
+                  let text_opt =
+                    if flat then
+                      Cabol_backend.Cli_eval.flat_bytes_gated
+                        ~target:(Option.value compile_target
+                                   ~default:Cabol_backend.Backend_config.Cardano_uplc_v3) a
+                    else None
+                  in
+                  let text =
+                    if flat then
+                      Option.value (Option.map Bytes.to_string text_opt) ~default:""
+                    else a.Cabol_backend.Backend_artifacts.uplc_text
+                  in
+                  if flat && text_opt = None then begin
+                    prerr_endline
+                      "adabasic compile: [FFI-E4001] flat encoding refused \
+                       (uplcrane builtin on Cardano target, or unencodable term)";
+                    1
+                  end else begin
                   (match o.out with
                   | Some p ->
                       write_file p text;
@@ -412,7 +454,7 @@ let cmd_compile args =
                              (fun map_json -> CP.annotate_json map_json policy)
                              a.Cabol_backend.Backend_artifacts.source_map_v3)
                   | None -> print_string text);
-                  0)
+                  0 end)
       | _ ->
           usage ();
           1))
@@ -562,7 +604,8 @@ let cmd_test args =
           let o =
             { out = None; level; validator = None; params = []; sidecar = None;
               source_map = false; files = [ opts.file ]; datum = None;
-              redeemer = None; context = None; pluc = false }
+              redeemer = None; context = None; pluc = false;
+              compile_target = None; flat = false }
           in
           match compile_to_artifacts check_cli o opts.file stripped with
           | Ok (arts, _policy) -> Some arts

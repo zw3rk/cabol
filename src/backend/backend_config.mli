@@ -127,6 +127,10 @@ val parse_optimization_flags :
     [extract_optimization_flags]). Returns [(target option, flat,
     rest)] or [(status, message)]: status 2 for a missing target value,
     1 for an unknown target. *)
+val public_profile_value_options : string list
+(** Public-profile (five-output) value-taking options, shared by all
+    language CLIs. *)
+
 val extract_target_flags :
   value_options:string list ->
   string list ->
