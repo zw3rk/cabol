@@ -155,6 +155,111 @@ type default_fun =
   | MkPairData (* Data -> Data -> Pair Data Data *)
   | MkNilData (* Unit -> List Data *)
   | MkNilPairData (* Unit -> List (Pair Data Data) *)
+  (* uplcrane upstream builtins (FLAT tags 101..110) *)
+  | FfiOpen (* String -> Integer *)
+  | FfiSym (* Integer -> String -> Integer *)
+  | FfiCall (* Integer -> String -> List Data -> Data *)
+  | FfiAlloc (* Integer -> Integer *)
+  | FfiFree (* Integer -> Unit *)
+  | FfiRead (* Integer -> Integer -> ByteString *)
+  | FfiWrite (* Integer -> ByteString -> Unit *)
+  | FfiLoad32 (* Integer -> Integer -> Integer *)
+  | FfiStore32 (* Integer -> Integer -> Integer -> Unit *)
+  | FfiLoadI8 (* Integer -> Integer -> Integer *)
+  (* uplcrane-v1-ext companion builtins (FLAT tags 111..126) *)
+  | FfiStore8 (* Integer -> Integer -> Integer -> Unit *)
+  | FfiLoadU8 (* Integer -> Integer -> Integer *)
+  | FfiLoad16 (* Integer -> Integer -> Integer *)
+  | FfiStore16 (* Integer -> Integer -> Integer -> Unit *)
+  | FfiLoad64 (* Integer -> Integer -> Integer *)
+  | FfiStore64 (* Integer -> Integer -> Integer -> Unit *)
+  | F32Add (* Integer -> Integer -> Integer (raw f32 bits) *)
+  | F32Sub (* Integer -> Integer -> Integer *)
+  | F32Mul (* Integer -> Integer -> Integer *)
+  | F32Div (* Integer -> Integer -> Integer *)
+  | F32Lt (* Integer -> Integer -> Bool *)
+  | F64Add (* Integer -> Integer -> Integer (raw f64 bits) *)
+  | F64Sub (* Integer -> Integer -> Integer *)
+  | F64Mul (* Integer -> Integer -> Integer *)
+  | F64Div (* Integer -> Integer -> Integer *)
+  | F64Lt (* Integer -> Integer -> Bool *)
+
+(** Three-tier effect class for optimizer safety (spec section 3.2).
+    [Pure_total] terms may be inlined, shared, dropped and floated;
+    [Pure_may_fail] terms may fail but have no observable effect beyond
+    failure; [Impure_io_mem] terms perform I/O or raw-memory effects
+    whose order and multiplicity are observable and must never be
+    reordered, deduplicated, sunk or dropped. *)
+type effect_class = Pure_total | Pure_may_fail | Impure_io_mem
+
+let effect_of_fun = function
+  | FfiCall | FfiAlloc | FfiFree | FfiRead | FfiWrite | FfiLoad32
+  | FfiStore32 | FfiLoadI8 | FfiStore8 | FfiLoadU8 | FfiLoad16
+  | FfiStore16 | FfiLoad64 | FfiStore64 ->
+      Impure_io_mem
+  | FfiOpen | FfiSym -> Pure_may_fail
+  | F32Add | F32Sub | F32Mul | F32Div | F32Lt | F64Add | F64Sub | F64Mul
+  | F64Div | F64Lt ->
+      Pure_total
+  (* Cardano builtins that abort out-of-domain (mirrors
+     [Builtin_domain.may_fail]). *)
+  | DivideInteger | QuotientInteger | RemainderInteger | ModInteger
+  | ConsByteString | IndexByteString | IntegerToByteString
+  | TestBitByteString | WriteBitByteString | ReplicateByte
+  | VerifyEd25519Signature | VerifyEcdsaSecp256k1Signature
+  | VerifySchnorrSecp256k1Signature | Bls12_381_G1_uncompress
+  | Bls12_381_G2_uncompress | Bls12_381_G1_hashToGroup
+  | Bls12_381_G2_hashToGroup | DecodeUtf8 | HeadList | TailList
+  | UnConstrData | UnMapData | UnListData | UnIData | UnBData
+  | ExpModInteger | UnValueData ->
+      Pure_may_fail
+  | _ -> Pure_total
+
+let is_impure_builtin b = effect_of_fun b = Impure_io_mem
+
+let is_uplcrane_ffi = function
+  | FfiOpen | FfiSym | FfiCall | FfiAlloc | FfiFree | FfiRead | FfiWrite
+  | FfiLoad32 | FfiStore32 | FfiLoadI8 ->
+      true
+  | _ -> false
+
+let is_uplcrane_ext_builtin = function
+  | FfiStore8 | FfiLoadU8 | FfiLoad16 | FfiStore16 | FfiLoad64
+  | FfiStore64 | F32Add | F32Sub | F32Mul | F32Div | F32Lt | F64Add
+  | F64Sub | F64Mul | F64Div | F64Lt ->
+      true
+  | _ -> false
+
+let is_ffi_builtin b = is_uplcrane_ffi b || is_uplcrane_ext_builtin b
+
+let uplcrane_tag = function
+  | FfiOpen -> Some 101
+  | FfiSym -> Some 102
+  | FfiCall -> Some 103
+  | FfiAlloc -> Some 104
+  | FfiFree -> Some 105
+  | FfiRead -> Some 106
+  | FfiWrite -> Some 107
+  | FfiLoad32 -> Some 108
+  | FfiStore32 -> Some 109
+  | FfiLoadI8 -> Some 110
+  | FfiStore8 -> Some 111
+  | FfiLoadU8 -> Some 112
+  | FfiLoad16 -> Some 113
+  | FfiStore16 -> Some 114
+  | FfiLoad64 -> Some 115
+  | FfiStore64 -> Some 116
+  | F32Add -> Some 117
+  | F32Sub -> Some 118
+  | F32Mul -> Some 119
+  | F32Div -> Some 120
+  | F32Lt -> Some 121
+  | F64Add -> Some 122
+  | F64Sub -> Some 123
+  | F64Mul -> Some 124
+  | F64Div -> Some 125
+  | F64Lt -> Some 126
+  | _ -> None
 
 (** UPLC Terms *)
 type term =
@@ -251,6 +356,22 @@ let rec node_count = function
       1 + node_count scrutinee
       + List.fold_left (fun acc branch -> acc + node_count branch) 0 branches
   | Var _ | Constant _ | Error | Builtin _ -> 1
+
+(** Does [term] contain any builtin matching [pred]? *)
+let rec term_contains_builtin pred = function
+  | TLocated (_, t) -> term_contains_builtin pred t
+  | Builtin b -> pred b
+  | Apply (f, x) -> term_contains_builtin pred f || term_contains_builtin pred x
+  | Lambda (_, body) | Delay body | Force body -> term_contains_builtin pred body
+  | Constr (_, fields) -> List.exists (term_contains_builtin pred) fields
+  | Case (scrutinee, branches) ->
+      term_contains_builtin pred scrutinee
+      || List.exists (term_contains_builtin pred) branches
+  | Var _ | Constant _ | Error -> false
+
+let term_contains_impure t = term_contains_builtin is_impure_builtin t
+
+let term_contains_ffi t = term_contains_builtin is_ffi_builtin t
 
 (** Render a name for textual UPLC. Named binders include their unique so
     distinct internal binders cannot collapse to one textual identifier. *)
@@ -363,3 +484,29 @@ let string_of_builtin = function
   | Bls12_381_millerLoop -> "bls12_381_millerLoop"
   | Bls12_381_mulMlResult -> "bls12_381_mulMlResult"
   | Bls12_381_finalVerify -> "bls12_381_finalVerify"
+  | FfiOpen -> "ffiOpen"
+  | FfiSym -> "ffiSym"
+  | FfiCall -> "ffiCall"
+  | FfiAlloc -> "ffiAlloc"
+  | FfiFree -> "ffiFree"
+  | FfiRead -> "ffiRead"
+  | FfiWrite -> "ffiWrite"
+  | FfiLoad32 -> "ffiLoad32"
+  | FfiStore32 -> "ffiStore32"
+  | FfiLoadI8 -> "ffiLoadI8"
+  | FfiStore8 -> "ffiStore8"
+  | FfiLoadU8 -> "ffiLoadU8"
+  | FfiLoad16 -> "ffiLoad16"
+  | FfiStore16 -> "ffiStore16"
+  | FfiLoad64 -> "ffiLoad64"
+  | FfiStore64 -> "ffiStore64"
+  | F32Add -> "f32Add"
+  | F32Sub -> "f32Sub"
+  | F32Mul -> "f32Mul"
+  | F32Div -> "f32Div"
+  | F32Lt -> "f32Lt"
+  | F64Add -> "f64Add"
+  | F64Sub -> "f64Sub"
+  | F64Mul -> "f64Mul"
+  | F64Div -> "f64Div"
+  | F64Lt -> "f64Lt"

@@ -288,6 +288,32 @@ let convert_primop = function
   | PMkCons -> MkCons
   | PError -> failwith "PError is handled specially"
   | PTrace -> Trace
+  | PFfiOpen -> FfiOpen
+  | PFfiSym -> FfiSym
+  | PFfiCall -> FfiCall
+  | PFfiAlloc -> FfiAlloc
+  | PFfiFree -> FfiFree
+  | PFfiRead -> FfiRead
+  | PFfiWrite -> FfiWrite
+  | PFfiLoad32 -> FfiLoad32
+  | PFfiStore32 -> FfiStore32
+  | PFfiLoadI8 -> FfiLoadI8
+  | PFfiStore8 -> FfiStore8
+  | PFfiLoadU8 -> FfiLoadU8
+  | PFfiLoad16 -> FfiLoad16
+  | PFfiStore16 -> FfiStore16
+  | PFfiLoad64 -> FfiLoad64
+  | PFfiStore64 -> FfiStore64
+  | PF32Add -> F32Add
+  | PF32Sub -> F32Sub
+  | PF32Mul -> F32Mul
+  | PF32Div -> F32Div
+  | PF32Lt -> F32Lt
+  | PF64Add -> F64Add
+  | PF64Sub -> F64Sub
+  | PF64Mul -> F64Mul
+  | PF64Div -> F64Div
+  | PF64Lt -> F64Lt
 
 (** Generate UPLC term from CPS value *)
 let generate_value _env = function

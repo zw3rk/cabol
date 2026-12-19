@@ -15,6 +15,7 @@ type validation_error =
   | DuplicateBinderUnique of
       Uplc_ast.unique * Uplc_ast.name * Uplc_ast.name
   | InvalidBooleanConstant of string
+  | UplcraneFfiNotAllowed of Uplc_ast.default_fun
 
 type validation_result = Valid | Invalid of validation_error list
 
@@ -43,6 +44,16 @@ val constant_matches_type :
 val validate_constant_types : Uplc_ast.term -> validation_error list
 val validate_version : int * int * int -> validation_error list
 val validate_program : Uplc_ast.program -> validation_result
+
+val validate_program_gated :
+  allow_uplcrane_ffi:bool -> allow_uplcrane_ext:bool ->
+  Uplc_ast.program -> validation_result
+(** [validate_program] with the uplcrane target gate (both false =
+    Cardano fail-closed). *)
+
+val find_uplcrane_violations :
+  allow_uplcrane_ffi:bool -> allow_uplcrane_ext:bool ->
+  Uplc_ast.term -> validation_error list
 val string_of_validation_error : validation_error -> string
 val string_of_validation_result : validation_result -> string
 val validate_and_report : Uplc_ast.program -> bool

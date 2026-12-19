@@ -113,9 +113,13 @@ let rec is_trivial = function
   | Var _ | Constant _ | Builtin _ | Error -> true
   | _ -> false
 
-(** Check if a term is pure (contains no Error).
+(** Check if a term is pure (contains no Error and no
+    [Impure_io_mem] uplcrane builtin).
     Only pure terms can be safely shared — Error must execute at its
-    original position to preserve validation semantics. *)
+    original position to preserve validation semantics, and an impure
+    FFI subtree must execute per occurrence (sharing would deduplicate
+    observable memory/IO effects). Pure subexpressions inside an FFI
+    program remain pure and keep optimizing. *)
 let rec is_pure = function
   | TLocated (_, term) -> is_pure term
   | Error -> false
@@ -126,7 +130,8 @@ let rec is_pure = function
   | Case (scrutinee, branches) ->
       is_pure scrutinee && List.for_all is_pure branches
   | Constr (_, fields) -> List.for_all is_pure fields
-  | Var _ | Constant _ | Builtin _ -> true
+  | Builtin b -> not (Uplc_ast.is_impure_builtin b)
+  | Var _ | Constant _ -> true
 
 (* DEF-A-04: the may-fail table used to be duplicated here byte-for-byte,
    linked to [Optimize.builtin_may_fail] only by a "kept in sync"

@@ -17,12 +17,22 @@ type issue =
           that reaches it), a compiler bug otherwise. *)
   | FreeCont of Cps_ast.cont
       (** Unbound TContApp / TPrimApp continuation reference. *)
+  | FfiTarget of Cps_ast.primop
+      (** uplcrane primitive (tags 101..126) present while the target
+          gate forbids it (BE-FFI-TARGET / FFI-E4001). *)
 
 type result = { errors : issue list }
 
 (** Validate a full CPS program. Top-level [params] are treated as
     bound at the program boundary. *)
 val validate_program : Cps_ast.program -> result
+
+val validate_program_gated :
+  allow_uplcrane_ffi:bool -> allow_uplcrane_ext:bool ->
+  Cps_ast.program -> result
+(** [validate_program] plus the uplcrane target gate: FFI primops are
+    errors unless [allow_uplcrane_ffi] (tags 101..110) and, for
+    111..126, [allow_uplcrane_ext]. *)
 
 (** Render an [issue] for diagnostic output. *)
 val string_of_issue : issue -> string

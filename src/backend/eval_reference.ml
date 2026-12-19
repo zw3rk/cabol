@@ -269,13 +269,32 @@ let builtin_arity = function
      Value -> Integer; unValueData :: Data -> Value. *)
   | Uplc_ast.LookupCoin -> 3
   | Uplc_ast.UnValueData -> 1
+  (* uplcrane builtins (tags 101..126): arity table only so saturation
+     is detected; evaluation refuses below. *)
+  | Uplc_ast.FfiOpen | Uplc_ast.FfiAlloc | Uplc_ast.FfiFree -> 1
+  | Uplc_ast.FfiSym | Uplc_ast.FfiRead | Uplc_ast.FfiWrite
+  | Uplc_ast.FfiLoad32 | Uplc_ast.FfiLoadI8 | Uplc_ast.FfiLoadU8
+  | Uplc_ast.FfiLoad16 | Uplc_ast.FfiLoad64
+  | Uplc_ast.F32Add | Uplc_ast.F32Sub | Uplc_ast.F32Mul | Uplc_ast.F32Div
+  | Uplc_ast.F32Lt | Uplc_ast.F64Add | Uplc_ast.F64Sub | Uplc_ast.F64Mul
+  | Uplc_ast.F64Div | Uplc_ast.F64Lt -> 2
+  | Uplc_ast.FfiCall | Uplc_ast.FfiStore32 | Uplc_ast.FfiStore8
+  | Uplc_ast.FfiStore16 | Uplc_ast.FfiStore64 -> 3
 
 (** Builtins whose {e evaluation} is genuinely unavailable in-tree, with
     the reason. Reported as [Unsupported] naming the builtin the moment a
     saturated application is attempted — never faked, never silently
     wrong. Everything else in the arity table reduces in
     [reduce_builtin]. *)
-let unsupported_reason (_b : Uplc_ast.default_fun) : string option = None
+let unsupported_reason (b : Uplc_ast.default_fun) : string option =
+  if Uplc_ast.is_ffi_builtin b then
+    Some
+      (Printf.sprintf
+         "FFI-E4001: uplcrane builtin %s requires the native uplcrane \
+          runtime (uplcrane-v1 target); the Cardano reference evaluator \
+          refuses it"
+         (Uplc_ast.string_of_builtin b))
+  else None
 
 let as_integer = function
   | VConst (Uplc_ast.Integer z) -> Some z

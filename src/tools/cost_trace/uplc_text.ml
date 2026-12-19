@@ -254,6 +254,32 @@ let builtin_of_string = function
   | "bls12_381_millerLoop" -> Uplc_ast.Bls12_381_millerLoop
   | "bls12_381_mulMlResult" -> Uplc_ast.Bls12_381_mulMlResult
   | "bls12_381_finalVerify" -> Uplc_ast.Bls12_381_finalVerify
+  | "ffiOpen" -> Uplc_ast.FfiOpen
+  | "ffiSym" -> Uplc_ast.FfiSym
+  | "ffiCall" -> Uplc_ast.FfiCall
+  | "ffiAlloc" -> Uplc_ast.FfiAlloc
+  | "ffiFree" -> Uplc_ast.FfiFree
+  | "ffiRead" -> Uplc_ast.FfiRead
+  | "ffiWrite" -> Uplc_ast.FfiWrite
+  | "ffiLoad32" -> Uplc_ast.FfiLoad32
+  | "ffiStore32" -> Uplc_ast.FfiStore32
+  | "ffiLoadI8" -> Uplc_ast.FfiLoadI8
+  | "ffiStore8" -> Uplc_ast.FfiStore8
+  | "ffiLoadU8" -> Uplc_ast.FfiLoadU8
+  | "ffiLoad16" -> Uplc_ast.FfiLoad16
+  | "ffiStore16" -> Uplc_ast.FfiStore16
+  | "ffiLoad64" -> Uplc_ast.FfiLoad64
+  | "ffiStore64" -> Uplc_ast.FfiStore64
+  | "f32Add" -> Uplc_ast.F32Add
+  | "f32Sub" -> Uplc_ast.F32Sub
+  | "f32Mul" -> Uplc_ast.F32Mul
+  | "f32Div" -> Uplc_ast.F32Div
+  | "f32Lt" -> Uplc_ast.F32Lt
+  | "f64Add" -> Uplc_ast.F64Add
+  | "f64Sub" -> Uplc_ast.F64Sub
+  | "f64Mul" -> Uplc_ast.F64Mul
+  | "f64Div" -> Uplc_ast.F64Div
+  | "f64Lt" -> Uplc_ast.F64Lt
   | s -> raise (Parse_error ("unknown builtin: " ^ s))
 
 let name_of_token = function

@@ -24,6 +24,9 @@ type validation_error =
   | DuplicateVariableBinding of name
   | DuplicateBinderUnique of unique * name * name
   | InvalidBooleanConstant of string
+  | UplcraneFfiNotAllowed of default_fun
+      (** uplcrane builtin (tags 101..126) present while the target
+          gate forbids it (FFI-E4001). *)
 
 type validation_result = 
   | Valid
@@ -170,6 +173,14 @@ let builtin_arity = function
   
   (* BLS12-381 pairing operations *)
   | Bls12_381_millerLoop | Bls12_381_mulMlResult | Bls12_381_finalVerify -> 2
+
+  (* uplcrane builtins (tags 101..126) *)
+  | FfiOpen | FfiAlloc | FfiFree -> 1
+  | FfiSym | FfiRead | FfiWrite | FfiLoad32 | FfiLoadI8 | FfiLoadU8
+  | FfiLoad16 | FfiLoad64 -> 2
+  | FfiCall | FfiStore32 | FfiStore8 | FfiStore16 | FfiStore64 -> 3
+  | F32Add | F32Sub | F32Mul | F32Div | F32Lt
+  | F64Add | F64Sub | F64Mul | F64Div | F64Lt -> 2
 
 (** Check if a name is bound in the environment *)
 let is_bound env name =
@@ -385,20 +396,49 @@ let validate_version (major, minor, patch) =
   else if major = 1 && minor = 1 && patch = 0 then []
   else [InvalidProgramVersion (major, minor, patch)]
 
+(** Collect uplcrane builtins the given gates forbid. [~allow_uplcrane_ffi]
+    admits upstream tags 101..110; [~allow_uplcrane_ext] additionally
+    admits companion tags 111..126. Both default false (Cardano
+    fail-closed). *)
+let find_uplcrane_violations ~allow_uplcrane_ffi ~allow_uplcrane_ext term =
+  let rec walk acc = function
+    | TLocated (_, t) -> walk acc t
+    | Builtin b ->
+        let disallowed =
+          (Uplc_ast.is_uplcrane_ffi b && not allow_uplcrane_ffi)
+          || (Uplc_ast.is_uplcrane_ext_builtin b && not allow_uplcrane_ext)
+        in
+        if disallowed then UplcraneFfiNotAllowed b :: acc else acc
+    | Apply (f, x) -> walk (walk acc f) x
+    | Lambda (_, body) | Delay body | Force body -> walk acc body
+    | Constr (_, fields) -> List.fold_left walk acc fields
+    | Case (s, branches) -> List.fold_left walk (walk acc s) branches
+    | Var _ | Constant _ | Error -> acc
+  in
+  List.rev (walk [] term)
+
 (** Main validation function *)
-let validate_program prog =
+let validate_program_gated ~allow_uplcrane_ffi ~allow_uplcrane_ext prog =
   let version_errors = validate_version prog.version in
   let unique_errors = validate_binder_uniques prog.term in
   let term_errors = validate_term [] 0 prog.term in
   let builtin_errors = validate_builtin_apps prog.term in
   let type_errors = validate_constant_types prog.term in
   
+  let ffi_errors =
+    find_uplcrane_violations ~allow_uplcrane_ffi ~allow_uplcrane_ext prog.term
+  in
   let all_errors =
     version_errors @ unique_errors @ term_errors @ builtin_errors @ type_errors
+    @ ffi_errors
   in
-  
+
   if all_errors = [] then Valid
   else Invalid all_errors
+
+let validate_program prog =
+  validate_program_gated ~allow_uplcrane_ffi:false ~allow_uplcrane_ext:false
+    prog
 
 (** Pretty print validation errors *)
 let string_of_validation_error = function
@@ -431,6 +471,11 @@ let string_of_validation_error = function
         (string_of_name first) (string_of_name duplicate)
   | InvalidBooleanConstant msg ->
       Printf.sprintf "Invalid boolean constant: %s" msg
+  | UplcraneFfiNotAllowed b ->
+      Printf.sprintf
+        "FFI-E4001: uplcrane builtin %s requires target uplcrane-v1 / \
+         uplcrane-v1-ext; refusing on Cardano target"
+        (string_of_builtin b)
 
 let string_of_validation_result = function
   | Valid -> "Valid UPLC program"

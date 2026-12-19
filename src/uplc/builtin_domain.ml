@@ -26,6 +26,17 @@ let may_fail = function
   | Uplc_ast.UnConstrData | Uplc_ast.UnMapData | Uplc_ast.UnListData
   | Uplc_ast.UnIData | Uplc_ast.UnBData
   | Uplc_ast.ExpModInteger -> true
+  (* uplcrane: all Ffi* builtins may fail (Pure_may_fail + Impure_io_mem);
+     F32*/F64* are Pure_total and never may-fail. *)
+  | Uplc_ast.FfiOpen | Uplc_ast.FfiSym | Uplc_ast.FfiCall
+  | Uplc_ast.FfiAlloc | Uplc_ast.FfiFree | Uplc_ast.FfiRead
+  | Uplc_ast.FfiWrite | Uplc_ast.FfiLoad32 | Uplc_ast.FfiStore32
+  | Uplc_ast.FfiLoadI8 | Uplc_ast.FfiStore8 | Uplc_ast.FfiLoadU8
+  | Uplc_ast.FfiLoad16 | Uplc_ast.FfiStore16 | Uplc_ast.FfiLoad64
+  | Uplc_ast.FfiStore64 -> true
+  | Uplc_ast.F32Add | Uplc_ast.F32Sub | Uplc_ast.F32Mul | Uplc_ast.F32Div
+  | Uplc_ast.F32Lt | Uplc_ast.F64Add | Uplc_ast.F64Sub | Uplc_ast.F64Mul
+  | Uplc_ast.F64Div | Uplc_ast.F64Lt -> false
   (* PV11: unValueData fails on malformed Value Data (non-Map, non-B
      currency/token keys, non-I quantities); conservative may-fail. *)
   | Uplc_ast.UnValueData -> true

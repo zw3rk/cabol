@@ -480,6 +480,32 @@ let builtin_tag = function
   | FindFirstSetBit -> 85
   | Ripemd_160 -> 86
   | ExpModInteger -> 87
+  | FfiOpen -> 101
+  | FfiSym -> 102
+  | FfiCall -> 103
+  | FfiAlloc -> 104
+  | FfiFree -> 105
+  | FfiRead -> 106
+  | FfiWrite -> 107
+  | FfiLoad32 -> 108
+  | FfiStore32 -> 109
+  | FfiLoadI8 -> 110
+  | FfiStore8 -> 111
+  | FfiLoadU8 -> 112
+  | FfiLoad16 -> 113
+  | FfiStore16 -> 114
+  | FfiLoad64 -> 115
+  | FfiStore64 -> 116
+  | F32Add -> 117
+  | F32Sub -> 118
+  | F32Mul -> 119
+  | F32Div -> 120
+  | F32Lt -> 121
+  | F64Add -> 122
+  | F64Sub -> 123
+  | F64Mul -> 124
+  | F64Div -> 125
+  | F64Lt -> 126
 
 (** Terms. [env] maps each enclosing named binder to its 1-based de
     Bruijn depth (innermost is 1). Returns [false] on free names and
@@ -489,9 +515,16 @@ let rec index_of name env depth =
   | [] -> None
   | binder :: rest -> if binder = name then Some depth else index_of name rest (depth + 1)
 
-let rec emit_term w env term =
+type gate = { g_upstream : bool; g_ext : bool }
+
+let gate_allows gate b =
+  if is_uplcrane_ffi b then gate.g_upstream
+  else if is_uplcrane_ext_builtin b then gate.g_ext
+  else true
+
+let rec emit_term gate w env term =
   match term with
-  | TLocated (_, t) -> emit_term w env t
+  | TLocated (_, t) -> emit_term gate w env t
   | Var (Name _ as name) -> (
       match index_of name env 1 with
       | None -> false
@@ -502,14 +535,14 @@ let rec emit_term w env term =
   | Var (DeBruijn _) -> false
   | Delay t ->
       emit_bits w 4 1;
-      emit_term w env t
+      emit_term gate w env t
   | Lambda (Name _ as name, body) ->
       emit_bits w 4 2;
-      emit_term w (name :: env) body
+      emit_term gate w (name :: env) body
   | Lambda (DeBruijn _, _) -> false
   | Apply (f, x) ->
       emit_bits w 4 3;
-      emit_term w env f && emit_term w env x
+      emit_term gate w env f && emit_term gate w env x
   | Constant (List (ty, _) as c) -> (
       match type_tags (TyList ty) with
       | None -> false
@@ -543,14 +576,16 @@ let rec emit_term w env term =
           emit_constant w ty c)
   | Force t ->
       emit_bits w 4 5;
-      emit_term w env t
+      emit_term gate w env t
   | Error ->
       emit_bits w 4 6;
       true
   | Builtin b ->
-      emit_bits w 4 7;
-      emit_7 w (builtin_tag b);
-      true
+      if gate_allows gate b then (
+        emit_bits w 4 7;
+        emit_7 w (builtin_tag b);
+        true)
+      else false
   | Constr (tag, fields) ->
       if tag < 0 then false
       else (
@@ -560,19 +595,19 @@ let rec emit_term w env term =
         List.iter
           (fun f ->
             emit_bit w true;
-            if not (emit_term w env f) then ok := false)
+            if not (emit_term gate w env f) then ok := false)
           fields;
         emit_bit w false;
         !ok)
   | Case (scrutinee, branches) ->
       emit_bits w 4 9;
-      if not (emit_term w env scrutinee) then false
+      if not (emit_term gate w env scrutinee) then false
       else
         let ok = ref true in
         List.iter
           (fun b ->
             emit_bit w true;
-            if not (emit_term w env b) then ok := false)
+            if not (emit_term gate w env b) then ok := false)
           branches;
         emit_bit w false;
         !ok
@@ -581,31 +616,45 @@ let rec emit_term w env term =
     free/de Bruijn names or unrepresentable constants. Any internal
     anomaly (never on compiler-produced terms) fails closed to
     [None] rather than raising: the caller undoes the take. *)
-let encode_term term =
+let encode_term_gated ~allow_uplcrane_ffi ~allow_uplcrane_ext term =
+  let gate = { g_upstream = allow_uplcrane_ffi; g_ext = allow_uplcrane_ext } in
   try
     let w = make_writer () in
-    if emit_term w [] term then Some (Buffer.to_bytes w.buf) else None
+    if emit_term gate w [] term then Some (Buffer.to_bytes w.buf) else None
   with Exit | Invalid_argument _ | Z.Overflow -> None
+
+let encode_term term =
+  encode_term_gated ~allow_uplcrane_ffi:false ~allow_uplcrane_ext:false term
 
 (** Encode a whole program: three naturals, the term, then the
     trailing filler. Byte lengths from this entry point are directly
     comparable with [pluc --output-format flat]. *)
-let encode_program (major, minor, patch) term =
+let encode_program_gated ~allow_uplcrane_ffi ~allow_uplcrane_ext
+    (major, minor, patch) term =
+  let gate = { g_upstream = allow_uplcrane_ffi; g_ext = allow_uplcrane_ext } in
   try
     let w = make_writer () in
     emit_nat w (Z.of_int major);
     emit_nat w (Z.of_int minor);
     emit_nat w (Z.of_int patch);
-    if not (emit_term w [] term) then None
+    if not (emit_term gate w [] term) then None
     else (
       pad w;
       assert (w.npending = 0);
       Some (Buffer.to_bytes w.buf))
   with Exit | Invalid_argument _ | Z.Overflow -> None
 
-let term_bits term =
+let encode_program version term =
+  encode_program_gated ~allow_uplcrane_ffi:false ~allow_uplcrane_ext:false
+    version term
+
+let term_bits_gated ~allow_uplcrane_ffi ~allow_uplcrane_ext term =
+  let gate = { g_upstream = allow_uplcrane_ffi; g_ext = allow_uplcrane_ext } in
   try
     let w = make_writer () in
-    if emit_term w [] term then Some (8 * Buffer.length w.buf + w.npending)
+    if emit_term gate w [] term then Some (8 * Buffer.length w.buf + w.npending)
     else None
   with Exit | Invalid_argument _ | Z.Overflow -> None
+
+let term_bits term =
+  term_bits_gated ~allow_uplcrane_ffi:false ~allow_uplcrane_ext:false term

@@ -64,6 +64,15 @@ let flat_bytes (arts : Backend_artifacts.t) =
     (Flat_encode.encode_program arts.Backend_artifacts.uplc_program.version
        arts.Backend_artifacts.uplc_program.term)
 
+(** Direct flat emission routed through the gated encoder (never
+    [pluc --output-format flat]); [None] fail-closed. *)
+let flat_bytes_gated ~(target : Backend_config.target)
+    (arts : Backend_artifacts.t) =
+  let allow_ffi, allow_ext = Foreign_ffi.gate_for_target target in
+  Flat_encode.encode_program_gated ~allow_uplcrane_ffi:allow_ffi
+    ~allow_uplcrane_ext:allow_ext arts.Backend_artifacts.uplc_program.version
+    arts.Backend_artifacts.uplc_program.term
+
 let spending_context_data ~datum ~redeemer : U.data =
   let base =
     Cabol_kernel.Sc_fixture.to_script_context_data

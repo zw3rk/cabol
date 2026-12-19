@@ -171,18 +171,42 @@ let share_integer_sections term =
 
 (* Only group closed definitions. In particular no initializer can refer
    to another binder in the group. Constr evaluates fields left to right. *)
-let prelude ?(closed_lambda = fun _ -> false) term =
+let prelude ?(closed_lambda = fun _ -> false) ?(uplcrane_mode = false) term =
   let term = share_integer_sections term in
   (* Partial builtin applications introduced by CSE frequently sit
      between forced builtins and closed helpers. Keep the original
      left-to-right initializer order and stop at the first dependency. *)
-  let rec closed t = match view t with
-    | Force t -> closed t
-    | Builtin _ | Constant _ -> true
-    | Lambda _ -> closed_lambda t
-    | Apply (f, a) ->
-        (match view a with Constant _ -> closed f | _ -> false)
+  (* Never pack a binding containing an uplcrane Ffi* builtin: packing
+     hoists initializers into a strict Constr evaluation, reordering
+     observable memory effects. Under uplcrane targets, also never pack
+     Z/SelfPass loop bindings (uplcrane needs the direct-style loop
+     shape to recognize FuncKind::Loop). *)
+  let contains_ffi t = Uplc_ast.term_contains_ffi t in
+  let is_z_shape t =
+    (* Z combinator / self-pass shape: a lambda whose body applies its
+       own binder (possibly under another lambda). Conservative
+       syntactic check used only in uplcrane mode. *)
+    let rec apps_self name = function
+      | Apply (Var n, _) -> n = name
+      | Apply (f, x) -> apps_self name f || apps_self name x
+      | Lambda (_, body) -> apps_self name body
+      | _ -> false
+    in
+    match view t with
+    | Lambda (name, body) -> apps_self name body
     | _ -> false
+  in
+  let rec closed t =
+    if contains_ffi t then false
+    else if uplcrane_mode && is_z_shape t then false
+    else
+      match view t with
+      | Force t -> closed t
+      | Builtin _ | Constant _ -> true
+      | Lambda _ -> closed_lambda t
+      | Apply (f, a) ->
+          (match view a with Constant _ -> closed f | _ -> false)
+      | _ -> false
   in
   let rec collect rev t = match view t with
     | Apply (fn, v) when closed v ->

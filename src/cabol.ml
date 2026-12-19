@@ -347,6 +347,17 @@ let backend_config_of_compile_opts
   let base = Cabol_backend.Backend_config.default () in
   {
     base with
+    target =
+      (match opts.compile_target with
+      | None -> Cabol_backend.Backend_config.Cardano_uplc_v3
+      | Some s -> Cabol_backend.Backend_config.target_of_string s);
+    entry_mode =
+      (match opts.compile_target with
+      | Some ("uplcrane-v1" | "UPLCRANE-V1" | "UPLCRANE_V1") ->
+          Cabol_backend.Backend_config.Main_zero
+      | Some ("uplcrane-v1-ext" | "UPLCRANE-V1-EXT" | "UPLCRANE_V1_EXT") ->
+          Cabol_backend.Backend_config.Main_zero
+      | _ -> Cabol_backend.Backend_config.Validator_v3);
     optimization = opts.optimization_level;
     (* Non-map path: compact flag selects single-line; map path uses
        [pretty] alone (legacy CLI: --source-map defaults to single-line
@@ -446,6 +457,22 @@ and deploy the applied instance by its own hash \
    | _ -> ());
   if opts.validate && opts.verbose then
     Printf.eprintf "UPLC validation passed\n";
+  if opts.flat then begin
+    let allow_ffi, allow_ext =
+      Cabol_backend.Foreign_ffi.gate_for_target config.target
+    in
+    match
+      Cabol_uplc.Flat_encode.encode_program_gated
+        ~allow_uplcrane_ffi:allow_ffi ~allow_uplcrane_ext:allow_ext
+        artifacts.uplc_program.version artifacts.uplc_program.term
+    with
+    | Some bytes -> write_output opts.output (Bytes.to_string bytes)
+    | None ->
+        Printf.eprintf
+          "error: [FFI-E4001] flat encoding refused (uplcrane builtin \
+           on Cardano target, or unencodable term)\n";
+        compile_error_exit opts "INPUT"
+  end else
   write_output opts.output artifacts.uplc_text;
   maybe_generate_blaster opts program artifacts.uplc_text;
   if opts.source_map then begin
@@ -866,6 +893,15 @@ let blueprint_command (opts : Cli_args.blueprint_options) =
           ~verbose:opts.verbose ~on_error:(fun () -> exit 1)
           ~config ~policy:check_policy program in
       let uplc_text = artifacts.uplc_text in
+      (match
+         Cabol_backend.Foreign_ffi.target_rejection
+           Cabol_backend.Backend_config.Cardano_uplc_v3
+           artifacts.uplc_program.term
+       with
+       | Some msg ->
+           Printf.eprintf "error: [FFI-E4001] CIP-57 blueprint refused: %s\n" msg;
+           exit 1
+       | None -> ());
       (* Round-trip through pluc to get flat bytes, then CBOR-wrap. *)
       let flat = pluc_flat_encode uplc_text in
       let compiled_code_hex = Cabol_common.Cip57.double_cbor_wrap_hex flat in

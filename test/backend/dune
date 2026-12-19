@@ -1,5 +1,10 @@
 ; Backend package tests (BE-006 / BE-010 / BE-011):
 (test
+ (name test_uplcrane_ffi)
+ (modules test_uplcrane_ffi)
+ (libraries cabol.backend cabol.cps cabol.uplc cabol.dap cabol.common ounit2))
+
+(test
  (name test_located_backend)
  (modules test_located_backend)
  (libraries cabol.backend cabol.cps cabol.common ounit2))

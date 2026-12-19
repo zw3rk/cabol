@@ -39,6 +39,42 @@ let string_literal s =
     s;
   Buffer.contents buf
 
+(** Full control-character escapes for uplcrane textual UPLC: named
+    escapes plus [\\u00XX] for remaining control characters (Cardano
+    textual keeps the DEF-A-09 fail-loud behavior above). *)
+let string_literal_uplcrane s =
+  let buf = Buffer.create (String.length s + 2) in
+  String.iter
+    (fun c ->
+      match c with
+      | '"' -> Buffer.add_string buf "\\\""
+      | '\\' -> Buffer.add_string buf "\\\\"
+      | '\n' -> Buffer.add_string buf "\\n"
+      | '\r' -> Buffer.add_string buf "\\r"
+      | '\t' -> Buffer.add_string buf "\\t"
+      | c when Char.code c < 0x20 || Char.code c = 0x7f ->
+          Buffer.add_string buf
+            (Printf.sprintf "\\u%04x" (Char.code c))
+      | c -> Buffer.add_char buf c)
+    s;
+  Buffer.contents buf
+
+(** Printing mode: Cardano textual (fail-closed FFI gate, DEF-A-09
+    string escapes) vs uplcrane textual (FFI builtins admitted per
+    gate, full control escapes). *)
+type pp_mode = Cardano | Uplcrane
+
+let string_literal_m = function
+  | Cardano -> string_literal
+  | Uplcrane -> string_literal_uplcrane
+
+let ffi_gate_error b =
+  failwith
+    (Printf.sprintf
+       "FFI-E4001: uplcrane builtin %s requires target uplcrane-v1 / \\
+        uplcrane-v1-ext; refusing to print on Cardano target"
+       (string_of_builtin b))
+
 (** Pretty-print a name *)
 let pp_name ppf = function
   | name -> fprintf ppf "%s" (textual_name name)
@@ -79,22 +115,48 @@ let rec pp_data ppf (d : data) =
   | I n -> fprintf ppf "(I %s)" (Z.to_string n)
   | B bytes -> fprintf ppf "(B #%s)" (hex_of_bytes bytes)
 
+(** Constant payload (bare value form used inside list/pair
+    literals): elements print as payloads, not nested [(con ...)]
+    forms, matching the textual grammar. *)
+let rec pp_constant_payload_m mode ppf = function
+  | Integer n -> fprintf ppf "%s" (Z.to_string n)
+  | ByteString bytes -> fprintf ppf "#%s" (hex_of_bytes bytes)
+  | String s -> fprintf ppf "\"%s\"" (string_literal_m mode s)
+  | Unit -> fprintf ppf "()"
+  | Bool b -> fprintf ppf "%s" (if b then "True" else "False")
+  | Data d -> fprintf ppf "%a" pp_data d
+  | List (_, cs) ->
+      fprintf ppf "[%a]"
+        (pp_print_list
+           ~pp_sep:(fun ppf () -> fprintf ppf ", ")
+           (pp_constant_payload_m mode))
+        cs
+  | Pair (_, _, c1, c2) ->
+      fprintf ppf "(%a, %a)" (pp_constant_payload_m mode) c1
+        (pp_constant_payload_m mode) c2
+
 (** Pretty-print a constant *)
-let rec pp_constant ppf = function
+let pp_constant_m mode ppf = function
   | Integer n -> fprintf ppf "(con integer %s)" (Z.to_string n)
   | ByteString bytes ->
       fprintf ppf "(con bytestring #%s)" (hex_of_bytes bytes)
-  | String s -> fprintf ppf "(con string \"%s\")" (string_literal s)
+  | String s ->
+      fprintf ppf "(con string \"%s\")" (string_literal_m mode s)
   | Unit -> fprintf ppf "(con unit ())"
   | Bool b -> fprintf ppf "(con bool %s)" (if b then "True" else "False")
   | Data d -> fprintf ppf "(con data %a)" pp_data d
   | List (ty, cs) ->
       fprintf ppf "(con (list %a) [%a])" pp_builtin_type ty
-        (pp_print_list ~pp_sep:(fun ppf () -> fprintf ppf ", ") pp_constant)
+        (pp_print_list
+           ~pp_sep:(fun ppf () -> fprintf ppf ", ")
+           (pp_constant_payload_m mode))
         cs
   | Pair (ty1, ty2, c1, c2) ->
       fprintf ppf "(con (pair %a %a) (%a, %a))" pp_builtin_type ty1
-        pp_builtin_type ty2 pp_constant c1 pp_constant c2
+        pp_builtin_type ty2 (pp_constant_payload_m mode) c1
+        (pp_constant_payload_m mode) c2
+
+let pp_constant ppf c = pp_constant_m Cardano ppf c
 
 (** Pretty-print a default function *)
 let pp_default_fun ppf = function
@@ -197,6 +259,32 @@ let pp_default_fun ppf = function
   | Bls12_381_millerLoop -> fprintf ppf "bls12_381_millerLoop"
   | Bls12_381_mulMlResult -> fprintf ppf "bls12_381_mulMlResult"
   | Bls12_381_finalVerify -> fprintf ppf "bls12_381_finalVerify"
+  | FfiOpen -> fprintf ppf "ffiOpen"
+  | FfiSym -> fprintf ppf "ffiSym"
+  | FfiCall -> fprintf ppf "ffiCall"
+  | FfiAlloc -> fprintf ppf "ffiAlloc"
+  | FfiFree -> fprintf ppf "ffiFree"
+  | FfiRead -> fprintf ppf "ffiRead"
+  | FfiWrite -> fprintf ppf "ffiWrite"
+  | FfiLoad32 -> fprintf ppf "ffiLoad32"
+  | FfiStore32 -> fprintf ppf "ffiStore32"
+  | FfiLoadI8 -> fprintf ppf "ffiLoadI8"
+  | FfiStore8 -> fprintf ppf "ffiStore8"
+  | FfiLoadU8 -> fprintf ppf "ffiLoadU8"
+  | FfiLoad16 -> fprintf ppf "ffiLoad16"
+  | FfiStore16 -> fprintf ppf "ffiStore16"
+  | FfiLoad64 -> fprintf ppf "ffiLoad64"
+  | FfiStore64 -> fprintf ppf "ffiStore64"
+  | F32Add -> fprintf ppf "f32Add"
+  | F32Sub -> fprintf ppf "f32Sub"
+  | F32Mul -> fprintf ppf "f32Mul"
+  | F32Div -> fprintf ppf "f32Div"
+  | F32Lt -> fprintf ppf "f32Lt"
+  | F64Add -> fprintf ppf "f64Add"
+  | F64Sub -> fprintf ppf "f64Sub"
+  | F64Mul -> fprintf ppf "f64Mul"
+  | F64Div -> fprintf ppf "f64Div"
+  | F64Lt -> fprintf ppf "f64Lt"
 
 (** Collect arguments from nested applications *)
 let rec view = function TLocated (_, term) -> view term | term -> term
@@ -206,48 +294,112 @@ let rec collect_args acc term =
   | Apply (f, x) -> collect_args (x :: acc) f
   | term -> (term, acc)
 
-(** Pretty-print a term with proper parentheses and indentation *)
-let rec pp_term ppf term =
+(** Pretty-print a term with proper parentheses and indentation.
+    The Cardano [pp_term] fails closed (FFI-E4001) on any uplcrane
+    builtin; [pp_term_m] admits them per the gate flags. *)
+let rec pp_term_m ~allow_uplcrane_ffi ~allow_uplcrane_ext mode ppf term =
   match view term with
   | Var name -> pp_name ppf name
-  | Delay t -> fprintf ppf "@[<hv 2>(delay@ %a)@]" pp_term t
+  | Delay t ->
+      fprintf ppf "@[<hv 2>(delay@ %a)@]"
+        (pp_term_m ~allow_uplcrane_ffi ~allow_uplcrane_ext mode)
+        t
   | Lambda (name, body) ->
-      fprintf ppf "@[<hv 2>(lam %a@ %a)@]" pp_name name pp_term body
+      fprintf ppf "@[<hv 2>(lam %a@ %a)@]" pp_name name
+        (pp_term_m ~allow_uplcrane_ffi ~allow_uplcrane_ext mode)
+        body
   | Apply _ as app -> (
-      (* Collect all arguments for iterated application *)
       let f, args = collect_args [] app in
       match args with
-      | [] -> pp_term ppf f (* Should not happen *)
+      | [] ->
+          pp_term_m ~allow_uplcrane_ffi ~allow_uplcrane_ext mode ppf f
       | _ ->
-          (* Use formatting box for proper indentation *)
-          fprintf ppf "@[<hv 2>[%a" pp_term f;
-          List.iter (fprintf ppf "@ %a" pp_term) args;
+          fprintf ppf "@[<hv 2>[%a"
+            (pp_term_m ~allow_uplcrane_ffi ~allow_uplcrane_ext mode)
+            f;
+          List.iter
+            (fprintf ppf "@ %a"
+               (pp_term_m ~allow_uplcrane_ffi ~allow_uplcrane_ext mode))
+            args;
           fprintf ppf "]@]")
-  | Constant c -> pp_constant ppf c
-  | Force t -> fprintf ppf "@[<hv 2>(force@ %a)@]" pp_term t
+  | Constant c -> pp_constant_m mode ppf c
+  | Force t ->
+      fprintf ppf "@[<hv 2>(force@ %a)@]"
+        (pp_term_m ~allow_uplcrane_ffi ~allow_uplcrane_ext mode)
+        t
   | Error -> fprintf ppf "(error)"
-  | Builtin b -> fprintf ppf "(builtin %a)" pp_default_fun b
+  | Builtin b ->
+      let allowed =
+        (is_uplcrane_ffi b && allow_uplcrane_ffi)
+        || (is_uplcrane_ext_builtin b && allow_uplcrane_ext)
+        || not (is_ffi_builtin b)
+      in
+      if allowed then fprintf ppf "(builtin %a)" pp_default_fun b
+      else ffi_gate_error b
   | Constr (tag, []) -> fprintf ppf "(constr %d)" tag
   | Constr (tag, fields) ->
       fprintf ppf "@[<hv 2>(constr %d" tag;
-      List.iter (fprintf ppf "@ %a" pp_term) fields;
+      List.iter
+        (fprintf ppf "@ %a"
+           (pp_term_m ~allow_uplcrane_ffi ~allow_uplcrane_ext mode))
+        fields;
       fprintf ppf ")@]"
   | Case (scrutinee, branches) ->
-      fprintf ppf "@[<hv 2>(case@ %a" pp_term scrutinee;
-      List.iter (fprintf ppf "@ %a" pp_term) branches;
+      fprintf ppf "@[<hv 2>(case@ %a"
+        (pp_term_m ~allow_uplcrane_ffi ~allow_uplcrane_ext mode)
+        scrutinee;
+      List.iter
+        (fprintf ppf "@ %a"
+           (pp_term_m ~allow_uplcrane_ffi ~allow_uplcrane_ext mode))
+        branches;
       fprintf ppf ")@]"
-  (* M59: defensive, unreachable — [view] above strips [TLocated] wrappers
-     recursively, so this match cannot observe one; kept for exhaustiveness. *)
   | TLocated _ -> assert false
 
+let pp_term =
+  pp_term_m ~allow_uplcrane_ffi:false ~allow_uplcrane_ext:false Cardano
+
+let pp_term_gated ~allow_uplcrane_ffi ~allow_uplcrane_ext =
+  pp_term_m ~allow_uplcrane_ffi ~allow_uplcrane_ext Uplcrane
+
 (** Pretty-print a program *)
-let pp_program ppf prog =
+let pp_program_m ~allow_uplcrane_ffi ~allow_uplcrane_ext mode ppf prog =
   let major, minor, patch = prog.version in
-  fprintf ppf "@[<v 0>(program %d.%d.%d@ %a)@]" major minor patch pp_term
+  fprintf ppf "@[<v 0>(program %d.%d.%d@ %a)@]" major minor patch
+    (pp_term_m ~allow_uplcrane_ffi ~allow_uplcrane_ext mode)
     prog.term
+
+let pp_program ppf prog =
+  pp_program_m ~allow_uplcrane_ffi:false ~allow_uplcrane_ext:false Cardano
+    ppf prog
+
+let pp_program_gated ~allow_uplcrane_ffi ~allow_uplcrane_ext =
+  pp_program_m ~allow_uplcrane_ffi ~allow_uplcrane_ext Uplcrane
 
 (** Convert term to string *)
 let string_of_term t = asprintf "%a" pp_term t
+
+let string_of_term_gated ~allow_uplcrane_ffi ~allow_uplcrane_ext t =
+  asprintf "%a"
+    (pp_term_gated ~allow_uplcrane_ffi ~allow_uplcrane_ext)
+    t
+
+(** Convert program to string with gated uplcrane printing. *)
+let string_of_program_gated ~allow_uplcrane_ffi ~allow_uplcrane_ext p =
+  let buf = Buffer.create 1024 in
+  let ppf = Format.formatter_of_buffer buf in
+  Format.pp_set_margin ppf 80;
+  pp_program_gated ~allow_uplcrane_ffi ~allow_uplcrane_ext ppf p;
+  Format.pp_print_flush ppf ();
+  Buffer.contents buf
+
+let string_of_program_compact_gated ~allow_uplcrane_ffi ~allow_uplcrane_ext p =
+  let buf = Buffer.create 1024 in
+  let ppf = Format.formatter_of_buffer buf in
+  Format.pp_set_margin ppf 1_000_000_000;
+  Format.pp_set_max_indent ppf 1_000_000_000;
+  pp_program_gated ~allow_uplcrane_ffi ~allow_uplcrane_ext ppf p;
+  Format.pp_print_flush ppf ();
+  Buffer.contents buf
 
 (** Convert program to string with the default 80-column wrap. *)
 let string_of_program p =

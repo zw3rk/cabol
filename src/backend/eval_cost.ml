@@ -344,6 +344,9 @@ let all_kinds =
 
 let run_program (program : Uplc_ast.program) (args : Uplc_ast.constant list) :
     trace =
+  (match Foreign_ffi.target_rejection Backend_config.Cardano_uplc_v3 program.term with
+  | Some msg -> invalid_arg msg
+  | None -> ());
   let col, obs = make_collector () in
   let budget = 100_000_000 in
   let outcome = Eval_reference.run_applied_observed obs ~budget program args in

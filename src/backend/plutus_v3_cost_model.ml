@@ -527,5 +527,11 @@ let builtin_sizes (b : U.default_fun) (args : ER.value list) :
   | _ -> (0L, 0L, 0L)
 
 let builtin_cost (b : U.default_fun) (args : ER.value list) : cost =
+  if U.is_ffi_builtin b then
+    invalid_arg
+      (Printf.sprintf
+         "FFI-E4001: Cardano Plutus V3 cost model refuses uplcrane \
+          builtin %s (no on-chain cost exists)"
+         (U.string_of_builtin b));
   let x, y, z = builtin_sizes b args in
   builtin_cost_by_name (U.string_of_builtin b) ~x ~y ~z

@@ -150,6 +150,65 @@ type primop =
   | PError
   (* Debug/Trace *)
   | PTrace
+  (* uplcrane FFI primitives (tags 101..126) *)
+  | PFfiOpen
+  | PFfiSym
+  | PFfiCall
+  | PFfiAlloc
+  | PFfiFree
+  | PFfiRead
+  | PFfiWrite
+  | PFfiLoad32
+  | PFfiStore32
+  | PFfiLoadI8
+  | PFfiStore8
+  | PFfiLoadU8
+  | PFfiLoad16
+  | PFfiStore16
+  | PFfiLoad64
+  | PFfiStore64
+  | PF32Add
+  | PF32Sub
+  | PF32Mul
+  | PF32Div
+  | PF32Lt
+  | PF64Add
+  | PF64Sub
+  | PF64Mul
+  | PF64Div
+  | PF64Lt
+
+(** Three-tier effect class mirroring [Uplc_ast.effect_class]. *)
+type effect_class = Pure_total | Pure_may_fail | Impure_io_mem
+
+let effect_of_primop = function
+  | PFfiCall | PFfiAlloc | PFfiFree | PFfiRead | PFfiWrite | PFfiLoad32
+  | PFfiStore32 | PFfiLoadI8 | PFfiStore8 | PFfiLoadU8 | PFfiLoad16
+  | PFfiStore16 | PFfiLoad64 | PFfiStore64 ->
+      Impure_io_mem
+  | PFfiOpen | PFfiSym -> Pure_may_fail
+  | PF32Add | PF32Sub | PF32Mul | PF32Div | PF32Lt | PF64Add | PF64Sub
+  | PF64Mul | PF64Div | PF64Lt ->
+      Pure_total
+  | PDiv | PQuotient | PRemainder | PMod | PConsByteString
+  | PIndexByteString | PIntegerToByteString | PTestBitByteString
+  | PWriteBitByteString | PReplicateByte | PVerifyEd25519Signature
+  | PVerifyEcdsaSecp256k1Signature | PVerifySchnorrSecp256k1Signature
+  | PBls12_381_G1_uncompress | PBls12_381_G2_uncompress
+  | PBls12_381_G1_hashToGroup | PBls12_381_G2_hashToGroup | PDecodeUtf8
+  | PHeadList | PTailList | PUnConstrData | PUnMapData | PUnListData
+  | PUnIData | PUnBData | PExpModInteger ->
+      Pure_may_fail
+  | _ -> Pure_total
+
+let is_ffi_primop = function
+  | PFfiOpen | PFfiSym | PFfiCall | PFfiAlloc | PFfiFree | PFfiRead
+  | PFfiWrite | PFfiLoad32 | PFfiStore32 | PFfiLoadI8 | PFfiStore8
+  | PFfiLoadU8 | PFfiLoad16 | PFfiStore16 | PFfiLoad64 | PFfiStore64
+  | PF32Add | PF32Sub | PF32Mul | PF32Div | PF32Lt | PF64Add | PF64Sub
+  | PF64Mul | PF64Div | PF64Lt ->
+      true
+  | _ -> false
 
 (** CPS terms *)
 type term =

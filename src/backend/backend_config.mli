@@ -21,8 +21,29 @@ type target =
   | Cardano_uplc_v1
   | Cardano_uplc_v2
   | Cardano_uplc_v3
+  | Uplcrane_v1
+      (** Unmodified upstream [SeungheonOh/uplcrane] (tags 101..110). *)
+  | Uplcrane_v1_ext
+      (** Companion patchset columns (tags 101..126). *)
 
 val string_of_target : target -> string
+val target_of_string_opt : string -> target option
+val target_of_string : string -> target
+(** Parse [cardano-uplc-v3] / [uplcrane-v1] / [uplcrane-v1-ext] and the
+    in-source selector spellings ([UPLCRANE-V1], [UPLCRANE_V1], ...). *)
+
+val is_uplcrane_target : target -> bool
+val allows_uplcrane_ext : target -> bool
+(** True only for [Uplcrane_v1_ext] (tags 111..126). *)
+
+(** Entry shape. [Validator_v3] is the Cardano path (ScriptContext
+    preamble, unit-result check, depth cap). [Main_zero] / [Main_string]
+    are the uplcrane native entry forms and bypass those checks. *)
+type entry_mode = Validator_v3 | Main_zero | Main_string
+
+val string_of_entry_mode : entry_mode -> string
+val entry_mode_of_string_opt : string -> entry_mode option
+val entry_mode_of_string : string -> entry_mode
 
 (** One declared compile-time script parameter (R4-P0; design-review option
     i-a: compile-time parameter application from a deployment sidecar).
@@ -51,6 +72,7 @@ type script_param = {
 
 type t = {
   target : target;
+  entry_mode : entry_mode;
   optimization : Cabol_common.Optimization_level.t;
   pretty : bool;
   (** Prefer multi-line UPLC pretty-print when true. *)
@@ -100,8 +122,19 @@ val parse_optimization_flags :
   string list ->
   (Cabol_common.Optimization_level.t option * string list, int) result
 
+(** Strip [--target VAL] / [--target=VAL] and [--flat] from a language
+    compiler's arguments at flag positions (same discipline as
+    [extract_optimization_flags]). Returns [(target option, flat,
+    rest)] or [(status, message)]: status 2 for a missing target value,
+    1 for an unknown target. *)
+val extract_target_flags :
+  value_options:string list ->
+  string list ->
+  (target option * bool * string list, int * string) result
+
 (** Print a stderr warning when [requested] is set and the artifacts report
     another effective level (the route did not honour the request). *)
+
 val warn_if_not_applied :
   tool:string ->
   requested:Cabol_common.Optimization_level.t option ->

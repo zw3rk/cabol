@@ -4,11 +4,66 @@ type target =
   | Cardano_uplc_v1
   | Cardano_uplc_v2
   | Cardano_uplc_v3
+  | Uplcrane_v1
+  | Uplcrane_v1_ext
 
 let string_of_target = function
   | Cardano_uplc_v1 -> "Plutus V1"
   | Cardano_uplc_v2 -> "Plutus V2"
   | Cardano_uplc_v3 -> "Plutus V3"
+  | Uplcrane_v1 -> "uplcrane-v1"
+  | Uplcrane_v1_ext -> "uplcrane-v1-ext"
+
+let target_of_string_opt = function
+  | "cardano-uplc-v1" | "Plutus V1" -> Some Cardano_uplc_v1
+  | "cardano-uplc-v2" | "Plutus V2" -> Some Cardano_uplc_v2
+  | "cardano-uplc-v3" | "Plutus V3" -> Some Cardano_uplc_v3
+  | "uplcrane-v1" | "UPLCRANE-V1" | "UPLCRANE_V1" -> Some Uplcrane_v1
+  | "uplcrane-v1-ext" | "UPLCRANE-V1-EXT" | "UPLCRANE_V1_EXT" ->
+      Some Uplcrane_v1_ext
+  | _ -> None
+
+let target_of_string s =
+  match target_of_string_opt s with
+  | Some t -> t
+  | None ->
+      invalid_arg
+        (Printf.sprintf
+           "unknown compile target %S (expected cardano-uplc-v3, \
+            uplcrane-v1, or uplcrane-v1-ext)"
+           s)
+
+let is_uplcrane_target = function
+  | Uplcrane_v1 | Uplcrane_v1_ext -> true
+  | Cardano_uplc_v1 | Cardano_uplc_v2 | Cardano_uplc_v3 -> false
+
+let allows_uplcrane_ext = function
+  | Uplcrane_v1_ext -> true
+  | _ -> false
+
+(** Entry shape: Plutus V3 validators vs uplcrane [main] forms. *)
+type entry_mode = Validator_v3 | Main_zero | Main_string
+
+let string_of_entry_mode = function
+  | Validator_v3 -> "validator-v3"
+  | Main_zero -> "main-zero"
+  | Main_string -> "main-string"
+
+let entry_mode_of_string_opt = function
+  | "validator-v3" | "validator_v3" | "cardano-uplc-v3" -> Some Validator_v3
+  | "main-zero" | "main_zero" | "main" -> Some Main_zero
+  | "main-string" | "main_string" -> Some Main_string
+  | _ -> None
+
+let entry_mode_of_string s =
+  match entry_mode_of_string_opt s with
+  | Some m -> m
+  | None ->
+      invalid_arg
+        (Printf.sprintf
+           "unknown entry mode %S (expected validator-v3, main-zero, \
+            or main-string)"
+           s)
 
 type script_param = {
   sp_name : string;
@@ -17,6 +72,7 @@ type script_param = {
 
 type t = {
   target : target;
+  entry_mode : entry_mode;
   optimization : Cabol_common.Optimization_level.t;
   pretty : bool;
   validate_semantics : bool;
@@ -34,6 +90,7 @@ type t = {
 let default () =
   {
     target = Cardano_uplc_v3;
+    entry_mode = Validator_v3;
     optimization = Cabol_common.Optimization_level.default;
     pretty = true;
     validate_semantics = false;
@@ -137,6 +194,43 @@ let parse_optimization_flags ~tool ~legacy_values args =
       prerr_endline (Printf.sprintf "%s: %s" tool message);
       Error code
   | Ok _ as ok -> ok
+
+(* [--target] / [--flat] extraction: same flag-position discipline as
+   the optimization extraction above. The last [--target] wins. *)
+let extract_target_flags ~value_options args =
+  let rec go target flat acc = function
+    | [] -> Ok (target, flat, List.rev acc)
+    | "--" :: _ as rest -> Ok (target, flat, List.rev_append acc rest)
+    | "--target" :: [] -> Error (2, "option '--target' needs an argument.")
+    | "--target" :: value :: rest -> (
+        match target_of_string_opt value with
+        | Some t -> go (Some t) flat acc rest
+        | None ->
+            Error
+              (1,
+               Printf.sprintf
+                 "unknown target %S (expected cardano-uplc-v3, \
+                  uplcrane-v1, or uplcrane-v1-ext)"
+                 value))
+    | attached :: rest
+      when String.length attached > 9
+           && String.sub attached 0 9 = "--target=" -> (
+        let value = String.sub attached 9 (String.length attached - 9) in
+        match target_of_string_opt value with
+        | Some t -> go (Some t) flat acc rest
+        | None ->
+            Error
+              (1,
+               Printf.sprintf
+                 "unknown target %S (expected cardano-uplc-v3, \
+                  uplcrane-v1, or uplcrane-v1-ext)"
+                 value))
+    | "--flat" :: rest -> go target true acc rest
+    | opt :: value :: rest when List.mem opt value_options ->
+        go target flat (value :: opt :: acc) rest
+    | arg :: rest -> go target flat (arg :: acc) rest
+  in
+  go None false [] args
 
 (* Said on stderr when a route finished at a level other than the one
    requested (it never reached the shared backend with the request), so a

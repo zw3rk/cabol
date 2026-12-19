@@ -26,6 +26,9 @@ type structural_issue =
   | ExcessiveBuiltinApplications of int
   | UnreachableCode of string
   | InvalidConstrTag of int
+  | UplcraneFfiNotAllowed of string
+      (** uplcrane builtin name present while the target gate forbids
+          it (FFI-E4001). *)
 
 type issue_severity = Warning | SevError
 
@@ -398,8 +401,27 @@ let find_invalid_constr_tags term =
   in
   List.rev (check [] term)
 
+(** Collect uplcrane builtins the given gates forbid (FFI-E4001). *)
+let find_uplcrane_violations ~allow_uplcrane_ffi ~allow_uplcrane_ext term =
+  let rec walk acc = function
+    | TLocated (_, t) -> walk acc t
+    | Builtin b ->
+        let disallowed =
+          (is_uplcrane_ffi b && not allow_uplcrane_ffi)
+          || (is_uplcrane_ext_builtin b && not allow_uplcrane_ext)
+        in
+        if disallowed then UplcraneFfiNotAllowed (string_of_builtin b) :: acc
+        else acc
+    | Apply (f, x) -> walk (walk acc f) x
+    | Lambda (_, body) | Delay body | Force body -> walk acc body
+    | Constr (_, fields) -> List.fold_left walk acc fields
+    | Case (s, branches) -> List.fold_left walk (walk acc s) branches
+    | Var _ | Constant _ | Error -> acc
+  in
+  List.rev (walk [] term)
+
 (** Main structural validation *)
-let validate_structure term =
+let validate_structure_gated ~allow_uplcrane_ffi ~allow_uplcrane_ext term =
   let issues = [] in
   
   (* Collect all issues — free variable check first (most critical) *)
@@ -414,6 +436,10 @@ let validate_structure term =
   let issues = issues @ find_unreachable_code term in
   let issues = issues @ check_error_handling term in
   let issues = issues @ find_invalid_constr_tags term in
+  let issues =
+    issues
+    @ find_uplcrane_violations ~allow_uplcrane_ffi ~allow_uplcrane_ext term
+  in
   
   (* Classify by severity *)
   let classify issue =
@@ -421,6 +447,7 @@ let validate_structure term =
     | UnusedBinding _ -> Warning
     | FreeVariable _ -> SevError
     | InvalidConstrTag _ -> SevError
+    | UplcraneFfiNotAllowed _ -> SevError
     | DuplicateBinderUnique _ -> SevError
     | RedundantForceDelay -> Warning
     | DeepNesting _ -> Warning
@@ -463,6 +490,11 @@ let string_of_structural_issue = function
       Printf.sprintf "Unreachable code: %s" desc
   | InvalidConstrTag tag ->
       Printf.sprintf "Invalid CIP-85 constructor tag (must be >= 0): %d" tag
+  | UplcraneFfiNotAllowed name ->
+      Printf.sprintf
+        "FFI-E4001: uplcrane builtin %s requires target uplcrane-v1 / \
+         uplcrane-v1-ext; refusing on Cardano target"
+        name
 
 let string_of_structural_result result =
   let error_section = 
@@ -483,6 +515,14 @@ let string_of_structural_result result =
   else
     String.concat "\n\n" (List.filter ((<>) "") [error_section; warning_section])
 
+let validate_structure term =
+  validate_structure_gated ~allow_uplcrane_ffi:false ~allow_uplcrane_ext:false
+    term
+
 (** Validate program structure *)
 let validate_program_structure prog =
   validate_structure prog.term
+
+let validate_program_structure_gated ~allow_uplcrane_ffi ~allow_uplcrane_ext
+    prog =
+  validate_structure_gated ~allow_uplcrane_ffi ~allow_uplcrane_ext prog.term

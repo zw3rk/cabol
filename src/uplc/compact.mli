@@ -7,7 +7,12 @@ val direct :
   subst:(name -> term -> term -> term) ->
   term -> term
 
-val prelude : ?closed_lambda:(term -> bool) -> term -> term
+val prelude :
+  ?closed_lambda:(term -> bool) -> ?uplcrane_mode:bool -> term -> term
+
+(** Pack closed top-level bindings. Bindings containing uplcrane Ffi*
+    builtins are never packed; with [uplcrane_mode], Z/self-pass loop
+    bindings are not packed either. *)
 val projections : term -> term
 
 val bool_folds :

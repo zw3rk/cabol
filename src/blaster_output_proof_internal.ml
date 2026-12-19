@@ -1,6 +1,13 @@
 (* The ledger model is more structured than the input to the CEK.
    Derive the two conversion properties used by a singleton output
    projection before simplifying the prepared program. *)
+(** Fail closed: uplcrane FFI terms have no on-chain proof. *)
+let check_no_uplcrane_ffi (term : Cabol_uplc.Uplc_ast.term) : unit =
+  if Cabol_uplc.Uplc_ast.term_contains_ffi term then
+    failwith
+      "FFI-E4001: Blaster proof generation refuses uplcrane FFI terms \
+       (tags 101..126 have no Cardano semantics)"
+
 let helpers = {|
 section
 open PlutusCore.Data (Data)

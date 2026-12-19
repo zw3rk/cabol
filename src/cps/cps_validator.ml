@@ -23,6 +23,7 @@ module S = Set.Make (String)
 type issue =
   | FreeVar of var * Cabol_common.Ast.loc option
   | FreeCont of cont
+  | FfiTarget of primop
 
 type result = { errors : issue list }
 
@@ -135,7 +136,71 @@ let rec free_var_locs bound acc enclosing = function
     nearest source span of its first occurrence ([None] when the
     lowered term kept none). *)
 
-let validate_program (prog : program) =
+let ffi_primop_name = function
+  | PFfiOpen -> "ffiOpen"
+  | PFfiSym -> "ffiSym"
+  | PFfiCall -> "ffiCall"
+  | PFfiAlloc -> "ffiAlloc"
+  | PFfiFree -> "ffiFree"
+  | PFfiRead -> "ffiRead"
+  | PFfiWrite -> "ffiWrite"
+  | PFfiLoad32 -> "ffiLoad32"
+  | PFfiStore32 -> "ffiStore32"
+  | PFfiLoadI8 -> "ffiLoadI8"
+  | PFfiStore8 -> "ffiStore8"
+  | PFfiLoadU8 -> "ffiLoadU8"
+  | PFfiLoad16 -> "ffiLoad16"
+  | PFfiStore16 -> "ffiStore16"
+  | PFfiLoad64 -> "ffiLoad64"
+  | PFfiStore64 -> "ffiStore64"
+  | PF32Add -> "f32Add"
+  | PF32Sub -> "f32Sub"
+  | PF32Mul -> "f32Mul"
+  | PF32Div -> "f32Div"
+  | PF32Lt -> "f32Lt"
+  | PF64Add -> "f64Add"
+  | PF64Sub -> "f64Sub"
+  | PF64Mul -> "f64Mul"
+  | PF64Div -> "f64Div"
+  | PF64Lt -> "f64Lt"
+  | _ -> "<non-ffi primop>"
+
+let is_ext_primop = function
+  | PFfiStore8 | PFfiLoadU8 | PFfiLoad16 | PFfiStore16 | PFfiLoad64
+  | PFfiStore64 | PF32Add | PF32Sub | PF32Mul | PF32Div | PF32Lt | PF64Add
+  | PF64Sub | PF64Mul | PF64Div | PF64Lt ->
+      true
+  | _ -> false
+
+let find_ffi_violations ~allow_uplcrane_ffi ~allow_uplcrane_ext term =
+  let rec walk acc = function
+    | TLocated (_, t) -> walk acc t
+    | TPrimApp (op, args, _k) ->
+        let acc =
+          if is_ffi_primop op then
+            let disallowed =
+              (is_ext_primop op && not allow_uplcrane_ext)
+              || (not (is_ext_primop op) && not allow_uplcrane_ffi)
+            in
+            if disallowed then FfiTarget op :: acc else acc
+          else acc
+        in
+        List.fold_left walk acc args
+    | TLet (_, e1, e2) -> walk (walk acc e1) e2
+    | TLetCont (_, _, body, rest) -> walk (walk acc body) rest
+    | TApp (f, args) -> List.fold_left walk (walk acc f) args
+    | TContApp (_, args) -> List.fold_left walk acc args
+    | TIf (c, t, e) -> walk (walk (walk acc c) t) e
+    | TSelect (t, _) -> walk acc t
+    | TConstr (_, fields) -> List.fold_left walk acc fields
+    | TCase (s, branches) -> List.fold_left walk (walk acc s) branches
+    | THalt t -> walk acc t
+    | TValue _ | TVar _ | TError _ -> acc
+  in
+  List.rev (walk [] term)
+
+let validate_program_gated ~allow_uplcrane_ffi ~allow_uplcrane_ext
+    (prog : program) =
   let bound = List.fold_left (fun s p -> S.add p s) S.empty prog.params in
   let locs = free_var_locs bound M.empty None prog.body in
   let var_errors =
@@ -143,7 +208,14 @@ let validate_program (prog : program) =
   in
   let fcs = free_conts S.empty prog.body in
   let cont_errors = List.map (fun k -> FreeCont k) (S.elements fcs) in
-  { errors = var_errors @ cont_errors }
+  let ffi_errors =
+    find_ffi_violations ~allow_uplcrane_ffi ~allow_uplcrane_ext prog.body
+  in
+  { errors = var_errors @ cont_errors @ ffi_errors }
+
+let validate_program prog =
+  validate_program_gated ~allow_uplcrane_ffi:false ~allow_uplcrane_ext:false
+    prog
 
 (* A primitive result needs a bound continuation, even for the identity
    continuation. Code generation treats any free continuation as a bug. *)
@@ -165,3 +237,8 @@ let string_of_issue = function
         v
   | FreeCont k ->
       Printf.sprintf "Free continuation in CPS (compiler bug): %s" k
+  | FfiTarget op ->
+      Printf.sprintf
+        "FFI-E4001 (BE-FFI-TARGET): foreign primitive %s requires target \
+         uplcrane-v1 / uplcrane-v1-ext"
+        (ffi_primop_name op)
