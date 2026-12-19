@@ -10,6 +10,30 @@
 > `lode/GAPS.md` / `lode/DEBT.md` track open items; family readiness lives
 > in `lode/language-family/LANGUAGE-READINESS.md`.
 
+## v0.9.0 — 7-Language Polyglot Hydra DOOM + native `uplcc` PureDOOM (2026-12-19)
+
+- **Merged M3 Hydra DOOM suite** (`examples/hydra_doom/`, `test/hydra_doom/`):
+  CABOL escrow settlement, PasCard match lobby, AdaBasic match
+  orchestrator, CardaLog referee anti-cheat, Karda telemetry forensics,
+  CardaQL treasury auditor, and uplC tic-batch codec over one match.
+- **Native `uplcc` PureDOOM (`uplcrane-v2`):** tag-127 substrate + 31
+  extended builtins; `--cpp` bridge with `-D`/`-I` compiles `PureDOOM.h`
+  in `1.24 s` to a `1,814,141 B` `.flat`. Single-player `DEMO1` runs
+  `171.86 FPS` (2,000 tics) and `270.45 FPS` (10,000-tic soak),
+  bit-identical to `clang -O2`, at `-249.6 MiB` RSS delta; the clang
+  differential suite is `50/50` plus 6 extras and `--cpp` cases.
+- **2-player native Hydra DOOM proof (6300 tics, 2026-12-19):**
+  `212.92 / 212.10 FPS` per player (wall `64.26 s`), checkpoints
+  `180/180` snapshots confirmed with `0` desyncs, live CardaLog
+  `forwardmove=127` tamper `REJECTED`, live CABOL / CardaQL / PasCard
+  L1 settlement `ACCEPT` (plus uplC tic-batch live `ACCEPT`), and the
+  off-chain uplcrane module session (uplC + Karda telemetry + AdaBasic
+  orchestrator). Verdict: `M4 GATE: PASS`.
+- **Tooling/packaging at `0.9.0`:** VS Code extension `0.9.0`, Homebrew
+  formula `0.9.0`, release tarball `cabol-0.9.0-<os>-<arch>.tar.gz`
+  (8 binaries). Blaster generator identity stays `24/24`
+  byte-for-byte; shipped safety status remains `15/24` closed.
+
 ## v0.8.0 — unified seven-language family (2026-12-19)
 
 - **Seven languages, one substrate:** CABOL (`.cabol`), PasCard

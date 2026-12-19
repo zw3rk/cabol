@@ -3,7 +3,7 @@
 > **Deployment**: For Midnight installed CLI and Cardano UPLC deployment
 > workflows, see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
-## Release packaging (0.8.0)
+## Release packaging (0.9.0)
 
 Portable static release binaries (cabol, pascard, adabasic, cardalog,
 karda, cardaql, uplcc, cabol-dap — eight binaries) are built hermetically from `.#cabol-static`
@@ -11,9 +11,9 @@ karda, cardaql, uplcc, cabol-dap — eight binaries) are built hermetically from
 `/usr/lib` system libraries, Linux binaries are fully static):
 
 ```bash
-make package-release        # dist/cabol-0.8.0-<os>-<arch>.tar.gz + dist/SHA256SUMS.txt
+make package-release        # dist/cabol-0.9.0-<os>-<arch>.tar.gz + dist/SHA256SUMS.txt
 make package-release-check  # also extracts clean, re-verifies checksums/linkage, runs --version on every binary
-make package-vscode         # validates editors/vscode at 0.8.0 and builds dist/cabol-vscode-0.8.0.vsix
+make package-vscode         # validates editors/vscode at 0.9.0 and builds dist/cabol-vscode-0.9.0.vsix
 ```
 
 `dist/` is gitignored. Direct entry points:
@@ -84,6 +84,7 @@ path is missing.
 nix develop -c dune build -j 1 @install
 uplcc compile examples/uplc_c/vesting.upc -O3 -o vesting.uplc
 uplcc compile --target uplcrane-v1 --flat ffi_main.upc -o ffi_main.flat
+uplcc compile --target uplcrane-v2 --cpp -D__UPLC_V2__ --flat -o doom_native.flat doom_guest.c
 uplcc -h
 uplcc check -I include contract.upc
 uplcc run contract.upc --context @context.cborhex
@@ -94,6 +95,15 @@ uplcc compile --flat contract.upc -o contract.flat
 uplcc test contract.upc --pluc
 uplcc blaster contract.upc -o proof-project
 ```
+
+Under `--target uplcrane-v2` (tag-127 substrate, 31 extended builtins),
+`uplcc compile --target uplcrane-v2 --cpp -D__UPLC_V2__ --flat -o doom_native.flat doom_guest.c`
+preprocesses C through the `--cpp` bridge (`clang -E -P -std=gnu11 -D__UPLC_V2__ -target wasm32`)
+with `-D NAME[=VAL]` defines and `-I DIR` include paths, and lowers the
+result natively to Flat bytes. The 7-Language Polyglot Hydra DOOM suite in
+`examples/hydra_doom/` exercises all seven frontends together (CABOL escrow,
+PasCard lobby, AdaBasic orchestrator, CardaLog referee, Karda telemetry,
+CardaQL treasury, uplC tic-batch codec); see `test/hydra_doom/`.
 
 Flags may precede or follow the source path. Text compilation always writes
 `OUTPUT.uplc.map` beside `OUTPUT.uplc`; Flat output has `OUTPUT.flat.map`.
@@ -283,7 +293,7 @@ accepts `--map-output MAP` as the explicit spelling of the source-map path.
 
 ### Seven-language editor support (LSP + debugger)
 
-The VS Code extension (`editors/vscode/`, version `0.8.0`) registers all
+The VS Code extension (`editors/vscode/`, version `0.9.0`) registers all
 seven languages
 (`.cabol`, `.pascard`, `.abas`, `.clog`, `.karda`, `.upql`, `.upc`) with grammars and
 the unified `cabol-lsp` server (diagnostics, hover, symbols,

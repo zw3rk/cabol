@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-fDUcv4bOOCryEMJHe4mX2xb31l07Z3QWzS7kvc7qMRQ=' 'sha256-SQDJ88X25eYD/yr48OAcBSE3ZQyKHg0GbpEJfYZY6AM='; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-aTQtLA6Qob63+Rrz4uuAC8OIPkXnrFVwrUi7EMHiW68=' 'sha256-SQDJ88X25eYD/yr48OAcBSE3ZQyKHg0GbpEJfYZY6AM='; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <title>TURBO · CABOL — The Cardano Business Oriented Language Family</title>
-<meta name="description" content="CABOL (Cardano Business Oriented Language) v0.8.0 and the CABOL Language Family: CABOL, PasCard, AdaBasic, CardaLog, Karda, CardaQL and uplC compile Cardano smart contracts to Untyped Plutus Core (Plutus V3). Hi-scores, a live turbo.cabol.dev preview, Midnight and Lean 4 + Blaster tracks, and the browser-to-native graduation.">
+<meta name="description" content="CABOL (Cardano Business Oriented Language) v0.9.0 and the CABOL Language Family: CABOL, PasCard, AdaBasic, CardaLog, Karda, CardaQL and uplC compile Cardano smart contracts to Untyped Plutus Core (Plutus V3). Hi-scores, a live turbo.cabol.dev preview, Midnight and Lean 4 + Blaster tracks, and the browser-to-native graduation.">
 <style>
 @font-face{font-family:"Archivo Black";font-style:normal;font-weight:400;font-display:swap;src:url("fonts/archivo-black-400.woff2") format("woff2")}
 @font-face{font-family:"Space Grotesk";font-style:normal;font-weight:400;font-display:swap;src:url("fonts/space-grotesk-400.woff2") format("woff2")}
@@ -604,7 +604,7 @@ a.go{text-decoration:none}
 <header class="cover" id="top">
   <div class="topline"><div class="wrap">
     <span>The magazine of <b>The CABOL Language Family</b></span>
-    <span>Web v0.8.0 · compilers v0.8.0 · December 2026</span>
+    <span>Web v0.9.0 · compilers v0.9.0 · December 2026</span>
     <span>cabol.dev · turbo.cabol.dev</span>
   </div></div>
   <div class="wrap">
@@ -613,7 +613,7 @@ a.go{text-decoration:none}
       <div class="issue">
         <div>Special issue<br>5 editions · 1 pipeline<br>Plutus V3 · PV11</div>
         <div>
-          <span class="price">₳ 0.00 · v0.8.0</span><br>
+          <span class="price">₳ 0.00 · v0.9.0</span><br>
           <div class="barcode" aria-hidden="true"><div class="bars" id="barcode"></div><div class="num">0 40 0402 2026 5</div></div>
         </div>
       </div>
@@ -962,8 +962,8 @@ a.go{text-decoration:none}
   <div class="wrap cols">
     <div>
       <h5>Colophon</h5>
-      <p><b>CABOL</b> is the Cardano Business Oriented Language. The CABOL Language Family <b>v0.8.0</b> is CABOL (<b>.cabol</b>), PasCard (<b>.pascard</b>), AdaBasic (<b>.abas</b>), CardaLog (<b>.clog</b>), Karda (<b>.karda</b>), CardaQL (<b>.upql</b>) and uplC (<b>.upc</b>).
-        All seven compile Cardano smart contracts to Untyped Plutus Core (Plutus V3) with <b>.uplc.map</b> source maps. The <b>uplcrane</b> target (<code>--target uplcrane-v1</code>) lowers C FFI externs natively, with live end-to-end tests across the FFI-capable languages.</p>
+      <p><b>CABOL</b> is the Cardano Business Oriented Language. The CABOL Language Family <b>v0.9.0</b> is CABOL (<b>.cabol</b>), PasCard (<b>.pascard</b>), AdaBasic (<b>.abas</b>), CardaLog (<b>.clog</b>), Karda (<b>.karda</b>), CardaQL (<b>.upql</b>) and uplC (<b>.upc</b>).
+        All seven compile Cardano smart contracts to Untyped Plutus Core (Plutus V3) with <b>.uplc.map</b> source maps. The <b>uplcrane</b> target (<code>--target uplcrane-v1</code>) lowers C FFI externs natively, with live end-to-end tests across the FFI-capable languages. In <b>v0.9.0</b>, the <b>7-Language Polyglot Hydra DOOM</b> match runs all seven frontends together, and native <code>uplcc --target uplcrane-v2 --cpp</code> compiles <b>PureDOOM</b> to Flat bytes at <b>171.86 FPS</b> (2,000 tics) and <b>270.45 FPS</b> (10,000-tic soak), bit-identical to <code>clang -O2</code>.</p>
       <p>The five original languages, today: the Midnight ZKIR target (<code>&lt;lang&gt; midnight</code>) and the <span id="verif"></span> track — see B-Sides for the exact scope and count.</p>
     </div>
     <div>
@@ -1067,7 +1067,7 @@ const CABOL_SNIPPETS = {
   'use strict';
 
   /* ---------------------------------------------------------------- data */
-  const VERSION = '0.8.0';
+  const VERSION = '0.9.0';
 
   const LANGS = [
     { id: 'cabol', name: 'CABOL', edition: 'TurboCABOL', ext: '.cabol', cli: 'cabol',

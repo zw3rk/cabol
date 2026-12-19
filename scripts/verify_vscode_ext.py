@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Validate the CABOL VS Code extension manifest and sources for 0.8.0.
+"""Validate the CABOL VS Code extension manifest and sources for 0.9.0.
 
-Checks editors/vscode/package.json (version 0.8.0, main entry, all seven
+Checks editors/vscode/package.json (version 0.9.0, main entry, all seven
 languages, Midnight commands/views, LSP/DAP settings and contributes,
 menus, grammars and language-configuration files present and valid JSON),
 runs `tsc --noEmit`, and -- with --build-vsix -- packages a .vsix into
@@ -20,7 +20,7 @@ import subprocess
 import sys
 import zipfile
 
-EXPECTED_VERSION = "0.8.0"
+EXPECTED_VERSION = "0.9.0"
 LANGUAGES = {
     "cabol": ".cabol",
     "pascard": ".pascard",

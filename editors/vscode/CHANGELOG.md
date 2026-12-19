@@ -1,5 +1,11 @@
 # CABOL VSCode Extension Changelog
 
+## [0.9.0] - 2026-12-19
+
+### Added
+- 7-Language Polyglot Hydra DOOM suite (`examples/hydra_doom/`): CABOL escrow settlement, PasCard match lobby, AdaBasic match orchestrator, CardaLog referee anti-cheat, Karda telemetry forensics, CardaQL treasury auditor, and uplC tic-batch codec, with `test/hydra_doom/` coverage.
+- Native `uplcc` PureDOOM compilation: `--target uplcrane-v2` with `--cpp`, `-D`, and `-I` compiles `doom_guest.c` natively to a Flat module.
+
 ## [0.8.0] - 2026-12-19
 
 ### Added
