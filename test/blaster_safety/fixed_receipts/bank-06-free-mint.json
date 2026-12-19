@@ -7,7 +7,7 @@
   "cabolHash": "d2f3452a989e95d4b8053b240d8eb47c2f1982fcc2960e82e6e51ed2d28ce85a",
   "uplcSha256": "dc6b364e5c66a308c7f035a0614040ebc80c4f164d002c60b8bf2a74e8851476",
   "uplcHash": "dc6b364e5c66a308c7f035a0614040ebc80c4f164d002c60b8bf2a74e8851476",
-  "compilerSha256": "c0595e88a75b6faeefa383e89fd8dd9793b04b79bb70249c38d2b37a04134cab",
+  "compilerSha256": "c8d9ea958ccfae99e62ff60cd297ce7aa91debfeef850e10fb00db6f742b01c0",
   "driverSha256": "d1dca3c810768f63c8f6c4348ded015ae742370d9caf2efab280e1ba7c8c848a",
   "plucSha256": "83dfbc92344eb01df30a7c4c4446cb464626dde345d74b358d030986d5654ef8",
   "leanModule": "CabolBlasterSafety.Fixed.Bank06FreeMintFixed",
