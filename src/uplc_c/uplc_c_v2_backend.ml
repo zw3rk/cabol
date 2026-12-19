@@ -902,7 +902,7 @@ and compare_values _ctx op (av, _aty) (bv, _bty) at =
   let bool_term b = ite b cone czero in
   match op with
   | "==" -> bool_term (capp U.EqualsInteger [ av; bv ])
-  | "!=" -> bool_term (is_zero_bool (capp U.EqualsInteger [ av; bv ]))
+  | "!=" -> ite (capp U.EqualsInteger [ av; bv ]) czero cone
   | "<" -> bool_term (lt_int av bv)
   | "<=" -> bool_term (capp U.LessThanEqualsInteger [ av; bv ])
   | ">" -> bool_term (lt_int bv av)
@@ -1556,7 +1556,10 @@ let rec write_init_term ctx addr_term ty e =
     | _ ->
         (match ty_r with
          | Struct _ | Union _ | Array _ ->
-             fail e.at "aggregate initializer must be a brace-enclosed list"
+             (* aggregate value (e.g. struct-returning call): copy its bytes *)
+             let v, _vt = gen_expr ctx e in
+             bind v (fun vv ->
+               capp U.MemCopy [ av; vv; cint_i (ty_size ctx.pctx ty_r) ])
          | _ ->
              let v, vt = gen_expr ctx e in
              bind v (fun vv ->
@@ -1693,11 +1696,13 @@ and lower_for ctx init cond step body k =
   let ctx1 =
     match init with
     | Some s ->
-        (match s.stmt with
-         | Decl info ->
-             let slot = decl_slot ctx info in
-             { ctx with env = (info.dname, slot) :: ctx.env }
-         | _ -> ctx)
+        let infos = ref [] in
+        walk_all_decls (fun info -> infos := info :: !infos) s;
+        List.fold_left
+          (fun c info ->
+            let slot = decl_slot ctx info in
+            { c with env = (info.dname, slot) :: c.env })
+          ctx (List.rev !infos)
     | None -> ctx
   in
   let recn = fresh "frec" and lfb = fresh "ffb" in
@@ -1844,7 +1849,10 @@ let lower_pc_mode ctx0 body =
         let env1 =
           match init with
           | Some is ->
-              (match is.stmt with Decl info -> env_push_decl env info | _ -> env)
+              let infos = ref [] in
+              walk_all_decls (fun info -> infos := info :: !infos) is;
+              List.fold_left (fun e info -> env_push_decl e info) env
+                (List.rev !infos)
           | None -> env
         in
         let hdr = reserve () in

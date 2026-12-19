@@ -246,7 +246,11 @@ and unary s =
            let sp = specifier s in ignore (declarator s);
            expect s ")";
            mk start (SizeofTy sp.sty)
-         with Parse_error _ -> s.pos <- saved; expect s ")"; mk start (SizeofExpr (expression s 1)))
+         with Parse_error _ ->
+           s.pos <- saved;
+           let e = expression s 1 in
+           expect s ")";
+           mk start (SizeofExpr e))
       end else mk start (SizeofExpr (unary s))
   | L.Symbol "(" ->
       let saved = s.pos in
@@ -619,13 +623,16 @@ and block_items s =
       let name, _ = identifier s in expect s ":";
       let labelled = parse_stmt s in
       mkstmt start (Label (name, labelled)) :: block_items s
+    end else if type_start s then begin
+      let decls = decl_stmts s in
+      decls @ block_items s
     end else begin
       let head = parse_stmt s in
       head :: block_items s
     end
   end
 
-and decl_stmt s : stmt =
+and decl_stmts s : stmt list =
   let start = at s in
   let sp = specifier s in
   if sp.stypedef then begin
@@ -637,8 +644,8 @@ and decl_stmt s : stmt =
        | None -> fail start "Typedef requires a name");
       if accept s "," then go ()
     in go (); expect s ";";
-    mkstmt start (Block [])
-  end else if accept s ";" then mkstmt start (Block [])
+    []
+  end else if accept s ";" then []
   else begin
     let base = sp.sty in
     let rec declarators acc =
@@ -661,8 +668,14 @@ and decl_stmt s : stmt =
     in
     let decls = List.rev (declarators []) in
     expect s ";";
-    (match decls with [single] -> single | _ -> mkstmt start (Block decls))
+    decls
   end
+
+and decl_stmt s : stmt =
+  (match decl_stmts s with
+   | [] -> mkstmt (at s) (Block [])
+   | [single] -> single
+   | _ :: _ as decls -> mkstmt (List.hd decls).at (Block decls))
 
 (* One top-level declaration; returns the declarations it produces. *)
 let top_declaration s : declaration list =
