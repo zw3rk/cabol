@@ -1,0 +1,57 @@
+% Hydra DOOM L2 referee anti-cheat (CardaLog, Edinburgh/ISO Prolog,
+% Plutus V3 REWARDING withdraw-0 validator).
+%
+% Wire ABI (hydra_doom_schema.json):
+%   TicCmd         Constr 0 [player_slot, forwardmove, sidemove,
+%                            angleturn, buttons]  (all Integer)
+%   TicBatchRedeemer Constr 0 [start_gametic, tic_count,
+%                              cmds: List<TicCmd>, new_mem_hash]
+%
+% Declarative policy: Horn clauses over decoded TicCmd values plus
+% stratified negation (\+ over the negation-free illegal_cmd/1), so a
+% batch is accepted exactly when no command is illegal. Legal bounds:
+%   -50 <= forwardmove <= 50, -50 <= sidemove <= 50,
+%   0 <= buttons <= 255, player_slot in {0, 1},
+%   start_gametic >= 0, 1 <= tic_count <= 35,
+%   new_mem_hash is exactly 32 bytes, cmds is non-empty.
+% A tampered forwardmove = 127 is illegal_cmd/1 and is rejected.
+% Monotonicity against the MatchDatum last_gametic is enforced by the
+% spending validators (match_lobby / escrow_settlement); this
+% rewarding referee is datum-free and checks the batch-local bounds.
+:- module(referee_anticheat, [reward/1]).
+:- use_module(cardano_plutus_v3).
+
+:- data ticcmd/5 = [
+     ticcmd(integer, integer, integer, integer, integer) -> constr(0)
+   ].
+:- data ticbatch/4 = [
+     ticbatch(integer, integer, list(ticcmd), bytes) -> constr(0)
+   ].
+
+reward(script_context(Tx, Redeemer, rewarding_script(_Credential))) :-
+    decode_data(Redeemer, ticbatch(StartGametic, TicCount, Cmds, NewMemHash)),
+    StartGametic >= 0,
+    TicCount >= 1,
+    TicCount =< 35,
+    byte_length(NewMemHash, HashLen),
+    HashLen =:= 32,
+    length(Cmds, CmdCount),
+    CmdCount >= 1,
+    \+ bad_any_cmd(Cmds),
+    count_all(I, tx_withdrawal(Tx, I, _Cred, _Amt), N),
+    N >= 1.
+
+bad_any_cmd(Cmds) :-
+    list_elem(Cmds, _, Raw),
+    decode_data(Raw, Cmd),
+    illegal_cmd(Cmd).
+
+illegal_cmd(ticcmd(Slot, Forward, Side, _Turn, Buttons)) :-
+    (   Slot =\= 0, Slot =\= 1
+    ;   Forward >= 51
+    ;   Forward =< -51
+    ;   Side >= 51
+    ;   Side =< -51
+    ;   Buttons < 0
+    ;   Buttons > 255
+    ).

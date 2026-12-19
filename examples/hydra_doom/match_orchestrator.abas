@@ -1,0 +1,30 @@
+' Hydra DOOM match orchestrator (AdaBasic, structured BASIC,
+' uplcrane-v1-ext target): host-side tournament driver and arcade
+' lobby controller. The driver walks the four checkpoint ticks of
+' the canonical match, converts each signed turn delta through the
+' libc abs foreign call, and folds the magnitudes into one lobby
+' score: ((12 + 7 + 3 + 9) * 100) + abs(-5) = 3105 (asserted live
+' on uplcrane).
+OPTION TARGET UPLCRANE_V1_EXT
+DECLARE FUNCTION CAbs LIB "" ALIAS "abs" (BYVAL x AS LONG) AS LONG
+DIM Score AS LONG
+DIM Tick AS LONG
+DIM Delta AS LONG
+Score = 0
+FOR Tick = 1 TO 4
+  SELECT CASE Tick
+    CASE 1
+      Delta = -12
+      Score = Score + CAbs(Delta)
+    CASE 2
+      Delta = 7
+      Score = Score + CAbs(Delta)
+    CASE 3
+      Delta = -3
+      Score = Score + CAbs(Delta)
+    CASE ELSE
+      Delta = 9
+      Score = Score + CAbs(Delta)
+  END SELECT
+NEXT Tick
+Score = (Score * 100) + CAbs(-5)

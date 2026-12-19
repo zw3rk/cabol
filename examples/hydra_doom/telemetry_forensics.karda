@@ -1,0 +1,19 @@
+--target uplcrane-v1-ext
+CAbs: "" 2: ("abs"; "i->i")
+f0: 11;
+f1: 7;
+f2: 4;
+f3: 9;
+d0: 3;
+d1: 5;
+d2: 2;
+d3: 6;
+t0: 10;
+t3: 0 - 9;
+l0: 12;
+l2: 15;
+kd: (((f0 - d0) + (f1 - d1)) + (f2 - d2)) + (f3 - d3);
+jitter: CAbs[l2 - l0];
+absTurn0: CAbs[t0];
+absTurn3: CAbs[t3];
+((kd * 1000) + (absTurn0 * 100) + (absTurn3 * 10)) + jitter
