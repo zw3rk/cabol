@@ -1,0 +1,36 @@
+#ifndef UPLC_LEDGER_UPH
+#define UPLC_LEDGER_UPH
+/* Structural traversals preserve duplicate outputs and signatories. */
+static bool signed_by(const ScriptContext *ctx, pkh_t who) {
+    bool found = false;
+    for (size_t i = 0; i < ctx->tx.signatories.len; i++) {
+        if (ctx->tx.signatories.items[i] == who) {
+            found = true;
+        }
+    }
+    return found;
+}
+
+static plutus_int_t paid_lovelace(const ScriptContext *ctx, pkh_t who) {
+    plutus_int_t total = 0;
+    for (size_t i = 0; i < ctx->tx.outputs.len; i++) {
+        data_t output = ctx->tx.outputs.items[i];
+        if (plutus_pays_pkh(output, who)) {
+            total += plutus_output_lovelace(output);
+        }
+    }
+    return total;
+}
+
+static plutus_int_t paid_asset(const ScriptContext *ctx, pkh_t who,
+                              policy_id_t policy, bytes_t token) {
+    plutus_int_t total = 0;
+    for (size_t i = 0; i < ctx->tx.outputs.len; i++) {
+        data_t output = ctx->tx.outputs.items[i];
+        if (plutus_pays_pkh(output, who)) {
+            total += plutus_output_asset(output, policy, token);
+        }
+    }
+    return total;
+}
+#endif

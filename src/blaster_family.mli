@@ -13,7 +13,7 @@
     untouched, keeping its outputs byte-identical. *)
 
 (** The five family languages. *)
-type language = Cabol | Pascard | Adabasic | Cardalog | Karda
+type language = Cabol | Pascard | Adabasic | Cardalog | Karda | Uplc_c
 
 val language_name : language -> string
 (** ["cabol"] / ["pascard"] / ["adabasic"] / ["cardalog"] / ["karda"]. *)

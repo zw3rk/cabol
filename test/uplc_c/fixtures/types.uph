@@ -1,0 +1,5 @@
+#ifndef TYPES_UPH
+#define TYPES_UPH
+#define INCLUDED_VALUE 7
+typedef struct { plutus_int_t value; } Included;
+#endif

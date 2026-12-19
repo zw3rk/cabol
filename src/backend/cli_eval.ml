@@ -82,8 +82,8 @@ let spending_context_data ~datum ~redeemer : U.data =
   | U.Constr (sc_tag, [ txinfo; _; U.Constr (si_tag, [ txoutref; _ ]) ]) ->
       let maybe_datum : U.data =
         match datum with
-        | Some d -> U.Constr (Z.of_int 1, [ d ])
-        | None -> U.Constr (Z.of_int 0, [])
+        | Some d -> U.Constr (Z.of_int Cabol_common.Plutus_v3.Maybe.just_tag, [ d ])
+        | None -> U.Constr (Z.of_int Cabol_common.Plutus_v3.Maybe.nothing_tag, [])
       in
       (U.Constr
         ( sc_tag,

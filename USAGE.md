@@ -26,6 +26,82 @@ time. The Midnight live ZK prover shootout (`shootout.rs`) enrolled
 `03-map-vault`, `04-shielded-escrow` × 5 languages (46 verified accepts
 with real proofs, 47 sound refusals) against live `compactc 0.31.1`.
 
+## uplC C99/C11 frontend (`uplcc`, `.upc`)
+
+`uplcc` compiles statically bounded C99/C11 validators through the shared
+`Cardano_ir` → CPS → UPLC backend. The default target is
+`#pragma target cardano-uplc-v3`; validators declare their Plutus V3 purpose
+with `[[plutus::validator(spending)]]` (also minting, certifying, rewarding,
+voting, and proposing). `const T *` parameters are borrowed struct views,
+not runtime pointers. Signed integer arithmetic is non-wrapping; `/` and `%`
+truncate toward zero as in C99.
+
+The on-chain subset supports local scalar/record assignment, static acyclic
+helpers, `if`/`else`, tag-checked `switch`, and structural or constant-bound
+`for` loops. Nonempty cases require `break` or `return`. Loop state preserves
+`break`, `continue`, early returns, and lexical shadowing. A loop cannot
+reassign its collection or change its induction variable. Raw pointers,
+address-of, stack arrays, heap allocation, `while`, and floating-point types
+are rejected with source locations.
+
+Records use `Constr(0, fields)` unless `[[plutus::constr(k)]]` selects another
+tag. A tagged union has exactly an enum field and a union field: enum values
+and union members correspond in declaration order, and trailing enum values
+without union members have empty payloads. Union members are readable only
+in their corresponding `switch` case. Nested records and variants use the
+same rules. `list_t(T)` exposes `.len` and `.items[i]`; `map_t(K,V)` exposes
+entry `.key`/`.value` through `.items`. List traversal preserves duplicates;
+map entry order follows the shared IR and is not a transaction ordering API.
+
+`uint8_t`, `uint32_t`, and `uint64_t` use explicit modular widths. Integer
+bitwise operations require these unsigned types; mixed widths use the wider
+operand, while shifts retain the left operand's width. Bytes use PV11
+bitwise builtins. C byte escapes or `bytes("hex")` construct byte strings.
+Fixed hash aliases check their widths at decode boundaries. `str_t` uses
+UTF-8 at Data boundaries and Plutus String builtins for text equality and
+`plutus_append_string`; `plutus_encode_utf8`/`plutus_decode_utf8` convert text
+and bytes. Decoding follows the shared backend's shallow, demand-driven rules.
+
+```bash
+nix develop -c dune build -j 1 @install
+uplcc compile examples/uplc_c/vesting.upc -O3 -o vesting.uplc
+uplcc -h
+uplcc check -I include contract.upc
+uplcc run contract.upc --context @context.cborhex
+uplcc eval --pluc contract.upc --context @context.cborhex
+uplcc cost contract.upc --context @context.cborhex
+uplcc compile --unchecked -O1 contract.upc
+uplcc compile --flat contract.upc -o contract.flat
+uplcc test contract.upc --pluc
+uplcc blaster contract.upc -o proof-project
+```
+
+Flags may precede or follow the source path. Text compilation always writes
+`OUTPUT.uplc.map` beside `OUTPUT.uplc`; Flat output has `OUTPUT.flat.map`.
+`--stdout` emits only the selected UPLC or Flat representation. `--checked`
+restores check classes suppressed by `--unchecked`. Includes use the current
+source directory and the ordered `-I` paths. Object macros, conditional
+includes, and backslash-newline splices follow the preprocessing path.
+
+Inline tests use a directive payload and the shared family test runner:
+
+```c
+#pragma test "default context": EXPECT ACCEPT
+#pragma test "early unlock": SET validity_lower = 0; EXPECT REJECT
+#pragma blaster invariant "NoEarlyUnlock": \
+    plutus_starts_at_or_after(ctx, d->lock_time)
+```
+
+Test context fields and defaults are the family runner's fields (`deadline`,
+`beneficiary`, `signatories`, `fee`, `validity_lower`, `validity_upper`, etc.).
+The Blaster adapter supports safety invariants made from integer comparisons,
+interval fence calls, and `&&`; it emits a proof project and does not claim
+that the generated proofs have run. Unsupported annotations produce located
+errors. `#pragma target uplcrane-v1` / `uplcrane-v1-ext` and `extern "lib"`
+are preserved by the parser for Wave 1A integration; this frontend revision
+reports unsupported native code generation. On-chain `extern` declarations
+are rejected with `FFI-E4001`. There is no C runtime shim or `--enable-rt`.
+
 ## Basic Commands
 
 ### Compile to file (default)
