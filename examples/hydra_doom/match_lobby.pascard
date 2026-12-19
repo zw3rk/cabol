@@ -1,0 +1,180 @@
+{ Hydra DOOM match lobby (PasCard, Wirthian Pascal, Plutus V3 SPENDING).
+
+  Wire ABI (hydra_doom_schema.json):
+    MatchDatum Constr 0 [match_id, wad_hash, player1, player2,
+                         pot_lovelace, state, last_gametic, last_mem_hash]
+    MatchState Lobby=0 Ready=1 Active=2 Disputed=3 Settled=4 Aborted=5
+    SettlementRedeemer StartMatch(wad)=0 SubmitCheckpoint(gametic,hash)=1
+                       SettleWinner(winner,win_pay,fee_pay)=2 AbortRefund=3
+
+  The lobby pins the canonical DOOM WAD by its 32-byte blake2b hash
+  (expected_wad_blake2b, the only authorised WAD) and drives the
+  tournament state machine Lobby -> Ready -> Active -> Disputed ->
+  Settled | Aborted through the exhaustive case below. Settlement
+  conserves the pot exactly (winner_payout + fee_payout = pot) and
+  the fee leg is paid to player2, the tournament fee collector. }
+program MatchLobby;
+uses PlutusV3;
+plutus v3;
+
+type
+  TMatchState = (
+    Lobby    [constr 0],
+    Ready    [constr 1],
+    Active   [constr 2],
+    Disputed [constr 3],
+    Settled  [constr 4],
+    Aborted  [constr 5]
+  );
+
+  TMatchDatum = record [constr 0]
+    MatchId     : TxId;
+    WadHash     : TxId;
+    Player1     : TPubKeyHash;
+    Player2     : TPubKeyHash;
+    PotLovelace : Lovelace;
+    State       : TMatchState;
+    LastGametic : Integer;
+    LastMemHash : TxId;
+  end;
+
+  TSettlement = (
+    StartMatch       [constr 0] (WadHash : TxId),
+    SubmitCheckpoint [constr 1] (NewGametic : Integer; NewMemHash : TxId),
+    SettleWinner     [constr 2] (Winner : TPubKeyHash;
+                                 WinnerPayout : Lovelace;
+                                 FeePayout : Lovelace),
+    AbortRefund      [constr 3]
+  );
+
+const
+  ExpectedWad: TxId =
+    TxId('5757575757575757575757575757575757575757575757575757575757575757');
+
+function LovelacePaidTo(const Tx: TTxInfo; const Who: TPubKeyHash): Lovelace;
+var
+  Out   : TTxOut;
+  Total : Lovelace;
+begin
+  Total := 0;
+  for Out in Tx.Outputs do
+    if Out.PaymentKey = SomeKey(Who) then
+      Total := Total + Out.Lovelace;
+  LovelacePaidTo := Total
+end;
+
+params Ctx: TScriptContext;
+
+var
+  Spend  : TSpendingScript;
+  Datum  : TMatchDatum;
+  Action : TSettlement;
+
+begin
+  Spend  := Ctx.ScriptInfo as TSpendingScript;
+  Datum  := Spend.Datum as TMatchDatum;
+  Action := Ctx.Redeemer as TSettlement;
+
+  case Action of
+    StartMatch(Wad):
+      begin
+        case Datum.State of
+          Lobby:
+            begin
+              require(Wad = ExpectedWad);
+              require(Datum.WadHash = ExpectedWad);
+              require(SignedBy(Ctx.TxInfo, Datum.Player1));
+              require(SignedBy(Ctx.TxInfo, Datum.Player2));
+              accept
+            end;
+          Ready: reject;
+          Active: reject;
+          Disputed: reject;
+          Settled: reject;
+          Aborted: reject
+        end
+      end;
+
+    SubmitCheckpoint(NewGametic, NewMemHash):
+      begin
+        case Datum.State of
+          Lobby: reject;
+          Ready: reject;
+          Active:
+            begin
+              require(NewGametic > Datum.LastGametic);
+              require(SignedBy(Ctx.TxInfo, Datum.Player1)
+                      or SignedBy(Ctx.TxInfo, Datum.Player2));
+              accept
+            end;
+          Disputed:
+            begin
+              require(NewGametic > Datum.LastGametic);
+              require(SignedBy(Ctx.TxInfo, Datum.Player1)
+                      or SignedBy(Ctx.TxInfo, Datum.Player2));
+              accept
+            end;
+          Settled: reject;
+          Aborted: reject
+        end
+      end;
+
+    SettleWinner(Winner, WinnerPayout, FeePayout):
+      begin
+        case Datum.State of
+          Lobby: reject;
+          Ready: reject;
+          Active:
+            begin
+              require(WinnerPayout + FeePayout = Datum.PotLovelace);
+              require(WinnerPayout >= 1);
+              require(FeePayout >= 0);
+              require(SignedBy(Ctx.TxInfo, Datum.Player1));
+              require(SignedBy(Ctx.TxInfo, Datum.Player2));
+              require(LovelacePaidTo(Ctx.TxInfo, Winner) >= WinnerPayout);
+              require(LovelacePaidTo(Ctx.TxInfo, Datum.Player2) >= FeePayout);
+              accept
+            end;
+          Disputed:
+            begin
+              require(WinnerPayout + FeePayout = Datum.PotLovelace);
+              require(WinnerPayout >= 1);
+              require(FeePayout >= 0);
+              require(SignedBy(Ctx.TxInfo, Datum.Player1));
+              require(SignedBy(Ctx.TxInfo, Datum.Player2));
+              require(LovelacePaidTo(Ctx.TxInfo, Winner) >= WinnerPayout);
+              require(LovelacePaidTo(Ctx.TxInfo, Datum.Player2) >= FeePayout);
+              accept
+            end;
+          Settled: reject;
+          Aborted: reject
+        end
+      end;
+
+    AbortRefund:
+      begin
+        case Datum.State of
+          Lobby:
+            begin
+              require(SignedBy(Ctx.TxInfo, Datum.Player1));
+              require(SignedBy(Ctx.TxInfo, Datum.Player2));
+              require(LovelacePaidTo(Ctx.TxInfo, Datum.Player1)
+                      >= Datum.PotLovelace);
+              accept
+            end;
+          Ready:
+            begin
+              require(SignedBy(Ctx.TxInfo, Datum.Player1));
+              require(SignedBy(Ctx.TxInfo, Datum.Player2));
+              require(LovelacePaidTo(Ctx.TxInfo, Datum.Player1)
+                      >= Datum.PotLovelace);
+              accept
+            end;
+          Active: reject;
+          Disputed: reject;
+          Settled: reject;
+          Aborted: reject
+        end
+      end
+  end
+end.

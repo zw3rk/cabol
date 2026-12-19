@@ -1,0 +1,43 @@
+-- Hydra DOOM treasury auditor (CardaQL, SQL-92, Plutus V3 REWARDING
+-- withdraw-0 validator). SQL syntax lives only in this frontend.
+--
+-- Multi-UTxO conservation and fanout completeness: the lovelace paid
+-- to the two tournament participants (player1 = 0x41 x 28, the
+-- winner, and player2 = 0x42 x 28, the fee collector) must cover the
+-- pot locked in the escrow inputs at this script (0x48 x 28), bag
+-- multiplicity preserved by SUM over tx_outputs / tx_inputs. Both
+-- participants must appear as outputs and as signatories, and the
+-- withdraw-0 entry for this script credential must be present.
+TARGET CARDANO_UPLC_V3;
+CREATE VALIDATOR TreasuryAuditor (REWARDING)
+AS
+  ASSERT conservation:
+    COALESCE((SELECT SUM(o.lovelace) FROM tx_outputs o
+              WHERE PAYS_PKH(o, X'41414141414141414141414141414141414141414141414141414141')), 0)
+    + COALESCE((SELECT SUM(o.lovelace) FROM tx_outputs o
+              WHERE PAYS_PKH(o, X'42424242424242424242424242424242424242424242424242424242')), 0)
+    >= COALESCE((SELECT SUM(i.lovelace) FROM tx_inputs i
+                 WHERE i.script_hash = X'48484848484848484848484848484848484848484848484848484848'), 0);
+  ASSERT participant_fanout:
+    EXISTS (SELECT 1 FROM tx_outputs o
+            WHERE PAYS_PKH(o, X'41414141414141414141414141414141414141414141414141414141'))
+    AND EXISTS (SELECT 1 FROM tx_outputs o
+            WHERE PAYS_PKH(o, X'42424242424242424242424242424242424242424242424242424242'));
+  ASSERT participants_signed:
+    EXISTS (SELECT 1 FROM tx_signatories s
+            WHERE s.pkh = X'41414141414141414141414141414141414141414141414141414141')
+    AND EXISTS (SELECT 1 FROM tx_signatories s
+            WHERE s.pkh = X'42424242424242424242424242424242424242424242424242424242');
+  ASSERT escrow_input_present:
+    EXISTS (SELECT 1 FROM tx_inputs i
+            WHERE i.script_hash IS NOT NULL
+              AND i.script_hash = X'48484848484848484848484848484848484848484848484848484848');
+  ASSERT withdraw_zero:
+    own_reward.credential_kind = 'script'
+    AND EXISTS (SELECT 1 FROM tx_withdrawals w
+                WHERE w.credential_kind = 'script' AND w.amount = 0);
+
+  BLASTER INVARIANT outputs_cover_inputs:
+    COALESCE((SELECT SUM(o.lovelace) FROM tx_outputs o), 0)
+    >= COALESCE((SELECT SUM(i.lovelace) FROM tx_inputs i
+                 WHERE i.script_hash = X'48484848484848484848484848484848484848484848484848484848'), 0);

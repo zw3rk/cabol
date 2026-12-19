@@ -1,0 +1,235 @@
+{
+  "schema": "hydra-doom/v1",
+  "description": "Canonical cross-language Plutus Data schema shared by all seven Hydra DOOM artifacts. Field order is the Constr field order; tags are exact Plutus Data constructor tags.",
+  "types": {
+    "MatchDatum": {
+      "constr": 0,
+      "kind": "record",
+      "fields": [
+        {
+          "name": "match_id",
+          "type": "ByteString"
+        },
+        {
+          "name": "wad_hash",
+          "type": "ByteString"
+        },
+        {
+          "name": "player1",
+          "type": "ByteString"
+        },
+        {
+          "name": "player2",
+          "type": "ByteString"
+        },
+        {
+          "name": "pot_lovelace",
+          "type": "Integer"
+        },
+        {
+          "name": "state",
+          "type": "MatchState"
+        },
+        {
+          "name": "last_gametic",
+          "type": "Integer"
+        },
+        {
+          "name": "last_mem_hash",
+          "type": "ByteString"
+        }
+      ]
+    },
+    "MatchState": {
+      "kind": "variant",
+      "arms": [
+        {
+          "name": "Lobby",
+          "constr": 0,
+          "fields": []
+        },
+        {
+          "name": "Ready",
+          "constr": 1,
+          "fields": []
+        },
+        {
+          "name": "Active",
+          "constr": 2,
+          "fields": []
+        },
+        {
+          "name": "Disputed",
+          "constr": 3,
+          "fields": []
+        },
+        {
+          "name": "Settled",
+          "constr": 4,
+          "fields": []
+        },
+        {
+          "name": "Aborted",
+          "constr": 5,
+          "fields": []
+        }
+      ]
+    },
+    "TicCmd": {
+      "constr": 0,
+      "kind": "record",
+      "fields": [
+        {
+          "name": "player_slot",
+          "type": "Integer"
+        },
+        {
+          "name": "forwardmove",
+          "type": "Integer"
+        },
+        {
+          "name": "sidemove",
+          "type": "Integer"
+        },
+        {
+          "name": "angleturn",
+          "type": "Integer"
+        },
+        {
+          "name": "buttons",
+          "type": "Integer"
+        }
+      ]
+    },
+    "TicBatchRedeemer": {
+      "constr": 0,
+      "kind": "record",
+      "fields": [
+        {
+          "name": "start_gametic",
+          "type": "Integer"
+        },
+        {
+          "name": "tic_count",
+          "type": "Integer"
+        },
+        {
+          "name": "cmds",
+          "type": "List<TicCmd>"
+        },
+        {
+          "name": "new_mem_hash",
+          "type": "ByteString"
+        }
+      ]
+    },
+    "SettlementRedeemer": {
+      "kind": "variant",
+      "arms": [
+        {
+          "name": "StartMatch",
+          "constr": 0,
+          "fields": [
+            {
+              "name": "wad_hash",
+              "type": "ByteString"
+            }
+          ]
+        },
+        {
+          "name": "SubmitCheckpoint",
+          "constr": 1,
+          "fields": [
+            {
+              "name": "new_gametic",
+              "type": "Integer"
+            },
+            {
+              "name": "new_mem_hash",
+              "type": "ByteString"
+            }
+          ]
+        },
+        {
+          "name": "SettleWinner",
+          "constr": 2,
+          "fields": [
+            {
+              "name": "winner_pkh",
+              "type": "ByteString"
+            },
+            {
+              "name": "winner_payout",
+              "type": "Integer"
+            },
+            {
+              "name": "fee_payout",
+              "type": "Integer"
+            }
+          ]
+        },
+        {
+          "name": "AbortRefund",
+          "constr": 3,
+          "fields": []
+        }
+      ]
+    }
+  },
+  "artifacts": [
+    {
+      "file": "escrow_settlement.cabol",
+      "language": "CABOL",
+      "purpose": "Spending",
+      "target": "cardano-uplc-v3"
+    },
+    {
+      "file": "match_lobby.pascard",
+      "language": "PasCard",
+      "purpose": "Spending",
+      "target": "cardano-uplc-v3"
+    },
+    {
+      "file": "referee_anticheat.clog",
+      "language": "CardaLog",
+      "purpose": "Rewarding",
+      "target": "cardano-uplc-v3"
+    },
+    {
+      "file": "treasury_auditor.upql",
+      "language": "CardaQL",
+      "purpose": "Rewarding",
+      "target": "cardano-uplc-v3"
+    },
+    {
+      "file": "ticbatch_codec.upc",
+      "language": "uplC",
+      "purpose": "Rewarding",
+      "target": "cardano-uplc-v3"
+    },
+    {
+      "file": "telemetry_forensics.karda",
+      "language": "Karda",
+      "purpose": "Main",
+      "target": "uplcrane-v1-ext"
+    },
+    {
+      "file": "match_orchestrator.abas",
+      "language": "AdaBasic",
+      "purpose": "Main",
+      "target": "uplcrane-v1-ext"
+    }
+  ],
+  "canonical_values": {
+    "match_id_hex": "4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d",
+    "wad_hash_hex": "5757575757575757575757575757575757575757575757575757575757575757",
+    "player1_hex": "41414141414141414141414141414141414141414141414141414141",
+    "player2_hex": "42424242424242424242424242424242424242424242424242424242",
+    "pot_lovelace": 1000000,
+    "state": "Active",
+    "last_gametic": 1200,
+    "last_mem_hash_hex": "4848484848484848484848484848484848484848484848484848484848484848",
+    "winner_payout": 900000,
+    "fee_payout": 100000
+  }
+}

@@ -1,0 +1,17 @@
+; Hydra DOOM v0.9.0 M3 polyglot suite: canonical schema/CBOR goldens,
+; atomic withdraw-0 evaluation of the five Plutus V3 validators
+; (checked + unchecked, Eval_reference + pluc parity, FLAT/ExBudget),
+; live uplcrane Karda/AdaBasic execution, Blaster generation.
+(test
+ (name test_hydra_doom_suite)
+ (modules test_hydra_doom_suite)
+ (libraries cir_fixture cabol.cir cabol.cps cabol.parser cabol.validation
+   cabol.backend cabol.common cabol.kernel cabol.uplc cabol.pascard
+   cabol.cardalog cabol.cardaql cabol.uplc_c cabol.karda cabol.adabasic
+   cabol.blaster ounit2 unix zarith yojson)
+ (deps
+  (glob_files ../../examples/hydra_doom/*))
+ (action
+  (chdir %{workspace_root}
+   (setenv OUNIT_RUNNER sequential
+    (run %{test})))))

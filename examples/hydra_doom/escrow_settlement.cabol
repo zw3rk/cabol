@@ -1,0 +1,210 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. ESCROW-SETTLEMENT.
+       AUTHOR. "Moritz Angermann <moritz@zw3rk.com>".
+       SCRIPT-PURPOSE. SPENDING.
+      *
+      * Hydra DOOM L1 escrow and prize-pool settlement (COBOL-85,
+      * Plutus V3 SPENDING). The escrow UTxO carries MatchDatum
+      * Constr 0 [match_id, wad_hash, player1, player2,
+      * pot_lovelace, state, last_gametic, last_mem_hash] and locks
+      * the tournament pot. SettlementRedeemer Constr tags:
+      *   0 StartMatch(wad_hash)        1 SubmitCheckpoint(gametic,hash)
+      *   2 SettleWinner(winner,win,fee) 3 AbortRefund()
+      * SETTLE-WINNER conserves the pot exactly
+      * (winner_payout + fee_payout = pot_lovelace), requires a
+      * positive winner payout and a non-negative fee, requires
+      * both players' signatures, and requires the winner leg and
+      * the fee leg (paid to player2, the tournament fee
+      * collector) to be funded in the outputs.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-RED.
+          05 WS-RED-TAG        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-CRED-TAG       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-WIN-PAY        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-FEE-PAY        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-SUM            PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NEW-GAMETIC    PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-PAID           PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-PAID2          PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-AMT            PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-IDX            PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-LEN            PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NTH            PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-EQ             PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-WINNER-B       PIC X(28) VALUE SPACES.
+          05 WS-WAD-B          PIC X(32) VALUE SPACES.
+          05 WS-TARGET-B       PIC X(28) VALUE SPACES.
+          05 WS-SCRATCH        PIC X(28) VALUE SPACES.
+          05 WS-ADA-POL        PIC X(1) VALUE x"".
+          05 WS-ADA-NAME       PIC X(1) VALUE x"".
+          05 WS-OTHER-ADDRESS  USAGE DATA.
+          05 WS-OTHER-CRED     USAGE DATA.
+      *
+       LINKAGE SECTION.
+      * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
+       01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
+          02 TX-INFO           USAGE DATA TAG 0.
+             03 FILLER         USAGE DATA.
+             03 FILLER         USAGE DATA.
+             03 MATCH-OUTPUTS  USAGE DATA OCCURS DYNAMIC.
+             03 FILLER         USAGE DATA.
+             03 FILLER         USAGE DATA.
+             03 FILLER         USAGE DATA.
+             03 FILLER         USAGE DATA.
+             03 FILLER         USAGE DATA.
+             03 SIGNATORY
+                PIC X(28) USAGE PAYMENT-KEY-HASH
+                OCCURS DYNAMIC.
+             03 FILLER         USAGE DATA.
+             03 FILLER         USAGE DATA.
+             03 FILLER         USAGE DATA.
+             03 FILLER         USAGE DATA.
+             03 FILLER         USAGE DATA.
+             03 FILLER         USAGE DATA.
+             03 FILLER         USAGE DATA.
+          02 REDEEMER          USAGE DATA.
+      * SpendingScript = Constr 1 [TxOutRef, Maybe MatchDatum]
+          02 SPENDING-INFO     USAGE DATA TAG SPENDING.
+             03 SPENDING-REF   USAGE DATA TAG 0.
+                04 TX-ID       PIC X(32) USAGE BYTE-STRING.
+                04 TX-INDEX    USAGE INTEGER.
+             03 MATCH-DATUM    USAGE DATA TAG 0 OPTIONAL.
+                04 MATCH-ID    PIC X(32) USAGE BYTE-STRING.
+                04 WAD-HASH    PIC X(32) USAGE BYTE-STRING.
+                04 PLAYER1     PIC X(28) USAGE PAYMENT-KEY-HASH.
+                04 PLAYER2     PIC X(28) USAGE PAYMENT-KEY-HASH.
+                04 POT-LOVELACE USAGE INTEGER.
+                04 MATCH-STATE USAGE DATA.
+                04 LAST-GAMETIC USAGE INTEGER.
+                04 LAST-MEM-HASH PIC X(32) USAGE BYTE-STRING.
+       VERIFICATION DIVISION.
+       BLASTER SECTION.
+       THEOREM ESCROW-BOTH-SIGN.
+          FOR SPENDING.
+          ASSUME VALID LEDGER CONTEXT.
+          IF TRANSACTION SIGNED BY PLAYER1
+              AND TRANSACTION SIGNED BY PLAYER2
+             THEN SCRIPT ACCEPTS.
+       END-THEOREM.
+      *
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       VALIDATE-ESCROW.
+           IF MATCH-DATUM IS NOT OMITTED
+               CALL "data-constr-tag"
+                   USING REDEEMER RETURNING WS-RED-TAG
+               EVALUATE WS-RED-TAG
+                   WHEN 0
+                       PERFORM HANDLE-START
+                   WHEN 1
+                       PERFORM HANDLE-CHECKPOINT
+                   WHEN 2
+                       PERFORM HANDLE-SETTLE
+                   WHEN 3
+                       PERFORM HANDLE-ABORT
+                   WHEN OTHER
+                       REJECT BECAUSE "UNKNOWN SETTLEMENT ACTION"
+               END-EVALUATE
+               ACCEPT
+           ELSE
+               REJECT BECAUSE "SPENDING DATUM IS REQUIRED"
+           END-IF.
+      *
+       HANDLE-START.
+           CALL "data-constr-field-bytes"
+               USING REDEEMER 0 RETURNING WS-WAD-B
+           IF NOT FUNCTION EQUALS-BYTES(
+                  WS-WAD-B, WAD-HASH OF MATCH-DATUM)
+               REJECT BECAUSE "STARTMATCH WAD HASH MISMATCH"
+           END-IF
+           VALIDATE SIGNATURE OF PLAYER1 OF MATCH-DATUM
+               USING TX-INFO OF SCRIPT-CONTEXT
+           VALIDATE SIGNATURE OF PLAYER2 OF MATCH-DATUM
+               USING TX-INFO OF SCRIPT-CONTEXT.
+      *
+       HANDLE-CHECKPOINT.
+           CALL "data-constr-field-int"
+               USING REDEEMER 0 RETURNING WS-NEW-GAMETIC
+           IF WS-NEW-GAMETIC IS NOT GREATER THAN
+                  LAST-GAMETIC OF MATCH-DATUM
+               REJECT BECAUSE "CHECKPOINT GAMETIC NOT MONOTONIC"
+           END-IF
+           VALIDATE SIGNATURE OF PLAYER1 OF MATCH-DATUM
+               USING TX-INFO OF SCRIPT-CONTEXT.
+      *
+       HANDLE-SETTLE.
+           CALL "data-constr-field-bytes"
+               USING REDEEMER 0 RETURNING WS-WINNER-B
+           CALL "data-constr-field-int"
+               USING REDEEMER 1 RETURNING WS-WIN-PAY
+           CALL "data-constr-field-int"
+               USING REDEEMER 2 RETURNING WS-FEE-PAY
+           IF WS-WIN-PAY IS LESS THAN 1
+               REJECT BECAUSE "WINNER PAYOUT MUST BE POSITIVE"
+           END-IF
+           IF WS-FEE-PAY IS LESS THAN 0
+               REJECT BECAUSE "FEE PAYOUT MUST NOT BE NEGATIVE"
+           END-IF
+           COMPUTE WS-SUM = WS-WIN-PAY + WS-FEE-PAY
+           IF WS-SUM IS NOT EQUAL TO POT-LOVELACE OF MATCH-DATUM
+               REJECT BECAUSE "PAYOUT DOES NOT CONSERVE THE POT"
+           END-IF
+           VALIDATE SIGNATURE OF PLAYER1 OF MATCH-DATUM
+               USING TX-INFO OF SCRIPT-CONTEXT
+           VALIDATE SIGNATURE OF PLAYER2 OF MATCH-DATUM
+               USING TX-INFO OF SCRIPT-CONTEXT
+           MOVE WS-WINNER-B TO WS-TARGET-B
+           PERFORM SUM-PAID-TO-TARGET
+           MOVE WS-PAID TO WS-PAID2
+           IF WS-PAID2 IS LESS THAN WS-WIN-PAY
+               REJECT BECAUSE "WINNER UNDERPAID"
+           END-IF
+           MOVE PLAYER2 OF MATCH-DATUM TO WS-TARGET-B
+           PERFORM SUM-PAID-TO-TARGET
+           IF WS-PAID IS LESS THAN WS-FEE-PAY
+               REJECT BECAUSE "FEE LEG UNDERPAID"
+           END-IF.
+      *
+       HANDLE-ABORT.
+           VALIDATE SIGNATURE OF PLAYER1 OF MATCH-DATUM
+               USING TX-INFO OF SCRIPT-CONTEXT
+           VALIDATE SIGNATURE OF PLAYER2 OF MATCH-DATUM
+               USING TX-INFO OF SCRIPT-CONTEXT
+           MOVE PLAYER1 OF MATCH-DATUM TO WS-TARGET-B
+           PERFORM SUM-PAID-TO-TARGET
+           IF WS-PAID IS LESS THAN POT-LOVELACE OF MATCH-DATUM
+               REJECT BECAUSE "REFUND UNDERPAID"
+           END-IF.
+      *
+       SUM-PAID-TO-TARGET.
+           MOVE 0 TO WS-PAID
+           COMPUTE WS-LEN = LENGTH OF MATCH-OUTPUTS
+           PERFORM VARYING WS-IDX FROM 1 BY 1
+               UNTIL WS-IDX > WS-LEN
+               CALL "data-constr-field-data"
+                   USING MATCH-OUTPUTS(WS-IDX) 0
+                      RETURNING WS-OTHER-ADDRESS
+               CALL "data-constr-field-data"
+                   USING WS-OTHER-ADDRESS 0 RETURNING WS-OTHER-CRED
+               CALL "data-constr-tag"
+                   USING WS-OTHER-CRED RETURNING WS-CRED-TAG
+               IF WS-CRED-TAG IS EQUAL TO 0
+                   CALL "data-constr-field-bytes"
+                       USING WS-OTHER-CRED 0 RETURNING WS-SCRATCH
+                   IF FUNCTION EQUALS-BYTES(
+                          WS-SCRATCH, WS-TARGET-B)
+                       COMPUTE WS-NTH = WS-IDX - 1
+                       CALL "value-of-nth-output-asset"
+                           USING WS-NTH WS-ADA-POL WS-ADA-NAME
+                              RETURNING WS-AMT
+                       ADD WS-AMT TO WS-PAID
+                   END-IF
+               END-IF
+           END-PERFORM.
+      *
+       END CONTRACT ESCROW-SETTLEMENT.
