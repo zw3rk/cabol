@@ -155,6 +155,52 @@ type default_fun =
   | MkPairData (* Data -> Data -> Pair Data Data *)
   | MkNilData (* Unit -> List Data *)
   | MkNilPairData (* Unit -> List (Pair Data Data) *)
+  (* uplcrane upstream builtins (FLAT tags 101..110) *)
+  | FfiOpen (* String -> Integer *)
+  | FfiSym (* Integer -> String -> Integer *)
+  | FfiCall (* Integer -> String -> List Data -> Data *)
+  | FfiAlloc (* Integer -> Integer *)
+  | FfiFree (* Integer -> Unit *)
+  | FfiRead (* Integer -> Integer -> ByteString *)
+  | FfiWrite (* Integer -> ByteString -> Unit *)
+  | FfiLoad32 (* Integer -> Integer -> Integer *)
+  | FfiStore32 (* Integer -> Integer -> Integer -> Unit *)
+  | FfiLoadI8 (* Integer -> Integer -> Integer *)
+  (* uplcrane-v1-ext companion builtins (FLAT tags 111..126) *)
+  | FfiStore8 (* Integer -> Integer -> Integer -> Unit *)
+  | FfiLoadU8 (* Integer -> Integer -> Integer *)
+  | FfiLoad16 (* Integer -> Integer -> Integer *)
+  | FfiStore16 (* Integer -> Integer -> Integer -> Unit *)
+  | FfiLoad64 (* Integer -> Integer -> Integer *)
+  | FfiStore64 (* Integer -> Integer -> Integer -> Unit *)
+  | F32Add (* Integer -> Integer -> Integer (raw f32 bits) *)
+  | F32Sub (* Integer -> Integer -> Integer *)
+  | F32Mul (* Integer -> Integer -> Integer *)
+  | F32Div (* Integer -> Integer -> Integer *)
+  | F32Lt (* Integer -> Integer -> Bool *)
+  | F64Add (* Integer -> Integer -> Integer (raw f64 bits) *)
+  | F64Sub (* Integer -> Integer -> Integer *)
+  | F64Mul (* Integer -> Integer -> Integer *)
+  | F64Div (* Integer -> Integer -> Integer *)
+  | F64Lt (* Integer -> Integer -> Bool *)
+
+(** Three-tier effect class (spec section 3.2). *)
+type effect_class = Pure_total | Pure_may_fail | Impure_io_mem
+
+val effect_of_fun : default_fun -> effect_class
+val is_impure_builtin : default_fun -> bool
+
+(** Upstream uplcrane tags 101..110. *)
+val is_uplcrane_ffi : default_fun -> bool
+
+(** Companion tags 111..126. *)
+val is_uplcrane_ext_builtin : default_fun -> bool
+
+(** Any tag 101..126. *)
+val is_ffi_builtin : default_fun -> bool
+
+(** FLAT tag for uplcrane builtins, [None] for Cardano builtins. *)
+val uplcrane_tag : default_fun -> int option
 
 (** UPLC Terms *)
 type term =
@@ -246,3 +292,10 @@ val string_of_name : name -> string
 
 val string_of_builtin : default_fun -> string
 (** Convert builtin to string *)
+
+(** Does the term contain any [Impure_io_mem] builtin application? *)
+val term_contains_impure : term -> bool
+
+(** Does the term contain any uplcrane builtin (tags 101..126)? *)
+val term_contains_ffi : term -> bool
+val term_contains_builtin : (default_fun -> bool) -> term -> bool

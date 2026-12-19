@@ -147,6 +147,16 @@ type ternop =
           [TBytes]. *)
   | ExpModInteger  (** [(base, exp, m)]: int-like triple → [TInt]. *)
 
+(** Three-tier effect class mirroring [Uplc_ast.effect_class] /
+    [Cps_ast.effect_class]. Pure Cardano IR operators are never
+    [Impure_io_mem] (foreign primitives enter at the CPS layer via
+    [Foreign_ffi]); may-fail operators are [Pure_may_fail]. *)
+type effect_class = Pure_total | Pure_may_fail | Impure_io_mem
+
+val effect_of_binop : binop -> effect_class
+val effect_of_unop : unop -> effect_class
+val effect_of_ternop : ternop -> effect_class
+
 (** Validity-range fences with exact Plutus V3 integral [IntervalBound]
     semantics. Plutus V3 time is integral, so each finite bound is first
     normalised to its closed form: [lo = L] (closed) or [L + 1] (open),

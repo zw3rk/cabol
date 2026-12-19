@@ -141,6 +141,39 @@ type primop =
   | PError
   (* Debug/Trace *)
   | PTrace
+  (* uplcrane FFI primitives (tags 101..126) *)
+  | PFfiOpen
+  | PFfiSym
+  | PFfiCall
+  | PFfiAlloc
+  | PFfiFree
+  | PFfiRead
+  | PFfiWrite
+  | PFfiLoad32
+  | PFfiStore32
+  | PFfiLoadI8
+  | PFfiStore8
+  | PFfiLoadU8
+  | PFfiLoad16
+  | PFfiStore16
+  | PFfiLoad64
+  | PFfiStore64
+  | PF32Add
+  | PF32Sub
+  | PF32Mul
+  | PF32Div
+  | PF32Lt
+  | PF64Add
+  | PF64Sub
+  | PF64Mul
+  | PF64Div
+  | PF64Lt
+
+(** Three-tier effect class mirroring [Uplc_ast.effect_class]. *)
+type effect_class = Pure_total | Pure_may_fail | Impure_io_mem
+
+val effect_of_primop : primop -> effect_class
+val is_ffi_primop : primop -> bool
 
 (** CPS terms - all control flow is explicit *)
 type term =

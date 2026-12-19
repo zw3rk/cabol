@@ -29,7 +29,7 @@
   blaster_signed_scan_internal
   blaster_theorem_internal
   blaster_scaffold_internal)
- (libraries cabol.common yojson))
+ (libraries cabol.common cabol.uplc yojson))
 
 (executable
  (public_name cabol)

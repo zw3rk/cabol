@@ -643,7 +643,12 @@ let rec beta_reduce_mapped uses_map dirty = function
            is byte-cheaper — duplicating partial decoders expands
            Blaster's proof-preparation workload. *)
         let multi_ok = uses = 1 || arg_is_total in
-        if multi_ok && strictness_ok && not (captured_data_key name arg' body')
+        (* Impure_io_mem safety: never inline an impure binding across
+           other subterms — its observable order/multiplicity must stay
+           exactly where the source put it. Pure args unaffected. *)
+        let impure_ok = not (Uplc_ast.term_contains_impure arg') in
+        if multi_ok && strictness_ok && impure_ok
+           && not (captured_data_key name arg' body')
            && subst_name_is_safe name arg' body'
         then (
           (* Inline: either single use or small enough arg that
@@ -721,6 +726,9 @@ let rec eliminate_dead_bindings_mapped uses_map = function
       else if contains_error arg' then
         (if body' == body && arg' == arg then orig
          else Apply (Lambda (name, body'), arg'))  (* Keep: arg has intentional error paths *)
+      else if Uplc_ast.term_contains_impure arg' then
+        (if body' == body && arg' == arg then orig
+         else Apply (Lambda (name, body'), arg'))  (* Keep: impure FFI effect *)
       else if not (Totality.asked "deadbind" arg') then
         (* DEF-A-03 / decision D-2: an arg with no literal [Error] node can
            still fail at runtime (unConstrData on attacker-controlled Data,
@@ -1116,7 +1124,8 @@ let rec float_lets_inward = function
            (* The totality gate stays exactly where it was: floating the
               binding into a Delay'd branch defers the argument's
               evaluation, so only float total arguments. *)
-           if target = `Keep || not (Totality.asked "float" arg') then
+           if target = `Keep || not (Totality.asked "float" arg')
+              || Uplc_ast.term_contains_impure arg' then
              Apply (Lambda (name, body'), arg')
            else (
              match target with
@@ -1471,7 +1480,9 @@ let static_arity = function
   | EqualsData | MkPairData | Bls12_381_G1_add | Bls12_381_G1_scalarMul
   | Bls12_381_G1_equal | Bls12_381_G1_hashToGroup | Bls12_381_G2_add
   | Bls12_381_G2_scalarMul | Bls12_381_G2_equal | Bls12_381_G2_hashToGroup
-  | Bls12_381_millerLoop | Bls12_381_mulMlResult | Bls12_381_finalVerify ->
+  | Bls12_381_millerLoop | Bls12_381_mulMlResult | Bls12_381_finalVerify
+  | F32Add | F32Sub | F32Mul | F32Div | F32Lt
+  | F64Add | F64Sub | F64Mul | F64Div | F64Lt ->
       Some 2
   (* Plutus' real chooseData arity: the scrutinee plus FIVE branches.
      The in-tree O1 7-argument emission (data plus six lambdas) is
@@ -1495,6 +1506,8 @@ let static_builtin_result b arg_tys =
     | QuotientInteger | RemainderInteger | ModInteger
     | LengthOfByteString | IndexByteString | ByteStringToInteger
     | CountSetBits | FindFirstSetBit | ExpModInteger
+    | F32Add | F32Sub | F32Mul | F32Div
+    | F64Add | F64Sub | F64Mul | F64Div
     | UnIData ->
         Some SInt
     | AppendByteString | ConsByteString | SliceByteString | Sha2_256
@@ -3396,6 +3409,11 @@ let factor_first_order_arity = function
   | Bls12_381_G1_neg | Bls12_381_G1_compress | Bls12_381_G1_uncompress
   | Bls12_381_G2_neg | Bls12_381_G2_compress | Bls12_381_G2_uncompress ->
       Some 1
+  (* Pure_total FP ops are first-order; Impure_io_mem FFI ops are
+     deliberately absent (never shared/factored). *)
+  | F32Add | F32Sub | F32Mul | F32Div | F32Lt
+  | F64Add | F64Sub | F64Mul | F64Div | F64Lt ->
+      Some 2
   | _ -> None
 
 (** Peel [Force] around a builtin head ([Force]n[(builtin b)] as
@@ -6179,7 +6197,8 @@ let beta_inline_verdict y b arg =
   let uses = count_name_uses y b in
   let arg_is_total = Totality.asked "keeper_verdict" arg in
   let strictness_ok = arg_is_total || occurs_strict_name y b in
-  if uses >= 1 && strictness_ok && subst_name_is_safe y arg b then
+  if uses >= 1 && strictness_ok && subst_name_is_safe y arg b
+     && not (Uplc_ast.term_contains_impure arg) then
     let w = term_weight arg in
     if not (captured_data_key y arg b)
        && (uses = 1 || (arg_is_total && is_inline_profitable ~weight:w ~uses)) then
@@ -6781,6 +6800,7 @@ let optimize_o3_term ~factor ?(data_roundtrips = false) ?depth_guard term =
             let multi_ok = uses = 1 || arg_is_total in
             if
               multi_ok && strictness_ok
+              && not (Uplc_ast.term_contains_impure arg)
               && not (captured_data_key name arg body)
               && subst_name_is_safe name arg body
             then (

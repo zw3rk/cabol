@@ -13,6 +13,7 @@ type structural_issue =
   | ExcessiveBuiltinApplications of int
   | UnreachableCode of string
   | InvalidConstrTag of int
+  | UplcraneFfiNotAllowed of string
 
 type issue_severity = Warning | SevError
 
@@ -32,6 +33,15 @@ val count_builtin_applications : Uplc_ast.term -> structural_issue list
 val find_unreachable_code : Uplc_ast.term -> structural_issue list
 val check_error_handling : Uplc_ast.term -> structural_issue list
 val validate_structure : Uplc_ast.term -> structural_result
+val validate_structure_gated :
+  allow_uplcrane_ffi:bool -> allow_uplcrane_ext:bool ->
+  Uplc_ast.term -> structural_result
+val find_uplcrane_violations :
+  allow_uplcrane_ffi:bool -> allow_uplcrane_ext:bool ->
+  Uplc_ast.term -> structural_issue list
 val string_of_structural_issue : structural_issue -> string
 val string_of_structural_result : structural_result -> string
 val validate_program_structure : Uplc_ast.program -> structural_result
+val validate_program_structure_gated :
+  allow_uplcrane_ffi:bool -> allow_uplcrane_ext:bool ->
+  Uplc_ast.program -> structural_result

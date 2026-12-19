@@ -154,6 +154,9 @@ let cps_wf_diagnostics ~language_id (check : Cps_validator.result) :
                frontend/compiler bug, not a user program error.";
             ]
           ()
+    | Cps_validator.FfiTarget _ ->
+        Diagnostic.error ~code:"BE-FFI-TARGET" ~message
+          ~origin:Diagnostic.Backend ?language_id ()
     | _ ->
         Diagnostic.error ~code:"BE-CPS-WF" ~message
           ~origin:Diagnostic.Backend ?language_id
@@ -298,10 +301,16 @@ let print_uplc ~(config : Backend_config.t) ~(input : Backend_input.t)
     ~(optimized_cps : Cps_ast.program)
     (uplc_prog : Cabol_uplc.Uplc_ast.program) :
     string * string option * string option =
+  let allow_ffi, allow_ext = Foreign_ffi.gate_for_target config.target in
+  let uplcrane = Backend_config.is_uplcrane_target config.target in
   let compact =
-    Cabol_uplc.Uplc_pp.string_of_program_compact uplc_prog
+    if uplcrane then
+      Cabol_uplc.Uplc_pp.string_of_program_compact_gated
+        ~allow_uplcrane_ffi:allow_ffi ~allow_uplcrane_ext:allow_ext uplc_prog
+    else Cabol_uplc.Uplc_pp.string_of_program_compact uplc_prog
   in
-  if config.emit_source_map then
+  if uplcrane then (compact, Some compact, None)
+  else if config.emit_source_map then
     let use_locs, synthetic_names, output_file =
       match input.source_map_locs with
       | Some locs ->
@@ -499,9 +508,15 @@ let compile_once ?requested_optimization ?size_rescue_threshold (config : Backen
      but a second set of walks. Refusing by name here means a frontend can
      carry whatever its source declared and get one honest error, rather than
      each frontend inventing its own refusal. *)
+  let uplcrane_target =
+    Backend_config.is_uplcrane_target config.Backend_config.target
+  in
+  let allow_ffi, allow_ext = Foreign_ffi.gate_for_target config.target in
   let target_diags =
     match config.Backend_config.target with
-    | Backend_config.Cardano_uplc_v3 -> []
+    | Backend_config.Cardano_uplc_v3 | Backend_config.Uplcrane_v1
+    | Backend_config.Uplcrane_v1_ext ->
+        []
     | other ->
         [ Diagnostic.error ~code:"BE-E011"
             ~message:
@@ -619,7 +634,8 @@ let compile_once ?requested_optimization ?size_rescue_threshold (config : Backen
     (* 5. CPS well-formedness (always on). *)
     let cps_check =
       Phase_timings.with_phase Phase_timings.Cps_wf (fun () ->
-        Cps_validator.validate_program final_prog)
+        Cps_validator.validate_program_gated ~allow_uplcrane_ffi:allow_ffi
+          ~allow_uplcrane_ext:allow_ext final_prog)
     in
     let cps_diags = cps_wf_diagnostics ~language_id cps_check in
     if cps_diags <> [] then outcome_error cps_diags
@@ -685,8 +701,10 @@ let compile_once ?requested_optimization ?size_rescue_threshold (config : Backen
           let pre =
             Phase_timings.with_phase Phase_timings.Uplc_pre_validate
               (fun () ->
-                 Cabol_uplc.Structural_validator.validate_program_structure
-                   uplc_prog)
+                 Cabol_uplc.Structural_validator
+                 .validate_program_structure_gated
+                   ~allow_uplcrane_ffi:allow_ffi
+                   ~allow_uplcrane_ext:allow_ext uplc_prog)
           in
           let pre_diags =
             structural_diagnostics ~language_id ~phase:"pre-opt" pre
@@ -742,10 +760,12 @@ let compile_once ?requested_optimization ?size_rescue_threshold (config : Backen
                           optimization uplc_prog.term
                       in
                       ( level_term,
-                        Cabol_uplc.Optimize.ensure_encodable_depth
-                          ~allow_outline:(language_id = Some "cardano-ir"
-                                          || language_id = Some "cabol")
-                          ~pre_opt:uplc_prog.term level_term )))
+                        if uplcrane_target then Some level_term
+                        else
+                          Cabol_uplc.Optimize.ensure_encodable_depth
+                            ~allow_outline:(language_id = Some "cardano-ir"
+                                            || language_id = Some "cabol")
+                            ~pre_opt:uplc_prog.term level_term )))
             in
             let finish optimized_term =
               note_uplc_stage "post-uplc-opt" optimization optimized_term;
@@ -757,8 +777,10 @@ let compile_once ?requested_optimization ?size_rescue_threshold (config : Backen
               let post =
                 Phase_timings.with_phase Phase_timings.Uplc_post_validate
                   (fun () ->
-                     Cabol_uplc.Structural_validator.validate_program_structure
-                       uplc_prog)
+                     Cabol_uplc.Structural_validator
+                     .validate_program_structure_gated
+                       ~allow_uplcrane_ffi:allow_ffi
+                       ~allow_uplcrane_ext:allow_ext uplc_prog)
               in
               let post_diags =
                 structural_diagnostics ~language_id ~phase:"post-opt" post
@@ -773,7 +795,9 @@ let compile_once ?requested_optimization ?size_rescue_threshold (config : Backen
                        if not config.validate_semantics then false
                        else
                          match
-                           Cabol_uplc.Validator.validate_program uplc_prog
+                           Cabol_uplc.Validator.validate_program_gated
+                             ~allow_uplcrane_ffi:allow_ffi
+                             ~allow_uplcrane_ext:allow_ext uplc_prog
                          with
                          | Cabol_uplc.Validator.Valid -> false
                          | Cabol_uplc.Validator.Invalid errors ->

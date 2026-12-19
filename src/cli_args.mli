@@ -35,6 +35,8 @@ type compile_options = {
       at the compile site. Default [Check_policy.empty_cli] leaves every
       check on. *)
   check_cli : Cabol_common.Check_policy.cli;
+  compile_target : string option;
+  flat : bool;
 }
 
 type batch_options = {

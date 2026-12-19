@@ -23,6 +23,11 @@ val parse_data : string -> (Uplc_ast.data, string) result
 val ast_size : Uplc_ast.program -> int
 (** Number of UPLC term nodes (located wrappers transparent). *)
 
+val flat_bytes_gated :
+  target:Backend_config.target -> Backend_artifacts.t -> bytes option
+(** Direct flat emission through the gated [Flat_encode] encoder for
+    [target] (never [pluc --output-format flat]); [None] fail-closed. *)
+
 val flat_bytes : Backend_artifacts.t -> int option
 (** Byte length of the in-tree Flat encoding of the artifact program,
     [None] when the term is not flat-encodable in-tree (e.g. open). *)

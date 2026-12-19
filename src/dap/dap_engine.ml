@@ -174,6 +174,14 @@ let apply_value t fv xv =
       if List.length acc' < ER.builtin_arity b then
         t.state <- ReturnV (ER.VBuiltin (b, acc', fc))
       else if List.length acc' = ER.builtin_arity b then begin
+        if U.is_ffi_builtin b then
+          t.state <-
+            Failed
+              (Printf.sprintf
+                 "FFI-E4001: uplcrane builtin %s requires the native \
+                  uplcrane runtime; the debugger refuses it"
+                 (U.string_of_builtin b))
+        else begin
         charge_builtin t b acc';
         match ER.saturate_builtin b acc' with
         | ER.Success v ->
@@ -184,6 +192,7 @@ let apply_value t fv xv =
             t.state <- ReturnV v
         | ER.Failure msg -> t.state <- Failed msg
         | ER.Unsupported msg -> t.state <- Failed msg
+        end
       end
       else t.state <- Failed "builtin: over-applied")
   | ER.VConst _ | ER.VValue _ | ER.VBlsG1 _ | ER.VBlsG2 _ | ER.VBlsMl _ ->

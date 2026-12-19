@@ -68,6 +68,25 @@ type ternop =
   | VerifySchnorrSecp256k1
   | IntegerToByteString | WriteBits | ExpModInteger
 
+type effect_class = Pure_total | Pure_may_fail | Impure_io_mem
+
+let effect_of_binop = function
+  | Div | Quot | Rem | Mod | ConsByte | ReplicateByte | IndexByte | ReadBit
+  | BlsG1HashToGroup | BlsG2HashToGroup ->
+      Pure_may_fail
+  | _ -> Pure_total
+
+let effect_of_unop = function
+  | DecodeUtf8 | UnConstrTag | UnConstrFields | UnIData | UnBData
+  | UnListData | UnMapData | BlsG1Uncompress | BlsG2Uncompress
+  | DecodeData _ ->
+      Pure_may_fail
+  | _ -> Pure_total
+
+let effect_of_ternop = function
+  | MulDiv | IntegerToByteString | WriteBits | ExpModInteger -> Pure_may_fail
+  | _ -> Pure_total
+
 type scriptinfo_arg =
   | SICert
   | SIProposal
