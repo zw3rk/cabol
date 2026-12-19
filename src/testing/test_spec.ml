@@ -892,6 +892,28 @@ let extract_cardaql source =
   if !current <> None then fail "CardaQL -- @test without -- @end";
   Ok (source, { cases = List.rev !cases })
 
+(* uplC inline tests are [#pragma test] directives (the same payloads
+   the C preprocessor retains in the pragma list). They are inert for code
+   generation, so extraction keeps the original source bytes and reuses
+   [parse_uplc_pragma] (the same route the uplcc CLI test command uses
+   via [Uplc_c_pragmas.tests]). *)
+let extract_uplc_c source =
+  let cases = ref [] in
+  List.iter
+    (fun line ->
+      let line = trim line in
+      let prefix = "#pragma test" in
+      if String.starts_with ~prefix line then
+        let payload =
+          trim (String.sub line (String.length prefix)
+                  (String.length line - String.length prefix))
+        in
+        match parse_uplc_pragma payload with
+        | Ok case -> cases := case :: !cases
+        | Error msg -> fail msg)
+    (lines_of source);
+  Ok (source, { cases = List.rev !cases })
+
 (* ---------- entry ---------- *)
 
 let extract lang source =
@@ -903,7 +925,7 @@ let extract lang source =
     | Cardalog -> extract_cardalog source
     | Karda -> extract_karda source
     | Cardaql -> extract_cardaql source
-    | Uplc_c -> Error "uplC tests require the C frontend preprocessor"
+    | Uplc_c -> extract_uplc_c source
   with Parse_error e -> Error e
 
 (* ---------- pretty printing ---------- *)

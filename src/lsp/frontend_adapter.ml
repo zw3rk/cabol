@@ -1,6 +1,6 @@
-(** Unified 6-language dispatch seam — see the [.mli]. CABOL is
+(** Unified 7-language dispatch seam — see the [.mli]. CABOL is
     delegated to its existing modules; the sibling frontends
-    (PasCard, AdaBasic, CardaLog, Karda, CardaQL) are served here
+    (PasCard, AdaBasic, CardaLog, Karda, CardaQL, uplC) are served here
     through their real parse/check/lower routes. *)
 
 include Frontend_kind
@@ -30,7 +30,7 @@ let frontend_of_language_id = of_language_id
 let col_adjust (f : frontend) (c : int) : int =
   match f with
   | Pascard | Adabasic -> max 0 (c - 1)
-  | Cabol | Cardalog | Karda | Cardaql -> max 0 c
+  | Cabol | Cardalog | Karda | Cardaql | Uplc_c -> max 0 c
 
 let pos_of (f : frontend) ~(line : int) ~(col : int) : Position.t =
   Position.create ~line:(max 0 (line - 1)) ~character:(col_adjust f col)
@@ -671,6 +671,79 @@ let cardaql_builtins =
     ("LENGTH", "Plutus builtin: byte-string / list length");
   ]
 
+let uplc_keywords =
+  [
+    ("auto", "ISO C storage class (automatic duration)");
+    ("break", "Loop/switch exit");
+    ("case", "Switch branch label");
+    ("char", "Character type");
+    ("const", "Read-only qualifier");
+    ("continue", "Loop iteration skip");
+    ("default", "Switch fallback label");
+    ("do", "Do-while loop introducer");
+    ("double", "Double-precision floating point type");
+    ("else", "Conditional alternative");
+    ("enum", "Enumeration declaration");
+    ("extern", "External declaration (FFI entry point on uplcrane targets)");
+    ("float", "Floating point type");
+    ("for", "Bounded loop introducer");
+    ("goto", "Jump to a labelled statement");
+    ("if", "Conditional branch");
+    ("inline", "Inline function specifier");
+    ("int", "Integer type");
+    ("long", "Long integer type");
+    ("register", "Register storage class");
+    ("restrict", "Restrict qualifier");
+    ("return", "Function return");
+    ("short", "Short integer type");
+    ("signed", "Signed qualifier");
+    ("sizeof", "Object size operator");
+    ("static", "Static storage class");
+    ("struct", "Structure type declaration");
+    ("switch", "Multi-way branch");
+    ("typedef", "Type alias declaration");
+    ("union", "Union type declaration");
+    ("unsigned", "Unsigned qualifier");
+    ("void", "No value / empty parameter list");
+    ("volatile", "Volatile qualifier");
+    ("while", "Loop condition");
+    ("_Atomic", "C11 atomic type qualifier");
+    ("_Bool", "C11 Boolean type");
+    ("_Complex", "C11 complex type");
+    ("_Generic", "C11 generic selection");
+    ("_Imaginary", "C11 imaginary type");
+    ("_Noreturn", "C11 noreturn function specifier");
+    ("_Static_assert", "C11 compile-time assertion");
+    ("_Thread_local", "C11 thread-local storage");
+    ("bool", "Boolean type (uplC Plutus Bool)");
+    ("pragma", "Compiler directive (#pragma target/test/blaster)");
+    ("validator", "Plutus validator attribute ([[plutus::validator(...)]])");
+  ]
+
+let uplc_builtins =
+  [
+    ("signed_by", "Ledger helper: a payment key hash signed the transaction");
+    ("paid_lovelace", "Ledger helper: lovelace paid to an output");
+    ("plutus_constr_tag", "Plutus builtin: constructor tag of Data");
+    ("plutus_constr_fields", "Plutus builtin: constructor fields of Data");
+    ("plutus_starts_at_or_after", "Plutus builtin: validity range lower bound");
+    ("plutus_ends_at_or_before", "Plutus builtin: validity range upper bound");
+    ("plutus_ends_before", "Plutus builtin: validity range upper bound (strict)");
+    ("plutus_append_string", "Plutus builtin: concatenated strings");
+    ("plutus_encode_utf8", "Plutus builtin: string to UTF-8 bytes");
+    ("plutus_decode_utf8", "Plutus builtin: UTF-8 bytes to string");
+    ("ffiAlloc", "uplcrane intrinsic: allocate FFI memory");
+    ("ffiStore32", "uplcrane intrinsic: store a 32-bit word");
+    ("ffiLoad32", "uplcrane intrinsic: load a 32-bit word");
+    ("ffiFree", "uplcrane intrinsic: free FFI memory");
+    ("ScriptContext", "Plutus type: script context (tx info and purpose)");
+    ("data_t", "Plutus type: Plutus Data");
+    ("bytes_t", "Plutus type: byte string");
+    ("str_t", "Plutus type: string value");
+    ("pkh_t", "Plutus type: payment key hash (28 bytes)");
+    ("plutus_int_t", "Plutus type: arbitrary-precision integer");
+  ]
+
 let keywords = function
   | Cabol -> []
   | Pascard -> pascard_keywords
@@ -678,6 +751,7 @@ let keywords = function
   | Cardalog -> cardalog_keywords
   | Karda -> karda_keywords
   | Cardaql -> cardaql_keywords
+  | Uplc_c -> uplc_keywords
 
 let builtins = function
   | Cabol -> []
@@ -686,6 +760,7 @@ let builtins = function
   | Cardalog -> cardalog_builtins
   | Karda -> karda_builtins
   | Cardaql -> cardaql_builtins
+  | Uplc_c -> uplc_builtins
 
 let lookup_ci table word =
   let w = String.lowercase_ascii word in
@@ -704,6 +779,7 @@ module BA = Cabol_adabasic.Basic_ast
 module CA = Cabol_cardalog.Cardalog_ast
 module KA = Cabol_karda.Karda_ast
 module QA = Cabol_cardaql.Cardaql_ast
+module UA = Cabol_uplc_c.Uplc_c_ast
 
 let mk_sym ~name ~kind ~kind_text ~detail ~range ~selection_range ?parent ()
     : symbol =
@@ -1281,6 +1357,57 @@ let cardaql_symbols ~filename content : symbol list =
         (v.QA.assertions @ v.QA.invariants);
       List.rev !acc
 
+let uplc_symbols ~filename content : symbol list =
+  let parse_or_empty () : UA.program option =
+    match Cabol_uplc_c.Uplc_c.parse_source ~filename content with
+    | Ok p -> Some p
+    | Error _ -> None
+  in
+  match parse_or_empty () with
+  | None -> []
+  | Some prog ->
+      let acc = ref [] in
+      let add s = acc := s :: !acc in
+      let add_decl name kind kind_text detail (loc : D.loc) parent =
+        let range = range_of_loc Uplc_c loc in
+        add
+          (mk_sym ~name ~kind ~kind_text ~detail ~range
+             ~selection_range:
+               (name_range_at_or_after Uplc_c ~content
+                  ~from_line1:loc.D.line_start name range)
+             ?parent ())
+      in
+      List.iter
+        (function
+          | UA.Typedef (name, _, loc) ->
+              add_decl name SymbolKind.Class "typedef"
+                ("typedef " ^ name) loc None
+          | UA.Enum (name, _, loc) ->
+              add_decl name SymbolKind.Enum "enum" ("enum " ^ name) loc None
+          | UA.Global (_, name, _, loc) ->
+              add_decl name SymbolKind.Variable "global"
+                ("global " ^ name) loc None
+          | UA.Function fn ->
+              let detail =
+                match fn.UA.purpose with
+                | Some purpose ->
+                    Printf.sprintf "validator %s (%s)" fn.UA.name purpose
+                | None -> "function " ^ fn.UA.name
+              in
+              let kind_text =
+                if fn.UA.purpose <> None then "validator" else "function"
+              in
+              add_decl fn.UA.name SymbolKind.Function kind_text detail
+                fn.UA.at None;
+              List.iter
+                (fun (pname, _) ->
+                  if pname <> "" then
+                    add_decl pname SymbolKind.Variable "parameter"
+                      ("parameter " ^ pname) fn.UA.at (Some fn.UA.name))
+                fn.UA.params)
+        prog.UA.declarations;
+      List.rev !acc
+
 let extract_symbols (f : frontend) ~filename content : symbol list =
   try
     match f with
@@ -1290,6 +1417,7 @@ let extract_symbols (f : frontend) ~filename content : symbol list =
     | Cardalog -> cardalog_symbols ~filename content
     | Karda -> karda_symbols ~filename content
     | Cardaql -> cardaql_symbols ~filename content
+    | Uplc_c -> uplc_symbols ~filename content
   with _ -> []
 
 let document_symbols (f : frontend) ~filename content : DocumentSymbol.t list =
@@ -1385,6 +1513,7 @@ let to_ir_program (f : frontend) ~filename content :
       | Ok (_, prog) -> Ok prog)
   | Karda -> Cabol_karda.Karda.program_of_source ~path:filename content
   | Cardaql -> Cabol_cardaql.Cardaql.program_of_source ~path:filename content
+  | Uplc_c -> Cabol_uplc_c.Uplc_c.program_of_source ~path:filename content
 
 (** Backend diagnostics for a successfully lowered program
     (validation + the unconditional-accept warning), mirroring the
@@ -1420,6 +1549,7 @@ let frontend_diagnostics (f : frontend) ~filename content : D.t list =
             @ an.Cabol_cardalog.Cardalog_check.warnings)
     | Karda -> Cabol_karda.Karda.check_source ~path:filename content
     | Cardaql -> Cabol_cardaql.Cardaql.check_source ~path:filename content
+    | Uplc_c -> Cabol_uplc_c.Uplc_c.check_source ~filename content
   with e ->
     [ D.error ~code:"LSP-FRONTEND" ~message:(Printexc.to_string e)
         ~origin:D.Backend ~language_id:(language_id f) () ]
@@ -1495,7 +1625,7 @@ let claims_midnight (f : frontend) ~filename content : bool =
              ~source:content
         || Cabol_cardalog.Midnight_syntax.claims_source ~filename
              ~source:content
-    | Cardaql -> false
+    | Cardaql | Uplc_c -> false
     | Karda ->
         Cabol_karda.Midnight_vector_check.claims_source ~filename
           ~source:content
@@ -1752,7 +1882,7 @@ let prepare_midnight (f : frontend) ~filename content :
           | Error ds -> Error ds
           | Ok checked -> PS.prepare_checked checked)
         else Error [ midnight_not_claimed_diag f ~filename ]
-    | Cardaql -> Error [ midnight_not_claimed_diag f ~filename ]
+    | Cardaql | Uplc_c -> Error [ midnight_not_claimed_diag f ~filename ]
   with e ->
     Error
       [
@@ -2110,6 +2240,7 @@ let lex_spans (f : frontend) (content : string) :
     | Cardalog -> content.[i] = '%'
     | Cardaql ->
         i + 1 < n && content.[i] = '-' && content.[i + 1] = '-'
+    | Uplc_c -> i + 1 < n && content.[i] = '/' && content.[i + 1] = '/'
     | Karda ->
         content.[i] = '/'
         && (let (line, _) = line_col_of i in
@@ -2134,7 +2265,7 @@ let lex_spans (f : frontend) (content : string) :
         if i + 1 < n && content.[i] = '/' && content.[i + 1] = '*'
         then Some "*/"
         else None
-    | Cardaql ->
+    | Cardaql | Uplc_c ->
         if i + 1 < n && content.[i] = '/' && content.[i + 1] = '*'
         then Some "*/"
         else None
@@ -2145,6 +2276,9 @@ let lex_spans (f : frontend) (content : string) :
     | Pascard -> if content.[i] = '\'' then Some '\'' else None
     | Adabasic | Karda -> if content.[i] = '"' then Some '"' else None
     | Cardaql -> if content.[i] = '\'' then Some '\'' else None
+    | Uplc_c ->
+        if content.[i] = '"' || content.[i] = '\'' then Some content.[i]
+        else None
     | Cardalog ->
         if content.[i] = '\'' || content.[i] = '"' then Some content.[i]
         else None
@@ -2547,6 +2681,54 @@ let cardaql_folding ~filename content : FoldingRange.t list =
     List.rev !acc
   with _ -> []
 
+let uplc_folding ~filename:_ content : FoldingRange.t list =
+  (* C statement locations are start-token spans, so folding is derived
+     from matched braces outside comments and literals instead. *)
+  try
+    let n = String.length content in
+    let acc = ref [] in
+    let stack = ref [] in
+    let line = ref 0 in
+    let i = ref 0 in
+    let at j = if j < n then content.[j] else '\000' in
+    while !i < n do
+      let c = content.[!i] in
+      if c = '\n' then (incr line; incr i)
+      else if c = '/' && at (!i + 1) = '/' then begin
+        while !i < n && content.[!i] <> '\n' do incr i done
+      end else if c = '/' && at (!i + 1) = '*' then begin
+        i := !i + 2;
+        while !i < n && not (content.[!i] = '*' && at (!i + 1) = '/') do
+          if content.[!i] = '\n' then incr line;
+          incr i
+        done;
+        i := min n (!i + 2)
+      end else if c = '"' || c = '\'' then begin
+        let q = c in
+        incr i;
+        while !i < n && content.[!i] <> q do
+          if content.[!i] = '\\' then incr i;
+          if !i < n && content.[!i] = '\n' then incr line;
+          incr i
+        done;
+        if !i < n then incr i
+      end else if c = '{' then begin
+        stack := !line :: !stack;
+        incr i
+      end else if c = '}' then begin
+        (match !stack with
+         | open_line :: rest ->
+             stack := rest;
+             (match folding_range_lines open_line !line with
+              | Some fr -> acc := fr :: !acc
+              | None -> ())
+         | [] -> ());
+        incr i
+      end else incr i
+    done;
+    List.rev !acc
+  with _ -> []
+
 let folding_ranges (f : frontend) ~filename content : FoldingRange.t list =
   if is_cabol f then []
   else begin
@@ -2559,6 +2741,7 @@ let folding_ranges (f : frontend) ~filename content : FoldingRange.t list =
         | Cardalog -> cardalog_folding ~filename content
         | Karda -> karda_folding ~filename content
         | Cardaql -> cardaql_folding ~filename content
+        | Uplc_c -> uplc_folding ~filename content
       with _ -> []
     in
     let (_, blocks) = lex_spans f content in

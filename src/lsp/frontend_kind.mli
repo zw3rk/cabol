@@ -7,6 +7,7 @@ type frontend =
   | Cardalog
   | Karda
   | Cardaql
+  | Uplc_c
 
 val all : frontend list
 

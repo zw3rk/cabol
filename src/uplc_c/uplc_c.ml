@@ -59,6 +59,11 @@ let compile_source_with ?requested_optimization ?config ?cabol_checks
 
 let compile_source = compile_source_with
 
+let program_of_source ?(path = "<input>") ?target source =
+  match lower_source ~filename:path ?target source with
+  | Ok program -> Ok program
+  | Error d -> Error [ d ]
+
 let check_source ?(filename = "<input>") ?include_dirs ?target source =
   match parse_source ~filename ?include_dirs source with
   | Error d -> [d]

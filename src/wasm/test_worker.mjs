@@ -1,12 +1,12 @@
 #!/usr/bin/env node
-// Node smoke test for the unified 6-language browser engine
+// Node smoke test for the unified 7-language browser engine
 // (v0.5.0 Lane C Part 2, src/wasm).
 //
 // Loads the js_of_ocaml bundle built by
 //   nix develop .#wasm -c dune build --profile=browser -j 1 \
 //     src/wasm/cabol_browser_worker.bc.js
 // and verifies, for every language (cabol, pascard, adabasic,
-// cardalog, karda, cardaql): compile, check (valid + invalid), eval,
+// cardalog, karda, cardaql, uplc-c): compile, check (valid + invalid), eval,
 // test (passing inline tests + a buggy property shrinking to a
 // counterexample), and the dapStep (cabol-dap) hook.
 //
@@ -123,6 +123,11 @@ paid_to(Tx, Who, Total) :-
 CREATE VALIDATOR FeeGuard (SPENDING) AS
   ASSERT fee_positive: tx_info.fee > 0;
 `,
+  "uplc-c": `[[plutus::validator(spending)]]
+bool positive_redeemer(const ScriptContext *ctx, data_t datum, plutus_int_t redeemer) {
+    return redeemer > 0;
+}
+`,
 };
 
 const INLINE_TESTS = {
@@ -198,6 +203,11 @@ property(enough_paid, [lovelace:int(40, 500)]) :- set(beneficiary, 0x${BENC}), e
 -- @expect reject
 -- @end
 `,
+  // uplC inline tests are #pragma test directives (unit tests only;
+  // the uplC pragma-test form has no property syntax).
+  "uplc-c": `#pragma test "positive redeemer accepts": SET redeemer = 7; EXPECT ACCEPT
+#pragma test "zero redeemer rejects": SET redeemer = 0; EXPECT REJECT
+`,
 };
 
 // Buggy properties: each must FAIL and shrink to a counterexample.
@@ -231,10 +241,12 @@ END PROPERTY
 -- @expect accept
 -- @end
 `,
+  "uplc-c": `#pragma test "zero redeemer accepts": SET redeemer = 0; EXPECT ACCEPT
+`,
 };
 
 const INVALID = "this is not valid source @@@";
-const LANGS = ["cabol", "pascard", "adabasic", "cardalog", "karda", "cardaql"];
+const LANGS = ["cabol", "pascard", "adabasic", "cardalog", "karda", "cardaql", "uplc-c"];
 
 let failures = 0;
 function check(label, cond, detail = "") {
@@ -252,7 +264,7 @@ const isPosNumber = (v) => typeof v === "number" && Number.isFinite(v) && v > 0;
 const ping = JSON.parse(engine.dispatch(JSON.stringify({ method: "ping" })));
 check("ping ok", ping.ok === true && ping.engine === "cabol-browser-worker",
   JSON.stringify(ping).slice(0, 200));
-check("ping lists 6 languages",
+check("ping lists 7 languages",
   LANGS.every((l) => Array.isArray(ping.languages) && ping.languages.includes(l)),
   JSON.stringify(ping.languages));
 
@@ -352,6 +364,24 @@ if (cqlInit.ok === true) {
     JSON.stringify(cqlContinued.budget ?? cqlContinued).slice(0, 300));
   const cqlClosed = engine.dapStep({ op: "close", session: cqlInit.session });
   check("dapStep cardaql close ok", cqlClosed.ok === true && cqlClosed.closed === true);
+}
+
+console.log("dapStep (uplc-c):");
+const uplcInit = engine.dapStep({ op: "init", lang: "uplc-c", source: CONTRACTS["uplc-c"] });
+check("dapStep uplc-c init ok", uplcInit.ok === true && Number.isInteger(uplcInit.session),
+  JSON.stringify(uplcInit).slice(0, 300));
+if (uplcInit.ok === true) {
+  const uplcStepped = engine.dapStep({ op: "stepIn", session: uplcInit.session });
+  check("dapStep uplc-c stepIn ok", uplcStepped.ok === true,
+    JSON.stringify(uplcStepped.error ?? uplcStepped).slice(0, 300));
+  const uplcContinued = engine.dapStep({ op: "continue", session: uplcInit.session });
+  check("dapStep uplc-c continue finished",
+    uplcContinued.ok === true && uplcContinued.finished === true &&
+      isPosNumber(uplcContinued.budget?.cpu) && isPosNumber(uplcContinued.budget?.mem) &&
+      isPosNumber(uplcContinued.budget?.steps),
+    JSON.stringify(uplcContinued.budget ?? uplcContinued).slice(0, 300));
+  const uplcClosed = engine.dapStep({ op: "close", session: uplcInit.session });
+  check("dapStep uplc-c close ok", uplcClosed.ok === true && uplcClosed.closed === true);
 }
 
 // --- Plutus V3 / PV11 crypto parity (evalUplc) -------------------------
@@ -618,4 +648,4 @@ if (failures > 0) {
   console.log(`\nFAIL: ${failures} check(s) failed`);
   process.exit(1);
 }
-console.log("\nPASS: all 6 languages (compile/check/eval/test/dapStep) verified in the browser bundle");
+console.log("\nPASS: all 7 languages (compile/check/eval/test/dapStep) verified in the browser bundle");

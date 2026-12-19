@@ -14,6 +14,7 @@
   cabol.cardalog
   cabol.karda
   cabol.cardaql
+  cabol.uplc_c
   yojson
   unix
   zarith))

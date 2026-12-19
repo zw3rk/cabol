@@ -1,5 +1,18 @@
 # CABOL VSCode Extension Changelog
 
+## [0.8.0] - 2026-12-19
+
+### Added
+- uplC (`.upc`, language id `uplc-c`): ISO C99/C11 grammar with
+  `[[plutus::validator(...)]]` attributes, `#pragma` directives, and
+  Plutus types/builtins, plus a C language configuration (`//` and
+  `/* */` comments, brackets).
+- All seven family languages now share LSP, DAP debugging
+  (`uplc-c` in debugger and breakpoint languages), and menu
+  when-clauses: CABOL (`.cabol`), PasCard (`.pascard`),
+  AdaBasic (`.abas`), CardaLog (`.clog`), Karda (`.karda`),
+  CardaQL (`.upql`), and uplC (`.upc`).
+
 ## [0.7.0] - 2026-12-18
 
 ### Added

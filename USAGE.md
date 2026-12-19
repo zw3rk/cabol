@@ -3,17 +3,17 @@
 > **Deployment**: For Midnight installed CLI and Cardano UPLC deployment
 > workflows, see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
-## Release packaging (0.7.0)
+## Release packaging (0.8.0)
 
 Portable static release binaries (cabol, pascard, adabasic, cardalog,
-karda, cabol-dap) are built hermetically from `.#cabol-static`
+karda, cardaql, uplcc, cabol-dap — eight binaries) are built hermetically from `.#cabol-static`
 (`pluc` overridden with `path:./nix/no-pluc`; Darwin binaries link only
 `/usr/lib` system libraries, Linux binaries are fully static):
 
 ```bash
-make package-release        # dist/cabol-0.7.0-<os>-<arch>.tar.gz + dist/SHA256SUMS.txt
+make package-release        # dist/cabol-0.8.0-<os>-<arch>.tar.gz + dist/SHA256SUMS.txt
 make package-release-check  # also extracts clean, re-verifies checksums/linkage, runs --version on every binary
-make package-vscode         # validates editors/vscode at 0.7.0 and builds dist/cabol-vscode-0.7.0.vsix
+make package-vscode         # validates editors/vscode at 0.8.0 and builds dist/cabol-vscode-0.8.0.vsix
 ```
 
 `dist/` is gitignored. Direct entry points:
@@ -72,7 +72,13 @@ struct-by-value returns such as `ldiv_t` sliced with
 `ffiLoad32`, and `ffiFree` intrinsics. Unused externs never `ffiOpen`.
 Any `extern` or intrinsic on `cardano-uplc-v3` fails with `FFI-E4001`;
 variadics on `uplcrane-v1` fail with `FFI-E4005`. `--flat` emits gated
-Flat bytes for uplcrane targets.
+Flat bytes for uplcrane targets. The live uplcrane end-to-end suites
+(`test/backend/test_uplcrane_live.ml`,
+`test/backend/test_cross_family_ffi.ml`,
+`test/uplc_c/test_uplc_c_uplcrane.ml`) execute generated programs on the
+uplcrane companion binary resolved from `UPLCRANE_BIN`; the suites
+skip when the variable is unset and fail closed if it is set but the
+path is missing.
 
 ```bash
 nix develop -c dune build -j 1 @install
@@ -219,8 +225,8 @@ and replay of any counterexample are separate steps.
 
 ### Unified family CLI
 
-All six installed binaries — `cabol`, `pascard`, `adabasic`, `cardalog`,
-`karda`, `cardaql` — share one subcommand vocabulary. Flags are order-independent:
+All seven installed binaries — `cabol`, `pascard`, `adabasic`, `cardalog`,
+`karda`, `cardaql`, `uplcc` — share one subcommand vocabulary. Flags are order-independent:
 they may appear before or after the positional `FILE` on every subcommand.
 
 | Subcommand | Behaviour |
@@ -275,16 +281,17 @@ Legacy exception: `cabol run FILE` with no inputs (and no `--`) still shells
 out to `pluc` as before. `--datum=HEX` equals `--datum HEX`. Karda also
 accepts `--map-output MAP` as the explicit spelling of the source-map path.
 
-### Five-language editor support (LSP + debugger)
+### Seven-language editor support (LSP + debugger)
 
-The VS Code extension (`editors/vscode/`) registers all five languages
-(`.cabol`, `.pascard`, `.abas`, `.clog`, `.karda`) with grammars and
+The VS Code extension (`editors/vscode/`, version `0.8.0`) registers all
+seven languages
+(`.cabol`, `.pascard`, `.abas`, `.clog`, `.karda`, `.upql`, `.upc`) with grammars and
 the unified `cabol-lsp` server (diagnostics, hover, symbols,
 go-to-definition, completion, semantic tokens, folding, live UPLC
 side-view). Set `cabol.server.path` if `cabol-lsp` is not on `PATH`.
 
 `cabol-dap` is the shared Debug Adapter Protocol server: it compiles
-any of the five languages in memory at `-O1` by default (`optLevel`
+any of the seven languages in memory at `-O1` by default (`optLevel`
 0–3 in the launch configuration), then runs a steppable CEK machine
 over the in-tree reference evaluator with source-mapped breakpoints
 (`verified` with the exact resolved line), `continue`/`next`/
@@ -297,7 +304,7 @@ variable name. Launch fields: `program` (source path), optional
 `datum`/`redeemer`/`context` (Plutus Data CBOR hex, folded into a
 synthetic spending ScriptContext like `run`), `optLevel`,
 `stopOnEntry`, and `unchecked` check-class names. The extension
-registers the `cabol` debugger for all five languages; set
+registers the `cabol` debugger for all seven languages; set
 `cabol.dap.path` (default `cabol-dap`) if it is not on `PATH`.
 End-to-end protocol transcripts live in `test/dap/`.
 

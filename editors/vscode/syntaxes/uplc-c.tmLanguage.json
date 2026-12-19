@@ -1,0 +1,177 @@
+{
+  "name": "uplC",
+  "scopeName": "source.uplc-c",
+  "fileTypes": ["upc"],
+  "patterns": [
+    { "include": "#comments" },
+    { "include": "#preprocessor" },
+    { "include": "#plutus-attribute" },
+    { "include": "#strings" },
+    { "include": "#builtins" },
+    { "include": "#purposes" },
+    { "include": "#keywords" },
+    { "include": "#types" },
+    { "include": "#numbers" },
+    { "include": "#operators" }
+  ],
+  "repository": {
+    "comments": {
+      "patterns": [
+        {
+          "name": "comment.line.double-slash.uplc-c",
+          "match": "//.*$"
+        },
+        {
+          "name": "comment.block.uplc-c",
+          "begin": "/\\*",
+          "end": "\\*/"
+        }
+      ]
+    },
+    "preprocessor": {
+      "patterns": [
+        {
+          "name": "keyword.control.import.include.uplc-c",
+          "match": "^\\s*#\\s*include\\b"
+        },
+        {
+          "name": "keyword.control.pragma.uplc-c",
+          "match": "^\\s*#\\s*pragma\\b.*$"
+        },
+        {
+          "name": "keyword.control.directive.uplc-c",
+          "match": "^\\s*#\\s*(define|undef|if|ifdef|ifndef|elif|else|endif|error|line)\\b"
+        },
+        {
+          "name": "string.quoted.double.include.uplc-c",
+          "match": "#\\s*include\\s*\"[^\"]*\""
+        }
+      ]
+    },
+    "plutus-attribute": {
+      "patterns": [
+        {
+          "name": "meta.attribute.plutus.uplc-c",
+          "begin": "\\[\\[\\s*plutus::",
+          "end": "\\]\\]",
+          "patterns": [
+            {
+              "name": "keyword.control.purpose.uplc-c",
+              "match": "\\b(spending|minting|certifying|rewarding|voting|proposing)\\b"
+            },
+            {
+              "name": "entity.name.function.plutus-attribute.uplc-c",
+              "match": "\\bvalidator\\b|\\blibrary\\b"
+            }
+          ]
+        }
+      ]
+    },
+    "strings": {
+      "patterns": [
+        {
+          "name": "string.quoted.double.uplc-c",
+          "begin": "\"",
+          "end": "\"",
+          "patterns": [
+            {
+              "name": "constant.character.escape.uplc-c",
+              "match": "\\\\(?:x[0-9a-fA-F]+|[0-7]{1,3}|.)"
+            }
+          ]
+        },
+        {
+          "name": "string.quoted.single.uplc-c",
+          "begin": "'",
+          "end": "'",
+          "patterns": [
+            {
+              "name": "constant.character.escape.uplc-c",
+              "match": "\\\\(?:x[0-9a-fA-F]+|[0-7]{1,3}|.)"
+            }
+          ]
+        }
+      ]
+    },
+    "builtins": {
+      "patterns": [
+        {
+          "name": "support.function.builtin.uplc-c",
+          "match": "\\b(signed_by|paid_lovelace|plutus_constr_tag|plutus_constr_fields|plutus_starts_at_or_after|plutus_ends_at_or_before|plutus_ends_before|plutus_append_string|plutus_encode_utf8|plutus_decode_utf8|ffiAlloc|ffiStore32|ffiLoad32|ffiFree)\\b"
+        }
+      ]
+    },
+    "purposes": {
+      "patterns": [
+        {
+          "name": "keyword.control.purpose.uplc-c",
+          "match": "\\b(spending|minting|certifying|rewarding|voting|proposing)\\b"
+        }
+      ]
+    },
+    "keywords": {
+      "patterns": [
+        {
+          "name": "keyword.control.flow.uplc-c",
+          "match": "\\b(if|else|switch|case|default|for|while|do|break|continue|return|goto)\\b"
+        },
+        {
+          "name": "keyword.declaration.uplc-c",
+          "match": "\\b(typedef|struct|union|enum|extern|static|inline|_Noreturn)\\b"
+        },
+        {
+          "name": "storage.modifier.uplc-c",
+          "match": "\\b(auto|register|const|volatile|restrict|_Atomic|_Thread_local)\\b"
+        },
+        {
+          "name": "keyword.operator.sizeof.uplc-c",
+          "match": "\\b(sizeof|_Generic|_Static_assert)\\b"
+        }
+      ]
+    },
+    "types": {
+      "patterns": [
+        {
+          "name": "support.type.plutus.uplc-c",
+          "match": "\\b(ScriptContext|data_t|bytes_t|bytes28_t|bytes32_t|str_t|cstr_t|pkh_t|policy_id_t|tx_id_t|plutus_int_t|TxOut|TxInInfo|list_t|map_t)\\b"
+        },
+        {
+          "name": "storage.type.uplc-c",
+          "match": "\\b(void|bool|_Bool|char|short|int|long|float|double|signed|unsigned|size_t|int8_t|int32_t|int64_t|uint8_t|uint32_t|uint64_t|_Complex|_Imaginary)\\b"
+        }
+      ]
+    },
+    "numbers": {
+      "patterns": [
+        {
+          "name": "constant.numeric.float.uplc-c",
+          "match": "\\b([0-9]+\\.[0-9]*|\\.[0-9]+)([eE][+-]?[0-9]+)?[fFlL]?\\b"
+        },
+        {
+          "name": "constant.numeric.integer.uplc-c",
+          "match": "\\b(0[xX][0-9a-fA-F]+|[0-9]+)[uUlL]*\\b"
+        }
+      ]
+    },
+    "operators": {
+      "patterns": [
+        {
+          "name": "keyword.operator.comparison.uplc-c",
+          "match": "==|!=|>=|<=|>|<"
+        },
+        {
+          "name": "keyword.operator.assignment.uplc-c",
+          "match": "\\+=|-=|\\*=|/=|%=|&=|\\|=|\\^=|<<=|>>=|="
+        },
+        {
+          "name": "keyword.operator.arithmetic.uplc-c",
+          "match": "\\+\\+|--|<<|>>|&&|\\|\\||->|[+\\-*/%&^|!~?:]"
+        },
+        {
+          "name": "punctuation.separator.uplc-c",
+          "match": "[(),;.\\[\\]{}]"
+        }
+      ]
+    }
+  }
+}

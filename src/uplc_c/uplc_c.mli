@@ -31,6 +31,8 @@ val compile_file :
   ?cabol_checks:Cabol_common.Check_policy.t -> ?include_dirs:string list -> ?target:string ->
   ?check_lengths:Cabol_backend.Cardano_ir.check_policy ->
   string -> Cabol_backend.Compile.compile_outcome
+val program_of_source : ?path:string -> ?target:string -> string ->
+  (Cabol_backend.Cardano_ir.program, Cabol_backend.Diagnostic.t list) result
 val check_source : ?filename:string -> ?include_dirs:string list -> ?target:string -> string ->
   Cabol_backend.Diagnostic.t list
 val check_file : ?include_dirs:string list -> ?target:string -> string -> Cabol_backend.Diagnostic.t list

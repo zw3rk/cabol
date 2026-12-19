@@ -394,7 +394,12 @@ def main():
     state = (ROOT / "lode/STATE.md").read_text(encoding="utf-8")
     check("Top-30 30/30 + 300/300 in index and STATE.md",
           "30/30" in index and "300/300" in index and "30/30" in state and "300/300" in state)
-    check("v0.7.0 in index", "v0.7.0" in index)
+    check("v0.8.0 in index", "v0.8.0" in index)
+    check("no stale v0.7.0 in index", "v0.7.0" not in index)
+    check("seven-language family (CardaQL .upql + uplC .upc) in index",
+          "CardaQL" in index and ".upql" in index
+          and "uplC" in index and ".upc" in index)
+    check("uplcrane C FFI native-JIT target in index", "uplcrane" in index)
     check("turbo.cabol.dev launch links in index", "https://turbo.cabol.dev/" in index)
 
     print(f"\n{'ALL CHECKS PASSED' if not failures else str(len(failures)) + ' failure(s)'}")

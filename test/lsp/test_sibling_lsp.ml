@@ -179,6 +179,21 @@ CREATE VALIDATOR FeeGuard (SPENDING) DATUM d FeeDatum AS
 let cardaql_broken =
   "CREATE VALIDATOR Broken (SPENDING) AS ASSERT x: @@@;\n"
 
+let uplc_src = {|typedef struct {
+    plutus_int_t amount;
+} FeeDatum;
+
+[[plutus::validator(spending)]]
+bool fee_guard(const ScriptContext *ctx, const FeeDatum *d, data_t redeemer) {
+    /* Positive amounts only, with an empty constructor payload. */
+    return d->amount >= 0
+        && plutus_constr_fields(redeemer).len == 0;
+}
+|}
+
+let uplc_broken =
+  "[[plutus::validator(spending)]]\nbool bad(const ScriptContext *ctx) { return @@@; }\n"
+
 (* ── Helpers ─────────────────────────────────────────────────────── *)
 
 (** 0-based [(line, character)] of the [occurrence]-th (1-based)
@@ -376,12 +391,14 @@ let pairs =
               assert_equal ~ctxt:ctx Cardalog (of_filename "x.clog");
               assert_equal ~ctxt:ctx Karda (of_filename "x.karda");
               assert_equal ~ctxt:ctx Cardaql (of_filename "x.upql");
+              assert_equal ~ctxt:ctx Uplc_c (of_filename "x.upc");
               assert_equal ~ctxt:ctx Cabol (of_filename "x.unknown");
               assert_equal ~ctxt:ctx (Some Pascard) (of_language_id "pascard");
               assert_equal ~ctxt:ctx (Some Adabasic) (of_language_id "adabasic");
               assert_equal ~ctxt:ctx (Some Cardalog) (of_language_id "cardalog");
               assert_equal ~ctxt:ctx (Some Karda) (of_language_id "karda");
               assert_equal ~ctxt:ctx (Some Cardaql) (of_language_id "cardaql");
+              assert_equal ~ctxt:ctx (Some Uplc_c) (of_language_id "uplc-c");
               assert_equal ~ctxt:ctx None (of_language_id "plaintext") );
           ( "semantic legend keeps CABOL indices and appends sibling types"
           , fun ctx ->
@@ -405,6 +422,7 @@ let pairs =
               write "probe.clog" cardalog_src;
               write "probe.karda" karda_src;
               write "probe.upql" cardaql_src;
+              write "probe.upc" uplc_src;
               Cabol_lsp.Lsp_workspace.clear_cache ();
               let names query =
                 Cabol_lsp.Lsp_workspace.workspace_symbols
@@ -417,6 +435,8 @@ let pairs =
                 (List.mem "hello" (names "hello"));
               assert_bool ~ctxt:ctx "feedatum found (cardaql)"
                 (List.mem "feedatum" (names "feedatum"));
+              assert_bool ~ctxt:ctx "FeeDatum found (uplc-c)"
+                (List.mem "FeeDatum" (names "FeeDatum"));
               assert_bool ~ctxt:ctx "spend found (cardalog)"
                 (List.exists
                    (fun n -> String.starts_with ~prefix:"spend" n)
@@ -442,6 +462,10 @@ let pairs =
             ~filename:"probe.upql" ~valid:cardaql_src
             ~broken:cardaql_broken ~symbol:"feedatum" ~word:"FeeDatum"
             ~builtin_label:"COALESCE" ~keyword_label:"ASSERT"
+        @ parity_tests ~name:"uplc-c" ~frontend:FA.Uplc_c
+            ~filename:"probe.upc" ~valid:uplc_src
+            ~broken:uplc_broken ~symbol:"FeeDatum" ~word:"FeeDatum"
+            ~builtin_label:"plutus_constr_fields" ~keyword_label:"return"
         @ [
           ( "pascard: definition, builtin hover, keyword hover, references"
           , fun ctx ->
@@ -648,10 +672,11 @@ let midnight_pairs =
           go prefixes
         in
         let pkg = read_upwards "editors/vscode/package.json" in
-        let all5 =
+        let all7 =
           "editorLangId == cabol || editorLangId == pascard || \
            editorLangId == adabasic || editorLangId == cardalog || \
-           editorLangId == karda || editorLangId == cardaql"
+           editorLangId == karda || editorLangId == cardaql || \
+           editorLangId == uplc-c"
         in
         let count_subs haystack needle =
           let n = String.length needle and h = String.length haystack in
@@ -665,7 +690,7 @@ let midnight_pairs =
         (* showGeneratedMidnight + showGeneratedMidnightArtifact, in
            both editor/title and commandPalette menus. *)
         assert_bool ~ctxt:ctx "midnight when-clauses cover all five"
-          (count_subs pkg all5 >= 4);
+          (count_subs pkg all7 >= 4);
         let view = read_upwards "editors/vscode/src/midnightView.ts" in
         List.iter
           (fun lang ->

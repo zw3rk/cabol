@@ -1,8 +1,8 @@
 {
   "name": "cabol-vscode",
   "displayName": "CABOL Language Support",
-  "description": "Language support for CABOL, PasCard, AdaBasic, CardaLog, Karda, and CardaQL (Cardano smart-contract languages)",
-  "version": "0.7.0",
+  "description": "Language support for CABOL, PasCard, AdaBasic, CardaLog, Karda, CardaQL, and uplC (Cardano smart-contract languages)",
+  "version": "0.8.0",
   "publisher": "zw3rk pte ltd",
   "engines": {
     "vscode": "^1.74.0"
@@ -17,6 +17,7 @@
     "cardalog",
     "karda",
     "cardaql",
+    "uplc-c",
     "cardano",
     "smart contracts",
     "blockchain"
@@ -84,12 +85,24 @@
         "id": "cardaql",
         "aliases": [
           "CardaQL",
-          "cardaql"
+          "cardaql",
+          "uplc-c"
         ],
         "extensions": [
           ".upql"
         ],
         "configuration": "./cardaql-language-configuration.json"
+      },
+      {
+        "id": "uplc-c",
+        "aliases": [
+          "uplC",
+          "uplc-c"
+        ],
+        "extensions": [
+          ".upc"
+        ],
+        "configuration": "./uplc-c-language-configuration.json"
       }
     ],
     "grammars": [
@@ -122,6 +135,11 @@
         "language": "cardaql",
         "scopeName": "source.cardaql",
         "path": "./syntaxes/cardaql.tmLanguage.json"
+      },
+      {
+        "language": "uplc-c",
+        "scopeName": "source.uplc-c",
+        "path": "./syntaxes/uplc-c.tmLanguage.json"
       }
     ],
     "debuggers": [
@@ -134,7 +152,8 @@
           "adabasic",
           "cardalog",
           "karda",
-          "cardaql"
+          "cardaql",
+          "uplc-c"
         ],
         "configurationAttributes": {
           "launch": {
@@ -144,7 +163,7 @@
             "properties": {
               "program": {
                 "type": "string",
-                "description": "Source file (.cabol/.pascard/.abas/.clog/.karda/.upql) to compile in memory and debug",
+                "description": "Source file (.cabol/.pascard/.abas/.clog/.karda/.upql/.upc) to compile in memory and debug",
                 "default": "${file}"
               },
               "datum": {
@@ -199,7 +218,8 @@
           "adabasic",
           "cardalog",
           "karda",
-          "cardaql"
+          "cardaql",
+          "uplc-c"
         ]
       }
     ],
@@ -228,32 +248,32 @@
       "editor/title": [
         {
           "command": "cabol.showGeneratedUplc",
-          "when": "editorLangId == cabol || editorLangId == pascard || editorLangId == adabasic || editorLangId == cardalog || editorLangId == karda || editorLangId == cardaql",
+          "when": "editorLangId == cabol || editorLangId == pascard || editorLangId == adabasic || editorLangId == cardalog || editorLangId == karda || editorLangId == cardaql || editorLangId == uplc-c",
           "group": "navigation"
         },
         {
           "command": "cabol.showGeneratedMidnight",
-          "when": "editorLangId == cabol || editorLangId == pascard || editorLangId == adabasic || editorLangId == cardalog || editorLangId == karda || editorLangId == cardaql",
+          "when": "editorLangId == cabol || editorLangId == pascard || editorLangId == adabasic || editorLangId == cardalog || editorLangId == karda || editorLangId == cardaql || editorLangId == uplc-c",
           "group": "navigation"
         },
         {
           "command": "cabol.showGeneratedMidnightArtifact",
-          "when": "editorLangId == cabol || editorLangId == pascard || editorLangId == adabasic || editorLangId == cardalog || editorLangId == karda || editorLangId == cardaql",
+          "when": "editorLangId == cabol || editorLangId == pascard || editorLangId == adabasic || editorLangId == cardalog || editorLangId == karda || editorLangId == cardaql || editorLangId == uplc-c",
           "group": "navigation"
         }
       ],
       "commandPalette": [
         {
           "command": "cabol.showGeneratedUplc",
-          "when": "editorLangId == cabol || editorLangId == pascard || editorLangId == adabasic || editorLangId == cardalog || editorLangId == karda || editorLangId == cardaql"
+          "when": "editorLangId == cabol || editorLangId == pascard || editorLangId == adabasic || editorLangId == cardalog || editorLangId == karda || editorLangId == cardaql || editorLangId == uplc-c"
         },
         {
           "command": "cabol.showGeneratedMidnight",
-          "when": "editorLangId == cabol || editorLangId == pascard || editorLangId == adabasic || editorLangId == cardalog || editorLangId == karda || editorLangId == cardaql"
+          "when": "editorLangId == cabol || editorLangId == pascard || editorLangId == adabasic || editorLangId == cardalog || editorLangId == karda || editorLangId == cardaql || editorLangId == uplc-c"
         },
         {
           "command": "cabol.showGeneratedMidnightArtifact",
-          "when": "editorLangId == cabol || editorLangId == pascard || editorLangId == adabasic || editorLangId == cardalog || editorLangId == karda || editorLangId == cardaql"
+          "when": "editorLangId == cabol || editorLangId == pascard || editorLangId == adabasic || editorLangId == cardalog || editorLangId == karda || editorLangId == cardaql || editorLangId == uplc-c"
         }
       ]
     },

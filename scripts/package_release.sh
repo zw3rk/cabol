@@ -4,7 +4,7 @@
 # Builds .#cabol-static hermetically (pluc replaced by nix/no-pluc so no
 # private SSH access is needed), verifies portable linkage on every binary
 # (otool -L on Darwin: only /usr/lib/ entries, zero /nix/store; readelf/ldd
-# on Linux: no NEEDED entries), stages the seven binaries plus README.md,
+# on Linux: no NEEDED entries), stages the eight binaries plus README.md,
 # RELEASE-NOTES.md and LICENSE (when present) deterministically into
 # dist/cabol-<version>-<os>-<arch>.tar.gz, and writes dist/SHA256SUMS.txt.
 #
@@ -13,17 +13,17 @@
 # binaries, and every binary's version entry point is invoked.
 set -euo pipefail
 
-VERSION="0.7.0"
+VERSION="0.8.0"
 OUT_DIR="dist"
 CHECK=0
-BINARIES="cabol pascard adabasic cardalog karda cardaql cabol-dap"
+BINARIES="cabol pascard adabasic cardalog karda cardaql uplcc cabol-dap"
 
 usage() {
   cat <<'EOF'
 Usage: scripts/package_release.sh [--version VERSION] [--out-dir DIR] [--check]
 
 Options:
-  --version VERSION   Release version (default: 0.7.0)
+  --version VERSION   Release version (default: 0.8.0)
   --out-dir DIR       Output directory for tarball + SHA256SUMS.txt (default: dist)
   --check             After building, extract the tarball to a clean temp dir,
                       verify SHA256SUMS.txt and static linkage, and run the
@@ -115,7 +115,7 @@ verify_linkage() {
 }
 
 # --- version invocation ----------------------------------------------------
-# cabol/pascard/adabasic/cardalog/karda/cardaql print a banner for --version and for
+# cabol/pascard/adabasic/cardalog/karda/cardaql/uplcc print a banner for --version and for
 # the `version` subcommand; cabol-dap is a stdio DAP server whose CLI entry
 # point only implements --help (otherwise reading DAP messages from stdin).
 # Always close stdin (</dev/null) so invocations never block on an open TTY/pipe.

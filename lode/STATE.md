@@ -10,6 +10,43 @@
 > `lode/GAPS.md` / `lode/DEBT.md` track open items; family readiness lives
 > in `lode/language-family/LANGUAGE-READINESS.md`.
 
+## v0.8.0 — unified seven-language family (2026-12-19)
+
+- **Seven languages, one substrate:** CABOL (`.cabol`), PasCard
+  (`.pascard`), AdaBasic (`.abas`), CardaLog (`.clog`), Karda
+  (`.karda`), CardaQL (`.upql`), and uplC (`.upc`, language id
+  `uplc-c`) all lower through the shared `cabol.kernel` +
+  `compile_from_cps` substrate to UPLC with `uplc.map`. SQL syntax
+  exists only in CardaQL; every other frontend keeps its historical
+  lineage (uplC is ISO C99/C11 with `[[plutus::validator(...)]]`
+  attributes and `#pragma` directives).
+- **uplcrane native-JIT C FFI target:** `--target uplcrane-v1` /
+  `uplcrane-v1-ext` (and `--flat`) lower `extern "lib"` declarations
+  and memory intrinsics through the shared `Foreign_ffi` /
+  `Ffi_program` substrate on FFI builtin tags `101..126`. Live
+  end-to-end suites execute on the uplcrane companion binary across
+  all six FFI-capable languages including uplC
+  (`test/backend/test_uplcrane_live.ml`,
+  `test/backend/test_cross_family_ffi.ml`,
+  `test/uplc_c/test_uplc_c_uplcrane.ml`), covering `FuncKind::Loop`
+  recognition at `-O3` and `-O0` vs `-O3` agreement. Cardano targets
+  reject externs/intrinsics with `FFI-E4001`; live tests key off
+  `UPLCRANE_BIN` and skip when it is unset.
+- **Shared tooling at seven languages:** LSP (`uplc-c` frontend kind
+  with C99/C11 keywords/builtins, `//`/`/* */` comments, string
+  semantic tokens, folding, diagnostics via `Uplc_c.check_source`),
+  DAP (`.upc` dispatch in `dap_compile`, full transcript entry),
+  browser worker (compile/check/eval/test/dapStep for `uplc-c`,
+  `#pragma test` inline tests), VS Code extension `0.8.0` (`.upc`
+  language/grammar/configuration, DAP + breakpoints + menu
+  when-clauses for all seven), and release packaging with eight
+  binaries (`cabol pascard adabasic cardalog karda cardaql uplcc
+  cabol-dap`, tarball `cabol-0.8.0-<os>-<arch>.tar.gz`).
+- **Blaster:** generator identity stays `24/24` byte-for-byte against
+  the closed-world corpus; the shipped safety status remains
+  `15/24` closed. No proof obligations changed by the tooling
+  integration.
+
 ## v0.8.0 Wave 1C — CardaQL SQL frontend (2026-12-19)
 
 - `cardaql` / `.upql` implements the dedicated SQL dialect over the shared

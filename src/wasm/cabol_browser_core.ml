@@ -1,4 +1,4 @@
-(** Unified 5-language browser engine core (v0.5.0 Lane C Part 2).
+(** Unified 7-language browser engine core (v0.5.0 Lane C Part 2).
 
     Pure dispatch logic shared by the browser bundle
     ([Cabol_browser_worker], js_of_ocaml) and the native harness
@@ -6,8 +6,8 @@
     No [Js] dependency lives here, so the JSON-RPC dispatcher is
     verified natively and in Node.js through the same code path.
 
-    One JSON API across all six languages ([cabol], [pascard],
-    [adabasic], [cardalog], [karda], [cardaql]):
+    One JSON API across all seven languages ([cabol], [pascard],
+    [adabasic], [cardalog], [karda], [cardaql], [uplc-c]):
 
     - [compile]  -> [{ok, uplc, sourceMap, flatBytes, diagnostics}]
     - [check]    -> [{ok, diagnostics, symbols}]
@@ -34,7 +34,7 @@ module TR = Cabol_testing.Test_runner
 
 exception Unsupported_in_browser of string
 
-type lang = Caboll | Pascard | Adabasic | Cardalog | Karda | Cardaql
+type lang = Caboll | Pascard | Adabasic | Cardalog | Karda | Cardaql | Uplc_c
 
 let lang_name = function
   | Caboll -> "cabol"
@@ -43,6 +43,7 @@ let lang_name = function
   | Cardalog -> "cardalog"
   | Karda -> "karda"
   | Cardaql -> "cardaql"
+  | Uplc_c -> "uplc-c"
 
 let filename_of_lang l =
   "browser." ^
@@ -53,6 +54,7 @@ let filename_of_lang l =
   | Cardalog -> "clog"
   | Karda -> "karda"
   | Cardaql -> "upql"
+  | Uplc_c -> "upc"
 
 let test_lang = function
   | Caboll -> TS.Caboll
@@ -61,6 +63,7 @@ let test_lang = function
   | Cardalog -> TS.Cardalog
   | Karda -> TS.Karda
   | Cardaql -> TS.Cardaql
+  | Uplc_c -> TS.Uplc_c
 
 let lang_of_string = function
   | "cabol" | ".cabol" | "caboll" -> Some Caboll
@@ -69,6 +72,7 @@ let lang_of_string = function
   | "cardalog" | ".clog" -> Some Cardalog
   | "karda" | ".karda" -> Some Karda
   | "cardaql" | ".upql" -> Some Cardaql
+  | "uplc-c" | "uplc_c" | "uplc" | ".upc" -> Some Uplc_c
   | _ -> None
 
 let lang_of_extension ext = lang_of_string ext
@@ -295,6 +299,14 @@ let compile_lang lang level ~unchecked ~filename src :
       with
       | Error ds -> Error ds
       | Ok outcome -> outcome_to_result outcome)
+  | Uplc_c ->
+      outcome_to_result
+        (Cabol_uplc_c.Uplc_c.compile_source ?requested_optimization:req
+           ?cabol_checks:
+             (Some
+                (Cabol_common.Check_policy.merge
+                   ~cli:(unchecked_cli unchecked) ~source:[]))
+           ~filename src)
 
 (** Compile [src] (inline-test blocks already stripped by callers that
     need it). Returns [Ok (artifacts, diagnostics)] on success —
@@ -979,7 +991,7 @@ let dispatch_json (request : J.t) : J.t =
              `List
                (List.map
                   (fun l -> `String (lang_name l))
-                  [ Caboll; Pascard; Adabasic; Cardalog; Karda; Cardaql ]));
+                  [ Caboll; Pascard; Adabasic; Cardalog; Karda; Cardaql; Uplc_c ]));
           ]
     | other -> failwith ("unknown method: " ^ other)
   in
@@ -1014,4 +1026,4 @@ let call method_ fields =
   J.to_string (dispatch_json (`Assoc req))
 
 let languages =
-  [ "cabol"; "pascard"; "adabasic"; "cardalog"; "karda"; "cardaql" ]
+  [ "cabol"; "pascard"; "adabasic"; "cardalog"; "karda"; "cardaql"; "uplc-c" ]

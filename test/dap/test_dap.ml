@@ -1,4 +1,4 @@
-(** End-to-end DAP transcript tests for [cabol-dap] across all six
+(** End-to-end DAP transcript tests for [cabol-dap] across all seven
     CABOL-family languages.
 
     Spawns the real [cabol-dap] executable (path via [CABOL_DAP_EXE],
@@ -122,6 +122,18 @@ let cardaql_source =
       "    tx_info.fee > 0;";
     ]
 
+(* uplC: bp on the return line (4), probed against the real cabol-dap
+   source-map/span resolution. *)
+let uplc_source =
+  join_lines
+    [
+      "[[plutus::validator(spending)]]";
+      "bool fee_guard(const ScriptContext *ctx, data_t datum, data_t redeemer) {";
+      "    int total = 40 + 2;";
+      "    return total == 42;";
+      "}";
+    ]
+
 let langs =
   [
     {
@@ -163,6 +175,13 @@ let langs =
       id = "cardaql";
       file_name = "accept.upql";
       source = cardaql_source;
+      bp_line = 4;
+      unchecked = [];
+    };
+    {
+      id = "uplc-c";
+      file_name = "accept.upc";
+      source = uplc_source;
       bp_line = 4;
       unchecked = [];
     };
