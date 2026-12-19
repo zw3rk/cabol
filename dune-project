@@ -20,7 +20,7 @@
 (package
  (name cabol)
  (synopsis "CABOL - Cardano Business Oriented Language Compiler")
- (description "A compiler for CABOL that generates UPLC (Untyped Plutus Core) for the Cardano blockchain")
+ (description "CABOL language-family compilers, including the CardaQL SQL-92 frontend, targeting Cardano UPLC")
  (depends
   ocaml
   dune

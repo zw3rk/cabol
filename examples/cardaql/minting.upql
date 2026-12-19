@@ -1,0 +1,12 @@
+-- v3-bench: owner is 0a*28; exactly one entry, TKN quantity 1, under own policy.
+TARGET CARDANO_UPLC_V3;
+CREATE VALIDATOR MintToken (MINTING) AS
+  ASSERT owner_signed:
+    EXISTS (SELECT 1 FROM tx_signatories s
+            WHERE s.pkh = X'0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a');
+  ASSERT single_own_asset:
+    (SELECT COUNT(*) FROM tx_mint m WHERE m.policy_id = own_mint.policy_id) = 1;
+  ASSERT mint_one_token:
+    COALESCE((SELECT SUM(m.qty) FROM tx_mint m
+              WHERE m.policy_id = own_mint.policy_id
+                AND m.asset_name = X'544b4e'), 0) = 1;

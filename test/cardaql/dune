@@ -1,0 +1,29 @@
+(library
+ (name cardaql_test_support)
+ (wrapped false)
+ (modules cardaql_test_support)
+ (libraries cabol.cardaql cabol.backend cabol.common cabol.kernel cabol.uplc
+   digestif ounit2 unix))
+
+(tests
+ (names test_cardaql_runtime test_cardaql_static test_cardaql_schema test_cardaql_cli test_cardaql_regressions test_cardaql_shootout)
+ (modules test_cardaql_runtime test_cardaql_static test_cardaql_schema test_cardaql_cli test_cardaql_regressions test_cardaql_shootout)
+ (libraries cardaql_test_support cabol.cardaql cabol.backend cabol.common
+   cabol.kernel cabol.uplc ounit2 unix yojson)
+ (deps
+  ../../src/cardaql/cardaql_main.exe
+  shootout_vectors.json
+  (source_tree ../../comparison/v3-bench/contracts/cardaql)
+  (source_tree ../../examples/cardaql))
+ (action (setenv OUNIT_RUNNER sequential (run %{test})))
+ (package cabol))
+
+(rule
+ (targets shootout_vectors.json)
+ (deps export_shootout_vectors.py
+   ../../comparison/v3-bench/vectors.py
+   ../../scripts/cost/contexts.py
+   ../../scripts/cost/__init__.py)
+ (action (with-stdout-to %{targets}
+   (run python3 %{dep:export_shootout_vectors.py}
+     %{dep:../../comparison/v3-bench/vectors.py}))))

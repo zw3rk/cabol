@@ -1,0 +1,12 @@
+(library
+ (name cabol_cardaql)
+ (public_name cabol.cardaql)
+ (libraries cabol.backend cabol.common cabol.kernel cabol.uplc zarith)
+ (modules (:standard \ cardaql_main cardaql_blaster)))
+
+(executable
+ (name cardaql_main)
+ (public_name cardaql)
+ (modules cardaql_main cardaql_blaster)
+ (libraries cabol.cardaql cabol.backend cabol.common cabol.testing cabol.blaster
+   cabol.uplc unix yojson))

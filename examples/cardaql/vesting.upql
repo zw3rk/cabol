@@ -1,0 +1,7 @@
+-- v3-bench ABI: Constr 0 [beneficiary, deadline]. The lower fence is strict.
+TARGET CARDANO_UPLC_V3;
+CREATE TYPE VestingDatum AS (beneficiary BYTES(28), deadline INT);
+CREATE VALIDATOR Vesting (SPENDING) DATUM d VestingDatum AS
+  ASSERT beneficiary_signed:
+    EXISTS (SELECT 1 FROM tx_signatories s WHERE s.pkh = d.beneficiary);
+  ASSERT deadline_passed: VALIDITY_STARTS_AT_OR_AFTER(d.deadline + 1);

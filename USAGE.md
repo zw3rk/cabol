@@ -73,10 +73,65 @@ neither `-O` nor `--no-optimize` is given. `-O LEVEL` (0, 1, 2, 3) and
 `--no-optimize` (same as `-O0`) are unchanged. The four languages take those
 two options on `compile`, as `cabol` does.
 
-### Unified five-language CLI
+### CardaQL (`.upql`, v0.8.0)
 
-All five installed binaries — `cabol`, `pascard`, `adabasic`, `cardalog`,
-`karda` — share one subcommand vocabulary. Flags are order-independent:
+`cardaql` is the family's SQL-92 frontend. It compiles read-only assertions over
+Plutus V3 ledger relations through `Cardano_ir` and the shared CPS backend.
+SQL remains forbidden in the other language frontends.
+
+```sh
+nix develop -c dune build -j 1 @install
+nix develop -c dune exec cardaql -- check examples/cardaql/sell_nft.upql
+nix develop -c dune exec cardaql -- compile -O3 examples/cardaql/vesting.upql -o vesting.uplc
+nix develop -c dune exec cardaql -- run --context @context.cbor.hex examples/cardaql/vesting.upql
+nix develop -c dune exec cardaql -- cost examples/cardaql/vesting.upql --context @context.cbor.hex --pluc
+nix develop -c dune runtest -j 1 test/cardaql/
+```
+
+Flags may precede or follow the source. `compile`, `check`, `run`/`eval`,
+`cost`, `test`, `blaster`, and `version` use the family command vocabulary.
+`compile -o OUT` also writes `OUT.map`; `--map-output MAP` selects another
+map path. `--flat` writes binary Flat instead of textual UPLC. `-O0` through
+`-O3` select optimization; bare `--unchecked` disables all runtime check
+classes, while `--unchecked=CLASS,...` and `--checked=all` retain the shared
+family policy. Static SQL checks always run.
+
+Declare `TARGET CARDANO_UPLC_V3;`, record/variant types, and one
+`CREATE VALIDATOR name (PURPOSE) [DATUM alias Type] [REDEEMER alias Type] AS`.
+Each `ASSERT label: expression;` must hold. All six V3 purposes are supported.
+Queries preserve list multiplicity; output/input asset joins traverse only
+the assets of their current UTXO. `PAYS_PKH`, `PAYS_SCRIPT`, and
+`HAS_DATUM_HASH` are total on mixed outputs. Nullable comparisons fail to
+match absent values; negated nullable comparisons need an explicit presence
+guard. `SUM`, `MIN`, and `MAX` require `COALESCE`; `COUNT(*)` is zero on empty.
+Use `VALIDITY_STARTS_AT_OR_AFTER` and `VALIDITY_ENDS_BEFORE` for interval fences.
+
+Recursive CTEs, Cartesian scans, dynamic grouping, and imperative DML/DDL
+are rejected. Map-backed relations have no positional `idx`, `ORDER BY`,
+`LIMIT`, or `OFFSET`. See [examples/cardaql](examples/cardaql) for vesting,
+escrow, minting, a typed auction, and NFT sale assertions covering payment
+and delivery.
+
+Inline unit tests use SQL comments and the shared test runner:
+
+```sql
+-- @test 'fee accepted'
+-- @set fee = 2
+-- @expect accept
+-- @end
+```
+
+`BLASTER INVARIANT label: expression;` declares a safety obligation; it does
+not add a runtime assertion. `cardaql blaster FILE -o DIR` compiles each
+invariant independently and emits Lean implications from validator acceptance
+to invariant acceptance. The manifest marks these as emitted, not proved.
+The generated CEK computations have an explicit fuel bound; proof completion
+and replay of any counterexample are separate steps.
+
+### Unified family CLI
+
+All six installed binaries — `cabol`, `pascard`, `adabasic`, `cardalog`,
+`karda`, `cardaql` — share one subcommand vocabulary. Flags are order-independent:
 they may appear before or after the positional `FILE` on every subcommand.
 
 | Subcommand | Behaviour |
@@ -96,7 +151,7 @@ karda   cost contract.karda -O3 --datum d87980
 cabol   compile contract.cabol -O3 --unchecked ledger-context -o out.uplc --source-map
 ```
 
-`blaster` and `test` are the same kind of subcommand on all five binaries.
+`blaster` and `test` are the same kind of subcommand on all six binaries.
 Flags may precede or follow `FILE`. The Blaster theorem surfaces and the
 full flag list are under
 [Blaster theorem verification](#blaster-theorem-verification).

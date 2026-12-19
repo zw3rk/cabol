@@ -23,7 +23,7 @@
     [signatory], [signatories], [lovelace], [fee],
     [validity-lower], [validity-upper], [validity], [value]. *)
 
-type lang = Caboll | Pascard | Adabasic | Cardalog | Karda
+type lang = Caboll | Pascard | Adabasic | Cardalog | Karda | Cardaql
 
 val lang_of_extension : string -> lang option
 (** [.cabol] / [.pascard] / [.abas] / [.clog] / [.karda]. *)

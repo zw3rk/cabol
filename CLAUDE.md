@@ -76,6 +76,12 @@ The user approved this Build/Harden policy on 2026-10-12.
 
 ## Language-family open-world & authentic-lineage invariants
 
+- **User-approved seven-language charter (v0.8.0):** CABOL, PasCard,
+  AdaBasic, CardaLog, Karda, uplC (`.upc`), and CardaQL (`.upql`).
+  **Only CardaQL permits SQL syntax.** CardaQL is the statically bounded
+  SQL-92 dialect targeting `CARDANO_UPLC_V3`; SQL remains forbidden in
+  every other frontend. This supersedes the earlier five-language freeze.
+
 - **Compositional compilers, NOT closed-world policy recognizers**: PasCard,
   AdaBasic, CardaLog, and Karda are general-purpose (statically bounded) smart
   contract compilers over the shared `cabol.kernel` + `compile_from_cps`
@@ -91,7 +97,13 @@ The user approved this Build/Harden policy on 2026-10-12.
   relational strata must remain statically terminating (structural folds over
   ledger lists/maps, bounded `FOR` ranges, Tarjan-stratified Horn rules with no
   cycles through negation).
-- **Strict historical lineage per frontend (zero SQL or cross-paradigm drift)**:
+- **Strict historical lineage per frontend (SQL only in CardaQL)**:
+  - **CardaQL (`.upql`) — SQL-92**: Read-only virtual ledger relations,
+    `CREATE TYPE` / `CREATE VARIANT`, `CREATE VALIDATOR ... AS ASSERT`,
+    non-recursive `WITH`, `SELECT`, bounded joins and structural aggregates.
+    Nullable values require total predicates and explicit defaults.
+  - **uplC (`.upc`) — ISO C99/C11**: C declarations and bounded on-chain
+    control flow; no SQL or cross-paradigm syntax.
   - **CABOL (`.cabol`) — COBOL-85**: Divisions, `PIC`/`USAGE`, `REDEFINES`,
     `PERFORM`, `EVALUATE`.
   - **PasCard (`.pascard`) — Wirthian Pascal**: `program`/`unit`, `const`,

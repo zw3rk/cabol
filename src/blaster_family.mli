@@ -13,7 +13,7 @@
     untouched, keeping its outputs byte-identical. *)
 
 (** The five family languages. *)
-type language = Cabol | Pascard | Adabasic | Cardalog | Karda
+type language = Cabol | Pascard | Adabasic | Cardalog | Karda | Cardaql
 
 val language_name : language -> string
 (** ["cabol"] / ["pascard"] / ["adabasic"] / ["cardalog"] / ["karda"]. *)
@@ -282,3 +282,15 @@ val run_family_blaster :
     with [pluc], and [emit_project]. The compiler callback is
     [optimization -> check classes -> include dirs -> filename ->
     stripped source -> uplc text]. Returns a process status. *)
+
+(** Emit safety implications for independently compiled invariant predicates.
+    Every predicate accepts exactly when its source invariant holds. This
+    supports compositional frontend expressions without translating them into
+    the older, finite predicate vocabulary. Emission is not proof completion;
+    both CEK preparations share an explicit finite fuel bound. *)
+val emit_compiled_invariants :
+  language:language ->
+  purpose:Cabol_common.Ast.script_purpose ->
+  validator:(string * bytes) ->
+  invariants:(string * string * bytes) list ->
+  prep_fuel:int -> solver_timeout:int -> output_dir:string -> unit
