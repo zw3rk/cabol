@@ -96,3 +96,6 @@ test/blaster_safety/.lake/
 test/blaster_safety/vendor/
 test/blaster_safety/artifacts/
 test/blaster_safety/CtxProbe.lean
+
+# uplc-c v2 native DOOM test output (built in a temp dir; never commit)
+doom_native.flat
