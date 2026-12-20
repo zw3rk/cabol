@@ -1,9 +1,12 @@
 (tests
- (names test_spada_parse test_spada_check test_spada_flow)
- (modules test_spada_parse test_spada_check test_spada_flow)
+ (names test_spada_parse test_spada_check test_spada_flow test_spada_vc
+        test_spada_lower)
+ (modules test_spada_parse test_spada_check test_spada_flow test_spada_vc
+          test_spada_lower)
  (libraries cabol.spada cabol.backend cabol.common cabol.kernel cabol.uplc
-   ounit2 unix zarith)
+   ounit2 unix zarith yojson)
  (deps
   (source_tree ../../examples/spada)
-  (source_tree ../../examples/hydra_doom))
+  (source_tree ../../examples/hydra_doom)
+  shootout_vectors.json)
  (action (setenv OUNIT_RUNNER sequential (run %{test}))))

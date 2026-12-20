@@ -7,6 +7,8 @@ module Pp = Spada_pp
 module Prelude = Spada_prelude
 module Check = Spada_check
 module Flow = Spada_flow
+module Vc = Spada_vc
+module Lower = Spada_lower
 
 let language_id = "spada"
 
@@ -23,3 +25,4 @@ let flow_source ~path source = Flow.check_source ~path source
 
 let flow_program ck = Flow.check_flow ck
 let wire_ty ck name = Check.wire_ty ck name
+let vc_program ck = Vc.generate_and_prove ck
