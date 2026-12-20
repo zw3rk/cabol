@@ -2235,9 +2235,3 @@ let compile_source ?mode ?checked_all ?requested_optimization ?debug_labels
              Ok { outcome with
                   Cabol_backend.Compile.diagnostics =
                     all_pre @ outcome.Cabol_backend.Compile.diagnostics })
-
-
-
-
-
-

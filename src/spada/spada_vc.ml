@@ -2549,10 +2549,3 @@ let report_json report =
       v.vc_budget_exceeded wit v.vc_span.D.line_start v.vc_span.D.col_start
   in
   "{\"proof_vcs\":[" ^ String.concat "," (List.map vc_json report.vcs) ^ "]}"
-
-
-
-
-
-
-

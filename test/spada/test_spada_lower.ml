@@ -278,7 +278,7 @@ let payout_cases () =
 let test_compile_all _ =
   List.iter (fun name ->
     let _ = compile_file name in
-    let _ = compile_file ~mode:Vc.Audit name in ()) 
+    let _ = compile_file ~mode:Vc.Audit name in ())
     [ "vesting.ada"; "escrow.ada"; "mint_policy.ada"; "treasury_split.ada";
       "payout_invariants.ada" ]
 
@@ -402,7 +402,7 @@ let test_txinfo_xcheck _ =
          in
          assert_equal expected needed
            ~msg:(name ^ " needed_txinfo_fields cross-check");
-         ignore prog)) 
+         ignore prog))
     [ "vesting.ada"; "escrow.ada"; "mint_policy.ada"; "treasury_split.ada";
       "payout_invariants.ada" ]
 
