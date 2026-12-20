@@ -1,0 +1,9 @@
+(tests
+ (names test_spada_parse test_spada_check test_spada_flow)
+ (modules test_spada_parse test_spada_check test_spada_flow)
+ (libraries cabol.spada cabol.backend cabol.common cabol.kernel cabol.uplc
+   ounit2 unix zarith)
+ (deps
+  (source_tree ../../examples/spada)
+  (source_tree ../../examples/hydra_doom))
+ (action (setenv OUNIT_RUNNER sequential (run %{test}))))
