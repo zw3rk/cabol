@@ -19,6 +19,7 @@ const PAGES = {
   "/turbo/turbo_c.wasm": "\x00asm-fake",
   "/turbo/cabol_browser_worker.bc.js": "// fake bundle",
   "/main/favicon.svg": "<svg></svg>",
+  "/main/og-image.png": "\x89PNG\r\n\x1a\n-fake-og-image",
 };
 
 const env = {
@@ -86,6 +87,12 @@ check("valid bc.js -> 200 JS MIME", r.status === 200 && (r.headers.get("Content-
 
 r = await call("https://cabol.dev/favicon.svg", "turbo:cabol");
 check("valid favicon.svg -> 200 svg MIME", r.status === 200 && r.headers.get("Content-Type") === "image/svg+xml");
+
+// og-image.png: gated like every asset, served as image/png on main host
+r = await call("https://cabol.dev/og-image.png");
+check("unauthenticated og-image.png -> 401", r.status === 401);
+r = await call("https://cabol.dev/og-image.png", "turbo:cabol");
+check("valid og-image.png -> 200 image/png MIME", r.status === 200 && r.headers.get("Content-Type") === "image/png");
 
 // workers.dev preview host routes to main
 r = await call("https://cabol-dev.example.workers.dev/", "turbo:cabol");

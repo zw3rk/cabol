@@ -13,7 +13,7 @@ MAIN_CABOL="/Users/angerman/Projects/zw3rk/cabol"
 mkdir -p "$MAIN_PUBLIC" "$TURBO_PUBLIC"
 
 # --- main site (cabol.dev) -------------------------------------------------
-for f in index.html favicon.svg midnight-shootout.html; do
+for f in index.html favicon.svg midnight-shootout.html og-image.png; do
   test -f "$REPO_ROOT/site/$f" || { printf 'missing site/%s\n' "$f" >&2; exit 1; }
   cp "$REPO_ROOT/site/$f" "$MAIN_PUBLIC/$f"
 done
@@ -63,6 +63,7 @@ printf 'staged turbo site -> %s\n' "$TURBO_PUBLIC"
 
 for required in \
   "$MAIN_PUBLIC/index.html" \
+  "$MAIN_PUBLIC/og-image.png" \
   "$TURBO_PUBLIC/index.html" \
   "$TURBO_PUBLIC/cabol_browser_worker.bc.js" \
   "$TURBO_PUBLIC/turbo.wasm"; do

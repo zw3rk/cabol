@@ -19,6 +19,7 @@ import hashlib
 import json
 import re
 import shutil
+import struct
 import subprocess
 import sys
 import tempfile
@@ -47,6 +48,7 @@ class PageParser(HTMLParser):
     def __init__(self):
         super().__init__(convert_charrefs=True)
         self.anchors = []
+        self.links = []           # (href, rel) for every <link>
         self.assets = []          # (tag, attr, value)
         self.scripts = []
         self.metas = []
@@ -64,6 +66,8 @@ class PageParser(HTMLParser):
                 self.on_attrs.append((tag, name))
         if tag == "a":
             self.anchors.append(d)
+        if tag == "link":
+            self.links.append((d.get("href") or "", d.get("rel") or ""))
         if tag == "meta":
             self.metas.append(d)
         for attr in ("href", "src"):
@@ -241,8 +245,10 @@ def main():
                    and not {"noopener", "noreferrer"} <= set((a.get("rel") or "").split())]
         check(f"{name}: every target=_blank link has rel=noopener noreferrer", not bad_rel,
               ", ".join(bad_rel[:3]))
+        canonical = {href for href, rel in p.links if rel == "canonical"}
         cdn = [f"{t} {a}={v}" for (t, a, v) in p.assets
-               if t in ("script", "link") and re.match(r"https?://", v)]
+               if t in ("script", "link") and re.match(r"https?://", v)
+               and v not in canonical]
         check(f"{name}: zero external CDN <script>/<link> deps", not cdn, ", ".join(cdn[:3]))
         missing = []
         for (_t, _a, v) in p.assets:
@@ -253,6 +259,27 @@ def main():
                 missing.append(v)
         check(f"{name}: all local href/src assets exist in site/", not missing,
               ", ".join(missing[:3]))
+
+    # --- social share metadata + og-image.png ---
+    meta_keys = {(m.get("property") or m.get("name") or "") for m in parsed["index.html"].metas}
+    check("index: canonical + OpenGraph + Twitter Card metadata present",
+          "https://cabol.dev/" in {href for href, rel in parsed["index.html"].links if rel == "canonical"}
+          and {"og:type", "og:site_name", "og:url", "og:title", "og:description",
+               "og:image", "og:image:type", "og:image:width", "og:image:height",
+               "og:image:alt", "twitter:card", "twitter:site", "twitter:creator",
+               "twitter:title", "twitter:description", "twitter:image",
+               "twitter:image:alt"} <= meta_keys)
+    og_path = SITE / "og-image.png"
+    og_ok, og_detail = False, "missing"
+    if og_path.is_file():
+        head = og_path.read_bytes()[:24]
+        if head[:8] == b"\x89PNG\r\n\x1a\n" and len(head) == 24:
+            w, h = struct.unpack(">II", head[16:24])
+            og_ok = (w, h) == (1200, 630) and og_path.stat().st_size < 300_000
+            og_detail = f"{w}x{h}, {og_path.stat().st_size} bytes"
+        else:
+            og_detail = "bad PNG signature"
+    check("og-image.png is a 1200x630 PNG under 300KB", og_ok, og_detail)
 
     # --- Blaster count ---
     blaster = json.loads((ROOT / "lode/BLASTER_STATUS.json").read_text(encoding="utf-8"))
