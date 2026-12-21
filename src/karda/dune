@@ -9,7 +9,7 @@
  (name cabol_karda)
  (public_name cabol.karda)
  (libraries cabol.backend cabol.blaster cabol.common cabol.kernel cabol.uplc cabol.midnight
-   zarith yojson unix)
+   zarith)
  (modules karda_ast karda_lex karda_parse karda_check karda_lower karda
    midnight_lex midnight_check midnight_syntax midnight_privacy_syntax
    midnight_privacy_check midnight_map_syntax midnight_map_check

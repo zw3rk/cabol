@@ -120,6 +120,33 @@ let test_parse_errors _ =
   expect_code "begin dropped" "FRTH-E-UNBOUNDED"
     ": F ( int -- int ) BEGIN DUP UNTIL ;\nENTRY MINTING F\n"
 
+let test_stray_close_paren _ =
+  expect_code "stray close paren" "FRTH-E-LEX"
+    ": F ( -- int ) 1 ) ;\nENTRY SPENDING F\n"
+
+let test_string_x_escape _ =
+  let toks = Lex.lex ~path:"t.4th" "\"\\x41\" \"\\x41B\" 0x41" in
+  (match (List.hd toks).Lex.tok with
+  | Lex.TStr b -> assert_equal "A" (Bytes.to_string b)
+  | _ -> assert_failure "expected \\x41 string");
+  (match (List.nth toks 1).Lex.tok with
+  | Lex.TStr b -> assert_equal "AB" (Bytes.to_string b)
+  | _ -> assert_failure "expected \\x41B string");
+  expect_code "invalid x escape" "FRTH-E-HEX"
+    ": F ( -- int ) \"\\xZZ\" ;\nENTRY SPENDING F\n";
+  expect_code "truncated x escape" "FRTH-E-HEX"
+    ": F ( -- int ) \"\\x4\" ;\nENTRY SPENDING F\n"
+
+let test_effect_requires_sep _ =
+  expect_code "missing -- in effect" "FRTH-E-EFFECT"
+    ": F ( int int ) DROP ;\nENTRY SPENDING F\n"
+
+let test_empty_input_span _ =
+  let p = expect_ok "empty" "" in
+  assert_equal 0 p.Ast.prog_span.Cabol_backend.Diagnostic.col_start;
+  assert_equal 1 p.Ast.prog_span.Cabol_backend.Diagnostic.line_start
+
+
 let () =
   run_test_tt_main
     ("forthano_parse" >:::
@@ -127,4 +154,8 @@ let () =
        "declarations" >:: test_declarations;
        "list and literals" >:: test_list_and_literals;
        "lex paren tokens" >:: test_lex_paren_tokens;
-       "parse errors" >:: test_parse_errors ])
+       "parse errors" >:: test_parse_errors;
+       "stray close paren" >:: test_stray_close_paren;
+       "string x escape" >:: test_string_x_escape;
+       "effect requires --" >:: test_effect_requires_sep;
+       "empty input span" >:: test_empty_input_span ])

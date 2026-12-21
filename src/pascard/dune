@@ -10,7 +10,7 @@
 (library
  (name cabol_pascard)
  (public_name cabol.pascard)
- (libraries cabol.backend cabol.blaster cabol.cps cabol.common cabol.kernel cabol.uplc cabol.midnight zarith unix yojson)
+ (libraries cabol.backend cabol.blaster cabol.cps cabol.common cabol.kernel cabol.uplc cabol.midnight zarith unix)
  (modules
   pascard
   pascard_ast

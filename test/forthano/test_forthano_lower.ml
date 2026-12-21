@@ -530,6 +530,344 @@ let test_if_join_modifies_slot _ =
   check_case ~label:"if-join modifies slot" arts arts.uplc_text ~data
     ~accept:true
 
+let spending_data datum =
+  ctx ~inputs:[ own_input 0 [] ] ~outputs:[] ~sigs:[] ~range:full_range
+    ~redeemer:(uC 0 []) ~si:(scriptinfo_spending datum) ()
+
+let test_c5_decode_word _ =
+  let src =
+    {|RECORD D 0 X:LOV END
+: VALIDATE ( data data -- bool ) DROP DECODE-D >X 0 >= ;
+ENTRY SPENDING VALIDATE
+|}
+  in
+  let arts = compile_source ~path:"decode.4th" src in
+  check_case ~label:"decode ok" arts arts.uplc_text
+    ~data:(spending_data (uC 0 [ uI 5 ])) ~accept:true;
+  check_case ~label:"decode lov guard" arts arts.uplc_text
+    ~data:(spending_data (uC 0 [ uI (-1) ])) ~accept:false;
+  (match
+     Lower.compile_source ~path:"decode-empty.4th"
+       ": VALIDATE ( data data -- bool ) DROP DECODE- DROP TRUE ;\nENTRY SPENDING VALIDATE\n"
+   with
+  | Ok _ -> assert_failure "DECODE- must be refused"
+  | Error ds ->
+      assert_bool "DECODE- FRTH-E-NAME"
+        (List.exists (fun d -> d.D.code = "FRTH-E-NAME") ds))
+
+let test_c6_mod_truncating _ =
+  let static_src =
+    ": VALIDATE ( int data -- bool ) DROP DROP -7 3 MOD -1 = ;\nENTRY SPENDING VALIDATE\n"
+  in
+  let arts = compile_source ~path:"mod-static.4th" static_src in
+  check_case ~label:"mod static -7 rem 3 = -1" arts arts.uplc_text
+    ~data:(spending_data (uI 0)) ~accept:true;
+  let dyn_src =
+    ": VALIDATE ( int data -- bool ) DROP 3 MOD -1 = ;\nENTRY SPENDING VALIDATE\n"
+  in
+  let arts2 = compile_source ~path:"mod-dyn.4th" dyn_src in
+  check_case ~label:"mod dynamic -7 rem 3 = -1" arts2 arts2.uplc_text
+    ~data:(spending_data (uI (-7))) ~accept:true;
+  check_case ~label:"mod dynamic -8 rem 3 <> -1" arts2 arts2.uplc_text
+    ~data:(spending_data (uI (-8))) ~accept:false
+
+let test_c7_wire_types _ =
+  let posix_src =
+    {|RECORD D 0 DEADLINE:POSIX END
+: VALIDATE ( d data -- bool ) DROP >DEADLINE 1000 + STARTS-AFTER? ;
+ENTRY SPENDING VALIDATE
+|}
+  in
+  let arts = compile_source ~path:"posix-bind.4th" posix_src in
+  let mk deadline lower =
+    ctx ~inputs:[ own_input 0 [] ] ~outputs:[] ~sigs:[] ~range:(interval (bound (finite lower) true) (bound posinf true))
+      ~redeemer:(uC 0 []) ~si:(scriptinfo_spending (uC 0 [ uI deadline ])) ()
+  in
+  (* (1000+1000) starts after lower bound 1500 *)
+  check_case ~label:"posix arith" arts arts.uplc_text ~data:(mk 1000 2500)
+    ~accept:true;
+  check_case ~label:"posix arith reject" arts arts.uplc_text ~data:(mk 1000 1500)
+    ~accept:false;
+  let bytes_src =
+    ": VALIDATE ( bytes data -- bool ) DROP BYTES>PKH SIGNED-BY? ;\nENTRY SPENDING VALIDATE\n"
+  in
+  let artsb = compile_source ~path:"bytes-pkh.4th" bytes_src in
+  let mkb datum sigs =
+    ctx ~inputs:[ own_input 0 [] ] ~outputs:[] ~sigs ~range:full_range
+      ~redeemer:(uC 0 []) ~si:(scriptinfo_spending datum) ()
+  in
+  check_case ~label:"bytes>pkh signed" artsb artsb.uplc_text
+    ~data:(mkb (uB seller_b) [ seller_b ]) ~accept:true;
+  check_case ~label:"bytes>pkh short rejected" artsb artsb.uplc_text
+    ~data:(mkb (uB (Bytes.make 10 'S')) [ seller_b ]) ~accept:false;
+  check_case ~label:"bytes>pkh unsigned" artsb artsb.uplc_text
+    ~data:(mkb (uB seller_b) []) ~accept:false;
+  let hex_src =
+    ": VALIDATE ( pkh data -- bool )\n\
+     DROP TRUE IF DROP 0x0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a THEN SIGNED-BY? ;\nENTRY SPENDING VALIDATE\n"
+  in
+  let artsh = compile_source ~path:"hex-pkh.4th" hex_src in
+  let ten = Bytes.make 28 '\x0a' in
+  check_case ~label:"hex literal pkh branch" artsh artsh.uplc_text
+    ~data:(mkb (uB ten) [ ten ]) ~accept:true;
+  let ip_src =
+    ": VALIDATE ( int data -- bool ) DROP DROP 1000 INT>POSIX STARTS-AFTER? ;\nENTRY SPENDING VALIDATE\n"
+  in
+  let artsi = compile_source ~path:"int-posix.4th" ip_src in
+  let mki lower =
+    ctx ~inputs:[ own_input 0 [] ] ~outputs:[] ~sigs:[] ~range:(interval (bound (finite lower) true) (bound posinf true))
+      ~redeemer:(uC 0 []) ~si:(scriptinfo_spending (uI 0)) ()
+  in
+  check_case ~label:"int>posix" artsi artsi.uplc_text ~data:(mki 1001)
+    ~accept:true;
+  check_case ~label:"int>posix reject" artsi artsi.uplc_text ~data:(mki 1000)
+    ~accept:false;
+  let pi_src =
+    {|RECORD D 0 DEADLINE:POSIX END
+: VALIDATE ( d data -- bool ) DROP >DEADLINE POSIX>INT 0 > ;
+ENTRY SPENDING VALIDATE
+|}
+  in
+  let artsp = compile_source ~path:"posix-int.4th" pi_src in
+  check_case ~label:"posix>int" artsp artsp.uplc_text
+    ~data:(spending_data (uC 0 [ uI 5 ])) ~accept:true;
+  check_case ~label:"posix>int reject" artsp artsp.uplc_text
+    ~data:(spending_data (uC 0 [ uI (-5) ])) ~accept:false;
+  let seller_hex =
+    String.concat "" (List.init 28 (fun _ -> "53"))
+  in
+  let pb_src =
+    Printf.sprintf
+      ": VALIDATE ( pkh data -- bool ) DROP PKH>BYTES 0x%s = ;\nENTRY SPENDING VALIDATE\n"
+      seller_hex
+  in
+  let artspb = compile_source ~path:"pkh-bytes.4th" pb_src in
+  check_case ~label:"pkh>bytes" artspb artspb.uplc_text
+    ~data:(spending_data (uB seller_b)) ~accept:true;
+  check_case ~label:"pkh>bytes reject" artspb artspb.uplc_text
+    ~data:(spending_data (uB buyer_b)) ~accept:false
+
+let test_h2_mangled_names _ =
+  let var_src =
+    {|VARIANT V A:0:OK?:BOOL B:1 END
+: VALIDATE ( int v -- bool )
+  SWAP DROP CASE A OF DROP TRUE ENDOF B OF TRUE ENDOF ENDCASE ;
+ENTRY SPENDING VALIDATE
+|}
+  in
+  let arts = compile_source ~path:"mangle-var.4th" var_src in
+  check_case ~label:"variant OK? field" arts arts.uplc_text
+    ~data:(ctx ~inputs:[ own_input 0 [] ] ~outputs:[] ~sigs:[] ~range:full_range
+             ~redeemer:(uC 0 [ uC 0 [] ]) ~si:(scriptinfo_spending (uI 0)) ())
+    ~accept:true;
+  let adds = String.concat " " (List.init 70 (fun _ -> "1 +")) in
+  let shared_src =
+    Printf.sprintf
+      ": RELEASE-OK? ( int -- int ) %s ;\n\
+       : VALIDATE ( int data -- bool ) DROP DROP 0 RELEASE-OK? 70 = ;\n\
+       ENTRY SPENDING VALIDATE\n"
+      adds
+  in
+  let arts2 = compile_source ~path:"mangle-fn.4th" shared_src in
+  (match Lower.program_of_source ~path:"mangle-fn.4th" shared_src with
+   | Error ds ->
+       assert_failure (String.concat "; " (List.map D.to_string ds))
+   | Ok prog ->
+       assert_bool "shared fn name mangled"
+         (List.exists
+            (fun f -> f.IR.fn_name = "frth_release_x2D_ok_x3F_") prog.IR.fns));
+  check_case ~label:"shared RELEASE-OK?" arts2 arts2.uplc_text
+    ~data:(spending_data (uI 0)) ~accept:true
+
+let test_h3_error_paths _ =
+  let src =
+    ": VALIDATE ( int data -- bool ) DROP DROP ERROR ;\nENTRY SPENDING VALIDATE\n"
+  in
+  let arts = compile_source ~path:"top-error.4th" src in
+  check_case ~label:"top-level ERROR rejects" arts arts.uplc_text
+    ~data:(spending_data (uI 0)) ~accept:false;
+  let src2 =
+    ": VALIDATE ( int data -- bool ) DROP DROP TRUE IF ERROR ELSE ERROR THEN ;\nENTRY SPENDING VALIDATE\n"
+  in
+  let arts2 = compile_source ~path:"diverge-if.4th" src2 in
+  check_case ~label:"all-diverging IF rejects" arts2 arts2.uplc_text
+    ~data:(spending_data (uI 0)) ~accept:false
+
+let test_h4_tuck_lower _ =
+  let src =
+    ": VALIDATE ( int data -- bool ) DROP DROP 10 20 TUCK 20 = SWAP 10 = AND SWAP 20 = AND ;\nENTRY SPENDING VALIDATE\n"
+  in
+  let arts = compile_source ~path:"tuck.4th" src in
+  check_case ~label:"10 20 TUCK = 20 10 20" arts arts.uplc_text
+    ~data:(spending_data (uI 0)) ~accept:true
+
+let test_h5_case_default _ =
+  let src =
+    {|VARIANT ACT A:0:X:INT:Y:INT B:1 END
+: VALIDATE ( int act -- bool )
+  CASE B OF DROP TRUE ENDOF DEFAULT: DROP FALSE ENDCASE ;
+ENTRY SPENDING VALIDATE
+|}
+  in
+  let arts = compile_source ~path:"case-default.4th" src in
+  check_case ~label:"case default B arm" arts arts.uplc_text
+    ~data:(ctx ~inputs:[ own_input 0 [] ] ~outputs:[] ~sigs:[] ~range:full_range
+             ~redeemer:(uC 1 []) ~si:(scriptinfo_spending (uI 7)) ())
+    ~accept:true;
+  check_case ~label:"case default A via default" arts arts.uplc_text
+    ~data:(ctx ~inputs:[ own_input 0 [] ] ~outputs:[] ~sigs:[] ~range:full_range
+             ~redeemer:(uC 0 [ uI 1; uI 2 ]) ~si:(scriptinfo_spending (uI 7)) ())
+    ~accept:false
+
+let test_h7_string_escape_lower _ =
+  let src =
+    ": VALIDATE ( data data -- bool ) DROP DROP \"\\x41\" 0x41 = \"\\x41B\" 0x4142 = AND ;\nENTRY SPENDING VALIDATE\n"
+  in
+  let arts = compile_source ~path:"xesc.4th" src in
+  check_case ~label:"\\x41 escapes" arts arts.uplc_text
+    ~data:(spending_data (uC 0 [])) ~accept:true
+
+let test_m1_branching_dag _ =
+  let buf = Buffer.create 4096 in
+  Buffer.add_string buf ": B0 ( int -- int ) 1 + ;\n";
+  for i = 1 to 30 do
+    Buffer.add_string buf
+      (Printf.sprintf ": B%d ( int -- int ) TRUE IF B%d ELSE B%d THEN ;\n" i (i - 1) (i - 1))
+  done;
+  Buffer.add_string buf
+    ": VALIDATE ( int data -- bool ) DROP DROP 0 B30 1 = ;\nENTRY SPENDING VALIDATE\n";
+  (* Probe the sharing threshold: every prefix Bn must evaluate. *)
+  for n = 1 to 10 do
+    let b2 = Buffer.create 1024 in
+    Buffer.add_string b2 ": B0 ( int -- int ) 1 + ;\n";
+    for i = 1 to n do
+      Buffer.add_string b2
+        (Printf.sprintf ": B%d ( int -- int ) TRUE IF B%d ELSE B%d THEN ;\n" i (i - 1) (i - 1))
+    done;
+    Buffer.add_string b2
+      (Printf.sprintf ": VALIDATE ( int data -- bool ) DROP DROP 0 B%d 1 = ;\nENTRY SPENDING VALIDATE\n" n);
+    let a_n = compile_source ~path:"bn.4th" (Buffer.contents b2) in
+    assert_bool (Printf.sprintf "B%d evaluates" n)
+      (eval_accepts a_n (spending_data (uI 0)))
+  done;
+  let arts = compile_source ~path:"b30.4th" (Buffer.contents buf) in
+  check_case ~label:"B30 branching DAG" arts arts.uplc_text
+    ~data:(spending_data (uI 0)) ~accept:true;
+  (* W60 through the full compile pipeline (not just program_of_source). *)
+  ignore (compile_source ~path:"w60.4th" (bomb_source ~word:"W" ~juggle:false 60))
+
+let test_source_map_v3 _ =
+  let src = read_file (example_path "vesting.4th") in
+  (match
+     Lower.compile_source ~emit_source_map:true ~path:(example_path "vesting.4th") src
+   with
+  | Error ds ->
+      assert_failure (String.concat "; " (List.map D.to_string ds))
+  | Ok outcome -> (
+      match outcome.Cabol_backend.Compile.artifacts with
+      | None -> assert_failure "no artifacts for source-map compile"
+      | Some arts -> (
+          match arts.Cabol_backend.Backend_artifacts.source_map_v3 with
+          | None -> assert_failure "source_map_v3 must be present"
+          | Some text ->
+              let json = Yojson.Safe.from_string text in
+              let module J = Yojson.Safe.Util in
+              let sources = J.member "sources" json |> J.to_list in
+              assert_bool "source map sources non-empty"
+                (sources <> []);
+              assert_bool "source map filename non-empty"
+                (List.exists
+                   (fun s -> J.to_string s <> "" && includes (J.to_string s) "vesting")
+                   sources);
+              let mappings = J.member "mappings" json |> J.to_string in
+              assert_bool "source map mappings non-empty" (mappings <> ""))))
+
+let test_container_ingress _ =
+  let src =
+    {|RECORD D 0 ITEMS:LIST<LOV> END
+: VALIDATE ( d data -- bool ) DROP DROP TRUE ;
+ENTRY SPENDING VALIDATE
+|}
+  in
+  let arts = compile_source ~path:"list-guard.4th" src in
+  check_case ~label:"list<lov> negative rejected" arts arts.uplc_text
+    ~data:(spending_data (uC 0 [ uL [ uI 5; uI (-1) ] ])) ~accept:false;
+  check_case ~label:"list<lov> ok" arts arts.uplc_text
+    ~data:(spending_data (uC 0 [ uL [ uI 5 ] ])) ~accept:true;
+  let src2 =
+    {|RECORD D 0 M:MAP<LOV,INT> END
+: VALIDATE ( d data -- bool ) DROP DROP TRUE ;
+ENTRY SPENDING VALIDATE
+|}
+  in
+  let arts2 = compile_source ~path:"map-guard.4th" src2 in
+  check_case ~label:"map<lov,int> negative key rejected" arts2 arts2.uplc_text
+    ~data:(spending_data (uC 0 [ uM [ (uI (-1), uI 1) ] ])) ~accept:false;
+  check_case ~label:"map<lov,int> ok" arts2 arts2.uplc_text
+    ~data:(spending_data (uC 0 [ uM [ (uI 5, uI 1) ] ])) ~accept:true
+
+let test_params_pluc _ =
+  let path = example_path "mint_policy.4th" in
+  let source = read_file path in
+  let arts_wrong = compile_source ~params_sidecar:(owner_sidecar "0b") ~path source in
+  let owner = Bytes.make 28 '\x0a' in
+  let mint = U.Map [ (uB policy_b, U.Map [ (uB token_b, U.I (Z.of_int 1)) ]) ] in
+  let accept_ctx =
+    ctx ~inputs:[ own_input 0 [] ] ~outputs:[] ~sigs:[ owner ]
+      ~range:full_range ~redeemer:(uC 0 []) ~si:scriptinfo_minting ~mint ()
+  in
+  check_case ~label:"params roundtrip pluc" arts_wrong arts_wrong.uplc_text
+    ~data:accept_ctx ~accept:false
+
+let test_cli_smoke _ =
+  let exe =
+    Filename.concat (Filename.dirname Sys.executable_name)
+      "../../src/forthano/forthano_main.exe"
+  in
+  assert_bool "forthano_main.exe built" (Sys.file_exists exe);
+  let tmpbase =
+    Filename.temp_file ("forthano_cli_" ^ string_of_int (Unix.getpid ()) ^ "_") ""
+  in
+  let run args =
+    let cmd =
+      String.concat " "
+        (List.map Filename.quote (exe :: args))
+    in
+    Sys.command (cmd ^ " >/dev/null 2>/dev/null")
+  in
+  List.iter
+    (fun name ->
+      let code = run [ "compile"; example_path name ] in
+      assert_equal 0 code ~msg:("cli compile " ^ name))
+    [ "vesting.4th"; "escrow.4th"; "treasury_split.4th"; "payout_invariants.4th" ];
+  let out = tmpbase ^ ".uplc" in
+  assert_equal 0 (run [ "compile"; "-o"; out; example_path "vesting.4th" ]);
+  assert_bool "cli -o output written"
+    (Sys.file_exists out && (Unix.stat out).Unix.st_size > 0);
+  assert_bool "cli -O9 rejected" (run [ "compile"; "-O9"; example_path "vesting.4th" ] <> 0);
+  assert_bool "cli -Ofoo rejected"
+    (run [ "compile"; "-Ofoo"; example_path "vesting.4th" ] <> 0);
+  let mapout = tmpbase ^ "_sm.uplc" in
+  assert_equal 0
+    (run [ "compile"; "--source-map"; "-o"; mapout; example_path "vesting.4th" ]);
+  assert_bool "cli source map written" (Sys.file_exists (mapout ^ ".map"));
+  let sidecar = tmpbase ^ "_params.json" in
+  let oc = open_out_bin sidecar in
+  output_string oc (snd mint_sidecar);
+  close_out oc;
+  assert_equal 0
+    (run [ "compile"; "--params=" ^ sidecar; example_path "mint_policy.4th" ]);
+  assert_equal 0
+    (run [ "compile"; "--debug-labels"; example_path "vesting.4th" ]);
+  assert_equal 0 (run [ "check"; example_path "vesting.4th" ]);
+  let bomb = tmpbase ^ "_bomb.4th" in
+  let oc = open_out_bin bomb in
+  output_string oc (bomb_source ~word:"J" ~juggle:true 60);
+  close_out oc;
+  assert_bool "cli check catches lowering budget"
+    (run [ "check"; bomb ] <> 0)
+
+
 let () =
   run_test_tt_main
     ("forthano_lower" >:::
@@ -543,4 +881,17 @@ let () =
        "DO loop and FOLD-LIST" >:: test_do_and_fold_list;
        "params round-trip" >:: test_params_roundtrip;
        "shootout vectors" >:: test_shootout;
-       "IF join modifies slot" >:: test_if_join_modifies_slot ])
+       "IF join modifies slot" >:: test_if_join_modifies_slot;
+       "C5 DECODE word" >:: test_c5_decode_word;
+       "C6 truncating MOD" >:: test_c6_mod_truncating;
+       "C7 wire types" >:: test_c7_wire_types;
+       "H2 mangled names" >:: test_h2_mangled_names;
+       "H3 ERROR paths" >:: test_h3_error_paths;
+       "H4 TUCK lower" >:: test_h4_tuck_lower;
+       "H5 CASE DEFAULT" >:: test_h5_case_default;
+       "H7 string escape lower" >:: test_h7_string_escape_lower;
+       "M1 branching DAG B30/W60" >:: test_m1_branching_dag;
+       "source map v3" >:: test_source_map_v3;
+       "container ingress guards" >:: test_container_ingress;
+       "params pluc roundtrip" >:: test_params_pluc;
+       "CLI smoke" >:: test_cli_smoke ])

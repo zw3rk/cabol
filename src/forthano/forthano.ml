@@ -25,14 +25,11 @@ let check_diags ~path source =
   ds
 
 let program_of_source ~path source =
-  match parse_source ~path source with
-  | Error ds -> Error ds
-  | Ok _ ->
-      let (ds, ck_opt) = check_source ~path source in
-      (match ck_opt with
-      | None -> Error ds
-      | Some _ when Cabol_backend.Diagnostic.has_error ds -> Error ds
-      | Some ck -> Lower.build_program ck)
+  let (ds, ck_opt) = check_source ~path source in
+  match ck_opt with
+  | None -> Error ds
+  | Some _ when Cabol_backend.Diagnostic.has_error ds -> Error ds
+  | Some ck -> Lower.build_program ck
 
 let compile_source = Lower.compile_source
 

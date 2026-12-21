@@ -108,26 +108,26 @@ let lex ~path source =
           adv ();
           let e = source.[!i] in
           (match e with
-          | 'n' -> Buffer.add_char buf '\n'
-          | 't' -> Buffer.add_char buf '\t'
-          | 'r' -> Buffer.add_char buf '\r'
-          | '\\' -> Buffer.add_char buf '\\'
-          | '"' -> Buffer.add_char buf '"'
+          | 'n' -> Buffer.add_char buf '\n'; adv ()
+          | 't' -> Buffer.add_char buf '\t'; adv ()
+          | 'r' -> Buffer.add_char buf '\r'; adv ()
+          | '\\' -> Buffer.add_char buf '\\'; adv ()
+          | '"' -> Buffer.add_char buf '"'; adv ()
           | 'x' ->
               adv ();
-              if !i < n then begin
-                let h1 = source.[!i] in
-                adv ();
-                if !i < n then begin
-                  let h2 = source.[!i] in
-                  adv ();
-                  (match hexval h1, hexval h2 with
-                  | Some a, Some b -> Buffer.add_char buf (Char.chr (a * 16 + b))
-                  | _ -> ())
-                end
-              end
-          | other -> Buffer.add_char buf other);
-          adv ()
+              let bad () =
+                raise (Refuse ("FRTH-E-HEX", span_of l0 c0 !line !col,
+                                 "invalid or truncated \\xHH escape in string"))
+              in
+              if !i + 1 >= n then bad ();
+              let h1 = source.[!i] in
+              adv ();
+              let h2 = source.[!i] in
+              adv ();
+              (match hexval h1, hexval h2 with
+              | Some a, Some b -> Buffer.add_char buf (Char.chr (a * 16 + b))
+              | _ -> bad ())
+          | other -> Buffer.add_char buf other; adv ())
         end else (Buffer.add_char buf d; adv ())
       done;
       if not !closed then
@@ -137,6 +137,10 @@ let lex ~path source =
         { tok = TStr (Bytes.of_string (Buffer.contents buf));
           tok_span = span_of l0 c0 !line !col }
         :: !toks
+    end else if c = ')' then begin
+      let (l0, c0) = (!line, !col) in
+      adv ();
+      raise (Refuse ("FRTH-E-LEX", span_of l0 c0 !line !col, "unexpected ')'"))
     end else begin
       let (l0, c0) = (!line, !col) in
       let buf = Buffer.create 16 in

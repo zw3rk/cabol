@@ -29,6 +29,9 @@ type opts = {
   redeemer : string option;
   context : string option;
   params : string option;
+  emit_flat : bool;
+  json : bool;
+  source_map : bool;
 }
 
 let parse_args args =
@@ -40,6 +43,9 @@ let parse_args args =
   let redeemer = ref None in
   let context = ref None in
   let params = ref None in
+  let emit_flat = ref false in
+  let json = ref false in
+  let source_map = ref false in
   let file = ref None in
   let rec go = function
     | [] -> ()
@@ -51,25 +57,35 @@ let parse_args args =
             | Some _ -> stop 2 ("unexpected argument " ^ t))
           rest
     | ("-O0" | "-O1" | "-O2" | "-O3") as t :: rest -> level := t; go rest
-    | "-O" :: v :: rest -> level := "-O" ^ v; go rest
+    | "-O" :: v :: rest ->
+        if List.mem v [ "0"; "1"; "2"; "3" ] then (level := "-O" ^ v; go rest)
+        else stop 2 ("invalid optimization level -O" ^ v)
     | "-O" :: [] -> stop 2 "-O needs a level"
     | "--no-optimize" :: rest -> level := "-O0"; go rest
     | "-o" :: v :: rest -> output := Some v; go rest
+    | "-o" :: [] -> stop 2 "-o needs a value"
     | "--output" :: v :: rest -> output := Some v; go rest
+    | "--output" :: [] -> stop 2 "--output needs a value"
     | "--params" :: v :: rest -> params := Some v; go rest
+    | "--params" :: [] -> stop 2 "--params needs a value"
     | "--datum" :: v :: rest -> datum := Some v; go rest
+    | "--datum" :: [] -> stop 2 "--datum needs a value"
     | "--redeemer" :: v :: rest -> redeemer := Some v; go rest
+    | "--redeemer" :: [] -> stop 2 "--redeemer needs a value"
     | "--context" :: v :: rest -> context := Some v; go rest
+    | "--context" :: [] -> stop 2 "--context needs a value"
     | "--debug-labels" :: rest -> debug_labels := true; go rest
     | "--emit-uplc" :: rest -> go rest
-    | "--emit-flat" :: rest -> go rest
+    | "--emit-flat" :: rest -> emit_flat := true; go rest
     | "--pluc" :: rest -> pluc := true; go rest
-    | "--json" :: rest -> go rest
-    | "--source-map" :: rest -> go rest
-    | t :: rest when String.length t > 2 && String.sub t 0 2 = "-O" ->
-        level := t; go rest
+    | "--json" :: rest -> json := true; go rest
+    | "--source-map" :: rest -> source_map := true; go rest
+    | t :: _rest when String.length t > 2 && String.sub t 0 2 = "-O" ->
+        stop 2 ("invalid optimization level " ^ t)
     | t :: rest when String.length t > 3 && String.sub t 0 3 = "-o=" ->
         output := Some (String.sub t 3 (String.length t - 3)); go rest
+    | t :: rest when String.length t > 9 && String.sub t 0 9 = "--output=" ->
+        output := Some (String.sub t 9 (String.length t - 9)); go rest
     | t :: rest when String.length t > 9 && String.sub t 0 9 = "--params=" ->
         params := Some (String.sub t 9 (String.length t - 9)); go rest
     | t :: rest when String.length t > 8 && String.sub t 0 8 = "--datum=" ->
@@ -93,7 +109,8 @@ let parse_args args =
   in
   { file; level = !level; output = !output; debug_labels = !debug_labels;
     pluc = !pluc; datum = !datum; redeemer = !redeemer; context = !context;
-    params = !params }
+    params = !params; emit_flat = !emit_flat; json = !json;
+    source_map = !source_map }
 
 let sidecar_of opts =
   match opts.params with
@@ -105,6 +122,7 @@ let compile_opts opts =
   match
     Lower.compile_source ~optimization:opts.level
       ~debug_labels:opts.debug_labels
+      ?emit_source_map:(if opts.source_map then Some true else None)
       ?params_sidecar:(sidecar_of opts) ~path:opts.file source
   with
   | Error ds -> print_diags ds; stop 1 "compilation failed"
@@ -136,18 +154,64 @@ let main () =
   | _ :: "compile" :: rest ->
       let opts = parse_args rest in
       let art = compile_opts opts in
-      (match opts.output with
-      | Some p ->
-          (try Out_channel.with_open_bin p (fun oc -> output_string oc art.Cabol_backend.Backend_artifacts.uplc_text)
-           with Sys_error msg -> stop 1 ("cannot write " ^ p ^ ": " ^ msg))
-      | None -> print_string art.Cabol_backend.Backend_artifacts.uplc_text);
-      0
+      if opts.source_map then begin
+        let map_path =
+          match opts.output with
+          | Some p -> p ^ ".map"
+          | None -> opts.file ^ ".uplc.map"
+        in
+        (match art.Cabol_backend.Backend_artifacts.source_map_v3 with
+        | None -> stop 1 "compilation produced no source map"
+        | Some text ->
+            (try Out_channel.with_open_bin map_path (fun oc -> output_string oc text)
+             with Sys_error msg ->
+               stop 1 ("cannot write " ^ map_path ^ ": " ^ msg)))
+      end;
+      let text =
+        if opts.emit_flat then
+          (match
+             CE.flat_bytes_gated
+               ~target:Cabol_backend.Backend_config.Cardano_uplc_v3 art
+           with
+          | Some bytes -> Bytes.to_string bytes
+          | None ->
+              stop 1 "artifact cannot be encoded as Flat (gated encoder refused)")
+        else art.Cabol_backend.Backend_artifacts.uplc_text
+      in
+      if opts.json then begin
+        print_endline
+          (Yojson.Safe.to_string
+             (`Assoc [ ("uplc_text", `String text) ]));
+        0
+      end else begin
+        (match opts.output with
+        | Some p ->
+            (try Out_channel.with_open_bin p (fun oc -> output_string oc text)
+             with Sys_error msg -> stop 1 ("cannot write " ^ p ^ ": " ^ msg))
+        | None -> print_string text);
+        0
+      end
   | _ :: "check" :: rest ->
       let opts = parse_args rest in
       let source = read_file opts.file in
-      let (ds, _) = Check.check_source ~path:opts.file source in
-      print_diags ds;
-      if D.has_error ds then 1 else 0
+      let (ds, ck_opt) = Check.check_source ~path:opts.file source in
+      if D.has_error ds then (print_diags ds; 1)
+      else
+        (match ck_opt with
+        | None -> print_diags ds; 1
+        | Some ck -> (
+            match Lower.build_program ck with
+            | Error ds2 -> print_diags (ds @ ds2); 1
+            | Ok prog -> (
+                match sidecar_of opts with
+                | None -> print_diags ds; 0
+                | Some sc ->
+                    let tys =
+                      List.map (fun (n, ty, _) -> (n, ty)) ck.Check.ck_params
+                    in
+                    (match Lower.bind_sidecar ~param_tys:tys prog ~sidecar:sc with
+                    | Error ds3 -> print_diags ds3; 1
+                    | Ok _ -> print_diags ds; 0))))
   | _ :: (("eval" | "run") as sub) :: rest ->
       let opts = parse_args rest in
       let art = compile_opts opts in

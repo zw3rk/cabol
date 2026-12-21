@@ -81,16 +81,16 @@ let rec wire_ty_of t = function
                 { name = i.ti_name; constr_tag = i.ti_tag;
                   arity = IR.Exact_arity;
                   fields =
-                    List.map (fun (n, ft) -> (n, wire_ty_of t ft)) i.ti_fields }
+                    List.map (fun (n, ft) -> (mangle_id n, wire_ty_of t ft)) i.ti_fields }
           | Variant_kind | Enum_kind ->
               IR.TVariant
                 { name = i.ti_name;
                   arms =
                     List.map
                       (fun a ->
-                        { IR.arm_tag = a.ai_tag; arm_name = a.ai_name;
+                        { IR.arm_tag = a.ai_tag; arm_name = mangle_id a.ai_name;
                           arm_fields =
-                            List.map (fun (n, ft) -> (n, wire_ty_of t ft))
+                            List.map (fun (n, ft) -> (mangle_id n, wire_ty_of t ft))
                               a.ai_fields })
                       i.ti_arms }))
 
@@ -178,7 +178,8 @@ let is_special_word = function
   | _ -> false
 
 let is_reserved ln =
-  starts_with ln "cir_" || starts_with ln "cirjoin_"
+  starts_with ln "cir_" || starts_with ln "cirjoin_" || starts_with ln "fr_"
+  || starts_with ln "frth_" || starts_with ln "frth$" || starts_with ln "forthano$"
 
 let equal_fty a b = a = b
 
@@ -285,7 +286,7 @@ let join_slots ctx a b sp what =
   in
   match (a, b) with
   | S_intlit x, S_intlit y ->
-      Some (S_intlit (if Z.compare x y <= 0 then x else y))
+      if Z.equal x y then Some (S_intlit x) else Some (S_ty FInt)
   | S_intlit z, S_ty t | S_ty t, S_intlit z ->
       if fty_is_intlike t then (check_bounds ctx t z sp; Some (S_ty t))
       else mismatch ()
@@ -293,7 +294,7 @@ let join_slots ctx a b sp what =
       if fty_is_byteslike t then (check_hex_len ctx t h sp; Some (S_ty t))
       else mismatch ()
   | S_hex h1, S_hex h2 ->
-      if Bytes.length h1 = Bytes.length h2 then Some (S_hex h1) else mismatch ()
+      if Bytes.equal h1 h2 then Some (S_hex h1) else Some (S_ty FBytes)
   | S_ty x, S_ty y -> if equal_fty x y then Some (S_ty x) else mismatch ()
   | _ -> mismatch ()
 
@@ -390,36 +391,29 @@ let nominal_of_slot = function
   | S_ty t -> Some t
   | _ -> None
 
-let capped_mul x y = Z.mul x y
-
-let bits_ok z = Z.size z <= fold_bit_cap
+let bits_ok z = Z.numbits z <= fold_bit_cap
 
 let intlike_result ctx a b sp op =
-  (* Nominal result slot for a binary int-like op on slots a (below) b. *)
+  (* Nominal result slot for a binary int-like op on slots a (below) b.
+     Literal division by zero is diagnosed once by the caller. *)
   match (a, b) with
   | S_intlit x, S_intlit y ->
-      let r =
-        match op with
-        | "+" -> Z.add x y
-        | "-" -> Z.sub x y
-        | "*" -> capped_mul x y
-        | "/" when Z.equal y Z.zero ->
-            diag ctx "FRTH-E-DIV0" "literal division by zero" sp; Z.zero
-        | "mod" when Z.equal y Z.zero ->
-            diag ctx "FRTH-E-DIV0" "literal modulo by zero" sp; Z.zero
-        | "/" -> Z.div x y
-        | "mod" -> Z.rem x y
-        | _ -> Z.zero
-      in
-      if bits_ok x && bits_ok y && bits_ok r then S_intlit r else S_ty FInt
+      if not (bits_ok x && bits_ok y) then S_ty FInt
+      else begin
+        let r =
+          match op with
+          | "+" -> Z.add x y
+          | "-" -> Z.sub x y
+          | "*" -> Z.mul x y
+          | "/" -> if Z.equal y Z.zero then Z.zero else Z.div x y
+          | "mod" -> if Z.equal y Z.zero then Z.zero else Z.rem x y
+          | _ -> Z.zero
+        in
+        if bits_ok r then S_intlit r else S_ty FInt
+      end
   | S_intlit z, S_ty t | S_ty t, S_intlit z ->
       if fty_is_intlike t then begin
         check_bounds ctx t z sp;
-        if op = "/" || op = "mod" then begin
-          let divisor = if op = "/" || op = "mod" then z else z in
-          let _ = divisor in
-          ignore ()
-        end;
         S_ty t
       end else begin
         diag ctx "FRTH-E-TYPE-MIX"
@@ -502,6 +496,8 @@ and exec_case ctx t st stmt arms default_body =
               let payload =
                 List.map (fun (_, ft) -> S_ty ft) arm.ai_fields
               in
+              if List.length st_base.st_stack + List.length payload > max_depth then
+                diag ctx "FRTH-E-DEPTH" "symbolic stack exceeds 64 slots" asp;
               let arm_in = { st_base with st_stack = st_base.st_stack @ payload } in
               (match exec_seq ctx t (Some arm_in) body with
               | Some o -> outs := Some o :: !outs
@@ -551,43 +547,53 @@ and exec_do ctx t st stmt limit body =
           diag ctx "FRTH-E-NAME"
             (Printf.sprintf "DO limit %s is not a PARAM" wn) wsp));
   let body_in = { st with st_loop = st.st_loop + 1 } in
+  let join_loop entry out =
+    if List.length out.st_ret <> List.length entry.st_ret then
+      diag ctx "FRTH-E-RSTACK" "DO loop body must preserve return stack" sp;
+    if List.length out.st_stack <> List.length entry.st_stack then
+      diag ctx "FRTH-E-LOOP"
+        "DO loop body must be stack-invariant at the loop head" sp;
+    let joined_ret =
+      if List.length out.st_ret = List.length entry.st_ret then begin
+        let rec go acc = function
+          | [], [] -> List.rev acc
+          | x :: xs, y :: ys -> (
+              match join_slots ctx x y sp "DO" with
+              | Some s -> go (s :: acc) (xs, ys)
+              | None ->
+                  diag ctx "FRTH-E-RSTACK"
+                    "DO loop body must preserve return-stack slots" sp;
+                  go (x :: acc) (xs, ys))
+          | _ -> entry.st_ret
+        in
+        go [] (entry.st_ret, out.st_ret)
+      end else entry.st_ret
+    in
+    let joined_stack =
+      if List.length out.st_stack = List.length entry.st_stack then
+        join_slot_lists ctx "DO" entry.st_stack out.st_stack sp
+      else entry.st_stack
+    in
+    { entry with st_stack = joined_stack; st_ret = joined_ret }
+  in
+  (* Fixed point: re-run the body once if any slot widened, so the
+     returned state is stable under the body. *)
+  let rec iterate entry fuel =
+    match exec_seq ctx t (Some entry) body with
+    | None -> entry
+    | Some out ->
+        let joined = join_loop entry out in
+        if fuel > 0 && joined.st_stack <> entry.st_stack then iterate joined (fuel - 1)
+        else joined
+  in
   match exec_seq ctx t (Some body_in) body with
   | None -> Some st
   | Some out ->
-      if List.length out.st_ret <> List.length st.st_ret then
-        diag ctx "FRTH-E-RSTACK" "DO loop body must preserve return stack" sp
-      else begin
-        let rec check_ret = function
-          | [], [] -> ()
-          | x :: xs, y :: ys ->
-              (match join_slots ctx x y sp "DO" with
-              | Some _ -> ()
-              | None ->
-                  diag ctx "FRTH-E-RSTACK"
-                    "DO loop body must preserve return-stack slots" sp);
-              check_ret (xs, ys)
-          | _ -> ()
-        in
-        check_ret (st.st_ret, out.st_ret)
-      end;
-      if List.length out.st_stack <> List.length st.st_stack then
-        diag ctx "FRTH-E-LOOP"
-          "DO loop body must be stack-invariant at the loop head" sp
-      else begin
-        let rec check_stack = function
-          | [], [] -> ()
-          | x :: xs, y :: ys ->
-              (match join_slots ctx x y sp "DO" with
-              | Some _ -> ()
-              | None ->
-                  diag ctx "FRTH-E-LOOP"
-                    "DO loop body must be stack-invariant at the loop head" sp);
-              check_stack (xs, ys)
-          | _ -> ()
-        in
-        check_stack (st.st_stack, out.st_stack)
-      end;
-      Some st
+      let joined = join_loop body_in out in
+      let joined =
+        if joined.st_stack <> body_in.st_stack then iterate joined 1 else joined
+      in
+      Some { joined with st_loop = st.st_loop }
 
 and exec_fold ctx t st stmt kind body =
   let sp = stmt.s_span in
@@ -610,27 +616,62 @@ and exec_fold ctx t st stmt kind body =
         (base, elem)
   in
   let body_in = { acc_state with st_folds = elem_ty :: acc_state.st_folds } in
+  let join_fold entry out =
+    if List.length out.st_ret <> List.length entry.st_ret then
+      diag ctx "FRTH-E-RSTACK" "fold body must preserve return stack" sp
+    else begin
+      let rec check_ret = function
+        | [], [] -> ()
+        | x :: xs, y :: ys ->
+            (match join_slots ctx x y sp "FOLD" with
+            | Some _ -> ()
+            | None ->
+                diag ctx "FRTH-E-RSTACK"
+                  "fold body must preserve return-stack slots" sp);
+            check_ret (xs, ys)
+        | _ -> ()
+      in
+      check_ret (entry.st_ret, out.st_ret)
+    end;
+    if List.length out.st_stack <> List.length entry.st_stack then
+      diag ctx "FRTH-E-LOOP" "fold body must be stack-invariant" sp;
+    let joined_stack =
+      if List.length out.st_stack = List.length entry.st_stack then
+        join_slot_lists ctx "FOLD" entry.st_stack out.st_stack sp
+      else entry.st_stack
+    in
+    let joined_ret =
+      if List.length out.st_ret = List.length entry.st_ret then begin
+        let rec go acc = function
+          | [], [] -> List.rev acc
+          | x :: xs, y :: ys -> (
+              match join_slots ctx x y sp "FOLD" with
+              | Some s -> go (s :: acc) (xs, ys)
+              | None -> go (x :: acc) (xs, ys))
+          | _ -> entry.st_ret
+        in
+        go [] (entry.st_ret, out.st_ret)
+      end else entry.st_ret
+    in
+    { entry with st_stack = joined_stack; st_ret = joined_ret }
+  in
+  let rec iterate entry fuel =
+    match exec_seq ctx t (Some entry) body with
+    | None -> entry
+    | Some out ->
+        let joined = join_fold entry out in
+        if fuel > 0 && joined.st_stack <> entry.st_stack then
+          iterate joined (fuel - 1)
+        else joined
+  in
   match exec_seq ctx t (Some body_in) body with
   | None -> Some acc_state
   | Some out ->
-      if List.length out.st_ret <> List.length acc_state.st_ret then
-        diag ctx "FRTH-E-RSTACK" "fold body must preserve return stack" sp;
-      (if List.length out.st_stack <> List.length acc_state.st_stack then
-         diag ctx "FRTH-E-LOOP" "fold body must be stack-invariant" sp
-       else begin
-         let rec chk = function
-           | [], [] -> ()
-           | x :: xs, y :: ys ->
-               (match join_slots ctx x y sp "FOLD" with
-               | Some _ -> ()
-               | None ->
-                   diag ctx "FRTH-E-LOOP" "fold body must be stack-invariant" sp);
-               chk (xs, ys)
-           | _ -> ()
-         in
-         chk (acc_state.st_stack, out.st_stack)
-       end);
-      Some acc_state
+      let joined = join_fold body_in out in
+      let joined =
+        if joined.st_stack <> body_in.st_stack then iterate joined 1 else joined
+      in
+      Some { joined with st_folds = acc_state.st_folds }
 
 and exec_word ctx t st w sp =
   let ln = lower w in
@@ -660,6 +701,8 @@ and exec_word ctx t st w sp =
         Some (push_slots ctx st [ S_ty FInt ] sp)
     | _ :: _ -> Some (push_slots ctx st [ S_ty FInt ] sp))
   end else if ln = ">r" then begin
+    if List.length st.st_ret >= max_depth then
+      diag ctx "FRTH-E-DEPTH" "return stack exceeds 64 slots" sp;
     let (st1, taken) = pop_any ctx st 1 sp ">R" in
     Some { st1 with st_ret = st1.st_ret @ taken }
   end else if ln = "r>" then begin
@@ -733,7 +776,12 @@ and exec_word ctx t st w sp =
               diag ctx "FRTH-E-TYPE-MIX"
                 (Printf.sprintf "%s needs one nominal integer type" what) sp
         | _ ->
-            ignore (join_slots ctx a b sp what))
+            (match join_slots ctx a b sp what with
+            | Some (S_intlit _) -> ()
+            | Some (S_ty t) when fty_is_intlike t -> ()
+            | _ ->
+                diag ctx "FRTH-E-TYPE-MIX"
+                  (Printf.sprintf "%s needs integer-like operands" what) sp))
     | _ -> ());
     Some (push_slots ctx st1 [ S_ty FBool ] sp)
   end else if ln = "=" || ln = "<>" then begin
@@ -765,9 +813,15 @@ and exec_word ctx t st w sp =
   end else if starts_with ln ">" && String.length ln > 1 then
     exec_projection ctx t st ln sp
   else if starts_with ln "decode-" then begin
+    let plen = String.length "decode-" in
     let type_lower =
-      String.sub ln (String.length "decode-") (String.length ln - 8)
+      if String.length ln <= plen then ""
+      else String.sub ln plen (String.length ln - plen)
     in
+    if type_lower = "" then begin
+      diag ctx "FRTH-E-NAME" (what ^ " : unknown generated decode word") sp;
+      Some st
+    end else
     (match find_type t type_lower with
     | Some _ ->
         let (st1, _) = pop_expect ctx st [ FData ] sp what in
@@ -833,8 +887,8 @@ and exec_juggling ctx st ln sp =
       let (b, t) = pick 2 in
       (match t with [ _; c ] -> push_slots ctx b [ c ] sp | _ -> b)
   | "tuck" ->
-      let (b, t) = pick 3 in
-      (match t with [ a; c; d ] -> push_slots ctx b [ d; a; c; d ] sp | _ -> b)
+      let (b, t) = pick 2 in
+      (match t with [ a; c ] -> push_slots ctx b [ c; a; c ] sp | _ -> b)
   | "2dup" ->
       let (_, t) = pick 2 in
       push_slots ctx st t sp
@@ -1004,6 +1058,22 @@ let check_source ~path source =
                    diag ctx "FRTH-E-PARSE"
                      "ENUM arms cannot carry payload fields" a.ad_span)
                td.td_arms);
+          let check_field_list (fields : field_decl list) =
+            List.iter
+              (fun (f : field_decl) ->
+                if f.fd_name = "" || f.fd_ty_name = "" then
+                  diag ctx "FRTH-E-PARSE" "empty field or type name" f.fd_span)
+              fields;
+            let names = List.map (fun f -> f.fd_lower) fields in
+            if List.length names <> List.length (List.sort_uniq compare names) then
+              diag ctx "FRTH-E-DUP"
+                (Printf.sprintf "duplicate field name in %s" td.td_name) td.td_span
+          in
+          check_field_list td.td_fields;
+          List.iter (fun (a : arm_decl) -> check_field_list a.ad_fields) td.td_arms;
+          if td.td_kind <> Record_kind && td.td_arms = [] then
+            diag ctx "FRTH-E-CODEC"
+              (Printf.sprintf "%s needs at least one arm" td.td_name) td.td_span;
           let tags = List.map (fun a -> a.ai_tag) arms in
           if List.length tags <> List.length (List.sort_uniq compare tags) then
             diag ctx "FRTH-E-DUP"
@@ -1052,6 +1122,105 @@ let check_source ~path source =
              Hashtbl.replace state ln 2)
        in
        Hashtbl.iter (fun ln _ -> visit ln prog.prog_span) types);
+      (* schema expansion bounds: depth <= 16, expanded nodes <= 1024 *)
+      (let depth_memo : (string, int) Hashtbl.t = Hashtbl.create 32 in
+       let node_memo : (string, int) Hashtbl.t = Hashtbl.create 32 in
+       let visiting : (string, unit) Hashtbl.t = Hashtbl.create 32 in
+       let sat_add a b = if a + b > 1024 then 1025 else a + b in
+       let rec named_depth ln =
+         match Hashtbl.find_opt depth_memo ln with
+         | Some d -> d
+         | None ->
+             if Hashtbl.mem visiting ln then 1000
+             else begin
+               Hashtbl.replace visiting ln ();
+               let d =
+                 match find_type t ln with
+                 | None -> 1
+                 | Some i ->
+                     let fields_depth =
+                       List.fold_left
+                         (fun acc (_, ft) -> max acc (ty_depth ft)) 0 i.ti_fields
+                     in
+                     let arms_depth =
+                       List.fold_left
+                         (fun acc a ->
+                           List.fold_left
+                             (fun acc2 (_, ft) -> max acc2 (ty_depth ft)) acc
+                             a.ai_fields)
+                         fields_depth i.ti_arms
+                     in
+                     1 + arms_depth
+               in
+               Hashtbl.remove visiting ln;
+               Hashtbl.replace depth_memo ln d;
+               d
+             end
+       and ty_depth = function
+         | FList e -> 1 + ty_depth e
+         | FMap (k, v) -> 1 + max (ty_depth k) (ty_depth v)
+         | FNamed ln -> named_depth ln
+         | _ -> 1
+       in
+       let rec named_nodes ln =
+         match Hashtbl.find_opt node_memo ln with
+         | Some n -> n
+         | None ->
+             if Hashtbl.mem visiting ln then 1025
+             else begin
+               Hashtbl.replace visiting ln ();
+               let n =
+                 match find_type t ln with
+                 | None -> 1
+                 | Some i ->
+                     let from_fields =
+                       List.fold_left (fun acc (_, ft) -> sat_add acc (ty_nodes ft))
+                         0 i.ti_fields
+                     in
+                     let from_arms =
+                       List.fold_left
+                         (fun acc a ->
+                           List.fold_left
+                             (fun acc2 (_, ft) -> sat_add acc2 (ty_nodes ft)) acc
+                             a.ai_fields)
+                         from_fields i.ti_arms
+                     in
+                     sat_add 1 from_arms
+               in
+               Hashtbl.remove visiting ln;
+               Hashtbl.replace node_memo ln n;
+               n
+             end
+       and ty_nodes = function
+         | FList e -> sat_add 1 (ty_nodes e)
+         | FMap (k, v) -> sat_add 1 (sat_add (ty_nodes k) (ty_nodes v))
+         | FNamed ln -> named_nodes ln
+         | _ -> 1
+       in
+       let span_of_type ln =
+         match List.find_opt (fun (td : type_decl) -> td.td_lower = ln) prog.prog_types with
+         | Some td -> td.td_span
+         | None -> prog.prog_span
+       in
+       let check_bounds_ty ty sp =
+         if ty_depth ty > 16 || ty_nodes ty > 1024 then
+           diag ctx "FRTH-E-CODEC"
+             "schema expansion exceeds depth 16 / 1024 nodes" sp
+       in
+       Hashtbl.iter
+         (fun ln _ ->
+           if ln <> "mint-entry" then check_bounds_ty (FNamed ln) (span_of_type ln))
+         types;
+       List.iter
+         (fun (p : param_decl) ->
+           check_bounds_ty
+             (match List.assoc_opt p.pd_lower
+                      (List.map (fun (n, ty, _) -> (n, ty)) t.ck_params) with
+             | Some ty -> ty
+             | None -> FInt)
+             p.pd_span)
+         prog.prog_params;
+       ());
       (* projections from records (incl. the internal mint entry) *)
       let projections = ref [] in
       let add_projections (i : type_info) =
@@ -1094,12 +1263,42 @@ let check_source ~path source =
         types;
       t.ck_enum_lits := !enum_lits;
       (* params (SUB-PARAM-1): name+type only *)
+      let valid_param_name s =
+        let n = String.length s in
+        let first_ok =
+          n > 0
+          && ((s.[0] >= 'a' && s.[0] <= 'z') || (s.[0] >= 'A' && s.[0] <= 'Z')
+              || s.[0] = '_')
+        in
+        let rest_ok =
+          let rec go i =
+            i >= n
+            || ((s.[i] >= 'a' && s.[i] <= 'z') || (s.[i] >= 'A' && s.[i] <= 'Z')
+                || (s.[i] >= '0' && s.[i] <= '9') || s.[i] = '_' || s.[i] = '-')
+               && go (i + 1)
+          in
+          go 1
+        in
+        first_ok && rest_ok
+      in
       let params =
         List.map
           (fun (p : param_decl) ->
             if is_reserved p.pd_lower then
               diag ctx "FRTH-E-RESERVED"
                 (Printf.sprintf "param name %s is reserved" p.pd_name) p.pd_span;
+            if not (valid_param_name p.pd_name) then
+              diag ctx "FRTH-E-NAME"
+                (Printf.sprintf "invalid PARAM name %s" p.pd_name) p.pd_span;
+            if Option.is_some (List.assoc_opt p.pd_lower !enum_lits) then
+              diag ctx "FRTH-E-DUP"
+                (Printf.sprintf "PARAM %s collides with an enum/variant literal"
+                   p.pd_name)
+                p.pd_span;
+            if Option.is_some (prim_effect p.pd_lower) || is_juggling p.pd_lower
+               || is_special_word p.pd_lower then
+              diag ctx "FRTH-E-DUP"
+                (Printf.sprintf "PARAM %s shadows a primitive" p.pd_name) p.pd_span;
             (p.pd_lower, parse_ty_name ctx t p.pd_ty_name p.pd_span, p.pd_span))
           prog.prog_params
       in
@@ -1120,9 +1319,17 @@ let check_source ~path source =
           if is_reserved ln then
             diag ctx "FRTH-E-RESERVED"
               (Printf.sprintf "word name %s is reserved" wd.wd_name) wd.wd_span;
+          let control_keywords =
+            [ "true"; "false"; "if"; "else"; "then"; "case"; "of"; "endof";
+              "default"; "default:"; "otherwise"; "endcase"; "do"; "loop";
+              "fold-tx-outputs"; "fold-tx-mint"; "fold-tx-inputs"; "fold-list";
+              "endfold"; "begin"; "until"; ";"; ":"; "record"; "variant";
+              "enum"; "param"; "entry"; "invariant"; "end" ]
+          in
           let shadow_prim =
             Option.is_some (prim_effect ln) || is_juggling ln
-            || is_special_word ln
+            || is_special_word ln || List.mem ln control_keywords
+            || starts_with ln ">" || starts_with ln "decode-"
             || List.mem ln (List.map (fun (n, _, _) -> n) params)
             || Option.is_some (List.assoc_opt ln !enum_lits)
           in

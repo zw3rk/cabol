@@ -8,7 +8,7 @@
 (library
  (name cabol_adabasic)
  (public_name cabol.adabasic)
- (libraries cabol.backend cabol.blaster cabol.common cabol.kernel cabol.cps cabol.midnight unix
+ (libraries cabol.backend cabol.blaster cabol.common cabol.kernel cabol.cps cabol.midnight
   zarith)
  (modules adabasic basic_ast basic_lex basic_parse basic_check basic_v3 basic_lower
   midnight_syntax midnight_check midnight_privacy_syntax

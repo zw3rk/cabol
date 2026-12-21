@@ -1,5 +1,6 @@
-(** Forthano source tree. Spans are 0-based [Diagnostic.loc] everywhere;
-    identifiers preserve original casing, lookups fold to lower case. *)
+(** Forthano source tree. Spans use 1-based lines and 0-based columns
+    ([Diagnostic.loc]); identifiers preserve original casing, lookups
+    fold to lower case. *)
 
 type span = Cabol_backend.Diagnostic.loc
 
@@ -10,6 +11,20 @@ let lower = String.lowercase_ascii
 let starts_with s p =
   let n = String.length p in
   String.length s >= n && String.sub s 0 n = p
+
+(** Bijective ASCII-identifier mangler for UPLC variable/field names:
+    [_] -> [__], [a-z0-9] kept, any other char -> [_xHH_]. *)
+let mangle_id s =
+  let buf = Buffer.create (String.length s + 8) in
+  String.iter
+    (fun c ->
+      if c = '_' then Buffer.add_string buf "__"
+      else if (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') then
+        Buffer.add_char buf c
+      else if c >= 'A' && c <= 'Z' then Buffer.add_char buf (Char.lowercase_ascii c)
+      else Buffer.add_string buf (Printf.sprintf "_x%02X_" (Char.code c)))
+    s;
+  Buffer.contents buf
 
 (** Nominal slot types as written in sources. [FNamed] is the lower-cased
     name of a user RECORD/VARIANT/ENUM (resolved by the checker). *)

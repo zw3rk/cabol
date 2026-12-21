@@ -148,6 +148,146 @@ let test_div0 _ =
           {|RECORD D 0 X:INT END
 : VALIDATE ( d data -- bool ) DROP DROP 1 0 / DROP TRUE ;|}))
 
+let test_c2_reserved_prefix _ =
+  assert_bool "FR_REDEEMER param reserved"
+    (has_code "FRTH-E-RESERVED"
+       (prog
+          {|PARAM FR_REDEEMER PKH
+RECORD D 0 X:INT END
+: VALIDATE ( d pkh -- bool ) DROP DROP FR_REDEEMER SIGNED-BY? ;|}));
+  assert_bool "frth_ param reserved"
+    (has_code "FRTH-E-RESERVED"
+       (prog
+          {|PARAM FRTH_OWNER PKH
+RECORD D 0 X:INT END
+: VALIDATE ( d pkh -- bool ) DROP DROP TRUE ;|}));
+  assert_bool "frth$ word reserved"
+    (has_code "FRTH-E-RESERVED"
+       (prog
+          {|RECORD D 0 X:INT END
+: FRTH$FOO ( int -- int ) ;
+: VALIDATE ( d data -- bool ) DROP DROP TRUE ;|}))
+
+let test_c3_schema_bounds _ =
+  let buf = Buffer.create 1024 in
+  Buffer.add_string buf "RECORD R0 0 A:LOV B:LOV END\n";
+  for i = 1 to 30 do
+    Buffer.add_string buf
+      (Printf.sprintf "RECORD R%d 0 A:R%d B:R%d END\n" i (i - 1) (i - 1))
+  done;
+  Buffer.add_string buf
+    ": VALIDATE ( r30 data -- bool ) DROP DROP TRUE ;\nENTRY SPENDING VALIDATE\n";
+  assert_bool "schema DAG bounded"
+    (has_code "FRTH-E-CODEC" (Buffer.contents buf))
+
+let test_c4_join_and_loop_soundness _ =
+  assert_bool "BAD-BPS refused"
+    (has_code "FRTH-E-TYPE-MIX"
+       (prog
+          {|RECORD D 0 X:INT END
+: BAD-BPS ( bool -- bps ) IF 999999 ELSE 5 THEN ;
+: VALIDATE ( d data -- bool ) DROP DROP TRUE BAD-BPS DROP TRUE ;|}));
+  assert_bool "SMUGGLE-BPS refused"
+    (has_code "FRTH-E-TYPE-MIX"
+       (prog
+          {|RECORD D 0 X:INT END
+: SMUGGLE-BPS ( int -- bps ) 0 1 0 DO DROP DUP LOOP NIP ;
+: VALIDATE ( d data -- bool ) DROP DROP 7 SMUGGLE-BPS DROP TRUE ;|}));
+  assert_bool "OVERFLOW-BPS refused"
+    (has_code "FRTH-E-TYPE-MIX"
+       (prog
+          {|RECORD D 0 X:INT END
+: OVERFLOW-BPS ( -- bps ) 0 100 0 DO 1000 + LOOP ;
+: VALIDATE ( d data -- bool ) DROP DROP OVERFLOW-BPS DROP TRUE ;|}))
+
+let test_h4_tuck _ =
+  no_error "TUCK two-input"
+    (prog
+       {|RECORD D 0 X:INT END
+: F ( int int -- int int int ) TUCK ;
+: VALIDATE ( d data -- bool ) DROP DROP 1 2 F DROP DROP DROP TRUE ;|})
+
+let test_h6_fold_rstack _ =
+  assert_bool "fold return-stack slot mismatch"
+    (has_code "FRTH-E-RSTACK"
+       (prog
+          {|RECORD D 0 X:INT END
+: VALIDATE ( int data -- bool )
+  DROP DROP 1 >R
+  0 FOLD-TX-OUTPUTS R> DROP TRUE >R ENDFOLD
+  DROP R> 0= ;|}))
+
+let test_m3_ordering _ =
+  assert_bool "hex ordering refused"
+    (has_code "FRTH-E-TYPE-MIX"
+       (prog
+          {|RECORD D 0 X:INT END
+: VALIDATE ( d data -- bool ) DROP DROP 0x01 0x02 < DROP TRUE ;|}));
+  assert_bool "pkh ordering refused"
+    (has_code "FRTH-E-TYPE-MIX"
+       (prog
+          {|RECORD D 0 H:PKH END
+: VALIDATE ( d data -- bool ) DROP >H 0x00000000000000000000000000000000000000000000000000000000 < DROP TRUE ;|}))
+
+let test_m4_validations _ =
+  assert_bool "duplicate record field"
+    (has_code "FRTH-E-DUP"
+       (prog
+          {|RECORD R 0 X:INT X:PKH END
+: VALIDATE ( r data -- bool ) DROP DROP TRUE ;|}));
+  assert_bool "duplicate variant field"
+    (has_code "FRTH-E-DUP"
+       (prog
+          {|VARIANT V A:0:X:INT:X:INT B:1 END
+: VALIDATE ( int v -- bool ) DROP DROP TRUE ;|}));
+  assert_bool "zero-arm variant"
+    (has_code "FRTH-E-CODEC"
+       (prog
+          {|VARIANT V END
+: VALIDATE ( int data -- bool ) DROP DROP TRUE ;|}));
+  assert_bool "zero-arm enum"
+    (has_code "FRTH-E-CODEC"
+       (prog
+          {|ENUM E END
+: VALIDATE ( int data -- bool ) DROP DROP TRUE ;|}));
+  assert_bool "keyword shadow IF"
+    (has_code "FRTH-E-DUP"
+       (prog
+          {|RECORD D 0 X:INT END
+: IF ( int -- int ) ;
+: VALIDATE ( d data -- bool ) DROP DROP TRUE ;|}));
+  assert_bool "projection shadow >FOO"
+    (has_code "FRTH-E-DUP"
+       (prog
+          {|RECORD D 0 X:INT END
+: >FOO ( int -- int ) ;
+: VALIDATE ( d data -- bool ) DROP DROP TRUE ;|}));
+  assert_bool "decode shadow"
+    (has_code "FRTH-E-DUP"
+       (prog
+          {|RECORD D 0 X:INT END
+: DECODE-D ( data -- d ) ;
+: VALIDATE ( d data -- bool ) DROP DROP TRUE ;|}));
+  assert_bool "param collides with enum literal"
+    (has_code "FRTH-E-DUP"
+       (prog
+          {|ENUM E A:0 B:1 END
+PARAM A INT
+: VALIDATE ( int data -- bool ) DROP DROP TRUE ;|}));
+  assert_bool "invalid param name"
+    (has_code "FRTH-E-NAME"
+       (prog
+          {|PARAM BAD?NAME INT
+: VALIDATE ( int data -- bool ) DROP DROP TRUE ;|}))
+
+let test_c5_decode_empty _ =
+  assert_bool "DECODE- refused cleanly"
+    (has_code "FRTH-E-NAME"
+       (prog
+          {|RECORD D 0 X:INT END
+: VALIDATE ( data data -- bool ) DROP DECODE- DROP TRUE ;|}))
+
+
 let () =
   run_test_tt_main
     ("forthano_check" >:::
@@ -163,4 +303,12 @@ let () =
        "CASE payloads and exhaustiveness" >:: test_case;
        "fold invariant" >:: test_fold_invariant;
        "recursion and names" >:: test_recursion_and_names;
-       "literal div0" >:: test_div0 ])
+       "literal div0" >:: test_div0;
+       "C2 reserved prefixes" >:: test_c2_reserved_prefix;
+       "C3 schema bounds" >:: test_c3_schema_bounds;
+       "C4 join/loop soundness" >:: test_c4_join_and_loop_soundness;
+       "H4 TUCK" >:: test_h4_tuck;
+       "H6 fold return stack" >:: test_h6_fold_rstack;
+       "M3 ordering" >:: test_m3_ordering;
+       "M4 validations" >:: test_m4_validations;
+       "C5 DECODE- empty" >:: test_c5_decode_empty ])

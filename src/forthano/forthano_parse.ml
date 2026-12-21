@@ -17,7 +17,7 @@ let cur_span p =
   if p.pos < Array.length p.toks then p.toks.(p.pos).tok_span
   else if Array.length p.toks > 0 then
     p.toks.(Array.length p.toks - 1).tok_span
-  else mk_span p.path 1 1 1 1
+  else mk_span p.path 1 0 1 0
 
 let fail p code msg = raise (Refuse (code, cur_span p, msg))
 
@@ -114,7 +114,7 @@ let parse_variant p ~is_enum =
       let parts = split_on_char ':' w in
       match parts with
       | arm_name :: tag_s :: rest
-        when arm_name <> "" && is_int_text tag_s && (is_enum || true) ->
+        when arm_name <> "" && is_int_text tag_s ->
           flush ();
           let tag_z = Z.of_string tag_s in
           if Z.compare tag_z (Z.of_int 1000000) > 0 || Z.compare tag_z Z.zero < 0 then
@@ -163,11 +163,15 @@ let parse_effect p =
   match next p with
   | { tok = TParen words; tok_span = sp } ->
       let rec split acc_ins = function
-        | [] -> (List.rev acc_ins, [])
-        | "--" :: rest -> (List.rev acc_ins, rest)
-        | w :: rest -> split ((w, sp) :: acc_ins) rest
+        | [] -> (List.rev acc_ins, [], false)
+        | "--" :: rest -> (List.rev acc_ins, rest, true)
+        | w :: rest ->
+            let (ins, outs, saw) = split ((w, sp) :: acc_ins) rest in
+            (ins, outs, saw)
       in
-      let (ins, out_words) = split [] words in
+      let (ins, out_words, saw_sep) = split [] words in
+      if not saw_sep then
+        raise (Refuse ("FRTH-E-EFFECT", sp, "stack effect must contain --"));
       if List.exists (fun w -> w = "--") out_words then
         raise (Refuse ("FRTH-E-EFFECT", sp, "stack effect has multiple --"));
       { eff_in = ins;
@@ -335,7 +339,7 @@ let parse_source ~path source =
       prog_invariants = List.rev !invariants;
       prog_span =
         (if Array.length p.toks > 0 then p.toks.(0).tok_span
-         else mk_span path 1 1 1 1) }
+         else mk_span path 1 0 1 0) }
   in
   let rec top () =
     match peek p with
