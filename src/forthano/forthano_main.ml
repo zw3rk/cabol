@@ -167,21 +167,36 @@ let main () =
              with Sys_error msg ->
                stop 1 ("cannot write " ^ map_path ^ ": " ^ msg)))
       end;
-      let text =
+      let (text, flat_hex) =
         if opts.emit_flat then
           (match
              CE.flat_bytes_gated
                ~target:Cabol_backend.Backend_config.Cardano_uplc_v3 art
            with
-          | Some bytes -> Bytes.to_string bytes
+          | Some bytes ->
+              let hex =
+                String.concat ""
+                  (List.init (Bytes.length bytes) (fun i ->
+                       Printf.sprintf "%02x" (Bytes.get_uint8 bytes i)))
+              in
+              (Bytes.to_string bytes, Some hex)
           | None ->
               stop 1 "artifact cannot be encoded as Flat (gated encoder refused)")
-        else art.Cabol_backend.Backend_artifacts.uplc_text
+        else (art.Cabol_backend.Backend_artifacts.uplc_text, None)
       in
       if opts.json then begin
-        print_endline
-          (Yojson.Safe.to_string
-             (`Assoc [ ("uplc_text", `String text) ]));
+        let payload =
+          Yojson.Safe.to_string
+            (`Assoc
+               (match flat_hex with
+               | Some hex -> [ ("flat_hex", `String hex) ]
+               | None -> [ ("uplc_text", `String text) ]))
+        in
+        (match opts.output with
+        | Some p ->
+            (try Out_channel.with_open_bin p (fun oc -> output_string oc (payload ^ "\n"))
+             with Sys_error msg -> stop 1 ("cannot write " ^ p ^ ": " ^ msg))
+        | None -> print_endline payload);
         0
       end else begin
         (match opts.output with

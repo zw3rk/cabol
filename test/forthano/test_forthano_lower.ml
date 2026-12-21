@@ -819,6 +819,84 @@ let test_params_pluc _ =
   check_case ~label:"params roundtrip pluc" arts_wrong arts_wrong.uplc_text
     ~data:accept_ctx ~accept:false
 
+let test_new_h1_sim_case _ =
+  let src1 =
+    {|ENUM E A:0 B:1 END
+: VALIDATE ( e data -- bool )
+  DROP TRUE IF CASE A OF ERROR ENDOF B OF ERROR ENDOF ENDCASE ELSE DROP TRUE THEN ;
+ENTRY SPENDING VALIDATE
+|}
+  in
+  let arts1 = compile_source ~path:"h1-if.4th" src1 in
+  check_case ~label:"H1 all-diverging CASE in IF (A)" arts1 arts1.uplc_text
+    ~data:(spending_data (uC 0 [])) ~accept:false;
+  check_case ~label:"H1 all-diverging CASE in IF (B)" arts1 arts1.uplc_text
+    ~data:(spending_data (uC 1 [])) ~accept:false;
+  let src2 =
+    {|ENUM E A:0 B:1 END
+VARIANT V P:0:X:E Q:1 END
+: VALIDATE ( int v -- bool )
+  CASE P OF CASE A OF ERROR ENDOF B OF ERROR ENDOF ENDCASE ENDOF Q OF DROP TRUE ENDOF ENDCASE ;
+ENTRY SPENDING VALIDATE
+|}
+  in
+  let arts2 = compile_source ~path:"h1-case.4th" src2 in
+  let mk v =
+    ctx ~inputs:[ own_input 0 [] ] ~outputs:[] ~sigs:[] ~range:full_range
+      ~redeemer:v ~si:(scriptinfo_spending (uI 0)) ()
+  in
+  check_case ~label:"H1 all-diverging CASE in CASE (P)" arts2 arts2.uplc_text
+    ~data:(mk (uC 0 [ uC 0 [] ])) ~accept:false;
+  check_case ~label:"H1 all-diverging CASE in CASE (Q)" arts2 arts2.uplc_text
+    ~data:(mk (uC 1 [])) ~accept:true
+
+let test_new_m3_opt _ =
+  let src = read_file (example_path "vesting.4th") in
+  let spaced =
+    compile_source ~optimization:"-O 2" ~path:"opt-spaced.4th" src
+  in
+  let joined =
+    compile_source ~optimization:"-O2" ~path:"opt-joined.4th" src
+  in
+  assert_equal joined.uplc_text spaced.uplc_text
+    ~msg:"-O 2 must apply the same -O2 level as -O2";
+  (match Lower.compile_source ~optimization:"-O2 junk" ~path:"opt-bad.4th" src with
+  | Ok _ -> assert_failure "-O2 junk must be refused"
+  | Error ds ->
+      assert_bool "leftover optimization args FRTH-E-OPT"
+        (List.exists (fun d -> d.D.code = "FRTH-E-OPT") ds));
+  (match Lower.compile_source ~optimization:"-O 9" ~path:"opt-bad2.4th" src with
+  | Ok _ -> assert_failure "-O 9 must be refused"
+  | Error ds ->
+      assert_bool "-O 9 FRTH-E-OPT"
+        (List.exists (fun d -> d.D.code = "FRTH-E-OPT") ds))
+
+let test_l1_fold_record_elem _ =
+  let src =
+    {|RECORD R 0 X:INT END
+RECORD D 0 ITEMS:LIST<R> END
+: VALIDATE ( d data -- bool )
+  DROP 0 SWAP >ITEMS FOLD-LIST ELEM >X + ENDFOLD 6 = ;
+ENTRY SPENDING VALIDATE
+|}
+  in
+  let arts = compile_source ~path:"fold-rec.4th" src in
+  let mk xs =
+    spending_data
+      (uC 0 [ uL (List.map (fun x -> uC 0 [ uI x ]) xs) ])
+  in
+  check_case ~label:"fold LIST<RECORD> ELEM >X sum6" arts arts.uplc_text
+    ~data:(mk [ 1; 2; 3 ]) ~accept:true;
+  check_case ~label:"fold LIST<RECORD> ELEM >X sum124" arts arts.uplc_text
+    ~data:(mk [ 1; 2; 4 ]) ~accept:false
+
+let rescan_hex s =
+  let ok c =
+    (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F')
+  in
+  let rec go i = i >= String.length s || (ok s.[i] && go (i + 1)) in
+  go 0
+
 let test_cli_smoke _ =
   let exe =
     Filename.concat (Filename.dirname Sys.executable_name)
@@ -828,44 +906,73 @@ let test_cli_smoke _ =
   let tmpbase =
     Filename.temp_file ("forthano_cli_" ^ string_of_int (Unix.getpid ()) ^ "_") ""
   in
-  let run args =
-    let cmd =
-      String.concat " "
-        (List.map Filename.quote (exe :: args))
-    in
-    Sys.command (cmd ^ " >/dev/null 2>/dev/null")
+  let temps : string list ref = ref [ tmpbase ] in
+  let track p = temps := p :: !temps; p in
+  let cleanup () =
+    List.iter
+      (fun p -> try if Sys.file_exists p then Sys.remove p with _ -> ())
+      !temps
   in
-  List.iter
-    (fun name ->
-      let code = run [ "compile"; example_path name ] in
-      assert_equal 0 code ~msg:("cli compile " ^ name))
-    [ "vesting.4th"; "escrow.4th"; "treasury_split.4th"; "payout_invariants.4th" ];
-  let out = tmpbase ^ ".uplc" in
-  assert_equal 0 (run [ "compile"; "-o"; out; example_path "vesting.4th" ]);
-  assert_bool "cli -o output written"
-    (Sys.file_exists out && (Unix.stat out).Unix.st_size > 0);
-  assert_bool "cli -O9 rejected" (run [ "compile"; "-O9"; example_path "vesting.4th" ] <> 0);
-  assert_bool "cli -Ofoo rejected"
-    (run [ "compile"; "-Ofoo"; example_path "vesting.4th" ] <> 0);
-  let mapout = tmpbase ^ "_sm.uplc" in
-  assert_equal 0
-    (run [ "compile"; "--source-map"; "-o"; mapout; example_path "vesting.4th" ]);
-  assert_bool "cli source map written" (Sys.file_exists (mapout ^ ".map"));
-  let sidecar = tmpbase ^ "_params.json" in
-  let oc = open_out_bin sidecar in
-  output_string oc (snd mint_sidecar);
-  close_out oc;
-  assert_equal 0
-    (run [ "compile"; "--params=" ^ sidecar; example_path "mint_policy.4th" ]);
-  assert_equal 0
-    (run [ "compile"; "--debug-labels"; example_path "vesting.4th" ]);
-  assert_equal 0 (run [ "check"; example_path "vesting.4th" ]);
-  let bomb = tmpbase ^ "_bomb.4th" in
-  let oc = open_out_bin bomb in
-  output_string oc (bomb_source ~word:"J" ~juggle:true 60);
-  close_out oc;
-  assert_bool "cli check catches lowering budget"
-    (run [ "check"; bomb ] <> 0)
+  Fun.protect ~finally:cleanup (fun () ->
+    let run args =
+      let cmd =
+        String.concat " "
+          (List.map Filename.quote (exe :: args))
+      in
+      Sys.command (cmd ^ " >/dev/null 2>/dev/null")
+    in
+    List.iter
+      (fun name ->
+        let code = run [ "compile"; example_path name ] in
+        assert_equal 0 code ~msg:("cli compile " ^ name))
+      [ "vesting.4th"; "escrow.4th"; "treasury_split.4th"; "payout_invariants.4th" ];
+    let out = track (tmpbase ^ ".uplc") in
+    assert_equal 0 (run [ "compile"; "-o"; out; example_path "vesting.4th" ]);
+    assert_bool "cli -o output written"
+      (Sys.file_exists out && (Unix.stat out).Unix.st_size > 0);
+    assert_bool "cli -O9 rejected" (run [ "compile"; "-O9"; example_path "vesting.4th" ] <> 0);
+    assert_bool "cli -Ofoo rejected"
+      (run [ "compile"; "-Ofoo"; example_path "vesting.4th" ] <> 0);
+    let mapout = track (tmpbase ^ "_sm.uplc") in
+    ignore (track (mapout ^ ".map"));
+    assert_equal 0
+      (run [ "compile"; "--source-map"; "-o"; mapout; example_path "vesting.4th" ]);
+    assert_bool "cli source map written" (Sys.file_exists (mapout ^ ".map"));
+    let sidecar = track (tmpbase ^ "_params.json") in
+    let oc = open_out_bin sidecar in
+    output_string oc (snd mint_sidecar);
+    close_out oc;
+    assert_equal 0
+      (run [ "compile"; "--params=" ^ sidecar; example_path "mint_policy.4th" ]);
+    assert_equal 0
+      (run [ "compile"; "--debug-labels"; example_path "vesting.4th" ]);
+    assert_equal 0 (run [ "check"; example_path "vesting.4th" ]);
+    let flat_json = track (tmpbase ^ "_flat.json") in
+    assert_equal 0
+      (run [ "compile"; "--emit-flat"; "--json"; "-o"; flat_json; example_path "vesting.4th" ]);
+    let fj = Yojson.Safe.from_file flat_json in
+    let module J = Yojson.Safe.Util in
+    (match J.member "flat_hex" fj with
+    | `String hex ->
+        assert_bool "cli flat_hex non-empty even hex"
+          (hex <> "" && String.length hex mod 2 = 0
+           && rescan_hex hex);
+        assert_bool "cli --emit-flat --json has no raw uplc_text"
+          (J.member "uplc_text" fj = `Null)
+    | _ -> assert_failure "cli --emit-flat --json must emit flat_hex");
+    let plain_json = track (tmpbase ^ "_plain.json") in
+    assert_equal 0
+      (run [ "compile"; "--json"; "-o"; plain_json; example_path "vesting.4th" ]);
+    let pj = Yojson.Safe.from_file plain_json in
+    (match J.member "uplc_text" pj with
+    | `String t -> assert_bool "cli --json -o uplc_text non-empty" (t <> "")
+    | _ -> assert_failure "cli --json -o must write uplc_text JSON to -o file");
+    let bomb = track (tmpbase ^ "_bomb.4th") in
+    let oc = open_out_bin bomb in
+    output_string oc (bomb_source ~word:"J" ~juggle:true 60);
+    close_out oc;
+    assert_bool "cli check catches lowering budget"
+      (run [ "check"; bomb ] <> 0))
 
 
 let () =
@@ -894,4 +1001,7 @@ let () =
        "source map v3" >:: test_source_map_v3;
        "container ingress guards" >:: test_container_ingress;
        "params pluc roundtrip" >:: test_params_pluc;
+       "NEW-H1 sim_case bottom" >:: test_new_h1_sim_case;
+       "NEW-M3 -O normalization" >:: test_new_m3_opt;
+       "L1 fold RECORD elem" >:: test_l1_fold_record_elem;
        "CLI smoke" >:: test_cli_smoke ])

@@ -4,6 +4,7 @@
  (libraries cabol.forthano cabol.backend cabol.common cabol.kernel cabol.uplc
    ounit2 unix zarith yojson)
  (deps
+  ../../src/forthano/forthano_main.exe
   (source_tree ../../examples/forthano)
   (source_tree ../../examples/hydra_doom)
   (source_tree ../spada))

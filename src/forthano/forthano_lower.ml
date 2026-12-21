@@ -172,17 +172,6 @@ let pack_expr _ctx pty entries sp =
             (pty, List.map2 (fun e (_, wt) -> coerce_expr e wt sp) entries r.fields, sp)
       | _ -> IR.EMakeRecord (pty, List.map (fun e -> e.e_ir) entries, sp))
 
-let unpack_entries ctx var ftys sp =
-  match ftys with
-  | [] -> []
-  | [ t ] -> [ var_entw var t (scalar_wire ctx t) sp ]
-  | _ ->
-      List.mapi
-        (fun i t ->
-          var_entw var t (scalar_wire ctx t) sp
-          |> fun e -> { e with e_ir = IR.EProject (IR.EVar (var, sp), i, sp) })
-        ftys
-
 (** [ELet]-bind each unpacked projection to a fresh atom. *)
 let bind_unpacked ctx var ftys sp k =
   match ftys with
@@ -302,6 +291,22 @@ and sim_stmt ck st stmt =
   | S_case { arms; default_body } -> sim_case ck st stmt arms default_body
   | S_do_loop { body; _ } ->
       let entry = { st with ss_loop = st.ss_loop + 1 } in
+      let fuel = List.length entry.ss_stack + List.length entry.ss_ret + 1 in
+      let rec iterate cur fuel =
+        match sim_seq ck (Some cur) body with
+        | None -> cur
+        | Some out -> (
+            let joined =
+              match sim_join_states (Some cur) (Some out) with
+              | Some j -> j
+              | None -> cur
+            in
+            if
+              fuel > 0
+              && (joined.ss_stack <> cur.ss_stack || joined.ss_ret <> cur.ss_ret)
+            then iterate joined (fuel - 1)
+            else joined)
+      in
       (match sim_seq ck (Some entry) body with
       | None -> Some st
       | Some out -> (
@@ -311,13 +316,10 @@ and sim_stmt ck st stmt =
             | None -> entry
           in
           let joined =
-            if joined.ss_stack <> entry.ss_stack then
-              (match sim_seq ck (Some joined) body with
-              | Some out2 -> (
-                  match sim_join_states (Some joined) (Some out2) with
-                  | Some j2 -> j2
-                  | None -> joined)
-              | None -> joined)
+            if
+              joined.ss_stack <> entry.ss_stack
+              || joined.ss_ret <> entry.ss_ret
+            then iterate joined fuel
             else joined
           in
           Some { joined with ss_loop = st.ss_loop }))
@@ -336,6 +338,22 @@ and sim_stmt ck st stmt =
             (base, elem)
       in
       let entry = { acc with ss_folds = elem :: acc.ss_folds } in
+      let fuel = List.length entry.ss_stack + List.length entry.ss_ret + 1 in
+      let rec iterate cur fuel =
+        match sim_seq ck (Some cur) body with
+        | None -> cur
+        | Some out -> (
+            let joined =
+              match sim_join_states (Some cur) (Some out) with
+              | Some j -> j
+              | None -> cur
+            in
+            if
+              fuel > 0
+              && (joined.ss_stack <> cur.ss_stack || joined.ss_ret <> cur.ss_ret)
+            then iterate joined (fuel - 1)
+            else joined)
+      in
       (match sim_seq ck (Some entry) body with
       | None -> Some acc
       | Some out -> (
@@ -345,13 +363,10 @@ and sim_stmt ck st stmt =
             | None -> entry
           in
           let joined =
-            if joined.ss_stack <> entry.ss_stack then
-              (match sim_seq ck (Some joined) body with
-              | Some out2 -> (
-                  match sim_join_states (Some joined) (Some out2) with
-                  | Some j2 -> j2
-                  | None -> joined)
-              | None -> joined)
+            if
+              joined.ss_stack <> entry.ss_stack
+              || joined.ss_ret <> entry.ss_ret
+            then iterate joined fuel
             else joined
           in
           Some { joined with ss_folds = acc.ss_folds }))
@@ -396,7 +411,7 @@ and sim_case ck st _stmt arms default_body =
           ti.Ck.ti_arms
       in
       (match outs with
-      | [] -> Some st_base
+      | [] -> None
       | first :: rest ->
           Some
             (List.fold_left
@@ -1032,16 +1047,17 @@ and lower_do ctx ~rej_ty:_ st stmt limit body k =
   let packed_ty = pack_ty ctx acc_ftys in
   let acc_var = fresh ctx "acc" in
   let idx_var = fresh ctx "idx" in
-  let unpacked =
-    split_combined st
-      (List.map (fun e -> e.e_ty) st.ls_data)
-      (unpack_entries ctx acc_var acc_ftys sp)
-  in
-  let body_state = { unpacked with ls_loops = idx_var :: st.ls_loops } in
   let pack_cont out_st =
     pack_expr ctx packed_ty (combined out_st) sp
   in
-  let body_expr = lower_seq ctx ~rej_ty:packed_ty body_state body pack_cont in
+  let body_expr =
+    bind_unpacked ctx acc_var acc_ftys sp (fun entries ->
+        let unpacked =
+          split_combined st (List.map (fun e -> e.e_ty) st.ls_data) entries
+        in
+        let body_state = { unpacked with ls_loops = idx_var :: st.ls_loops } in
+        lower_seq ctx ~rej_ty:packed_ty body_state body pack_cont)
+  in
   let range_expr =
     IR.EForRange
       ({ IR.for_lo = IR.EInt (Z.zero, sp); for_hi = limit_expr;
@@ -1079,20 +1095,22 @@ and lower_fold ctx ~rej_ty:_ st stmt kind body k =
   let acc_var = fresh ctx "facc" in
   let elem_var = fresh ctx "felem" in
   let idx_var = fresh ctx "fidx" in
-  let unpacked =
-    split_combined acc_st
-      (List.map (fun e -> e.e_ty) acc_st.ls_data)
-      (unpack_entries ctx acc_var acc_ftys sp)
-  in
-  let body_state =
-    { unpacked with
-      ls_folds =
-        { fc_elem_var = elem_var; fc_elem_ty = elem_ty; fc_mint = is_mint;
-          fc_idx_var = idx_var }
-        :: acc_st.ls_folds }
-  in
   let pack_cont out_st = pack_expr ctx packed_ty (combined out_st) sp in
-  let body_expr = lower_seq ctx ~rej_ty:packed_ty body_state body pack_cont in
+  let body_expr =
+    bind_unpacked ctx acc_var acc_ftys sp (fun entries ->
+        let unpacked =
+          split_combined acc_st
+            (List.map (fun e -> e.e_ty) acc_st.ls_data) entries
+        in
+        let body_state =
+          { unpacked with
+            ls_folds =
+              { fc_elem_var = elem_var; fc_elem_ty = elem_ty; fc_mint = is_mint;
+                fc_idx_var = idx_var }
+              :: acc_st.ls_folds }
+        in
+        lower_seq ctx ~rej_ty:packed_ty body_state body pack_cont)
+  in
   let fold_expr =
     IR.EFold
       ({ IR.fold_coll = coll; fold_acc_ty = packed_ty;
@@ -1144,7 +1162,12 @@ and lower_word ctx ~rej_ty st w sp k =
           emit_op ctx ~mayfail:true
             (IR.EUnop (IR.DecodeData mint_wire, IR.EVar (fc.fc_elem_var, sp), sp))
             template st sp k
-        end else k (push_entries st [ var_ent fc.fc_elem_var fc.fc_elem_ty sp ])
+        end
+        else
+          k
+            (push_entries st
+               [ var_entw fc.fc_elem_var fc.fc_elem_ty
+                   (wire ctx fc.fc_elem_ty) sp ])
   end else if ln = "idx" then begin
     match st.ls_folds with
     | [] -> fail_diag "FRTH-E-NAME" "IDX outside fold in lowering" sp
@@ -1354,9 +1377,6 @@ and lower_binop ctx st ln sp k =
             | _ -> false
           in
           k (push_entries st1 [ ent (IR.EBool (r_bool, sp)) FBool ]))
-  | Some x, None when ln = "and" || ln = "or" || ln = "xor" ->
-      ignore x;
-      lower_binop_runtime ctx st1 a b ln sp k
   | _ -> lower_binop_runtime ctx st1 a b ln sp k)
 
 and lower_binop_runtime ctx st1 a b ln sp k =
@@ -1386,7 +1406,6 @@ and nominal_result a b =
      [lov] (literal operands carry [FInt]). *)
   if a.e_ty <> FInt then a.e_ty
   else if b.e_ty <> FInt then b.e_ty
-  else if a.e_ty = b.e_ty then a.e_ty
   else a.e_ty
 
 and lower_star_slash ctx st sp k =
@@ -1931,16 +1950,37 @@ let compile_source ?optimization ?debug_labels ?params_sidecar ?emit_source_map 
           | Ok params ->
               let requested =
                 match optimization with
-                | None -> None
+                | None -> Ok None
                 | Some o -> (
+                    let tokens =
+                      List.filter (fun s -> s <> "") (String.split_on_char ' ' o)
+                    in
                     match
                       Cabol_backend.Backend_config.extract_optimization_flags
-                        ~value_options:[] [ o ]
+                        ~value_options:[] tokens
                     with
-                    | Ok (lvl, _) -> lvl
+                    | Ok (lvl, []) -> Ok lvl
+                    | Ok (_, leftover) ->
+                        Error
+                          [ D.error ~code:"FRTH-E-OPT"
+                              ~message:
+                                (Printf.sprintf
+                                   "unrecognized optimization arguments: %s"
+                                   (String.concat " " leftover))
+                              ~primary:ck_prog_span_placeholder
+                              ~origin:D.Lowering ~language_id:"forthano" () ]
                     | Error (_code, msg) ->
-                        failwith ("invalid optimization flag: " ^ msg))
+                        Error
+                          [ D.error ~code:"FRTH-E-OPT"
+                              ~message:
+                                (Printf.sprintf
+                                   "invalid optimization flag %s: %s" o msg)
+                              ~primary:ck_prog_span_placeholder
+                              ~origin:D.Lowering ~language_id:"forthano" () ])
               in
+              (match requested with
+              | Error ds5 -> Error (ds @ ds5)
+              | Ok requested -> (
               let config =
                 { (Cabol_backend.Backend_config.default ()) with
                   Cabol_backend.Backend_config.language_id = "forthano";
@@ -1956,4 +1996,4 @@ let compile_source ?optimization ?debug_labels ?params_sidecar ?emit_source_map 
                     { outcome with
                       Cabol_backend.Compile.diagnostics =
                         ds @ outcome.Cabol_backend.Compile.diagnostics }
-              | Error ds4 -> Error (ds @ ds4)))))
+              | Error ds4 -> Error (ds @ ds4)))))))

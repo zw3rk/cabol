@@ -576,14 +576,21 @@ and exec_do ctx t st stmt limit body =
     in
     { entry with st_stack = joined_stack; st_ret = joined_ret }
   in
-  (* Fixed point: re-run the body once if any slot widened, so the
-     returned state is stable under the body. *)
+  (* Fixed point: re-run the body until BOTH stacks converge. Each
+     slot has lattice height 2, so fuel = stack+ret+1 guarantees
+     termination (<=129 iterations). *)
+  let fuel =
+    List.length body_in.st_stack + List.length body_in.st_ret + 1
+  in
   let rec iterate entry fuel =
     match exec_seq ctx t (Some entry) body with
     | None -> entry
     | Some out ->
         let joined = join_loop entry out in
-        if fuel > 0 && joined.st_stack <> entry.st_stack then iterate joined (fuel - 1)
+        if
+          fuel > 0
+          && (joined.st_stack <> entry.st_stack || joined.st_ret <> entry.st_ret)
+        then iterate joined (fuel - 1)
         else joined
   in
   match exec_seq ctx t (Some body_in) body with
@@ -591,7 +598,11 @@ and exec_do ctx t st stmt limit body =
   | Some out ->
       let joined = join_loop body_in out in
       let joined =
-        if joined.st_stack <> body_in.st_stack then iterate joined 1 else joined
+        if
+          joined.st_stack <> body_in.st_stack
+          || joined.st_ret <> body_in.st_ret
+        then iterate joined fuel
+        else joined
       in
       Some { joined with st_loop = st.st_loop }
 
@@ -618,21 +629,7 @@ and exec_fold ctx t st stmt kind body =
   let body_in = { acc_state with st_folds = elem_ty :: acc_state.st_folds } in
   let join_fold entry out =
     if List.length out.st_ret <> List.length entry.st_ret then
-      diag ctx "FRTH-E-RSTACK" "fold body must preserve return stack" sp
-    else begin
-      let rec check_ret = function
-        | [], [] -> ()
-        | x :: xs, y :: ys ->
-            (match join_slots ctx x y sp "FOLD" with
-            | Some _ -> ()
-            | None ->
-                diag ctx "FRTH-E-RSTACK"
-                  "fold body must preserve return-stack slots" sp);
-            check_ret (xs, ys)
-        | _ -> ()
-      in
-      check_ret (entry.st_ret, out.st_ret)
-    end;
+      diag ctx "FRTH-E-RSTACK" "fold body must preserve return stack" sp;
     if List.length out.st_stack <> List.length entry.st_stack then
       diag ctx "FRTH-E-LOOP" "fold body must be stack-invariant" sp;
     let joined_stack =
@@ -647,7 +644,10 @@ and exec_fold ctx t st stmt kind body =
           | x :: xs, y :: ys -> (
               match join_slots ctx x y sp "FOLD" with
               | Some s -> go (s :: acc) (xs, ys)
-              | None -> go (x :: acc) (xs, ys))
+              | None ->
+                  diag ctx "FRTH-E-RSTACK"
+                    "fold body must preserve return-stack slots" sp;
+                  go (x :: acc) (xs, ys))
           | _ -> entry.st_ret
         in
         go [] (entry.st_ret, out.st_ret)
@@ -655,13 +655,18 @@ and exec_fold ctx t st stmt kind body =
     in
     { entry with st_stack = joined_stack; st_ret = joined_ret }
   in
+  let fuel =
+    List.length body_in.st_stack + List.length body_in.st_ret + 1
+  in
   let rec iterate entry fuel =
     match exec_seq ctx t (Some entry) body with
     | None -> entry
     | Some out ->
         let joined = join_fold entry out in
-        if fuel > 0 && joined.st_stack <> entry.st_stack then
-          iterate joined (fuel - 1)
+        if
+          fuel > 0
+          && (joined.st_stack <> entry.st_stack || joined.st_ret <> entry.st_ret)
+        then iterate joined (fuel - 1)
         else joined
   in
   match exec_seq ctx t (Some body_in) body with
@@ -669,7 +674,11 @@ and exec_fold ctx t st stmt kind body =
   | Some out ->
       let joined = join_fold body_in out in
       let joined =
-        if joined.st_stack <> body_in.st_stack then iterate joined 1 else joined
+        if
+          joined.st_stack <> body_in.st_stack
+          || joined.st_ret <> body_in.st_ret
+        then iterate joined fuel
+        else joined
       in
       Some { joined with st_folds = acc_state.st_folds }
 
@@ -1123,6 +1132,7 @@ let check_source ~path source =
        in
        Hashtbl.iter (fun ln _ -> visit ln prog.prog_span) types);
       (* schema expansion bounds: depth <= 16, expanded nodes <= 1024 *)
+      let bounds_check : (fty -> span -> unit) ref = ref (fun _ _ -> ()) in
       (let depth_memo : (string, int) Hashtbl.t = Hashtbl.create 32 in
        let node_memo : (string, int) Hashtbl.t = Hashtbl.create 32 in
        let visiting : (string, unit) Hashtbl.t = Hashtbl.create 32 in
@@ -1207,19 +1217,11 @@ let check_source ~path source =
            diag ctx "FRTH-E-CODEC"
              "schema expansion exceeds depth 16 / 1024 nodes" sp
        in
+       bounds_check := check_bounds_ty;
        Hashtbl.iter
          (fun ln _ ->
            if ln <> "mint-entry" then check_bounds_ty (FNamed ln) (span_of_type ln))
          types;
-       List.iter
-         (fun (p : param_decl) ->
-           check_bounds_ty
-             (match List.assoc_opt p.pd_lower
-                      (List.map (fun (n, ty, _) -> (n, ty)) t.ck_params) with
-             | Some ty -> ty
-             | None -> FInt)
-             p.pd_span)
-         prog.prog_params;
        ());
       (* projections from records (incl. the internal mint entry) *)
       let projections = ref [] in
@@ -1312,6 +1314,7 @@ let check_source ~path source =
                    | Some (_, wn, _) -> Some (lower wn)
                    | None -> None) }
       in
+      List.iter (fun (_, ty, sp) -> !bounds_check ty sp) params;
       (* words in definition order *)
       List.iter
         (fun (wd : word_def) ->
@@ -1345,6 +1348,12 @@ let check_source ~path source =
           let outs =
             List.map (fun (s, sp) -> parse_ty_name ctx t s sp) wd.wd_effect.eff_out
           in
+          List.iter2
+            (fun ty (_, sp) -> !bounds_check ty sp)
+            ins wd.wd_effect.eff_in;
+          List.iter2
+            (fun ty (_, sp) -> !bounds_check ty sp)
+            outs wd.wd_effect.eff_out;
           let wi = { wi_lower = ln; wi_in = ins; wi_out = outs; wi_def = Some wd } in
           ctx.cur_word := ln;
           ctx.depth_diag_done := false;

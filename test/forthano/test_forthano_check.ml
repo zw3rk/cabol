@@ -200,6 +200,71 @@ let test_c4_join_and_loop_soundness _ =
 : OVERFLOW-BPS ( -- bps ) 0 100 0 DO 1000 + LOOP ;
 : VALIDATE ( d data -- bool ) DROP DROP OVERFLOW-BPS DROP TRUE ;|}))
 
+let rejected src =
+  let (ds, _) = Check.check_source ~path:"test.4th" src in
+  D.has_error ds
+
+let test_new_c1_fixpoint _ =
+  assert_bool "C1 return-stack bytes->pkh bypass refused"
+    (rejected
+       {|RECORD D 0 X:INT END
+: USE-PKH ( pkh -- bool ) SIGNED-BY? ;
+: VALIDATE ( bytes data -- bool )
+  DROP
+  0x0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a >R
+  FALSE 2 0 DO DROP R> USE-PKH OVER >R LOOP
+  NIP R> DROP ;
+ENTRY SPENDING VALIDATE
+|});
+  assert_bool "C1 return-stack int->bps bypass refused"
+    (rejected
+       {|RECORD D 0 X:INT END
+: USE-BPS ( bps -- bool ) BPS>INT 999999 = ;
+: VALIDATE ( int data -- bool )
+  DROP
+  0 >R
+  FALSE 2 0 DO DROP R> USE-BPS OVER >R LOOP
+  NIP R> DROP ;
+ENTRY SPENDING VALIDATE
+|});
+  assert_bool "C1 4-slot DO shift-register int->bps refused"
+    (rejected
+       {|RECORD D 0 X:INT END
+: SMUGGLE-BPS ( int -- bps )
+  0 0 0 0 5 0 DO DROP >R >R >R DUP R> R> R> LOOP
+  >R DROP DROP DROP DROP R> ;
+: VALIDATE ( int data -- bool ) DROP SMUGGLE-BPS BPS>INT 999999 = ;
+ENTRY SPENDING VALIDATE
+|});
+  assert_bool "C1 4-slot FOLD-LIST shift-register int->bps refused"
+    (rejected
+       {|RECORD D 0 X:INT END
+: SMUGGLE-BPS-FOLD ( int list<int> -- bps )
+  >R 0 0 0 0 R>
+  FOLD-LIST DROP >R >R >R DUP R> R> R> ENDFOLD
+  >R DROP DROP DROP DROP R> ;
+: VALIDATE ( int list<int> -- bool )
+  SMUGGLE-BPS-FOLD BPS>INT 999999 = ;
+ENTRY SPENDING VALIDATE
+|})
+
+let test_new_m1_bounds _ =
+  let deep =
+    String.concat "" (List.init 22 (fun _ -> "LIST<")) ^ "INT"
+    ^ String.concat "" (List.init 22 (fun _ -> ">"))
+  in
+  assert_bool "M1 22-deep LIST on PARAM refused"
+    (has_code "FRTH-E-CODEC"
+       (prog
+          (Printf.sprintf
+             "PARAM DEEP %s\n: VALIDATE ( int data -- bool ) DROP DROP TRUE ;"
+             deep)));
+  assert_bool "M1 22-deep LIST on word effect refused"
+    (has_code "FRTH-E-CODEC"
+       (prog
+          (Printf.sprintf
+             ": VALIDATE ( %s data -- bool ) DROP DROP TRUE ;" deep)))
+
 let test_h4_tuck _ =
   no_error "TUCK two-input"
     (prog
@@ -307,6 +372,8 @@ let () =
        "C2 reserved prefixes" >:: test_c2_reserved_prefix;
        "C3 schema bounds" >:: test_c3_schema_bounds;
        "C4 join/loop soundness" >:: test_c4_join_and_loop_soundness;
+       "NEW-C1 full fixpoint" >:: test_new_c1_fixpoint;
+       "NEW-M1 schema bounds" >:: test_new_m1_bounds;
        "H4 TUCK" >:: test_h4_tuck;
        "H6 fold return stack" >:: test_h6_fold_rstack;
        "M3 ordering" >:: test_m3_ordering;
