@@ -1,0 +1,221 @@
+(** AdaTalk parser gates: Smalltalk-80 precedence (unary > binary
+    left-to-right > keyword > cascade), cascades, blocks, symbols,
+    radix literals, 1-based spans, pp round-trip, refusals. *)
+open OUnit2
+module A = Cabol_adatalk.Adatalk
+module Ast = Cabol_adatalk.Adatalk.Ast
+
+let root =
+  let rec up dir n =
+    if n = 0 then Sys.getcwd ()
+    else if Sys.file_exists (Filename.concat dir "dune-project") then dir
+    else up (Filename.dirname dir) (n - 1)
+  in
+  up (Sys.getcwd ()) 8
+
+let read_file path =
+  try In_channel.with_open_bin path In_channel.input_all with _ -> ""
+
+let example_texts =
+  [ "examples/adatalk/vesting.atalk";
+    "examples/adatalk/escrow.atalk";
+    "examples/adatalk/mint_policy.atalk";
+    "examples/adatalk/treasury_split.atalk";
+    "examples/hydra_doom/payout_invariants.atalk" ]
+  |> List.map (fun rel ->
+      (rel, read_file (Filename.concat root rel)))
+
+let header =
+  "Validator subclass: #T\n    instanceVariableNames: ''\n    \
+   classVariableNames: ''\n    poolDictionaries: ''\n    category: 'T'!\n"
+
+let wrap body =
+  header ^ "!T methodsFor: 'validation'!\nvalidate: datum redeeming: redeemer\n"
+  ^ body ^ "\n! !\n"
+
+let parse_ok src =
+  match A.parse_source ~path:"t.atalk" src with
+  | Ok p -> p
+  | Error ds ->
+      assert_failure
+        (String.concat "; " (List.map Cabol_backend.Diagnostic.to_string ds))
+
+let parse_err_code src =
+  match A.parse_source ~path:"t.atalk" src with
+  | Ok _ -> None
+  | Error ds ->
+      (match ds with d :: _ -> Some d.Cabol_backend.Diagnostic.code | [] -> None)
+
+let first_method_body prog =
+  match A.Ast.all_methods prog with
+  | m :: _ -> m.m_body
+  | [] -> assert_failure "no methods"
+
+let enode (e : Ast.expr) = e.e_node
+
+let ret_expr = function
+  | [] -> assert_failure "expected ^ expr (empty body)"
+  | s :: _ -> (
+      match enode s with
+      | Ast.EReturn e -> e
+      | _ -> assert_failure "expected ^ expr")
+
+let unwrap_return stmts = ret_expr stmts
+
+let test_binary_left_assoc _ =
+  (* Smalltalk-80: a + b * c == ((a + b) * c) *)
+  let p = parse_ok (wrap "^ 1 + 2 * 3") in
+  let e = unwrap_return (first_method_body p) in
+  (match enode e with
+  | Ast.ESend { sel = "*"; recv; args = [ _ ] } ->
+      (match recv.e_node with
+      | Ast.ESend { sel = "+"; _ } -> ()
+      | _ -> assert_failure "binary must be left-associative ((1+2)*3)")
+  | _ -> assert_failure "outer send must be *")
+
+let test_unary_tightest _ =
+  (* a + b size parses as a + (b size): outer +, arg is unary send *)
+  let p =
+    parse_ok
+      (wrap "| tx |\n tx := self txInfo.\n^ 1 + tx signatories size")
+  in
+  let body = first_method_body p in
+  let e = ret_expr (List.rev body) in
+  (match enode e with
+  | Ast.ESend { sel = "+"; args = [ arg ]; _ } ->
+      (match arg.e_node with
+      | Ast.ESend { sel = "size"; _ } -> ()
+      | _ -> assert_failure "unary size must bind tighter than binary +")
+  | _ -> assert_failure "outer send must be +")
+
+let test_keyword_below_binary _ =
+  (* tx foo: 1 + 2 : the + is inside the keyword argument *)
+  let p = parse_ok (wrap "| tx |\n^ tx foo: 1 + 2") in
+  let e = ret_expr (List.rev (first_method_body p)) in
+  (match enode e with
+  | Ast.ESend { sel = "foo:"; args = [ arg ]; _ } ->
+      (match arg.e_node with
+      | Ast.ESend { sel = "+"; _ } -> ()
+      | _ -> assert_failure "keyword argument must be a binary expr")
+  | _ -> assert_failure "outer send must be foo:")
+
+let test_cascade _ =
+  let p =
+    parse_ok
+      (wrap
+         "| tx |\n tx := self txInfo.\n\
+          ^ tx checkSigner: datum beneficiary; checkStartsStrictlyAfter: datum deadline")
+  in
+  let e = ret_expr (List.rev (first_method_body p)) in
+  (match enode e with
+  | Ast.ECascade { recv; first_sel; rest; _ } ->
+      assert_equal "checkSigner:" first_sel;
+      assert_equal [ "checkStartsStrictlyAfter:" ]
+        (List.map (fun (s, _, _) -> s) rest);
+      (match recv.e_node with Ast.EVar "tx" -> () | _ -> assert_failure "cascade recv")
+  | _ -> assert_failure "expected cascade")
+
+let test_and_value_parse _ =
+  (* a and: [b] value parses as a and: ([b] value) — the BLK04 trap *)
+  let p = parse_ok (wrap "^ true and: [ false ] value") in
+  let e = unwrap_return (first_method_body p) in
+  (match enode e with
+  | Ast.ESend { sel = "and:"; args = [ arg ]; _ } ->
+      (match arg.e_node with
+      | Ast.ESend { sel = "value"; recv; _ } ->
+          (match recv.e_node with
+          | Ast.EBlockLit _ -> ()
+          | _ -> assert_failure "value receiver must be the block")
+      | _ -> assert_failure "and: argument must be the eager value send")
+  | _ -> assert_failure "outer send must be and:")
+
+let test_blocks_symbols_radix _ =
+  let p =
+    parse_ok
+      (wrap
+         "^ (16rFF = 255) and: [ (2r101 = 5) and: [ #Answer = #Answer ] ]")
+  in
+  let e = unwrap_return (first_method_body p) in
+  let rec has_radix e =
+    match enode e with
+    | Ast.EInt n -> Z.equal n (Z.of_int 255)
+    | Ast.ESend { recv; args; _ } ->
+        has_radix recv || List.exists has_radix args
+    | Ast.EBlockLit blk -> List.exists has_radix blk.blk_body
+    | _ -> false
+  in
+  assert_bool "16rFF must lex as 255" (has_radix e);
+  let p2 = parse_ok (wrap "^ $A = 65 and: [ 'it''s' = 'it''s' ]") in
+  ignore (first_method_body p2)
+
+let test_spans_1_based _ =
+  let src = wrap "^ true" in
+  let p = parse_ok src in
+  let m = List.hd (Ast.all_methods p) in
+  assert_bool "method span line must be >= 1"
+    (m.m_span.Cabol_backend.Diagnostic.line_start >= 1);
+  assert_bool "method span line must be the header line"
+    (m.m_span.Cabol_backend.Diagnostic.line_start = 7)
+
+let test_refusals _ =
+  assert_equal (Some "TALK-E-PARSE01")
+    (parse_err_code (wrap "^ 1 == 1"));
+  assert_equal (Some "TALK-E-LEX")
+    (parse_err_code (header ^ "!T methodsFor: 'v'!\nvalidate: d \n^ 'abc"));
+  assert_equal (Some "TALK-E-LEX")
+    (parse_err_code (wrap "\"unterminated comment\n^ true"));
+  (* stray character must refuse, not hang *)
+  assert_equal (Some "TALK-E-LEX")
+    (parse_err_code (wrap ("^ " ^ String.make 1 (Char.chr 1))))
+
+let test_comments_do_not_nest _ =
+  (* Smalltalk comments end at the next quote; no hang, parses clean *)
+  let _p =
+    parse_ok (wrap "\"outer \"inner\" still comment? \"\n^ true")
+  in
+  ()
+
+let test_pp_roundtrip _ =
+  List.iter
+    (fun (rel, src) ->
+      let p1 = parse_ok src in
+      let s1 = A.Pp.to_string p1 in
+      let p2 = parse_ok s1 in
+      let s2 = A.Pp.to_string p2 in
+      assert_equal ~msg:(rel ^ " pp round-trip") s1 s2)
+    example_texts
+
+let test_examples_parse _ =
+  List.iter
+    (fun (rel, src) ->
+      let p = parse_ok src in
+      assert_bool (rel ^ " has methods") (Ast.all_methods p <> []))
+    example_texts
+
+let test_binary_method_header _ =
+  let src =
+    header
+    ^ "!T methodsFor: 'ops'!\n>= other\n    ^ true\n! !\n"
+  in
+  let p = parse_ok src in
+  (match Ast.all_methods p with
+  | [ m ] ->
+      assert_equal ">=" m.m_selector;
+      assert_equal [ "other" ] m.m_params
+  | _ -> assert_failure "binary method header")
+
+let () =
+  run_test_tt_main
+    ("adatalk_parse" >:::
+     [ "binary left-assoc" >:: test_binary_left_assoc;
+       "unary tightest" >:: test_unary_tightest;
+       "keyword below binary" >:: test_keyword_below_binary;
+       "cascade" >:: test_cascade;
+       "and: value trap parse" >:: test_and_value_parse;
+       "blocks symbols radix" >:: test_blocks_symbols_radix;
+       "spans 1-based" >:: test_spans_1_based;
+       "refusals" >:: test_refusals;
+       "comments do not nest (no hang)" >:: test_comments_do_not_nest;
+       "pp round-trip" >:: test_pp_roundtrip;
+       "examples parse" >:: test_examples_parse;
+       "binary method header" >:: test_binary_method_header ])

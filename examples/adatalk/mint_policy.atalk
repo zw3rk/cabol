@@ -1,0 +1,41 @@
+"Minting policy (SUB-PARAM-1 sidecar params owner/tokenName):
+Mint: owner signed, exactly one entry under ownPolicy, token == tokenName,
+total minted quantity == 1. Burn: at least one own-policy entry and every
+own-policy entry strictly negative. Cross-policy entries are ignored
+(filtered by e policy = self ownPolicy). Redeemer ABI: Mint Constr 0 [],
+Burn Constr 1 [] (shootout Constr 0 [] parity for the mint arm)."
+Validator subclass: #MintPolicy
+    instanceVariableNames: 'owner tokenName'
+    classVariableNames: ''
+    poolDictionaries: ''
+    category: 'AdaTalk-Examples'!
+
+!MintPolicy methodsFor: 'minting'!
+policy: redeemer
+    | tx |
+    tx := self txInfo.
+    ^ redeemer caseOf: {
+        [ #Mint ] -> [
+            ((tx checkSigner: owner)
+                and: [ ((tx mintFlattened select: [ :e | e policy = self ownPolicy ]) size) = 1 ])
+                and: [ (((tx mintFlattened select: [ :e | (e policy = self ownPolicy) and: [ e token = tokenName ] ]) inject: 0 into: [ :acc :e | acc + e qty ])) = 1 ] ].
+        [ #Burn ] -> [
+            ((tx checkSigner: owner)
+                and: [ ((tx mintFlattened select: [ :e | e policy = self ownPolicy ]) size) > 0 ])
+                and: [ (tx mintFlattened select: [ :e | e policy = self ownPolicy ]) allSatisfy: [ :e | e qty < 0 ] ] ] }
+! !
+
+!MintPolicy methodsFor: 'datum'
+!
+redeemerSpec
+    ^ (VariantSpec named: #MintAction)
+        arm: #Mint tag: 0;
+        arm: #Burn tag: 1;
+        yourself
+!
+paramsSpec
+    ^ (ParamSpec named: #MintPolicy)
+        param: #owner type: #Pkh;
+        param: #tokenName type: #AssetName;
+        yourself
+! !

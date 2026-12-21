@@ -1,0 +1,62 @@
+"Hydra DOOM payout invariants: exact hydra_doom_schema.json ABI parity.
+MatchDatum Constr 0 [match_id, wad_hash, player1, player2, pot_lovelace,
+state MatchState, last_gametic, last_mem_hash]. SettlementRedeemer:
+StartMatch@0[wad_hash], SubmitCheckpoint@1[new_gametic, new_mem_hash],
+SettleWinner@2[winner_pkh, winner_payout, fee_payout], AbortRefund@3[].
+Payout contract: datum state must be Active; SettleWinner requires winner
+signature, payment >= winner_payout, and winner_payout + fee_payout ==
+pot_lovelace; AbortRefund requires player1 or player2 signature; the
+Start/Submit arms are refused here (lobby/checkpoint contracts own them)."
+Validator subclass: #PayoutInvariants
+    instanceVariableNames: ''
+    classVariableNames: ''
+    poolDictionaries: ''
+    category: 'AdaTalk-Examples'!
+
+!PayoutInvariants methodsFor: 'validation'!
+validate: datum redeeming: redeemer
+    | tx |
+    tx := self txInfo.
+    ^ ((datum state caseOf: {
+            [ #Lobby ] -> [ false ].
+            [ #Ready ] -> [ false ].
+            [ #Active ] -> [ true ].
+            [ #Disputed ] -> [ false ].
+            [ #Settled ] -> [ false ].
+            [ #Aborted ] -> [ false ] })
+        and: [ redeemer caseOf: {
+            [ #StartMatch ] -> [ :wadHash | false ].
+            [ #SubmitCheckpoint ] -> [ :newGametic :newMemHash | false ].
+            [ #SettleWinner ] -> [ :winnerPkh :winnerPayout :feePayout |
+                ((tx signedBy: winnerPkh)
+                    and: [ (tx paidLovelaceTo: winnerPkh) >= winnerPayout ])
+                    and: [ winnerPayout + feePayout = datum potLovelace ] ].
+            [ #AbortRefund ] -> [
+                (tx signedBy: datum player1) or: [ tx signedBy: datum player2 ] ] } ])
+! !
+
+!PayoutInvariants methodsFor: 'datum'
+!
+datumSpec
+    ^ (RecordSpec named: #MatchDatum tag: 0)
+        field: #matchId type: #Bytes;
+        field: #wadHash type: #Bytes;
+        field: #player1 type: #Pkh;
+        field: #player2 type: #Pkh;
+        field: #potLovelace type: #Integer;
+        field: #state type: (VariantSpec named: #MatchState arm: #Lobby tag: 0; arm: #Ready tag: 1; arm: #Active tag: 2; arm: #Disputed tag: 3; arm: #Settled tag: 4; arm: #Aborted tag: 5; yourself);
+        field: #lastGametic type: #Integer;
+        field: #lastMemHash type: #Bytes;
+        yourself
+!
+redeemerSpec
+    ^ (VariantSpec named: #SettlementRedeemer)
+        arm: #StartMatch tag: 0 field: #wadHash type: #Bytes;
+        arm: #SubmitCheckpoint tag: 1 field: #newGametic type: #Integer;
+        field: #newMemHash type: #Bytes;
+        arm: #SettleWinner tag: 2 field: #winnerPkh type: #Pkh;
+        field: #winnerPayout type: #Lovelace;
+        field: #feePayout type: #Lovelace;
+        arm: #AbortRefund tag: 3;
+        yourself
+! !

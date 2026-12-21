@@ -1,0 +1,10 @@
+(tests
+ (names test_adatalk_parse test_adatalk_check test_adatalk_lower)
+ (modules test_adatalk_parse test_adatalk_check test_adatalk_lower)
+ (libraries cabol.adatalk cabol.backend cabol.common cabol.kernel cabol.uplc
+   ounit2 unix zarith yojson)
+ (deps
+  ../../src/adatalk/adatalk_main.exe
+  (source_tree ../../examples/adatalk)
+  (source_tree ../../examples/hydra_doom))
+ (action (setenv OUNIT_RUNNER sequential (run %{test}))))

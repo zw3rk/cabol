@@ -1,0 +1,11 @@
+(library
+ (name cabol_adatalk)
+ (public_name cabol.adatalk)
+ (libraries zarith cabol.backend)
+ (modules (:standard \ adatalk_main)))
+
+(executable
+ (name adatalk_main)
+ (public_name adatalk)
+ (modules adatalk_main)
+ (libraries cabol.adatalk cabol.backend cabol.common cabol.kernel cabol.uplc unix yojson))
