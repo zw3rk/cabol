@@ -44,6 +44,14 @@ printf 'worker bundle: %s (%s bytes)\n' "$WORKER_BUNDLE" "$(wc -c < "$WORKER_BUN
 
 # --- turbo site (turbo.cabol.dev) -------------------------------------------
 test -d "$TURBO_REPO" || { printf 'turbo repo missing: %s\n' "$TURBO_REPO" >&2; exit 1; }
+# Emscripten cache outside /tmp (macOS reaps >3-day-old /tmp files, gutting
+# sysroot/include under sysroot_install.stamp); heal a gutted cache dir.
+# The turbo flake shellHook exports the versioned path inside nix develop.
+export EM_CACHE="${EM_CACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/turbo-emscripten}"
+mkdir -p "$(dirname "$EM_CACHE")"
+if [ -d "$EM_CACHE" ] && [ ! -f "$EM_CACHE/sysroot/include/stdlib.h" ]; then
+  rm -rf "$EM_CACHE"
+fi
 if [ "$WORKER_BUNDLE" = "$TURBO_REPO/www/turbo/cabol_browser_worker.bc.js" ]; then
   # Bundle already staged in turbo's www tree; passing it via
   # CABOL_WASM_WORKER would make `make` cp a file onto itself.
@@ -56,7 +64,7 @@ test -d "$TURBO_REPO/www/turbo" || { printf 'turbo www output missing\n' >&2; ex
 cp -R "$TURBO_REPO/www/turbo/." "$TURBO_PUBLIC/"
 # Canonical alias: the preview loader fetches turbo_c.wasm; expose the
 # short turbo.wasm name as well (same bytes).
-if [ -f "$TURBO_PUBLIC/turbo_c.wasm" ] && [ ! -f "$TURBO_PUBLIC/turbo.wasm" ]; then
+if [ -f "$TURBO_PUBLIC/turbo_c.wasm" ]; then
   cp "$TURBO_PUBLIC/turbo_c.wasm" "$TURBO_PUBLIC/turbo.wasm"
 fi
 printf 'staged turbo site -> %s\n' "$TURBO_PUBLIC"
