@@ -12,7 +12,7 @@
 (library
  (name cabol_cardalog)
  (public_name cabol.cardalog)
- (libraries cabol.backend cabol.blaster cabol.common cabol.kernel cabol.midnight zarith yojson)
+ (libraries cabol.backend cabol.blaster cabol.common cabol.kernel cabol.midnight zarith)
  (modules cardalog_lex cardalog_ast cardalog_parse cardalog_vocab cardalog_check cardalog_lower cardalog
   midnight_syntax midnight_privacy_syntax midnight_privacy_check midnight_check
   midnight_map_syntax midnight_map_check midnight_vector_check
