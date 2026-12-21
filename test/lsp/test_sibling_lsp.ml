@@ -194,6 +194,31 @@ bool fee_guard(const ScriptContext *ctx, const FeeDatum *d, data_t redeemer) {
 let uplc_broken =
   "[[plutus::validator(spending)]]\nbool bad(const ScriptContext *ctx) { return @@@; }\n"
 
+let spada_src = {|package Probe is
+   type Datum_Rec is record
+      Owner : Pub_Key_Hash;
+      Amount : Lovelace;
+   end record with Plutus_Tag => 0;
+
+   function Validate (Datum : in Datum_Rec; Redeemer : in Opaque_Data)
+     return Boolean
+     with Global          => (Input => (Tx_Signatories)),
+          Depends         => (Validate'Result => (Datum, Tx_Signatories), null => Redeemer),
+          Validator_Entry => (Purpose => Spending);
+end Probe;
+
+package body Probe is
+   function Validate (Datum : in Datum_Rec; Redeemer : in Opaque_Data)
+     return Boolean is
+   begin
+      return Signed_By (Datum.Owner);
+   end Validate;
+end Probe;
+|}
+
+let spada_broken = "package Broken is\n   @@@\n"
+
+
 (* ── Helpers ─────────────────────────────────────────────────────── *)
 
 (** 0-based [(line, character)] of the [occurrence]-th (1-based)
@@ -392,6 +417,7 @@ let pairs =
               assert_equal ~ctxt:ctx Karda (of_filename "x.karda");
               assert_equal ~ctxt:ctx Cardaql (of_filename "x.upql");
               assert_equal ~ctxt:ctx Uplc_c (of_filename "x.upc");
+              assert_equal ~ctxt:ctx Spada (of_filename "x.ada");
               assert_equal ~ctxt:ctx Cabol (of_filename "x.unknown");
               assert_equal ~ctxt:ctx (Some Pascard) (of_language_id "pascard");
               assert_equal ~ctxt:ctx (Some Adabasic) (of_language_id "adabasic");
@@ -399,6 +425,7 @@ let pairs =
               assert_equal ~ctxt:ctx (Some Karda) (of_language_id "karda");
               assert_equal ~ctxt:ctx (Some Cardaql) (of_language_id "cardaql");
               assert_equal ~ctxt:ctx (Some Uplc_c) (of_language_id "uplc-c");
+              assert_equal ~ctxt:ctx (Some Spada) (of_language_id "spada");
               assert_equal ~ctxt:ctx None (of_language_id "plaintext") );
           ( "semantic legend keeps CABOL indices and appends sibling types"
           , fun ctx ->
@@ -423,6 +450,7 @@ let pairs =
               write "probe.karda" karda_src;
               write "probe.upql" cardaql_src;
               write "probe.upc" uplc_src;
+              write "probe.ada" spada_src;
               Cabol_lsp.Lsp_workspace.clear_cache ();
               let names query =
                 Cabol_lsp.Lsp_workspace.workspace_symbols
@@ -437,6 +465,8 @@ let pairs =
                 (List.mem "feedatum" (names "feedatum"));
               assert_bool ~ctxt:ctx "FeeDatum found (uplc-c)"
                 (List.mem "FeeDatum" (names "FeeDatum"));
+              assert_bool ~ctxt:ctx "Validate found (spada)"
+                (List.mem "Validate" (names "Validate"));
               assert_bool ~ctxt:ctx "spend found (cardalog)"
                 (List.exists
                    (fun n -> String.starts_with ~prefix:"spend" n)
@@ -466,6 +496,10 @@ let pairs =
             ~filename:"probe.upc" ~valid:uplc_src
             ~broken:uplc_broken ~symbol:"FeeDatum" ~word:"FeeDatum"
             ~builtin_label:"plutus_constr_fields" ~keyword_label:"return"
+        @ parity_tests ~name:"spada" ~frontend:FA.Spada
+            ~filename:"probe.ada" ~valid:spada_src
+            ~broken:spada_broken ~symbol:"Validate" ~word:"Validate"
+            ~builtin_label:"Signed_By" ~keyword_label:"function"
         @ [
           ( "pascard: definition, builtin hover, keyword hover, references"
           , fun ctx ->

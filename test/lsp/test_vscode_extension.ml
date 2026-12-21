@@ -259,11 +259,11 @@ let () =
        Printf.printf "\n%s (extension sources not reachable)\n"
          (yellow "• VS Code Midnight wiring: skipped")
    | Some pkg ->
-       let all7 =
+       let all8 =
          "editorLangId == cabol || editorLangId == pascard || \
           editorLangId == adabasic || editorLangId == cardalog || \
           editorLangId == karda || editorLangId == cardaql || \
-          editorLangId == uplc-c"
+          editorLangId == uplc-c || editorLangId == spada"
        in
        let count_subs haystack needle =
          let n = String.length needle and h = String.length haystack in
@@ -274,7 +274,7 @@ let () =
          in
          scan 0 0
        in
-       let when_count = count_subs pkg all7 in
+       let when_count = count_subs pkg all8 in
        let contains_sub haystack needle =
          let n = String.length needle and h = String.length haystack in
          let rec scan i =

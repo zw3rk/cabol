@@ -324,6 +324,7 @@ test: test-adabasic-registration-inventory ## Run all tests, example compiles, a
 	@$(MAKE) --no-print-directory test-cardalog-corpus-ledger
 	@$(MAKE) --no-print-directory test-locked-surface-write-acl
 	@dune test
+	@$(MAKE) --no-print-directory test-spada
 	# H6: recompile+diff the Cardano golden UPLC corpus. Sourcemap goldens
 	# (test-golden-sourcemaps) do not cover test/golden/*.uplc.
 	@$(MAKE) --no-print-directory test-golden-uplc
@@ -903,6 +904,33 @@ check-pascard: pascard ## pascard check decided current-surface examples and fam
 # test/pascard/test_parse_route_ownership.ml.
 
 test-pascard-examples: examples-pascard ## Gate: examples/pascard compile (depends on examples-pascard)
+
+.PHONY: spada
+spada: ## Build the spada CLI (public_name spada)
+	@dune build src/spada/spada_main.exe
+	@echo "Built: _build/default/src/spada/spada_main.exe"
+
+.PHONY: test-spada examples-spada check-spada
+test-spada: ## Run SPADA suites (parse/check/flow/VC/lower)
+	@echo "Running SPADA tests (test/spada)..."
+	@OUNIT_RUNNER=sequential dune build -j 1 @test/spada/runtest --force
+
+examples-spada: spada ## Compile every examples/spada/*.ada + Hydra DOOM payout via spada CLI
+	@echo "Compiling examples/spada/ ..."
+	@for f in examples/spada/*.ada examples/hydra_doom/payout_invariants.ada; do \
+		base=$$(basename "$$f"); \
+		echo "  $$f -> /tmp/spada_ex_$${base}.uplc"; \
+		dune exec -- spada compile "$$f" \
+		  -o "/tmp/spada_ex_$${base}.uplc" || exit 1; \
+	done
+	@echo OK
+
+check-spada: spada ## spada check every examples/spada/*.ada + Hydra DOOM payout
+	@echo "Checking SPADA examples..."
+	@for f in examples/spada/*.ada examples/hydra_doom/payout_invariants.ada; do \
+		dune exec -- spada check "$$f" || exit 1; \
+	done
+	@echo OK
 
 .PHONY: test-pascard-corpus-records
 test-pascard-corpus-records: ## Mechanically check every PasCard corpus record (B3a checker)

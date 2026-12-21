@@ -8,7 +8,7 @@
  (libraries cir_fixture cabol.cir cabol.cps cabol.parser cabol.validation
    cabol.backend cabol.common cabol.kernel cabol.uplc cabol.pascard
    cabol.cardalog cabol.cardaql cabol.uplc_c cabol.karda cabol.adabasic
-   cabol.blaster ounit2 unix zarith yojson)
+   cabol.blaster cabol.spada ounit2 unix zarith yojson)
  (deps
   (glob_files ../../examples/hydra_doom/*))
  (action

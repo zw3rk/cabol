@@ -134,6 +134,29 @@ let uplc_source =
       "}";
     ]
 
+let spada_source =
+  join_lines
+    [
+      "package Probe is";
+      "   type Datum_Rec is record";
+      "      Owner : Pub_Key_Hash;";
+      "      Amount : Lovelace;";
+      "   end record with Plutus_Tag => 0;";
+      "   function Validate (Datum : in Opaque_Data; Redeemer : in Opaque_Data)";
+      "     return Boolean";
+      "     with Global => (Input => (Tx_Signatories)),";
+      "          Depends => (Validate'Result => Tx_Signatories, null => Datum, null => Redeemer),";
+      "          Validator_Entry => (Purpose => Spending);";
+      "end Probe;";
+      "package body Probe is";
+      "   function Validate (Datum : in Opaque_Data; Redeemer : in Opaque_Data)";
+      "     return Boolean is";
+      "   begin";
+      "      return Signed_By (Hex (\"070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3\"));";
+      "   end Validate;";
+      "end Probe;";
+    ]
+
 let langs =
   [
     {
@@ -183,6 +206,13 @@ let langs =
       file_name = "accept.upc";
       source = uplc_source;
       bp_line = 4;
+      unchecked = [];
+    };
+    {
+      id = "spada";
+      file_name = "accept.ada";
+      source = spada_source;
+      bp_line = 16;
       unchecked = [];
     };
   ]

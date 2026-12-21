@@ -36,6 +36,7 @@
   cabol.karda
   cabol.cardaql
   cabol.uplc_c
+  cabol.spada
   linol
   linol-lwt
   jsonrpc

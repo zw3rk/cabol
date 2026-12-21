@@ -8,6 +8,7 @@ type frontend =
   | Karda
   | Cardaql
   | Uplc_c
+  | Spada
 
 val all : frontend list
 

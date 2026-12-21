@@ -1,12 +1,12 @@
 #!/usr/bin/env node
-// Node smoke test for the unified 7-language browser engine
+// Node smoke test for the unified 8-language browser engine
 // (v0.5.0 Lane C Part 2, src/wasm).
 //
 // Loads the js_of_ocaml bundle built by
 //   nix develop .#wasm -c dune build --profile=browser -j 1 \
 //     src/wasm/cabol_browser_worker.bc.js
 // and verifies, for every language (cabol, pascard, adabasic,
-// cardalog, karda, cardaql, uplc-c): compile, check (valid + invalid), eval,
+// cardalog, karda, cardaql, uplc-c, spada): compile, check (valid + invalid), eval,
 // test (passing inline tests + a buggy property shrinking to a
 // counterexample), and the dapStep (cabol-dap) hook.
 //
@@ -128,6 +128,35 @@ bool positive_redeemer(const ScriptContext *ctx, data_t datum, plutus_int_t rede
     return redeemer > 0;
 }
 `,
+  spada: `-- Vesting: shootout ABI exact. Datum Constr 0 [Beneficiary, Deadline];
+-- any redeemer. Accept iff beneficiary signed and validity starts
+-- strictly after the deadline.
+package Vesting is
+   type Vesting_Datum is record
+      Beneficiary : Pub_Key_Hash;
+      Deadline    : Posix_Time;
+   end record with Plutus_Tag => 0;
+
+   function Validate (Datum : in Vesting_Datum; Redeemer : in Opaque_Data)
+     return Boolean
+     with Pre             => (Datum.Deadline > 0),
+          Post            => (if Validate'Result then Signed_By (Datum.Beneficiary) and then Starts_After (Datum.Deadline) else True),
+          Global          => (Input => (Tx_Signatories, Tx_Validity_Range)),
+          Depends         => (Validate'Result => (Datum, Tx_Signatories, Tx_Validity_Range), null => Redeemer),
+          Validator_Entry => (Purpose => Spending);
+end Vesting;
+
+package body Vesting is
+   function Validate (Datum : in Vesting_Datum; Redeemer : in Opaque_Data)
+     return Boolean is
+   begin
+      if not Signed_By (Datum.Beneficiary) then
+         return False;
+      end if;
+      return Starts_After (Datum.Deadline);
+   end Validate;
+end Vesting;
+`,
 };
 
 const INLINE_TESTS = {
@@ -208,6 +237,21 @@ property(enough_paid, [lovelace:int(40, 500)]) :- set(beneficiary, 0x${BENC}), e
   "uplc-c": `#pragma test "positive redeemer accepts": SET redeemer = 7; EXPECT ACCEPT
 #pragma test "zero redeemer rejects": SET redeemer = 0; EXPECT REJECT
 `,
+  spada: `-- @test 'after deadline accepts'
+-- @set beneficiary = 0x${BENP}
+-- @set signatory = 0x${BENP}
+-- @set deadline = 1000
+-- @set validity-lower = 2000
+-- @expect accept
+-- @end
+-- @test 'before deadline rejects'
+-- @set beneficiary = 0x${BENP}
+-- @set signatory = 0x${BENP}
+-- @set deadline = 1000
+-- @set validity-lower = 500
+-- @expect reject
+-- @end
+`,
 };
 
 // Buggy properties: each must FAIL and shrink to a counterexample.
@@ -243,10 +287,18 @@ END PROPERTY
 `,
   "uplc-c": `#pragma test "zero redeemer accepts": SET redeemer = 0; EXPECT ACCEPT
 `,
+  spada: `-- @test 'early validity accepts'
+-- @set beneficiary = 0x${BENP}
+-- @set signatory = 0x${BENP}
+-- @set deadline = 1000
+-- @set validity-lower = 500
+-- @expect accept
+-- @end
+`,
 };
 
 const INVALID = "this is not valid source @@@";
-const LANGS = ["cabol", "pascard", "adabasic", "cardalog", "karda", "cardaql", "uplc-c"];
+const LANGS = ["cabol", "pascard", "adabasic", "cardalog", "karda", "cardaql", "uplc-c", "spada"];
 
 let failures = 0;
 function check(label, cond, detail = "") {
@@ -264,7 +316,7 @@ const isPosNumber = (v) => typeof v === "number" && Number.isFinite(v) && v > 0;
 const ping = JSON.parse(engine.dispatch(JSON.stringify({ method: "ping" })));
 check("ping ok", ping.ok === true && ping.engine === "cabol-browser-worker",
   JSON.stringify(ping).slice(0, 200));
-check("ping lists 7 languages",
+check("ping lists 8 languages",
   LANGS.every((l) => Array.isArray(ping.languages) && ping.languages.includes(l)),
   JSON.stringify(ping.languages));
 
@@ -382,6 +434,25 @@ if (uplcInit.ok === true) {
     JSON.stringify(uplcContinued.budget ?? uplcContinued).slice(0, 300));
   const uplcClosed = engine.dapStep({ op: "close", session: uplcInit.session });
   check("dapStep uplc-c close ok", uplcClosed.ok === true && uplcClosed.closed === true);
+}
+
+
+console.log("dapStep (spada):");
+const spadaInit = engine.dapStep({ op: "init", lang: "spada", source: CONTRACTS.spada });
+check("dapStep spada init ok", spadaInit.ok === true && Number.isInteger(spadaInit.session),
+  JSON.stringify(spadaInit).slice(0, 300));
+if (spadaInit.ok === true) {
+  const spadaStepped = engine.dapStep({ op: "stepIn", session: spadaInit.session });
+  check("dapStep spada stepIn ok", spadaStepped.ok === true,
+    JSON.stringify(spadaStepped.error ?? spadaStepped).slice(0, 300));
+  const spadaContinued = engine.dapStep({ op: "continue", session: spadaInit.session });
+  check("dapStep spada continue finished",
+    spadaContinued.ok === true && spadaContinued.finished === true &&
+      isPosNumber(spadaContinued.budget?.cpu) && isPosNumber(spadaContinued.budget?.mem) &&
+      isPosNumber(spadaContinued.budget?.steps),
+    JSON.stringify(spadaContinued.budget ?? spadaContinued).slice(0, 300));
+  const spadaClosed = engine.dapStep({ op: "close", session: spadaInit.session });
+  check("dapStep spada close ok", spadaClosed.ok === true && spadaClosed.closed === true);
 }
 
 // --- Plutus V3 / PV11 crypto parity (evalUplc) -------------------------
@@ -648,4 +719,4 @@ if (failures > 0) {
   console.log(`\nFAIL: ${failures} check(s) failed`);
   process.exit(1);
 }
-console.log("\nPASS: all 7 languages (compile/check/eval/test/dapStep) verified in the browser bundle");
+console.log("\nPASS: all 8 languages (compile/check/eval/test/dapStep) verified in the browser bundle");

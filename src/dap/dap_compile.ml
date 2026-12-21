@@ -5,7 +5,15 @@ module U = Cabol_uplc.Uplc_ast
 module D = Cabol_backend.Diagnostic
 module IR = Cabol_backend.Cardano_ir
 
-type frontend = Cabol | Pascard | Adabasic | Cardalog | Karda | Cardaql | Uplc_c
+type frontend =
+  | Cabol
+  | Pascard
+  | Adabasic
+  | Cardalog
+  | Karda
+  | Cardaql
+  | Uplc_c
+  | Spada
 
 let language_id_of = function
   | Cabol -> "cabol"
@@ -15,6 +23,7 @@ let language_id_of = function
   | Karda -> "karda"
   | Cardaql -> "cardaql"
   | Uplc_c -> "uplc-c"
+  | Spada -> "spada"
 
 let extension_of = function
   | Cabol -> ".cabol"
@@ -24,8 +33,10 @@ let extension_of = function
   | Karda -> ".karda"
   | Cardaql -> ".upql"
   | Uplc_c -> ".upc"
+  | Spada -> ".ada"
 
-let all_frontends = [ Cabol; Pascard; Adabasic; Cardalog; Karda; Cardaql; Uplc_c ]
+let all_frontends =
+  [ Cabol; Pascard; Adabasic; Cardalog; Karda; Cardaql; Uplc_c; Spada ]
 
 let frontend_variant_of_filename filename =
   let lower = String.lowercase_ascii filename in
@@ -44,7 +55,7 @@ let frontend_of_filename name =
 let dap_column frontend col =
   match frontend with
   | Pascard | Adabasic -> max 1 col
-  | Cabol | Cardalog | Karda | Cardaql | Uplc_c -> col + 1
+  | Cabol | Cardalog | Karda | Cardaql | Uplc_c | Spada -> col + 1
 
 type span = { file : string; line : int; column : int; name : string option }
 
@@ -97,6 +108,7 @@ let to_ir_program (f : frontend) ~filename content :
   | Karda -> Cabol_karda.Karda.program_of_source ~path:filename content
   | Cardaql -> Cabol_cardaql.Cardaql.program_of_source ~path:filename content
   | Uplc_c -> Cabol_uplc_c.Uplc_c.program_of_source ~path:filename content
+  | Spada -> Cabol_spada.Spada.program_of_source ~path:filename content
 
 (* ── Span extraction ─────────────────────────────────────────────────── *)
 

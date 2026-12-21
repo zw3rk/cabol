@@ -29,6 +29,7 @@
   cabol.karda
   cabol.cardaql
   cabol.uplc_c
+  cabol.spada
   yojson
   zarith
   unix))

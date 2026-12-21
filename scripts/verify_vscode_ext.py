@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Validate the CABOL VS Code extension manifest and sources for 0.9.0.
 
-Checks editors/vscode/package.json (version 0.9.0, main entry, all seven
+Checks editors/vscode/package.json (version 0.9.0, main entry, all eight
 languages, Midnight commands/views, LSP/DAP settings and contributes,
 menus, grammars and language-configuration files present and valid JSON),
 runs `tsc --noEmit`, and -- with --build-vsix -- packages a .vsix into
@@ -29,6 +29,7 @@ LANGUAGES = {
     "karda": ".karda",
     "cardaql": ".upql",
     "uplc-c": ".upc",
+    "spada": ".ada",
 }
 MIDNIGHT_COMMANDS = {"cabol.showGeneratedMidnight", "cabol.showGeneratedMidnightArtifact"}
 REQUIRED_COMMANDS = MIDNIGHT_COMMANDS | {"cabol.showOutput", "cabol.showGeneratedUplc"}

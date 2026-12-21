@@ -428,6 +428,11 @@ let compile_cardaql ~checks source =
     (Cabol_cardaql.Cardaql.compile_source ~requested_optimization:O.O3
        ~cabol_checks:checks ~path:(example "treasury_auditor.upql") source)
 
+let compile_spada ~checks source =
+  result_artifacts_of ~label:"spada"
+    (Cabol_spada.Spada.compile_source ~requested_optimization:O.O3
+       ~cabol_checks:checks ~path:(example "payout_invariants.ada") source)
+
 let compile_uplc ~checks source =
   artifacts_of ~label:"uplc"
     (Cabol_uplc_c.Uplc_c.compile_source_with ~requested_optimization:O.O3
@@ -446,6 +451,7 @@ let compile_all () =
   let referee = read_file (example "referee_anticheat.clog") in
   let treasury = read_file (example "treasury_auditor.upql") in
   let codec = read_file (example "ticbatch_codec.upc") in
+  let payout = read_file (example "payout_invariants.ada") in
   [
     {
       name = "escrow_settlement.cabol";
@@ -471,6 +477,11 @@ let compile_all () =
       name = "ticbatch_codec.upc";
       checked = compile_uplc ~checks:checked_policy codec;
       unchecked = compile_uplc ~checks:unchecked_policy codec;
+    };
+    {
+      name = "payout_invariants.ada";
+      checked = compile_spada ~checks:checked_policy payout;
+      unchecked = compile_spada ~checks:unchecked_policy payout;
     };
   ]
 
@@ -668,6 +679,33 @@ let test_purposes _ =
        spending_redeemer_ctx ~expected:false);
   ignore
     (eval_both ~label:"codec/spending-info" codec.checked spending_redeemer_ctx
+       ~expected:false)
+
+let test_spada_payout _ =
+  let all = compile_all () in
+  let payout = by_name "payout_invariants.ada" all in
+  (* Settle_Winner happy path on the canonical schema contexts:
+     winner signed, paid in full, payout + fee = pot. *)
+  let happy_ctx =
+    spending_ctx ~outputs:outputs_happy ~redeemer:settle_redeemer
+      ~datum:datum_active
+  in
+  List.iter
+    (fun (track, arts) ->
+      ignore
+        (eval_both ~label:("spada-payout/happy/" ^ track) arts happy_ctx
+           ~expected:true))
+    [ ("checked", payout.checked); ("unchecked", payout.unchecked) ];
+  (* Tamper: payout + fee short of the pot must reject (checked track). *)
+  ignore
+    (eval_both ~label:"spada-payout/conservation-shortfall" payout.checked
+       (spending_ctx ~outputs:outputs_short ~redeemer:settle_short
+          ~datum:datum_active)
+       ~expected:false);
+  (* Purpose: a Spending validator rejects Rewarding ScriptInfo. *)
+  ignore
+    (eval_both ~label:"spada-payout/rewarding-info" payout.checked
+       (rewarding_ctx ~outputs:outputs_happy ~redeemer:settle_redeemer)
        ~expected:false)
 
 (* ------------------------------------------------------------------ *)
@@ -947,6 +985,7 @@ let suite =
     "atomic-happy" >:: test_atomic_happy;
     "tamper-rejects" >:: test_tamper;
     "scriptinfo-purposes" >:: test_purposes;
+    "spada-payout" >:: test_spada_payout;
     "uplcrane-live" >:: test_uplcrane_live;
     "blaster-generation" >:: test_blaster;
   ]

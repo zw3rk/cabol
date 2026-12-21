@@ -119,7 +119,7 @@ let analyze_and_update_state state uri ~frontend content =
       (ast, diagnostics)
   | (Frontend_kind.Pascard | Frontend_kind.Adabasic | Frontend_kind.Cardalog
     | Frontend_kind.Karda | Frontend_kind.Cardaql
-    | Frontend_kind.Uplc_c) as f ->
+    | Frontend_kind.Uplc_c | Frontend_kind.Spada) as f ->
       let (diagnostics, _extracted) =
         Frontend_adapter.analyze f ~filename content
       in

@@ -426,15 +426,19 @@ def main():
     check("no stale v0.7.0 in index", "v0.7.0" not in index)
     check("7-Language Polyglot Hydra DOOM (native uplcc PureDOOM) in index",
           "Hydra DOOM" in index and "PureDOOM" in index and "171.86 FPS" in index and "270.45 FPS" in index)
-    check("seven-language family (CardaQL .upql + uplC .upc) in index",
+    check("eight-language family (CardaQL .upql + uplC .upc + SPADA .ada) in index",
           "CardaQL" in index and ".upql" in index
           and "uplC" in index and ".upc" in index)
-    check("uplC + CardaQL are full interactive LANGS entries (7 floppies, Turbo editions, all-seven tools)",
-          "{ id: 'uplc'" in index and "{ id: 'cardaql'" in index
-          and "'TurboUplC'" in index and "'TurboCardaQL'" in index
-          and "same verbs in all seven" in index
-          and "one Language Server for all seven languages" in index
+    check("uplC + CardaQL + SPADA are full interactive LANGS entries (8 floppies, Turbo editions, all-eight tools)",
+          "{ id: 'uplc'" in index and "{ id: 'cardaql'" in index and "{ id: 'spada'" in index
+          and "'TurboUplC'" in index and "'TurboCardaQL'" in index and "'TurboSPADA'" in index
+          and "same verbs in all eight" in index
+          and "one Language Server for all eight languages" in index
           and "https://turbo.cabol.dev/?lang=cabol" in index)
+    check("SPADA (.ada) promoted with measured proof-erasure savings",
+          "SPADA" in index and ".ada" in index
+          and "vesting −27.8% CPU" in index and "escrow −32.3% CPU" in index
+          and "treasury_split −24.5% CPU" in index and "payout_invariants −29.9% CPU" in index)
     check("uplcrane C FFI native-JIT target in index", "uplcrane" in index)
     check("turbo.cabol.dev launch links in index", "https://turbo.cabol.dev/" in index)
 

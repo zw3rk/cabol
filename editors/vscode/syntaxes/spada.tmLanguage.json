@@ -1,0 +1,117 @@
+{
+  "name": "SPADA",
+  "scopeName": "source.spada",
+  "fileTypes": [
+    "ada"
+  ],
+  "patterns": [
+    {
+      "include": "#comments"
+    },
+    {
+      "include": "#strings"
+    },
+    {
+      "include": "#declarations"
+    },
+    {
+      "include": "#aspects"
+    },
+    {
+      "include": "#builtins"
+    },
+    {
+      "include": "#keywords"
+    },
+    {
+      "include": "#types"
+    },
+    {
+      "include": "#numbers"
+    },
+    {
+      "include": "#operators"
+    }
+  ],
+  "repository": {
+    "comments": {
+      "patterns": [
+        {
+          "name": "comment.line.double-dash.spada",
+          "match": "--.*$"
+        }
+      ]
+    },
+    "strings": {
+      "patterns": [
+        {
+          "name": "string.quoted.double.spada",
+          "begin": "\"",
+          "end": "\"",
+          "patterns": [
+            {
+              "name": "constant.character.escape.spada",
+              "match": "\"\""
+            }
+          ]
+        }
+      ]
+    },
+    "declarations": {
+      "patterns": [
+        {
+          "name": "keyword.other.package.spada",
+          "match": "(?i)\\b(package|body|end|type|subtype|function|procedure|constant)\\b"
+        }
+      ]
+    },
+    "aspects": {
+      "patterns": [
+        {
+          "name": "entity.other.aspect.spada",
+          "match": "(?i)\\b(Pre|Post|Contract_Cases|Global|Depends|Validator_Entry|Ghost|Plutus_Tag|Plutus_Arity)\\b"
+        }
+      ]
+    },
+    "builtins": {
+      "patterns": [
+        {
+          "name": "support.function.ledger.spada",
+          "match": "(?i)\\b(Signed_By|Starts_After|Starts_At_Or_After|Ends_At_Or_Before|Ends_Before|Paid_To|Paid_To_Script|Tx_Fee_Amount|Hex)\\b"
+        }
+      ]
+    },
+    "keywords": {
+      "patterns": [
+        {
+          "name": "keyword.control.spada",
+          "match": "(?i)\\b(is|record|range|return|begin|if|then|elsif|else|case|when|for|all|some|of|in|out|with|null|and|or|not|mod|rem|reverse|others|pragma|loop)\\b"
+        }
+      ]
+    },
+    "types": {
+      "patterns": [
+        {
+          "name": "entity.name.type.spada",
+          "match": "\\b(Lovelace|Posix_Time|Pub_Key_Hash|Byte_Array|Opaque_Data|Integer|Natural|Boolean|Basis_Points)\\b"
+        }
+      ]
+    },
+    "numbers": {
+      "patterns": [
+        {
+          "name": "constant.numeric.integer.spada",
+          "match": "\\b[0-9][0-9_]*\\b"
+        }
+      ]
+    },
+    "operators": {
+      "patterns": [
+        {
+          "name": "keyword.operator.spada",
+          "match": "=>|:=|\\.\\.|/=|>=|<=|=|<|>"
+        }
+      ]
+    }
+  }
+}

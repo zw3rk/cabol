@@ -2,7 +2,15 @@
 
 open Cabol_common.Ast
 
-type language = Cabol | Pascard | Adabasic | Cardalog | Karda | Cardaql | Uplc_c
+type language =
+  | Cabol
+  | Pascard
+  | Adabasic
+  | Cardalog
+  | Karda
+  | Cardaql
+  | Uplc_c
+  | Spada
 
 let language_name = function
   | Cabol -> "cabol"
@@ -12,6 +20,7 @@ let language_name = function
   | Karda -> "karda"
   | Cardaql -> "cardaql"
   | Uplc_c -> "uplc-c"
+  | Spada -> "spada"
 
 let language_of_string s =
   match String.lowercase_ascii (String.trim s) with
@@ -22,6 +31,7 @@ let language_of_string s =
   | "karda" -> Some Karda
   | "cardaql" -> Some Cardaql
   | "uplc-c" | "uplcc" -> Some Uplc_c
+  | "spada" -> Some Spada
   | _ -> None
 
 let purpose_of_string s =
@@ -2299,7 +2309,7 @@ let extract_surface ~language ~filename source =
   try
     let theorems, ranges, consts, bounds =
       match language with
-      | Cabol | Cardaql -> ([], [], [], [])
+      | Cabol | Cardaql | Spada -> ([], [], [], [])
       | Pascard ->
           let t, r, c, b =
             scan_english ~filename ~basic:false (lex Trivia_pascal source)

@@ -6,7 +6,7 @@
 ## Release packaging (0.9.0)
 
 Portable static release binaries (cabol, pascard, adabasic, cardalog,
-karda, cardaql, uplcc, cabol-dap — eight binaries) are built hermetically from `.#cabol-static`
+karda, cardaql, uplcc, spada, cabol-dap — nine binaries) are built hermetically from `.#cabol-static`
 (`pluc` overridden with `path:./nix/no-pluc`; Darwin binaries link only
 `/usr/lib` system libraries, Linux binaries are fully static):
 
@@ -233,10 +233,76 @@ to invariant acceptance. The manifest marks these as emitted, not proved.
 The generated CEK computations have an explicit fuel bound; proof completion
 and replay of any counterexample are separate steps.
 
+### SPADA (`.ada`, SPARK/Ada)
+
+`spada` is the family's SPARK/Ada frontend: single-file
+`package P is ... end P; package body P is ... end P;` contracts over
+nominal range-constrained types (`type Lovelace is range 0 .. 45_000_000_000_000_000;`,
+`subtype Basis_Points is Natural range 0 .. 10_000;`, `Posix_Time`),
+explicit conversions only, and SPARK contracts (`Pre`/`Post`/
+`Contract_Cases`/`Global`/`Depends`, `Ghost` helpers). It compiles
+through the shared `Cardano_ir` → UPLC backend; the pure-OCaml
+`cabol.spada` library (zarith only, no `unix`/`yojson`) also backs the
+browser worker, LSP, DAP and Blaster routes.
+
+```bash
+nix develop -c dune exec -j 1 -- spada check examples/spada/treasury_split.ada
+nix develop -c dune exec -j 1 -- spada compile -O3 examples/spada/vesting.ada -o vesting.uplc
+nix develop -c dune exec -j 1 -- spada eval examples/spada/escrow.ada --datum <CBOR-HEX>
+nix develop -c dune exec -j 1 -- spada cost examples/spada/vesting.ada
+nix develop -c dune exec -j 1 -- spada test tests.ada
+nix develop -c dune exec -j 1 -- spada batch -o out/ examples/spada/*.ada
+nix develop -c dune exec -j 1 -- spada blaster examples/spada/treasury_split.ada -o proof-project
+make test-spada examples-spada check-spada
+```
+
+Proof modes (never overloaded onto `--checked=`):
+
+- `--proof=erase-proven` (default): runtime checks whose verification
+  conditions are `PROVED` are erased; `UNPROVED` checks stay as
+  runtime guards; `REFUTED` VCs and unprovable `Ghost` VCs are errors.
+- `--proof=audit`: emit every check (superset of erase-proven output).
+- `--proof=strict` (alias `--spark-gold`): every `UNPROVED` VC is an error.
+- `--checked=all` implies `--proof=audit`.
+- `--proof-report=text|json` prints the VC classification report.
+
+Inline tests are Ada line-comment annotations, mirroring CardaQL:
+
+```ada
+-- @test 'after deadline accepts'
+-- @set beneficiary = 0x82fdbc9227c26b0aa318e046ccdda132b4b9f8d0ea5e28a878b56d0b
+-- @set signatory = 0x82fdbc9227c26b0aa318e046ccdda132b4b9f8d0ea5e28a878b56d0b
+-- @set deadline = 1000
+-- @set validity-lower = 2000
+-- @expect accept
+-- @end
+```
+
+`spada blaster FILE -o DIR` compiles the validator together with its
+`Post`/`Contract_Cases` safety invariants (each with `Fn'Result`
+replaced by `True`) as separately compiled predicates and emits Lean
+implications from validator acceptance to invariant acceptance via the
+shared `emit_compiled_invariants` seam. Emitted, not proved.
+
+Measured proof-erasure savings: Plutus V3 execution on pinned `pluc`,
+`-O3`, erase-proven vs audit on the first accept scenario. Absolute
+erase-proven costs are the `-O3` checked compile figures:
+
+| Contract | CPU (erase-proven) | Mem (erase-proven) | Flat bytes | CPU saving vs audit |
+| --- | ---: | ---: | ---: | ---: |
+| `vesting` | 6,745,744 | 32,767 | 325 | −27.8% |
+| `escrow` | 14,012,004 | 55,427 | 574 | −32.3% |
+| `treasury_split` | — | — | — | −24.5% |
+| `payout_invariants` | — | — | — | −29.9% |
+
+(`treasury_split`/`payout_invariants` savings are CPU-only headline
+figures; see `test/spada/test_spada_vc.ml` for the proving VCs behind
+them, including the McCormick basis-points conservation proof.)
+
 ### Unified family CLI
 
-All seven installed binaries — `cabol`, `pascard`, `adabasic`, `cardalog`,
-`karda`, `cardaql`, `uplcc` — share one subcommand vocabulary. Flags are order-independent:
+All eight installed binaries — `cabol`, `pascard`, `adabasic`, `cardalog`,
+`karda`, `cardaql`, `uplcc`, `spada` — share one subcommand vocabulary. Flags are order-independent:
 they may appear before or after the positional `FILE` on every subcommand.
 
 | Subcommand | Behaviour |
@@ -248,6 +314,7 @@ they may appear before or after the positional `FILE` on every subcommand.
 | `cost` | Compile and print `flat_bytes=…`, `ast_size=…`, `cpu=… mem=…` |
 | `test [--cases N] [--seed N] [--max-shrinks N] [-O LEVEL] [--unchecked/--checked …] [--pluc] FILE` | Compile the source with its inline tests stripped, then evaluate the inline unit/property tests against the compiled UPLC; exit 0 only when all pass |
 | `blaster [FLAGS] FILE -o OUT_DIR` | Emit a Lean 4 + Blaster project from the source's theorem surface (see [Blaster theorem verification](#blaster-theorem-verification)) |
+| `batch [-o DIR] FILE...` (`spada` only) | Compile each file (to `DIR/<stem>.uplc` with `-o`), print `<file> ok` per file; exit 1 if any file fails |
 
 ```bash
 pascard run --datum d87980 --redeemer 00 contract.pascard

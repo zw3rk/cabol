@@ -1,6 +1,6 @@
 # Standalone static/portable release build of the locked forward
 # compiler executables (cabol, pascard, karda, cardalog, adabasic,
-# cardaql, uplcc) plus the cabol-dap debug adapter.
+# cardaql, uplcc, spada) plus the cabol-dap debug adapter.
 #
 # Hermetic by design: this derivation never touches the private `pluc`
 # flake input, so release runners without `pluc-private` SSH access can
@@ -86,6 +86,7 @@ ocamlPackages.buildDunePackage {
       src/adabasic/adabasic_main.exe \
       src/cardaql/cardaql_main.exe \
       src/uplc_c/uplcc_main.exe \
+      src/spada/spada_main.exe \
       src/dap/cabol_dap_main.exe
     runHook postBuild
   '';
@@ -100,6 +101,7 @@ ocamlPackages.buildDunePackage {
     install -m755 _build/default/src/adabasic/adabasic_main.exe "$out/bin/adabasic"
     install -m755 _build/default/src/cardaql/cardaql_main.exe "$out/bin/cardaql"
     install -m755 _build/default/src/uplc_c/uplcc_main.exe "$out/bin/uplcc"
+    install -m755 _build/default/src/spada/spada_main.exe "$out/bin/spada"
     install -m755 _build/default/src/dap/cabol_dap_main.exe "$out/bin/cabol-dap"
     runHook postInstall
   '';
@@ -134,7 +136,7 @@ ocamlPackages.buildDunePackage {
       echo "static Linux release binaries: no dynamic dependencies"
     '';
   meta = {
-    description = "CABOL-family compilers (cabol, pascard, karda, cardalog, adabasic, cardaql, uplcc) as standalone static/portable release binaries";
+    description = "CABOL-family compilers (cabol, pascard, karda, cardalog, adabasic, cardaql, uplcc, spada) as standalone static/portable release binaries";
     license = lib.licenses.asl20;
     mainProgram = "cabol";
     platforms = lib.platforms.unix;

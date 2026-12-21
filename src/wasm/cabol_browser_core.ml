@@ -34,7 +34,15 @@ module TR = Cabol_testing.Test_runner
 
 exception Unsupported_in_browser of string
 
-type lang = Caboll | Pascard | Adabasic | Cardalog | Karda | Cardaql | Uplc_c
+type lang =
+  | Caboll
+  | Pascard
+  | Adabasic
+  | Cardalog
+  | Karda
+  | Cardaql
+  | Uplc_c
+  | Spada
 
 let lang_name = function
   | Caboll -> "cabol"
@@ -44,6 +52,7 @@ let lang_name = function
   | Karda -> "karda"
   | Cardaql -> "cardaql"
   | Uplc_c -> "uplc-c"
+  | Spada -> "spada"
 
 let filename_of_lang l =
   "browser." ^
@@ -55,6 +64,7 @@ let filename_of_lang l =
   | Karda -> "karda"
   | Cardaql -> "upql"
   | Uplc_c -> "upc"
+  | Spada -> "ada"
 
 let test_lang = function
   | Caboll -> TS.Caboll
@@ -64,6 +74,7 @@ let test_lang = function
   | Karda -> TS.Karda
   | Cardaql -> TS.Cardaql
   | Uplc_c -> TS.Uplc_c
+  | Spada -> TS.Spada
 
 let lang_of_string = function
   | "cabol" | ".cabol" | "caboll" -> Some Caboll
@@ -73,6 +84,7 @@ let lang_of_string = function
   | "karda" | ".karda" -> Some Karda
   | "cardaql" | ".upql" -> Some Cardaql
   | "uplc-c" | "uplc_c" | "uplc" | ".upc" -> Some Uplc_c
+  | "spada" | ".ada" -> Some Spada
   | _ -> None
 
 let lang_of_extension ext = lang_of_string ext
@@ -307,6 +319,17 @@ let compile_lang lang level ~unchecked ~filename src :
                 (Cabol_common.Check_policy.merge
                    ~cli:(unchecked_cli unchecked) ~source:[]))
            ~filename src)
+  | Spada -> (
+      match
+        Cabol_spada.Spada.compile_source ?requested_optimization:req
+          ?cabol_checks:
+            (Some
+               (Cabol_common.Check_policy.merge
+                  ~cli:(unchecked_cli unchecked) ~source:[]))
+          ~path:filename src
+      with
+      | Error ds -> Error ds
+      | Ok outcome -> outcome_to_result outcome)
 
 (** Compile [src] (inline-test blocks already stripped by callers that
     need it). Returns [Ok (artifacts, diagnostics)] on success —
@@ -991,7 +1014,7 @@ let dispatch_json (request : J.t) : J.t =
              `List
                (List.map
                   (fun l -> `String (lang_name l))
-                  [ Caboll; Pascard; Adabasic; Cardalog; Karda; Cardaql; Uplc_c ]));
+                  [ Caboll; Pascard; Adabasic; Cardalog; Karda; Cardaql; Uplc_c; Spada ]));
           ]
     | other -> failwith ("unknown method: " ^ other)
   in
@@ -1026,4 +1049,5 @@ let call method_ fields =
   J.to_string (dispatch_json (`Assoc req))
 
 let languages =
-  [ "cabol"; "pascard"; "adabasic"; "cardalog"; "karda"; "cardaql"; "uplc-c" ]
+  [ "cabol"; "pascard"; "adabasic"; "cardalog"; "karda"; "cardaql"; "uplc-c";
+    "spada" ]

@@ -30,7 +30,7 @@ let frontend_of_language_id = of_language_id
 let col_adjust (f : frontend) (c : int) : int =
   match f with
   | Pascard | Adabasic -> max 0 (c - 1)
-  | Cabol | Cardalog | Karda | Cardaql | Uplc_c -> max 0 c
+  | Cabol | Cardalog | Karda | Cardaql | Uplc_c | Spada -> max 0 c
 
 let pos_of (f : frontend) ~(line : int) ~(col : int) : Position.t =
   Position.create ~line:(max 0 (line - 1)) ~character:(col_adjust f col)
@@ -744,6 +744,70 @@ let uplc_builtins =
     ("plutus_int_t", "Plutus type: arbitrary-precision integer");
   ]
 
+
+let spada_keywords =
+  [
+    ("package", "Package declaration (SPARK spec/body unit)");
+    ("body", "Package body introducer");
+    ("is", "Declaration/body introducer");
+    ("end", "Block terminator");
+    ("type", "Type declaration");
+    ("subtype", "Range-constrained subtype declaration");
+    ("record", "Record type declaration");
+    ("range", "Range constraint (lo .. hi)");
+    ("function", "Function subprogram declaration");
+    ("procedure", "Procedure subprogram declaration");
+    ("return", "Subprogram result");
+    ("begin", "Statement block introducer");
+    ("if", "Conditional statement/expression");
+    ("then", "Branch introducer");
+    ("elsif", "Alternative conditional branch");
+    ("else", "Fallback branch");
+    ("case", "Multi-way branch");
+    ("when", "Case branch label");
+    ("for", "Bounded loop / quantified expression");
+    ("all", "Universal quantified expression (for all)");
+    ("some", "Existential quantified expression (for some)");
+    ("of", "Collection quantifier source (for of)");
+    ("in", "Input parameter mode / membership");
+    ("out", "Output parameter mode");
+    ("constant", "Constant declaration");
+    ("with", "Aspect specification introducer (Pre/Post/Global/...)");
+    ("null", "Empty record / no-op");
+    ("and", "Boolean conjunction");
+    ("or", "Boolean disjunction");
+    ("not", "Boolean negation");
+    ("mod", "Ada modulus (sign of divisor, UPLC ModInteger)");
+    ("rem", "Ada remainder (sign of dividend, UPLC RemainderInteger)");
+    ("reverse", "Reverse bounded range iteration");
+    ("others", "Case fallback choice");
+    ("pragma", "SPARK pragma");
+  ]
+
+let spada_builtins =
+  [
+    ("Signed_By", "Ledger helper: a payment key hash signed the transaction");
+    ("Starts_After", "Ledger helper: validity starts strictly after a time");
+    ("Starts_At_Or_After", "Ledger helper: validity lower bound (inclusive)");
+    ("Ends_At_Or_Before", "Ledger helper: validity upper bound (inclusive)");
+    ("Ends_Before", "Ledger helper: validity upper bound (strict)");
+    ("Paid_To", "Ledger helper: lovelace paid to a payment key hash");
+    ("Paid_To_Script", "Ledger helper: lovelace paid to a script hash");
+    ("Tx_Fee_Amount", "Ledger helper: transaction fee in lovelace");
+    ("Tx_Inputs", "Ledger atom: transaction inputs");
+    ("Tx_Ref_Inputs", "Ledger atom: reference inputs");
+    ("Tx_Outputs", "Ledger atom: transaction outputs");
+    ("Tx_Signatories", "Ledger atom: transaction signatories");
+    ("Tx_Mint", "Ledger atom: minted/burned value");
+    ("Tx_Fee", "Ledger atom: transaction fee");
+    ("Tx_Validity_Range", "Ledger atom: validity range");
+    ("Tx_Id", "Ledger atom: transaction id");
+    ("Own_Input", "Ledger atom: the spent script input");
+    ("Own_Policy", "Ledger atom: own policy id (minting)");
+    ("Own_Script_Hash", "Ledger atom: own script hash");
+    ("Hex", "Byte-string literal helper (Hex(\"..\"))");
+  ]
+
 let keywords = function
   | Cabol -> []
   | Pascard -> pascard_keywords
@@ -752,6 +816,7 @@ let keywords = function
   | Karda -> karda_keywords
   | Cardaql -> cardaql_keywords
   | Uplc_c -> uplc_keywords
+  | Spada -> spada_keywords
 
 let builtins = function
   | Cabol -> []
@@ -761,6 +826,7 @@ let builtins = function
   | Karda -> karda_builtins
   | Cardaql -> cardaql_builtins
   | Uplc_c -> uplc_builtins
+  | Spada -> spada_builtins
 
 let lookup_ci table word =
   let w = String.lowercase_ascii word in
@@ -780,6 +846,7 @@ module CA = Cabol_cardalog.Cardalog_ast
 module KA = Cabol_karda.Karda_ast
 module QA = Cabol_cardaql.Cardaql_ast
 module UA = Cabol_uplc_c.Uplc_c_ast
+module SA = Cabol_spada.Spada.Ast
 
 let mk_sym ~name ~kind ~kind_text ~detail ~range ~selection_range ?parent ()
     : symbol =
@@ -1408,6 +1475,109 @@ let uplc_symbols ~filename content : symbol list =
         prog.UA.declarations;
       List.rev !acc
 
+
+let spada_purpose_name (sp : SA.subprogram) : string option =
+  let found = ref None in
+  List.iter
+    (fun (a : SA.aspect) ->
+      if a.SA.asp_name_lower = "validator_entry" then
+        match a.SA.asp_value with
+        | SA.A_named entries ->
+            List.iter
+              (fun (k, v, _) ->
+                if SA.lower k = "purpose" && !found = None then
+                  match v with
+                  | SA.A_expr e -> (
+                      match e.SA.e_node with
+                      | SA.E_name n -> found := Some (String.uppercase_ascii n)
+                      | _ -> ())
+                  | _ -> ())
+              entries
+        | _ -> ())
+    sp.SA.sp_aspects;
+  !found
+
+let spada_symbols ~filename content : symbol list =
+  let parse_or_empty () : SA.package option =
+    try Some (Cabol_spada.Spada_parse.parse_source ~path:filename content)
+    with _ -> None
+  in
+  match parse_or_empty () with
+  | None -> []
+  | Some pkg ->
+      let acc = ref [] in
+      let add s = acc := s :: !acc in
+      let add_decl name kind kind_text detail (loc : D.loc) parent =
+        let range = range_of_loc Spada loc in
+        add
+          (mk_sym ~name ~kind ~kind_text ~detail ~range
+             ~selection_range:
+               (name_range_at_or_after Spada ~content
+                  ~from_line1:loc.D.line_start name range)
+             ?parent ())
+      in
+      let pkg_range = range_of_loc Spada pkg.SA.pkg_span in
+      add
+        (mk_sym ~name:pkg.SA.pkg_name ~kind:SymbolKind.Module
+           ~kind_text:"package"
+           ~detail:("package " ^ pkg.SA.pkg_name)
+           ~range:pkg_range
+           ~selection_range:
+             (name_range_at_or_after Spada ~content
+                ~from_line1:pkg.SA.pkg_span.D.line_start pkg.SA.pkg_name
+                pkg_range)
+           ());
+      let add_sub (sp : SA.subprogram) =
+        let detail =
+          match spada_purpose_name sp with
+          | Some purpose ->
+              Printf.sprintf "validator %s (%s)" sp.SA.sp_name purpose
+          | None -> "function " ^ sp.SA.sp_name
+        in
+        let kind_text =
+          if spada_purpose_name sp <> None then "validator" else "function"
+        in
+        add_decl sp.SA.sp_name SymbolKind.Function kind_text detail
+          sp.SA.sp_span None;
+        List.iter
+          (fun (param : SA.param) ->
+            List.iter
+              (fun pname ->
+                add_decl pname SymbolKind.Variable "parameter"
+                  ("parameter " ^ pname) sp.SA.sp_span (Some sp.SA.sp_name))
+              param.SA.p_names)
+          sp.SA.sp_params
+      in
+      let add_decl_item (d : SA.decl) =
+        match d with
+        | SA.Type_decl { t_name; t_def; t_span; _ } ->
+            let kind, kind_text =
+              match t_def with
+              | SA.Enum_def _ -> (SymbolKind.Enum, "enum")
+              | _ -> (SymbolKind.Struct, "type")
+            in
+            add_decl t_name kind kind_text
+              (kind_text ^ " " ^ t_name)
+              t_span None
+        | SA.Subtype_decl { s_name; s_span; _ } ->
+            add_decl s_name SymbolKind.Struct "subtype"
+              ("subtype " ^ s_name)
+              s_span None
+        | SA.Const_decl { c_names; c_span; _ } ->
+            List.iter
+              (fun cname ->
+                add_decl cname SymbolKind.Constant "constant"
+                  ("constant " ^ cname)
+                  c_span None)
+              c_names
+        | SA.Enum_use_decl _ -> ()
+        | SA.Var_decl _ -> ()
+        | SA.Subprogram sp -> add_sub sp
+      in
+      List.iter add_decl_item (pkg.SA.pkg_spec @ pkg.SA.pkg_body_decls);
+      List.iter add_sub pkg.SA.pkg_body_subs;
+      List.rev !acc
+
 let extract_symbols (f : frontend) ~filename content : symbol list =
   try
     match f with
@@ -1418,6 +1588,7 @@ let extract_symbols (f : frontend) ~filename content : symbol list =
     | Karda -> karda_symbols ~filename content
     | Cardaql -> cardaql_symbols ~filename content
     | Uplc_c -> uplc_symbols ~filename content
+    | Spada -> spada_symbols ~filename content
   with _ -> []
 
 let document_symbols (f : frontend) ~filename content : DocumentSymbol.t list =
@@ -1514,6 +1685,7 @@ let to_ir_program (f : frontend) ~filename content :
   | Karda -> Cabol_karda.Karda.program_of_source ~path:filename content
   | Cardaql -> Cabol_cardaql.Cardaql.program_of_source ~path:filename content
   | Uplc_c -> Cabol_uplc_c.Uplc_c.program_of_source ~path:filename content
+  | Spada -> Cabol_spada.Spada.program_of_source ~path:filename content
 
 (** Backend diagnostics for a successfully lowered program
     (validation + the unconditional-accept warning), mirroring the
@@ -1550,6 +1722,7 @@ let frontend_diagnostics (f : frontend) ~filename content : D.t list =
     | Karda -> Cabol_karda.Karda.check_source ~path:filename content
     | Cardaql -> Cabol_cardaql.Cardaql.check_source ~path:filename content
     | Uplc_c -> Cabol_uplc_c.Uplc_c.check_source ~filename content
+    | Spada -> Cabol_spada.Spada.check_diags ~path:filename content
   with e ->
     [ D.error ~code:"LSP-FRONTEND" ~message:(Printexc.to_string e)
         ~origin:D.Backend ~language_id:(language_id f) () ]
@@ -1625,7 +1798,7 @@ let claims_midnight (f : frontend) ~filename content : bool =
              ~source:content
         || Cabol_cardalog.Midnight_syntax.claims_source ~filename
              ~source:content
-    | Cardaql | Uplc_c -> false
+    | Cardaql | Uplc_c | Spada -> false
     | Karda ->
         Cabol_karda.Midnight_vector_check.claims_source ~filename
           ~source:content
@@ -1882,7 +2055,8 @@ let prepare_midnight (f : frontend) ~filename content :
           | Error ds -> Error ds
           | Ok checked -> PS.prepare_checked checked)
         else Error [ midnight_not_claimed_diag f ~filename ]
-    | Cardaql | Uplc_c -> Error [ midnight_not_claimed_diag f ~filename ]
+    | Cardaql | Uplc_c | Spada ->
+        Error [ midnight_not_claimed_diag f ~filename ]
   with e ->
     Error
       [
@@ -2238,7 +2412,7 @@ let lex_spans (f : frontend) (content : string) :
     | Pascard -> i + 1 < n && content.[i] = '/' && content.[i + 1] = '/'
     | Adabasic -> content.[i] = '\''
     | Cardalog -> content.[i] = '%'
-    | Cardaql ->
+    | Cardaql | Spada ->
         i + 1 < n && content.[i] = '-' && content.[i + 1] = '-'
     | Uplc_c -> i + 1 < n && content.[i] = '/' && content.[i + 1] = '/'
     | Karda ->
@@ -2274,7 +2448,8 @@ let lex_spans (f : frontend) (content : string) :
   let string_quote_at i : char option =
     match f with
     | Pascard -> if content.[i] = '\'' then Some '\'' else None
-    | Adabasic | Karda -> if content.[i] = '"' then Some '"' else None
+    | Adabasic | Karda | Spada ->
+        if content.[i] = '"' then Some '"' else None
     | Cardaql -> if content.[i] = '\'' then Some '\'' else None
     | Uplc_c ->
         if content.[i] = '"' || content.[i] = '\'' then Some content.[i]
@@ -2729,6 +2904,101 @@ let uplc_folding ~filename:_ content : FoldingRange.t list =
     List.rev !acc
   with _ -> []
 
+
+let spada_folding ~filename:_ content : FoldingRange.t list =
+  (* SPADA spans are start-token spans, so folding is derived from
+     matched block keywords (package/record/begin/if/case/for) outside
+     comments and strings. *)
+  let acc = ref [] in
+  let stack : (string * int) list ref = ref [] in
+  let line_no = ref 0 in
+  let words_of_line line =
+    let n = String.length line in
+    let buf = Buffer.create n in
+    let i = ref 0 in
+    while !i < n do
+      let c = line.[!i] in
+      if c = '-' && !i + 1 < n && line.[!i + 1] = '-' then i := n
+      else if c = '"' then begin
+        while !i < n && line.[!i] <> '"' do incr i done;
+        if !i < n then incr i;
+        Buffer.add_char buf ' '
+      end else begin
+        Buffer.add_char buf c;
+        incr i
+      end
+    done;
+    String.split_on_char ' '
+      (Buffer.contents buf
+       |> String.map (fun c ->
+              if (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')
+                 || (c >= '0' && c <= '9') || c = '_' || c = '\''
+              then c
+              else ' '))
+    |> List.filter (fun w -> w <> "")
+    |> List.map String.lowercase_ascii
+  in
+  let pop_to kind =
+    let go = function
+      | [] -> []
+      | (k, open_line) :: rest ->
+          let matched =
+            (kind = "any" && (k = "package" || k = "begin"))
+            || k = kind
+            || (kind = "loop" && k = "forloop")
+          in
+          if matched then begin
+            (match folding_range_lines open_line !line_no with
+             | Some fr -> acc := fr :: !acc
+             | None -> ());
+            rest
+          end else rest
+    in
+    stack := go !stack
+  in
+  List.iter
+    (fun line ->
+      let words = Array.of_list (words_of_line line) in
+      for idx = 0 to Array.length words - 1 do
+        let w = words.(idx) in
+        let next = if idx + 1 < Array.length words then words.(idx + 1) else "" in
+        (match w with
+         | "package" -> stack := ("package", !line_no) :: !stack
+         | "record" ->
+             (* `end record` is a closer, handled under "end" *)
+             if idx = 0 || words.(idx - 1) <> "end" then
+               stack := ("record", !line_no) :: !stack
+         | "begin" -> stack := ("begin", !line_no) :: !stack
+         | "case" ->
+             if idx = 0 || words.(idx - 1) <> "end" then
+               stack := ("case", !line_no) :: !stack
+         | "for" ->
+             (* Bounded loop only: a `loop` keyword later on the line.
+                Quantified expressions (`for all`) have none. *)
+             let has_loop = ref false in
+             for j = idx + 1 to Array.length words - 1 do
+               if words.(j) = "loop" then has_loop := true
+             done;
+             if !has_loop then stack := ("forloop", !line_no) :: !stack
+         | "if" ->
+             (* Statement `if` only: expression `(if ... then ...)`
+                is not preceded by a statement boundary token. *)
+             let prev = if idx = 0 then "begin" else words.(idx - 1) in
+             if List.mem prev [ "begin"; "then"; "else"; "elsif"; "loop" ] then
+               stack := ("if", !line_no) :: !stack
+         | "end" ->
+             (match next with
+              | "if" -> pop_to "if"
+              | "record" -> pop_to "record"
+              | "case" -> pop_to "case"
+              | "loop" -> pop_to "loop"
+              | _ -> pop_to "any")
+         | _ -> ())
+      done;
+      incr line_no)
+    (lines_of content);
+  List.rev !acc
+
 let folding_ranges (f : frontend) ~filename content : FoldingRange.t list =
   if is_cabol f then []
   else begin
@@ -2742,6 +3012,7 @@ let folding_ranges (f : frontend) ~filename content : FoldingRange.t list =
         | Karda -> karda_folding ~filename content
         | Cardaql -> cardaql_folding ~filename content
         | Uplc_c -> uplc_folding ~filename content
+        | Spada -> spada_folding ~filename content
       with _ -> []
     in
     let (_, blocks) = lex_spans f content in

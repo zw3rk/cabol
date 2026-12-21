@@ -81,7 +81,7 @@ let rec parse_symbols path =
   | Frontend_kind.Cabol -> parse_cabol_symbols path
   | (Frontend_kind.Pascard | Frontend_kind.Adabasic | Frontend_kind.Cardalog
     | Frontend_kind.Karda | Frontend_kind.Cardaql
-    | Frontend_kind.Uplc_c) as f -> (
+    | Frontend_kind.Uplc_c | Frontend_kind.Spada) as f -> (
       try
         let content =
           In_channel.with_open_text path In_channel.input_all

@@ -2,11 +2,11 @@
  (name cabol_spada)
  (public_name cabol.spada)
  (libraries cabol.backend cabol.common cabol.kernel cabol.uplc zarith)
- (modules (:standard \ spada_main)))
+ (modules (:standard \ spada_main spada_blaster)))
 
 (executable
  (name spada_main)
  (public_name spada)
- (modules spada_main)
+ (modules spada_main spada_blaster)
  (libraries cabol.spada cabol.backend cabol.common cabol.kernel cabol.uplc
-   unix yojson))
+   cabol.testing cabol.blaster unix yojson))

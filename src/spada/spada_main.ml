@@ -8,6 +8,8 @@ module CP = Cabol_common.Check_policy
 module Vc = Cabol_spada.Spada.Vc
 module Lower = Cabol_spada.Spada.Lower
 module CE = Cabol_backend.Cli_eval
+module TC = Cabol_testing.Test_cli
+module TS = Cabol_testing.Test_spec
 
 exception Stop of int * string
 
@@ -247,7 +249,83 @@ let usage () =
     \  spada compile FILE [-o OUT] [-O0|-O1|-O2|-O3] [--proof=erase-proven|audit|strict]\n\
     \    [--spark-gold] [--proof-report=text|json] [--debug-labels] [--emit-flat]\n\
     \    [--checked=...|--unchecked=...]\n\
-    \  spada eval|run|cost FILE [--datum DATA] [--redeemer DATA] [--context DATA] [--pluc] [-O LEVEL]"
+    \  spada eval|run|cost FILE [--datum DATA] [--redeemer DATA] [--context DATA] [--pluc] [-O LEVEL]\n\
+    \  spada test FILE [--cases N] [--seed N] [--max-shrinks N]\n\
+    \  spada batch [-o DIR] FILE...\n\
+    \  spada blaster FILE [-o OUT_DIR]"
+
+let test_command args =
+  match TC.parse_args ~tool:"spada" (normalize_checks args) with
+  | Error code -> code
+  | Ok opts ->
+      TC.run_with_compile ~tool:"spada" TS.Spada opts ~compile:(fun level cli source ->
+        let level =
+          Option.value level ~default:Cabol_common.Optimization_level.O3
+        in
+        let policy =
+          CP.merge ~cli ~source:[] |> CP.with_d2_for_level level
+        in
+        let mode = Vc.effective_mode ~checked_all:cli.CP.checked_all Vc.Erase_proven in
+        (match
+           Lower.compile_source ~mode ~requested_optimization:level
+             ~cabol_checks:policy ~path:opts.TC.file source
+         with
+         | Ok outcome ->
+             print_diags outcome.Cabol_backend.Compile.diagnostics;
+             (match outcome.Cabol_backend.Compile.artifacts with
+              | Some a when not (D.has_error outcome.Cabol_backend.Compile.diagnostics) -> Some a
+              | _ -> None)
+         | Error ds -> print_diags ds; None))
+
+let batch_command args =
+  let value_flags =
+    [ "-O"; "--proof"; "--proof-report"; "--datum"; "--redeemer";
+      "--context"; "--target" ]
+  in
+  let rec split flags files outdir = function
+    | [] -> (List.rev flags, List.rev files, outdir)
+    | "--" :: rest ->
+        split flags (List.rev_append rest files) outdir []
+    | (("-o" | "--output") :: v :: rest) -> split flags files (Some v) rest
+    | t :: v :: rest when List.mem t value_flags ->
+        split (v :: t :: flags) files outdir rest
+    | (t :: rest) when String.length t > 0 && t.[0] = '-' ->
+        split (t :: flags) files outdir rest
+    | t :: rest -> split flags (t :: files) outdir rest
+  in
+  let (flags, files, outdir) = split [] [] None args in
+  if files = [] then stop 2 "usage: spada batch [-o DIR] FILE...";
+  let failed = ref false in
+  List.iter
+    (fun file ->
+      try
+        let opts = parse_args "batch" (flags @ [ file ]) in
+        let opts =
+          match outdir with
+          | None -> opts
+          | Some dir ->
+              { opts with
+                output =
+                  Some
+                    (Filename.concat dir
+                       (Filename.chop_extension (Filename.basename file)
+                        ^ ".uplc")) }
+        in
+        let art = compile_opts opts in
+        (match opts.output with
+         | None -> ()
+         | Some path ->
+             (try
+                Out_channel.with_open_bin path (fun oc ->
+                  output_string oc art.Cabol_backend.Backend_artifacts.uplc_text)
+              with Sys_error msg ->
+                stop 1 ("cannot write " ^ path ^ ": " ^ msg)));
+        Printf.printf "%s ok\n" file
+      with Stop (_, message) ->
+        failed := true;
+        prerr_endline ("spada batch: " ^ file ^ ": " ^ message))
+    files;
+  if !failed then 1 else 0
 
 let main () =
   match Array.to_list Sys.argv with
@@ -348,6 +426,9 @@ let main () =
       in
       List.iter print_endline (CE.cost_lines ?cpu_mem art);
       0
+  | _ :: "test" :: rest -> test_command rest
+  | _ :: "blaster" :: rest -> Spada_blaster.run rest
+  | _ :: "batch" :: rest -> batch_command rest
   | _ :: ("version" | "--version" | "-v") :: _ ->
       print_endline "spada 0.8.0 (language_id=spada)";
       0
