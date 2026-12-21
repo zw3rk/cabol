@@ -72,7 +72,12 @@ let stdint_types =
     ("intptr_t", i32_ty); ("uintptr_t", u32_ty);
     ("size_t", u32_ty); ("ssize_t", i32_ty); ("ptrdiff_t", i32_ty);
     ("intmax_t", i64_ty); ("uintmax_t", u64_ty);
-    ("bool", bool_ty); ("_Bool", bool_ty) ]
+    ("bool", bool_ty); ("_Bool", bool_ty);
+    (* Clang's [typedef __builtin_va_list va_list;] in freestanding
+       shim <stdarg.h> headers (preprocessed via [-target wasm32]):
+       opaque pointer, identical to [unsigned char *].  Only the type
+       is accepted; [__builtin_va_arg] & friends remain unsupported. *)
+    ("__builtin_va_list", Ptr (int_ty 8 false)) ]
 
 let is_type_name s name =
   Hashtbl.mem s.typedefs name || List.mem_assoc name stdint_types

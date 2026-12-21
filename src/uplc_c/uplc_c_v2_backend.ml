@@ -2894,7 +2894,66 @@ let build_program_term pctx =
           bind (call_export fb_idx []) (fun fbp ->
             bind gametic_term (fun gt -> U.Constr (0, [ fbp; gt ]))) )
     in
-    U.Constr (0, [ init_wrap; tick_wrap; fb_wrap ])
+    (* Optional extended SNES/interactive exports, mirroring
+       wasm2uplc's entry builder slot-for-slot: 3=key_down(key),
+       4=key_up(key) (void, sequenced to unit), 5=sound_ptr()
+       (result returned directly), 6=init_net(ptr, len, cfg)
+       (void, sequenced to unit), 7=net_tick(tic, p1, p2)
+       (frame-count result returned directly).  Slots 3-5 are
+       emitted (integer 0 when absent) iff any extended export is
+       defined, and slots 6-7 likewise iff a net export is defined,
+       so guests without extended exports keep the exact legacy
+       3-field entry.  Seeding (image/heap) already ran once at
+       entry evaluation above, so init_net needs no re-seeding. *)
+    let opt_wrap name make =
+      match Hashtbl.find_opt pctx.fidx name with
+      | Some idx -> Some (make idx)
+      | None -> None
+    in
+    let key_wrap name tag =
+      opt_wrap name (fun idx ->
+        let k = fresh tag in
+        U.Lambda (k, seq (call_export idx [ var k ]) cunit))
+    in
+    let key_down_wrap = key_wrap "doom_guest_key_down" "expkeydown" in
+    let key_up_wrap = key_wrap "doom_guest_key_up" "expkeyup" in
+    let sound_ptr_wrap =
+      opt_wrap "doom_guest_sound_ptr" (fun idx ->
+        let u = fresh "expsound" in
+        U.Lambda (u, call_export idx []))
+    in
+    let init_net_wrap =
+      opt_wrap "doom_guest_init_net" (fun idx ->
+        let p = fresh "expnetptr" and l = fresh "expnetlen" and g = fresh "expnetcfg" in
+        U.Lambda
+          ( p,
+            U.Lambda
+              ( l, U.Lambda (g, seq (call_export idx [ var p; var l; var g ]) cunit)) ))
+    in
+    let net_tick_wrap =
+      opt_wrap "doom_guest_net_tick" (fun idx ->
+        let t = fresh "expnettick" and a = fresh "expnetp1" and b = fresh "expnetp2" in
+        U.Lambda
+          ( t, U.Lambda (a, U.Lambda (b, call_export idx [ var t; var a; var b ]))) )
+    in
+    let has_ext =
+      match key_down_wrap, key_up_wrap, sound_ptr_wrap, init_net_wrap, net_tick_wrap with
+      | None, None, None, None, None -> false
+      | _ -> true
+    in
+    let or_zero = function Some w -> w | None -> czero in
+    let fields =
+      if not has_ext then [ init_wrap; tick_wrap; fb_wrap ]
+      else begin
+        let ext = [ or_zero key_down_wrap; or_zero key_up_wrap; or_zero sound_ptr_wrap ] in
+        match init_net_wrap, net_tick_wrap with
+        | None, None -> init_wrap :: tick_wrap :: fb_wrap :: ext
+        | _ ->
+            init_wrap :: tick_wrap :: fb_wrap :: ext
+            @ [ or_zero init_net_wrap; or_zero net_tick_wrap ]
+      end
+    in
+    U.Constr (0, fields)
   in
   let result =
     if pctx.doom_abi then doom_result ()
