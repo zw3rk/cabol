@@ -1060,6 +1060,13 @@ let call_gen_impl : (gctx -> expr -> expr list -> Loc.t -> U.term * ty) ref =
 (* [const_eval] resolves names through enums/globals only, ignoring
    locals and mutability; folding is therefore restricted to
    expressions whose names are all enum constants. *)
+(** Label-count threshold for Case dispatch of switches.
+    [UPLCC_V2_SWITCH_CASE_MIN] overrides it for A/B measurements. *)
+let switch_case_min =
+  match Sys.getenv_opt "UPLCC_V2_SWITCH_CASE_MIN" with
+  | Some s -> (try max 4 (int_of_string s) with _ -> 16)
+  | None -> 16
+
 let fold_names_ok ctx e =
   (* A name folds only when it denotes the enum constant [const_eval]
      would resolve: an in-scope local/parameter, a global, or a
@@ -1629,55 +1636,101 @@ and assign_gen ctx op lhs rhs at =
 
 (* ---------- function table dispatch ---------- *)
 
-let table_left t =
-  let a = fresh "tl" and b = fresh "tr" in
-  U.Case (t, [ U.Lambda (a, U.Lambda (b, var a)) ])
+(* 4-ary function table: one arity-4 Case projection per level
+   (depth log4 #funcs) instead of a binary tree of pair projections
+   (depth log2 #funcs, one pair_case helper call per level on every
+   direct call).  Ranges must be powers of 4 (see [table_span]); the
+   table is padded with dummy closures to a perfect 4-ary tree. *)
+let table_arity =
+  match Sys.getenv_opt "UPLCC_V2_TABLE_ARITY" with
+  | Some s -> (
+      try
+        let n = int_of_string s in
+        if n >= 2 && n <= 16 && n land (n - 1) = 0 then n else 8
+      with _ -> 4)
+  | None -> 8
 
-let table_right t =
-  let a = fresh "tl" and b = fresh "tr" in
-  U.Case (t, [ U.Lambda (a, U.Lambda (b, var b)) ])
+let table_span n =
+  let rec go p = if p >= n then p else go (p * table_arity) in
+  go 1
+
+let table_pick4 t k =
+  let names = List.init table_arity (fun _ -> fresh "tpa") in
+  let pick = var (List.nth names k) in
+  let branch =
+    List.fold_right (fun nm acc -> U.Lambda (nm, acc)) names pick
+  in
+  U.Case (t, [ branch ])
 
 let rec dispatch_const ctx table_term lo hi idx args =
   ignore ctx;
   if hi - lo <= 1 then List.fold_left (fun f a -> U.Apply (f, a)) table_term args
   else begin
-    let mid = lo + ((hi - lo) / 2) in
-    if idx < mid then dispatch_const ctx (table_left table_term) lo mid idx args
-    else dispatch_const ctx (table_right table_term) mid hi idx args
+    let q = (hi - lo) / table_arity in
+    let child = (idx - lo) / q in
+    dispatch_const ctx (table_pick4 table_term child)
+      (lo + (child * q)) (lo + ((child + 1) * q)) idx args
   end
 
 let dispatch_dyn ctx table_term lo hi idx_var args =
-  ignore ctx;
   if hi - lo <= 1 then List.fold_left (fun f a -> U.Apply (f, a)) table_term args
   else begin
+    (* Clamp the dynamic index to the real function range first: the
+       comparison walk this replaced landed out-of-range indices on
+       the nearest real leaf, while the arithmetic walk would
+       otherwise overshoot into the padding dummies (UPLC Error). *)
+    let nreal = Array.length ctx.pctx.funcs in
+    let idxc = fresh "ddidx" in
+    let iv =
+      ite (lt_int idx_var czero) czero
+        (ite (lt_int idx_var (cint_i nreal)) idx_var (cint_i (nreal - 1)))
+    in
+    let idx_var = var idxc in
     (* One loop term per call site walks the balanced table by index
        range. The previous shape embedded a full ite tree over all
        leaves at every indirect call site: O(#funcs) term size per
        site (the dominant blowup on function-pointer-heavy code). *)
     let recn = fresh "ddrec" and sub = fresh "ddsub" in
     let lov = fresh "ddlo" and hiv = fresh "ddhi" in
-    let midt =
-      add_int (var lov)
-        (capp U.DivideInteger [ sub_int (var hiv) (var lov); cint_i 2 ])
+    (* 4-ary walk matching [dispatch_const]'s table shape. *)
+    let qt =
+      capp U.DivideInteger [ sub_int (var hiv) (var lov); cint_i table_arity ]
     in
     let leaf = List.fold_left (fun f a -> U.Apply (f, a)) (var sub) args in
     let call_rec sub' lo' hi' =
       U.Apply (U.Apply (U.Apply (var recn, sub'), lo'), hi')
     in
     let body =
-      bind midt (fun midv ->
-        ite (lt_int (sub_int (var hiv) (var lov)) (cint_i 2)) leaf
-          (ite (lt_int idx_var midv)
-             (call_rec (table_left (var sub)) (var lov) midv)
-             (call_rec (table_right (var sub)) midv (var hiv))))
+      ite (lt_int (sub_int (var hiv) (var lov)) (cint_i 2)) leaf
+        (bind qt (fun qv ->
+           bind
+             (capp U.DivideInteger
+                [ sub_int idx_var (var lov); qv ])
+             (fun childv ->
+                let sub' =
+                  let rec sel k =
+                    if k >= table_arity - 1 then table_pick4 (var sub) k
+                    else
+                      ite (capp U.EqualsInteger [ childv; cint_i k ])
+                        (table_pick4 (var sub) k)
+                        (sel (k + 1))
+                  in
+                  sel 0
+                in
+                let lo' = add_int (var lov) (mul_int childv qv) in
+                let hi' = add_int lo' qv in
+                call_rec sub' lo' hi')))
     in
-    U.Apply
-      (U.Apply
-         (U.Apply
-            (U.Apply (z_comb (), U.Lambda (recn, U.Lambda (sub, U.Lambda (lov, U.Lambda (hiv, body))))),
-             table_term),
-          cint_i lo),
-       cint_i hi)
+    let loop_term =
+      U.Apply
+        (U.Apply
+           (U.Apply
+              (U.Apply (z_comb (), U.Lambda (recn, U.Lambda (sub, U.Lambda (lov, U.Lambda (hiv, body))))),
+               table_term),
+            cint_i lo),
+         cint_i hi)
+    in
+    letv idxc iv loop_term
   end
 
 let extract_result t =
@@ -1732,7 +1785,9 @@ let rec call_gen ctx callee args at =
               List.fold_left (fun acc c -> seq acc c) cunit pairs
         in
         let all_args = var ctx.table :: fbc :: pad_args ctx arg_vars in
-        let fterm = dispatch_const ctx (var ctx.table) 0 nfuncs idx all_args in
+        let fterm =
+          dispatch_const ctx (var ctx.table) 0 (table_span nfuncs) idx all_args
+        in
         seq copy_term (extract_result fterm)))
   in
   match callee.node with
@@ -1759,7 +1814,7 @@ let rec call_gen ctx callee args at =
             let fb_callee = sub_int (var ctx.fb) (cint_i pctx.max_frame) in
             bind fb_callee (fun fbc ->
               let all_args = var ctx.table :: fbc :: pad_args ctx arg_vars in
-              let fterm = dispatch_dyn ctx (var ctx.table) 0 nfuncs iv all_args in
+              let fterm = dispatch_dyn ctx (var ctx.table) 0 (table_span nfuncs) iv all_args in
               extract_result fterm)))
       in
       (body, ret_ty)
@@ -2433,7 +2488,7 @@ and lower_switch ctx value cases k =
           List.fold_left (fun a -> function Some _ -> a + 1 | None -> a) 0 label_tys
         in
         if n_labels < 4 then None
-        else if n_labels >= 16 then begin
+        else if n_labels >= switch_case_min then begin
           (* Large switch: dispatch through UPLC Case over a
              constructor carrying the frame base.  Each arm becomes a
              separate IR CaseTarget function instead of being inlined
@@ -3225,17 +3280,26 @@ let build_program_term pctx =
              (term_node_count t));
       t)
   in
+  let fn_terms =
+    let span = table_span n in
+    let dummy = U.Lambda (fresh "dummyfn", U.Error) in
+    fn_terms @ List.init (span - n) (fun _ -> dummy)
+  in
   let rec build_tree = function
     | [ x ] -> x
     | xs ->
-        let len = List.length xs in
-        let rec split k acc = function
-          | [] -> (List.rev acc, [])
-          | ys when k <= 0 -> (List.rev acc, ys)
-          | y :: tl -> split (k - 1) (y :: acc) tl
+        let rec chunks acc = function
+          | [] -> List.rev acc
+          | l ->
+              let rec take k acc = function
+                | [] -> (List.rev acc, [])
+                | y :: tl when k <= 0 -> (List.rev acc, y :: tl)
+                | y :: tl -> take (k - 1) (y :: acc) tl
+              in
+              let (c, rest) = take table_arity [] l in
+              chunks (U.Constr (0, c) :: acc) rest
         in
-        let (l, r) = split (len / 2) [] xs in
-        U.Constr (0, [ build_tree l; build_tree r ])
+        build_tree (chunks [] xs)
   in
   let dummy_ctx =
     { pctx; fb = fresh "dummyfb"; table = table_name; fret = i32_ty;
@@ -3252,7 +3316,7 @@ let build_program_term pctx =
     let args =
       var table_name :: fb_c :: (arg_terms @ List.init padn (fun _ -> czero))
     in
-    extract_result (dispatch_const dummy_ctx (var table_name) 0 n idx args)
+    extract_result (dispatch_const dummy_ctx (var table_name) 0 (table_span n) idx args)
   in
   let doom_result () =
     let init_idx = Hashtbl.find pctx.fidx "doom_guest_init" in
@@ -3357,7 +3421,7 @@ let build_program_term pctx =
             let fb_c = cint_i (pctx.stack_top - fi.fi_frame_size) in
             let args = var table_name :: fb_c :: List.init pctx.max_args (fun _ -> czero) in
             let call =
-              dispatch_const dummy_ctx (var table_name) 0 n idx args
+              dispatch_const dummy_ctx (var table_name) 0 (table_span n) idx args
             in
             U.Lambda (vn, extract_result call))
           pctx.export_fns
@@ -3371,7 +3435,7 @@ let build_program_term pctx =
            let fi = pctx.funcs.(idx) in
            let fb_c = cint_i (pctx.stack_top - fi.fi_frame_size) in
            let args = var table_name :: fb_c :: List.init pctx.max_args (fun _ -> czero) in
-           extract_result (dispatch_const dummy_ctx (var table_name) 0 n idx args))
+           extract_result (dispatch_const dummy_ctx (var table_name) 0 (table_span n) idx args))
     end
   in
   let with_heap =
