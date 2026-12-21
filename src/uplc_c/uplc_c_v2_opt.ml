@@ -28,7 +28,12 @@
    unexpected exception. *)
 open Uplc_c_v2_ast
 
-let inline_budget = 80
+(** Inlining node budget for small helpers. [UPLCC_V2_INLINE_BUDGET]
+    overrides it (0 disables inlining) for A/B measurements. *)
+let inline_budget =
+  match Sys.getenv_opt "UPLCC_V2_INLINE_BUDGET" with
+  | Some s -> (try max 0 (int_of_string s) with _ -> 80)
+  | None -> 80
 
 
 type ctx = {
@@ -294,6 +299,11 @@ and xform_stmt ctx ienv pair_map env (s : stmt) =
   | Block bs ->
       let (bs', _) = xform_list ctx ienv env bs in
       (mk_stmt at (Block bs'), env, pair_map)
+  | Decl info when info.dis_extern ->
+      (* A block-scope extern binds the file-scope global of the same
+         name; renaming it would sever that binding. *)
+      let env' = (info.dname, info.dname) :: env in
+      (s, env', pair_map)
   | Decl info ->
       let (fresh, fresh_did, pair_map) =
         match List.assoc_opt info.did pair_map with
@@ -424,7 +434,7 @@ let inline_body ctx fname args at =
           (Decl
              { dty = pty; dname = pn; did = fresh_did ctx;
                dinit = Some arg; dis_static = false; dis_const = false;
-               dat = at }))
+               dis_extern = false; dat = at }))
       fn.fparams (List.combine param_names args)
   in
   let fret_ty =
@@ -434,14 +444,15 @@ let inline_body ctx fname args at =
     mk_stmt at
       (Decl
          { dty = fret_ty; dname = result_name; did = fresh_did ctx;
-           dinit = None; dis_static = false; dis_const = false; dat = at })
+           dinit = None; dis_static = false; dis_const = false;
+           dis_extern = false; dat = at })
   in
   let done_decl =
     mk_stmt at
       (Decl
          { dty = int_ty 32 true; dname = done_name; did = fresh_did ctx;
            dinit = Some (int_expr at 0); dis_static = false;
-           dis_const = false; dat = at })
+           dis_const = false; dis_extern = false; dat = at })
   in
   let body = Option.get fn.fbody in
   let (body', _, _) = xform_stmt ctx ienv [] env0 body in

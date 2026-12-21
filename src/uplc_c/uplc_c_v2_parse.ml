@@ -712,7 +712,8 @@ and decl_stmts s : stmt list =
       in
       let info =
         { dty = ty; dname = name; did = fresh_decl s; dinit = init;
-          dis_static = sp.sstatic; dis_const = sp.sconst; dat = start }
+          dis_static = sp.sstatic; dis_const = sp.sconst;
+          dis_extern = sp.sextern; dat = start }
       in
       let acc = mkstmt start (Decl info) :: acc in
       if accept s "," then declarators acc else acc

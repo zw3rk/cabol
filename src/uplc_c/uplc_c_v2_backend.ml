@@ -656,7 +656,14 @@ let slot_addr_term ctx (slot : slot) =
   | None, None -> fail_unreach "slot without address"
 
 let decl_slot ctx (info : decl_info) : slot =
-  if info.dis_static then begin
+  if info.dis_extern then begin
+    (* Block-scope extern: resolve to the file-scope global definition
+       in this TU, never to a frame slot. *)
+    match Hashtbl.find_opt ctx.pctx.gmap info.dname with
+    | Some g ->
+        { slot_off = None; slot_addr = Some g.gi_addr; slot_ty = g.gi_ty }
+    | None -> fail info.dat ("extern variable " ^ info.dname ^ " has no definition in this TU")
+  end else if info.dis_static then begin
     match Hashtbl.find_opt ctx.pctx.statics (ctx.cur_fn, info.did) with
     | Some a ->
         let ty =
@@ -1054,11 +1061,21 @@ let call_gen_impl : (gctx -> expr -> expr list -> Loc.t -> U.term * ty) ref =
    locals and mutability; folding is therefore restricted to
    expressions whose names are all enum constants. *)
 let fold_names_ok ctx e =
+  (* A name folds only when it denotes the enum constant [const_eval]
+     would resolve: an in-scope local/parameter, a global, or a
+     function with the same name shadows the enum member in C, and
+     [const_eval] would still return the enum value. *)
+  let shadowed n =
+    List.exists (fun (nm, _) -> String.equal nm n) ctx.env
+    || Hashtbl.mem ctx.pctx.gmap n
+    || Hashtbl.mem ctx.pctx.fidx n
+  in
   let ok = ref true in
   walk_expr
     (fun x ->
       match x.node with
-      | Name n when not (Hashtbl.mem ctx.pctx.enum_consts n) -> ok := false
+      | Name n when not (Hashtbl.mem ctx.pctx.enum_consts n) || shadowed n ->
+          ok := false
       | _ -> ())
     e;
   !ok
@@ -1396,11 +1413,21 @@ and compare_values _ctx op (av, _aty) (bv, _bty) at =
   | _ -> fail at ("unsupported comparison " ^ op)
 
 and binop32s ctx op (av, _aty) (bv, _bty) at =
+  (* Every I32* builtin truncates its operands mod 2^32 (uplcrane
+     casts `as i32` before operating), so the wrap32 input
+     canonicalisation is redundant for ALU/shift/div ops regardless of
+     whether the producer emitted a canonical value. Comparisons go
+     through EqualsInteger/LessThanInteger on the mathematical
+     integer, so they MUST keep wrap32: some producers typed i32
+     (hex literals >= 2^31, unary -, ~, ...) can emit un-canonical
+     values whose signed-i32 wrap is observable there. *)
+  let is_cmp = List.mem op [ "=="; "!="; "<"; "<="; ">"; ">=" ] in
   let body =
     bind av (fun va ->
       bind bv (fun vb ->
-        let a = wrap32 va and b = wrap32 vb in
-        if List.mem op [ "=="; "!="; "<"; "<="; ">"; ">=" ] then
+        let a = if is_cmp then wrap32 va else va
+        and b = if is_cmp then wrap32 vb else vb in
+        if is_cmp then
           compare_values ctx op (a, i32_ty) (b, i32_ty) at
         else
           (match op with
@@ -1419,11 +1446,16 @@ and binop32s ctx op (av, _aty) (bv, _bty) at =
   (body, i32_ty)
 
 and binop32u ctx op (av, _aty) (bv, _bty) at =
+  (* As in binop32s: I32* builtins truncate operands mod 2^32
+     (and DivU/RemU/ShrU reinterpret as u32), so to_u32 on the inputs
+     is redundant for ALU ops; comparisons must keep to_u32. *)
+  let is_cmp = List.mem op [ "=="; "!="; "<"; "<="; ">"; ">=" ] in
   let body =
     bind av (fun va ->
       bind bv (fun vb ->
-        let a = to_u32 va and b = to_u32 vb in
-        if List.mem op [ "=="; "!="; "<"; "<="; ">"; ">=" ] then
+        let a = if is_cmp then to_u32 va else va
+        and b = if is_cmp then to_u32 vb else vb in
+        if is_cmp then
           compare_values ctx op (a, u32_ty) (b, u32_ty) at
         else begin
           let r =
@@ -2930,7 +2962,8 @@ let build_pctx (prog : program) : pctx =
             | Some body ->
                 walk_all_decls
                   (fun info ->
-                    if not info.dis_static && not (Hashtbl.mem decl_offsets info.did) then begin
+                    if not info.dis_static && not info.dis_extern
+                       && not (Hashtbl.mem decl_offsets info.did) then begin
                       let ty = array_len_of_init info.dat info.dty info.dinit in
                       let sz, al = size_align provisional ty in
                       off := align_up !off al;

@@ -50,6 +50,7 @@ type decl_info = {
   dinit : expr option;
   dis_static : bool;
   dis_const : bool;
+  dis_extern : bool; (* block-scope extern: binds the file-scope global *)
   dat : Loc.t;
 }
 

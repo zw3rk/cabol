@@ -779,6 +779,84 @@ int32_t entry_fn(void){
    count above: i64 truncating div/mod, sizeof-with-declarator, nested
    subscript, leading-dot float constants and double arithmetic. *)
 let extra_cases = [
+  ("narrow_promote_wrap", {|
+int32_t entry_fn(void){
+  uint8_t a = 200;
+  uint8_t b = 100;
+  uint16_t c = 60000;
+  int32_t r = (int32_t)a + (int32_t)b;
+  uint8_t m = (uint8_t)(a * b);
+  int32_t n = (int32_t)c + (int32_t)b;
+  return r + m + n - (a < b ? 1000 : 0);
+}|});
+  ("u32_i32_reinterpret", {|
+int32_t entry_fn(void){
+  uint32_t u = 0x80000000u;
+  int32_t s = (int32_t)u;
+  uint32_t back = (uint32_t)s;
+  int32_t neg = -5;
+  uint32_t uneg = (uint32_t)neg;
+  return (s < 0 ? 1000 : 0) + (back == u ? 100 : 0)
+       + (uneg > 4000000000u ? 10 : 0) + (int32_t)(uneg / 1000000u);
+}|});
+  ("u32_max_to_i32_wrap", {|
+int32_t entry_fn(void){
+  int32_t s = (int32_t)(uint32_t)0xffffffffu;
+  uint32_t u = 0xffffffffu;
+  int32_t s2 = (int32_t)u;
+  return (s == -1 ? 1000 : 0) + (s < 0 ? 100 : 0)
+       + (s2 == -1 ? 10 : 0) + (int32_t)(u + 1u);
+}|});
+  ("block_extern_global", {|
+int zz_cross;
+int32_t entry_fn(void){
+  extern int zz_cross;
+  return zz_cross;
+}|});
+  ("block_extern_write", {|
+int zz_val = 41;
+static int32_t zz_get(void){ extern int zz_val; return zz_val; }
+int32_t entry_fn(void){
+  extern int zz_val;
+  zz_val = zz_val + 1;
+  return zz_get() + zz_val;
+}|});
+  ("block_extern_array", {|
+int zz_tabs[3] = {10, 20, 30};
+int32_t entry_fn(void){
+  extern int zz_tabs[];
+  return zz_tabs[1] + zz_tabs[2];
+}|});
+  ("uncanonical_hex_cmp", {|
+int32_t entry_fn(void){
+  int32_t s = (int32_t)0x80000000u;
+  int32_t t = (int32_t)0xffffffffu;
+  return (s < 0 ? 1000 : 0) + (t == -1 ? 100 : 0) + (t < 0 ? 10 : 0)
+       + (int32_t)(s + 1) + (int32_t)((uint32_t)t + 2u);
+}|});
+  ("enum_shadow_local_if", {|
+enum { zz_top = 5, zz_bottom = 3, top = 5, bottom = 3 };
+int32_t entry_fn(void){
+  int32_t top = 10;
+  int32_t bottom = 20;
+  int32_t r = 0;
+  if (top <= bottom) r = 111; else r = 222;
+  return r + (top < bottom ? 1000 : 0) + top + bottom;
+}|});
+  ("enum_shadow_local_ok", {|
+enum { ok = 1, zz_ok = 2 };
+int32_t entry_fn(void){
+  int32_t ok = 0;
+  if (!ok) return 7;
+  return 9;
+}|});
+  ("enum_unshadowed_folds", {|
+enum { zz_k = 40, zz_m = 2 };
+int32_t entry_fn(void){
+  int32_t r = 0;
+  if (zz_k > 10) r = 111; else r = 222;
+  return r + zz_k * zz_m + (zz_m ? 1000 : 0);
+}|});
   ("i64_divmod_trunc", {|
 int32_t entry_fn(void){
   int64_t a = -7, b = 2, c = 7, d = -2;
