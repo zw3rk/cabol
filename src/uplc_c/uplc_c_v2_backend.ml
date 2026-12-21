@@ -2395,16 +2395,22 @@ and lower_switch ctx value cases k =
       in
       if not (is_int_ty vt) then None
       else begin
-        (* effective leaf of case i: own body, or (empty body) the leaf
-           of the next case, or None meaning "fall out of the switch" *)
-        let rec leaf_of i =
-          if i >= n then None
-          else
-            let ss = snd (List.nth cases i) in
-            if ss = [] then leaf_of (i + 1)
-            else if stmts_always_exit ss then Some i
-            else raise_notrace
-                   (Failure "switch case with fall-through body")
+        (* Effective leaf of case i: its body concatenated with the
+           following fall-through bodies, truncated after the first
+           body that always exits the switch (later statements are
+           unreachable on that path).  Empty bodies contribute
+           nothing; a suffix running off the end falls out of the
+           switch to the continuation.  This makes every switch with
+           constant labels dispatchable, fall-through or not. *)
+        let leaf_stmts_of i =
+          let rec go j acc =
+            if j >= n then acc
+            else
+              let ss = snd (List.nth cases j) in
+              let acc = acc @ ss in
+              if ss <> [] && stmts_always_exit ss then acc else go (j + 1) acc
+          in
+          go i []
         in
         let label_tys =
           List.map
@@ -2443,31 +2449,31 @@ and lower_switch ctx value cases k =
                 | None -> acc
                 | Some ce ->
                     let z = canon_z_to_ty ctx.pctx (const_eval ctx.pctx ce) ct in
-                    (z, leaf_of i) :: acc)
+                    (z, leaf_stmts_of i) :: acc)
               [] (List.init n (fun i -> i))
             |> List.rev
             |> sort_dedup_entries
           in
           let n_entries = List.length label_entries in
           let default_tag = n_entries in
-          let branch_of leaf =
+          let branch_of stmts =
             let param = fresh "swfb" in
             let ctx_sw =
               { ctx with fb = param; break_h = Some (fun () -> k ()) }
             in
             let body =
-              match leaf with
-              | None -> k ()
-              | Some li -> lower_block ctx_sw (snd (List.nth cases li)) k
+              match stmts with
+              | [] -> k ()
+              | ss -> lower_block ctx_sw ss k
             in
             U.Lambda (param, body)
           in
           let branches =
-            List.map (fun (_, leaf) -> branch_of leaf) label_entries
+            List.map (fun (_, stmts) -> branch_of stmts) label_entries
             @ [ branch_of
                   (match default_idx with
-                   | None -> None
-                   | Some d -> leaf_of d) ]
+                   | None -> []
+                   | Some d -> leaf_stmts_of d) ]
           in
           let constr_of tag = U.Constr (tag, [ var ctx.fb ]) in
           let rec tag_tree vc = function
@@ -2496,16 +2502,17 @@ and lower_switch ctx value cases k =
                  U.Case (tag_tree vc tagged, branches))))
         end
         else begin
-          let leaf_term_of = function
-            | None -> k ()
-            | Some i ->
+          let leaf_term_of stmts =
+            match stmts with
+            | [] -> k ()
+            | ss ->
                 let ctx_sw = { ctx with break_h = Some (fun () -> k ()) } in
-                lower_block ctx_sw (snd (List.nth cases i)) k
+                lower_block ctx_sw ss k
           in
           let default_term =
             match default_idx with
             | None -> k ()
-            | Some d -> leaf_term_of (leaf_of d)
+            | Some d -> leaf_term_of (leaf_stmts_of d)
           in
           let entries =
             List.fold_left
@@ -2514,7 +2521,7 @@ and lower_switch ctx value cases k =
                 | None -> acc
                 | Some ce ->
                     let z = canon_z_to_ty ctx.pctx (const_eval ctx.pctx ce) ct in
-                    (z, leaf_term_of (leaf_of i)) :: acc)
+                    (z, leaf_term_of (leaf_stmts_of i)) :: acc)
               [] (List.init n (fun i -> i))
             |> List.rev
           in
@@ -2532,7 +2539,9 @@ and lower_switch ctx value cases k =
         None
     | Failure msg ->
         if Sys.getenv_opt "UPLCC_V2_DEBUG_SWITCH" <> None then
-          Printf.eprintf "switch-fallback %s n=%d\n%!" msg n;
+          Printf.eprintf "switch-fallback %s n=%d fn=%s loc=%s:%d\n%!" msg n
+            ctx.pctx.funcs.(ctx.cur_fn).fi_def.fname
+            value.at.filename value.at.line_start;
         None
   in
   (match binary_t with

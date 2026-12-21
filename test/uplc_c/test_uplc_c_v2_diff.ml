@@ -840,6 +840,23 @@ int32_t entry_fn(void){
   }
   return r;
 }|});
+  ("switch_fallthrough", {|
+int32_t entry_fn(void){
+  int32_t r = 0;
+  int32_t x = 3;
+  switch (x) {
+    case 1: r += 1;
+    case 2: r += 2;
+    case 3: r += 4; break;
+    case 4: r += 8;
+    default: r += 16; break;
+  }
+  switch (x + 10) {
+    case 13: r += 100;
+    case 14: r += 1000;
+  }
+  return r;
+}|});
   ("block_extern_global", {|
 int zz_cross;
 int32_t entry_fn(void){
