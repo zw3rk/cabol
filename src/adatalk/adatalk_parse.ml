@@ -47,25 +47,14 @@ and parse_cascade st =
          primaries are refused (except spec-builder cascades). *)
       (match first.e_node with
       | ESend { recv; _ } ->
-          if first.e_paren && not (spec_builder_root recv) then begin
-            (* Refused unless the cascade is the `; yourself` idiom,
-               whose receiver is unambiguous. Peek the head message. *)
-            let head_is_yourself =
-              let save = !(st.pos) in
-              bump st;
-              let r =
-                match kind_of st with
-                | Ident "yourself" -> true
-                | _ -> false
-              in
-              st.pos := save;
-              r
-            in
-            if not head_is_yourself then
-              fail st "TALK-E-PARSE01"
-                "cascade on a parenthesised receiver is refused; \
-                 parenthesise the whole cascade instead"
-          end
+          (* N3: no `; yourself` carve-out — a parenthesised first send
+             unwraps to its inner receiver, silently misbinding every
+             cascaded message. Refuse unconditionally (spec-builder
+             cascades excepted). *)
+          if first.e_paren && not (spec_builder_root recv) then
+            fail st "TALK-E-PARSE01"
+              "cascade on a parenthesised receiver is refused; \
+               parenthesise the whole cascade instead"
       | _ ->
           if not (spec_builder_root first) then
             fail st "TALK-E-PARSE01"

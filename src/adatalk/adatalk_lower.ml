@@ -518,6 +518,48 @@ and contains_block e =
   | EReturn inner -> contains_block inner
   | _ -> false
 
+(* Purpose-gated ambient sends (datum/redeemer/ownScriptHash/
+   ownPolicy) are illegal inside a purpose-less fn_decl under an
+   EDispatch program (CIR-E-PURPOSE), so helpers that (transitively)
+   use them are inlined at the call site instead of shared. *)
+and purpose_gated_method lctx m =
+  let seen = Hashtbl.create 16 in
+  let ambient_sels =
+    [ "datum"; "redeemer"; "ownScriptHash"; "ownPolicy"; "policyId" ]
+  in
+  let rec gated_method mm =
+    let key = (mm.m_class, mm.m_selector) in
+    if Hashtbl.mem seen key then false
+    else begin
+      Hashtbl.replace seen key ();
+      List.exists (gated_expr mm.m_class) mm.m_body
+    end
+  and self_gated cls recv sel =
+    (match recv.e_node with ESelf | ESuper -> true | _ -> false)
+    && (List.mem sel ambient_sels
+        || (match Ck.lookup_method lctx.ck cls sel with
+            | Some sub -> gated_method sub
+            | None -> false))
+  and gated_expr cls e =
+    match e.e_node with
+    | ESend { recv; sel; args } ->
+        self_gated cls recv sel
+        || gated_expr cls recv
+        || List.exists (gated_expr cls) args
+    | ECascade { recv; first_sel; first_args; rest } ->
+        self_gated cls recv first_sel
+        || gated_expr cls recv
+        || List.exists (gated_expr cls) first_args
+        || List.exists
+             (fun (_, a, _) -> List.exists (gated_expr cls) a) rest
+    | EBlockLit blk -> List.exists (gated_expr cls) blk.blk_body
+    | EArrayLit xs -> List.exists (gated_expr cls) xs
+    | EAssign (_, rhs) -> gated_expr cls rhs
+    | EReturn inner -> gated_expr cls inner
+    | _ -> false
+  in
+  gated_method m
+
 and ivar_ty lctx name =
   match List.assoc_opt name lctx.ck.Ck.ck_param_ty_of with
   | Some t -> t
@@ -548,6 +590,15 @@ and class_purpose_of lctx cls =
       (Ck.entries_of lctx.ck)
   in
   match ps with [ p ] -> Some p | _ -> None
+
+and purpose_key = function
+  | None -> "Any"
+  | Some Cabol_kernel.Script_context.Spending -> "Spending"
+  | Some Cabol_kernel.Script_context.Minting -> "Minting"
+  | Some Cabol_kernel.Script_context.Rewarding -> "Rewarding"
+  | Some Cabol_kernel.Script_context.Certifying -> "Certifying"
+  | Some Cabol_kernel.Script_context.Voting -> "Voting"
+  | Some Cabol_kernel.Script_context.Proposing -> "Proposing"
 
 and lower_send lctx env recv sel args sp =
   let recv_ty = ty_of lctx env recv in
@@ -805,52 +856,198 @@ and make_fold lctx coll ~acc_wire ~init ~elem_nom sp body_fn =
       fold_pred = None;
       fold_body = body },     sp)
 
-and pure_send_p sel =
-  let is_check =
-    String.length sel >= 5 && String.sub sel 0 5 = "check"
-  in
-  let pure_sels =
-    [ "+"; "-"; "*"; "="; "~="; "<"; "<="; ">"; ">="; "&"; "and:"; "or:";
-      "ifTrue:"; "ifFalse:"; "ifTrue:ifFalse:"; "yourself"; "value";
-      "size"; "isEmpty"; "reverse"; "includes:"; "not"; "negated"; "abs";
-      "min:"; "max:"; "appendBytes:"; "blake2b224"; "blake2b256"; "sha256";
-      "sha3_256"; "signatories"; "outputs"; "inputs"; "refInputs"; "mint";
-      "mintFlattened"; "validityRange"; "fee"; "txId"; "signedBy:";
-      "includesSigner:"; "paidLovelaceTo:"; "paidLovelaceToScript:";
-      "paidTo:atLeast:"; "checkPaidTo:atLeast:"; "mintAt:token:";
-      "mintQty:token:"; "lovelace"; "paysPkh:"; "paysScript:";
-      "hasInlineDatum"; "inlineDatum"; "paymentPkh"; "scriptHash";
-      "value"; "assetAt:token:"; "qtyAt:token:"; "out";
-      "startsAtOrAfter:"; "startsStrictlyAfter:"; "endsStrictlyBefore:";
-      "endsAtOrBefore:"; "select:"; "reject:"; "collect:";
-      "flattenCollect:"; "anySatisfy:"; "allSatisfy:"; "inject:into:";
-      "do:"; "detect:ifNone:"; "keys"; "values"; "entries"; "at:";
-      "includesKey:"; "isNil"; "isNotNil"; "ifSome:ifNone:"; "ifNone:";
-      "txInfo"; "datum"; "redeemer"; "ownScriptHash"; "ownPolicy";
-      "policyId" ]
-  in
-  (* Fence reads are may-fail-free via EFence (TBool), but asserted
-     check* forms are effectful (ERequire) and excluded. *)
-  (not is_check) && List.mem sel pure_sels
-
-and pure_total_expr e =
+and pure_total_expr lctx env e =
   match e.e_node with
   | EInt _ | EStr _ | ESym _ | EBool _ | ENil | EChar _ | EVar _ | ESelf
   | ESuper -> true
-  | EBlockLit blk -> List.for_all pure_total_expr blk.blk_body
-  | ESend { recv; sel; args } ->
-      pure_total_expr recv
-      && List.for_all pure_total_expr args
-      && pure_send_p sel
+  | EBlockLit blk ->
+      List.for_all (pure_total_expr lctx env) blk.blk_body
+  | EReturn inner -> pure_total_expr lctx env inner
+  | ESend { recv; sel; args } -> pure_send_total lctx env recv sel args
   | ECascade { recv; first_sel; first_args; rest } ->
-      pure_total_expr recv
-      && List.for_all pure_total_expr first_args
-      && pure_send_p first_sel
-      && List.for_all
-           (fun (sel, args, _) ->
-             pure_send_p sel && List.for_all pure_total_expr args)
-           rest
-  | EArrayLit _ | EAssign _ | EReturn _ -> false
+      pure_total_cascade lctx env recv first_sel first_args rest
+  | EArrayLit _ | EAssign _ -> false
+
+and pure_total_cascade lctx env recv first_sel first_args rest =
+  let msgs =
+    (if first_sel = "" then [] else [ (first_sel, first_args) ])
+    @ List.map (fun (s, a, _) -> (s, a)) rest
+  in
+  let rec go cur = function
+    | [] -> true
+    | (sel, args) :: tl ->
+        pure_send_total lctx env cur sel args
+        && go
+             { e_paren = false;
+               e_node = ESend { recv = cur; sel; args };
+               e_span = cur.e_span }
+             tl
+  in
+  go recv msgs
+
+(* N2: strictly type-directed Pure_total. A send is pure-total only
+   when its receiver has a concrete primitive/record/tuple type and
+   the selector is a provably total primitive ON THAT TYPE. Every
+   user-defined method (any receiver whose class defines [sel], and
+   every [self] send resolving to a method) is excluded, even when
+   named like a primitive ([fee], [size], [value], [out], [at:], ...).
+   May-fail primitives are excluded on every type: [inlineDatum],
+   [paymentPkh], [scriptHash], [at:], [value] (TxOut), [detect:ifNone:],
+   [datum]/[redeemer] ambient reads, and all division ([//], [\\], [/],
+   [div:], [mod:], [quo:], [rem:]). Asserted [check*] forms (ERequire)
+   are excluded. *)
+and pure_send_total lctx env recv sel args =
+  if not (pure_total_expr lctx env recv) then false
+  else if not (List.for_all (pure_total_expr lctx env) args) then false
+  else
+    let nargs n = List.length args = n in
+    let is_check =
+      String.length sel >= 5 && String.sub sel 0 5 = "check"
+    in
+    if is_check then false
+    else
+      (match recv.e_node with
+      | ESelf | ESuper ->
+          let cls =
+            match recv.e_node with
+            | ESuper -> (
+                match Ck.class_chain lctx.ck env.lenv_cls with
+                | _ :: c2 :: _ -> c2.c_name
+                | _ -> env.lenv_cls)
+            | _ -> env.lenv_cls
+          in
+          if Ck.lookup_method lctx.ck cls sel <> None then false
+          else
+            let eff_purpose =
+              match env.lenv_purpose with
+              | Some _ as p -> p
+              | None -> class_purpose_of lctx cls
+            in
+            (match sel with
+            | "txInfo" | "yourself" -> nargs 0
+            | "ownPolicy" | "policyId" ->
+                nargs 0
+                && eff_purpose
+                   = Some Cabol_kernel.Script_context.Minting
+            | "ownScriptHash" ->
+                nargs 0
+                && eff_purpose
+                   = Some Cabol_kernel.Script_context.Spending
+            | _ -> false)
+      | _ -> (
+          match
+            (try Some (ty_of lctx env recv) with Refuse _ -> None)
+          with
+          | None -> false
+          | Some recv_ty ->
+              pure_send_on_ty lctx env recv_ty sel args))
+
+and pure_send_on_ty lctx env recv_ty sel args =
+  let nargs n = List.length args = n in
+  let is_check =
+    String.length sel >= 5 && String.sub sel 0 5 = "check"
+  in
+  if is_check then false
+  else if sel = "yourself" && nargs 0 then true
+  else
+    let user_cls =
+      match recv_ty with
+      | Ck.TyClass c -> Some c
+      | Ck.TyPrim p when Ck.find_class lctx.ck p <> None -> Some p
+      | _ -> None
+    in
+    if
+      (match user_cls with
+      | Some c -> Ck.lookup_method lctx.ck c sel <> None
+      | None -> false)
+    then false
+    else
+      let arg_ty i =
+        try Some (ty_of lctx env (List.nth args i)) with Refuse _ -> None
+      in
+      let eq_ok () =
+        nargs 1
+        && (match arg_ty 0 with
+            | Some t -> t = recv_ty
+            | None -> false)
+      in
+      (match recv_ty with
+      | Ck.TyPrim "Tx" ->
+          (match sel with
+          | "signatories" | "outputs" | "inputs" | "refInputs" | "mint"
+            | "mintFlattened" | "validityRange" | "fee" | "txId" ->
+              nargs 0
+          | "signedBy:" | "includesSigner:" | "paidLovelaceTo:"
+            | "paidLovelaceToScript:" ->
+              nargs 1
+          | "paidTo:atLeast:" | "mintAt:token:" | "mintQty:token:" ->
+              nargs 2
+          | _ -> false)
+      | Ck.TyPrim "TxOut" ->
+          (match sel with
+          | "lovelace" | "hasInlineDatum" -> nargs 0
+          | "paysPkh:" | "paysScript:" -> nargs 1
+          | "assetAt:token:" | "qtyAt:token:" -> nargs 2
+          | _ -> false)
+      | Ck.TyPrim "TxIn" -> sel = "lovelace" && nargs 0
+      | Ck.TyPrim "ValidityRange" ->
+          (match sel with
+          | "startsAtOrAfter:" | "startsStrictlyAfter:"
+            | "endsStrictlyBefore:" | "endsAtOrBefore:" ->
+              nargs 1
+          | _ -> false)
+      | Ck.TyPrim "Value" ->
+          (match sel with
+          | "lovelace" -> nargs 0
+          | "qtyAt:token:" | "assetAt:token:" -> nargs 2
+          | _ -> false)
+      | Ck.TyPrim p when Ck.is_int_like_ty (Ck.TyPrim p) ->
+          (match sel with
+          | "+" | "-" | "*" | "<" | "<=" | ">" | ">=" | "=" | "~=" -> nargs 1
+          | "negated" | "abs" -> nargs 0
+          | "min:" | "max:" -> nargs 1
+          | _ -> false)
+      | Ck.TyPrim p when Ck.is_bytes_like_ty (Ck.TyPrim p) ->
+          (match sel with
+          | "size" | "blake2b224" | "blake2b256" | "sha256" | "sha3_256" ->
+              nargs 0
+          | "appendBytes:" | "&" -> nargs 1
+          | "=" | "~=" -> eq_ok ()
+          | _ -> false)
+      | Ck.TyPrim "Boolean" ->
+          (match sel with
+          | "not" -> nargs 0
+          | "and:" | "or:" | "ifTrue:" | "ifFalse:" | "&" -> nargs 1
+          | "ifTrue:ifFalse:" -> nargs 2
+          | "=" | "~=" -> eq_ok ()
+          | _ -> false)
+      | Ck.TyPrim _ -> false
+      | Ck.TyRecord { tr_fields; _ } ->
+          nargs 0 && List.mem_assoc sel tr_fields
+      | Ck.TyTuple tys ->
+          (match sel with
+          | "key" | "first" | "value" | "second" ->
+              nargs 0 && List.length tys = 2
+          | "=" | "~=" -> eq_ok ()
+          | _ -> false)
+      | Ck.TyList _ ->
+          (match sel with
+          | "size" | "isEmpty" | "reverse" -> nargs 0
+          | "=" | "~=" -> eq_ok ()
+          | _ -> false)
+      | Ck.TyMap _ ->
+          (match sel with
+          | "keys" | "values" | "entries" | "size" | "isEmpty" -> nargs 0
+          | "includesKey:" -> nargs 1
+          | "=" | "~=" -> eq_ok ()
+          | _ -> false)
+      | Ck.TyOption _ ->
+          (match sel with
+          | "isNil" | "isNotNil" | "isSome" | "isNone" -> nargs 0
+          | "=" | "~=" -> eq_ok ()
+          | _ -> false)
+      | Ck.TyBlock (params, _) -> sel = "value" && nargs (List.length params)
+      | Ck.TyVariant _ | Ck.TyClass _ | Ck.TyAny -> false)
 
 and lower_list_send lctx env _recv recv_ty coll elem_nom sel args sp =
   let acc_var_ir acc = IR.EVar (acc, sp) in
@@ -858,19 +1055,43 @@ and lower_list_send lctx env _recv recv_ty coll elem_nom sel args sp =
   let fold_with ~acc_wire ~init body_fn =
     make_fold lctx coll ~acc_wire ~init ~elem_nom sp body_fn
   in
-  (* Pure_total-guarded select: fusion (M6): select: + size/inject:/
-     allSatisfy:/anySatisfy: fold in a single pass when the predicate
-     and the inner receiver are Pure_total. *)
+  (* Pure_total-guarded select: fusion (M6/N2): select: + size/inject:/
+     allSatisfy:/anySatisfy: fold in a single pass only when the inner
+     receiver, the select predicate, and (for short-circuiting folds)
+     the outer block are all type-directed Pure_total. *)
   let fused_select =
     match sel with
     | ("size" | "inject:into:" | "allSatisfy:" | "anySatisfy:") ->
         (match _recv.e_node with
-        | ESend { recv = inner_recv; sel = "select:"; args = [ pred_arg ] }
-          when pure_total_expr pred_arg && pure_total_expr inner_recv ->
+        | ESend { recv = inner_recv; sel = "select:"; args = [ pred_arg ] } ->
             let inner_ty = ty_of lctx env inner_recv in
             let (icoll, ielem) =
               fold_coll_for lctx env inner_recv inner_ty
             in
+            let penv_nominal =
+              with_bindings env
+                [ (block_param_name pred_arg 0, ielem) ]
+                [ (block_param_name pred_arg 0, IR.EUnit sp) ]
+            in
+            let outer_pure =
+              match sel with
+              | "anySatisfy:" | "allSatisfy:" ->
+                  let arg = List.hd args in
+                  let oenv =
+                    with_bindings env
+                      [ (block_param_name arg 0, ielem) ]
+                      [ (block_param_name arg 0, IR.EUnit sp) ]
+                  in
+                  pure_total_expr lctx oenv arg
+              | _ -> true
+            in
+            (match
+               pure_total_expr lctx penv_nominal pred_arg
+               && pure_total_expr lctx env inner_recv
+               && outer_pure
+             with
+            | false -> None
+            | true ->
             let pred_ir env' elem_expr =
               lower_block_arg lctx env' pred_arg [ ielem ] [ elem_expr ]
                 (fun () -> IR.EBool (false, sp))
@@ -909,12 +1130,20 @@ and lower_list_send lctx env _recv recv_ty coll elem_nom sel args sp =
                           [ (block_param_name arg 0, acc_var_ir acc);
                             (block_param_name arg 1, elem_expr) ]
                       in
+                      let bt =
+                        match arg.e_node with
+                        | EBlockLit blk -> ty_of_block lctx env'' blk
+                        | _ -> init_ty
+                      in
                       IR.EIf
                         ( pred,
-                          lower_block_arg lctx env'' arg
-                            [ init_ty; ielem ]
-                            [ acc_var_ir acc; elem_expr ]
-                            (default_ir lctx init_ty sp),
+                          coerce_wire ~from_ty:(wire_of_ty bt)
+                            ~to_ty:(wire_of_ty init_ty)
+                            (lower_block_arg lctx env'' arg
+                               [ init_ty; ielem ]
+                               [ acc_var_ir acc; elem_expr ]
+                               (default_ir lctx init_ty sp))
+                            sp,
                           acc_var_ir acc,
                           sp ))
               | "allSatisfy:" | "anySatisfy:" ->
@@ -942,7 +1171,7 @@ and lower_list_send lctx env _recv recv_ty coll elem_nom sel args sp =
                           sp ))
               | _ -> assert false
             in
-            Some fused
+            Some fused)
         | _ -> None)
     | _ -> None
   in
@@ -1032,9 +1261,16 @@ and lower_list_send lctx env _recv recv_ty coll elem_nom sel args sp =
               [ (block_param_name arg 0, acc_var_ir acc);
                 (block_param_name arg 1, elem_expr) ]
           in
-          lower_block_arg lctx env' arg [ init_ty; elem_nom ]
-            [ acc_var_ir acc; elem_expr ]
-            (default_ir lctx init_ty sp))
+          let bt =
+            match arg.e_node with
+            | EBlockLit blk -> ty_of_block lctx env' blk
+            | _ -> init_ty
+          in
+          coerce_wire ~from_ty:(wire_of_ty bt) ~to_ty:(wire_of_ty init_ty)
+            (lower_block_arg lctx env' arg [ init_ty; elem_nom ]
+               [ acc_var_ir acc; elem_expr ]
+               (default_ir lctx init_ty sp))
+            sp)
   | "detect:ifNone:" ->
       let opt_ty =
         IR.TVariant
@@ -1073,16 +1309,29 @@ and lower_list_send lctx env _recv recv_ty coll elem_nom sel args sp =
                           sp ) } ],
                 sp ))
       in
+      (* N4: join some/none wire types (e.g. PosixTime vs Integer). *)
+      let none_arg = List.nth args 1 in
+      let none_ty =
+        match none_arg.e_node with
+        | EBlockLit blk -> ty_of_block lctx env blk
+        | _ -> elem_nom
+      in
+      let sty = Ck.join_ty elem_nom none_ty in
       let res_b = fresh lctx "det" in
       IR.EMatchVariant
         ( folded,
           [ { arm_tag = 0;
               binders = [ (res_b, wire_of_ty elem_nom) ];
-              arm_body = IR.EVar (res_b, sp) };
+              arm_body =
+                coerce_wire ~from_ty:(wire_of_ty elem_nom)
+                  ~to_ty:(wire_of_ty sty) (IR.EVar (res_b, sp)) sp };
             { arm_tag = 1; binders = [];
               arm_body =
-                lower_block_arg lctx env (List.nth args 1) [] []
-                  (default_ir lctx elem_nom sp) } ],
+                coerce_wire ~from_ty:(wire_of_ty none_ty)
+                  ~to_ty:(wire_of_ty sty)
+                  (lower_block_arg lctx env none_arg [] []
+                     (default_ir lctx none_ty sp))
+                  sp } ],
           sp )
   | "detectUnique:" ->
       let el = fresh lctx "elem" and idx = fresh lctx "idx" in
@@ -1209,12 +1458,15 @@ and block_param_name arg i =
       | None -> "x" ^ string_of_int i)
   | _ -> "x" ^ string_of_int i
 
-and floor_div_ir lctx a b sp =
+and floor_div_ir lctx ~a_ty ~b_ty a b sp =
   (* IR.Div/IR.Quot both lower to truncating quotientInteger in this
      backend, so Smalltalk floored [//] is derived: adjust when the
      truncating remainder is nonzero and signs differ. Operands are
-     ELet-bound ONCE (no exponential duplication). *)
+     ELet-bound ONCE (no exponential duplication). N4: coerce wire-distinct
+     int-like operands (e.g. TPosixTime) to TInt before the TInt binds. *)
   tick lctx sp;
+  let a = coerce_wire ~from_ty:(wire_of_ty a_ty) ~to_ty:IR.TInt a sp in
+  let b = coerce_wire ~from_ty:(wire_of_ty b_ty) ~to_ty:IR.TInt b sp in
   let va = fresh lctx "fdva" and vb = fresh lctx "fdvb" in
   let a' = IR.EVar (va, sp) and b' = IR.EVar (vb, sp) in
   let q = IR.EBinop (IR.Quot, a', b', sp) in
@@ -1235,13 +1487,78 @@ and floor_div_ir lctx a b sp =
   in
   IR.ELet (va, IR.TInt, a, IR.ELet (vb, IR.TInt, b, body, sp), sp)
 
+(* Tuple/record equality decomposes into component equality (IR Eq
+   has no structured-pair/record form at the backend). *)
+and structured_eq_ir _lctx ~neg ty a b sp =
+  let rec eq_of ty x y =
+    match ty with
+    | Ck.TyTuple tys ->
+        List.fold_left
+          (fun acc (i, t) ->
+            IR.EBinop
+              ( IR.And, acc,
+                eq_of t (IR.EProject (x, i, sp)) (IR.EProject (y, i, sp)),
+                sp ))
+          (IR.EBool (true, sp))
+          (List.mapi (fun i t -> (i, t)) tys)
+    | Ck.TyRecord { tr_fields; _ } ->
+        List.fold_left
+          (fun acc (i, (_, t)) ->
+            IR.EBinop
+              ( IR.And, acc,
+                eq_of t (IR.EProject (x, i, sp)) (IR.EProject (y, i, sp)),
+                sp ))
+          (IR.EBool (true, sp))
+          (List.mapi (fun i f -> (i, f)) tr_fields)
+    | _ -> IR.EBinop (IR.Eq, x, y, sp)
+  and neq_of ty x y =
+    match ty with
+    | Ck.TyTuple tys ->
+        List.fold_left
+          (fun acc (i, t) ->
+            IR.EBinop
+              ( IR.Or, acc,
+                neq_of t (IR.EProject (x, i, sp)) (IR.EProject (y, i, sp)),
+                sp ))
+          (IR.EBool (false, sp))
+          (List.mapi (fun i t -> (i, t)) tys)
+    | Ck.TyRecord { tr_fields; _ } ->
+        List.fold_left
+          (fun acc (i, (_, t)) ->
+            IR.EBinop
+              ( IR.Or, acc,
+                neq_of t (IR.EProject (x, i, sp)) (IR.EProject (y, i, sp)),
+                sp ))
+          (IR.EBool (false, sp))
+          (List.mapi (fun i f -> (i, f)) tr_fields)
+    | _ -> IR.EBinop (IR.Neq, x, y, sp)
+  in
+  if neg then neq_of ty a b else eq_of ty a b
+
 and lower_send_general lctx env recv recv_ty sel args sp =
   (* binary operators first (checker already validated) *)
   let arith = [ "+"; "-"; "*"; "//"; "\\\\"; "/" ] in
   let compare_ops = [ "<"; "<="; ">"; ">="; "="; "~=" ] in
   if sel = "//" then
-    floor_div_ir lctx (lower_expr lctx env recv)
-      (lower_expr lctx env (List.hd args)) sp
+    floor_div_ir lctx ~a_ty:recv_ty
+      ~b_ty:(ty_of lctx env (List.hd args))
+      (lower_expr lctx env recv) (lower_expr lctx env (List.hd args)) sp
+  else if
+    (sel = "=" || sel = "~=")
+    && (match recv_ty with Ck.TyTuple _ | Ck.TyRecord _ -> true | _ -> false)
+  then begin
+    let rv = fresh lctx "eqr" and av = fresh lctx "eqa" in
+    let eq =
+      structured_eq_ir lctx ~neg:(sel = "~=") recv_ty (IR.EVar (rv, sp))
+        (IR.EVar (av, sp)) sp
+    in
+    IR.ELet
+      ( rv, wire_of_ty recv_ty, lower_expr lctx env recv,
+        IR.ELet
+          ( av, wire_of_ty recv_ty, lower_expr lctx env (List.hd args), eq,
+            sp ),
+        sp )
+  end
   else if List.mem sel arith || List.mem sel compare_ops then begin
     let op =
       match sel with
@@ -1710,29 +2027,52 @@ and lower_prim_send lctx env recv recv_ty sel args sp =
       | _ -> refuse "TALK-E-SEL01" sp ("unknown selector " ^ sel ^ " for Value"))
   | Ck.TyPrim p when Ck.is_int_like_ty (Ck.TyPrim p) ->
       (match sel with
-      | "quo:" ->
-          IR.EBinop (IR.Quot, Lazy.force recv_ir, argv 0, sp)
-      | "rem:" -> IR.EBinop (IR.Rem, Lazy.force recv_ir, argv 0, sp)
-      | "div:" -> floor_div_ir lctx (Lazy.force recv_ir) (argv 0) sp
-      | "mod:" -> IR.EBinop (IR.Mod, Lazy.force recv_ir, argv 0, sp)
+      | "quo:" | "rem:" | "mod:" ->
+          let op =
+            match sel with "quo:" -> IR.Quot | "rem:" -> IR.Rem | _ -> IR.Mod
+          in
+          let arg_ty = ty_of lctx env (List.hd args) in
+          IR.EBinop
+            ( op,
+              coerce_wire ~from_ty:(wire_of_ty recv_ty) ~to_ty:IR.TInt
+                (Lazy.force recv_ir) sp,
+              coerce_wire ~from_ty:(wire_of_ty arg_ty) ~to_ty:IR.TInt
+                (argv 0) sp,
+              sp )
+      | "div:" ->
+          floor_div_ir lctx ~a_ty:recv_ty
+            ~b_ty:(ty_of lctx env (List.hd args))
+            (Lazy.force recv_ir) (argv 0) sp
       | "min:" | "max:" ->
+          (* N4: coerce to TInt before the TInt ELet binds. *)
+          let arg_ty = ty_of lctx env (List.hd args) in
           let va = fresh lctx "mva" and vb = fresh lctx "mvb" in
           let a' = IR.EVar (va, sp) and b' = IR.EVar (vb, sp) in
           let cmp = if sel = "min:" then IR.Lt else IR.Gt in
           IR.ELet
-            ( va, IR.TInt, Lazy.force recv_ir,
+            ( va, IR.TInt,
+              coerce_wire ~from_ty:(wire_of_ty recv_ty) ~to_ty:IR.TInt
+                (Lazy.force recv_ir) sp,
               IR.ELet
-                ( vb, IR.TInt, argv 0,
+                ( vb, IR.TInt,
+                  coerce_wire ~from_ty:(wire_of_ty arg_ty) ~to_ty:IR.TInt
+                    (argv 0) sp,
                   IR.EIf (IR.EBinop (cmp, a', b', sp), a', b', sp),
                   sp ),
               sp )
       | "negated" ->
-          IR.EBinop (IR.Sub, IR.EInt (Z.zero, sp), Lazy.force recv_ir, sp)
+          IR.EBinop
+            ( IR.Sub, IR.EInt (Z.zero, sp),
+              coerce_wire ~from_ty:(wire_of_ty recv_ty) ~to_ty:IR.TInt
+                (Lazy.force recv_ir) sp,
+              sp )
       | "abs" ->
           let va = fresh lctx "ava" in
           let a' = IR.EVar (va, sp) in
           IR.ELet
-            ( va, IR.TInt, Lazy.force recv_ir,
+            ( va, IR.TInt,
+              coerce_wire ~from_ty:(wire_of_ty recv_ty) ~to_ty:IR.TInt
+                (Lazy.force recv_ir) sp,
               IR.EIf
                 ( IR.EBinop (IR.Gte, a', IR.EInt (Z.zero, sp), sp),
                   a',
@@ -1757,16 +2097,22 @@ and lower_prim_send lctx env recv recv_ty sel args sp =
                 refuse "TALK-E-TYPE01" a.e_span
                   "decodeAs: needs a #SpecName symbol"
           in
+          (* N6: bind the decode ONCE; guards/body read the variable. *)
           let v = fresh lctx "dec" and u = fresh lctx "decg" in
-          let decoded =
-            IR.EUnop (IR.DecodeData (wire_of_ty target_ty), IR.EVar (v, sp), sp)
-          in
+          let d = fresh lctx "decv" in
+          let decoded = IR.EVar (d, sp) in
           IR.ELet
             ( v, IR.TOpaqueData, Lazy.force recv_ir,
               IR.ELet
-                ( u, IR.TUnit,
-                  IR.ERequire (guard_cond lctx target_ty decoded sp, sp),
-                  decoded,
+                ( d, wire_of_ty target_ty,
+                  IR.EUnop
+                    ( IR.DecodeData (wire_of_ty target_ty),
+                      IR.EVar (v, sp), sp ),
+                  IR.ELet
+                    ( u, IR.TUnit,
+                      IR.ERequire (guard_cond lctx target_ty decoded sp, sp),
+                      decoded,
+                      sp ),
                   sp ),
               sp )
       | _ -> refuse "TALK-E-SEL01" sp ("unknown selector " ^ sel))
@@ -1808,7 +2154,7 @@ and lower_user_send lctx env cls sel args sp =
     | None -> Ck.TyAny
   in
   let has_block = List.exists contains_block m.m_body in
-  if has_block then begin
+  if has_block || purpose_gated_method lctx m then begin
     (* Inline (monomorphize) block-bearing helpers. Arguments are
        ELet-bound ONCE (strict call-by-value; no call-by-name
        exponential duplication). *)
@@ -1883,7 +2229,15 @@ and lower_user_send lctx env cls sel args sp =
   end
 
 and get_or_build_fn lctx caller_env m arg_tys result_ty =
-  let key = (m.m_class, m.m_selector) in
+  (* N5: propagate the caller's purpose (multi-purpose validators have
+     no single class purpose); key/mangle by purpose so a helper used
+     under distinct purposes lowers to distinct fn_decls. *)
+  let purpose =
+    (match caller_env.lenv_purpose with
+    | Some _ as p -> p
+    | None -> class_purpose_of lctx m.m_class)
+  in
+  let key = (m.m_class, m.m_selector ^ "$" ^ purpose_key purpose) in
   match Hashtbl.find_opt lctx.fns_tbl key with
   | Some d -> d
   | None ->
@@ -1894,10 +2248,10 @@ and get_or_build_fn lctx caller_env m arg_tys result_ty =
       let self_var = fresh lctx "self" in
       let param_vars = List.map (fun p -> fresh lctx ("p" ^ p)) m.m_params in
       let ivars = Ck.all_ivars lctx.ck m.m_class in
-      let purpose = class_purpose_of lctx m.m_class in
+      (* N1: method params shadow ivars (checker order). *)
       let nom =
-        List.map (fun (n, _) -> (n, ivar_ty lctx n)) ivars
-        @ List.combine m.m_params arg_tys
+        List.combine m.m_params arg_tys
+        @ List.map (fun (n, _) -> (n, ivar_ty lctx n)) ivars
         @ List.map (fun t -> (t, Ck.TyAny)) m.m_temps
       in
       let env0 =
@@ -1906,22 +2260,23 @@ and get_or_build_fn lctx caller_env m arg_tys result_ty =
           lenv_entry = false;
           lenv_nom = nom;
           lenv_ir =
-            List.mapi
-              (fun i (n, _) ->
-                ( n,
-                  IR.EProject (IR.EVar (self_var, m.m_span), i, m.m_span) ))
-              ivars
-            @ List.combine m.m_params
-                (List.map (fun v -> IR.EVar (v, m.m_span)) param_vars)
+            List.combine m.m_params
+              (List.map (fun v -> IR.EVar (v, m.m_span)) param_vars)
+            @ List.mapi
+                (fun i (n, _) ->
+                  ( n,
+                    IR.EProject (IR.EVar (self_var, m.m_span), i, m.m_span) ))
+                ivars
             @ List.map
                 (fun t -> (t, default_ir lctx Ck.TyAny m.m_span ()))
                 m.m_temps }
       in
-      let _ = caller_env in
       let body = lower_stmts lctx env0 m.m_body (default_ir lctx result_ty m.m_span) in
       let self_wire = self_ty_wire lctx env0 m.m_class in
       let decl : IR.fn_decl =
-        { fn_name = mangle (m.m_class ^ "$" ^ m.m_selector);
+        { fn_name =
+            mangle
+              (m.m_class ^ "$" ^ m.m_selector ^ "$" ^ purpose_key purpose);
           fn_params =
             (self_var, self_wire)
             :: List.combine param_vars (List.map wire_of_ty arg_tys);
@@ -1956,9 +2311,10 @@ let entry_body_ir lctx m purpose =
       m.m_params
   in
   let ivars = Ck.all_ivars lctx.ck m.m_class in
+  (* N1: method params shadow ivars (checker order). *)
   let nom =
-    List.map (fun (n, _) -> (n, ivar_ty lctx n)) ivars
-    @ List.combine m.m_params param_tys
+    List.combine m.m_params param_tys
+    @ List.map (fun (n, _) -> (n, ivar_ty lctx n)) ivars
     @ List.map (fun t -> (t, Ck.TyAny)) m.m_temps
   in
   let env0 =
@@ -1967,15 +2323,15 @@ let entry_body_ir lctx m purpose =
       lenv_entry = true;
       lenv_nom = nom;
       lenv_ir =
-        List.map
-          (fun (n, _) ->
-            ( n,
-              match List.assoc_opt n (Ck.params_of lctx.ck |> List.map (fun (pn, _, _) -> (pn, pn))) with
-              | Some _ -> IR.EVar (n, sp0)
-              | None -> default_ir lctx (ivar_ty lctx n) sp0 ()))
-          ivars
-        @ List.combine m.m_params
-            (List.map (fun v -> IR.EVar (v, sp0)) param_vars)
+        List.combine m.m_params
+          (List.map (fun v -> IR.EVar (v, sp0)) param_vars)
+        @ List.map
+            (fun (n, _) ->
+              ( n,
+                match List.assoc_opt n (Ck.params_of lctx.ck |> List.map (fun (pn, _, _) -> (pn, pn))) with
+                | Some _ -> IR.EVar (n, sp0)
+                | None -> default_ir lctx (ivar_ty lctx n) sp0 ()))
+            ivars
         @ List.map
             (fun t -> (t, default_ir lctx Ck.TyAny sp0 ()))
             m.m_temps }

@@ -495,6 +495,59 @@ let test_h4_params _ =
   assert_bool "PARAM01 bad param name"
     (has_error_code "TALK-E-PARAM01" bad_name)
 
+let test_n7_opaque_param _ =
+  (* N7: (OpaqueSpec named: #Foo) must not bypass the scalar whitelist. *)
+  let src =
+    header
+    ^ "!T methodsFor: 'minting'!\npolicy: redeemer\n    ^ true\n! !\n"
+    ^ "!T methodsFor: 'datum'!\nparamsSpec\n\
+       ^ (ParamSpec named: #T) param: #x type: (OpaqueSpec named: #Foo); \
+       yourself\n! !\n"
+  in
+  assert_bool "PARAM01 OpaqueSpec param"
+    (has_error_code "TALK-E-PARAM01" src);
+  (* positive control: whitelisted scalar still passes *)
+  let ok_src =
+    header
+    ^ "!T methodsFor: 'minting'!\npolicy: redeemer\n    ^ true\n! !\n"
+    ^ "!T methodsFor: 'datum'!\nparamsSpec\n\
+       ^ (ParamSpec named: #T) param: #x type: #Integer; yourself\n! !\n"
+  in
+  ok_program ok_src
+
+let test_n8_tuple_map_guards _ =
+  (* N8: tuple equality must reach the generic comparison path, and
+     TyMap inject:into: must refuse a block initializer like TyList. *)
+  let src =
+    header
+    ^ "!T methodsFor: 'validation'!\nvalidate: datum redeeming: redeemer\n\
+       ^ ((datum scores entries collect: [ :e | e = e ]) size) > 0\n! !\n"
+    ^ "!T methodsFor: 'datum'!\ndatumSpec\n\
+       ^ (RecordSpec named: #TDatum tag: 0) field: #scores type: \
+       (MapSpec key: #Pkh value: #Integer); yourself\n! !\n"
+  in
+  ok_program src;
+  (* ~= on tuples likewise reaches the generic comparison path *)
+  let src_neq =
+    header
+    ^ "!T methodsFor: 'validation'!\nvalidate: datum redeeming: redeemer\n\
+       ^ ((datum scores entries collect: [ :e | e ~= e ]) size) = 0\n! !\n"
+    ^ "!T methodsFor: 'datum'!\ndatumSpec\n\
+       ^ (RecordSpec named: #TDatum tag: 0) field: #scores type: \
+       (MapSpec key: #Pkh value: #Integer); yourself\n! !\n"
+  in
+  ok_program src_neq;
+  let bad =
+    header
+    ^ "!T methodsFor: 'validation'!\nvalidate: datum redeeming: redeemer\n\
+       ^ (datum scores inject: [ 0 ] into: [ :acc :e | acc ]) >= 0\n! !\n"
+    ^ "!T methodsFor: 'datum'!\ndatumSpec\n\
+       ^ (RecordSpec named: #TDatum tag: 0) field: #scores type: \
+       (MapSpec key: #Pkh value: #Integer); yourself\n! !\n"
+  in
+  assert_bool "BLK01 TyMap inject block init"
+    (has_error_code "TALK-E-BLK01" bad)
+
 let test_h7_multi_purpose _ =
   let src =
     "Validator subclass: #T\n    instanceVariableNames: ''\n    \
@@ -644,4 +697,6 @@ let () =
        "H9 temps and read-only bindings" >:: test_h9_temps;
        "H1/H6/H8/L2/L3 selectors" >:: test_h6_h8_l2_l3;
        "M1 PREC01 paren suppression" >:: test_m1_prec01_paren;
-       "M4/M5/C5 spec hygiene" >:: test_m4_m5 ])
+       "M4/M5/C5 spec hygiene" >:: test_m4_m5;
+       "N7 OpaqueSpec param refused" >:: test_n7_opaque_param;
+       "N8 tuple equality + TyMap inject guard" >:: test_n8_tuple_map_guards ])

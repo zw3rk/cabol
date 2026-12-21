@@ -713,7 +713,7 @@ and infer_expr ck ctx env e =
           "':=' writes inside blocks are banned (TALK-E-BLK03)";
       if not ctx.ic_assign_ok then
         type_error "TALK-E-TYPE01" e.e_span
-          "assignment in expression position is refused;            use a statement assignment (TALK-E-TYPE01)";
+          "assignment in expression position is refused; use a statement assignment (TALK-E-TYPE01)";
       let rhs_ty = infer_expr ck (clear_stmt_flags ctx) env rhs in
       (match rhs_ty with
       | TyBlock _ ->
@@ -734,11 +734,11 @@ and infer_expr ck ctx env e =
             "'^' in a block is confined to validator entry methods (TALK-E-BLK02)";
         if not (compat t bool_ty) then
           type_error "TALK-E-TYPE01" e.e_span
-            "'^' result in an entry if-block must answer Boolean              (the entry return class)"
+            "'^' result in an entry if-block must answer Boolean (the entry return class)"
       end
       else if ctx.ic_in_block then
         type_error "TALK-E-BLK02" e.e_span
-          "'^' inside a collection/and/case or expression-position            block is banned (TALK-E-BLK02)";
+          "'^' inside a collection/and/case or expression-position block is banned (TALK-E-BLK02)";
       t
   | ESend { recv; sel; args } ->
       let was_stmt_if = ctx.ic_stmt_if in
@@ -877,7 +877,7 @@ and infer_send_on ck ctx env recv recv_ty sel args sp =
           | Some prev ->
               if not (compat prev bt) then
                 type_error "TALK-E-TYPE02" sp
-                  "caseOf: arms must have identical concrete class                    (TALK-E-TYPE02)";
+                  "caseOf: arms must have identical concrete class (TALK-E-TYPE02)";
               Some (join_ty prev bt)))
         None elems
     in
@@ -1145,6 +1145,10 @@ and infer_send_general2 ck ctx env recv recv_ty sel args sp =
       | "inject:into:" ->
           arity sp sel 2 (List.length args);
           let init_ty = infer_expr ck ctx env (List.nth args 0) in
+          (match init_ty with
+          | TyBlock _ ->
+              type_error "TALK-E-BLK01" sp "inject:into: init may not be a block"
+          | _ -> ());
           let bt =
             block_arg ck ctx env sp [ init_ty; TyTuple [ k; v ] ] false
               (List.nth args 1)
@@ -1177,13 +1181,19 @@ and infer_send_general2 ck ctx env recv recv_ty sel args sp =
       | "isNotNil" -> arity sp sel 0 (List.length args); bool_ty
       | _ -> infer_record_or_prim ck ctx env recv recv_ty sel args sp)
   | TyTuple [ k; v ] ->
-      arity sp sel 0 (List.length args);
-      (match sel with
-      | "key" | "first" -> k
-      | "second" -> v
-      | _ ->
-          type_error "TALK-E-SEL01" sp
-            (Printf.sprintf "unknown selector %s for Tuple" sel))
+      (* N8: =/~= on tuples go through the generic comparison path;
+         key/first/value/second are the only arity-0 selectors. *)
+      if sel = "=" || sel = "~=" then
+        infer_prim_or_binary ck ctx env recv recv_ty sel args sp
+      else begin
+        arity sp sel 0 (List.length args);
+        (match sel with
+        | "key" | "first" -> k
+        | "value" | "second" -> v
+        | _ ->
+            type_error "TALK-E-SEL01" sp
+              (Printf.sprintf "unknown selector %s for Tuple" sel))
+      end
   | _ -> infer_record_or_prim ck ctx env recv recv_ty sel args sp)
 
 and infer_record_or_prim ck ctx env recv recv_ty sel args sp =
@@ -1712,6 +1722,8 @@ let check_program prog =
         in
         if not finite then None
         else
+          (* N7: only whitelisted SPrim scalars pass; every other spec
+             (SRef, SOpaque/OpaqueSpec, records, containers) is refused. *)
           (match sty with
           | SPrim pn ->
               if List.mem pn scalar_whitelist then
@@ -1720,25 +1732,14 @@ let check_program prog =
               else begin
                 add "TALK-E-PARAM01" sp
                   (Printf.sprintf
-                     "script parameter '%s' type #%s is not a scalar                       SUB-PARAM-1 type" n pn);
+                     "script parameter '%s' type #%s is not a scalar SUB-PARAM-1 type" n pn);
                 None
               end
-          | SRef rn ->
+          | _ ->
               add "TALK-E-PARAM01" sp
                 (Printf.sprintf
-                   "script parameter '%s' type #%s is not a scalar                     SUB-PARAM-1 type" n rn);
-              None
-          | _ ->
-              (try
-                 let t = expand_spec ~sp !registry sty in
-                 (match t with
-                 | TyPrim _ -> Some (n, t, sp)
-                 | _ ->
-                     add "TALK-E-PARAM01" sp
-                       (Printf.sprintf
-                          "script parameter '%s' must be a scalar (non-scalar                            SUB-PARAM-1 params are refused)" n);
-                     None)
-               with Refuse (code, esp, msg) -> add code esp msg; None)))
+                   "script parameter '%s' must be a scalar SUB-PARAM-1 type (non-scalar SUB-PARAM-1 params are refused)" n);
+              None))
       !params_list
   in
   List.iter

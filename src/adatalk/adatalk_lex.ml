@@ -216,7 +216,7 @@ let tokenize ~path source =
             && not (match acc with
                     | { kind = (IntTok _ | StrTok _ | SymTok _ | CharTok _
                                   | Ident _ | RParenTok | RBrackTok
-                                  | RBraceTok); _ } :: _ -> true
+                                  | RBraceTok | SemiTok); _ } :: _ -> true
                     | _ -> false) ->
             (* Smalltalk-80: '-' immediately before digits (and not
                after a value-ending token) starts a negative literal. *)

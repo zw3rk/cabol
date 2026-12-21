@@ -146,7 +146,33 @@ let test_blocks_symbols_radix _ =
   in
   assert_bool "16rFF must lex as 255" (has_radix e);
   let p2 = parse_ok (wrap "^ $A = 65 and: [ 'it''s' = 'it''s' ]") in
-  ignore (first_method_body p2)
+  let e2 = unwrap_return (first_method_body p2) in
+  let rec tr_char e =
+    match enode e with
+    | Ast.EChar c -> c = Char.code 'A'
+    | Ast.ESend { recv; args; _ } ->
+        tr_char recv || List.exists tr_char args
+    | Ast.EBlockLit blk -> List.exists tr_char blk.blk_body
+    | Ast.ECascade { recv; first_args; rest; _ } ->
+        tr_char recv
+        || List.exists tr_char first_args
+        || List.exists (fun (_, a, _) -> List.exists tr_char a) rest
+    | _ -> false
+  in
+  let rec tr_str s e =
+    match enode e with
+    | Ast.EStr x -> x = s
+    | Ast.ESend { recv; args; _ } ->
+        tr_str s recv || List.exists (tr_str s) args
+    | Ast.EBlockLit blk -> List.exists (tr_str s) blk.blk_body
+    | Ast.ECascade { recv; first_args; rest; _ } ->
+        tr_str s recv
+        || List.exists (tr_str s) first_args
+        || List.exists (fun (_, a, _) -> List.exists (tr_str s) a) rest
+    | _ -> false
+  in
+  assert_bool "$A must parse as EChar 'A' (code 65)" (tr_char e2);
+  assert_bool "'it''s' must parse as EStr \"it's\"" (tr_str "it's" e2)
 
 let test_spans_1_based _ =
   let src = wrap "^ true" in
@@ -301,6 +327,45 @@ let test_split_words_ws _ =
   | c :: _ -> assert_equal [ "a"; "b"; "c"; "d" ] c.c_ivars
   | [] -> assert_failure "no class")
 
+let test_paren_cascade_yourself _ =
+  (* N3: (expr); yourself must NOT silently rebind the cascade
+     receiver to the inner receiver — refuse it outright. *)
+  assert_equal (Some "TALK-E-PARSE01")
+    (parse_err_code (wrap "^ ((1 + 2); yourself)"));
+  assert_equal (Some "TALK-E-PARSE01")
+    (parse_err_code (wrap "^ ((1 + 2); yourself; + 10) = 13"));
+  (* Positive controls: yourself as a plain unary send, and a real
+     cascade whose first send is not parenthesised. *)
+  ignore (parse_ok (wrap "^ ((1 + 2) yourself) = 3"));
+  ignore
+    (parse_ok
+       (wrap
+          "| tx |\n tx := self txInfo.\n\
+           ^ (tx checkSigner: datum beneficiary; yourself) \
+           signedBy: datum beneficiary"))
+
+let test_cascade_binary_minus _ =
+  (* N8: after ';' a '-' is a cascaded binary selector, never the
+     sign of a negative literal — for both `- 2` and `-2`. *)
+  List.iter
+    (fun minus ->
+      let p =
+        parse_ok
+          (wrap ("| x |\n x := 1.\n x + 1; " ^ minus ^ ".\n^ x = 1"))
+      in
+      let body = first_method_body p in
+      assert_bool
+        ("cascade binary minus (" ^ minus ^ ")")
+        (List.exists
+           (fun s ->
+             match enode s with
+             | Ast.ECascade { first_sel; rest; _ } ->
+                 first_sel = "+"
+                 && List.map (fun (s2, _, _) -> s2) rest = [ "-" ]
+             | _ -> false)
+           body))
+    [ "- 2"; "-2" ]
+
 let test_literal_bits _ =
   assert_equal (Some "TALK-E-LEX")
     (parse_err_code (wrap ("^ 16r" ^ String.make 80 'F')));
@@ -326,4 +391,6 @@ let () =
        "paren cascade refused" >:: test_paren_cascade;
        "hash-paren symbols and pp quoting" >:: test_hash_paren_symbol;
        "split words on all whitespace" >:: test_split_words_ws;
-       "integer literal 256-bit bound" >:: test_literal_bits ])
+       "integer literal 256-bit bound" >:: test_literal_bits;
+       "N3 parenthesised cascade yourself refused" >:: test_paren_cascade_yourself;
+       "N8 cascade binary minus lexing" >:: test_cascade_binary_minus ])

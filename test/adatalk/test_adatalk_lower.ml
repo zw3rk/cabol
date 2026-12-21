@@ -1249,6 +1249,516 @@ let test_cli_more _ =
   assert_bool "cli cost cpu" (includes out "cpu=");
   (try Sys.remove probe with _ -> ())
 
+(* ---------- Round-2 re-review regressions (N1..N8) ---------- *)
+
+let hex_of_bytes b =
+  let buf = Buffer.create (Bytes.length b * 2) in
+  Bytes.iter
+    (fun c -> Buffer.add_string buf (Printf.sprintf "%02x" (Char.code c)))
+    b;
+  Buffer.contents buf
+
+(* IR-level metrics: (EFold count, DecodeData count) over a program. *)
+let rec ir_metrics e =
+  let add2 (f1, d1) (f2, d2) = (f1 + f2, d1 + d2) in
+  let sum_ms ms = List.fold_left (fun acc m -> add2 acc m) (0, 0) ms in
+  match e with
+  | IR.EFold (s, _) ->
+      add2 (1, 0)
+        (sum_ms
+           [ ir_metrics s.IR.fold_acc_init;
+             ir_metrics s.IR.fold_body;
+             (match s.IR.fold_coll with
+             | IR.UserList x -> ir_metrics x
+             | _ -> (0, 0));
+             (match s.IR.fold_pred with
+             | None -> (0, 0)
+             | Some x -> ir_metrics x) ])
+  | IR.EUnop (op, a, _) ->
+      let (f, d) = ir_metrics a in
+      let d = d + (match op with IR.DecodeData _ -> 1 | _ -> 0) in
+      (f, d)
+  | IR.ELet (_, _, a, b, _) -> add2 (ir_metrics a) (ir_metrics b)
+  | IR.ECall (_, args, _) -> sum_ms (List.map ir_metrics args)
+  | IR.EBinop (_, a, b, _) -> add2 (ir_metrics a) (ir_metrics b)
+  | IR.ETernop (_, a, b, c, _) ->
+      sum_ms [ ir_metrics a; ir_metrics b; ir_metrics c ]
+  | IR.EIf (a, b, c, _) -> sum_ms [ ir_metrics a; ir_metrics b; ir_metrics c ]
+  | IR.EDispatch (arms, _) ->
+      sum_ms (List.map (fun a -> ir_metrics a.IR.dispatch_body) arms)
+  | IR.EMakeRecord (_, xs, _) -> sum_ms (List.map ir_metrics xs)
+  | IR.EProject (a, _, _) -> ir_metrics a
+  | IR.EMakeVariant (_, _, xs, _) -> sum_ms (List.map ir_metrics xs)
+  | IR.EMatchVariant (a, arms, _) ->
+      add2 (ir_metrics a)
+        (sum_ms (List.map (fun a -> ir_metrics a.IR.arm_body) arms))
+  | IR.ETxInProj (p, a, _) ->
+      add2 (ir_metrics a)
+        (match p with
+        | IR.InTxOut (IR.OutPaysPkh x | IR.OutPaysScript x) -> ir_metrics x
+        | IR.InTxOut (IR.OutAsset { policy; token }) ->
+            add2 (ir_metrics policy) (ir_metrics token)
+        | _ -> (0, 0))
+  | IR.EListCons (a, b, _) -> add2 (ir_metrics a) (ir_metrics b)
+  | IR.EListRev (a, _) -> ir_metrics a
+  | IR.EListAt (a, b, _) -> add2 (ir_metrics a) (ir_metrics b)
+  | IR.EMatchList (s, _) ->
+      sum_ms
+        [ ir_metrics s.IR.ml_list; ir_metrics s.IR.ml_nil;
+          ir_metrics s.IR.ml_cons ]
+  | IR.EFoldTree (s, _) ->
+      add2 (ir_metrics s.IR.ft_root)
+        (sum_ms (List.map (fun a -> ir_metrics a.IR.ta_body) s.IR.ft_arms))
+  | IR.EMapKeys (a, _) | IR.EMapEntries (a, _) -> ir_metrics a
+  | IR.EWithdrawOf (a, _) -> ir_metrics a
+  | IR.EMintQty (a, b, _) -> add2 (ir_metrics a) (ir_metrics b)
+  | IR.EListLen (a, _) -> ir_metrics a
+  | IR.EDataKind (a, _) -> ir_metrics a
+  | IR.EFence (_, a, _) -> ir_metrics a
+  | IR.ETxOutProj (p, a, _) ->
+      add2 (ir_metrics a)
+        (match p with
+        | IR.OutPaysPkh x | IR.OutPaysScript x -> ir_metrics x
+        | IR.OutAsset { policy; token } ->
+            add2 (ir_metrics policy) (ir_metrics token)
+        | _ -> (0, 0))
+  | IR.EFindUnique (s, _) ->
+      sum_ms
+        [ ir_metrics s.IR.find_pred;
+          ir_metrics s.IR.find_body;
+          (match s.IR.find_coll with
+          | IR.UserList x -> ir_metrics x
+          | _ -> (0, 0)) ]
+  | IR.EMapLookup (a, b, _) -> add2 (ir_metrics a) (ir_metrics b)
+  | IR.EForRange (s, _) ->
+      sum_ms
+        [ ir_metrics s.IR.for_lo; ir_metrics s.IR.for_hi;
+          ir_metrics s.IR.for_acc_init; ir_metrics s.IR.for_body ]
+  | IR.EMapFold (s, _) ->
+      sum_ms
+        [ ir_metrics s.IR.map_fold_map; ir_metrics s.IR.map_fold_acc_init;
+          ir_metrics s.IR.map_fold_body ]
+  | IR.EValueQty (a, b, c, _) ->
+      sum_ms [ ir_metrics a; ir_metrics b; ir_metrics c ]
+  | IR.EValueLovelace (a, _) -> ir_metrics a
+  | IR.ERequire (a, _) -> ir_metrics a
+  | _ -> (0, 0)
+
+let program_metrics prog =
+  let (f0, d0) = ir_metrics prog.IR.body in
+  List.fold_left
+    (fun (f, d) fn ->
+      let (f2, d2) = ir_metrics fn.IR.fn_body in
+      (f + f2, d + d2))
+    (f0, d0) prog.IR.fns
+
+let program_of_src src =
+  match A.program_of_source ~path:"probe.atalk" src with
+  | Ok p -> p
+  | Error ds ->
+      assert_failure
+        (String.concat "; " (List.map D.to_string ds))
+
+let fold_count_of_src src =
+  fst (program_metrics (program_of_src src))
+
+(* N1: method parameters shadow instance variables in lowering. *)
+let test_n1_param_shadow _ =
+  let pkh1 = Bytes.make 28 '1' and pkh2 = Bytes.make 28 '2' in
+  let sidecar =
+    "{\"params\":[{\"name\":\"owner\",\"data\":\"581c" ^ hex_of_bytes pkh1
+    ^ "\"}]}"
+  in
+  let mk_src validate_body helpers =
+    "Validator subclass: #Probe\n    instanceVariableNames: 'owner'\n    \
+     classVariableNames: ''\n    poolDictionaries: ''\n    \
+     category: 'AdaTalk-Examples'!\n"
+    ^ "!Probe methodsFor: 'validation'!\nvalidate: datum redeeming: redeemer\n"
+    ^ validate_body ^ "\n! !\n"
+    ^ helpers
+    ^ "!Probe methodsFor: 'datum'!\ndatumSpec\n\
+       ^ (RecordSpec named: #ProbeDatum tag: 0) field: #beneficiary type: \
+       #Pkh; yourself\n! !\n"
+    ^ "!Probe methodsFor: 'params'!\nparamsSpec\n\
+       ^ (ParamSpec named: #ProbeParams) param: #owner type: #Pkh; \
+       yourself\n! !\n"
+  in
+  (* helper-parameter shadowing (get_or_build_fn path) *)
+  let src =
+    mk_src "    ^ self check: datum beneficiary\n"
+      "!Probe methodsFor: 'helpers'!\ncheck: owner\n\
+       ^ (self txInfo) signedBy: owner\n! !\n"
+  in
+  let arts =
+    compile_src ~params:("n1_params.json", sidecar) ~path:"probe.atalk" src
+  in
+  let datum = uC 0 [ uB pkh2 ] in
+  let mk sigs =
+    spending_ctx datum ~sigs ~outs:[] ~range:full_range
+  in
+  check_cases ~arts
+    [ ("N1 helper param rejects ivar signer", mk [ pkh1 ], false);
+      ("N1 helper param accepts arg signer", mk [ pkh2 ], true) ];
+  (* entry-parameter shadowing (entry_body_ir path): the datum
+     parameter itself is named [owner]. *)
+  let src2 =
+    "Validator subclass: #Probe\n    instanceVariableNames: 'owner'\n    \
+     classVariableNames: ''\n    poolDictionaries: ''\n    \
+     category: 'AdaTalk-Examples'!\n"
+    ^ "!Probe methodsFor: 'validation'!\nvalidate: owner redeeming: redeemer\n\
+       ^ (self txInfo) signedBy: owner beneficiary\n! !\n"
+    ^ "!Probe methodsFor: 'datum'!\ndatumSpec\n\
+       ^ (RecordSpec named: #ProbeDatum tag: 0) field: #beneficiary type: \
+       #Pkh; yourself\n! !\n"
+    ^ "!Probe methodsFor: 'params'!\nparamsSpec\n\
+       ^ (ParamSpec named: #ProbeParams) param: #owner type: #Pkh; \
+       yourself\n! !\n"
+  in
+  let arts2 =
+    compile_src ~params:("n1_params.json", sidecar) ~path:"probe.atalk" src2
+  in
+  check_cases ~arts:arts2
+    [ ("N1 entry param rejects ivar signer", mk [ pkh1 ], false);
+      ("N1 entry param accepts datum signer", mk [ pkh2 ], true) ]
+
+(* N2: sound type-directed fusion — positive cases fuse, May_fail /
+   user-helper predicates never fuse and keep identical verdicts. *)
+let test_n2_fusion _ =
+  let fields =
+    "field: #items type: (ListSpec of: #Integer); field: #expected \
+     type: #Integer;"
+  in
+  let pairs =
+    [ ( "size",
+        "^ ((datum items select: [ :x | x > 1 ]) size) = datum expected",
+        "| kept |\n    kept := datum items select: [ :x | x > 1 ].\n\
+         ^ kept size = datum expected" );
+      ( "inject:into:",
+        "^ (((datum items select: [ :x | x > 1 ]) inject: 0 into: \
+          [ :acc :x | acc + x ]) = datum expected)",
+        "| kept |\n    kept := datum items select: [ :x | x > 1 ].\n\
+         ^ (kept inject: 0 into: [ :acc :x | acc + x ]) = datum expected" );
+      ( "allSatisfy:",
+        "^ (datum items select: [ :x | x > 1 ]) allSatisfy: \
+         [ :x | x < 10 ]",
+        "| kept |\n    kept := datum items select: [ :x | x > 1 ].\n\
+         ^ kept allSatisfy: [ :x | x < 10 ]" );
+      ( "anySatisfy:",
+        "^ (datum items select: [ :x | x > 1 ]) anySatisfy: \
+         [ :x | x = 2 ]",
+        "| kept |\n    kept := datum items select: [ :x | x > 1 ].\n\
+         ^ kept anySatisfy: [ :x | x = 2 ]" ) ]
+  in
+  List.iter
+    (fun (label, fused_body, unfused_body) ->
+      let fused_src = probe_src ~datum_fields:fields ~body:fused_body in
+      let unfused_src =
+        probe_src ~datum_fields:fields ~body:unfused_body
+      in
+      let fc = fold_count_of_src fused_src in
+      let uc = fold_count_of_src unfused_src in
+      assert_bool
+        (Printf.sprintf "N2 %s fuses: fused folds %d < unfused %d"
+           label fc uc)
+        (fc < uc))
+    pairs;
+  (* fused inject evaluates correctly on Eval_reference == pluc *)
+  let inj_arts =
+    compile_source_probe
+      (probe_src ~datum_fields:fields
+         ~body:
+           "^ (((datum items select: [ :x | x > 1 ]) inject: 0 into: \
+            [ :acc :x | acc + x ]) = datum expected)")
+  in
+  let inj_mk items e =
+    spending_ctx
+      (uC 0 [ uL (List.map (fun n -> uI n) items); uI e ])
+      ~sigs:[] ~outs:[] ~range:full_range
+  in
+  check_cases ~arts:inj_arts
+    [ ("N2 fused inject ok", inj_mk [ 1; 2; 3 ] 5, true);
+      ("N2 fused inject wrong", inj_mk [ 1; 2; 3 ] 6, false) ];
+  (* mint_policy.atalk fuses vs an unfused-temp twin *)
+  let mint_src =
+    read_file (example_path "examples/adatalk/mint_policy.atalk")
+  in
+  let mint_unfused_src =
+    "Validator subclass: #MintPolicy\n    instanceVariableNames: \
+     'owner tokenName'\n    classVariableNames: ''\n    \
+     poolDictionaries: ''\n    category: 'AdaTalk-Examples'!\n\n\
+     !MintPolicy methodsFor: 'minting'!\npolicy: redeemer\n    \
+     | tx kept keptTok |\n    tx := self txInfo.\n    kept := tx \
+     mintFlattened select: [ :e | e policy = self ownPolicy ].\n    \
+     keptTok := tx mintFlattened select: [ :e | (e policy = self \
+     ownPolicy) and: [ e token = tokenName ] ].\n    ^ redeemer caseOf: {\n\
+     [ #Mint ] -> [\n            ((tx checkSigner: owner)\n                \
+     and: [ kept size = 1 ])\n                and: [ (keptTok inject: 0 \
+     into: [ :acc :e | acc + e qty ]) = 1 ] ].\n        [ #Burn ] -> [\n\
+     ((tx checkSigner: owner)\n                and: [ kept size > 0 ])\n\
+     and: [ kept allSatisfy: [ :e | e qty < 0 ] ] ] }\n! !\n\n\
+     !MintPolicy methodsFor: 'datum'\n!\nredeemerSpec\n\
+       ^ (VariantSpec named: #MintAction)\n        arm: #Mint tag: 0;\n\
+     arm: #Burn tag: 1;\n        yourself\n!\nparamsSpec\n    \
+     ^ (ParamSpec named: #MintPolicy)\n        param: #owner type: #Pkh;\n\
+     param: #tokenName type: #AssetName;\n        yourself\n! !\n"
+  in
+  let mint_fc = fold_count_of_src mint_src in
+  let mint_uc = fold_count_of_src mint_unfused_src in
+  assert_bool
+    (Printf.sprintf
+       "N2 mint_policy fuses selects: fused folds %d < unfused %d"
+       mint_fc mint_uc)
+    (mint_fc < mint_uc);
+  (* ---- negative fusion: user helper [fee] ---- *)
+  let fee_src unfused =
+    let body =
+      if unfused then
+        "| tx kept |\n    tx := self txInfo.\n\
+         kept := tx outputs select: [ :o | (o lovelace > 150) or: \
+         [ self fee ] ].\n\
+         ^ kept anySatisfy: [ :o | o lovelace >= 100 ]"
+      else
+        "| tx |\n    tx := self txInfo.\n\
+         ^ (tx outputs select: [ :o | (o lovelace > 150) or: [ self fee ] ]) \
+         anySatisfy: [ :o | o lovelace >= 100 ]"
+    in
+    probe_header
+    ^ "!Probe methodsFor: 'helpers'!\nfee\n\
+       ^ (self txInfo) checkSigner: self datum beneficiary\n! !\n"
+    ^ "!Probe methodsFor: 'validation'!\nvalidate: datum redeeming: \
+       redeemer\n    " ^ body ^ "\n! !\n"
+    ^ "!Probe methodsFor: 'datum'!\ndatumSpec\n\
+       ^ (RecordSpec named: #ProbeDatum tag: 0) field: #beneficiary type: \
+       #Pkh; yourself\n! !\n"
+  in
+  let ben = Bytes.make 28 'V' in
+  let fee_datum = uC 0 [ uB ben ] in
+  let fee_outs =
+    [ txout (addr_pkh seller_b) 200 [] None;
+      txout (addr_pkh seller_b) 50 [] None ]
+  in
+  let assert_no_fusion ~label fused unfused =
+    let fc = fold_count_of_src fused in
+    let uc = fold_count_of_src unfused in
+    assert_equal ~msg:(label ^ ": fold counts equal (no fusion)") uc fc
+  in
+  assert_no_fusion ~label:"N2 fee helper" (fee_src false) (fee_src true);
+  List.iter
+    (fun unfused ->
+      let arts = compile_source_probe (fee_src unfused) in
+      let tag = if unfused then "unfused" else "fused-form" in
+      check_cases ~arts
+        [ ("N2 fee " ^ tag ^ " unsigned rejects",
+           spending_ctx fee_datum ~sigs:[] ~outs:fee_outs
+             ~range:full_range,
+           false);
+          ("N2 fee " ^ tag ^ " signed accepts",
+           spending_ctx fee_datum ~sigs:[ ben ] ~outs:fee_outs
+             ~range:full_range,
+           true) ])
+    [ false; true ];
+  (* ---- negative fusion: May_fail primitives ---- *)
+  let mayfail_case ~label ~fields ~pred ~datum ~outs =
+    let fused_body =
+      "| tx |\n    tx := self txInfo.\n    ^ (((tx outputs select: [ :o | "
+      ^ pred ^ " ]) size) > 0)"
+    in
+    let unfused_body =
+      "| tx kept |\n    tx := self txInfo.\n\
+       kept := tx outputs select: [ :o | " ^ pred ^ " ].\n\
+       ^ (kept size) > 0"
+    in
+    let fused_src = probe_src ~datum_fields:fields ~body:fused_body in
+    let unfused_src =
+      probe_src ~datum_fields:fields ~body:unfused_body
+    in
+    assert_no_fusion ~label fused_src unfused_src;
+    List.iter
+      (fun (src, tag) ->
+        let arts = compile_source_probe src in
+        check_cases ~arts
+          [ (label ^ " " ^ tag ^ " rejects identically",
+             spending_ctx datum ~sigs:[] ~outs ~range:full_range,
+             false) ])
+      [ (fused_src, "fused-form"); (unfused_src, "unfused") ]
+  in
+  mayfail_case ~label:"N2 inlineDatum"
+    ~fields:"field: #blob type: #OpaqueData;"
+    ~pred:"o inlineDatum = datum blob"
+    ~datum:(uC 0 [ uC 0 [ uI 7 ] ])
+    ~outs:
+      [ txout (addr_pkh seller_b) 200 [] (Some (uC 0 [ uI 7 ]));
+        txout (addr_pkh seller_b) 200 [] None ];
+  mayfail_case ~label:"N2 scriptHash"
+    ~fields:"field: #sh type: #ScriptHash;"
+    ~pred:"o scriptHash = datum sh"
+    ~datum:(uC 0 [ uB script_h ])
+    ~outs:
+      [ txout (addr_script script_h) 200 [] None;
+        txout (addr_pkh seller_b) 200 [] None ];
+  mayfail_case ~label:"N2 paymentPkh"
+    ~fields:"field: #beneficiary type: #Pkh;"
+    ~pred:"o paymentPkh = datum beneficiary"
+    ~datum:(uC 0 [ uB seller_b ])
+    ~outs:
+      [ txout (addr_pkh seller_b) 200 [] None;
+        txout (addr_script script_h) 200 [] None ]
+
+(* N4: PosixTime wire coercions in //, abs, min:/max:, inject:into:
+   (fused + unfused) and detect:ifNone:. *)
+let test_n4_wire _ =
+  let fields =
+    "field: #deadline type: #PosixTime; field: #times type: \
+     (ListSpec of: #Integer); field: #ptimes type: \
+     (ListSpec of: #PosixTime);"
+  in
+  let probe body datum accept label =
+    let arts = compile_source_probe (probe_src ~datum_fields:fields ~body) in
+    check_cases ~arts [ (label, datum, accept) ]
+  in
+  let mk deadline times ptimes =
+    spending_ctx
+      (uC 0
+         [ uI deadline;
+           uL (List.map (fun n -> uI n) times);
+           uL (List.map (fun n -> uI n) ptimes) ])
+      ~sigs:[] ~outs:[] ~range:full_range
+  in
+  probe "^ (datum deadline // 2) = 500" (mk 1000 [] []) true
+    "N4 deadline // 2";
+  probe "^ (datum deadline // 2) = 500" (mk 999 [] []) false
+    "N4 deadline // 2 wrong";
+  probe "^ (100 // datum deadline) = 0" (mk 1000 [] []) true
+    "N4 100 // deadline";
+  probe "^ (100 // datum deadline) = 0" (mk 50 [] []) false
+    "N4 100 // deadline wrong";
+  probe "^ (datum deadline div: 2) = 500" (mk 1000 [] []) true
+    "N4 deadline div: 2";
+  probe "^ (datum deadline abs) = 1000" (mk 1000 [] []) true
+    "N4 deadline abs";
+  probe "^ (datum deadline abs) = 1000" (mk 999 [] []) false
+    "N4 deadline abs wrong";
+  probe "^ (datum deadline min: 100) = 100" (mk 1000 [] []) true
+    "N4 deadline min: 100";
+  probe "^ (datum deadline min: 100) = 100" (mk 50 [] []) false
+    "N4 deadline min: wrong";
+  probe "^ (datum deadline max: 100) = 1000" (mk 1000 [] []) true
+    "N4 deadline max: 100";
+  probe "^ (datum deadline max: 100) = 1000" (mk 50 [] []) false
+    "N4 deadline max: wrong";
+  probe
+    "^ ((datum times inject: datum deadline into: [ :acc :x | 0 ]) = 0)"
+    (mk 1000 [ 1; 2 ] []) true "N4 unfused inject posix init";
+  probe
+    "^ ((datum times inject: datum deadline into: [ :acc :x | 0 ]) = 0)"
+    (mk 1000 [] []) false "N4 unfused inject empty keeps deadline";
+  probe
+    "^ (((datum times select: [ :x | x > 0 ]) inject: datum deadline \
+      into: [ :acc :x | 0 ]) = 0)"
+    (mk 1000 [ 1; 2 ] []) true "N4 fused inject posix init";
+  probe
+    "^ (((datum times select: [ :x | x > 0 ]) inject: datum deadline \
+      into: [ :acc :x | 0 ]) = 0)"
+    (mk 1000 [ 0 - 1 ] []) false "N4 fused inject empty keeps deadline";
+  probe
+    "^ ((datum ptimes detect: [ :t | t > 0 ] ifNone: [ 0 ]) = 1000)"
+    (mk 1000 [] [ 1000; 2000 ]) true "N4 detect posix some";
+  probe
+    "^ ((datum ptimes detect: [ :t | t > 0 ] ifNone: [ 0 ]) = 1000)"
+    (mk 1000 [] []) false "N4 detect posix none";
+  (* N8 eval: tuple equality + cascaded binary minus statement *)
+  let tup_fields =
+    "field: #scores type: (MapSpec key: #Pkh value: #Integer);"
+  in
+  let tup_arts =
+    compile_source_probe
+      (probe_src ~datum_fields:tup_fields
+         ~body:
+           "^ (((datum scores entries collect: [ :e | e = e ]) size) >= 1) \
+            and: [ ((datum scores entries collect: \
+            [ :e | e key = e key ]) size) >= 1 ]")
+  in
+  check_cases ~arts:tup_arts
+    [ ( "N8 tuple equality holds",
+        spending_ctx (uC 0 [ uM [ (uB seller_b, uI 5) ] ]) ~sigs:[]
+          ~outs:[] ~range:full_range,
+        true );
+      ( "N8 tuple equality empty map",
+        spending_ctx (uC 0 [ uM [] ]) ~sigs:[] ~outs:[] ~range:full_range,
+        false ) ];
+  let casc_arts =
+    compile_source_probe
+      (probe_src ~datum_fields:"field: #n type: #Integer;"
+         ~body:"| x |\n    x := 1.\n    x + 1; -2.\n    ^ x = datum n")
+  in
+  check_cases ~arts:casc_arts
+    [ ( "N8 cascade minus statement",
+        spending_ctx (uC 0 [ uI 1 ]) ~sigs:[] ~outs:[] ~range:full_range,
+        true );
+      ( "N8 cascade minus wrong expected",
+        spending_ctx (uC 0 [ uI 2 ]) ~sigs:[] ~outs:[] ~range:full_range,
+        false ) ]
+
+(* N5: multi-purpose helpers inherit the caller's purpose. *)
+let test_n5_multipurpose _ =
+  let src =
+    probe_header
+    ^ "!Probe methodsFor: 'helpers'!\ncheckOwn\n\
+       ^ self ownScriptHash size = 28\n! !\n"
+    ^ "!Probe methodsFor: 'helpers'!\ncheckDatum | d |\n\
+       d := self datum.\n    ^ d x >= 0\n! !\n"
+    ^ "!Probe methodsFor: 'helpers'!\ncheckPol\n\
+       ^ self ownPolicy size = 28\n! !\n"
+    ^ "!Probe methodsFor: 'validation'!\nvalidate: datum redeeming: \
+       redeemer\n    ^ (self checkOwn) and: [ self checkDatum ]\n! !\n"
+    ^ "!Probe methodsFor: 'minting'!\npolicy: redeemer\n\
+       ^ self checkPol\n! !\n"
+    ^ "!Probe methodsFor: 'datum'!\ndatumSpec\n\
+       ^ (RecordSpec named: #ProbeDatum tag: 0) field: #x type: \
+       #Integer; yourself\n! !\n"
+  in
+  let arts = compile_source_probe src in
+  let mint_ctx =
+    ctx ~inputs:[] ~outputs:[] ~sigs:[] ~range:full_range
+      ~redeemer:(uC 0 []) ~si:scriptinfo_minting ()
+  in
+  check_cases ~arts
+    [ ( "N5 spending helpers accept",
+        spending_ctx (uC 0 [ uI 5 ]) ~sigs:[] ~outs:[] ~range:full_range,
+        true );
+      ( "N5 spending checkDatum rejects negative",
+        spending_ctx (uC 0 [ uI (-1) ]) ~sigs:[] ~outs:[]
+          ~range:full_range,
+        false );
+      ("N5 minting checkPol accepts", mint_ctx, true) ]
+
+(* N6: decodeAs: binds DecodeData once (single IR decode). *)
+let test_n6_decode_once _ =
+  let src =
+    probe_header
+    ^ "!Probe methodsFor: 'validation'!\nvalidate: datum redeeming: \
+       redeemer\n    ^ ((datum blob decodeAs: #Inner2) a) >= 0\n! !\n"
+    ^ "!Probe methodsFor: 'datum'!\ndatumSpec\n\
+       ^ (RecordSpec named: #ProbeDatum tag: 0) field: #blob type: \
+       #OpaqueData; yourself\n!\ninnerSpec\n\
+       ^ (RecordSpec named: #Inner2 tag: 0) field: #a type: #Bps; \
+       field: #b type: #Lovelace; field: #c type: #Pkh; yourself\n! !\n"
+  in
+  let (_folds, decodes) = program_metrics (program_of_src src) in
+  assert_equal ~msg:"N6 DecodeData appears exactly once" 1 decodes;
+  let arts = compile_source_probe src in
+  let mk blob =
+    spending_ctx (uC 0 [ blob ]) ~sigs:[] ~outs:[] ~range:full_range
+  in
+  check_cases ~arts
+    [ ( "N6 decodeAs valid record",
+        mk (uC 0 [ uI 500; uI 100; uB seller_b ]),
+        true );
+      ( "N6 decodeAs bad field type rejects",
+        mk (uC 0 [ uB seller_b; uI 100; uB seller_b ]),
+        false ) ]
+
+
 let () =
   run_test_tt_main
     ("adatalk_lower" >:::
@@ -1274,4 +1784,9 @@ let () =
        "H8 tuple selectors" >:: test_h8_tuples;
        "C3 DoS bombs complete" >:: test_c3_bombs;
        "H7/M6/L2 eval" >:: test_h7_eval_m6_l2;
-       "CLI more (parse/eval/cost/map/neg-ir)" >:: test_cli_more ])
+       "CLI more (parse/eval/cost/map/neg-ir)" >:: test_cli_more;
+       "N1 param shadowing" >:: test_n1_param_shadow;
+       "N2 sound fusion + IR fold counts" >:: test_n2_fusion;
+       "N4 posix wire coercions" >:: test_n4_wire;
+       "N5 multi-purpose helpers" >:: test_n5_multipurpose;
+       "N6 decodeAs single decode" >:: test_n6_decode_once ])
