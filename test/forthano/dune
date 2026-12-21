@@ -1,0 +1,10 @@
+(tests
+ (names test_forthano_parse test_forthano_check test_forthano_lower)
+ (modules test_forthano_parse test_forthano_check test_forthano_lower)
+ (libraries cabol.forthano cabol.backend cabol.common cabol.kernel cabol.uplc
+   ounit2 unix zarith yojson)
+ (deps
+  (source_tree ../../examples/forthano)
+  (source_tree ../../examples/hydra_doom)
+  (source_tree ../spada))
+ (action (setenv OUNIT_RUNNER sequential (run %{test}))))

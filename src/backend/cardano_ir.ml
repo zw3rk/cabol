@@ -1785,8 +1785,13 @@ let validate ?(allow_self_recursion = false) prog =
         (f.fn_name, List.filter edge (calls_in_expr f.fn_body)))
       prog.fns
   in
+  (* Memoised DFS (black set): without it, visit re-explores shared
+     callees on every path, which is exponential on deep DAG-shaped
+     helper graphs (e.g. a 60-deep doubling call chain). *)
+  let visited = Hashtbl.create 32 in
   let rec visit stack name =
-    if List.mem name stack then
+    if Hashtbl.mem visited name then ()
+    else if List.mem name stack then
       let cycle = String.concat " -> " (List.rev (name :: stack)) in
       push
         (err "CIR-E-CYCLE"
@@ -1805,7 +1810,9 @@ let validate ?(allow_self_recursion = false) prog =
     else
       match List.assoc_opt name edges with
       | None -> ()
-      | Some callees -> List.iter (visit (name :: stack)) callees
+      | Some callees ->
+          List.iter (visit (name :: stack)) callees;
+          Hashtbl.replace visited name ()
   in
   List.iter (fun f -> visit [] f.fn_name) prog.fns;
   (* Type agreement. *)

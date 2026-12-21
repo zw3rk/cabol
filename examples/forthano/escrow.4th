@@ -1,0 +1,18 @@
+\ Escrow: shootout ABI exact. Datum Constr 0 [Buyer, Seller, Price];
+\ Release = Constr 0 [], Refund = Constr 1 [].
+RECORD ESCROW-DATUM 0 BUYER:PKH SELLER:PKH PRICE:LOV END
+ENUM ESCROW-ACTION RELEASE:0 REFUND:1 END
+
+: VALIDATE ( escrow-datum escrow-action -- bool )
+  CASE
+    RELEASE OF
+      DUP >SELLER PAID-TO OVER >PRICE >=
+      SWAP >BUYER SIGNED-BY? AND
+    ENDOF
+    REFUND OF
+      DUP >BUYER PAID-TO OVER >PRICE >=
+      SWAP >SELLER SIGNED-BY? AND
+    ENDOF
+  ENDCASE ;
+ENTRY SPENDING VALIDATE
+INVARIANT RELEASE-PAYS-SELLER ;

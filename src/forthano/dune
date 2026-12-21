@@ -1,0 +1,12 @@
+(library
+ (name cabol_forthano)
+ (public_name cabol.forthano)
+ (modules (:standard \ forthano_main))
+ (libraries zarith cabol.backend))
+
+(executable
+ (name forthano_main)
+ (public_name forthano)
+ (modules forthano_main)
+ (libraries cabol.forthano cabol.backend cabol.common cabol.kernel cabol.uplc
+   cabol.testing unix yojson zarith))
