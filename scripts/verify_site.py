@@ -103,6 +103,28 @@ def inline_script_blocks(html_text):
     return out
 
 
+def relativize_paths(value):
+    """Mirror gen_midnight_shootout.relativize_paths (keep in sync).
+
+    Embedded shootout data is published with local-machine path prefixes
+    stripped; the on-disk bench manifest keeps the raw absolute paths.
+    Comparing the two therefore normalizes both sides identically.
+    """
+    if isinstance(value, str):
+        s = value
+        s = s.replace("/Users/angerman/Projects/zw3rk/cabol-wt-v07-midnight-prover/", "")
+        s = s.replace("/Users/angerman/Projects/zw3rk/cabol/", "")
+        s = s.replace("/Users/angerman/Projects/zw3rk/", "")
+        s = s.replace("/Users/angerman/Projects", "the local projects tree")
+        s = re.sub(r"/Users/[^/\s\"']+/", "~/", s)
+        return s
+    if isinstance(value, list):
+        return [relativize_paths(v) for v in value]
+    if isinstance(value, dict):
+        return {k: relativize_paths(v) for k, v in value.items()}
+    return value
+
+
 def sha256_b64(text):
     return "'sha256-" + base64.b64encode(
         hashlib.sha256(text.encode("utf-8")).digest()).decode("ascii") + "'"
@@ -156,6 +178,22 @@ def main():
     for term in FORBIDDEN:
         check(f"no forbidden jargon {term!r} in site/index.html", term not in index)
     check('index links favicon.svg', 'href="favicon.svg"' in index)
+
+    # --- no local-machine absolute path leaks in published HTML ---
+    # Regression guard for the 310-path midnight-shootout leak: published
+    # pages (source site/ and the staged deploy copies) must never carry
+    # /Users/<name>/… strings. The staged tree is gitignored output, so
+    # it is only checked when present.
+    leak_targets = sorted(SITE.glob("*.html"))
+    public_main = ROOT / "site" / "deploy" / "public" / "main"
+    if public_main.is_dir():
+        leak_targets += sorted(public_main.glob("*.html"))
+    public_turbo = ROOT / "site" / "deploy" / "public" / "turbo"
+    if public_turbo.is_dir():
+        leak_targets += sorted(public_turbo.glob("*.html"))
+    for path in leak_targets:
+        check(f"no /Users/ path leak in {path.relative_to(ROOT)}",
+              "/Users/" not in path.read_text(encoding="utf-8", errors="replace"))
 
     # --- strict CSP + inline handlers + dangerous schemes + fragments ---
     for name, p in parsed.items():
@@ -362,8 +400,8 @@ def main():
     if m_data:
         try:
             data = json.loads(m_data.group(1).replace("<\\/", "</"))
-            check("midnight embedded manifest matches manifest.json",
-                  data.get("manifest") == manifest)
+            check("midnight embedded manifest matches manifest.json (path-relativized)",
+                  data.get("manifest") == relativize_paths(manifest))
             # bundleBytes per measured cell vs COMPARISON.md measured-cells table
             ok, detail = True, ""
             cell_rows = re.findall(
@@ -441,6 +479,23 @@ def main():
           and "treasury_split −24.5% CPU" in index and "payout_invariants −29.9% CPU" in index)
     check("uplcrane C FFI native-JIT target in index", "uplcrane" in index)
     check("turbo.cabol.dev launch links in index", "https://turbo.cabol.dev/" in index)
+    check("kalxas.rest (official endpoint) in index, no kalxas.dev typo",
+          "kalxas.rest" in index and "kalxas.dev" not in index)
+    check("no working-command claim for non-existent cabol.dev/install.sh",
+          "curl -fsSL https://cabol.dev/install.sh | sh" not in index)
+    check("cross-nav links to uplc.dev / doom.uplc.dev / play.doom.uplc.dev in index",
+          all(u in index for u in ("https://uplc.dev/", "https://doom.uplc.dev/",
+                                   "https://play.doom.uplc.dev/")))
+    shootout_keys = {(m.get("property") or m.get("name") or "") for m in parsed["midnight-shootout.html"].metas}
+    check("midnight-shootout: canonical + OpenGraph + Twitter Card metadata present",
+          "https://cabol.dev/midnight-shootout.html" in {href for href, rel in parsed["midnight-shootout.html"].links if rel == "canonical"}
+          and {"og:type", "og:url", "og:title", "og:description", "og:image",
+               "twitter:card", "twitter:title", "twitter:description", "twitter:image"} <= shootout_keys)
+    check("midnight-shootout: retitled as 9 compilers (5 CABOL + compactc + 3 reference)",
+          "9 compilers" in shootout and "9-language" not in shootout
+          and "Nine languages" not in shootout and "9 languages" not in shootout)
+    check("index: shootout link text says 9-compiler, not 9-language",
+          "9-language" not in index and "9-compiler" in index)
 
     print(f"\n{'ALL CHECKS PASSED' if not failures else str(len(failures)) + ' failure(s)'}")
     return 0 if not failures else 1

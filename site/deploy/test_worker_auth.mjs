@@ -19,7 +19,11 @@ const PAGES = {
   "/turbo/turbo_c.wasm": "\x00asm-fake",
   "/turbo/cabol_browser_worker.bc.js": "// fake bundle",
   "/main/favicon.svg": "<svg></svg>",
+  "/main/favicon-32x32.png": "\x89PNG\r\n\x1a\n-fake-32",
+  "/main/apple-touch-icon.png": "\x89PNG\r\n\x1a\n-fake-touch",
   "/main/og-image.png": "\x89PNG\r\n\x1a\n-fake-og-image",
+  "/main/midnight-shootout.html": "<html><title>Midnight</title></html>",
+  "/turbo/favicon.svg": "<svg>turbo</svg>",
 };
 
 const env = {
@@ -88,11 +92,31 @@ check("valid bc.js -> 200 JS MIME", r.status === 200 && (r.headers.get("Content-
 r = await call("https://cabol.dev/favicon.svg", "turbo:cabol");
 check("valid favicon.svg -> 200 svg MIME", r.status === 200 && r.headers.get("Content-Type") === "image/svg+xml");
 
-// og-image.png: gated like every asset, served as image/png on main host
+// Public brand assets: exempt from Basic Auth (social cards + iOS
+// favicon loop), served with public caching; everything else gated.
 r = await call("https://cabol.dev/og-image.png");
-check("unauthenticated og-image.png -> 401", r.status === 401);
+check("unauthenticated og-image.png -> 200 (public)", r.status === 200 && r.headers.get("Content-Type") === "image/png");
+check("unauthenticated og-image.png public cache", r.headers.get("Cache-Control") === "public, max-age=3600");
+check("unauthenticated og-image.png nosniff", r.headers.get("X-Content-Type-Options") === "nosniff");
+check("unauthenticated og-image.png HSTS", (r.headers.get("Strict-Transport-Security") || "").includes("max-age=31536000"));
 r = await call("https://cabol.dev/og-image.png", "turbo:cabol");
 check("valid og-image.png -> 200 image/png MIME", r.status === 200 && r.headers.get("Content-Type") === "image/png");
+r = await call("https://cabol.dev/favicon.svg");
+check("unauthenticated favicon.svg -> 200 svg MIME", r.status === 200 && r.headers.get("Content-Type") === "image/svg+xml");
+check("unauthenticated favicon.svg public cache", r.headers.get("Cache-Control") === "public, max-age=3600");
+r = await call("https://cabol.dev/favicon-32x32.png");
+check("unauthenticated favicon-32x32.png -> 200 image/png", r.status === 200 && r.headers.get("Content-Type") === "image/png");
+r = await call("https://cabol.dev/apple-touch-icon.png");
+check("unauthenticated apple-touch-icon.png -> 200 image/png", r.status === 200 && r.headers.get("Content-Type") === "image/png");
+r = await call("https://turbo.cabol.dev/favicon.svg");
+check("unauthenticated turbo favicon.svg -> 200", r.status === 200 && (await r.text()).includes("turbo"));
+r = await call("https://cabol.dev/midnight-shootout.html");
+check("unauthenticated midnight-shootout.html -> 401", r.status === 401);
+r = await call("https://cabol.dev/midnight-shootout.html", "turbo:cabol");
+check("valid midnight-shootout.html -> 200", r.status === 200);
+r = await call("https://cabol.dev/", "turbo:cabol");
+check("valid cabol.dev HSTS", (r.headers.get("Strict-Transport-Security") || "").includes("max-age=31536000; includeSubDomains"));
+check("valid cabol.dev Referrer-Policy strict-origin", r.headers.get("Referrer-Policy") === "strict-origin-when-cross-origin");
 
 // workers.dev preview host routes to main
 r = await call("https://cabol-dev.example.workers.dev/", "turbo:cabol");

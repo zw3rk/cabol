@@ -5,7 +5,8 @@ Reads comparison/midnight-bench/manifest.json, results.json and the
 contract sources under contracts/ (all produced by run_midnight_bench.py
 from real executions) and emits a self-contained docs/midnight-shootout.html
 with toolchain provenance, metric comparison charts, tabbed syntax-
-highlighted sources for all 9 languages x 4 workloads, the semantic
+highlighted sources for all 9 compilers (5 CABOL-family languages +
+compactc + 3 reference compilers) x 4 workloads, the semantic
 verdict parity table, and a live-proving section (every mapped workload x
 language x vector proved and verified live through
 cabol-midnight-proof-adapter prove-and-verify in the bench run, plus
@@ -94,9 +95,34 @@ def cell_totals(cell: dict) -> dict:
     }
 
 
+def relativize_paths(value):
+    """Strip absolute local-machine path prefixes from embedded data.
+
+    The published page must never leak /Users/<name>/… paths: worktree
+    roots become repo-relative, the home tree becomes ~/…, and a bare
+    mention of the local projects tree becomes prose. Applied to every
+    string in manifest/results/source text before embedding; the raw
+    bench JSON on disk is untouched. verify_site.py mirrors this exact
+    normalization when comparing the embedded manifest to manifest.json.
+    """
+    if isinstance(value, str):
+        s = value
+        s = s.replace("/Users/angerman/Projects/zw3rk/cabol-wt-v07-midnight-prover/", "")
+        s = s.replace("/Users/angerman/Projects/zw3rk/cabol/", "")
+        s = s.replace("/Users/angerman/Projects/zw3rk/", "")
+        s = s.replace("/Users/angerman/Projects", "the local projects tree")
+        s = re.sub(r"/Users/[^/\s\"']+/", "~/", s)
+        return s
+    if isinstance(value, list):
+        return [relativize_paths(v) for v in value]
+    if isinstance(value, dict):
+        return {k: relativize_paths(v) for k, v in value.items()}
+    return value
+
+
 def collect_data() -> dict:
-    manifest = json.loads((BENCH / "manifest.json").read_text(encoding="utf-8"))
-    results = json.loads((BENCH / "results.json").read_text(encoding="utf-8"))
+    manifest = relativize_paths(json.loads((BENCH / "manifest.json").read_text(encoding="utf-8")))
+    results = relativize_paths(json.loads((BENCH / "results.json").read_text(encoding="utf-8")))
     cells = {}
     for cell in results.get("cells") or []:
         row = {"workload": cell.get("workload"), "language": cell.get("language"),
@@ -111,8 +137,8 @@ def collect_data() -> dict:
         sources[w] = {}
         for lang, _label, _base in LANGS:
             p = BENCH / "contracts" / w / lang / SRC_BY_WORKLOAD[w][lang]
-            text = p.read_text(encoding="utf-8") if p.is_file() else ""
-            sources[w][lang] = {"path": str(p.relative_to(ROOT)) if p.is_file() else str(p),
+            text = relativize_paths(p.read_text(encoding="utf-8")) if p.is_file() else ""
+            sources[w][lang] = {"path": str(p.relative_to(ROOT)) if p.is_file() else relativize_paths(str(p)),
                                 "lines": text.count("\n") + (1 if text else 0), "text": text}
     return {
         "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"),
@@ -246,7 +272,25 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <title>TURBO · CABOL B-Side: Midnight Shootout</title>
-<meta name="description" content="Turbo CABOL B-Side: the 9-language Midnight ZKIR shootout. CABOL, PasCard, AdaBasic, CardaLog and Karda against live compactc, with measured toolchain provenance, metrics, sources, verdict parity and live ZK proving.">
+<meta name="description" content="Turbo CABOL B-Side: the 9-compiler Midnight ZKIR shootout — the 5 CABOL-family languages (CABOL, PasCard, AdaBasic, CardaLog, Karda) plus live compactc and 3 reference compilers (MinoCrab, Damp, Moriarty), 9 rows × 4 workloads, with measured toolchain provenance, metrics, sources, verdict parity and live ZK proving.">
+<link rel="canonical" href="https://cabol.dev/midnight-shootout.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="CABOL">
+<meta property="og:url" content="https://cabol.dev/midnight-shootout.html">
+<meta property="og:title" content="TURBO CABOL B-Side: Midnight Shootout — 9 Compilers · 4 Workloads">
+<meta property="og:description" content="9 compilers, 4 workloads, zero estimated metrics: 5 CABOL-family languages + live compactc + 3 reference compilers race the Midnight ZKIR workloads with measured provenance and live ZK proving.">
+<meta property="og:image" content="https://cabol.dev/og-image.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="TURBO CABOL v0.9.0 — 8 languages compiled to Cardano UPLC (Plutus V3); Midnight Shootout B-Side with 9 compilers over 4 workloads">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:site" content="@angerman">
+<meta name="twitter:creator" content="@angerman">
+<meta name="twitter:title" content="TURBO CABOL B-Side: Midnight Shootout — 9 Compilers · 4 Workloads">
+<meta name="twitter:description" content="9 compilers, 4 workloads, zero estimated metrics: 5 CABOL-family languages + live compactc + 3 reference compilers race the Midnight ZKIR workloads with measured provenance and live ZK proving.">
+<meta name="twitter:image" content="https://cabol.dev/og-image.png">
+<meta name="twitter:image:alt" content="TURBO CABOL v0.9.0 — 8 languages compiled to Cardano UPLC (Plutus V3); Midnight Shootout B-Side with 9 compilers over 4 workloads">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' __CSP_SCRIPT_HASH__; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <style>
 @font-face{font-family:"Archivo Black";font-style:normal;font-weight:400;font-display:swap;src:url("fonts/archivo-black-400.woff2") format("woff2")}
@@ -513,7 +557,7 @@ footer code{color:#fff}
     <div class="mast">
       <h1 class="logo" aria-label="Turbo CABOL B-Side: Midnight Shootout"><span class="row"><span class="w1">Turbo</span><span class="dot" aria-hidden="true"></span><span class="w2">Cabol</span></span><span class="bs">B-Side: <b>Midnight Shootout</b></span></h1>
       <div class="issue">
-        <div>Side B · Track 1<br>9 languages × 4 workloads<br>Midnight ZKIR · live proving</div>
+        <div>Side B · Track 1<br>9 compilers × 4 workloads<br>Midnight ZKIR · live proving</div>
         <span class="price" id="gen-stamp"></span>
       </div>
     </div>
@@ -521,7 +565,8 @@ footer code{color:#fff}
     <div class="coverline">
       <div>
         <span class="cl-kick">The shootout</span>
-        <p class="cl-h">Nine languages, four workloads, <mark>zero estimated metrics</mark></p>
+        <p class="cl-h">Nine compilers, four workloads, <mark>zero estimated metrics</mark></p>
+        <p class="cl-dek">5 CABOL-family languages + <code>compactc</code> + 3 reference compilers (9 rows) — not nine CABOL languages; the CABOL family itself has eight.</p>
         <p class="cl-dek">The CABOL family (<b>CABOL, PasCard, AdaBasic, CardaLog, Karda</b>) is measured by real
           compiler and <code>zkir</code> executions in <code>comparison/midnight-bench/</code>, with live
           Compact (<code>compactc</code>) compiles per workload, live

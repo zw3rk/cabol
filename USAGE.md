@@ -358,17 +358,17 @@ Legacy exception: `cabol run FILE` with no inputs (and no `--`) still shells
 out to `pluc` as before. `--datum=HEX` equals `--datum HEX`. Karda also
 accepts `--map-output MAP` as the explicit spelling of the source-map path.
 
-### Seven-language editor support (LSP + debugger)
+### Eight-language editor support (LSP + debugger)
 
 The VS Code extension (`editors/vscode/`, version `0.9.0`) registers all
-seven languages
-(`.cabol`, `.pascard`, `.abas`, `.clog`, `.karda`, `.upql`, `.upc`) with grammars and
+eight languages
+(`.cabol`, `.pascard`, `.abas`, `.clog`, `.karda`, `.upql`, `.upc`, `.ada` — SPADA) with grammars and
 the unified `cabol-lsp` server (diagnostics, hover, symbols,
 go-to-definition, completion, semantic tokens, folding, live UPLC
 side-view). Set `cabol.server.path` if `cabol-lsp` is not on `PATH`.
 
 `cabol-dap` is the shared Debug Adapter Protocol server: it compiles
-any of the seven languages in memory at `-O1` by default (`optLevel`
+any of the eight languages in memory at `-O1` by default (`optLevel`
 0–3 in the launch configuration), then runs a steppable CEK machine
 over the in-tree reference evaluator with source-mapped breakpoints
 (`verified` with the exact resolved line), `continue`/`next`/
@@ -381,7 +381,7 @@ variable name. Launch fields: `program` (source path), optional
 `datum`/`redeemer`/`context` (Plutus Data CBOR hex, folded into a
 synthetic spending ScriptContext like `run`), `optLevel`,
 `stopOnEntry`, and `unchecked` check-class names. The extension
-registers the `cabol` debugger for all seven languages; set
+registers the `cabol` debugger for all eight languages; set
 `cabol.dap.path` (default `cabol-dap`) if it is not on `PATH`.
 End-to-end protocol transcripts live in `test/dap/`.
 

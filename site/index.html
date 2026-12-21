@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-DgFU0Sm28u69JXms9ZyGSxeg3DhY0VcfWz00jL6xjo8=' 'sha256-iJSy/b112BaXGpGAgn5XVX+OSWD+U9IrWwYt8UGeMcg='; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-vMWqy6BCko/tmYqV9XU6yEMndBzFusAkcPOUPO010WE=' 'sha256-iJSy/b112BaXGpGAgn5XVX+OSWD+U9IrWwYt8UGeMcg='; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <title>TURBO · CABOL — The Cardano Business Oriented Language Family</title>
 <meta name="description" content="CABOL (Cardano Business Oriented Language) v0.9.0 and the CABOL Language Family: CABOL, PasCard, AdaBasic, CardaLog, Karda, CardaQL, uplC and SPADA compile Cardano smart contracts to Untyped Plutus Core (Plutus V3). Hi-scores, a live turbo.cabol.dev preview, Midnight and Lean 4 + Blaster tracks, and the browser-to-native graduation.">
 <link rel="canonical" href="https://cabol.dev/">
@@ -648,7 +648,7 @@ a.go{text-decoration:none}
         <p class="cl-h">50 Years of <mark>Programming Paradigms</mark>, Compiled to Cardano</p>
         <p class="acro" aria-label="CABOL stands for Cardano Business Oriented Language"><b>CA</b>rdano <b>B</b>usiness <b>O</b>riented <b>L</b>anguage</p>
         <p class="cl-dek">COBOL records, Pascal types, BASIC blocks, Prolog clauses, APL vectors, SQL queries, C code and SPARK/Ada contracts.
-          <b>The CABOL Language Family</b> (CABOL, PasCard, AdaBasic, CardaLog, Karda, CardaQL and uplC) compiles Cardano smart contracts to
+          <b>The CABOL Language Family</b> (CABOL, PasCard, AdaBasic, CardaLog, Karda, CardaQL, uplC and SPADA) compiles Cardano smart contracts to
           <b>Untyped Plutus Core</b> (UPLC, Plutus&nbsp;V3) with <code>.uplc.map</code> source maps. All eight share the same CLI verbs
           (<code>compile</code>, <code>check</code>, <code>run</code>, <code>cost</code>, <code>version</code>), one language server
           (<code>cabol-lsp</code>), one VS Code extension and one step-through debugger (<code>cabol-dap</code>).
@@ -845,7 +845,7 @@ a.go{text-decoration:none}
           <h4>Ship it</h4>
           <ul class="shiplist">
             <li><a data-launch data-hash="#export" href="https://turbo.cabol.dev/#export" target="_blank" rel="noopener noreferrer"><b>Bundle .zip</b><span>source + <code>.uplc</code> + <code>.uplc.map</code> + <code>manifest.json</code></span></a></li>
-            <li><a data-launch data-hash="#submit" href="https://turbo.cabol.dev/#submit" target="_blank" rel="noopener noreferrer"><b>Sign &amp; submit</b><span>CIP-30 wallet · <code>kalxas.dev</code> · demo mode built in</span></a></li>
+            <li><a data-launch data-hash="#submit" href="https://turbo.cabol.dev/#submit" target="_blank" rel="noopener noreferrer"><b>Sign &amp; submit</b><span>CIP-30 wallet · <code>kalxas.rest</code> · demo mode built in</span></a></li>
             <li><a data-launch data-hash="#handoff" href="https://turbo.cabol.dev/#handoff" target="_blank" rel="noopener noreferrer"><b>Take it native</b><span><code>turbo://open</code> · <code>--import=&lt;bundle&gt;</code></span></a></li>
           </ul>
         </div>
@@ -876,17 +876,17 @@ a.go{text-decoration:none}
           <span class="scope">All five languages</span>
         </div>
         <div class="bs-body">
-          <p>Every language targets <b>Midnight</b> — declared directly in source via each language's target selector (such as <code>COMPILER-TARGET. MIDNIGHT-ZKIR-V1.</code>) across <code>cabol</code>, <code>pascard</code>, <code>adabasic</code>, <code>cardalog</code> and <code>karda</code> — with LSP and VS Code support across all five. Copy elimination cut generated execution-code size (across 34 measured cases) from 641,807 → 563,307 bytes (−12.2%). The <a href="./midnight-shootout.html">9-language Midnight shootout</a> races the five family compilers against live <code>compactc 0.31.1</code>, with <code>minocrab</code>, <code>damp</code> and <code>Moriarty</code> enrolled as reference-only cells. Live generic ZK proving (<code>zkir</code> 2.1.0, <code>compactc</code> 0.31.1) runs 93/93 executed parity checks — 46 verified accepts with real proofs and 47 sound refusals.</p>
+          <p>Every language targets <b>Midnight</b> — declared directly in source via each language's target selector (such as <code>COMPILER-TARGET. MIDNIGHT-ZKIR-V1.</code>) across <code>cabol</code>, <code>pascard</code>, <code>adabasic</code>, <code>cardalog</code> and <code>karda</code> — with LSP and VS Code support across all five. Copy elimination cut generated execution-code size (across 34 measured cases) from 641,807 → 563,307 bytes (−12.2%). The <a href="./midnight-shootout.html">9-compiler Midnight shootout</a> (5 CABOL-family languages + <code>compactc</code> + 3 reference compilers) races the five family compilers against live <code>compactc 0.31.1</code>, with <code>minocrab</code>, <code>damp</code> and <code>Moriarty</code> enrolled as reference-only cells. Live generic ZK proving (<code>zkir</code> 2.1.0, <code>compactc</code> 0.31.1) runs 93/93 executed parity checks — 46 verified accepts with real proofs and 47 sound refusals.</p>
           <pre class="scr bs-code" aria-label="CABOL Midnight target example"><span class="tk-k">ENVIRONMENT DIVISION</span>.
 <span class="tk-k">CONFIGURATION SECTION</span>.
        <span class="tk-d">COMPILER-TARGET</span>. <span class="tk-t">MIDNIGHT-ZKIR-V1</span>.</pre>
           <ul class="bs-list">
             <li><b>Source</b><span>target selector · <code>cabol</code> <code>pascard</code> <code>adabasic</code> <code>cardalog</code> <code>karda</code></span></li>
-            <li><b>Output</b><span>Midnight ZKIR · <a href="./midnight-shootout.html">9-language shootout</a> vs live <code>compactc 0.31.1</code></span></li>
+            <li><b>Output</b><span>Midnight ZKIR · <a href="./midnight-shootout.html">9-compiler shootout</a> (5 CABOL + <code>compactc</code> + 3 reference) vs live <code>compactc 0.31.1</code></span></li>
             <li><b>Proofs</b><span>live generic ZK proving · <code>zkir</code> 2.1.0 · real proofs &amp; sound refusals</span></li>
             <li><b>Editor</b><span>LSP + VS Code live Midnight IR side view, all five languages</span></li>
           </ul>
-          <p class="bs-fine">Scope: all five languages target Midnight (via source target selectors or the <code>midnight</code> subcommand) and Cardano Plutus V3 UPLC. In the shootout, <code>minocrab</code>, <code>damp</code> and <code>Moriarty</code> are reference-only (no runnable CLI on the benchmark host); <code>compactc 0.31.1</code> is measured live.</p>
+          <p class="bs-fine">Scope: all five languages target Midnight (via source target selectors or the <code>midnight</code> subcommand) and Cardano Plutus V3 UPLC. In the shootout, <code>minocrab</code>, <code>damp</code> and <code>Moriarty</code> are reference-only (no runnable CLI on the benchmark host); <code>compactc 0.31.1</code> is measured live. The playable Hydra DOOM match lives at <a href="https://play.doom.uplc.dev/" target="_blank" rel="noopener noreferrer">play.doom.uplc.dev</a> (writeup: <a href="https://doom.uplc.dev/" target="_blank" rel="noopener noreferrer">doom.uplc.dev</a>).</p>
         </div>
       </article>
       <!-- BLASTER_PRODUCT_CLOSED_FRACTION: update the single [data-blaster-closed] value below to match lode/BLASTER_STATUS.json (productClosedCount/corpusSize) -->
@@ -985,7 +985,7 @@ a.go{text-decoration:none}
   <div class="wrap cols">
     <div>
       <h5>Colophon</h5>
-      <p><b>CABOL</b> is the Cardano Business Oriented Language. The CABOL Language Family <b>v0.9.0</b> is CABOL (<b>.cabol</b>), PasCard (<b>.pascard</b>), AdaBasic (<b>.abas</b>), CardaLog (<b>.clog</b>), Karda (<b>.karda</b>), CardaQL (<b>.upql</b>) and uplC (<b>.upc</b>).
+      <p><b>CABOL</b> is the Cardano Business Oriented Language. The CABOL Language Family <b>v0.9.0</b> is CABOL (<b>.cabol</b>), PasCard (<b>.pascard</b>), AdaBasic (<b>.abas</b>), CardaLog (<b>.clog</b>), Karda (<b>.karda</b>), CardaQL (<b>.upql</b>), uplC (<b>.upc</b>) and SPADA (<b>.ada</b>).
         All eight compile Cardano smart contracts to Untyped Plutus Core (Plutus V3) with <b>.uplc.map</b> source maps. The <b>uplcrane</b> target (<code>--target uplcrane-v1</code>) lowers C FFI externs natively, with live end-to-end tests across the FFI-capable languages. In <b>v0.9.0</b>, the <b>7-Language Polyglot Hydra DOOM</b> match runs all seven frontends together, and native <code>uplcc --target uplcrane-v2 --cpp</code> compiles <b>PureDOOM</b> to Flat bytes at <b>171.86 FPS</b> (2,000 tics) and <b>270.45 FPS</b> (10,000-tic soak), bit-identical to <code>clang -O2</code>.</p>
       <p>The five original languages, today: the Midnight ZKIR target (<code>&lt;lang&gt; midnight</code>) and the <span id="verif"></span> track — see B-Sides for the exact scope and count.</p>
     </div>
@@ -993,6 +993,7 @@ a.go{text-decoration:none}
       <h5>Toolchain</h5>
       <ul id="tools"></ul>
       <p><a data-launch href="https://turbo.cabol.dev/" target="_blank" rel="noopener noreferrer">turbo.cabol.dev</a>: the Turbo IDE in your browser, workspace, bundles, CIP-30 signing.</p>
+      <p>Sister sites: <a href="https://uplc.dev/" target="_blank" rel="noopener noreferrer">uplc.dev</a> (the uplcrane browser-to-UPLC workbench) · <a href="https://doom.uplc.dev/" target="_blank" rel="noopener noreferrer">doom.uplc.dev</a> (Hydra DOOM writeup) · <a href="https://play.doom.uplc.dev/" target="_blank" rel="noopener noreferrer">play.doom.uplc.dev</a> (play Hydra DOOM in your browser).</p>
     </div>
     <div>
       <h5>Fine print</h5>
@@ -1725,7 +1726,7 @@ const CABOL_SNIPPETS = {
       protocol: `turbo://open?${q.toString()}`,
       nix: `nix run github:zw3rk/turbo -- --lang=${b.lang} --import=${shortUrl}`,
       nixFile: `nix run github:zw3rk/turbo -- --lang=${b.lang} --import=./${B.filename}`,
-      install: `curl -fsSL https://cabol.dev/install.sh | sh`,
+      install: `nix run github:zw3rk/turbo`,
       native: `turbo --lang=${b.lang} --import=${shortUrl}`,
       cli: [`${b.cli} check ${b.file}`, `${b.cli} compile -O3 ${b.file} -o ${b.workload}.uplc`, `${b.cli} cost ${b.file}`],
       lsp: 'cabol-lsp --stdio', dap: 'cabol-dap --listen 127.0.0.1:4711',

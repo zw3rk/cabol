@@ -2,11 +2,12 @@
 
 CABOL is a COBOL-inspired domain-specific language designed for writing smart contracts on the Cardano blockchain. It compiles to UPLC (Untyped Plutus Core) and provides a familiar, business-oriented syntax for blockchain development.
 
-> **v0.2.0 (open world, in development).** Five UPLC compilers — CABOL,
-> PasCard, AdaBasic, CardaLog and Karda — plus the Midnight target, shipped as
-> one unified `cabol` flake package. All five lower through the shared
-> `Cardano_ir` → CPS → `compile_from_cps` path; the old direct CABOL
-> AST-to-CPS route is retired (`--backend=legacy-cps` now fails with
+> **v0.9.0.** Eight UPLC compilers — CABOL, PasCard, AdaBasic, CardaLog,
+> Karda, CardaQL (`.upql`, SQL-92), uplC (`uplcc`, `.upc`) and SPADA
+> (`spada`, `.ada`) — plus the Midnight target, shipped as one unified
+> `cabol` flake package. All eight lower through the shared kernel →
+> CPS → `compile_from_cps` path; the old direct CABOL AST-to-CPS route
+> is retired (`--backend=legacy-cps` now fails with
 > `CABOL-BACKEND-RETIRED`).
 > The frontends are open-world compositional compilers, not fixed-policy
 > recognizers. By the recorded per-language corpus ledgers (labels, not fresh
