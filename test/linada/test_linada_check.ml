@@ -476,6 +476,145 @@ let test_h2_lowering_ok _ =
     (spend (ifs ^ {| settle_lovelace(own, datum.beneficiary, 0); return true; |}))
 
 
+
+(* ---------- N1: Data/TOpaque must never drop or forge linears ---------- *)
+
+let test_n1_data_forgery _ =
+  expect_err "N1 Some(own) as Data" "LINA-E-TYPE01"
+    (spend {| let leaked: Data = Some(own); settle_lovelace(own, datum.beneficiary, 0); return true; |});
+  expect_err "N1 Wrap{own} as Data" "LINA-E-TYPE01"
+    {|validator V { linear record Wrap @0 { inner: OwnInput } datum record D @0 { beneficiary: Pkh } redeemer opaque R; spending validate(own: OwnInput, datum: D, redeemer: R) -> Bool { let w = Wrap { inner: own }; let leaked: Data = w; return true; } }|};
+  expect_err "N1 (own,1) as Data" "LINA-E-TYPE01"
+    (spend {| let leaked: Data = (own, 1); settle_lovelace(own, datum.beneficiary, 0); return true; |});
+  expect_err "N1 WrapTT{tt} as continue datum" "LINA-E-TYPE01"
+    {|validator V { linear record WrapTT @0 { tt: ThreadToken } datum record D @0 { beneficiary: Pkh, pol: PolicyId } redeemer opaque R; spending validate(own: OwnInput, datum: D, redeemer: R) -> Bool { let tt = thread_token(&own, datum.pol, "NFT"); continue_state(own, datum.pol, "NFT", WrapTT { tt: tt }); return true; } }|};
+  expect_err "N1 forge Wrap from Data" "LINA-E-TYPE01"
+    {|validator V { linear record Wrap @0 { inner: OwnInput } datum record D @0 { beneficiary: Pkh, raw: Data } redeemer opaque R; spending validate(own: OwnInput, datum: D, redeemer: R) -> Bool { let forged: Wrap = datum.raw; return true; } }|};
+  (* positive control: Copy data still unifies with Data *)
+  expect_ok "N1 copy datum as Data"
+    {|validator V { datum record D @0 { beneficiary: Pkh, raw: Data } redeemer opaque R; spending validate(own: OwnInput, datum: D, redeemer: R) -> Bool { let d: Data = datum.raw; require(d == d); settle_lovelace(own, datum.beneficiary, 0); return true; } }|}
+
+(* ---------- N2: borrow escape via containers / let mut ---------- *)
+
+let test_n2_borrow_escape _ =
+  expect_err "N2 Some(&own)" "LINA-E-LIN06"
+    (spend {| let s = Some(&own); settle_lovelace(own, datum.beneficiary, 0); return true; |});
+  expect_err "N2 [&own]" "LINA-E-LIN06"
+    (spend {| let xs = [&own]; settle_lovelace(own, datum.beneficiary, 0); return true; |});
+  expect_err "N2 (&own,1)" "LINA-E-LIN06"
+    (spend {| let t = (&own, 1); settle_lovelace(own, datum.beneficiary, 0); return true; |});
+  expect_err "N2 let mut r = &a1; r := &a2" "LINA-E-LIN06"
+    {|validator V { affine record A @0 { v: Int } datum record D @0 { beneficiary: Pkh } redeemer opaque R; spending validate(own: OwnInput, datum: D, redeemer: R) -> Bool { let a1 = A { v: 1 }; let mut r = &a1; let a2 = A { v: 2 }; r := &a2; return true; } }|};
+  expect_err "N2 let mut r = borrow param" "LINA-E-LIN06"
+    {|validator V { datum record D @0 { beneficiary: Pkh } redeemer opaque R; fn f(&b1: OwnInput, h: Pkh) -> Bool { let mut r = b1; require(h == h); return true; } spending validate(own: OwnInput, datum: D, redeemer: R) -> Bool { return f(&own, datum.beneficiary); } }|};
+  expect_err "N2 bad SLet annotation" "LINA-E-LINEAR-CONTAINER"
+    (spend {| let xs: List<OwnInput> = datum.beneficiary; settle_lovelace(own, datum.beneficiary, 0); return true; |})
+
+(* ---------- N3: return inside expression-position if ---------- *)
+
+let test_n3_expr_if_return _ =
+  expect_err "N3 return false swallowed by expr-if" "LINA-E-TYPE01"
+    (spend {| let u = if true { settle_lovelace(own, datum.beneficiary, 0); return false; } else { settle_lovelace(own, datum.beneficiary, 0); }; return true; |});
+  expect_err "N3 nested return in expr-if match arm" "LINA-E-TYPE01"
+    {|validator V { datum record D @0 { beneficiary: Pkh } redeemer variant RR { Go @0 } spending validate(own: OwnInput, datum: D, redeemer: RR) -> Bool { let u = if true { match redeemer { Go => { return false; } } } else { require(true); }; settle_lovelace(own, datum.beneficiary, 0); return true; } }|};
+  (* positive controls: reject-diverging and fall-through expr-ifs *)
+  expect_ok "N3 reject-diverging expr-if"
+    (spend {| let u = if true { reject(own, "a"); } else { reject(own, "b"); }; return true; |});
+  expect_ok "N3 fall-through expr-if"
+    (spend {| let u = if true { require(true); } else { require(true); }; settle_lovelace(own, datum.beneficiary, 0); return true; |})
+
+(* ---------- N5: linear consts ---------- *)
+
+let test_n5_linear_const _ =
+  expect_err "N5 linear record const" "LINA-E-LIN06"
+    {|validator V { linear record Ticket @0 { id: Int } const FREE: Ticket = Ticket { id: 7 }; datum record D @0 { beneficiary: Pkh } redeemer opaque R; spending validate(own: OwnInput, datum: D, redeemer: R) -> Bool { settle_lovelace(own, datum.beneficiary, 0); return true; } }|};
+  expect_err "N5 untyped const infers linear" "LINA-E-LIN06"
+    {|validator V { linear record Ticket @0 { id: Int } const FREE = Ticket { id: 7 }; datum record D @0 { beneficiary: Pkh } redeemer opaque R; spending validate(own: OwnInput, datum: D, redeemer: R) -> Bool { settle_lovelace(own, datum.beneficiary, 0); return true; } }|};
+  expect_ok "N5 copy const still ok"
+    {|const FREE: Int = 7; validator V { datum record D @0 { beneficiary: Pkh } redeemer opaque R; spending validate(own: OwnInput, datum: D, redeemer: R) -> Bool { require(FREE == 7); settle_lovelace(own, datum.beneficiary, 0); return true; } }|}
+
+(* ---------- N6: helper fn purpose sets ---------- *)
+
+let test_n6_fn_purpose _ =
+  expect_err "N6 top-level sneak->own_policy from spending" "LINA-E-PURP01"
+    {|fn sneak() -> PolicyId { return own_policy(); } validator V { datum record D @0 { beneficiary: Pkh } redeemer opaque R; spending validate(own: OwnInput, datum: D, redeemer: R) -> Bool { let p = sneak(); settle_lovelace(own, datum.beneficiary, 0); require(p == p); return true; } }|};
+  expect_err "N6 multi-entry helper from spending" "LINA-E-PURP01"
+    {|validator V { datum record D @0 { beneficiary: Pkh } redeemer opaque R; fn sneak() -> PolicyId { return own_policy(); } spending validate(own: OwnInput, datum: D, redeemer: R) -> Bool { let p = sneak(); settle_lovelace(own, datum.beneficiary, 0); require(p == p); return true; } minting policy(auth: MintAuth, redeemer: R) -> Bool { let p = sneak(); require(p == p); burn_only(auth); return true; } }|};
+  expect_err "N6 transitive sneak via wrapper" "LINA-E-PURP01"
+    {|validator V { datum record D @0 { beneficiary: Pkh } redeemer opaque R; fn sneak() -> PolicyId { return own_policy(); } fn wrapper() -> PolicyId { return sneak(); } spending validate(own: OwnInput, datum: D, redeemer: R) -> Bool { let p = wrapper(); settle_lovelace(own, datum.beneficiary, 0); require(p == p); return true; } }|};
+  expect_err "N6 tx.own_policy helper from spending" "LINA-E-PURP01"
+    {|validator V { datum record D @0 { beneficiary: Pkh } redeemer opaque R; fn sneak() -> PolicyId { return tx.own_policy(); } spending validate(own: OwnInput, datum: D, redeemer: R) -> Bool { let p = sneak(); settle_lovelace(own, datum.beneficiary, 0); require(p == p); return true; } }|};
+  (* positive control: minting caller may use the minting helper *)
+  expect_ok "N6 minting caller ok"
+    {|validator V { redeemer opaque R; fn sneak() -> PolicyId { return own_policy(); } minting policy(auth: MintAuth, redeemer: R) -> Bool { let p = sneak(); require(p == p); burn_only(auth); return true; } }|};
+  (* positive control: spending helper used from spending *)
+  expect_ok "N6 spending helper ok"
+    {|validator V { datum record D @0 { beneficiary: Pkh } redeemer opaque R; fn spend0(a: OwnInput, h: Pkh) -> Bool { settle_lovelace(a, h, 0); return true; } spending validate(own: OwnInput, datum: D, redeemer: R) -> Bool { return spend0(own, datum.beneficiary); } }|}
+
+(* ---------- N7(5): bare tx.mint ---------- *)
+
+let test_n7_tx_mint _ =
+  expect_err "N7 bare let m = tx.mint" "LINA-E-TYPE01"
+    (spend {| let m = tx.mint; settle_lovelace(own, datum.beneficiary, 0); return true; |});
+  expect_ok "N7 for x in tx.mint"
+    (spend {| let mut n = 0; for x in tx.mint { n := n + 1; } require(n == 0); settle_lovelace(own, datum.beneficiary, 0); return true; |})
+
+(* ---------- N8: sequential partial-return ifs stay linear ---------- *)
+
+let test_n8_partial_return_linear _ =
+  let ifs =
+    String.concat "\n"
+      (List.init 18 (fun _ ->
+           "    if x > 0 { if false { return false; } }"))
+  in
+  let src =
+    "validator V { datum record D @0 { beneficiary: Pkh } redeemer opaque R; "
+    ^ "fn guarded(x: Int) -> Bool {\n" ^ ifs
+    ^ "\n    return true; } "
+    ^ "spending validate(own: OwnInput, datum: D, redeemer: R) -> Bool { let ok = guarded(1); require(ok); settle_lovelace(own, datum.beneficiary, 0); return true; } }"
+  in
+  let t0 = Unix.gettimeofday () in
+  (match L.program_of_source ~path:"n8.lina" src with
+   | Ok _ -> ()
+   | Error ds ->
+       assert_failure ("N8: " ^ String.concat "; " (List.map D.to_string ds)));
+  let dt = Unix.gettimeofday () -. t0 in
+  assert_bool
+    (Printf.sprintf "N8: 18 partial-return ifs took %.3fs (must stay linear, < 5s)" dt)
+    (dt < 5.0)
+
+(* ---------- N9: empty record literal / destructure / origins ---------- *)
+
+let test_n9_empty_and_origin _ =
+  expect_ok "N9 empty record literal + destructure"
+    {|validator V { record Empty @0 { } datum record D @0 { beneficiary: Pkh } redeemer opaque R; spending validate(own: OwnInput, datum: D, redeemer: R) -> Bool { let e = Empty {}; let Empty {} = e; settle_lovelace(own, datum.beneficiary, 0); return true; } }|};
+  assert_bool "N9 origin parser"
+    (L.Ast.origin_of_code "LINA-E-PARSE" = D.Parser);
+  assert_bool "N9 origin domain"
+    (L.Ast.origin_of_code "LINA-E-PURP01" = D.Domain);
+  assert_bool "N9 origin typing"
+    (L.Ast.origin_of_code "LINA-E-LIN01" = D.Typing)
+
+let includes_str hay needle =
+  let n = String.length needle and h = String.length hay in
+  let rec go i =
+    if i + n > h then false
+    else if String.sub hay i n = needle then true
+    else go (i + 1)
+  in
+  go 0
+
+
+(* ---------- N11: redundant paid_to check removed ---------- *)
+
+let test_n11_payout_trim _ =
+  let text = read_file (Filename.concat root "examples/hydra_doom/payout_invariants.lina") in
+  assert_bool "N11 redundant paid_to require removed"
+    (not (includes_str text "paid_to(winner_pkh) >= winner_payout"));
+  assert_bool "N11 settle primitive retained"
+    (includes_str text "settle_lovelace(own, winner_pkh, winner_payout);")
+
+
 let suite =
   "linada_check" >::: [
     "accepts" >:: test_accepts;
@@ -495,6 +634,15 @@ let suite =
     "H3/H4 no crash + expr-if" >:: test_h3_no_crash;
     "M3 parser/consts" >:: test_m3_parser_consts;
     "H2 lowering ok" >:: test_h2_lowering_ok;
+    "N1 Data forgery" >:: test_n1_data_forgery;
+    "N2 borrow escape" >:: test_n2_borrow_escape;
+    "N3 expr-if return" >:: test_n3_expr_if_return;
+    "N5 linear const" >:: test_n5_linear_const;
+    "N6 fn purpose" >:: test_n6_fn_purpose;
+    "N7 tx.mint" >:: test_n7_tx_mint;
+    "N8 partial-return linear" >:: test_n8_partial_return_linear;
+    "N9 empty record/origin" >:: test_n9_empty_and_origin;
+    "N11 payout trim" >:: test_n11_payout_trim;
   ]
 
 let () = run_test_tt_main suite

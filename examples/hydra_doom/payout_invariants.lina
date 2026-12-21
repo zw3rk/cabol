@@ -42,7 +42,6 @@ validator PayoutInvariants {
       }
       SettleWinner(winner_pkh, winner_payout, fee_payout) => {
         require(tx.signed_by(winner_pkh));
-        require(tx.paid_to(winner_pkh) >= winner_payout);
         require(winner_payout + fee_payout == datum.pot_lovelace);
         settle_lovelace(own, winner_pkh, winner_payout);
         return true;

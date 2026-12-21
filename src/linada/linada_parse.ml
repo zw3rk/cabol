@@ -395,6 +395,14 @@ and parse_primary p =
       else if name = "None" then mk_expr sp (ENone None)
       else if
         (match (cur p).Lex.kind with Lex.Sym "{" -> true | _ -> false)
+        && (match (peek_at p 1).Lex.kind with Lex.Sym "}" -> true | _ -> false)
+      then begin
+        (* N9: empty record literal [Empty {}] *)
+        bump p;
+        bump p;
+        mk_expr sp (ERecordLit (name, []))
+      end else if
+        (match (cur p).Lex.kind with Lex.Sym "{" -> true | _ -> false)
         && (match (peek_at p 1).Lex.kind with Lex.Ident _ -> true | _ -> false)
         && (match (peek_at p 2).Lex.kind with Lex.Sym ":" -> true | _ -> false)
       then begin
@@ -480,8 +488,15 @@ and parse_stmt p =
             else binders ((f, b) :: acc)
           else List.rev ((f, b) :: acc)
         in
-        let bs = binders [] in
-        expect_sym p "}";
+        (* N9: empty destructure [let Empty {} = e;] *)
+        let bs =
+          if accept_sym p "}" then []
+          else begin
+            let bs = binders [] in
+            expect_sym p "}";
+            bs
+          end
+        in
         expect_sym p "=";
         let v = parse_expr p in
         expect_sym p ";";

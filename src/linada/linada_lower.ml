@@ -53,11 +53,21 @@ let fresh lctx prefix =
   incr lctx.counter;
   "ln_" ^ sanitize prefix ^ "_" ^ string_of_int !(lctx.counter)
 
+(** N4: [oid] is the unique binder identity of an [env] entry.
+    [:=] preserves it, a fresh [let]/binder gets a new one, so a
+    shadowed inner binding can never be confused with the outer
+    binding it shadows when packing outer muts at block exit. *)
+let oid_counter = ref 0
+let fresh_oid () = incr oid_counter; !oid_counter
+
 type env_entry = {
   ir_name : string;
   lty : ty;
   own_base : string option;
+  oid : int;
 }
+
+let mk_entry ir_name lty = { ir_name; lty; own_base = None; oid = fresh_oid () } 
 
 type env = (string * env_entry) list
 
@@ -171,21 +181,6 @@ let variant_decl lctx ty =
       | _ -> None)
   | _ -> None
 
-let rec alias_range_go lctx depth ty =
-  if depth > 16 then None
-  else
-    match ty with
-    | TNamed n -> (
-        match Hashtbl.find_opt lctx.types n with
-        | Some { d_kind = DAlias { range = Some _ as r; _ }; _ } -> r
-        | Some { d_kind = DAlias { range = None; aliased }; _ } ->
-            alias_range_go lctx (depth + 1) aliased
-        | _ -> None)
-    | TBorrow t -> alias_range_go lctx depth t
-    | _ -> None
-
-let alias_range lctx ty = alias_range_go lctx 0 ty
-
 let rec direct_aliased lctx ty =
   match ty with
   | TNamed n -> (
@@ -267,14 +262,25 @@ let rec ty_needs_guard lctx ty depth =
 and guard_value lctx ty expr rest sp depth =
   if depth > 16 then rest
   else
-    match alias_range lctx ty with
-    | Some (lo, hi) ->
-        (* C6: a ranged alias imposes BOTH its own range and the
-           underlying type's bounds (e.g. Wide=Bps range -5..99999
-           still enforces Bps 0..10000). *)
-        require_range lctx sp IR.TInt expr lo hi
-          (guard_value lctx (direct_aliased lctx ty) expr rest sp (depth + 1))
-    | None -> (
+    (* N10: step [DAlias] one hop at a time, emitting each hop's
+       own range exactly once (a k-hop chain must not re-emit the
+       deepest range k times). *)
+    (match ty with
+    | TBorrow t -> guard_value lctx t expr rest sp depth
+    | TNamed n -> (
+        match Hashtbl.find_opt lctx.types n with
+        | Some { d_kind = DAlias { aliased; range }; _ } ->
+            let rest' = guard_value lctx aliased expr rest sp (depth + 1) in
+            (match range with
+            | Some (lo, hi) -> require_range lctx sp IR.TInt expr lo hi rest'
+            | None -> rest')
+        | _ -> guard_value_non_alias lctx ty expr rest sp depth)
+    | _ -> guard_value_non_alias lctx ty expr rest sp depth)
+
+and guard_value_non_alias lctx ty expr rest sp depth =
+  if depth > 16 then rest
+  else
+    (
         match resolve_named lctx ty with
         | TLovelace ->
             require_range lctx sp IR.TInt expr Z.zero lovelace_max rest
@@ -544,6 +550,11 @@ let string_wrap hint s sp =
 
 let lookup_env env name = List.assoc_opt name env
 
+(** N4: first entry with binder identity [oid] (genuine outer
+    binding, skipping any inner shadow with the same name). *)
+let lookup_oid env oid =
+  List.find_map (fun (_, en) -> if en.oid = oid then Some en else None) env
+
 (** H2: an [OwnInput] variable's IR name *is* its TxInInfo
     [TOpaqueData] value; projections read it directly (no fragile
     [<base>_in]/[<base>_out] side channel). *)
@@ -641,7 +652,12 @@ let rec lower_expr lctx env (e : expr) hint =
       let (ir, w) = make_option sp elem_wire 1 [] in
       (ir, w, TOption elem_lty))
   | ESome x ->
-      let (xi, _, xl) = lower_expr lctx env x IR.TOpaqueData in
+      (* N7(1): lower the payload at the option's element wire type,
+         not as opaque Data *)
+      let hint_elem =
+        match hint with IR.TOption { elem; _ } -> elem | _ -> IR.TOpaqueData
+      in
+      let (xi, _, xl) = lower_expr lctx env x hint_elem in
       let elem_wire =
         match hint with
         | IR.TOption { elem; _ } -> elem
@@ -725,7 +741,22 @@ let rec lower_expr lctx env (e : expr) hint =
           (IR.EListCons (fir, tail, sp), IR.TList elem_wire, TList flt))
   | ETupleLit [] -> (IR.EUnit sp, IR.TUnit, TUnit)
   | ETupleLit xs ->
-      let parts = List.map (fun x -> lower_expr lctx env x IR.TOpaqueData) xs in
+      (* N7(2): per-field hints from a TRecord hint (tuple wire) *)
+      let field_hints =
+        match hint with
+        | IR.TRecord { fields; _ } -> List.map snd fields
+        | _ -> []
+      in
+      let parts =
+        List.mapi
+          (fun i x ->
+            let h =
+              if i < List.length field_hints then List.nth field_hints i
+              else IR.TOpaqueData
+            in
+            lower_expr lctx env x h)
+          xs
+      in
       let w = tuple_wire (List.map (fun (_, ww, _) -> ww) parts) in
       ( IR.EMakeRecord (w, List.map (fun (i, _, _) -> i) parts, sp),
         w,
@@ -843,40 +874,32 @@ let rec lower_expr lctx env (e : expr) hint =
       if t_def && e_def then begin
         let (rw, _rl) = block_result lctx env t in
         ( IR.EIf
-            (ci, lower_block lctx env t basef hint,
-             lower_block lctx env el basef hint, sp),
+            (ci, lower_block lctx env t basef hint (fun x -> x),
+             lower_block lctx env el basef hint (fun x -> x), sp),
           rw,
           TNamed "__never" )
       end else if (not t_may) && (not e_may) then
         ( IR.EIf
-            (ci, lower_block lctx env t basef IR.TUnit,
-             lower_block lctx env el basef IR.TUnit, sp),
+            (ci, lower_block lctx env t basef IR.TUnit (fun x -> x),
+             lower_block lctx env el basef IR.TUnit (fun x -> x), sp),
           IR.TUnit,
           TUnit )
-      else if t_def && not e_may then begin
-        let (rw, _) = block_result lctx env t in
-        let u = fresh lctx "ifdisc" in
-        let t_ir =
-          IR.ELet
-            (u, rw, lower_block lctx env t basef rw, IR.EUnit sp, sp)
-        in
-        (IR.EIf (ci, t_ir, lower_block lctx env el basef IR.TUnit, sp),
-         IR.TUnit, TUnit)
-      end else if e_def && not t_may then begin
-        let (rw, _) = block_result lctx env el in
-        let u = fresh lctx "ifdisc" in
-        let e_ir =
-          IR.ELet
-            (u, rw, lower_block lctx env el basef rw, IR.EUnit sp, sp)
-        in
-        (IR.EIf (ci, lower_block lctx env t basef IR.TUnit, e_ir, sp),
-         IR.TUnit, TUnit)
+      else if t_def || e_def then begin
+        (* N3: the checker refuses SReturn in expression ifs, so a
+           definitely-exiting branch here diverges via reject only;
+           typing it at TUnit (never discarding a returned value)
+           is sound. No ifdisc wrapper. *)
+        ( IR.EIf
+            ( ci, lower_block lctx env t basef IR.TUnit (fun x -> x),
+              lower_block lctx env el basef IR.TUnit (fun x -> x), sp ),
+          IR.TUnit,
+          TUnit )
       end else
         (* may-exit-but-falls-through branches: best effort with the
            caller's hint as the declared result type *)
         ( IR.EIf
-            (ci, lower_block lctx env t basef hint,
-             lower_block lctx env el basef hint, sp),
+            (ci, lower_block lctx env t basef hint (fun x -> x),
+             lower_block lctx env el basef hint (fun x -> x), sp),
           hint,
           TNamed "__never" )
   | ERange _ -> refuse "LINA-E-INTERNAL" sp "range expression as a value"
@@ -991,7 +1014,10 @@ and lower_call lctx env _e sp hint f args =
           in
           (IR.EReject (hint, msg, sp), hint, TNamed "__never")
       | "Some" ->
-          let (xi, _, xl) = lower_expr lctx env (List.hd args) IR.TOpaqueData in
+          let hint_elem =
+            match hint with IR.TOption { elem; _ } -> elem | _ -> IR.TOpaqueData
+          in
+          let (xi, _, xl) = lower_expr lctx env (List.hd args) hint_elem in
           let elem_wire =
             match hint with
             | IR.TOption { elem; _ } -> elem
@@ -1311,10 +1337,31 @@ and is_reject_expr = function
   | { e_kind = ECall ({ e_kind = EVar "reject"; _ }, _); _ } -> true
   | _ -> false
 
+and expr_definitely_exits e =
+  (* N7(4): a diverging EIf (both arms exit) exits wherever it
+     appears as a subexpression, not only a bare reject call *)
+  match e.e_kind with
+  | ECall _ when is_reject_expr e -> true
+  | EIf (c, t, el) ->
+      expr_definitely_exits c
+      || (block_definitely_exits t && block_definitely_exits el)
+  | EBinop (_, a, b) -> expr_definitely_exits a || expr_definitely_exits b
+  | EUnop (_, a) | EField (a, _) | ESome a | EDecode (_, a) ->
+      expr_definitely_exits a
+  | ECall (f, args) ->
+      expr_definitely_exits f || List.exists expr_definitely_exits args
+  | EListLit xs | ETupleLit xs -> List.exists expr_definitely_exits xs
+  | ERecordLit (_, fs) ->
+      List.exists (fun (_, x) -> expr_definitely_exits x) fs
+  | _ -> false
+
 and stmt_definitely_exits s =
   match s.s_kind with
   | SReturn _ -> true
-  | SExpr e -> is_reject_expr e
+  | SExpr e -> is_reject_expr e || expr_definitely_exits e
+  | SLet { value; _ } | SDestructure { value; _ } | SRequire value
+  | SAssign (_, value) ->
+      expr_definitely_exits value
   | SIf (_, t, Some el) ->
       block_definitely_exits t && block_definitely_exits el
   | SMatch (_, arms) ->
@@ -1372,45 +1419,80 @@ and block_result lctx env stmts =
 
 and w_dummy = IR.TOpaqueData
 
-(** Syntactic collection of [:=] targets in a block (recursive). *)
-and assigns_in_expr e acc =
+(** Syntactic collection of [:=] targets in a block (recursive).
+    N4: [shadowed] tracks names bound by an inner
+    [SLet]/[SDestructure]/match binder/[SFor] variable earlier in
+    the enclosing block; an [SAssign] to a shadowed name targets
+    the inner binding and must never be collected as an outer
+    mut update. *)
+and assigns_block shadowed stmts acc =
+  List.fold_left
+    (fun (acc, sh) s ->
+      let (acc, sh) = assigns_in_stmt sh s acc in
+      (acc, sh))
+    (acc, shadowed) stmts
+  |> fst
+
+and assigns_in_expr shadowed e acc =
   match e.e_kind with
   | EIf (c, t, el) ->
-      List.fold_left
-        (fun a s -> assigns_in_stmt s a)
-        (assigns_in_expr c acc) (t @ el)
-  | EBinop (_, a, b) -> assigns_in_expr b (assigns_in_expr a acc)
-  | EUnop (_, a) -> assigns_in_expr a acc
-  | EField (b, _) -> assigns_in_expr b acc
+      let acc = assigns_in_expr shadowed c acc in
+      let acc = assigns_block shadowed t acc in
+      assigns_block shadowed el acc
+  | EBinop (_, a, b) ->
+      assigns_in_expr shadowed b (assigns_in_expr shadowed a acc)
+  | EUnop (_, a) -> assigns_in_expr shadowed a acc
+  | EField (b, _) -> assigns_in_expr shadowed b acc
   | ECall (f, args) ->
-      List.fold_left (fun a x -> assigns_in_expr x a) (assigns_in_expr f acc) args
+      List.fold_left
+        (fun a x -> assigns_in_expr shadowed x a)
+        (assigns_in_expr shadowed f acc) args
   | EListLit xs | ETupleLit xs ->
-      List.fold_left (fun a x -> assigns_in_expr x a) acc xs
-  | ERecordLit (_, fs) -> List.fold_left (fun a (_, x) -> assigns_in_expr x a) acc fs
-  | ESome x | EDecode (_, x) -> assigns_in_expr x acc
+      List.fold_left (fun a x -> assigns_in_expr shadowed x a) acc xs
+  | ERecordLit (_, fs) ->
+      List.fold_left (fun a (_, x) -> assigns_in_expr shadowed x a) acc fs
+  | ESome x | EDecode (_, x) -> assigns_in_expr shadowed x acc
   | _ -> acc
 
-and assigns_in_stmt s acc =
+(** Returns [(names, shadowed')] threading lexical shadowing
+    sequentially through one block. *)
+and assigns_in_stmt shadowed s acc : string list * string list =
   match s.s_kind with
-  | SAssign (n, e) -> n :: assigns_in_expr e acc
-  | SLet { value; _ } | SDestructure { value; _ } | SRequire value
-  | SReturn value | SExpr value ->
-      assigns_in_expr value acc
+  | SAssign (n, e) ->
+      let acc = assigns_in_expr shadowed e acc in
+      if List.mem n shadowed then (acc, shadowed) else (n :: acc, shadowed)
+  | SLet { name; value; _ } ->
+      (assigns_in_expr shadowed value acc, name :: shadowed)
+  | SDestructure { binders; value; _ } ->
+      ( assigns_in_expr shadowed value acc,
+        List.map snd binders @ shadowed )
+  | SRequire value | SReturn value | SExpr value ->
+      (assigns_in_expr shadowed value acc, shadowed)
   | SIf (c, t, el) ->
-      let acc = assigns_in_expr c acc in
-      let acc = List.fold_left (fun a x -> assigns_in_stmt x a) acc t in
-      (match el with Some el -> List.fold_left (fun a x -> assigns_in_stmt x a) acc el | None -> acc)
+      let acc = assigns_in_expr shadowed c acc in
+      let acc = assigns_block shadowed t acc in
+      let acc =
+        match el with
+        | Some el -> assigns_block shadowed el acc
+        | None -> acc
+      in
+      (acc, shadowed)
   | SMatch (scrut, arms) ->
-      let acc = assigns_in_expr scrut acc in
-      List.fold_left
-        (fun a arm -> List.fold_left (fun a2 x -> assigns_in_stmt x a2) a arm.ma_body)
-        acc arms
-  | SFor (_, coll, body) ->
-      List.fold_left (fun a x -> assigns_in_stmt x a) (assigns_in_expr coll acc) body
+      let acc = assigns_in_expr shadowed scrut acc in
+      let acc =
+        List.fold_left
+          (fun a arm ->
+            assigns_block (arm.ma_binders @ shadowed) arm.ma_body a)
+          acc arms
+      in
+      (acc, shadowed)
+  | SFor (var, coll, body) ->
+      let acc = assigns_in_expr shadowed coll acc in
+      (assigns_block (var :: shadowed) body acc, shadowed)
 
 and assigns_in_blocks blocks =
   List.fold_left
-    (fun acc b -> List.fold_left (fun a s -> assigns_in_stmt s a) acc b)
+    (fun acc b -> assigns_block [] b acc)
     [] blocks
 
 (** Outer variables (present in [env]) assigned inside [blocks], in
@@ -1433,15 +1515,22 @@ and assigned_muts env blocks =
 (** Pack the current values of [muts] from an environment into a
     join/accumulator value: Unit (0 muts), the single var (1 mut),
     or a synthetic record (>=2 muts). *)
-and pack_muts lctx sp muts =
+and pack_var snapshot sp en0 env' =
+  (* N4: read only the genuine outer binding (by oid), falling
+     back to the outer-env snapshot; an inner shadowed binding
+     with the same name is never read *)
+  match lookup_oid env' en0.oid with
+  | Some en -> IR.EVar (en.ir_name, sp)
+  | None -> (
+      match lookup_oid snapshot en0.oid with
+      | Some en -> IR.EVar (en.ir_name, sp)
+      | None -> IR.EVar (en0.ir_name, sp))
+
+and pack_muts lctx sp muts snapshot =
   match muts with
   | [] -> (IR.TUnit, fun _ -> IR.EUnit sp)
-  | [ (name, _lty, _en) ] ->
-      ( wire_ty lctx _lty,
-        fun env' ->
-          match lookup_env env' name with
-          | Some en -> IR.EVar (en.ir_name, sp)
-          | None -> IR.EVar (_en.ir_name, sp) )
+  | [ (_name, _lty, _en) ] ->
+      ( wire_ty lctx _lty, fun env' -> pack_var snapshot sp _en env')
   | _ ->
       let w =
         IR.TRecord
@@ -1460,10 +1549,7 @@ and pack_muts lctx sp muts =
           IR.EMakeRecord
             ( w,
               List.map
-                (fun (name, _, en0) ->
-                  match lookup_env env' name with
-                  | Some en -> IR.EVar (en.ir_name, sp)
-                  | None -> IR.EVar (en0.ir_name, sp))
+                (fun (_, _, en0) -> pack_var snapshot sp en0 env')
                 muts,
               sp ) )
 
@@ -1525,7 +1611,7 @@ and for_plan lctx sp env body body_env =
         fp_body_wrap = (fun x -> x);
         fp_body_base =
           (fun env' ->
-            match lookup_env env' name with
+            match lookup_oid env' en0.oid with
             | Some en -> IR.EVar (en.ir_name, sp)
             | None -> IR.EVar (acc, sp));
         fp_after_env =
@@ -1534,7 +1620,6 @@ and for_plan lctx sp env body body_env =
         fp_after_wrap = (fun _rv x -> x);
       }
   | _ ->
-      let pack_w, pack_f = pack_muts lctx sp muts in
       let acc = fresh lctx "facc" in
       let unpack_vars = List.map (fun (n, _, _) -> fresh lctx n) muts in
       let body_env =
@@ -1544,6 +1629,9 @@ and for_plan lctx sp env body body_env =
             :: List.remove_assoc name accenv)
           body_env muts unpack_vars
       in
+      (* N4: snapshot is the body env (accumulator unpack vars);
+         inner shadows can never overwrite the outer accumulator *)
+      let pack_w, pack_f = pack_muts lctx sp muts body_env in
       let wrap_from src_var vars body =
         let rec go i acc =
           if i < 0 then acc
@@ -1575,7 +1663,32 @@ and for_plan lctx sp env body body_env =
         fp_after_wrap = (fun rv rest -> wrap_from rv after_vars rest);
       }
 
-and lower_block lctx env stmts base ctx_wire =
+(* N8/N4: Either join wire for partial-return statement branches:
+   arm 0 = exited with a [ctx_wire] return value, arm 1 = fell
+   through carrying the packed genuine outer muts. The continuation
+   ([rest]) is lowered once after the join, never duplicated. *)
+and either_wire ret_w join_w =
+  IR.TVariant
+    {
+      name = "ln_either";
+      arms =
+        [
+          { IR.arm_tag = 0; IR.arm_name = "ln_exit"; arm_fields = [ ("ln_r", ret_w) ] };
+          {
+            IR.arm_tag = 1;
+            IR.arm_name = "ln_fall";
+            arm_fields =
+              (match join_w with IR.TUnit -> [] | w -> [ ("ln_j", w) ]);
+          };
+        ];
+    }
+
+(** Lower [stmts] with continuation [base] (outer env -> result).
+    [ctx_wire] is the type of [return]/[reject] values in this
+    block; [ret_wrap] converts such a value to the continuation's
+    result type (identity at entry/fn roots, an Either-tagging
+    wrap inside a partial-return join). *)
+and lower_block lctx env stmts base ctx_wire ret_wrap =
   match stmts with
   | [] -> base env
   | stmt :: rest -> (
@@ -1590,11 +1703,13 @@ and lower_block lctx env stmts base ctx_wire =
           let lty =
             match annot with Some t -> t | None -> unwrap_borrow_ty' vl
           in
+          (* N4: cons only — an outer binding of the same name stays
+             below in the env list, findable by oid when packing *)
           let env' =
-            (name, { ir_name = fv; lty; own_base = None })
-            :: List.remove_assoc name env
+            (name, { ir_name = fv; lty; own_base = None; oid = fresh_oid () })
+            :: env
           in
-          IR.ELet (fv, vw, vi, lower_block lctx env' rest base ctx_wire, sp)
+          IR.ELet (fv, vw, vi, lower_block lctx env' rest base ctx_wire ret_wrap, sp)
       | SDestructure { binders; value; _ } ->
           let (vi, vw, vl) = lower_expr lctx env value IR.TOpaqueData in
           let tmp = fresh lctx "destr" in
@@ -1604,7 +1719,7 @@ and lower_block lctx env stmts base ctx_wire =
             | None -> ("", 0, [])
           in
           let rec go env' = function
-            | [] -> lower_block lctx env' rest base ctx_wire
+            | [] -> lower_block lctx env' rest base ctx_wire ret_wrap
             | (fname, binder) :: tl ->
                 let idx =
                   let rec find i = function
@@ -1620,8 +1735,8 @@ and lower_block lctx env stmts base ctx_wire =
                   let f = List.nth fields idx in
                   let fv = fresh lctx binder in
                   let env' =
-                    (binder, { ir_name = fv; lty = f.f_ty; own_base = None })
-                    :: List.remove_assoc binder env'
+                    (binder, { ir_name = fv; lty = f.f_ty; own_base = None; oid = fresh_oid () })
+                    :: env'
                   in
                   IR.ELet
                     ( fv,
@@ -1636,19 +1751,19 @@ and lower_block lctx env stmts base ctx_wire =
           let (ei, _, _) = lower_expr lctx env e IR.TBool in
           let u = fresh lctx "req" in
           IR.ELet
-            (u, IR.TUnit, IR.ERequire (ei, sp), lower_block lctx env rest base ctx_wire, sp)
+            (u, IR.TUnit, IR.ERequire (ei, sp), lower_block lctx env rest base ctx_wire ret_wrap, sp)
       | SReturn e ->
           let (ei, _, _) = lower_expr lctx env e ctx_wire in
-          ei
+          ret_wrap ei
       | SExpr e ->
           if is_reject_expr e then
             let (ei, _, _) = lower_expr lctx env e ctx_wire in
-            ei
+            ret_wrap ei
           else begin
             let (ei, _, _) = lower_expr lctx env e IR.TUnit in
             let u = fresh lctx "stmt" in
             IR.ELet
-              (u, IR.TUnit, ei, lower_block lctx env rest base ctx_wire, sp)
+              (u, IR.TUnit, ei, lower_block lctx env rest base ctx_wire ret_wrap, sp)
           end
       | SAssign (name, e) ->
           let en =
@@ -1660,10 +1775,9 @@ and lower_block lctx env stmts base ctx_wire =
           in
           let (ei, ew, _) = lower_expr lctx env e (wire_ty lctx en.lty) in
           let fv = fresh lctx name in
-          let env' =
-            (name, { en with ir_name = fv }) :: List.remove_assoc name env
-          in
-          IR.ELet (fv, ew, ei, lower_block lctx env' rest base ctx_wire, sp)
+          (* cons only: preserves [en.oid] below for oid packing *)
+          let env' = (name, { en with ir_name = fv }) :: env in
+          IR.ELet (fv, ew, ei, lower_block lctx env' rest base ctx_wire ret_wrap, sp)
       | SIf (c, t, el) ->
           let (ci, _, _) = lower_expr lctx env c IR.TBool in
           let el = Option.value el ~default:[] in
@@ -1674,47 +1788,79 @@ and lower_block lctx env stmts base ctx_wire =
           if t_def && e_def then
             IR.EIf
               ( ci,
-                lower_block lctx env t base ctx_wire,
-                lower_block lctx env el base ctx_wire,
+                lower_block lctx env t base ctx_wire ret_wrap,
+                lower_block lctx env el base ctx_wire ret_wrap,
                 sp )
           else if (not t_may) && (not e_may) then
-            (* H3: both arms fall through: join muts once, rest once *)
+            (* both arms fall through: join muts once, rest once,
+               rest lowered in the restored outer env *)
             let muts = assigned_muts env [ t; el ] in
-            let (join_w, pack_f) = pack_muts lctx sp muts in
+            let (join_w, pack_f) = pack_muts lctx sp muts env in
             let joined =
               IR.EIf
                 ( ci,
-                  lower_block lctx env t pack_f ctx_wire,
-                  lower_block lctx env el pack_f ctx_wire,
+                  lower_block lctx env t pack_f ctx_wire (fun x -> x),
+                  lower_block lctx env el pack_f ctx_wire (fun x -> x),
                   sp )
             in
             let rv = fresh lctx "join" in
             let (env', wrap) = unpack_muts lctx sp muts rv env in
             IR.ELet
               (rv, join_w, joined,
-               wrap (lower_block lctx env' rest base ctx_wire),
+               wrap (lower_block lctx env' rest base ctx_wire ret_wrap),
                sp)
-          else
-            (* append rest only to arms that may fall through: the
-               tail is duplicated at most once per if (no 2^n) *)
-            IR.EIf
-              ( ci,
-                lower_block lctx env (if t_def then t else t @ rest) base ctx_wire,
-                lower_block lctx env (if e_def then el else el @ rest) base ctx_wire,
-                sp )
+          else begin
+            (* N4/N8: partial return — Either-join the branches
+               (exit value | fallthrough pack), then run [rest]
+               once in the restored outer env. Never [body @ rest]
+               inside a branch env, never duplicated. *)
+            let muts = assigned_muts env [ t; el ] in
+            let (join_w, pack_f) = pack_muts lctx sp muts env in
+            let ew = either_wire ctx_wire join_w in
+            let fall_base env' =
+              IR.EMakeVariant
+                (ew, 1, (match muts with [] -> [] | _ -> [ pack_f env' ]), sp)
+            in
+            let ret_wrap_e ei =
+              let u = fresh lctx "eret" in
+              IR.ELet (u, ctx_wire, ei, IR.EMakeVariant (ew, 0, [ IR.EVar (u, sp) ], sp), sp)
+            in
+            let t_ir = lower_block lctx env t fall_base ctx_wire ret_wrap_e in
+            let e_ir = lower_block lctx env el fall_base ctx_wire ret_wrap_e in
+            let rv = fresh lctx "either" in
+            let ev = fresh lctx "eexit" in
+            let jv = fresh lctx "efall" in
+            let (env', wrap) = unpack_muts lctx sp muts jv env in
+            let fall_body =
+              wrap (lower_block lctx env' rest base ctx_wire ret_wrap)
+            in
+            let arms =
+              [
+                { IR.arm_tag = 0; IR.binders = [ (ev, ctx_wire) ];
+                  arm_body = ret_wrap (IR.EVar (ev, sp)) };
+                { IR.arm_tag = 1;
+                  binders = (match muts with [] -> [] | _ -> [ (jv, join_w) ]);
+                  arm_body = fall_body };
+              ]
+            in
+            IR.ELet
+              ( rv, ew, IR.EIf (ci, t_ir, e_ir, sp),
+                IR.EMatchVariant (IR.EVar (rv, sp), arms, sp), sp )
+          end
       | SMatch (scrut, arms) ->
-          lower_match lctx env sp scrut arms rest base ctx_wire
+          lower_match lctx env sp scrut arms rest base ctx_wire ret_wrap
       | SFor (var, coll, body) ->
-          lower_for lctx env sp var coll body rest base ctx_wire)
+          lower_for lctx env sp var coll body rest base ctx_wire ret_wrap)
 
-and lower_match lctx env sp scrut arms rest base ctx_wire =
+and lower_match lctx env sp scrut arms rest base ctx_wire ret_wrap =
   let (si, sw, sl) = lower_expr lctx env scrut IR.TOpaqueData in
   ignore sw;
   let arm_defs = List.map (fun a -> block_definitely_exits a.ma_body) arms in
   let arm_mays = List.map (fun a -> block_may_exit a.ma_body) arms in
   let all_def = List.for_all (fun d -> d) arm_defs && arms <> [] in
   let none_may = List.for_all (fun m -> not m) arm_mays in
-  (* Build one IR arm; [body] is the statement list to lower in it *)
+  (* Build one IR arm; [body] is lowered with continuation [basef]
+     and return conversion [wrapf] *)
   let build_arm arm body =
     match resolve_named lctx (unwrap_borrow_ty' sl) with
     | TOption elem ->
@@ -1722,13 +1868,13 @@ and lower_match lctx env sp scrut arms rest base ctx_wire =
           let binder = List.hd arm.ma_binders in
           let fv = fresh lctx binder in
           let env_some =
-            (binder, { ir_name = fv; lty = elem; own_base = None })
-            :: List.remove_assoc binder env
+            (binder, { ir_name = fv; lty = elem; own_base = None; oid = fresh_oid () })
+            :: env
           in
           (0, [ (fv, wire_ty lctx elem) ],
-           fun basef -> lower_block lctx env_some body basef ctx_wire)
+           fun basef wrapf -> lower_block lctx env_some body basef ctx_wire wrapf)
         end else
-          (1, [], fun basef -> lower_block lctx env body basef ctx_wire)
+          (1, [], fun basef wrapf -> lower_block lctx env body basef ctx_wire wrapf)
     | _ ->
         let decl_arms =
           match variant_decl lctx sl with Some (_, a) -> a | None -> []
@@ -1751,35 +1897,35 @@ and lower_match lctx env sp scrut arms rest base ctx_wire =
             | [], _, _ -> acc
             | b :: bs, (fv, _) :: bs2, f :: fs ->
                 zip3
-                  ((b, { ir_name = fv; lty = f.f_ty; own_base = None })
-                   :: List.remove_assoc b acc)
+                  ((b, { ir_name = fv; lty = f.f_ty; own_base = None; oid = fresh_oid () })
+                   :: acc)
                   bs bs2 fs
             | _ -> acc
           in
           zip3 env arm.ma_binders binders da.a_fields
         in
-        (da.a_tag, binders, fun basef -> lower_block lctx env'' body basef ctx_wire)
+        (da.a_tag, binders, fun basef wrapf -> lower_block lctx env'' body basef ctx_wire wrapf)
   in
   if all_def then begin
     let ir_arms =
       List.map
         (fun arm ->
           let (tag, binders, build) = build_arm arm arm.ma_body in
-          { IR.arm_tag = tag; IR.binders; arm_body = build base })
+          { IR.arm_tag = tag; IR.binders; arm_body = build base ret_wrap })
         arms
     in
     IR.EMatchVariant (si, ir_arms, sp)
   end else if none_may then begin
-    (* H3: all arms fall through: join muts once, rest once *)
+    (* all arms fall through: join muts once, rest once in outer env *)
     let muts =
       assigned_muts env (List.map (fun a -> a.ma_body) arms)
     in
-    let (join_w, pack_f) = pack_muts lctx sp muts in
+    let (join_w, pack_f) = pack_muts lctx sp muts env in
     let ir_arms =
       List.map
         (fun arm ->
           let (tag, binders, build) = build_arm arm arm.ma_body in
-          { IR.arm_tag = tag; IR.binders; arm_body = build pack_f })
+          { IR.arm_tag = tag; IR.binders; arm_body = build pack_f (fun x -> x) })
         arms
     in
     let rv = fresh lctx "mjoin" in
@@ -1788,22 +1934,50 @@ and lower_match lctx env sp scrut arms rest base ctx_wire =
       ( rv,
         join_w,
         IR.EMatchVariant (si, ir_arms, sp),
-        wrap (lower_block lctx env' rest base ctx_wire),
+        wrap (lower_block lctx env' rest base ctx_wire ret_wrap),
         sp )
   end else begin
-    (* append rest only to arms that may fall through *)
-    let ir_arms =
-      List.map2
-        (fun arm def ->
-          let body = if def then arm.ma_body else arm.ma_body @ rest in
-          let (tag, binders, build) = build_arm arm body in
-          { IR.arm_tag = tag; IR.binders; arm_body = build base })
-        arms arm_defs
+    (* N4/N8: Either-join arms (exit | fallthrough pack); rest once
+       in restored outer env — never [arm_body @ rest] in arm env *)
+    let muts =
+      assigned_muts env (List.map (fun a -> a.ma_body) arms)
     in
-    IR.EMatchVariant (si, ir_arms, sp)
+    let (join_w, pack_f) = pack_muts lctx sp muts env in
+    let ew = either_wire ctx_wire join_w in
+    let fall_base env' =
+      IR.EMakeVariant (ew, 1, (match muts with [] -> [] | _ -> [ pack_f env' ]), sp)
+    in
+    let ret_wrap_e ei =
+      let u = fresh lctx "eret" in
+      IR.ELet (u, ctx_wire, ei, IR.EMakeVariant (ew, 0, [ IR.EVar (u, sp) ], sp), sp)
+    in
+    let ir_arms =
+      List.map
+        (fun arm ->
+          let (tag, binders, build) = build_arm arm arm.ma_body in
+          { IR.arm_tag = tag; IR.binders; arm_body = build fall_base ret_wrap_e })
+        arms
+    in
+    let rv = fresh lctx "meither" in
+    let ev = fresh lctx "meexit" in
+    let jv = fresh lctx "mefall" in
+    let (env', wrap) = unpack_muts lctx sp muts jv env in
+    let fall_body = wrap (lower_block lctx env' rest base ctx_wire ret_wrap) in
+    let arms2 =
+      [
+        { IR.arm_tag = 0; IR.binders = [ (ev, ctx_wire) ];
+          arm_body = ret_wrap (IR.EVar (ev, sp)) };
+        { IR.arm_tag = 1;
+          binders = (match muts with [] -> [] | _ -> [ (jv, join_w) ]);
+          arm_body = fall_body };
+      ]
+    in
+    IR.ELet
+      ( rv, ew, IR.EMatchVariant (si, ir_arms, sp),
+        IR.EMatchVariant (IR.EVar (rv, sp), arms2, sp), sp )
   end
 
-and lower_for lctx env sp var coll body rest base ctx_wire =
+and lower_for lctx env sp var coll body rest base ctx_wire ret_wrap =
   match coll.e_kind with
   | ERange (lo, hi, incl) ->
       let (loi, _, _) = lower_expr lctx env lo IR.TInt in
@@ -1814,7 +1988,7 @@ and lower_for lctx env sp var coll body rest base ctx_wire =
       let bound =
         match (lo.e_kind, hi.e_kind) with
         | EInt lz, EInt hz ->
-            (* H3: compare in Z before any Z.to_int (zero overflow) *)
+            (* compare in Z before any Z.to_int (zero overflow) *)
             let d = Z.sub hz lz in
             if Z.compare d (Z.of_int 4096) > 0 || Z.compare d (Z.of_int (-4096)) < 0 then
               4096
@@ -1823,13 +1997,16 @@ and lower_for lctx env sp var coll body rest base ctx_wire =
       in
       let ix = fresh lctx var in
       let body_env0 =
-        (var, { ir_name = ix; lty = TInt; own_base = None })
-        :: List.remove_assoc var env
+        (var, { ir_name = ix; lty = TInt; own_base = None; oid = fresh_oid () })
+        :: env
       in
       let plan = for_plan lctx sp env body body_env0 in
       let body_ir =
         plan.fp_body_wrap
-          (lower_block lctx plan.fp_body_env body plan.fp_body_base IR.TUnit)
+          (* N7(3): reject inside the body is typed at the
+             accumulator type, matching the loop result type *)
+          (lower_block lctx plan.fp_body_env body plan.fp_body_base
+             plan.fp_acc_ty (fun x -> x))
       in
       let loop =
         IR.EForRange (
@@ -1851,7 +2028,7 @@ and lower_for lctx env sp var coll body rest base ctx_wire =
           plan.fp_acc_ty,
           loop,
           plan.fp_after_wrap rv
-            (lower_block lctx (plan.fp_after_env rv) rest base ctx_wire),
+            (lower_block lctx (plan.fp_after_env rv) rest base ctx_wire ret_wrap),
           sp )
   | _ ->
       let (coll_ir, elem_lty) =
@@ -1881,13 +2058,14 @@ and lower_for lctx env sp var coll body rest base ctx_wire =
       in
       let el = fresh lctx var and ix = fresh lctx "fix" in
       let body_env0 =
-        (var, { ir_name = el; lty = elem_lty; own_base = None })
-        :: List.remove_assoc var env
+        (var, { ir_name = el; lty = elem_lty; own_base = None; oid = fresh_oid () })
+        :: env
       in
       let plan = for_plan lctx sp env body body_env0 in
       let body_ir =
         plan.fp_body_wrap
-          (lower_block lctx plan.fp_body_env body plan.fp_body_base IR.TUnit)
+          (lower_block lctx plan.fp_body_env body plan.fp_body_base
+             plan.fp_acc_ty (fun x -> x))
       in
       let loop =
         IR.EFold (
@@ -1908,7 +2086,7 @@ and lower_for lctx env sp var coll body rest base ctx_wire =
           plan.fp_acc_ty,
           loop,
           plan.fp_after_wrap rv
-            (lower_block lctx (plan.fp_after_env rv) rest base ctx_wire),
+            (lower_block lctx (plan.fp_after_env rv) rest base ctx_wire ret_wrap),
           sp )
 
 (* ---------- program assembly ---------- *)
@@ -1934,7 +2112,7 @@ and dummy_span_fake () =
 let script_param_env v =
   List.map
     (fun prm ->
-      (prm.p_name, { ir_name = prm.p_name; lty = prm.p_ty; own_base = None }))
+      (prm.p_name, { ir_name = prm.p_name; lty = prm.p_ty; own_base = None; oid = fresh_oid () }))
     v.v_params
 
 let build_fn lctx (_name, fd) =
@@ -1957,7 +2135,7 @@ let build_fn lctx (_name, fd) =
       @ List.map2
           (fun prm fv ->
             (prm.p_name,
-             { ir_name = fv; lty = unwrap_borrow_ty' prm.p_ty; own_base = None }))
+             { ir_name = fv; lty = unwrap_borrow_ty' prm.p_ty; own_base = None; oid = fresh_oid () }))
           fd.fn_params fvs
     in
     let ret_lty = Option.value fd.fn_return ~default:TUnit in
@@ -1971,7 +2149,7 @@ let build_fn lctx (_name, fd) =
         refuse "LINA-E-INTERNAL" fd.fn_span
           "fn may fall through without producing its declared return type"
     in
-    let body = lower_block lctx env_list fd.fn_body (fun _ -> base_ir) ret_wire in
+    let body = lower_block lctx env_list fd.fn_body (fun _ -> base_ir) ret_wire (fun x -> x) in
     let decl =
       {
         IR.fn_name = fn_ir_name fd.fn_name;
@@ -2008,14 +2186,14 @@ let lower_entry lctx v e =
             script_param_env v
             @ [
               (own.p_name,
-               { ir_name = own_in; lty = TNamed "OwnInput"; own_base = None });
+               { ir_name = own_in; lty = TNamed "OwnInput"; own_base = None; oid = fresh_oid () });
               (datum.p_name,
-               { ir_name = datum_var; lty = datum.p_ty; own_base = None });
+               { ir_name = datum_var; lty = datum.p_ty; own_base = None; oid = fresh_oid () });
               (redeemer.p_name,
-               { ir_name = redeemer_var; lty = redeemer.p_ty; own_base = None });
+               { ir_name = redeemer_var; lty = redeemer.p_ty; own_base = None; oid = fresh_oid () });
             ]
           in
-          let core = lower_block lctx env e.e_body basef IR.TBool in
+          let core = lower_block lctx env e.e_body basef IR.TBool (fun x -> x) in
           (* C6: script params get the same FAM-2 ingress guards *)
           let core =
             List.fold_left
@@ -2073,12 +2251,12 @@ let lower_entry lctx v e =
             script_param_env v
             @ [
               (auth.p_name,
-               { ir_name = auth_var; lty = TNamed "MintAuth"; own_base = None });
+               { ir_name = auth_var; lty = TNamed "MintAuth"; own_base = None; oid = fresh_oid () });
               (redeemer.p_name,
-               { ir_name = redeemer_var; lty = redeemer.p_ty; own_base = None });
+               { ir_name = redeemer_var; lty = redeemer.p_ty; own_base = None; oid = fresh_oid () });
             ]
           in
-          let core = lower_block lctx env e.e_body basef IR.TBool in
+          let core = lower_block lctx env e.e_body basef IR.TBool (fun x -> x) in
           let core =
             List.fold_left
               (fun acc prm ->
@@ -2125,12 +2303,12 @@ let lower_entry lctx v e =
             in
             let src_ty = w in
             let env' =
-              (prm.p_name, { ir_name = fv; lty = prm.p_ty; own_base = None }) :: env
+              (prm.p_name, { ir_name = fv; lty = prm.p_ty; own_base = None; oid = fresh_oid () }) :: env
             in
             build_env (idx + 1) rest env' ((fv, src_ty, src) :: lets)
       in
       let (env, lets) = build_env 0 e.e_params (script_param_env v) [] in
-      let core = lower_block lctx env e.e_body basef IR.TBool in
+      let core = lower_block lctx env e.e_body basef IR.TBool (fun x -> x) in
       let core =
         List.fold_left
           (fun acc prm ->

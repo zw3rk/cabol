@@ -47,6 +47,9 @@ type ctx = {
   purpose : string;
   ret_ty : ty;
   in_entry : bool;
+  (** N6: allowed purpose set per helper [fn], computed by
+      fixpoint propagation of callee constraints before checking. *)
+  fn_allowed : (string, string list) Hashtbl.t;
 }
 
 type varkind = KCopy | KMove | KBorrow of string | KMut
@@ -171,17 +174,57 @@ let rec equal_ty ctx a b =
   | TNamed x, TNamed y -> x = y
   | _ -> a = b (* structural builtins compare equal *)
 
-let is_data_shaped ctx ty =
-  match resolve_alias ctx ty with
-  | TOpaque -> true
-  | TList _ | TOption _ | TMap _ | TTuple _ -> true
-  | TNamed n -> (
-      match Hashtbl.find_opt ctx.types n with
-      | Some { d_kind = DRecord _; _ } -> true
-      | Some { d_kind = DVariant _; _ } -> true
-      | Some { d_kind = DOpaque; _ } -> true
-      | _ -> false)
+(** N1/N2: does [ty] contain a [TBorrow] anywhere (through named
+    records/variants/aliases)? *)
+let rec contains_borrow_ty ctx ty =
+  contains_borrow_ty_aux ctx [] ty
+
+and contains_borrow_ty_aux ctx visited = function
+  | TBorrow _ -> true
+  | TList t | TOption t -> contains_borrow_ty_aux ctx visited t
+  | TMap (a, b) ->
+      contains_borrow_ty_aux ctx visited a || contains_borrow_ty_aux ctx visited b
+  | TTuple ts -> List.exists (contains_borrow_ty_aux ctx visited) ts
+  | TNamed n ->
+      if List.mem n visited then false
+      else begin
+        match Hashtbl.find_opt ctx.types n with
+        | Some { d_kind = DAlias { aliased; _ }; _ } ->
+            contains_borrow_ty_aux ctx (n :: visited) aliased
+        | Some { d_kind = DRecord { fields; _ }; _ } ->
+            List.exists
+              (fun f -> contains_borrow_ty_aux ctx (n :: visited) f.f_ty)
+              fields
+        | Some { d_kind = DVariant { arms; _ }; _ } ->
+            List.exists
+              (fun a ->
+                List.exists
+                  (fun f -> contains_borrow_ty_aux ctx (n :: visited) f.f_ty)
+                  a.a_fields)
+              arms
+        | _ -> false
+      end
   | _ -> false
+
+(** N1: [Data]/[TOpaque] unification is only sound for strictly
+    Copy, non-borrow types; a Linear/Affine/borrow value unified
+    with [Data] would be silently dropped/forged. *)
+let is_data_shaped ctx span ty =
+  let shaped =
+    match resolve_alias ctx ty with
+    | TOpaque -> true
+    | TList _ | TOption _ | TMap _ | TTuple _ -> true
+    | TNamed n -> (
+        match Hashtbl.find_opt ctx.types n with
+        | Some { d_kind = DRecord _; _ } -> true
+        | Some { d_kind = DVariant _; _ } -> true
+        | Some { d_kind = DOpaque; _ } -> true
+        | _ -> false)
+    | _ -> false
+  in
+  shaped
+  && cls_of_ty ctx span ty = CapCopy
+  && not (contains_borrow_ty ctx ty)
 
 let rec unify ctx span expected actual =
   if equal_ty ctx expected actual then ()
@@ -198,8 +241,8 @@ let rec unify ctx span expected actual =
       | x, TBorrow y ->
           cls_of_ty ctx span x = CapCopy
           && (try unify ctx span x y; true with Refuse _ -> false)
-      | TOpaque, y -> is_data_shaped ctx y
-      | x, TOpaque -> is_data_shaped ctx x
+      | TOpaque, y -> is_data_shaped ctx span y
+      | x, TOpaque -> is_data_shaped ctx span x
       | _ -> is_int_like e && is_int_like a
     in
     if not ok then
@@ -456,6 +499,42 @@ let check_int_bits span z =
   if Z.numbits z > 256 then
     fail "LINA-E-LIT" span "integer literal exceeds 256 bits (LINA-E-LIT)"
 
+(** N3: an expression-position [EIf] may not contain [return]
+    anywhere (only [reject] divergence or fall-through), since
+    lowering could otherwise swallow the returned value. *)
+let rec expr_contains_return e =
+  match e.e_kind with
+  | EIf (_, t, el) ->
+      List.exists stmt_contains_return (t @ el)
+  | EField (b, _) -> expr_contains_return b
+  | ECall (f, args) ->
+      expr_contains_return f || List.exists expr_contains_return args
+  | EBinop (_, a, b) -> expr_contains_return a || expr_contains_return b
+  | EUnop (_, a) -> expr_contains_return a
+  | EListLit xs | ETupleLit xs -> List.exists expr_contains_return xs
+  | ESome x | EDecode (_, x) -> expr_contains_return x
+  | ERecordLit (_, fs) ->
+      List.exists (fun (_, x) -> expr_contains_return x) fs
+  | _ -> false
+
+and stmt_contains_return s =
+  match s.s_kind with
+  | SReturn _ -> true
+  | SLet { value; _ } | SDestructure { value; _ } | SRequire value
+  | SAssign (_, value) | SExpr value ->
+      expr_contains_return value
+  | SIf (c, t, el) ->
+      expr_contains_return c
+      || List.exists stmt_contains_return t
+      || (match el with Some el -> List.exists stmt_contains_return el | None -> false)
+  | SMatch (scrut, arms) ->
+      expr_contains_return scrut
+      || List.exists
+           (fun a -> List.exists stmt_contains_return a.ma_body)
+           arms
+  | SFor (_, coll, body) ->
+      expr_contains_return coll || List.exists stmt_contains_return body
+
 type mode = Mov | Read
 
 let rec check_expr ctx st e mode =
@@ -472,6 +551,7 @@ let rec check_expr ctx st e mode =
   | ENone _ -> (st, TOption TOpaque)
   | ESome x ->
       let (s, t) = check_expr ctx st x Mov in
+      forbid_borrow_ty e.e_span (TOption t);
       (s, TOption t)
   | EVar n -> (
       if n = "tx" && lookup st n = None then (st, tx_ty)
@@ -524,6 +604,7 @@ let rec check_expr ctx st e mode =
       (match elem with
       | None -> (s, TList TOpaque)
       | Some et ->
+          forbid_borrow_ty e.e_span (TList et);
           if cls_of_ty ctx e.e_span et <> CapCopy then
             fail "LINA-E-LINEAR-CONTAINER" e.e_span
               "Linear/Affine element in list literal refused (LINA-E-LINEAR-CONTAINER)";
@@ -537,6 +618,7 @@ let rec check_expr ctx st e mode =
           (st, []) xs
       in
       let ts = List.rev ts in
+      List.iter (forbid_borrow_ty e.e_span) ts;
       if ts = [] then (s, TUnit) else (s, TTuple ts)
   | ERecordLit (name, fields) ->
       let d = decl_of ctx e.e_span name in
@@ -643,7 +725,13 @@ and check_field ctx st e base fname =
   match base.e_kind with
   | EVar "tx" when lookup st "tx" = None -> (
       match fname with
-      | "inputs" | "outputs" | "mint" -> (st, TList TOpaque)
+      | "inputs" | "outputs" -> (st, TList TOpaque)
+      | "mint" ->
+          (* N7(5): bare [tx.mint] is refused here; it is only legal
+             as a for-loop collection (checker/lowering both use the
+             flattened TxMint entry representation there) *)
+          fail "LINA-E-TYPE01" e.e_span
+            "tx.mint may only be used as a for-loop collection (LINA-E-TYPE01); bind tx.mint via minted_qty or iterate it"
       | "signatories" -> (st, TList TBytes)
       | _ ->
           fail "LINA-E-TYPE01" e.e_span
@@ -920,6 +1008,7 @@ and check_call ctx st e f args =
           match args with
           | [ x ] ->
               let (s, t) = check_expr ctx st x Mov in
+              forbid_borrow_ty e.e_span (TOption t);
               (s, TOption t)
           | _ -> fail "LINA-E-TYPE01" e.e_span "Some takes one argument")
       | "own_policy" ->
@@ -939,6 +1028,18 @@ and check_call ctx st e f args =
           | None -> (
               match Hashtbl.find_opt ctx.fns name with
               | Some fd ->
+                  (* N6: the callee must be legal under the caller's
+                     own purpose, not merely under some purpose *)
+                  (match Hashtbl.find_opt ctx.fn_allowed name with
+                  | Some allowed when not (List.mem ctx.purpose allowed) ->
+                      fail "LINA-E-PURP01" e.e_span
+                        (Printf.sprintf
+                           "function '%s' is only legal in purpose(s) [%s], \
+                            not %s (LINA-E-PURP01)"
+                           name
+                           (String.concat ", " allowed)
+                           ctx.purpose)
+                  | _ -> ());
                   let params =
                     List.map
                       (fun prm ->
@@ -1016,6 +1117,11 @@ and prim_signature = function
   | _ -> None
 
 and check_if_expr ctx st e c t el =
+  if List.exists stmt_contains_return (t @ el) then
+    fail "LINA-E-TYPE01" e.e_span
+      "return inside an expression if is refused (LINA-E-TYPE01): \
+       only reject or fall-through statements may appear in a \
+       value-position if; use a statement if for returns";
   let (s1, ct) = check_expr ctx st c Mov in
   let s1 = { s1 with borrows = st.borrows } in
   unify ctx c.e_span TBool ct;
@@ -1133,6 +1239,19 @@ and check_stmt ctx st stmt =
       let vt_is_borrow =
         match resolve_alias ctx vt with TBorrow _ -> true | _ -> false
       in
+      (* N2: let mut may never hold a borrow (reassigning it would
+         erase the borrow tracking of the new target), and a borrow
+         type may never be bound except as a direct non-mut alias. *)
+      if is_mut && (borrow_src <> None || contains_borrow_ty ctx vt) then
+        fail "LINA-E-LIN06" stmt.s_span
+          "let mut cannot bind a borrow (LINA-E-LIN06): borrows are \
+           read-only aliases and may not be reassigned";
+      if borrow_src = None || is_mut then
+        forbid_borrow_ty stmt.s_span vt;
+      (match annot with
+      | Some at when not annot_is_borrow ->
+          wellformed_ty ctx stmt.s_span ~in_data:false at
+      | _ -> ());
       if (annot_is_borrow || vt_is_borrow) && borrow_src = None then
         fail "LINA-E-LIN06" stmt.s_span
           "borrow value escapes its lexical source (LINA-E-LIN06): \
@@ -1316,6 +1435,9 @@ and check_stmt ctx st stmt =
                 (Printf.sprintf
                    "'%s' is not declared let mut (LINA-E-LIN07)" name));
           let (s, t) = check_expr ctx st e Mov in
+          if contains_borrow_ty ctx t then
+            fail "LINA-E-LIN06" e.e_span
+              "cannot assign a borrow-containing value (LINA-E-LIN06)";
           unify ctx e.e_span en.v_ty t;
           (Fell TUnit, { s with borrows = st.borrows }, TUnit)))
   | SIf (c, t, el) ->
@@ -1349,6 +1471,10 @@ and check_stmt ctx st stmt =
             then
               fail "LINA-E-TYPE01" coll.e_span "range bounds must be integers";
             (TInt, s2)
+        | EField ({ e_kind = EVar "tx"; _ }, "mint")
+          when lookup st "tx" = None ->
+            (* N7(5): flattened mint entries, consistent with lowering *)
+            (TOpaque, st)
         | _ ->
             let (s1, ct) = check_expr ctx st coll Mov in
             (match resolve_alias ctx (unwrap_borrow_ty ctx ct) with
@@ -1566,9 +1692,10 @@ let check_program (prog : program) : checked =
     prog.prog_decls;
   let validators = List.rev !validators in
   (* base ctx for schema validation *)
+  let fn_allowed : (string, string list) Hashtbl.t = Hashtbl.create 16 in
   let base_ctx =
     { types; fns; fn_names = Hashtbl.fold (fun k _ a -> k :: a) fns [];
-      purpose = "spending"; ret_ty = TBool; in_entry = false }
+      purpose = "spending"; ret_ty = TBool; in_entry = false; fn_allowed }
   in
   (* per-declaration schema validation *)
   Hashtbl.iter
@@ -1711,6 +1838,98 @@ let check_program (prog : program) : checked =
       dfs [] name;
       ignore callees)
     fns;
+  (* N6: compute each helper fn's allowed purpose set by fixpoint:
+     direct purpose-requiring operations intersect the set, and a
+     call to another fn intersects the callee's set (transitively). *)
+  let all_purposes =
+    [ "spending"; "minting"; "certifying"; "rewarding"; "voting"; "proposing" ]
+  in
+  let prim_purpose = function
+    | "own_policy" | "mint_single_token" | "authorize_mint" | "burn_only"
+    | "consume_mint" -> Some "minting"
+    | "settle_lovelace" | "settle_to" | "settle_to_tagged"
+    | "settle_to_single_input" | "authorize_spend" | "continue_state"
+    | "thread_token" -> Some "spending"
+    | _ -> None
+  in
+  let call_names_in_block stmts =
+    let rec w_expr e acc =
+      match e.e_kind with
+      | ECall ({ e_kind = EVar n; _ }, args) ->
+          List.fold_left (fun a x -> w_expr x a) (n :: acc) args
+      | ECall (({ e_kind = EField (_, m); _ } as f), args) ->
+          List.fold_left (fun a x -> w_expr x a) (m :: w_expr f acc) args
+      | ECall (f, args) -> List.fold_left (fun a x -> w_expr x a) (w_expr f acc) args
+      | EField (b, _) -> w_expr b acc
+      | EBinop (_, a, b) -> w_expr b (w_expr a acc)
+      | EUnop (_, a) -> w_expr a acc
+      | EListLit xs | ETupleLit xs -> List.fold_left (fun a x -> w_expr x a) acc xs
+      | ESome x -> w_expr x acc
+      | EDecode (_, x) -> w_expr x acc
+      | ERecordLit (_, fs) -> List.fold_left (fun a (_, x) -> w_expr x a) acc fs
+      | EIf (c, t, el) ->
+          List.fold_left (fun a s -> w_stmt s a) (w_expr c acc) (t @ el)
+      | _ -> acc
+    and w_stmt s acc =
+      match s.s_kind with
+      | SLet { value; _ } | SDestructure { value; _ } -> w_expr value acc
+      | SRequire e | SReturn e | SExpr e -> w_expr e acc
+      | SAssign (_, e) -> w_expr e acc
+      | SIf (c, t, el) ->
+          let acc = w_expr c acc in
+          let acc = List.fold_left (fun a x -> w_stmt x a) acc t in
+          (match el with Some el -> List.fold_left (fun a x -> w_stmt x a) acc el | None -> acc)
+      | SMatch (scrut, arms) ->
+          let acc = w_expr scrut acc in
+          List.fold_left
+            (fun a arm -> List.fold_left (fun a2 x -> w_stmt x a2) a arm.ma_body)
+            acc arms
+      | SFor (_, coll, body) ->
+          List.fold_left (fun a x -> w_stmt x a) (w_expr coll acc) body
+    in
+    List.fold_left (fun a s -> w_stmt s a) [] stmts
+  in
+  Hashtbl.iter (fun n _ -> Hashtbl.replace fn_allowed n all_purposes) fns;
+  let fn_fixpoint_step () =
+    let changed = ref false in
+    Hashtbl.iter
+      (fun n f ->
+        let names = call_names_in_block f.fn_body in
+        let reqs =
+          List.filter_map (fun c -> prim_purpose c) names
+        in
+        let callees =
+          List.filter
+            (fun c -> Hashtbl.mem fns c && prim_purpose c = None)
+            names
+        in
+        let cur = Hashtbl.find fn_allowed n in
+        let step1 =
+          List.fold_left
+            (fun acc p -> List.filter (fun q -> q = p) acc)
+            cur reqs
+        in
+        let step2 =
+          List.fold_left
+            (fun acc c ->
+              let allowed_c =
+                match Hashtbl.find_opt fn_allowed c with
+                | Some a -> a
+                | None -> all_purposes
+              in
+              List.filter (fun q -> List.mem q allowed_c) acc)
+            step1 callees
+        in
+        if step2 <> cur then begin
+          Hashtbl.replace fn_allowed n step2;
+          changed := true
+        end)
+      fns;
+    !changed
+  in
+  while fn_fixpoint_step () do
+    ()
+  done;
   (* consts: DFS cycle detection (H3) + topological inference of
      untyped const types (M3) *)
   let const_ctx =
@@ -1774,6 +1993,16 @@ let check_program (prog : program) : checked =
       match c.c_ty with
       | Some t ->
           wellformed_ty base_ctx c.c_span ~in_data:false t;
+          (* N5: a const is a reusable Copy value; a Linear/Affine
+             (or borrow) const could be duplicated/dropped freely *)
+          if cls_of_ty base_ctx c.c_span t <> CapCopy
+             || contains_borrow_ty base_ctx t
+          then
+            fail "LINA-E-LIN06" c.c_span
+              (Printf.sprintf
+                 "const '%s' has non-Copy type %s (LINA-E-LIN06): \
+                  consts must be Copy values"
+                 n (string_of_ty t));
           Hashtbl.replace const_known n t
       | None -> ())
     consts;
@@ -1806,6 +2035,14 @@ let check_program (prog : program) : checked =
                 | Some at -> unify const_ctx c.c_span at t; at
                 | None -> t
               in
+              if cls_of_ty const_ctx c.c_span ft <> CapCopy
+                 || contains_borrow_ty const_ctx ft
+              then
+                fail "LINA-E-LIN06" c.c_span
+                  (Printf.sprintf
+                     "const '%s' has non-Copy type %s (LINA-E-LIN06): \
+                      consts must be Copy values"
+                     n (string_of_ty ft));
               Hashtbl.replace const_known n ft;
               Hashtbl.replace const_inferred_tys n ft;
               progress := true

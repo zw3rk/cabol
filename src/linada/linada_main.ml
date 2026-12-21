@@ -217,7 +217,8 @@ let main () =
         with Cabol_linada.Linada.Ast.Refuse (code, sp, msg) ->
           Error
             [
-              D.error ~code ~message:msg ~primary:sp ~origin:D.Typing
+              D.error ~code ~message:msg ~primary:sp
+                ~origin:(Cabol_linada.Linada.Ast.origin_of_code code)
                 ~language_id:"linada" ();
             ]
       in

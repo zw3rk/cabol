@@ -11,6 +11,7 @@ module D = Cabol_backend.Diagnostic
 module U = Cabol_uplc.Uplc_ast
 module Pluc = Cabol_backend.Pluc_process
 module L = Cabol_linada.Linada
+module IR = Cabol_backend.Cardano_ir
 
 let root =
   let rec up dir n =
@@ -1172,6 +1173,437 @@ let test_h2_runtime _ =
     [ ("accept", mk datumd ~outs:[], true) ]
 
 
+
+(* ---------- N4: block-scoped let/mut shadowing must not leak ---------- *)
+
+let n4_if_let_src =
+  {|validator V {
+  datum record D @0 { beneficiary: Pkh }
+  redeemer opaque R;
+  spending validate(own: OwnInput, datum: D, redeemer: R) -> Bool {
+    let price = 1000000;
+    if false {
+      settle_lovelace(own, datum.beneficiary, 0);
+      return false;
+    } else {
+      let price = 0;
+      require(price == 0);
+    }
+    settle_lovelace(own, datum.beneficiary, price);
+    return true;
+  }
+}|}
+
+let n4_match_let_src =
+  {|validator V {
+  datum record D @0 { beneficiary: Pkh }
+  redeemer variant RR { Pay @0, Cancel @1 }
+  spending validate(own: OwnInput, datum: D, redeemer: RR) -> Bool {
+    let price = 1000000;
+    match redeemer {
+      Pay => { let price = 0; require(price == 0); }
+      Cancel => { reject(own, "cancelled"); }
+    }
+    settle_lovelace(own, datum.beneficiary, price);
+    return true;
+  }
+}|}
+
+let n4_for_mut_src =
+  {|validator V {
+  datum record D @0 { beneficiary: Pkh }
+  redeemer opaque R;
+  spending validate(own: OwnInput, datum: D, redeemer: R) -> Bool {
+    let mut total = 1000000;
+    for i in 0..3 {
+      let mut total = 0;
+      total := total + 1;
+    }
+    settle_lovelace(own, datum.beneficiary, total);
+    return true;
+  }
+}|}
+
+let n4_if_mut_src =
+  {|validator V {
+  datum record D @0 { beneficiary: Pkh }
+  redeemer opaque R;
+  spending validate(own: OwnInput, datum: D, redeemer: R) -> Bool {
+    let mut x = 1000000;
+    if true {
+      let mut x = 0;
+      x := 1;
+    }
+    settle_lovelace(own, datum.beneficiary, x);
+    return true;
+  }
+}|}
+
+let n4_for_two_mut_src =
+  {|validator V {
+  datum record D @0 { beneficiary: Pkh }
+  redeemer opaque R;
+  spending validate(own: OwnInput, datum: D, redeemer: R) -> Bool {
+    let mut a = 1000000;
+    let mut b = 0;
+    for i in 0..3 {
+      a := a + 1;
+      let mut b = 0;
+      b := b + 1;
+    }
+    settle_lovelace(own, datum.beneficiary, a + b);
+    return true;
+  }
+}|}
+
+let test_n4_scoping _ =
+  let ben = Bytes.make 28 'V' in
+  let datumd = uC 0 [ uB ben ] in
+  let mk ~outs ?(redeemer = uC 0 []) datum =
+    ctx ~inputs:[ own_input 0 [] ] ~outputs:outs ~sigs:[] ~range:full_range
+      ~redeemer ~si:(scriptinfo_spending datum) ()
+  in
+  let run2 label src cases =
+    let arts = compile_src ~path:(label ^ ".lina") src in
+    List.iter
+      (fun (clabel, data, accept) ->
+        check_case ~label:(label ^ " " ^ clabel) arts arts.uplc_text ~data ~accept)
+      cases
+  in
+  (* outer price=1000000 preserved: full pay accepts, 0/1 rejects *)
+  run2 "n4-if-let" n4_if_let_src
+    [ ("full-1000000", mk datumd ~outs:[ pay ben 1000000 ], true);
+      ("zero-paid", mk datumd ~outs:[], false);
+      ("one-paid", mk datumd ~outs:[ pay ben 1 ], false) ];
+  run2 "n4-match-let" n4_match_let_src
+    [ ("full-1000000", mk datumd ~outs:[ pay ben 1000000 ], true);
+      ("zero-paid", mk datumd ~outs:[], false);
+      ("cancel-rejects",
+       mk datumd ~redeemer:(uC 1 []) ~outs:[ pay ben 1000000 ], false) ];
+  run2 "n4-for-mut" n4_for_mut_src
+    [ ("full-1000000", mk datumd ~outs:[ pay ben 1000000 ], true);
+      ("one-paid", mk datumd ~outs:[ pay ben 1 ], false);
+      ("zero-paid", mk datumd ~outs:[], false) ];
+  run2 "n4-if-mut" n4_if_mut_src
+    [ ("full-1000000", mk datumd ~outs:[ pay ben 1000000 ], true);
+      ("one-paid", mk datumd ~outs:[ pay ben 1 ], false) ];
+  (* genuine outer a accumulates 1000000+3 while inner b shadow is
+     ignored: total must be exactly 1000003 *)
+  run2 "n4-for-2mut-shadow" n4_for_two_mut_src
+    [ ("exact-1000003", mk datumd ~outs:[ pay ben 1000003 ], true);
+      ("shadow-price-1000001", mk datumd ~outs:[ pay ben 1000001 ], false);
+      ("zero-paid", mk datumd ~outs:[], false) ]
+
+(* ---------- N7 (1)-(4): residual lowering mismatches ---------- *)
+
+let test_n7_lowering _ =
+  let ben = Bytes.make 28 'V' in
+  let datumd = uC 0 [ uB ben ] in
+  let mk ~outs ?(datum = datumd) ?(redeemer = uC 0 []) ?(mint = U.Map []) () =
+    ctx ~inputs:[ own_input 0 [] ] ~outputs:outs ~sigs:[] ~range:full_range
+      ~redeemer ~si:(scriptinfo_spending datum) ~mint ()
+  in
+  let run2 label src cases =
+    let arts = compile_src ~path:(label ^ ".lina") src in
+    List.iter
+      (fun (clabel, data, accept) ->
+        check_case ~label:(label ^ " " ^ clabel) arts arts.uplc_text ~data ~accept)
+      cases
+  in
+  (* (1) Some("abc") as Option<Bytes> *)
+  run2 "n7-opt-bytes"
+    {|validator V {
+  datum record D @0 { beneficiary: Pkh }
+  redeemer opaque R;
+  spending validate(own: OwnInput, datum: D, redeemer: R) -> Bool {
+    let m: Option<Bytes> = Some("abc");
+    match m {
+      Some(v) => { require(v == "abc"); }
+      None => { reject(own, "none"); }
+    }
+    settle_lovelace(own, datum.beneficiary, 0);
+    return true;
+  }
+}|}
+    [ ("accept", mk ~outs:[] (), true) ];
+  (* (2) tuple fn returning (Bytes, Int) *)
+  run2 "n7-tuple-bytes"
+    {|validator V {
+  datum record D @0 { beneficiary: Pkh }
+  redeemer opaque R;
+  fn pair_b() -> (Bytes, Int) { return ("abc", 1); }
+  fn consume(t: (Bytes, Int)) -> Bool { return true; }
+  spending validate(own: OwnInput, datum: D, redeemer: R) -> Bool {
+    let p = pair_b();
+    let ok = consume(p);
+    require(ok);
+    settle_lovelace(own, datum.beneficiary, 0);
+    return true;
+  }
+}|}
+    [ ("accept", mk ~outs:[] (), true) ];
+  (* (3) reject inside for with let mut accumulator *)
+  run2 "n7-for-reject"
+    {|validator V {
+  datum record D @0 { beneficiary: Pkh, code: Int }
+  redeemer opaque R;
+  fn f(x: Int) -> Bool {
+    let mut n = 0;
+    for i in 0..3 {
+      n := n + 1;
+      if x == 99 { reject("stop"); }
+    }
+    return n == 3;
+  }
+  spending validate(own: OwnInput, datum: D, redeemer: R) -> Bool {
+    let ok = f(datum.code);
+    require(ok);
+    settle_lovelace(own, datum.beneficiary, 0);
+    return true;
+  }
+}|}
+    [ ("code-0-accept", mk ~datum:(uC 0 [ uB ben; uI 0 ]) ~outs:[] (), true);
+      ("code-99-reject", mk ~datum:(uC 0 [ uB ben; uI 99 ]) ~outs:[] (), false) ];
+  (* (3b) same with two accumulators (record accumulator witness) *)
+  run2 "n7-for-reject-2mut"
+    {|validator V {
+  datum record D @0 { beneficiary: Pkh, code: Int }
+  redeemer opaque R;
+  fn f(x: Int) -> Bool {
+    let mut a = 0;
+    let mut b = 0;
+    for i in 0..3 {
+      a := a + 1;
+      b := b + 10;
+      if x == 99 { reject("stop"); }
+    }
+    return a + b == 33;
+  }
+  spending validate(own: OwnInput, datum: D, redeemer: R) -> Bool {
+    let ok = f(datum.code);
+    require(ok);
+    settle_lovelace(own, datum.beneficiary, 0);
+    return true;
+  }
+}|}
+    [ ("code-0-accept", mk ~datum:(uC 0 [ uB ben; uI 0 ]) ~outs:[] (), true);
+      ("code-99-reject", mk ~datum:(uC 0 [ uB ben; uI 99 ]) ~outs:[] (), false) ];
+  (* (4) diverging EIf as a statement *)
+  run2 "n7-diverging-eif"
+    {|validator V {
+  datum record D @0 { beneficiary: Pkh }
+  redeemer opaque R;
+  spending validate(own: OwnInput, datum: D, redeemer: R) -> Bool {
+    (if true { reject(own, "a"); } else { reject(own, "b"); });
+  }
+}|}
+    [ ("always-reject", mk ~outs:[] (), false) ];
+  (* (5) for over tx.mint uses the flattened representation *)
+  run2 "n7-txmint-for"
+    {|validator V {
+  datum record D @0 { beneficiary: Pkh }
+  redeemer opaque R;
+  spending validate(own: OwnInput, datum: D, redeemer: R) -> Bool {
+    let mut n = 0;
+    for x in tx.mint { n := n + 1; }
+    require(n == 1);
+    settle_lovelace(own, datum.beneficiary, 0);
+    return true;
+  }
+}|}
+    [ ("one-mint-entry",
+       mk ~outs:[] ~mint:(U.Map [ (uB policy_b, U.Map [ (uB (Bytes.of_string "LINA"), uI 5) ]) ]) (), true);
+      ("no-mint",
+       mk ~outs:[] (), false) ]
+
+(* ---------- N6 runtime positive: minting helper from minting ---------- *)
+
+let test_n6_runtime _ =
+  let src =
+    {|validator V {
+  redeemer opaque R;
+  fn sneak() -> PolicyId { return own_policy(); }
+  minting policy(auth: MintAuth, redeemer: R) -> Bool {
+    let p = sneak();
+    require(p == p);
+    burn_only(auth);
+    return true;
+  }
+}|}
+  in
+  let arts = compile_src ~path:"n6mint.lina" src in
+  let lina = Bytes.of_string "LINA" in
+  let mintmap q = U.Map [ (uB policy_b, U.Map [ (uB lina, uI q) ]) ] in
+  let mk ~mint =
+    ctx ~inputs:[ own_input 0 [] ] ~outputs:[] ~sigs:[] ~range:full_range
+      ~redeemer:(uC 0 []) ~si:scriptinfo_minting ~mint ()
+  in
+  List.iter
+    (fun (label, data, accept) ->
+      check_case ~label:("n6-minting " ^ label) arts arts.uplc_text ~data ~accept)
+    [ ("burn-accept", mk ~mint:(mintmap (-3)), true);
+      ("burn-none", mk ~mint:(U.Map []), false) ]
+
+(* ---------- N9 runtime: empty record literal/destructure ---------- *)
+
+let test_n9_runtime _ =
+  let ben = Bytes.make 28 'V' in
+  let datumd = uC 0 [ uB ben ] in
+  let arts =
+    compile_src ~path:"n9empty.lina"
+      {|validator V {
+  record Empty @0 { }
+  datum record D @0 { beneficiary: Pkh }
+  redeemer opaque R;
+  spending validate(own: OwnInput, datum: D, redeemer: R) -> Bool {
+    let e = Empty {};
+    let Empty {} = e;
+    settle_lovelace(own, datum.beneficiary, 0);
+    return true;
+  }
+}|}
+  in
+  check_case ~label:"n9-empty accept" arts arts.uplc_text
+    ~data:(ctx ~inputs:[ own_input 0 [] ] ~outputs:[] ~sigs:[] ~range:full_range
+             ~redeemer:(uC 0 []) ~si:(scriptinfo_spending datumd) ())
+    ~accept:true
+
+(* ---------- N10: 3-hop alias range emitted once ---------- *)
+
+let rec count_int500 e =
+  let here = match e with IR.EInt (z, _) -> if z = Z.of_int 500 then 1 else 0 | _ -> 0 in
+  let subs =
+    match e with
+    | IR.ELet (_, _, a, b, _) -> [ a; b ]
+    | IR.ECall (_, args, _) -> args
+    | IR.EUnop (_, a, _) -> [ a ]
+    | IR.EBinop (_, a, b, _) -> [ a; b ]
+    | IR.ETernop (_, a, b, c, _) -> [ a; b; c ]
+    | IR.EIf (a, b, c, _) -> [ a; b; c ]
+    | IR.EDispatch (arms, _) -> List.map (fun a -> a.IR.dispatch_body) arms
+    | IR.EMakeRecord (_, xs, _) -> xs
+    | IR.EProject (a, _, _) -> [ a ]
+    | IR.EMakeVariant (_, _, xs, _) -> xs
+    | IR.EMatchVariant (a, arms, _) -> a :: List.map (fun x -> x.IR.arm_body) arms
+    | IR.ETxInProj (_, a, _) -> [ a ]
+    | IR.ETxOutProj (p, a, _) -> a :: IR.txout_payloads p
+    | IR.EFold (spec, _) ->
+        [ spec.IR.fold_acc_init; spec.IR.fold_body ]
+        @ (match spec.IR.fold_pred with Some pr -> [ pr ] | None -> [])
+        @ (match spec.IR.fold_coll with IR.UserList u -> [ u ] | _ -> [])
+    | IR.EFindUnique (spec, _) ->
+        [ spec.IR.find_pred; spec.IR.find_body ]
+        @ (match spec.IR.find_coll with IR.UserList u -> [ u ] | _ -> [])
+    | IR.EForRange (spec, _) ->
+        [ spec.IR.for_lo; spec.IR.for_hi; spec.IR.for_acc_init; spec.IR.for_body ]
+    | IR.EMapFold (spec, _) ->
+        [ spec.IR.map_fold_map; spec.IR.map_fold_acc_init; spec.IR.map_fold_body ]
+    | IR.EValueQty (a, b, c, _) -> [ a; b; c ]
+    | IR.EValueLovelace (a, _) -> [ a ]
+    | IR.ERequire (a, _) -> [ a ]
+    | IR.EMintQty (a, b, _) -> [ a; b ]
+    | IR.EListCons (a, b, _) -> [ a; b ]
+    | IR.EListRev (a, _) -> [ a ]
+    | IR.EListAt (a, b, _) -> [ a; b ]
+    | IR.EListLen (a, _) -> [ a ]
+    | IR.EListMem (a, b, _) -> [ a; b ]
+    | IR.EMapAt (a, b, _) -> [ a; b ]
+    | IR.EMapKeys (a, _) -> [ a ]
+    | IR.EMapEntries (a, _) -> [ a ]
+    | IR.EMapLookup (a, b, _) -> [ a; b ]
+    | IR.ERedeemer _ | IR.EDatum _ | IR.EScriptInfoArg _ -> []
+    | _ -> []
+  in
+  here + List.fold_left (fun acc x -> acc + count_int500 x) 0 subs
+
+let n10_src =
+  {|validator V {
+  type B1 = Bps range 10..500;
+  type B2 = B1;
+  type B3 = B2;
+  datum record D @0 { beneficiary: Pkh, w: B3 }
+  redeemer opaque R;
+  spending validate(own: OwnInput, datum: D, redeemer: R) -> Bool {
+    settle_lovelace(own, datum.beneficiary, 0);
+    return true;
+  }
+}|}
+
+let test_n10_alias_once _ =
+  (* IR-level: the 500 bound constant appears exactly once *)
+  (match L.program_of_source ~path:"n10.lina" n10_src with
+   | Error ds ->
+       assert_failure ("n10: " ^ String.concat "; " (List.map D.to_string ds))
+   | Ok prog ->
+       let total =
+         List.fold_left (fun acc f -> acc + count_int500 f.IR.fn_body)
+           (count_int500 prog.IR.body) prog.IR.fns
+       in
+       assert_equal ~msg:"n10: range bound 500 emitted once" 1 total);
+  let ben = Bytes.make 28 'V' in
+  let arts = compile_src ~path:"n10.lina" n10_src in
+  let mk w =
+    ctx ~inputs:[ own_input 0 [] ] ~outputs:[] ~sigs:[] ~range:full_range
+      ~redeemer:(uC 0 [])
+      ~si:(scriptinfo_spending (uC 0 [ uB ben; uI w ])) ()
+  in
+  List.iter
+    (fun (label, w, accept) ->
+      check_case ~label:("n10 " ^ label) arts arts.uplc_text ~data:(mk w) ~accept)
+    [ ("in-range-500", 500, true);
+      ("in-range-10", 10, true);
+      ("above-range-501", 501, false);
+      ("below-range-9", 9, false) ]
+
+(* ---------- CLI regression probes for rejected N-findings ---------- *)
+
+let cli_check_src _label src =
+  let path = Filename.temp_file "linada_n" ".lina" in
+  (try
+     let oc = open_out_bin path in
+     output_string oc src;
+     close_out oc
+   with _ -> ());
+  let (code, text) = run_cli [ "check"; path ] in
+  ignore (try Sys.remove path with _ -> ());
+  (code, text)
+
+let test_n_cli _ =
+  let spend1 body =
+    "validator V { datum record D @0 { beneficiary: Pkh, pol: PolicyId } "
+    ^ "redeemer opaque R; spending validate(own: OwnInput, datum: D, redeemer: R) -> Bool { "
+    ^ body ^ " } }"
+  in
+  let cases =
+    [ ("n1", "LINA-E-TYPE01",
+       spend1 "let leaked: Data = Some(own); settle_lovelace(own, datum.beneficiary, 0); return true;");
+      ("n2", "LINA-E-LIN06",
+       spend1 "let s = Some(&own); settle_lovelace(own, datum.beneficiary, 0); return true;");
+      ("n3", "LINA-E-TYPE01",
+       spend1 "let u = if true { settle_lovelace(own, datum.beneficiary, 0); return false; } else { settle_lovelace(own, datum.beneficiary, 0); }; return true;");
+      ("n5", "LINA-E-LIN06",
+       "validator V { linear record Ticket @0 { id: Int } const FREE: Ticket = Ticket { id: 7 }; datum record D @0 { beneficiary: Pkh } redeemer opaque R; spending validate(own: OwnInput, datum: D, redeemer: R) -> Bool { settle_lovelace(own, datum.beneficiary, 0); return true; } }");
+      ("n6", "LINA-E-PURP01",
+       "fn sneak() -> PolicyId { return own_policy(); } validator V { datum record D @0 { beneficiary: Pkh } redeemer opaque R; spending validate(own: OwnInput, datum: D, redeemer: R) -> Bool { let p = sneak(); settle_lovelace(own, datum.beneficiary, 0); require(p == p); return true; } }");
+      ("n7mint", "LINA-E-TYPE01",
+       spend1 "let m = tx.mint; settle_lovelace(own, datum.beneficiary, 0); return true;") ]
+  in
+  List.iter
+    (fun (label, code, src) ->
+      let (rc, text) = cli_check_src label src in
+      assert_bool (label ^ ": CLI check nonzero") (rc <> 0);
+      assert_bool
+        (Printf.sprintf "%s: CLI output contains %s (got %s)" label code text)
+        (includes text code))
+    cases;
+  (* N9: CLI check path surfaces the parse diagnostic code *)
+  let (rc, text) =
+    cli_check_src "n9parse"
+      (spend1 "let u = if true { require(true); }; settle_lovelace(own, datum.beneficiary, 0); return true;")
+  in
+  assert_bool "n9: CLI nonzero on parse error" (rc <> 0);
+  assert_bool "n9: CLI parse code" (includes text "LINA-E-PARSE")
+
 let suite =
   "linada_lower" >::: [
     "compile all" >:: test_compile_all;
@@ -1187,6 +1619,12 @@ let suite =
     "C5 for accumulators" >:: test_for_accumulators;
     "C6 params+alias guards" >:: test_alias_params_guards;
     "H2 runtime (Option/Tuple/tx/helpers)" >:: test_h2_runtime;
+    "N4 scoping Eval==pluc" >:: test_n4_scoping;
+    "N7 lowering Eval==pluc" >:: test_n7_lowering;
+    "N6 minting runtime" >:: test_n6_runtime;
+    "N9 empty record runtime" >:: test_n9_runtime;
+    "N10 alias once + Eval==pluc" >:: test_n10_alias_once;
+    "N CLI rejects" >:: test_n_cli;
   ]
 
 let () = run_test_tt_main suite
