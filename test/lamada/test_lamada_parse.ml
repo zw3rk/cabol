@@ -44,7 +44,22 @@ let test_roundtrip _ =
       let p2 = forms_of text in
       assert_equal p.A.prog_name p2.A.prog_name ~msg:name;
       assert_equal (List.length p.A.prog_decls) (List.length p2.A.prog_decls)
-        ~msg:(name ^ " decl count after pp round-trip"))
+        ~msg:(name ^ " decl count after pp round-trip");
+      (* structural equality modulo spans/ids *)
+      let rec eq_sx a b =
+        match (a.A.sx_node, b.A.sx_node) with
+        | A.SInt x, A.SInt y -> Z.equal x y
+        | A.SBytes x, A.SBytes y -> Bytes.equal x y
+        | A.SStr x, A.SStr y -> x = y
+        | A.SBool x, A.SBool y -> x = y
+        | A.SIdent x, A.SIdent y -> x = y
+        | A.SDefRef x, A.SDefRef y -> x = y
+        | A.SList xs, A.SList ys ->
+            List.length xs = List.length ys && List.for_all2 eq_sx xs ys
+        | _ -> false
+      in
+      assert_bool (name ^ " structural round-trip")
+        (List.for_all2 eq_sx p.A.prog_decls p2.A.prog_decls))
     [
       "vesting.lama"; "escrow.lama"; "mint_policy.lama";
       "treasury_split.lama"; "payout_invariants.lama";
@@ -67,6 +82,18 @@ let test_lexicals _ =
   | _ -> assert_failure "hex literal shapes");
   expect_refuse "LAMA-E-HEX" "0x123";
   expect_refuse "LAMA-E-HEX" "0xzz";
+  (* MED-2/HIGH-4: trailing garbage after #x / #\\ and line numbers *)
+  expect_refuse "LAMA-E-HEX" "#x123zzz";
+  expect_refuse "LAMA-E-LEX" "#\\aXYZ";
+  expect_refuse "LAMA-E-PARSE" "(define x 1]";
+  expect_refuse "LAMA-E-PARSE" "[define x 1)";
+  ignore (forms_of "(module t (define x 1) #;(define y 2))");
+  (try
+     ignore (Cabol_lamada.Lamada.Lex.read_all ~path:"<t>" "ok\n#x123zzz");
+     assert_failure "expected hex refusal on line 2"
+   with A.Refuse (c, sp, _m) ->
+     assert_equal "LAMA-E-HEX" c;
+     assert_equal 2 sp.Cabol_backend.Diagnostic.line_start);
   (* identifiers with digits/underscores/separators *)
   let fs2 = Cabol_lamada.Lamada.Lex.read_all ~path:"<t>" "1_000_000 -42" in
   (match List.map (fun s -> s.A.sx_node) fs2 with

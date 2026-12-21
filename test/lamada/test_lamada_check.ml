@@ -15,7 +15,14 @@ let ok_src src =
   assert_bool
     (Printf.sprintf "expected clean check, got %s"
        (String.concat "; " (List.map Cabol_backend.Diagnostic.to_string ds)))
-    (not (Cabol_backend.Diagnostic.has_error ds) && ck <> None)
+    (not (Cabol_backend.Diagnostic.has_error ds) && ck <> None);
+  (* LOW-1: every check-ok case must also lower cleanly (wire types) *)
+  (match Cabol_lamada.Lamada.program_of_source ~path:"<test>" src with
+  | Ok _ -> ()
+  | Error eds ->
+      assert_failure
+        (Printf.sprintf "expected clean lowering, got %s"
+           (String.concat "; " (List.map Cabol_backend.Diagnostic.to_string eds))))
 
 let hex28 c = "0x" ^ String.make 56 c
 
@@ -112,11 +119,8 @@ let test_nominal _ =
   ;
   assert_bool "int passed as lovelace without conversion refused"
     (has_code "LAMA-E-TYPE"
-       (spend_wrap
-          "(= (paid-to " ^ hex28 'a' ^ ") ((lambda (x) x) 5))" |> fun _ ->
-           "(module t (define (g (x int)) (ann x lovelace)) 
-            (define-validator t spending ((datum data) (redeemer data)) (= (g 1) 0)))")
-    )
+       "(module t (define (g (x int)) (ann x lovelace)) \
+        (define-validator t spending ((datum data) (redeemer data)) (= (g 1) 0)))")
 
 let test_recursion_and_match _ =
   assert_bool "self-recursive define refused"
@@ -126,11 +130,10 @@ let test_recursion_and_match _ =
   ;
   assert_bool "non-exhaustive match refused"
     (has_code "LAMA-E-MATCH"
-       (spend_wrap "(match redeemer ((go) #t))" |> fun _ ->
-            "(module t (define-record d0 0 (x int)) 
-             (define-variant r0 (go 0) (stop 1)) 
-             (define-validator t spending ((datum d0) (redeemer r0)) 
-               (match redeemer ((go) #t))))"))
+       "(module t (define-record d0 0 (x int)) \
+        (define-variant r0 (go 0) (stop 1)) \
+        (define-validator t spending ((datum d0) (redeemer r0)) \
+          (match redeemer ((go) #t))))")
   ;
   (* decode vs ann: projecting from opaque data refused *)
   assert_bool "opaque projection refused"
@@ -169,6 +172,133 @@ let test_reserved_and_names _ =
   assert_bool "duplicate let binder"
     (has_code "LAMA-E-DUP" (spend_wrap "(let ((x 1) (x 2)) #t)"))
 
+let refused src =
+  let (ds, ck) = Cabol_lamada.Lamada.check_source ~path:"<test>" src in
+  Cabol_backend.Diagnostic.has_error ds || ck = None
+
+let test_crit1_loops _ =
+  (* range else must literally be acc *)
+  assert_bool "range else (+ acc 100) refused"
+    (refused (spend_wrap "(= (letrec ((loop (lambda (i acc) (if (< i 4) (loop (+ i 1) (+ acc i)) (+ acc 100))))) (loop 0 0)) 106)"));
+  (* range multi-acc refused in v1 *)
+  assert_bool "range multi-acc refused"
+    (refused (spend_wrap "(= (letrec ((loop (lambda (i a b) (if (< i 4) (loop (+ i 1) a b) a)))) (loop 0 0 0)) 0)"));
+  (* list nil body must be single acc ident *)
+  ok_src (spend_wrap "(= (letrec ((loop (lambda (xs acc) (match-list xs ((nil) acc) ((cons h t) (loop t (+ acc 1))))))) (loop (tx/signatories) 0)) 0)");
+  assert_bool "list nil multi-expr refused"
+    (refused (spend_wrap "(= (letrec ((loop (lambda (xs acc) (match-list xs ((nil) (require! #f \"x\") acc) ((cons h t) (loop t (+ acc 1))))))) (loop (tx/signatories) 0)) 0)"));
+  (* xs capture in update refused *)
+  assert_bool "list xs capture refused"
+    (refused (spend_wrap "(= (letrec ((loop (lambda (xs acc) (match-list xs ((nil) acc) ((cons h t) (loop t (+ acc (length xs)))))))) (loop (tx/signatories) 0)) 0)"));
+  (* bogus arm names refused *)
+  assert_bool "bogus list arms refused"
+    (refused (spend_wrap "(= (letrec ((loop (lambda (xs acc) (match-list xs ((foo) acc) ((bar h t) (loop t (+ acc 1))))))) (loop (tx/signatories) 0)) 0)"));
+  (* cons-first order accepted *)
+  ok_src (spend_wrap "(= (letrec ((loop (lambda (xs acc) (match-list xs ((cons h t) (loop t (+ acc 1))) ((nil) acc))))) (loop (tx/signatories) 0)) 0)");
+  (* duplicate loop params refused *)
+  assert_bool "dup range params refused"
+    (has_code "LAMA-E-DUP" (spend_wrap "(= (letrec ((loop (lambda (i i) (if (< i 4) (loop (+ i 1) i) i)))) (loop 0 0)) 0)"))
+
+let test_crit5_6_wire _ =
+  ok_src (spend_wrap ("(= (bytes-length (blake2b-224 " ^ hex28 'a' ^ ")) 28)"));
+  assert_bool "sha2-224 renamed away"
+    (has_code "LAMA-E-NAME" (spend_wrap ("(= (bytes-length (sha2-224 " ^ hex28 'a' ^ ")) 28)")));
+  (* 2-arg foldl callback (CRIT-6 crash) *)
+  ok_src (spend_wrap "(= (foldl (lambda (e acc) (+ acc 1)) 0 (tx/signatories)) 0)");
+  ok_src (spend_wrap "(= (foldl (lambda (e acc idx) (+ acc idx)) 0 (tx/signatories)) 0)");
+  (* 0-arg callbacks for any?/every?/find-unique refused cleanly *)
+  assert_bool "0-arg any? callback refused"
+    (has_code "LAMA-E-ARITY" (spend_wrap "(any? (lambda () #t) (tx/signatories))"));
+  assert_bool "0-arg find-unique callback refused"
+    (has_code "LAMA-E-ARITY" (spend_wrap "(= (find-unique (lambda () #t) (tx/signatories)) 0x00)"));
+  (* combinator return unification *)
+  assert_bool "fold-mint bad return refused"
+    (refused ("(module t (define-validator t minting ((redeemer data)) (= (fold-mint (lambda (m acc) #t) 0) 0)))"));
+  assert_bool "fold-outputs bad return refused"
+    (refused (spend_wrap "(= (fold-outputs (lambda (o acc) #t) 0) 0)"));
+  assert_bool "fold-range bad lo refused"
+    (refused (spend_wrap "(= (fold-range (lambda (i acc) (+ acc 1)) 0 #t 3) 0)"));
+  assert_bool "find-unique non-bool pred refused"
+    (refused (spend_wrap "(= (find-unique (lambda (s) 1) (tx/signatories)) 0x00)"));
+  (* wire alignments through lowering (ok_src lowers) *)
+  ok_src ("(module t (define-param b bytes) (define-validator t spending ((datum data) (redeemer data)) (signed-by? (bytes->pkh b))))");
+  ok_src (spend_wrap ("(signed-by? (bytes->pkh " ^ hex28 'c' ^ "))"));
+  ok_src (spend_wrap ("(let ((o (first (tx/outputs)))) (signed-by? (tx-out-payment-pkh o)))"));
+  ok_src (spend_wrap "(= (value-lovelace (tx-out-value (first (tx/outputs)))) 0)");
+  ok_src (spend_wrap "(= (value-qty (tx-out-value (first (tx/outputs))) (first (tx/signatories)) 0x544b4e) 0)");
+  ok_src ("(module t (define (mul (a bls-ml-result) (b bls-ml-result)) (bls-mul-ml-result a b)) (define-validator t spending ((datum data) (redeemer data)) #t))")
+
+let test_macro_combinator _ =
+  ok_src ("(module t (define-syntax-rule (signed-any) (any? (lambda (s) #t) (tx/signatories))) (define-validator t spending ((datum data) (redeemer data)) (signed-any)))")
+
+let test_high1_shadowing _ =
+  (* value definitions *)
+  ok_src ("(module t (define answer 42) (define-validator t spending ((datum data) (redeemer data)) (= answer 42)))");
+  (* helper param shadows top-level helper of same name *)
+  ok_src ("(module t (define helper 999) (define (f (helper int)) (= helper 5)) (define-validator t spending ((datum data) (redeemer data)) (f 5)))");
+  (* lexical shadowing of builtin is consistent check+lower *)
+  ok_src (spend_wrap ("(let ((signed-by? (lambda ((x pkh)) #t))) (signed-by? " ^ hex28 'a' ^ "))"))
+
+let test_high3_5 _ =
+  assert_bool "recursive record refused"
+    (has_code "LAMA-E-CODEC" "(module t (define-record r 0 (x r)) (define-validator t spending ((d r) (r data)) #t))");
+  assert_bool "mutual recursion refused"
+    (has_code "LAMA-E-CODEC" "(module t (define-record a 0 (x b)) (define-record b 0 (y a)) (define-validator t spending ((d a) (r data)) #t))");
+  assert_bool "BLS record field refused"
+    (has_code "LAMA-E-CODEC" "(module t (define-record r 0 (x bls-g1)) (define-validator t spending ((d r) (r data)) #t))");
+  assert_bool "BLS param refused"
+    (has_code "LAMA-E-CODEC" "(module t (define-param g bls-g1) (define-validator t spending ((d data) (r data)) #t))");
+  assert_bool "BLS decode refused"
+    (has_code "LAMA-E-CODEC" (spend_wrap "(ann (decode bls-g1 datum) bls-g1)"));
+  (* HIGH-5: unannotated binders default to data strictly *)
+  let (ds, ck) = Cabol_lamada.Lamada.check_source ~path:"<test>"
+      "(module t (define-variant other (aa 0 (x int))) (define-record trade 0 (x int)) (define-validator t spending (datum redeemer) #t))" in
+  assert_bool "unannotated checks" (not (Cabol_backend.Diagnostic.has_error ds) && ck <> None);
+  (match ck with
+  | Some ck ->
+      assert_equal (Cabol_lamada.Lamada.Ast.string_of_ty ck.Cabol_lamada.Lamada.Check.ck_validator.Cabol_lamada.Lamada.Check.v_redeemer_ty) "data";
+      assert_equal (Cabol_lamada.Lamada.Ast.string_of_ty ck.Cabol_lamada.Lamada.Check.ck_validator.Cabol_lamada.Lamada.Check.v_datum_ty) "data"
+  | None -> assert_failure "ck")
+
+let test_high4_lines _ =
+  let src = "(module t\n  (define-validator t spending ((datum data) (redeemer data)) nosuchname))" in
+  let (ds, _) = Cabol_lamada.Lamada.check_source ~path:"<test>" src in
+  assert_bool "diag on line 2 (1-based)"
+    (List.exists (fun d -> match d.Cabol_backend.Diagnostic.primary with Some sp -> sp.Cabol_backend.Diagnostic.line_start = 2 | None -> false) ds)
+
+let test_high6_nominal _ =
+  assert_bool "ann lovelace + huge literal refused"
+    (has_code "LAMA-E-RANGE" (spend_wrap "(= (+ (ann 0 lovelace) 99999999999999999999) 0)"));
+  ok_src ("(module t (define-param pot lovelace) (define-validator t spending ((datum data) (redeemer data)) (and (= (+ 1 pot) pot) (= (+ pot 1) pot))))");
+  assert_bool "pkh = script-hash refused"
+    (has_code "LAMA-E-TYPE" ("(module t (define-param h pkh) (define-param s script-hash) (define-validator t spending ((datum data) (redeemer data)) (= h s)))"));
+  assert_bool "bytes=? cross-hash refused"
+    (has_code "LAMA-E-TYPE" ("(module t (define-param h pkh) (define-param s script-hash) (define-validator t spending ((datum data) (redeemer data)) (bytes=? h s)))"));
+  assert_bool "< on bools refused"
+    (has_code "LAMA-E-TYPE" (spend_wrap "(< #t #f)"));
+  ok_src ("(module t (define (f (g bls-g1)) (ann g bls-g1)) (define-validator t spending ((datum data) (redeemer data)) #t))")
+
+let test_med_low _ =
+  (* MED-3 parenthesised collections *)
+  ok_src (spend_wrap "(any? (lambda (s) #t) (tx/signatories))");
+  assert_bool "foldl over (tx/mint) refused friendly"
+    (refused (spend_wrap "(= (foldl (lambda (e acc) acc) 0 (tx/mint)) 0)"));
+  (* MED-5 bare compound variant field *)
+  ok_src ("(module t (define-variant v (a 0 (list int))) (define-validator t spending ((datum data) (redeemer v)) #t))");
+  (* MED-6 unknown top-level *)
+  assert_bool "unknown top-level refused"
+    (has_code "LAMA-E-PARSE" "(module t (define-pram x int) (define-validator t spending ((datum data) (redeemer data)) #t))");
+  (* MED-6 list-ref non-list *)
+  assert_bool "list-ref non-list refused"
+    (has_code "LAMA-E-TYPE" (spend_wrap "(= (list-ref 5 0) 0)"));
+  (* CRIT-4 depth *)
+  assert_bool "deep schema refused"
+    (has_code "LAMA-E-CODEC" "(module t (define-param x (list (list (list (list (list (list (list (list (list int)))))))))) (define-validator t spending ((datum data) (redeemer data)) #t))");
+  (* LOW-1 invariant must be Bool *)
+  assert_bool "non-bool invariant refused"
+    (refused "(module t (define-invariant inv 5) (define-validator t spending ((datum data) (redeemer data)) #t))");
+  ok_src "(module t (define-invariant inv #t) (define-validator t spending ((datum data) (redeemer data)) #t))"
+
 let () =
   run_test_tt_main
     ("lamada_check" >:::
@@ -181,4 +311,12 @@ let () =
        "recursion/match/codec" >:: test_recursion_and_match;
        "tail loops" >:: test_loops_check;
        "reserved/dup/name" >:: test_reserved_and_names;
+       "CRIT-1 tail loops" >:: test_crit1_loops;
+       "CRIT-5/6 wire+combinators" >:: test_crit5_6_wire;
+       "HIGH-1 shadowing/value defs" >:: test_high1_shadowing;
+       "CRIT-2 macro combinator" >:: test_macro_combinator;
+       "HIGH-3/5 cycles+BLS+infer" >:: test_high3_5;
+       "HIGH-4 line numbers" >:: test_high4_lines;
+       "HIGH-6 nominal safety" >:: test_high6_nominal;
+       "MED/LOW regressions" >:: test_med_low;
      ])

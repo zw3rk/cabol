@@ -153,7 +153,8 @@ let rec ty_equal a b =
   | _, TVar _ -> false
   | TInt, TInt | TBool, TBool | TBytes, TBytes | THash32, THash32
   | TAssetName, TAssetName | TPosix, TPosix | TUnit, TUnit | TOpaque, TOpaque
-  | TLovelace, TLovelace | TBps, TBps -> true
+  | TLovelace, TLovelace | TBps, TBps | TBls_g1, TBls_g1 | TBls_g2, TBls_g2
+    | TBls_ml, TBls_ml -> true
   | THash28_nom x, THash28_nom y -> x = y
   | TList x, TList y -> ty_equal x y
   | TOption x, TOption y -> ty_equal x y
@@ -195,11 +196,45 @@ let len_check_literal sp ty b =
           (Printf.sprintf "asset-name literal exceeds 32 bytes (got %d)" len)
   | _ -> ()
 
+let rec contains_bls = function
+  | TBls_g1 | TBls_g2 | TBls_ml -> true
+  | TList t | TOption t -> contains_bls t
+  | TMap (a, b) -> contains_bls a || contains_bls b
+  | TTuple ts -> List.exists contains_bls ts
+  | _ -> false
+
+let reject_bls_data sp ty =
+  if contains_bls (prune ty) then
+    refuse "LAMA-E-CODEC" sp
+      "BLS types have no Data encoding and are refused in Data positions"
+
+let rec schema_depth_of ctx ty visited =
+  match prune ty with
+  | TList t | TOption t -> 1 + schema_depth_of ctx t visited
+  | TMap (a, b) -> 1 + max (schema_depth_of ctx a visited) (schema_depth_of ctx b visited)
+  | TTuple ts ->
+      1 + (match ts with [] -> 0 | _ -> List.fold_left max 0 (List.map (fun t -> schema_depth_of ctx t visited) ts))
+  | TRecord_ref n ->
+      if List.mem n visited then 0
+      else (match record_of_name ctx n with
+        | Some ri -> 1 + (match ri.ri_fields with [] -> 0 | _ -> List.fold_left max 0 (List.map (fun f -> schema_depth_of ctx f.fi_ty (n :: visited)) ri.ri_fields))
+        | None -> 0)
+  | TVariant_ref n ->
+      if List.mem n visited then 0
+      else (match variant_of_name ctx n with
+        | Some vi -> 1 + (match vi.vi_arms with [] -> 0 | _ -> List.fold_left max 0 (List.map (fun a -> match a.ai_fields with [] -> 0 | _ -> List.fold_left max 0 (List.map (fun f -> schema_depth_of ctx f.fi_ty (n :: visited)) a.ai_fields)) vi.vi_arms))
+        | None -> 0)
+  | _ -> 0
+
+let reject_deep_schema ctx sp ty =
+  if schema_depth_of ctx ty [] > 8 then
+    refuse "LAMA-E-CODEC" sp "schema nesting depth exceeds 8"
+
 (* ---------- type surface parsing ---------- *)
 
 let rec parse_ty ctx sx =
   match sx.sx_node with
-  | SIdent n -> (
+  | SIdent n | SDefRef n -> (
       match Lamada_prelude.scalar_ty n with
       | Some t -> t
       | None ->
@@ -219,7 +254,7 @@ let rec parse_ty ctx sx =
   | _ -> refuse "LAMA-E-TYPE" sx.sx_span "malformed type"
 
 let parse_binder ctx = function
-  | { sx_node = SIdent n; _ } -> (n, None)
+  | { sx_node = SIdent n; _ } | { sx_node = SDefRef n; _ } -> (n, None)
   | { sx_node = SList [ nm; t ]; _ } -> (
       match name_of nm with
       | Some n -> (n, Some (parse_ty ctx t))
@@ -231,8 +266,8 @@ let parse_binder ctx = function
   | sx -> refuse "LAMA-E-PARSE" sx.sx_span "malformed binder"
 
 let binder_name_of = function
-  | { sx_node = SIdent n; _ } -> n
-  | { sx_node = SList ({ sx_node = SIdent n; _ } :: _); _ } -> n
+  | { sx_node = SIdent n; _ } | { sx_node = SDefRef n; _ } -> n
+  | { sx_node = SList (({ sx_node = SIdent n; _ } | { sx_node = SDefRef n; _ }) :: _); _ } -> n
   | sx -> refuse "LAMA-E-PARSE" sx.sx_span "malformed binder"
 
 let rec mentions_name name sx =
@@ -360,10 +395,13 @@ and check_ident ctx env ~lambda_ok sx n is_defref =
 and ary0_builtin_ty ctx sp n =
   match n with
   | "tx/signatories" -> Some (TList TBytes)
-  | "tx/inputs" | "tx/ref-inputs" | "tx/outputs" | "tx/certs" | "tx/withdrawals"
-  | "tx/votes" | "tx/proposals" | "tx/redeemers" | "tx/datums" ->
+  | "tx/inputs" | "tx/ref-inputs" | "tx/outputs" | "tx/certs" | "tx/proposals" ->
       Some (TList TOpaque)
-  | "tx/mint" -> Some TOpaque
+  | "tx/withdrawals" -> Some (TMap (TOpaque, TInt))
+  | "tx/votes" -> Some (TMap (TOpaque, TMap (TOpaque, TOpaque)))
+  | "tx/redeemers" -> Some (TMap (TOpaque, TOpaque))
+  | "tx/datums" -> Some (TMap (THash32, TOpaque))
+  | "tx/mint" -> Some (TMap (TBytes, TMap (TBytes, TInt)))
   | "tx/fee" -> Some TLovelace
   | "tx/id" -> Some THash32
   | "tx/validity-range" -> Some TOpaque
@@ -711,11 +749,13 @@ and try_range_loop ctx env sx loop_name lam body =
   let params =
     match list_of params_sx with Some ps -> ps | None -> fail_loop_none ()
   in
-  if List.length params < 2 then fail_loop_none ();
+  if List.length params <> 2 then fail_loop_none ();
   let index_sx = List.nth params 0 in
-  let index_name = binder_name_of index_sx in
+  let (index_name, _) = parse_binder ctx index_sx in
   let acc_sxs = List.tl params in
-  let acc_names = List.map binder_name_of acc_sxs in
+  let acc_names = List.map (fun a -> fst (parse_binder ctx a)) acc_sxs in
+  if_has_dups (index_name :: acc_names) sx.sx_span;
+  if index_name = List.hd acc_names then fail_loop_none ();
   (* body must be a single call (loop lo init...) as final expr; preceding
      exprs checked as unit via check_body on the whole letrec? We check
      only when body is exactly one call, else not a loop shape. *)
@@ -778,19 +818,15 @@ and try_range_loop ctx env sx loop_name lam body =
                           let t = check_expr ctx lam_env ~expected:(Some aty) ~lambda_ok:false upd in
                           unify sx.sx_span t aty)
                         updates acc_tys;
-                      (* else branch must be accs pack: for 1 acc it is the acc;
-                         for >1 it must be (make-... a b) or accs in a record
-                         constructor form; accept any expr of result ty *)
-                      let result_ty =
-                        if List.length acc_tys = 1 then List.hd acc_tys
-                        else TTuple acc_tys
-                      in
+                      (* single accumulator (v1): else must be literally the acc *)
+                      (match else_e.sx_node with
+                      | SIdent en when en = List.hd acc_names -> ()
+                      | _ -> fail_loop_none ());
+                      let result_ty = List.hd acc_tys in
                       let else_ty =
                         check_expr ctx lam_env ~expected:(Some result_ty) ~lambda_ok:false else_e
                       in
-                      (match result_ty with
-                      | TTuple _ -> ()
-                      | _ -> unify sx.sx_span else_ty result_ty);
+                      unify sx.sx_span else_ty result_ty;
                       Hashtbl.replace ctx.tys if_sx.sx_id TBool;
                       Some
                         (Range_loop
@@ -841,10 +877,11 @@ and try_list_loop ctx env sx loop_name lam body =
   let params =
     match list_of params_sx with Some ps -> ps | None -> fail_loop_none ()
   in
-  if List.length params < 2 then fail_loop_none ();
-  let xs_name = binder_name_of (List.nth params 0) in
+  if List.length params <> 2 then fail_loop_none ();
+  let (xs_name, _) = parse_binder ctx (List.nth params 0) in
   let acc_sxs = List.tl params in
-  let acc_names = List.map binder_name_of acc_sxs in
+  let acc_names = List.map (fun a -> fst (parse_binder ctx a)) acc_sxs in
+  if_has_dups (xs_name :: acc_names) sx.sx_span;
   (match body with
   | [ call ] -> (
       match call_parts call with
@@ -858,24 +895,42 @@ and try_list_loop ctx env sx loop_name lam body =
               | Some (hh :: scrut :: arms) when name_of hh = Some "match-list" -> (
                   if name_of scrut <> Some xs_name then fail_loop_none ();
                   if count_mentions loop_name ml <> 1 then fail_loop_none ();
-                  let (nil_body, cons_pat, cons_body) =
-                    match arms with
-                    | [ nil_arm; cons_arm ] -> (
-                        match (list_of nil_arm, list_of cons_arm) with
-                        | Some (_nil_pat :: nil_b), Some (cons_p :: cons_b) ->
-                            (nil_b, cons_p, cons_b)
-                        | _ -> fail_loop_none ())
+                  if List.length arms <> 2 then fail_loop_none ();
+                  let arm_parts arm =
+                    match list_of arm with
+                    | Some (pat :: body) -> (
+                        match list_of pat with
+                        | Some (h :: binders) -> Some (h, binders, body)
+                        | _ -> None)
+                    | _ -> None
+                  in
+                  let parts = List.map arm_parts arms in
+                  let find_arm want =
+                    List.find_opt
+                      (fun pr -> match pr with Some (h, _, _) -> name_of h = Some want | None -> false)
+                      parts
+                  in
+                  let (nil_body, cons_pat, cons_body, cons_binders) =
+                    match (find_arm "nil", find_arm "cons") with
+                    | Some (Some (_, [], nil_b)), Some (Some (ch, cb, cons_b)) ->
+                        (nil_b, ch, cons_b, cb)
                     | _ -> fail_loop_none ()
                   in
-                  ignore nil_body;
+                  ignore cons_pat;
                   let (head_name, tail_name) =
-                    match list_of cons_pat with
-                    | Some (_ :: [ hd; tl ]) ->
-                        (binder_name_of hd, binder_name_of tl)
-                    | Some (_ :: [ hd; tl; _ ]) ->
-                        (binder_name_of hd, binder_name_of tl)
+                    match cons_binders with
+                    | [ hd; tl ] ->
+                        let hn = fst (parse_binder ctx hd) in
+                        let tn = fst (parse_binder ctx tl) in
+                        if hn = tn then fail_loop_none ();
+                        (hn, tn)
                     | _ -> fail_loop_none ()
                   in
+                  if_has_dups [ head_name; tail_name ] sx.sx_span;
+                  (match nil_body with
+                  | [ e ] -> (match e.sx_node with SIdent en when en = List.hd acc_names -> () | _ -> fail_loop_none ())
+                  | _ -> fail_loop_none ());
+                  
                   (* cons body: single tail loop call; tail used once *)
                   (match cons_body with
                   | [ loop_call ] -> (
@@ -901,10 +956,10 @@ and try_list_loop ctx env sx loop_name lam body =
                                   "list tail loop requires a list collection"
                           in
                           let acc_tys = List.map (fun _ -> ty_var ()) acc_names in
+                          List.iter (fun upd -> if mentions_name xs_name upd then fail_loop_none ()) updates;
                           let lam_env =
                             (head_name, BVar elem_ty)
                             :: (tail_name, BVar coll_ty)
-                            :: (xs_name, BVar coll_ty)
                             :: List.fold_left2
                                  (fun e n t -> (n, BVar t) :: e)
                                  env acc_names acc_tys
@@ -925,20 +980,15 @@ and try_list_loop ctx env sx loop_name lam body =
                               in
                               unify sx.sx_span t aty)
                             updates acc_tys;
-                          let result_ty =
-                            if List.length acc_tys = 1 then List.hd acc_tys
-                            else TTuple acc_tys
-                          in
+                          let result_ty = List.hd acc_tys in
                           (match nil_body with
                           | [ e ] ->
                               let t =
                                 check_expr ctx lam_env ~expected:(Some result_ty)
                                   ~lambda_ok:false e
                               in
-                              (match result_ty with
-                              | TTuple _ -> ()
-                              | _ -> unify sx.sx_span t result_ty)
-                          | _ -> ());
+                              unify sx.sx_span t result_ty
+                          | _ -> fail_loop_none ());
                           Some
                             (List_loop
                                {
@@ -977,6 +1027,8 @@ and check_decode ctx env sx args =
   match args with
   | [ ty_sx; e ] ->
       let t = parse_ty ctx ty_sx in
+      reject_bls_data sx.sx_span t;
+      reject_deep_schema ctx sx.sx_span t;
       let et = check_expr ctx env ~expected:(Some TOpaque) ~lambda_ok:false e in
       (match prune et with
       | TOpaque -> ()
@@ -999,7 +1051,7 @@ and check_match ctx env ~expected sx args =
               "cannot match on an unannotated value; decode/ann to a variant type first"
         | TOpaque ->
             refuse "LAMA-E-CODEC" scrut.sx_span
-              "match on opaque data refused: use (decode VariantType e) or (ann e VariantType) first"
+              "match on opaque data refused: use (decode VariantType e) first"
         | _ ->
             refuse "LAMA-E-MATCH" scrut.sx_span
               (Printf.sprintf "match scrutinee must be a variant (got %s)" (string_of_ty st))
@@ -1204,52 +1256,65 @@ and check_call_named ctx env ~expected sx h args =
     | None -> refuse "LAMA-E-PARSE" h.sx_span "call head must be a name"
   in
   let defref = is_defref_node h in
+  (* Lexical precedence (identical in lowering): local binding first,
+     then (for SDefRef) top-level binding, then combinators/builtins,
+     accessors, conversions. A local lambda therefore shadows a builtin
+     consistently in both checker and lowering. *)
   let local_b = if defref then None else List.assoc_opt n env in
   let top_b = List.assoc_opt n ctx.top_env in
-  ignore local_b;
-  (* builtin combinators first (by name, unless locally shadowed) *)
-  let shadowed_locally =
-    (not defref)
-    && (match List.assoc_opt n env with
-        | Some (BVar _) -> true
-        | Some (BParam _) -> true
-        | _ -> false)
-    (* BLocalFn / BFn handled below by binding *)
-  in
-  if args = [] && (match ary0_builtin_ty ctx sx.sx_span n with Some _ -> true | None -> false) then
-    (match ary0_builtin_ty ctx sx.sx_span n with Some ty -> ty | None -> assert false)
-  else if not shadowed_locally && List.mem n Lamada_prelude.combinators then
-    check_combinator ctx env ~expected sx n args
-  else if not shadowed_locally && List.mem n builtin_dispatch_names then
-    check_builtin ctx env ~expected sx n args
-  else
-    (match (if defref then top_b else List.assoc_opt n env) with
-    | Some (BFn (params, ret)) ->
-        check_fn_args ctx env sx n params args;
-        ret
-    | Some (BLocalFn lf) ->
-        check_fn_args ctx env sx n lf.lf_params args;
-        lf.lf_ret
-    | Some (BParam _) ->
-        refuse "LAMA-E-TYPE" sx.sx_span ("calling a non-function value " ^ n)
-    | Some (BVar ty) ->
-        (match prune ty with
-        | TVar _ ->
-            refuse "LAMA-E-HIGHER-ORDER" sx.sx_span
-              ("calling parameter " ^ n ^ ": functions are second-class;                a lambda may only be passed to builtin combinators")
-        | _ ->
-            refuse "LAMA-E-TYPE" sx.sx_span ("calling a non-function value " ^ n))
-    | None ->
-        (* accessors / constructors / tests *)
-        if accessor_result_ty ctx n <> None && check_accessor ctx env sx n args then
-          (match accessor_result_ty ctx n with Some ty -> ty | None -> TBool)
-        else if List.mem n Lamada_prelude.conversions then
-          check_conversion ctx env sx n args
-        else if Lamada_prelude.is_builtin_name n then
+(match local_b with
+  | Some (BFn (params, ret)) ->
+      check_fn_args ctx env sx n params args;
+      ret
+  | Some (BLocalFn lf) ->
+      check_fn_args ctx env sx n lf.lf_params args;
+      lf.lf_ret
+  | Some (BParam _) ->
+      refuse "LAMA-E-TYPE" sx.sx_span ("calling a non-function value " ^ n)
+  | Some (BVar ty) ->
+      (match prune ty with
+      | TVar _ ->
           refuse "LAMA-E-HIGHER-ORDER" sx.sx_span
-            ("builtin " ^ n ^ " is not callable in this position")
-        else
-          refuse "LAMA-E-NAME" sx.sx_span ("unbound function " ^ n))
+            ("calling value " ^ n ^ ": functions are second-class")
+      | _ ->
+          refuse "LAMA-E-TYPE" sx.sx_span ("calling a non-function value " ^ n))
+  | None ->
+      (match top_b with
+      | Some (BFn (params, ret)) when defref ->
+          check_fn_args ctx env sx n params args;
+          ret
+      | Some (BLocalFn lf) when defref ->
+          check_fn_args ctx env sx n lf.lf_params args;
+          lf.lf_ret
+      | Some (BParam _) when defref ->
+          refuse "LAMA-E-TYPE" sx.sx_span ("calling a non-function value " ^ n)
+      | Some (BVar _) when defref ->
+          refuse "LAMA-E-TYPE" sx.sx_span ("calling a non-function value " ^ n)
+      | _ ->
+          if args = [] && (match ary0_builtin_ty ctx sx.sx_span n with Some _ -> true | None -> false) then
+            (match ary0_builtin_ty ctx sx.sx_span n with Some ty -> ty | None -> assert false)
+          else if List.mem n Lamada_prelude.combinators then
+            check_combinator ctx env ~expected sx n args
+          else if List.mem n builtin_dispatch_names then
+            check_builtin ctx env ~expected sx n args
+          else if accessor_result_ty ctx n <> None && check_accessor ctx env sx n args then
+            (match accessor_result_ty ctx n with Some ty -> ty | None -> TBool)
+          else if List.mem n Lamada_prelude.conversions then
+            check_conversion ctx env sx n args
+          else if top_b <> None then
+            (match top_b with
+            | Some (BFn (params, ret)) ->
+                check_fn_args ctx env sx n params args;
+                ret
+            | Some (BLocalFn lf) ->
+                check_fn_args ctx env sx n lf.lf_params args;
+                lf.lf_ret
+            | _ -> refuse "LAMA-E-TYPE" sx.sx_span ("calling a non-function value " ^ n))
+          else if Lamada_prelude.is_builtin_name n then
+            refuse "LAMA-E-HIGHER-ORDER" sx.sx_span
+              ("builtin " ^ n ^ " is not callable in this position")
+          else
+            refuse "LAMA-E-NAME" sx.sx_span ("unbound function " ^ n)))
 
 and builtin_dispatch_names =
   [
@@ -1260,7 +1325,7 @@ and builtin_dispatch_names =
     "+"; "-"; "*"; "quotient"; "remainder"; "modulo"; "floor-quotient";
     "="; "/="; "<"; "<="; ">"; ">="; "not";
     "bytes=?"; "bytes-length"; "append-bytes"; "slice-bytes";
-    "blake2b-256"; "sha2-256"; "sha2-224"; "sha3-256"; "keccak-256";
+    "blake2b-256"; "sha2-256"; "blake2b-224"; "sha3-256"; "keccak-256";
     "ripemd160"; "verify-ed25519";
     "bls-g1-add"; "bls-g1-equal"; "bls-g1-scalar-mul"; "bls-g1-hash-to-group";
     "bls-g1-neg"; "bls-g1-compress"; "bls-g1-uncompress";
@@ -1305,9 +1370,9 @@ and check_accessor ctx env _sx n args =
               refuse "LAMA-E-CODEC" a.sx_span
                 (Printf.sprintf
                    "projecting %s from opaque data refused: \
-                    (decode %s e) or (ann e %s) first"
-                   fi.fi_name ri.ri_name ri.ri_name)
-          | TVar _ -> ()
+                    (decode %s e) first"
+                   fi.fi_name ri.ri_name)
+          | TVar _ -> unify a.sx_span at (TRecord_ref ri.ri_name)
           | _ ->
               refuse "LAMA-E-TYPE" a.sx_span
                 (Printf.sprintf "%s expects %s (got %s)" n ri.ri_name (string_of_ty at)));
@@ -1339,8 +1404,11 @@ and check_accessor ctx env _sx n args =
       | [ a ] ->
           let at = check_expr ctx env ~expected:(Some (TVariant_ref vn)) ~lambda_ok:false a in
           (match prune at with
-          | TVariant_ref _ -> ()
-          | TVar _ -> ()
+          | TVariant_ref r when r = vn -> ()
+          | TVariant_ref r ->
+              refuse "LAMA-E-TYPE" a.sx_span
+                (Printf.sprintf "%s expects variant %s (got %s)" n vn r)
+          | TVar _ -> unify a.sx_span at (TVariant_ref vn)
           | TOpaque ->
               refuse "LAMA-E-CODEC" a.sx_span
                 "variant test on opaque data refused: decode first"
@@ -1411,16 +1479,27 @@ and cat_ty = function
 and is_int_literal_sx sx =
   match sx.sx_node with SInt _ -> true | _ -> false
 
+and int_lit_value sx =
+  match sx.sx_node with SInt n -> Some n | _ -> None
+
+and range_check_if_literal sp ty sx =
+  match int_lit_value sx with
+  | Some n -> range_check_literal sp ty n
+  | None -> ()
+
 and check_two_numeric ctx env sx args ~op_name ~allow_mixed =
+  let sp = sx.sx_span in
   match args with
   | [ a; b ] ->
       let ta = check_expr ctx env ~expected:None ~lambda_ok:false a in
       let tb = check_expr ctx env ~expected:None ~lambda_ok:false b in
       let ca = numeric_cat (prune ta) and cb = numeric_cat (prune tb) in
       (match (ca, cb) with
-      | Some x, Some y when x = y -> cat_ty x
       | Some x, Some y ->
-          if allow_mixed && (is_int_literal_sx a || is_int_literal_sx b) then
+          range_check_if_literal sp (cat_ty y) a;
+          range_check_if_literal sp (cat_ty x) b;
+          if x = y then cat_ty x
+          else if allow_mixed && (is_int_literal_sx a || is_int_literal_sx b) then
             cat_ty (if is_int_literal_sx a then y else x)
           else if is_int_literal_sx a || is_int_literal_sx b then
             cat_ty (if is_int_literal_sx a then y else x)
@@ -1509,25 +1588,31 @@ and check_builtin ctx env ~expected sx n args =
               | _ -> ty)
             tys
         in
+        (* cat0 from first non-literal operand *)
         let cat0 =
-          match numeric_cat (prune (List.hd tys)) with
+          let rec find2 pairs =
+            match pairs with
+            | [] -> None
+            | (a, t) :: tl ->
+                if is_int_literal_sx a then find2 tl else numeric_cat (prune t)
+          in
+          match find2 (List.combine args tys) with
           | Some c -> c
           | None ->
               refuse "LAMA-E-TYPE" sx.sx_span
                 (Printf.sprintf "%s expects integer operands" n)
         in
-        (* simpler: all non-literal operands must share cat0 *)
         List.iter2
           (fun a t ->
-            match numeric_cat (prune t) with
-            | Some c when c = cat0 -> ()
-            | Some _ when is_int_literal_sx a -> ()
-            | _ ->
-                if is_int_literal_sx (List.hd args) && numeric_cat (prune t) = Some cat0 then ()
-                else
+            if is_int_literal_sx a then
+              range_check_if_literal sx.sx_span (cat_ty cat0) a
+            else
+              (match numeric_cat (prune t) with
+              | Some c when c = cat0 -> ()
+              | _ ->
                   refuse "LAMA-E-TYPE" sx.sx_span
                     (Printf.sprintf "%s: nominal type mismatch %s vs %s"
-                       n (string_of_ty (List.hd tys)) (string_of_ty t)))
+                       n (string_of_ty (cat_ty cat0)) (string_of_ty t))))
           args tys;
         cat_ty cat0
       end
@@ -1545,19 +1630,42 @@ and check_builtin ctx env ~expected sx n args =
           let ta = check_expr ctx env ~expected:None ~lambda_ok:false a in
           let tb = check_expr ctx env ~expected:None ~lambda_ok:false b in
           let pa, pb = (prune ta, prune tb) in
-          if is_int_like pa && is_int_like pb then begin
-            match (numeric_cat pa, numeric_cat pb) with
+          let is_ordering = n = "<" || n = "<=" || n = ">" || n = ">=" in
+          if is_ordering then begin
+            if is_unresolved pa || is_unresolved pb then begin
+              if is_unresolved pa then unify sp ta TInt;
+              if is_unresolved pb then unify sp tb TInt;
+              range_check_if_literal sp tb a;
+              range_check_if_literal sp ta b
+            end else if is_int_like pa && is_int_like pb then begin
+              range_check_if_literal sp tb a;
+              range_check_if_literal sp ta b;
+              (match (numeric_cat pa, numeric_cat pb) with
+              | Some x, Some y when x = y -> ()
+              | Some _, Some _ ->
+                  if is_int_literal_sx a || is_int_literal_sx b then ()
+                  else refuse "LAMA-E-TYPE" sp (Printf.sprintf "%s: nominal mismatch %s vs %s" n (string_of_ty ta) (string_of_ty tb))
+              | _ -> ())
+            end else
+              refuse "LAMA-E-TYPE" sp
+                (Printf.sprintf "%s is only defined on integer-like values (got %s and %s)" n (string_of_ty ta) (string_of_ty tb))
+          end else if is_int_like pa && is_int_like pb then begin
+            range_check_if_literal sp tb a;
+            range_check_if_literal sp ta b;
+            (match (numeric_cat pa, numeric_cat pb) with
             | Some x, Some y when x = y -> ()
             | Some _, Some _ ->
                 if is_int_literal_sx a || is_int_literal_sx b then ()
-                else
-                  refuse "LAMA-E-TYPE" sp
-                    (Printf.sprintf "%s: nominal mismatch %s vs %s" n
-                       (string_of_ty ta) (string_of_ty tb))
-            | _ -> ()
+                else refuse "LAMA-E-TYPE" sp (Printf.sprintf "%s: nominal mismatch %s vs %s" n (string_of_ty ta) (string_of_ty tb))
+            | _ -> ())
           end else if is_bytes_like pa && is_bytes_like pb then begin
-            if n = "<" || n = "<=" || n = ">" || n = ">=" then
-              refuse "LAMA-E-TYPE" sp (n ^ " is not defined on bytes-like values")
+            let bytes_lit sx = match sx.sx_node with SBytes _ -> true | _ -> false in
+            if ty_equal ta tb then ()
+            else if bytes_lit a && not (bytes_lit b) then len_check_literal sp pb (match a.sx_node with SBytes bb -> bb | _ -> Bytes.empty)
+            else if bytes_lit b && not (bytes_lit a) then len_check_literal sp pa (match b.sx_node with SBytes bb -> bb | _ -> Bytes.empty)
+            else
+              refuse "LAMA-E-TYPE" sp
+                (Printf.sprintf "%s: nominal bytes mismatch %s vs %s" n (string_of_ty ta) (string_of_ty tb))
           end else if ty_equal ta tb then ()
           else if is_unresolved pa || is_unresolved pb then unify sp ta tb
           else
@@ -1568,7 +1676,19 @@ and check_builtin ctx env ~expected sx n args =
       | _ -> arity_error sx 2 (List.length args))
   | "bytes=?" ->
       (match args with
-      | [ a; b ] -> ignore (bytes_like a); ignore (bytes_like b); TBool
+      | [ a; b ] ->
+          let ta = bytes_like a and tb = bytes_like b in
+          let bytes_lit sx = match sx.sx_node with SBytes _ -> true | _ -> false in
+          if ty_equal ta tb then ()
+          else if bytes_lit a && not (bytes_lit b) then
+            len_check_literal sp (prune tb) (match a.sx_node with SBytes bb -> bb | _ -> Bytes.empty)
+          else if bytes_lit b && not (bytes_lit a) then
+            len_check_literal sp (prune ta) (match b.sx_node with SBytes bb -> bb | _ -> Bytes.empty)
+          else if is_unresolved (prune ta) || is_unresolved (prune tb) then unify sp ta tb
+          else
+            refuse "LAMA-E-TYPE" sp
+              (Printf.sprintf "bytes=?: type mismatch %s vs %s" (string_of_ty ta) (string_of_ty tb));
+          TBool
       | _ -> arity_error sx 2 (List.length args))
   | "bytes-length" ->
       (match args with
@@ -1591,7 +1711,7 @@ and check_builtin ctx env ~expected sx n args =
           ignore (one TInt l);
           TBytes
       | _ -> arity_error sx 3 (List.length args))
-  | "blake2b-256" | "sha2-256" | "sha2-224" | "sha3-256" | "keccak-256"
+  | "blake2b-256" | "sha2-256" | "blake2b-224" | "sha3-256" | "keccak-256"
   | "ripemd160" ->
       (match args with
       | [ a ] -> ignore (bytes_like a); TBytes
@@ -1661,7 +1781,7 @@ and check_builtin ctx env ~expected sx n args =
       | _ -> arity_error sx 2 (List.length args))
   | "bls-mul-ml-result" ->
       (match args with
-      | [ a; b ] -> ignore (one TInt a); ignore (one TBls_ml b); TBls_ml
+      | [ a; b ] -> ignore (one TBls_ml a); ignore (one TBls_ml b); TBls_ml
       | _ -> arity_error sx 2 (List.length args))
   | "bls-final-verify" ->
       (match args with
@@ -1677,14 +1797,14 @@ and check_builtin ctx env ~expected sx n args =
   | "value-qty" ->
       (match args with
       | [ v; p; t ] ->
-          ignore (one TOpaque v);
+          ignore (one (TMap (TBytes, TMap (TBytes, TInt))) v);
           ignore (bytes_like p);
           ignore (bytes_like t);
           TInt
       | _ -> arity_error sx 3 (List.length args))
   | "value-lovelace" ->
       (match args with
-      | [ v ] -> ignore (one TOpaque v); TLovelace
+      | [ v ] -> ignore (one (TMap (TBytes, TMap (TBytes, TInt))) v); TLovelace
       | _ -> arity_error sx 1 (List.length args))
   | "mint-entry-policy" ->
       (match args with
@@ -1722,7 +1842,9 @@ and check_builtin ctx env ~expected sx n args =
   | "tx-out-datum-hash" ->
       (match args with [ a ] -> ignore (one TOpaque a); THash32 | _ -> arity_error sx 1 (List.length args))
   | "tx-out-value" ->
-      (match args with [ a ] -> ignore (one TOpaque a); TOpaque | _ -> arity_error sx 1 (List.length args))
+      (match args with
+      | [ a ] -> ignore (one TOpaque a); TMap (TBytes, TMap (TBytes, TInt))
+      | _ -> arity_error sx 1 (List.length args))
   | "length" ->
       (match args with
       | [ a ] ->
@@ -1747,7 +1869,10 @@ and check_builtin ctx env ~expected sx n args =
       | [ a; i ] ->
           ignore (one TInt i);
           let t = check_expr ctx env ~expected:None ~lambda_ok:false a in
-          (match prune t with TList e -> e | _ -> ty_var ())
+          (match prune t with
+          | TList e -> e
+          | TVar _ -> ty_var ()
+          | _ -> refuse "LAMA-E-TYPE" sp "(list-ref xs i) requires a list value")
       | _ -> arity_error sx 2 (List.length args))
   | "cons" ->
       (match args with
@@ -1789,7 +1914,9 @@ and check_builtin ctx env ~expected sx n args =
   | "listdata" ->
       (match args with [ a ] -> ignore (one (TList TOpaque) a); TOpaque | _ -> arity_error sx 1 (List.length args))
   | "mapdata" ->
-      (match args with [ a ] -> ignore (one TOpaque a); TOpaque | _ -> arity_error sx 1 (List.length args))
+      (match args with
+      | [ a ] -> ignore (one (TList (TTuple [ TOpaque; TOpaque ])) a); TOpaque
+      | _ -> arity_error sx 1 (List.length args))
   | _ ->
       refuse "LAMA-E-NAME" sp ("unknown builtin " ^ n)
 
@@ -1839,7 +1966,7 @@ and check_combinator ctx env ~expected sx n args =
       | [ lam; init; coll ] ->
           let elem = collection_elem_of_coll ctx env coll in
           let acc = ty_var () in
-          let ret = check_callbackN ctx env sx lam [ elem; acc; TInt ] in
+          let ret = check_callbackN ~optional_last:true ctx env sx lam [ elem; acc; TInt ] in
           unify sp ret acc;
           let it = check_expr ctx env ~expected:(Some acc) ~lambda_ok:false init in
           unify sp it acc;
@@ -1849,7 +1976,8 @@ and check_combinator ctx env ~expected sx n args =
       match args with
       | [ lam; init ] ->
           let acc = ty_var () in
-          ignore (check_callback2 ctx env sx lam [ TRecord_ref "mint-entry"; acc ]);
+          let ret = check_callback2 ctx env sx lam [ TRecord_ref "mint-entry"; acc ] in
+          unify sp ret acc;
           let it = check_expr ctx env ~expected:(Some acc) ~lambda_ok:false init in
           unify sp it acc;
           acc
@@ -1858,7 +1986,8 @@ and check_combinator ctx env ~expected sx n args =
       match args with
       | [ lam; init ] ->
           let acc = ty_var () in
-          ignore (check_callback2 ctx env sx lam [ TOpaque; acc ]);
+          let ret = check_callback2 ctx env sx lam [ TOpaque; acc ] in
+          unify sp ret acc;
           let it = check_expr ctx env ~expected:(Some acc) ~lambda_ok:false init in
           unify sp it acc;
           acc
@@ -1867,11 +1996,14 @@ and check_combinator ctx env ~expected sx n args =
       match args with
       | [ lam; init; lo; hi ] ->
           let acc = ty_var () in
-          ignore (check_callback2 ctx env sx lam [ TInt; acc ]);
+          let ret = check_callback2 ctx env sx lam [ TInt; acc ] in
+          unify sp ret acc;
           let it = check_expr ctx env ~expected:(Some acc) ~lambda_ok:false init in
           unify sp it acc;
-          ignore (check_expr ctx env ~expected:(Some TInt) ~lambda_ok:false lo);
-          ignore (check_expr ctx env ~expected:(Some TInt) ~lambda_ok:false hi);
+          let lot = check_expr ctx env ~expected:(Some TInt) ~lambda_ok:false lo in
+          unify sp lot TInt;
+          let hit = check_expr ctx env ~expected:(Some TInt) ~lambda_ok:false hi in
+          unify sp hit TInt;
           acc
       | _ -> arity_error sx 4 (List.length args))
   | "find-unique" -> (
@@ -1883,7 +2015,8 @@ and check_combinator ctx env ~expected sx n args =
             | _ -> (f2, f1)
           in
           let elem = collection_elem_of_coll ctx env coll in
-          ignore (check_callback1 ctx env sx pred [ elem ]);
+          let r = check_callback1 ctx env sx pred [ elem ] in
+          unify sp r TBool;
           elem
       | _ -> arity_error sx 2 (List.length args))
   | "any?" | "every?" -> (
@@ -1901,57 +2034,62 @@ and check_combinator ctx env ~expected sx n args =
   | _ -> refuse "LAMA-E-NAME" sp ("unknown combinator " ^ n)
 
 and collection_elem_of_coll ctx env coll =
-  match coll.sx_node with
-  | SIdent n | SDefRef n -> (
-      match n with
-      | "tx/outputs" | "tx/inputs" | "tx/ref-inputs" | "tx/certs"
-      | "tx/withdrawals" | "tx/votes" | "tx/proposals" | "tx/redeemers"
-      | "tx/datums" ->
-          ignore (check_expr ctx env ~expected:None ~lambda_ok:false coll);
-          TOpaque
-      | "tx/signatories" ->
-          ignore (check_expr ctx env ~expected:None ~lambda_ok:false coll);
-          TBytes
-      | "tx/mint" ->
-          refuse "LAMA-E-TYPE" coll.sx_span
-            "(tx/mint) is a Value map, not a list: use (fold-mint f init) or (mint-qty p t)"
-      | _ ->
-          let t = check_expr ctx env ~expected:None ~lambda_ok:false coll in
-          (match prune t with
-          | TList e -> e
-          | TOpaque -> TOpaque
-          | TVar _ -> TOpaque
-          | _ ->
-              refuse "LAMA-E-TYPE" coll.sx_span
-                (Printf.sprintf "fold collection must be a list (got %s)" (string_of_ty t))))
+  let coll_name =
+    match coll.sx_node with
+    | SIdent n | SDefRef n -> Some n
+    | SList [ x ] -> name_of x
+    | _ -> None
+  in
+  match coll_name with
+  | Some "tx/mint" ->
+      refuse "LAMA-E-TYPE" coll.sx_span
+        "(tx/mint) is a Value map, not a list: use (fold-mint f init) or (mint-qty p t)"
+  | Some ("tx/outputs" | "tx/inputs" | "tx/ref-inputs" | "tx/certs"
+         | "tx/withdrawals" | "tx/votes" | "tx/proposals" | "tx/redeemers"
+         | "tx/datums") ->
+      ignore (check_expr ctx env ~expected:None ~lambda_ok:false coll);
+      TOpaque
+  | Some "tx/signatories" ->
+      ignore (check_expr ctx env ~expected:None ~lambda_ok:false coll);
+      TBytes
   | _ ->
       let t = check_expr ctx env ~expected:None ~lambda_ok:false coll in
       (match prune t with
       | TList e -> e
       | TOpaque -> TOpaque
       | TVar _ -> TOpaque
+      | TMap _ ->
+          refuse "LAMA-E-TYPE" coll.sx_span
+            "fold collection must be a list (got a map); use fold-mint for (tx/mint)"
       | _ ->
           refuse "LAMA-E-TYPE" coll.sx_span
             (Printf.sprintf "fold collection must be a list (got %s)" (string_of_ty t)))
 
 and check_callback1 ctx env sx lam param_tys =
-  check_callbackN ctx env sx lam param_tys
+  check_callbackN ~optional_last:false ctx env sx lam param_tys
 
 and check_callback2 ctx env sx lam param_tys =
-  check_callbackN ctx env sx lam param_tys
+  check_callbackN ~optional_last:false ctx env sx lam param_tys
 
-and check_callbackN ctx env sx lam_sx param_tys =
+and check_callbackN ~optional_last ctx env sx lam_sx param_tys =
   match lam_sx.sx_node with
   | SList (h :: params_sx :: body) when name_of h = Some "lambda" ->
       let info = check_lambda ctx env params_sx body lam_sx.sx_span in
       let np = List.length info.lam_params in
       let nt = List.length param_tys in
-      if np <> nt && np <> nt - 1 then
+      if np <> nt && not (optional_last && np = nt - 1) then
         refuse "LAMA-E-ARITY" lam_sx.sx_span
           (Printf.sprintf "callback expects %d argument(s), got %d" nt np);
+      let first_n n xs =
+        let rec go i acc = function
+          | [] -> List.rev acc
+          | x :: tl -> if i <= 0 then List.rev acc else go (i - 1) (x :: acc) tl
+        in
+        go n [] xs
+      in
       List.iter
         (fun ((_n, pt), expected) -> unify sx.sx_span pt expected)
-        (List.combine info.lam_params param_tys);
+        (List.combine info.lam_params (first_n np param_tys));
       info.lam_ret
   | SIdent _ | SDefRef _ ->
       refuse "LAMA-E-HIGHER-ORDER" lam_sx.sx_span
@@ -1966,9 +2104,9 @@ and check_callbackN ctx env sx lam_sx param_tys =
 
 let dummy_span () =
   {
-    Cabol_backend.Diagnostic.filename = "";
-    line_start = 0;
-    line_end = 0;
+    Cabol_backend.Diagnostic.filename = "lamada";
+    line_start = 1;
+    line_end = 1;
     col_start = 0;
     col_end = 0;
   }
@@ -1999,7 +2137,10 @@ let field_decl ctx f =
   match list_of f with
   | Some [ nm; t ] -> (
       match name_of nm with
-      | Some n -> { fi_name = n; fi_ty = parse_ty ctx t; fi_span = f.sx_span }
+      | Some n ->
+          let ty = parse_ty ctx t in
+          reject_bls_data f.sx_span ty;
+          { fi_name = n; fi_ty = ty; fi_span = f.sx_span }
       | None -> refuse "LAMA-E-CODEC" f.sx_span "field name must be an identifier")
   | _ -> refuse "LAMA-E-CODEC" f.sx_span "field must be (name type)"
 
@@ -2068,17 +2209,36 @@ let rec fill_type_bodies ctx decls =
                           | None -> refuse "LAMA-E-CODEC" arm.sx_span "arm name must be an identifier"
                         in
                         let tag = tag_of_int tag_sx in
+                        let is_type_ctor f =
+                          match list_of f with
+                          | Some (hh :: _) -> (
+                              match name_of hh with
+                              | Some ("list" | "option" | "map" | "tuple" | "->") -> true
+                              | _ -> false)
+                          | _ -> false
+                        in
                         let fields =
                           List.mapi
                             (fun i f ->
-                              match list_of f with
-                              | Some _ -> field_decl ctx f
-                              | None ->
-                                  {
-                                    fi_name = "field" ^ string_of_int i;
-                                    fi_ty = parse_ty ctx f;
-                                    fi_span = f.sx_span;
-                                  })
+                              if is_type_ctor f then
+                                let ty = parse_ty ctx f in
+                                reject_bls_data f.sx_span ty;
+                                {
+                                  fi_name = "field" ^ string_of_int i;
+                                  fi_ty = ty;
+                                  fi_span = f.sx_span;
+                                }
+                              else
+                                (match list_of f with
+                                | Some _ -> field_decl ctx f
+                                | None ->
+                                    let ty = parse_ty ctx f in
+                                    reject_bls_data f.sx_span ty;
+                                    {
+                                      fi_name = "field" ^ string_of_int i;
+                                      fi_ty = ty;
+                                      fi_span = f.sx_span;
+                                    }))
                             field_sxs
                         in
                         { ai_name = aname; ai_tag = tag; ai_fields = fields; ai_span = arm.sx_span })
@@ -2119,7 +2279,52 @@ let rec fill_type_bodies ctx decls =
                 :: List.remove_assoc tname ctx.variants
           | _ -> ())
       | _ -> ())
-    decls
+    decls;
+    (* DFS cycle detection over record/variant references (HIGH-3) and
+       schema depth enforcement (CRIT-4). *)
+    let refs_of_ty ty =
+      let rec go acc = function
+        | TList t | TOption t -> go acc t
+        | TMap (a, b) -> go (go acc a) b
+        | TTuple ts -> List.fold_left go acc ts
+        | TRecord_ref n -> n :: acc
+        | TVariant_ref n -> n :: acc
+        | _ -> acc
+      in
+      go [] (prune ty)
+    in
+    let edges name =
+      let from_ty = refs_of_ty in
+      match List.assoc_opt name ctx.records with
+      | Some ri -> List.concat_map (fun f -> from_ty f.fi_ty) ri.ri_fields
+      | None -> (
+          match List.assoc_opt name ctx.variants with
+          | Some vi ->
+              List.concat_map
+                (fun a -> List.concat_map (fun f -> from_ty f.fi_ty) a.ai_fields)
+                vi.vi_arms
+          | None -> [])
+    in
+    let nodes =
+      List.map fst ctx.records @ List.map fst ctx.variants
+    in
+    let color = Hashtbl.create 16 in
+    let rec dfs n =
+      match Hashtbl.find_opt color n with
+      | Some `Gray ->
+          refuse "LAMA-E-CODEC" (dummy_span ())
+            ("recursive type definition involving " ^ n)
+      | Some `Black -> ()
+      | _ ->
+          Hashtbl.replace color n `Gray;
+          List.iter dfs (edges n);
+          Hashtbl.replace color n `Black
+    in
+    List.iter dfs nodes;
+    List.iter (fun (_, ri) ->
+      List.iter (fun f -> reject_deep_schema ctx f.fi_span f.fi_ty) ri.ri_fields) ctx.records;
+    List.iter (fun (_, vi) ->
+      List.iter (fun a -> List.iter (fun f -> reject_deep_schema ctx f.fi_span f.fi_ty) a.ai_fields) vi.vi_arms) ctx.variants
 
 and duplicates lst =
   let rec go seen = function
@@ -2153,6 +2358,8 @@ let collect_params ctx decls =
           match rest with
           | [ ty_sx ] ->
               let t = parse_ty ctx ty_sx in
+              reject_bls_data d.sx_span t;
+              reject_deep_schema ctx d.sx_span t;
               ctx.params <- ctx.params @ [ (pname, t, d.sx_span) ]
           | _ ->
               refuse "LAMA-E-SUBPARAM" d.sx_span
@@ -2268,12 +2475,25 @@ let collect_fns ctx decls =
       List.iter (fun c -> dfs c [ f.fn_name ]) callees)
     infos
 
+let is_value_lambda rhs =
+  match rhs.sx_node with
+  | SList (hh :: _ :: _) when name_of hh = Some "lambda" -> false
+  | _ -> true
+
 let top_env_of ctx =
   let param_bindings =
     List.map (fun (n, t, _) -> (n, BParam t)) ctx.params
   in
   let fn_bindings =
-    List.map (fun f -> (f.fn_name, BFn (f.fn_params, f.fn_ret))) ctx.fns
+    List.map
+      (fun f ->
+        let binding =
+          match f.fn_value_lambda with
+          | Some rhs when is_value_lambda rhs && f.fn_params = [] -> BVar f.fn_ret
+          | _ -> BFn (f.fn_params, f.fn_ret)
+        in
+        (f.fn_name, binding))
+      ctx.fns
   in
   param_bindings @ fn_bindings
 
@@ -2315,51 +2535,6 @@ let check_fns ctx =
           | _ -> ())
         f.fn_params)
     ctx.fns
-
-let infer_datum_ty ctx =
-  let user_records =
-    List.filter (fun (n, _) -> n <> "mint-entry") ctx.records
-  in
-  match user_records with
-  | [ (n, _) ] -> TRecord_ref n
-  | _ -> (
-      match
-        List.find_opt
-          (fun (n, _) -> String.contains n 'd' && String.contains n 'a')
-          user_records
-      with
-      | Some (n, _) -> TRecord_ref n
-      | None -> TOpaque)
-
-let infer_redeemer_ty ctx =
-  let user_records =
-    List.filter (fun (n, _) -> n <> "mint-entry") ctx.records
-  in
-  let field_type_names =
-    List.fold_left
-      (fun acc (_, ri) ->
-        List.fold_left
-          (fun a f ->
-            match prune f.fi_ty with TVariant_ref n -> n :: a | _ -> a)
-            acc ri.ri_fields)
-      [] user_records
-  in
-  let candidates =
-    List.filter
-      (fun (n, vi) ->
-        not (List.mem n field_type_names)
-        && List.exists (fun a -> a.ai_fields <> []) vi.vi_arms)
-      ctx.variants
-  in
-  match candidates with
-  | [ (n, _) ] -> TVariant_ref n
-  | _ :: _ ->
-      let (n, _) = List.hd candidates in
-      TVariant_ref n
-  | [] -> (
-      match ctx.variants with
-      | [ (n, _) ] -> TVariant_ref n
-      | _ -> TOpaque)
 
 let parse_validator ctx prog_name _decls validator_decls =
   match validator_decls with
@@ -2436,11 +2611,11 @@ let parse_validator ctx prog_name _decls validator_decls =
             | None -> (None, TOpaque)
             | Some b ->
                 let (n, tyn) = parse_binder ctx b in
-                (Some n, (match tyn with Some t -> t | None -> infer_datum_ty ctx))
+                (Some n, (match tyn with Some t -> reject_bls_data b.sx_span t; reject_deep_schema ctx b.sx_span t; t | None -> TOpaque))
           in
           let (redeemer_name, redeemer_ty) =
             let (n, tyn) = parse_binder ctx redeemer_binder_sx in
-            (n, (match tyn with Some t -> t | None -> infer_redeemer_ty ctx))
+            (n, (match tyn with Some t -> reject_bls_data redeemer_binder_sx.sx_span t; reject_deep_schema ctx redeemer_binder_sx.sx_span t; t | None -> TOpaque))
           in
           let env =
             (match datum_name with
@@ -2519,7 +2694,7 @@ let wire_ty_of_checked ck ty =
     | TBls_g1 -> IR.TBlsG1
     | TBls_g2 -> IR.TBlsG2
     | TBls_ml -> IR.TBlsMlResult
-    | TVar _ -> IR.TInt
+    | TVar _ -> refuse "LAMA-E-TYPE" (dummy_span ()) "unresolved type variable"
   in
   go (prune ty)
 
@@ -2527,6 +2702,13 @@ let wire_ty ck ty = wire_ty_of_checked ck ty
 
 let record_of ck name = List.assoc_opt name ck.ck_records
 let variant_of ck name = List.assoc_opt name ck.ck_variants
+
+let known_top_form = function
+  | "define-record" | "define-variant" | "define-enum" | "define-param"
+  | "define" | "define-validator" | "define-invariant" | "define-syntax"
+  | "define-syntax-rule" | "module" ->
+      true
+  | _ -> false
 
 let check_program prog_name decls prog_span =
   let ctx =
@@ -2543,6 +2725,18 @@ let check_program prog_name decls prog_span =
       top_env = [];
     }
   in
+  List.iter
+    (fun d ->
+      match list_of d with
+      | Some (h :: _) -> (
+          match name_of h with
+          | Some n when known_top_form n -> ()
+          | Some n ->
+              refuse "LAMA-E-PARSE" d.sx_span ("unknown top-level form " ^ n)
+          | None ->
+              refuse "LAMA-E-PARSE" d.sx_span "malformed top-level form")
+      | _ -> refuse "LAMA-E-PARSE" d.sx_span "malformed top-level form")
+    decls;
   collect_type_names ctx decls;
   fill_type_bodies ctx decls;
   collect_params ctx decls;
@@ -2593,8 +2787,41 @@ let check_program prog_name decls prog_span =
       | _ -> ())
   | _ -> ());
   check_fns ctx;
+  (* define-invariant bodies must typecheck as Bool (LOW-1) *)
+  List.iter
+    (fun (n, expr, sp) ->
+      if expr.sx_id <> 0 then begin
+        let (_nm, ety) =
+          match list_of expr with
+          | Some (h :: name_sx :: rest) when name_of h = Some "define-invariant" ->
+              (ignore name_sx; ignore rest; (n, TBool))
+          | _ -> (n, TBool)
+        in
+        ignore ety;
+        (match list_of expr with
+        | Some (h :: _name :: rest) when name_of h = Some "define-invariant" ->
+            (match rest with
+            | [ e ] ->
+                let t = check_expr ctx ctx.top_env ~expected:(Some TBool) ~lambda_ok:false e in
+                unify sp t TBool
+            | [] -> refuse "LAMA-E-PARSE" sp "define-invariant needs a body expression"
+            | _ ->
+                let t = check_body ctx ctx.top_env ~expected:(Some TBool) expr rest in
+                unify sp t TBool)
+        | _ ->
+            let t = check_expr ctx ctx.top_env ~expected:(Some TBool) ~lambda_ok:false expr in
+            unify sp t TBool)
+      end)
+    ctx.invariants;
   let validator = parse_validator ctx prog_name decls validator_decls in
   ctx.validator <- Some validator;
+  (* reject unresolved type variables in declared positions *)
+  List.iter (fun (_, t, sp) -> match prune t with TVar _ -> refuse "LAMA-E-TYPE" sp "unresolved (ambiguous) param type" | _ -> ()) ctx.params;
+  List.iter (fun f ->
+    (match prune f.fn_ret with TVar _ -> refuse "LAMA-E-TYPE" f.fn_span ("unresolved return type of " ^ f.fn_name) | _ -> ());
+    List.iter (fun (pn, pt) -> match prune pt with TVar _ -> refuse "LAMA-E-TYPE" f.fn_span ("unresolved type of param " ^ pn ^ " of " ^ f.fn_name) | _ -> ()) f.fn_params) ctx.fns;
+  (match prune validator.v_datum_ty with TVar _ -> refuse "LAMA-E-TYPE" validator.v_span "unresolved datum type" | _ -> ());
+  (match prune validator.v_redeemer_ty with TVar _ -> refuse "LAMA-E-TYPE" validator.v_span "unresolved redeemer type" | _ -> ());
   {
     ck_name = prog_name;
     ck_span = prog_span;

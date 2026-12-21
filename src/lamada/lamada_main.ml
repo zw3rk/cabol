@@ -25,6 +25,7 @@ type opts = {
   json : bool;
   pluc : bool;
   emit_flat : bool;
+  debug_labels : bool;
 }
 
 let parse_level = function
@@ -44,6 +45,7 @@ let parse_args args =
   let json = ref false in
   let pluc = ref false in
   let emit_flat = ref false in
+  let debug_labels = ref false in
   let file = ref None in
   let rec go = function
     | [] -> ()
@@ -70,8 +72,8 @@ let parse_args args =
     | "--emit-flat" :: rest -> emit_flat := true; go rest
     | "--emit-uplc" :: rest -> go rest
     | "--source-map" :: rest -> go rest
-    | "--debug-labels" :: rest -> go rest
-    | t :: rest when String.length t > 8 && String.sub t 0 8 = "--params=" ->
+    | "--debug-labels" :: rest -> debug_labels := true; go rest
+    | t :: rest when String.length t > 9 && String.sub t 0 9 = "--params=" ->
         params := Some (String.sub t 9 (String.length t - 9));
         go rest
     | t :: rest when String.length t > 8 && String.sub t 0 8 = "--datum=" ->
@@ -108,6 +110,7 @@ let parse_args args =
     json = !json;
     pluc = !pluc;
     emit_flat = !emit_flat;
+    debug_labels = !debug_labels;
   }
 
 let sidecar_of opts =
@@ -119,6 +122,7 @@ let compile_opts opts =
   let source = read_file opts.file in
   match
     Cabol_lamada.Lamada.compile_source ~requested_optimization:opts.level
+      ~debug_labels:opts.debug_labels
       ?params_sidecar:(sidecar_of opts) ~path:opts.file source
   with
   | Ok outcome ->

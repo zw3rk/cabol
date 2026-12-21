@@ -385,7 +385,7 @@ let test_negative_div _ =
   let src =
     {| (module negdiv
          (define-validator negdiv spending ((datum data) (redeemer int))
-           (and (= (floor-quotient redeemer 2) -3)
+           (and (= (floor-quotient redeemer 2) -4)
                 (= (remainder redeemer 2) -1)
                 (= (modulo redeemer 2) 1)
                 (= (quotient redeemer 2) -3)))) |}
@@ -431,7 +431,7 @@ let test_hygiene_semantic _ =
          (define (helper x) (+ x 1))
          (define-syntax-rule (m y) (helper y))
          (define-validator hyg spending ((datum data) (redeemer data))
-           (let ((helper (lambda (z) 999))) (= (m 10) 11)))) |}
+           (let ((helper (lambda ((z int)) 999))) (= (m 10) 11)))) |}
   in
   let arts = compile_src ~path:"hyg.lama" src in
   let data =
@@ -483,6 +483,74 @@ let test_shootout _ =
       [ ("vesting", vesting); ("escrow", escrow); ("minting", mint) ]
   end
 
+let guard_wrap ty_s =
+  "(module gw (define-record d0 0 (v " ^ ty_s ^ ")) (define-validator gw spending ((datum d0) (redeemer data)) #t))"
+
+let test_crit4_guards _ =
+  (* (option basis-points): Some 10001 rejected, Some 500 accepted *)
+  let arts = compile_src ~path:"gw.lama" (guard_wrap "(option basis-points)") in
+  let mk v = ctx ~inputs:[ own_input 0 [] ] ~outputs:[] ~sigs:[] ~range:full_range ~redeemer:(uC 0 []) ~si:(scriptinfo_spending (uC 0 [ uC 0 [ uI v ] ])) () in
+  check_case ~label:"option bps 10001 reject" arts arts.Cabol_backend.Backend_artifacts.uplc_text ~data:(mk 10001) ~accept:false;
+  check_case ~label:"option bps 500 accept" arts arts.Cabol_backend.Backend_artifacts.uplc_text ~data:(mk 500) ~accept:true;
+  (* (list lovelace): [-1] rejected *)
+  let arts2 = compile_src ~path:"gw.lama" (guard_wrap "(list lovelace)") in
+  let mk2 xs = ctx ~inputs:[ own_input 0 [] ] ~outputs:[] ~sigs:[] ~range:full_range ~redeemer:(uC 0 []) ~si:(scriptinfo_spending (uC 0 [ uL xs ])) () in
+  check_case ~label:"list lovelace -1 reject" arts2 arts2.Cabol_backend.Backend_artifacts.uplc_text ~data:(mk2 [ uI (-1) ]) ~accept:false;
+  check_case ~label:"list lovelace 5 accept" arts2 arts2.Cabol_backend.Backend_artifacts.uplc_text ~data:(mk2 [ uI 5 ]) ~accept:true;
+  (* (list pkh): wrong byte length rejected *)
+  let arts3 = compile_src ~path:"gw.lama" (guard_wrap "(list pkh)") in
+  let mk3 xs = ctx ~inputs:[ own_input 0 [] ] ~outputs:[] ~sigs:[] ~range:full_range ~redeemer:(uC 0 []) ~si:(scriptinfo_spending (uC 0 [ uL xs ])) () in
+  check_case ~label:"list pkh short reject" arts3 arts3.Cabol_backend.Backend_artifacts.uplc_text ~data:(mk3 [ uB (Bytes.of_string "abc") ]) ~accept:false;
+  check_case ~label:"list pkh 28 accept" arts3 arts3.Cabol_backend.Backend_artifacts.uplc_text ~data:(mk3 [ uB seller_b ]) ~accept:true;
+  (* (map pkh lovelace): negative value / bad key length rejected *)
+  let arts4 = compile_src ~path:"gw.lama" (guard_wrap "(map pkh lovelace)") in
+  let mk4 m = ctx ~inputs:[ own_input 0 [] ] ~outputs:[] ~sigs:[] ~range:full_range ~redeemer:(uC 0 []) ~si:(scriptinfo_spending (uC 0 [ m ])) () in
+  check_case ~label:"map neg lovelace reject" arts4 arts4.Cabol_backend.Backend_artifacts.uplc_text ~data:(mk4 (uM [ (uB seller_b, uI (-1)) ])) ~accept:false;
+  check_case ~label:"map bad pkh reject" arts4 arts4.Cabol_backend.Backend_artifacts.uplc_text ~data:(mk4 (uM [ (uB (Bytes.of_string "x"), uI 5) ])) ~accept:false;
+  check_case ~label:"map good accept" arts4 arts4.Cabol_backend.Backend_artifacts.uplc_text ~data:(mk4 (uM [ (uB seller_b, uI 5) ])) ~accept:true
+
+let test_crit5_floor_combos _ =
+  let src = {| (module fq (define-validator fq spending ((datum data) (redeemer int))
+    (and (= (floor-quotient -7 2) -4) (= (floor-quotient 7 -2) -4)
+         (= (floor-quotient -7 -2) 3) (= (floor-quotient 7 2) 3)
+         (= (floor-quotient -6 2) -3) (= (floor-quotient 6 -2) -3)))) |} in
+  let arts = compile_src ~path:"fq.lama" src in
+  let data = ctx ~inputs:[ own_input 0 [] ] ~outputs:[] ~sigs:[] ~range:full_range ~redeemer:(uI 0) ~si:(scriptinfo_spending (uC 0 [])) () in
+  check_case ~label:"floor combos accept" arts arts.Cabol_backend.Backend_artifacts.uplc_text ~data ~accept:true;
+  (* division by zero rejects *)
+  let src0 = {| (module fq0 (define-validator fq0 spending ((datum data) (redeemer int)) (= (floor-quotient redeemer 0) 0))) |} in
+  let arts0 = compile_src ~path:"fq0.lama" src0 in
+  let data0 = ctx ~inputs:[ own_input 0 [] ] ~outputs:[] ~sigs:[] ~range:full_range ~redeemer:(uI 5) ~si:(scriptinfo_spending (uC 0 [])) () in
+  check_case ~label:"floor div0 reject" arts0 arts0.Cabol_backend.Backend_artifacts.uplc_text ~data:data0 ~accept:false;
+  (* blake2b-224 name lowers to Blake2b_224 builtin in UPLC text *)
+  let srcb = {| (module hb (define-validator hb spending ((datum data) (redeemer bytes)) (= (bytes-length (blake2b-224 redeemer)) 28))) |} in
+  let artsb = compile_src ~path:"hb.lama" srcb in
+  assert_bool "blake2b_224 in uplc text" (includes artsb.Cabol_backend.Backend_artifacts.uplc_text "blake2b_224")
+
+let test_high1_semantics _ =
+  (* lexical shadowing: local signed-by? lambda wins consistently *)
+  let hex28 = Bytes.make 28 'a' in
+  ignore hex28;
+  let src = {| (module sh (define-validator sh spending ((datum data) (redeemer data))
+    (let ((signed-by? (lambda ((x pkh)) #t))) (signed-by? (ann 0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa pkh))))) |} in
+  let arts = compile_src ~path:"sh.lama" src in
+  let data = ctx ~inputs:[ own_input 0 [] ] ~outputs:[] ~sigs:[] ~range:full_range ~redeemer:(uC 0 []) ~si:(scriptinfo_spending (uC 0 [])) () in
+  check_case ~label:"lexical shadow signed-by? accept unsigned" arts arts.Cabol_backend.Backend_artifacts.uplc_text ~data ~accept:true;
+  (* value definition *)
+  let srcv = {| (module vd (define answer 42) (define-validator vd spending ((datum data) (redeemer data)) (= answer 42))) |} in
+  let artsv = compile_src ~path:"vd.lama" srcv in
+  check_case ~label:"value def 42" artsv artsv.Cabol_backend.Backend_artifacts.uplc_text ~data ~accept:true;
+  (* helper param shadows top-level value def *)
+  let srcp = {| (module hp (define helper 999) (define (f (helper int)) (= helper 5)) (define-validator hp spending ((datum data) (redeemer data)) (f 5))) |} in
+  let artsp = compile_src ~path:"hp.lama" srcp in
+  check_case ~label:"param shadows top helper" artsp artsp.Cabol_backend.Backend_artifacts.uplc_text ~data ~accept:true
+
+let test_med3_parenthesised _ =
+  let src = {| (module mp (define-validator mp spending ((datum data) (redeemer data)) (any? (lambda (s) #t) (tx/signatories)))) |} in
+  let arts = compile_src ~path:"mp.lama" src in
+  let data = ctx ~inputs:[ own_input 0 [] ] ~outputs:[] ~sigs:[ seller_b ] ~range:full_range ~redeemer:(uC 0 []) ~si:(scriptinfo_spending (uC 0 [])) () in
+  check_case ~label:"any? (tx/signatories) fast path" arts arts.Cabol_backend.Backend_artifacts.uplc_text ~data ~accept:true
+
 let () =
   run_test_tt_main
     ("lamada_lower" >:::
@@ -495,4 +563,8 @@ let () =
        "tail loops + slice-bytes" >:: test_loops_and_slice;
        "hygiene semantic" >:: test_hygiene_semantic;
        "shootout vectors" >:: test_shootout;
+       "CRIT-4 container ingress guards" >:: test_crit4_guards;
+       "CRIT-5 floor combos + blake2b-224" >:: test_crit5_floor_combos;
+       "HIGH-1 shadowing semantics" >:: test_high1_semantics;
+       "MED-3 parenthesised collections" >:: test_med3_parenthesised;
      ])

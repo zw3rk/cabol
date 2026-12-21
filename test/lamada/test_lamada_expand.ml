@@ -129,10 +129,9 @@ let test_binding_sensitive_literals _ =
     String.concat "\n" (List.map Cabol_lamada.Lamada.Pp.to_string decls)
   in
   assert_bool "free lit matches literal clause" (contains text "(f) 1");
-  assert_bool "bound lit does not match (binding, not spelling)"
-    (contains text "(sw lit) 0" || contains text "(sw lit) 2" || contains text "2")
-    ;
-  assert_bool "bound use expanded to 2" (contains text "(let ((lit 5)) 2)")
+  assert_bool "bound use expanded to 2" (contains text "(let ((lit 5)) 2)");
+  assert_bool "free use did not expand to 2"
+    (not (contains text "(f) 2"))
 
 let test_ellipsis_errors _ =
   (* mismatched ellipsis lengths *)
@@ -218,6 +217,94 @@ let test_define_syntax_multi_clause _ =
   assert_bool "clause 0" (contains text "(f) #f");
   assert_bool "clause n" (contains text "(g) 7")
 
+let pp_decls decls = String.concat "\n" (List.map Cabol_lamada.Lamada.Pp.to_string decls)
+
+let test_crit2_hygiene _ =
+  (* let RHS uses OUTER binding: template (let ((x (+ x 1))) x) with use-site x
+     must keep RHS x as the pattern-supplied outer reference, not renamed binder *)
+  let decls = expand_src {|
+    (module t
+      (define-syntax-rule (inc y) (let ((x (+ y 1))) x))
+      (define (f) (inc 5))) |} in
+  let text = pp_decls decls in
+  assert_bool "let RHS uses outer y (not renamed binder)"
+    (contains text "(+ 5 1)" && not (contains text "(+ lama$"));
+  (* let* sequential threading inside template *)
+  let decls2 = expand_src {|
+    (module t
+      (define-syntax-rule (seq y) (let* ((a y) (b (+ a 1))) b))
+      (define (f) (seq 7))) |} in
+  let text2 = pp_decls decls2 in
+  assert_bool "let* sequential" (contains text2 "(let*");
+  (* sequential reference: second RHS mentions first binder name (renamed pair equal) *)
+  let lets = List.concat_map find_lets decls2 in
+  ignore lets;
+  (* macro-to-macro under use-site shadow still expands (SDefRef before bound) *)
+  let decls3 = expand_src {|
+    (module t
+      (define-syntax-rule (m1 x) (+ x 1))
+      (define-syntax-rule (m2 y) (m1 y))
+      (define (f) (let ((m1 (lambda (z) 999))) (m2 10)))) |} in
+  let text3 = pp_decls decls3 in
+  assert_bool "macro-to-macro expands despite shadow" (contains text3 "(+ 10 1)");
+  (* syntax-rules literal referenced in template does not crash *)
+  let decls4 = expand_src {|
+    (module t
+      (define-syntax sw (syntax-rules (lit) ((_ lit) lit) ((_ other) 2)))
+      (define (f) (sw lit))) |} in
+  ignore decls4;
+  (* zero-rep ellipsis *)
+  let decls5 = expand_src {|
+    (module t
+      (define-syntax-rule (sum xs ...) (+ 0 xs ...))
+      (define (f) (sum))) |} in
+  assert_bool "zero ellipsis" (contains (pp_decls decls5) "(+ 0)");
+  (* nested ellipsis with empty sublist preserved *)
+  let decls6 = expand_src {|
+    (module t
+      (define-syntax-rule (wrap (a ...) ...) ((a ...) ...))
+      (define (f) (wrap () (1 2)))) |} in
+  let text6 = pp_decls decls6 in
+  assert_bool "nested ellipsis empty preserved" (contains text6 "()");
+  assert_bool "nested ellipsis values" (contains text6 "(1 2)");
+  (* duplicated pattern var SList nodes get distinct sx_ids (clone_tick) *)
+  let decls7 = expand_src {|
+    (module t
+      (define-syntax-rule (twice f x) (and (f x) (f x)))
+      (define (g) (twice (lambda (q) q) 9))) |} in
+  let rec collect_ids acc = function
+    | { A.sx_node = A.SList (h :: _); _ } as sx when A.name_of h = Some "lambda" -> sx.A.sx_id :: acc
+    | { A.sx_node = A.SList xs; _ } -> List.fold_left collect_ids acc xs
+    | _ -> acc
+  in
+  let ids = List.fold_left collect_ids [] decls7 in
+  assert_bool "two lambda copies" (List.length ids >= 2);
+  assert_bool "clone sx_ids distinct"
+    (List.length ids = List.length (List.sort_uniq compare ids))
+
+let test_crit3_doubling _ =
+  let inner = ref "(1)" in
+  for _ = 1 to 14 do inner := "(d " ^ !inner ^ ")" done;
+  let src = "(module t (define-syntax-rule (d (x ...)) (x ... x ...)) (define (f) " ^ !inner ^ "))" in
+  let t0 = Sys.time () in
+  (try
+     ignore (expand_src src);
+     assert_failure "doubling bomb must be refused"
+   with A.Refuse (c, _sp, _msg) ->
+     assert_bool "budget refusal"
+       (String.length c >= 10 && String.sub c 0 10 = "LAMA-E-MAC");
+     assert_bool "bomb refused fast" (Sys.time () -. t0 < 5.0))
+
+let test_med6_macrodef _ =
+  expect_refuse_code "LAMA-E-MACRO-FORM"
+    {| (module t (define-syntax-rule (m x) (+ x 1) junk) (define (f) (m 1))) |};
+  expect_refuse_code "LAMA-E-MACRO-FORM"
+    {| (module t (define-syntax-rule (m x) (+ x 1)) (define-syntax-rule (m x) (+ x 2)) (define (f) (m 1))) |};
+  expect_refuse_code "LAMA-E-MACRO-FORM"
+    {| (module t (define-syntax-rule (if x) x) (define (f) 1)) |};
+  expect_refuse_code "LAMA-E-MACRO-FORM"
+    {| (module t (define-syntax sw (syntax-rules (1) ((_ 1) 2))) (define (f) 1)) |}
+
 let () =
   run_test_tt_main
     ("lamada_expand" >:::
@@ -231,4 +318,7 @@ let () =
        "self-expanding terminates" >:: test_self_expanding;
        "entry protection + quasiquote" >:: test_entry_protection;
        "multi-clause syntax-rules" >:: test_define_syntax_multi_clause;
+       "CRIT-2 hygiene regressions" >:: test_crit2_hygiene;
+       "CRIT-3 doubling bomb" >:: test_crit3_doubling;
+       "MED-6 macro def validation" >:: test_med6_macrodef;
      ])

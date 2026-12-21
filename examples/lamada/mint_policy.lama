@@ -5,7 +5,7 @@
   (define-param owner pkh)
   (define-record mint-acc 0 (count int) (qty int))
 
-  (define-validator mint-policy minting (redeemer)
+  (define-validator mint-policy minting ((redeemer data))
     (and (signed-by? owner)
          (let ((res
                  (fold-mint

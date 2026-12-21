@@ -149,8 +149,8 @@ let program_of_sx path forms =
         | [] ->
             {
               Cabol_backend.Diagnostic.filename = path;
-              line_start = 0;
-              line_end = 0;
+              line_start = 1;
+              line_end = 1;
               col_start = 0;
               col_end = 0;
             }

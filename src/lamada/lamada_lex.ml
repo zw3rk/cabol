@@ -250,13 +250,23 @@ let rec read_datum st =
   match cur st with
   | None -> refuse "LAMA-E-PARSE" (loc_at st l0 c0 l0 c0) "unexpected end of input"
   | Some '(' | Some '[' | Some '{' ->
+      let close =
+        match cur st with Some '(' -> ')' | Some '[' -> ']' | _ -> '}'
+      in
       bump st;
       let rec go acc =
         skip_ws_comments st;
         match cur st with
-        | Some ')' | Some ']' | Some '}' ->
+        | Some '#' when peek st 1 = Some ';' ->
+            bump_n st 2;
+            ignore (read_datum st);
+            go acc
+        | Some c when c = close ->
             bump st;
             List.rev acc
+        | Some (')' | ']' | '}') ->
+            refuse "LAMA-E-PARSE" (loc_at st l0 c0 st.line st.col)
+              "mismatched closing delimiter"
         | None -> refuse "LAMA-E-PARSE" (loc_at st l0 c0 l0 c0) "unterminated list"
         | Some _ -> go (read_datum st :: acc)
       in
@@ -271,7 +281,12 @@ let rec read_datum st =
   | Some '#' when peek st 1 = Some ';' ->
       bump_n st 2;
       ignore (read_datum st);
-      read_datum st
+      skip_ws_comments st;
+      (match cur st with
+      | None -> refuse "LAMA-E-PARSE" (loc_at st l0 c0 l0 c0) "datum comment with no following datum"
+      | Some (')' | ']' | '}') ->
+          refuse "LAMA-E-PARSE" (loc_at st l0 c0 st.line st.col) "datum comment with no following datum"
+      | Some _ -> read_datum st)
   | Some '#' when peek st 1 = Some '"' ->
       bump_n st 2;
       let sp = loc_at st l0 c0 l0 c0 in
@@ -286,6 +301,11 @@ let rec read_datum st =
       let hexs = Buffer.contents buf in
       if hexs = "" then
         refuse "LAMA-E-HEX" (loc_at st l0 c0 st.line st.col) "#x needs hex digits";
+      (match cur st with
+      | Some c when not (is_delim c) ->
+          refuse "LAMA-E-HEX" (loc_at st l0 c0 st.line st.col)
+            "#x literal must be followed by a delimiter"
+      | _ -> ());
       finish (SInt (Z.of_string ("0x" ^ hexs)))
   | Some '#' when peek st 1 = Some '\\' ->
       bump_n st 2;
@@ -310,6 +330,11 @@ let rec read_datum st =
         | None ->
             refuse "LAMA-E-LEX" (loc_at st l0 c0 l0 c0) "unterminated char literal"
       in
+      (match cur st with
+      | Some c when not (is_delim c) ->
+          refuse "LAMA-E-LEX" (loc_at st l0 c0 st.line st.col)
+            "#\\ literal must be followed by a delimiter"
+      | _ -> ());
       finish (SInt (Z.of_int code))
   | Some '#' ->
       (* #t #f #true #false *)
@@ -366,11 +391,15 @@ let rec read_datum st =
       { a with sx_span = loc_at st l0 c0 st.line st.col }
 
 let read_all ~path source =
-  let st = { src = source; path; pos = 0; line = 0; col = 0 } in
+  let st = { src = source; path; pos = 0; line = 1; col = 0 } in
   let rec go acc =
     skip_ws_comments st;
     match cur st with
     | None -> List.rev acc
+    | Some '#' when peek st 1 = Some ';' ->
+        bump_n st 2;
+        ignore (read_datum st);
+        go acc
     | Some _ -> go (read_datum st :: acc)
   in
   go []

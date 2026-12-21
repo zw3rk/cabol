@@ -64,7 +64,7 @@ let builtin_names =
       "+"; "-"; "*"; "quotient"; "remainder"; "modulo"; "floor-quotient";
       "="; "/="; "<"; "<="; ">"; ">=";
       "bytes=?"; "bytes-length"; "append-bytes"; "slice-bytes";
-      "blake2b-256"; "sha2-256"; "sha2-224"; "sha3-256"; "keccak-256";
+      "blake2b-256"; "sha2-256"; "blake2b-224"; "sha3-256"; "keccak-256";
       "ripemd160"; "verify-ed25519";
       "bls-g1-add"; "bls-g1-equal"; "bls-g1-scalar-mul"; "bls-g1-hash-to-group";
       "bls-g1-neg"; "bls-g1-compress"; "bls-g1-uncompress";
@@ -78,7 +78,7 @@ let builtin_names =
       "tx-out-inline-datum"; "tx-out-datum-hash"; "tx-out-value";
       "length"; "first"; "list-ref"; "cons"; "nil?";
       "encode-utf8"; "decode-utf8"; "serialise-data";
-      "data-kind"; "unconstr-tag"; "unconstr-fields"; "uninate";
+      "data-kind"; "unconstr-tag"; "unconstr-fields";
       "unidata"; "unbdata"; "listdata"; "mapdata"; "idata"; "bdata";
     ]
 

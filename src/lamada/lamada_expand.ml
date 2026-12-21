@@ -36,11 +36,18 @@ let is_keyword n = List.mem n keywords
 
 type pat_val = VOne of sx | VList of pat_val list
 
-let patvars_of_pattern pat =
+let patvars_of_pattern ~literals pat =
   let rec go acc = function
-    | { sx_node = SIdent n; _ } when n <> "_" && n <> "..." -> n :: acc
+    | { sx_node = SIdent n; _ } when n <> "_" && n <> "..." && not (List.mem n literals) -> n :: acc
+    | { sx_node = SDefRef n; _ } when n <> "_" && n <> "..." && not (List.mem n literals) -> n :: acc
     | { sx_node = SList xs; _ } -> List.fold_left go acc xs
     | _ -> acc
+  in
+  (* Exclude the pattern keyword head (macro name) at top level. *)
+  let pat =
+    match pat.sx_node with
+    | SList (_h :: rest) -> { pat with sx_node = SList rest }
+    | _ -> pat
   in
   go [] pat
 
@@ -49,12 +56,17 @@ let rec lookup_val name = function
   | (n, v) :: _ when n = name -> Some v
   | _ :: rest -> lookup_val name rest
 
-let rec match_pat ~literals ~bound pat input bindings =
+let rec match_pat ~budget ~literals ~bound pat input bindings =
+  tick budget pat.sx_span;
+  tick budget input.sx_span;
   match pat.sx_node with
   | SIdent "_" -> Some bindings
   | SIdent n when List.mem n literals ->
       (match name_of input with
-      | Some m when m = n && not (List.mem n bound) -> Some bindings
+      | Some m when m = n
+          && (match input.sx_node with
+              | SDefRef _ -> true
+              | _ -> not (List.mem n bound)) -> Some bindings
       | _ -> None)
   | SIdent n ->
       (match lookup_val n bindings with
@@ -64,54 +76,70 @@ let rec match_pat ~literals ~bound pat input bindings =
       | None -> Some ((n, VOne input) :: bindings))
   | SList pats ->
       (match input.sx_node with
-      | SList inputs -> match_seq ~literals ~bound pats inputs bindings
+      | SList inputs -> match_seq ~budget ~literals ~bound pats inputs bindings
       | _ -> None)
   | SInt a -> (match input.sx_node with SInt b when Z.equal a b -> Some bindings | _ -> None)
   | SBool a -> (match input.sx_node with SBool b when a = b -> Some bindings | _ -> None)
   | SStr a -> (match input.sx_node with SStr b when a = b -> Some bindings | _ -> None)
   | SBytes a ->
       (match input.sx_node with SBytes b when Bytes.equal a b -> Some bindings | _ -> None)
-  | SDefRef n -> match_pat ~literals ~bound (ident pat.sx_span n) input bindings
+  | SDefRef n -> match_pat ~budget ~literals ~bound (ident pat.sx_span n) input bindings
 
-and match_seq ~literals ~bound pats inputs bindings =
+and match_seq ~budget ~literals ~bound pats inputs bindings =
+  (match pats with p :: _ -> tick budget p.sx_span | [] -> ());
   match pats with
   | [] -> if inputs = [] then Some bindings else None
   | [ p ] -> (
       match p.sx_node with
-      | SIdent "..." -> None (* dangling ellipsis *)
-      | _ -> (match inputs with [ i ] -> match_pat ~literals ~bound p i bindings | _ -> None))
+      | SIdent "..." -> None
+      | _ -> (match inputs with [ i ] -> match_pat ~budget ~literals ~bound p i bindings | _ -> None))
   | p :: { sx_node = SIdent "..."; _ } :: rest when not (is_ident p "...") ->
-      (* repeated p, then rest *)
       let suffix_len = List.length rest in
       if List.length inputs < suffix_len then None
       else begin
         let n_rep = List.length inputs - suffix_len in
         let rep_inputs, suffix_inputs = split_at n_rep inputs in
-        let rec collect idx acc =
-          if idx >= n_rep then Some acc
-          else
-            match match_pat ~literals ~bound p (List.nth rep_inputs idx) [] with
-            | None -> None
-            | Some b -> collect (idx + 1) (merge_vals acc b)
-        in
-        (* nested ellipsis: p itself may end with ... handled by match_pat on list *)
-        match collect 0 [] with
-        | None -> None
-        | Some rep_bindings ->
-            let merged =
-              merge_into bindings rep_bindings n_rep
-            in
-            (match merged with
-            | None -> None
-            | Some b1 -> match_seq ~literals ~bound rest suffix_inputs b1)
+        if n_rep = 0 then begin
+          (* Bind every pattern var in p to empty VList, preserving
+             nesting by recursing into sublists. *)
+          let rec empty_vars acc = function
+            | { sx_node = SIdent n; _ } when n <> "_" && n <> "..." && not (List.mem n literals) -> (n, VList []) :: acc
+            | { sx_node = SDefRef n; _ } when n <> "_" && n <> "..." && not (List.mem n literals) -> (n, VList []) :: acc
+            | { sx_node = SList xs; _ } -> List.fold_left empty_vars acc xs
+            | _ -> acc
+          in
+          let empty_bindings = empty_vars [] p in
+          let merged =
+            List.fold_left (fun acc (n,v) -> (n,v) :: List.remove_assoc n acc) bindings empty_bindings
+          in
+          match_seq ~budget ~literals ~bound rest suffix_inputs merged
+        end else begin
+          let rec collect inputs acc =
+            tick budget p.sx_span;
+            match inputs with
+            | [] ->
+                Some (List.map (fun (n,v) -> match v with VList vs -> (n, VList (List.rev vs)) | VOne _ -> (n,v)) acc)
+            | i :: tl -> (
+                match match_pat ~budget ~literals ~bound p i [] with
+                | None -> None
+                | Some b -> collect tl (merge_vals acc b))
+          in
+          match collect rep_inputs [] with
+          | None -> None
+          | Some rep_bindings ->
+              let merged = merge_into bindings rep_bindings n_rep in
+              (match merged with
+              | None -> None
+              | Some b1 -> match_seq ~budget ~literals ~bound rest suffix_inputs b1)
+        end
       end
   | p :: rest -> (
       match inputs with
       | [] -> None
       | i :: tl -> (
-          match match_pat ~literals ~bound p i bindings with
+          match match_pat ~budget ~literals ~bound p i bindings with
           | None -> None
-          | Some b -> match_seq ~literals ~bound rest tl b))
+          | Some b -> match_seq ~budget ~literals ~bound rest tl b))
 
 and split_at n xs =
   let rec take n acc = function
@@ -127,9 +155,8 @@ and merge_vals acc b =
       match lookup_val n acc with
       | None -> (n, VList [ v ]) :: acc
       | Some (VList vs) ->
-          (n, VList (vs @ [ v ]))
-          :: List.remove_assoc n acc
-      | Some (VOne _) -> (n, VList [ v ]) :: acc)
+          (n, VList (v :: vs)) :: List.remove_assoc n acc
+      | Some (VOne _) -> (n, VList [ v ]) :: List.remove_assoc n acc)
     acc b
 
 and merge_into bindings rep_bindings _n =
@@ -146,7 +173,7 @@ and merge_into bindings rep_bindings _n =
 let rec clone_tick b sx =
   tick b sx.sx_span;
   match sx.sx_node with
-  | SList xs -> { sx with sx_node = SList (List.map (clone_tick b) xs) }
+  | SList xs -> { sx with sx_id = node_counter (); sx_node = SList (List.map (clone_tick b) xs) }
   | _ -> { sx with sx_id = node_counter () }
 
 let patvars_in_template tmpl patvar_names =
@@ -209,23 +236,26 @@ let inst_template b ~bindings ~patvar_names tmpl =
             && List.exists (fun (_, v) -> v = VOne x) []
           then ()
           else ignore ();
+          let arrays =
+            List.map
+              (fun (n, v) ->
+                match v with VList vs -> (n, Some (Array.of_list vs)) | VOne _ -> (n, None))
+              with_depth
+          in
           List.concat
-            (List.mapi
-               (fun i _ ->
+            (List.init count (fun i ->
+                 tick b x.sx_span;
                  let env' =
                    List.fold_left
-                     (fun e (n, v) ->
-                       match v with
-                       | VList vs ->
-                           let elem =
-                             if i < List.length vs then List.nth vs i else VList []
-                           in
+                     (fun e (n, arr) ->
+                       match arr with
+                       | Some a ->
+                           let elem = if i < Array.length a then a.(i) else VList [] in
                            (n, elem) :: List.remove_assoc n e
-                       | VOne _ -> e)
-                     env with_depth
+                       | None -> e)
+                     env arrays
                  in
-                 [ inst env' x ])
-               (List.init count Fun.id))
+                 [ inst env' x ]))
           @ go env rest
       | x :: rest -> inst env x :: go env rest
     in
@@ -239,15 +269,16 @@ let inst_template b ~bindings ~patvar_names tmpl =
    become [SDefRef] (definition-site resolution). Pattern variables are
    left as placeholders for substitution. *)
 let binder_name = function
-  | { sx_node = SIdent n; _ } -> Some n
-  | { sx_node = SList ({ sx_node = SIdent n; _ } :: _); _ } -> Some n
+  | { sx_node = SIdent n; _ } | { sx_node = SDefRef n; _ } -> Some n
+  | { sx_node = SList (({ sx_node = SIdent n; _ } | { sx_node = SDefRef n; _ }) :: _); _ } -> Some n
   | _ -> None
 
 let param_binders params =
   List.filter_map binder_name params
 
-let alpha_rename tmpl patvar_names =
+let alpha_rename ?budget tmpl patvar_names =
   let rec go renames t =
+    (match budget with Some b -> tick b t.sx_span | None -> ());
     match t.sx_node with
     | SIdent n ->
         if List.mem n patvar_names then t
@@ -283,27 +314,40 @@ let alpha_rename tmpl patvar_names =
                       | _ -> None)
                     binds
                 in
-                let scoped =
-                  if name_of h = Some "let*" then [] else binder_names
-                in
-                let renames_body = add_renames (binder_names) renames in
-                let renames_all =
-                  if name_of h = Some "let" then renames_body else renames_body
-                in
-                ignore scoped;
+                let renames_body = add_renames binder_names renames in
                 let binds' =
-                  List.map
-                    (fun b ->
-                      match list_of b with
-                      | Some (nm :: rhs) ->
-                          let xren =
-                            if name_of h = Some "let*" then renames else renames_all
-                          in
-                          let rhs' = List.map (go xren) rhs in
-                          mk b.sx_span
-                            (SList (rename_binder renames_body patvar_names nm :: rhs'))
-                      | _ -> go renames b)
-                    binds
+                  if name_of h = Some "let*" then begin
+                    let rec go_binds acc_renames = function
+                      | [] -> []
+                      | b :: tl -> (
+                          match list_of b with
+                          | Some (nm :: rhs) ->
+                              let rhs' = List.map (go acc_renames) rhs in
+                              let acc' =
+                                (match binder_name nm with
+                                 | Some bn -> add_renames [bn] acc_renames
+                                 | None -> acc_renames)
+                              in
+                              mk b.sx_span
+                                (SList (rename_binder acc' patvar_names nm :: rhs'))
+                              :: go_binds acc' tl
+                          | _ -> go acc_renames b :: go_binds acc_renames tl)
+                    in
+                    go_binds renames binds
+                  end else begin
+                    let rhs_renames =
+                      if name_of h = Some "letrec" then renames_body else renames
+                    in
+                    List.map
+                      (fun b ->
+                        match list_of b with
+                        | Some (nm :: rhs) ->
+                            let rhs' = List.map (go rhs_renames) rhs in
+                            mk b.sx_span
+                              (SList (rename_binder renames_body patvar_names nm :: rhs'))
+                        | _ -> go renames b)
+                      binds
+                  end
                 in
                 mk t.sx_span
                   (SList
@@ -412,8 +456,11 @@ let parse_macro_def decl =
           | Some ({ sx_node = SIdent "syntax-rules"; _ } :: lits_sx :: clauses) ->
               let literals =
                 match list_of lits_sx with
-                | Some xs -> List.filter_map name_of xs
-                | None -> []
+                | Some xs ->
+                    if not (List.for_all (fun x -> name_of x <> None) xs) then
+                      refuse_form lits_sx.sx_span "syntax-rules literals must be identifiers";
+                    List.filter_map name_of xs
+                | None -> refuse_form lits_sx.sx_span "syntax-rules literals must be a list"
               in
               let clauses =
                 List.map
@@ -432,7 +479,7 @@ let parse_macro_def decl =
       | _ ->
           refuse_form decl.sx_span
             "define-syntax expects (define-syntax name (syntax-rules ...))")
-  | Some ({ sx_node = SIdent "define-syntax-rule"; _ } :: pat :: tmpl :: _) ->
+  | Some ({ sx_node = SIdent "define-syntax-rule"; _ } :: pat :: tmpl :: []) ->
       let clauses = [ { pat; tmpl; literals = [] } ] in
       let name =
         match list_of pat with
@@ -443,6 +490,8 @@ let parse_macro_def decl =
         | _ -> refuse_form decl.sx_span "malformed define-syntax-rule"
       in
       Some { m_name = name; m_clauses = clauses }
+  | Some ({ sx_node = SIdent "define-syntax-rule"; _ } :: _) ->
+      refuse_form decl.sx_span "define-syntax-rule expects exactly (pattern template)"
   | _ -> None
 
 let check_template_form tmpl =
@@ -471,6 +520,12 @@ let expand_decls decls =
     (fun d ->
       match parse_macro_def d with
       | Some m ->
+          if is_keyword m.m_name then
+            refuse "LAMA-E-MACRO-FORM" d.sx_span
+              ("macro name shadows core form " ^ m.m_name);
+          if Hashtbl.mem macros m.m_name then
+            refuse "LAMA-E-MACRO-FORM" d.sx_span
+              ("duplicate macro definition " ^ m.m_name);
           List.iter (fun c -> check_template_form c.tmpl) m.m_clauses;
           Hashtbl.replace macros m.m_name m
       | None -> ())
@@ -482,7 +537,11 @@ let expand_decls decls =
         let hname = name_of h in
         let is_macro_use =
           match hname with
-          | Some n -> Hashtbl.mem macros n && not (List.mem n bound)
+          | Some n ->
+              Hashtbl.mem macros n
+              && (match h.sx_node with
+                  | SDefRef _ -> true
+                  | _ -> not (List.mem n bound))
           | None -> false
         in
         if is_macro_use then begin
@@ -499,7 +558,7 @@ let expand_decls decls =
           let matched =
             List.find_map
               (fun clause ->
-                match match_pat ~literals:clause.literals ~bound clause.pat whole [] with
+                match match_pat ~budget ~literals:clause.literals ~bound clause.pat whole [] with
                 | Some bindings -> Some (clause, bindings)
                 | None -> None)
               m.m_clauses
@@ -508,13 +567,13 @@ let expand_decls decls =
           | None ->
               refuse_form sx.sx_span ("no syntax-rules clause matches macro " ^ n)
           | Some (clause, bindings) ->
-              let patvar_names = patvars_of_pattern clause.pat in
+              let patvar_names = patvars_of_pattern ~literals:clause.literals clause.pat in
               List.iter
                 (fun pv ->
                   if pv <> n && not (List.mem pv patvar_names) && pv = ""
                   then ())
                 patvar_names;
-              let tmpl' = alpha_rename clause.tmpl patvar_names in
+              let tmpl' = alpha_rename ~budget clause.tmpl patvar_names in
               let expanded =
                 inst_template budget ~bindings ~patvar_names tmpl'
               in
