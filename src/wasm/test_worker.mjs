@@ -560,6 +560,7 @@ console.log("examples (escrow):");
 for (const [lang, file] of [
   ["forthano", "examples/forthano/escrow.4th"],
   ["lamada", "examples/lamada/escrow.lama"],
+  ["lamada", "examples/lamada/defmacro_escrow.lama"],
   ["linada", "examples/linada/escrow.lina"],
   ["adatalk", "examples/adatalk/escrow.atalk"],
 ]) {

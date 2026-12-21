@@ -3,19 +3,35 @@ open Lamada_ast
 let max_nodes = 100_000
 let max_expansions = 4096
 let max_depth = 64
+let max_eval_steps = 50_000
 
 let refuse ?help ?related code sp msg = Lamada_ast.refuse ?help ?related code sp msg
 
 type budget = { mutable nodes : int; mutable expansions : int }
 
-let tick b sp =
+let tick ?(code = "LAMA-E-MACRO-FUEL") b sp =
   b.nodes <- b.nodes - 1;
-  if b.nodes < 0 then refuse "LAMA-E-MACRO-FUEL" sp "macro expansion node budget exhausted"
+  if b.nodes < 0 then refuse code sp "macro expansion node budget exhausted"
 
 let fresh_counter = ref 0
 let fresh_gensym () =
   incr fresh_counter;
   "lama$" ^ string_of_int !fresh_counter
+
+let fresh_gensym_prefixed prefix =
+  incr fresh_counter;
+  let clean =
+    String.map
+      (fun c ->
+        if
+          (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')
+          || (c >= '0' && c <= '9') || c = '_' || c = '-'
+        then c
+        else '-')
+      prefix
+  in
+  let clean = if clean = "" then "gensym" else clean in
+  "lama$" ^ clean ^ "$" ^ string_of_int !fresh_counter
 
 let fresh_scope () =
   incr fresh_counter;
@@ -24,7 +40,9 @@ let fresh_scope () =
 let keywords =
   [
     "lambda"; "let"; "let*"; "letrec"; "if"; "begin"; "and"; "or"; "not";
-    "match"; "match-list"; "ann"; "decode"; "quote"; "quasiquote"; "define";
+    "match"; "match-list"; "ann"; "decode"; "quote"; "quasiquote"; "unquote";
+    "unquote-splicing"; "defmacro"; "gensym"; "cond";
+    "define";
     "define-validator"; "define-record"; "define-variant"; "define-enum";
     "define-param"; "define-syntax"; "define-syntax-rule"; "define-invariant";
     "module"; "require"; "syntax-rules"; "set!"; "error"; "...";
@@ -454,9 +472,57 @@ let alpha_rename ?budget tmpl patvar_names =
 (* ---------- macro definitions & driver ---------- *)
 
 type macro_clause = { pat : sx; tmpl : sx; literals : string list }
-type macro_def = { m_name : string; m_clauses : macro_clause list }
+
+type param_spec = { ps_fixed : string list; ps_rest : string option }
+
+type defmacro_info = {
+  dm_params : param_spec;
+  dm_body : sx list;
+  dm_span : span;
+}
+
+type macro_def = {
+  m_name : string;
+  m_span : span;
+  m_clauses : macro_clause list;
+  m_defmacro : defmacro_info option;
+}
 
 let refuse_form sp msg = refuse "LAMA-E-MACRO-FORM" sp msg
+
+(** Parameter list for [defmacro] / compile-time [lambda]: [(a b)],
+    [(a . rest)], [(a b . rest)], or a bare rest identifier [args]. *)
+let parse_param_spec ~sp params_sx =
+  let binder_or_refuse sx =
+    match binder_name sx with
+    | Some n when n <> "." -> n
+    | _ -> refuse_form sx.sx_span "parameter must be an identifier"
+  in
+  match params_sx.sx_node with
+  | SIdent n | SDefRef n when n <> "." -> { ps_fixed = []; ps_rest = Some n }
+  | SList xs ->
+      let rec find_dot i = function
+        | [] -> None
+        | x :: _ when name_of x = Some "." -> Some i
+        | _ :: tl -> find_dot (i + 1) tl
+      in
+      (match find_dot 0 xs with
+      | None ->
+          { ps_fixed = List.map binder_or_refuse xs; ps_rest = None }
+      | Some i ->
+          let fixed, _dot_and_rest = split_at i xs in
+          (match List.drop (i + 1) xs with
+          | [ rest_sx ] ->
+              {
+                ps_fixed = List.map binder_or_refuse fixed;
+                ps_rest = Some (binder_or_refuse rest_sx);
+              }
+          | _ ->
+              refuse_form sp
+                "dotted parameter list must end in '. rest' with one rest name"))
+  | _ ->
+      refuse_form sp
+        "parameters must be (name ...), (name ... . rest), or a rest identifier"
 
 let parse_macro_def decl =
   match list_of decl with
@@ -488,7 +554,9 @@ let parse_macro_def decl =
                           "syntax-rules clause must be (pattern template)")
                   clauses
               in
-              Some { m_name = name; m_clauses = clauses }
+              Some
+                { m_name = name; m_span = decl.sx_span; m_clauses = clauses;
+                  m_defmacro = None }
           | _ ->
               refuse_form decl.sx_span
                 "define-syntax expects (syntax-rules (lit ...) (pat tmpl) ...)")
@@ -505,16 +573,39 @@ let parse_macro_def decl =
             | None -> refuse_form decl.sx_span "macro name must be an identifier")
         | _ -> refuse_form decl.sx_span "malformed define-syntax-rule"
       in
-      Some { m_name = name; m_clauses = clauses }
+      Some
+        { m_name = name; m_span = decl.sx_span; m_clauses = clauses;
+          m_defmacro = None }
   | Some ({ sx_node = SIdent "define-syntax-rule"; _ } :: _) ->
       refuse_form decl.sx_span "define-syntax-rule expects exactly (pattern template)"
+  | Some ({ sx_node = SIdent "defmacro"; _ } :: name_sx :: params_sx :: body)
+    when body <> [] ->
+      let name =
+        match name_of name_sx with
+        | Some n -> n
+        | None -> refuse_form decl.sx_span "defmacro name must be an identifier"
+      in
+      let dm_params = parse_param_spec ~sp:params_sx.sx_span params_sx in
+      Some
+        { m_name = name; m_span = decl.sx_span; m_clauses = [];
+          m_defmacro =
+            Some { dm_params; dm_body = body; dm_span = decl.sx_span } }
+  | Some ({ sx_node = SIdent "defmacro"; _ } :: _) ->
+      refuse_form decl.sx_span
+        "defmacro expects (defmacro name (param ...) body ...)"
   | _ -> None
 
 let check_template_form tmpl =
   let rec go = function
     | { sx_node = SIdent ("," | ",@"); sx_span = sp; _ } ->
         refuse_form sp
-          "quasiquote unquote is not part of syntax-rules templates"
+          "quasiquote unquote is not part of syntax-rules templates; use defmacro"
+    | { sx_node = SList (h :: _); _ }
+      when (match name_of h with
+            | Some ("unquote" | "unquote-splicing") -> true
+            | _ -> false) ->
+        refuse_form h.sx_span
+          "quasiquote unquote is not part of syntax-rules templates; use defmacro"
     | { sx_node = SList xs; _ } -> List.iter go xs
     | _ -> ()
   in
@@ -523,12 +614,625 @@ let check_template_form tmpl =
 let bound_names_of_params params_sx =
   match list_of params_sx with Some ps -> param_binders ps | None -> []
 
+(* ---------- defmacro: fuel-bounded pure compile-time evaluator ----------
+   Zero IO, zero host state mutation (browser-WASM safe). Each
+   invocation gets [max_eval_steps] steps and shares the expansion
+   [budget] node counter with the syntax-rules driver. *)
+
+type cval =
+  | CSx of sx
+  | CClosure of clos
+  | CPrim of string
+
+and clos = {
+  cl_params : param_spec;
+  cl_body : sx list;
+  cl_env : env;
+}
+
+and env = (string * cval ref) list
+
+type eval_state = {
+  budget : budget;
+  call_span : span;
+  def_span : span;
+  mutable steps : int;
+  caller_ids : (int, unit) Hashtbl.t;
+}
+
+let eval_refuse st ?help code _sp msg =
+  refuse ?help
+    ~related:
+      [
+        {
+          Cabol_backend.Diagnostic.loc = st.def_span;
+          message = "defmacro defined here";
+        };
+      ]
+    code st.call_span msg
+
+let tick_nodes st sp =
+  st.budget.nodes <- st.budget.nodes - 1;
+  if st.budget.nodes < 0 then
+    eval_refuse st "LAMA-E-MACRO-BUDGET" sp
+      "macro expansion node budget exhausted (defmacro)"
+
+let tick_step st sp =
+  tick_nodes st sp;
+  st.steps <- st.steps - 1;
+  if st.steps < 0 then
+    eval_refuse st "LAMA-E-MACRO-FUEL" sp
+      (Printf.sprintf
+         "compile-time defmacro evaluation fuel exhausted (%d steps); \
+          likely infinite recursion" max_eval_steps)
+
+let lookup_env name env =
+  match List.assoc_opt name env with Some r -> Some !r | None -> None
+
+let extend_env names vals env =
+  List.fold_left2 (fun e n v -> (n, ref v) :: e) env names vals
+
+let sx_of_cval st sp = function
+  | CSx sx -> sx
+  | CClosure _ | CPrim _ ->
+      eval_refuse st "LAMA-E-MACRO" sp
+        "macro returned a procedure where syntax was expected"
+
+let bool_cval sp b = CSx (mk sp (SBool b))
+let int_cval sp n = CSx (mk sp (SInt n))
+let str_cval sp s = CSx (mk sp (SStr s))
+let sym_cval sp s = CSx (mk sp (SIdent s))
+
+let truthy = function
+  | CSx { sx_node = SBool false; _ } -> false
+  | _ -> true
+
+let int_of st sp = function
+  | CSx { sx_node = SInt n; _ } -> n
+  | _ -> eval_refuse st "LAMA-E-MACRO" sp "expected an integer in defmacro body"
+
+let string_of st sp = function
+  | CSx { sx_node = SStr s; _ } -> s
+  | CSx { sx_node = SBytes b; _ } -> Bytes.to_string b
+  | _ ->
+      eval_refuse st "LAMA-E-MACRO" sp "expected a string in defmacro body"
+
+let list_sxs_of st sp = function
+  | CSx { sx_node = SList xs; _ } -> xs
+  | _ ->
+      eval_refuse st "LAMA-E-MACRO" sp
+        "expected a proper list in defmacro body"
+
+let rec sx_equal a b =
+  match (a.sx_node, b.sx_node) with
+  | SInt x, SInt y -> Z.equal x y
+  | SBytes x, SBytes y -> Bytes.equal x y
+  | SStr x, SStr y -> x = y
+  | SBool x, SBool y -> x = y
+  | (SIdent x | SDefRef x), (SIdent y | SDefRef y) -> x = y
+  | SList xs, SList ys ->
+      List.length xs = List.length ys && List.for_all2 sx_equal xs ys
+  | _ -> false
+
+let cval_equal a b =
+  match (a, b) with
+  | CSx x, CSx y -> sx_equal x y
+  | CPrim x, CPrim y -> x = y
+  | _ -> false
+
+let cval_eq a b =
+  match (a, b) with
+  | CSx x, CSx y -> (
+      match (x.sx_node, y.sx_node) with
+      | SList _, SList _ -> x.sx_id = y.sx_id
+      | _ -> sx_equal x y)
+  | CPrim x, CPrim y -> x = y
+  | CClosure _, CClosure _ -> false
+  | _ -> false
+
+let prim_names =
+  [
+    "cons"; "car"; "cdr"; "list"; "append"; "null?"; "pair?"; "length";
+    "map"; "reverse"; "symbol?"; "number?"; "string?"; "boolean?";
+    "equal?"; "eq?"; "symbol->string"; "string->symbol"; "string-append";
+    "gensym"; "+"; "-"; "*"; "="; "<"; "<="; ">"; ">="; "not"; "error";
+  ]
+
+let is_prim_name n = List.mem n prim_names
+
+let bind_params st spec args base_env sp =
+  let n_fixed = List.length spec.ps_fixed in
+  if List.length args < n_fixed then
+    eval_refuse st "LAMA-E-MACRO" sp
+      (Printf.sprintf "defmacro/lambda expected at least %d argument(s), got %d"
+         n_fixed (List.length args));
+  (match spec.ps_rest with
+  | None when List.length args <> n_fixed ->
+      eval_refuse st "LAMA-E-MACRO" sp
+        (Printf.sprintf "defmacro/lambda expected %d argument(s), got %d"
+           n_fixed (List.length args))
+  | _ -> ());
+  let rec take_drop n = function
+    | [] -> ([], [])
+    | x :: tl when n > 0 ->
+        let head, tail = take_drop (n - 1) tl in
+        (x :: head, tail)
+    | xs -> ([], xs)
+  in
+  let fixed_vals, rest_vals = take_drop n_fixed args in
+  let env = extend_env spec.ps_fixed fixed_vals base_env in
+  match spec.ps_rest with
+  | None -> env
+  | Some rest_name ->
+      let rest_sx = mk sp (SList (List.map (sx_of_cval st sp) rest_vals)) in
+      (rest_name, ref (CSx rest_sx)) :: env
+
+let rec apply_val st f args sp =
+  match f with
+  | CClosure cl ->
+      let env = bind_params st cl.cl_params args cl.cl_env sp in
+      eval_body st env cl.cl_body
+  | CPrim name -> apply_prim st name args sp
+  | CSx _ ->
+      eval_refuse st "LAMA-E-MACRO" sp
+        "attempt to call a non-procedure in defmacro body"
+
+and apply_prim st name args sp =
+  let arity want =
+    if List.length args <> want then
+      eval_refuse st "LAMA-E-MACRO" sp
+        (Printf.sprintf "%s: expected %d argument(s), got %d" name want
+           (List.length args))
+  in
+  let result_list sxs = CSx (mk sp (SList sxs)) in
+  match name with
+  | "cons" ->
+      arity 2;
+      (match args with
+      | a :: b :: _ ->
+          result_list (sx_of_cval st sp a :: list_sxs_of st sp b)
+      | _ -> assert false)
+  | "car" ->
+      arity 1;
+      (match list_sxs_of st sp (List.hd args) with
+      | x :: _ -> CSx x
+      | [] -> eval_refuse st "LAMA-E-MACRO" sp "car of empty list")
+  | "cdr" ->
+      arity 1;
+      (match list_sxs_of st sp (List.hd args) with
+      | _ :: tl -> result_list tl
+      | [] -> eval_refuse st "LAMA-E-MACRO" sp "cdr of empty list")
+  | "list" -> result_list (List.map (sx_of_cval st sp) args)
+  | "append" ->
+      let lists = List.map (list_sxs_of st sp) args in
+      List.iter (fun xs -> List.iter (fun _ -> tick_nodes st sp) xs) lists;
+      result_list (List.concat lists)
+  | "reverse" ->
+      arity 1;
+      result_list (List.rev (list_sxs_of st sp (List.hd args)))
+  | "length" ->
+      arity 1;
+      int_cval sp (Z.of_int (List.length (list_sxs_of st sp (List.hd args))))
+  | "map" -> (
+      match args with
+      | f :: lists_cvals when lists_cvals <> [] ->
+          let lists = List.map (list_sxs_of st sp) lists_cvals in
+          let rec transpose = function
+            | [] -> []
+            | lists ->
+                if List.exists (fun l -> l = []) lists then []
+                else
+                  let col = List.map List.hd lists in
+                  let tails = List.map List.tl lists in
+                  col :: transpose tails
+          in
+          let cols = transpose lists in
+          let mapped =
+            List.map
+              (fun col ->
+                tick_nodes st sp;
+                sx_of_cval st sp
+                  (apply_val st f (List.map (fun s -> CSx s) col) sp))
+              cols
+          in
+          result_list mapped
+      | _ -> eval_refuse st "LAMA-E-MACRO" sp "map: expected (map f list ...)")
+  | "null?" ->
+      arity 1;
+      bool_cval sp (match args with [ v ] -> list_sxs_of st sp v = [] | _ -> assert false)
+  | "pair?" ->
+      arity 1;
+      bool_cval sp
+        (match args with
+        | [ CSx { sx_node = SList (_ :: _); _ } ] -> true
+        | _ -> false)
+  | "symbol?" ->
+      arity 1;
+      bool_cval sp
+        (match args with
+        | [ CSx ({ sx_node = SIdent _ | SDefRef _; _ } as _sx) ] -> true
+        | _ -> false)
+  | "number?" ->
+      arity 1;
+      bool_cval sp
+        (match args with [ CSx { sx_node = SInt _; _ } ] -> true | _ -> false)
+  | "string?" ->
+      arity 1;
+      bool_cval sp
+        (match args with [ CSx { sx_node = SStr _; _ } ] -> true | _ -> false)
+  | "boolean?" ->
+      arity 1;
+      bool_cval sp
+        (match args with [ CSx { sx_node = SBool _; _ } ] -> true | _ -> false)
+  | "equal?" ->
+      arity 2;
+      bool_cval sp (cval_equal (List.nth args 0) (List.nth args 1))
+  | "eq?" ->
+      arity 2;
+      bool_cval sp (cval_eq (List.nth args 0) (List.nth args 1))
+  | "symbol->string" ->
+      arity 1;
+      (match args with
+      | [ CSx { sx_node = SIdent n; _ } ] -> str_cval sp n
+      | [ CSx { sx_node = SDefRef n; _ } ] -> str_cval sp n
+      | _ ->
+          eval_refuse st "LAMA-E-MACRO" sp "symbol->string: expected a symbol")
+  | "string->symbol" ->
+      arity 1;
+      sym_cval sp (string_of st sp (List.hd args))
+  | "string-append" ->
+      str_cval sp (String.concat "" (List.map (string_of st sp) args))
+  | "gensym" -> (
+      match args with
+      | [] -> sym_cval sp (fresh_gensym ())
+      | [ v ] ->
+          let prefix =
+            match v with
+            | CSx { sx_node = SStr s; _ } -> s
+            | CSx { sx_node = SIdent s; _ } -> s
+            | _ ->
+                eval_refuse st "LAMA-E-MACRO" sp
+                  "gensym: optional argument must be a string prefix"
+          in
+          sym_cval sp (fresh_gensym_prefixed prefix)
+      | _ ->
+          eval_refuse st "LAMA-E-MACRO" sp "gensym: expected 0 or 1 arguments")
+  | "not" ->
+      arity 1;
+      bool_cval sp (not (truthy (List.hd args)))
+  | "+" ->
+      int_cval sp (List.fold_left Z.add Z.zero (List.map (int_of st sp) args))
+  | "*" ->
+      int_cval sp (List.fold_left Z.mul Z.one (List.map (int_of st sp) args))
+  | "-" -> (
+      match List.map (int_of st sp) args with
+      | [] -> eval_refuse st "LAMA-E-MACRO" sp "-: expected at least 1 argument"
+      | [ x ] -> int_cval sp (Z.neg x)
+      | x :: rest -> int_cval sp (List.fold_left Z.sub x rest))
+  | ("=" | "<" | "<=" | ">" | ">=") ->
+      let ints = List.map (int_of st sp) args in
+      if List.length ints < 2 then
+        eval_refuse st "LAMA-E-MACRO" sp
+          (name ^ ": expected at least 2 arguments");
+      let ok_pair a b =
+        let c = Z.compare a b in
+        if name = "=" then c = 0
+        else if name = "<" then c < 0
+        else if name = "<=" then c <= 0
+        else if name = ">" then c > 0
+        else c >= 0
+      in
+      let rec chain = function
+        | a :: (b :: _ as tl) -> ok_pair a b && chain tl
+        | _ -> true
+      in
+      bool_cval sp (chain ints)
+  | "error" ->
+      let msg =
+        match args with
+        | [] -> "macro error"
+        | [ v ] -> (
+            match v with
+            | CSx { sx_node = SStr s; _ } -> s
+            | CSx sx -> Lamada_pp.to_string sx
+            | _ -> "macro error")
+        | _ ->
+            String.concat " "
+              (List.map
+                 (fun v -> match v with CSx sx -> Lamada_pp.to_string sx | _ -> "")
+                 args)
+      in
+      eval_refuse st "LAMA-E-MACRO" sp msg
+  | _ ->
+      eval_refuse st "LAMA-E-MACRO" sp ("unknown compile-time primitive " ^ name)
+
+and qq_expand st env sx depth =
+  tick_step st sx.sx_span;
+  let rebuild head_name inner_depth =
+    CSx
+      (mk sx.sx_span
+         (SList
+            [
+              ident sx.sx_span head_name;
+              sx_of_cval st sx.sx_span (qq_expand st env inner_depth (depth - 1));
+            ]))
+  in
+  match sx.sx_node with
+  | SList [ h; inner ] when name_of h = Some "quasiquote" ->
+      CSx
+        (mk sx.sx_span
+           (SList
+              [
+                ident sx.sx_span "quasiquote";
+                sx_of_cval st sx.sx_span (qq_expand st env inner (depth + 1));
+              ]))
+  | SList [ h; inner ] when name_of h = Some "unquote" ->
+      if depth = 1 then eval_expr st env inner else rebuild "unquote" inner
+  | SList [ h; inner ] when name_of h = Some "unquote-splicing" ->
+      if depth = 1 then
+        eval_refuse st "LAMA-E-MACRO" sx.sx_span
+          "unquote-splicing used outside a list template in quasiquote"
+      else rebuild "unquote-splicing" inner
+  | SList xs ->
+      let elems =
+        List.concat_map
+          (fun el ->
+            tick_step st el.sx_span;
+            match el.sx_node with
+            | SList [ h; inner ] when name_of h = Some "unquote-splicing" ->
+                if depth = 1 then
+                  list_sxs_of st el.sx_span (eval_expr st env inner)
+                else
+                  [
+                    sx_of_cval st el.sx_span (qq_expand st env el depth);
+                  ]
+            | _ -> [ sx_of_cval st el.sx_span (qq_expand st env el depth) ])
+          xs
+      in
+      CSx (mk sx.sx_span (SList elems))
+  | _ -> CSx sx
+
+and eval_body st env = function
+  | [] -> bool_cval st.call_span false
+  | [ e ] -> eval_expr st env e
+  | e :: rest ->
+      ignore (eval_expr st env e);
+      eval_body st env rest
+
+and eval_expr st env sx =
+  tick_step st sx.sx_span;
+  match sx.sx_node with
+  | SInt _ | SBool _ | SStr _ | SBytes _ -> CSx sx
+  | SIdent n -> (
+      match lookup_env n env with
+      | Some v -> v
+      | None ->
+          eval_refuse st "LAMA-E-MACRO" sx.sx_span
+            ("unbound identifier in defmacro body: " ^ n))
+  | SDefRef n -> (
+      match lookup_env n env with
+      | Some v -> v
+      | None ->
+          eval_refuse st "LAMA-E-MACRO" sx.sx_span
+            ("unbound identifier in defmacro body: " ^ n))
+  | SList [] -> CSx sx
+  | SList (h :: args) -> eval_form st env sx h args
+
+and eval_form st env sx h args =
+  let sp = sx.sx_span in
+  let arity1 name =
+    match args with
+    | [ a ] -> a
+    | _ ->
+        eval_refuse st "LAMA-E-MACRO" sp
+          (name ^ ": expected exactly 1 argument in defmacro body")
+  in
+  match name_of h with
+  | Some "quote" -> CSx (arity1 "quote")
+  | Some "quasiquote" -> qq_expand st env (arity1 "quasiquote") 1
+  | Some ("unquote" | "unquote-splicing") ->
+      eval_refuse st ?help:(Some "wrap the expression in a quasiquote template: `(f ,x)") "LAMA-E-MACRO" sp
+        (Option.get (name_of h) ^ " used outside quasiquote in defmacro body")
+  | Some "lambda" -> (
+      match args with
+      | params_sx :: body when body <> [] ->
+          let cl_params = parse_param_spec ~sp:params_sx.sx_span params_sx in
+          CClosure { cl_params; cl_body = body; cl_env = env }
+      | _ ->
+          eval_refuse st "LAMA-E-MACRO" sp
+            "lambda expects (lambda (params) body ...)")
+  | Some "let" -> eval_let st env sp args `Parallel
+  | Some "let*" -> eval_let st env sp args `Sequential
+  | Some "letrec" -> eval_let st env sp args `Recursive
+  | Some "if" -> (
+      match args with
+      | [ c; t ] -> if truthy (eval_expr st env c) then eval_expr st env t else bool_cval sp false
+      | [ c; t; e ] ->
+          if truthy (eval_expr st env c) then eval_expr st env t
+          else eval_expr st env e
+      | _ -> eval_refuse st "LAMA-E-MACRO" sp "if expects (if test then else)")
+  | Some "cond" -> eval_cond st env sp args
+  | Some "and" ->
+      let rec go = function
+        | [] -> bool_cval sp true
+        | [ e ] -> eval_expr st env e
+        | e :: tl ->
+            if truthy (eval_expr st env e) then go tl else bool_cval sp false
+      in
+      go args
+  | Some "or" ->
+      let rec go = function
+        | [] -> bool_cval sp false
+        | e :: tl ->
+            let v = eval_expr st env e in
+            if truthy v then v else go tl
+      in
+      go args
+  | Some "not" -> bool_cval sp (not (truthy (eval_expr st env (arity1 "not"))))
+  | Some "begin" -> eval_body st env args
+  | Some "defmacro" ->
+      eval_refuse st ?help:(Some "defmacro is only allowed at top level") "LAMA-E-MACRO" sp
+        "defmacro may only appear at top level"
+  | Some "error" when lookup_env "error" env = None ->
+      let vals = List.map (eval_expr st env) args in
+      apply_prim st "error" vals sp
+  | _ ->
+      let f =
+        match name_of h with
+        | Some n -> (
+            match lookup_env n env with
+            | Some v -> v
+            | None ->
+                if is_prim_name n then CPrim n else eval_expr st env h)
+        | None -> eval_expr st env h
+      in
+      let vals = List.map (eval_expr st env) args in
+      apply_val st f vals sp
+
+and eval_let st env sp args mode =
+  let parse_bind binds_sx =
+    match list_of binds_sx with
+    | Some binds ->
+        List.map
+          (fun b ->
+            match list_of b with
+            | Some [ nm; v ] -> (
+                match binder_name nm with
+                | Some n -> (n, v)
+                | None ->
+                    eval_refuse st "LAMA-E-MACRO" b.sx_span
+                      "let binding name must be an identifier")
+            | _ ->
+                eval_refuse st "LAMA-E-MACRO" b.sx_span
+                  "let binding must be (name value)")
+          binds
+    | None ->
+        eval_refuse st "LAMA-E-MACRO" sp "let bindings must be a list"
+  in
+  match (mode, args) with
+  | `Parallel, nm_sx :: binds_sx :: body when name_of nm_sx <> None ->
+      (* named let *)
+      let binds = parse_bind binds_sx in
+      let names = List.map fst binds in
+      let init_vals = List.map (fun (_, v) -> eval_expr st env v) binds in
+      let loop_name = Option.get (name_of nm_sx) in
+      let placeholder = ref (bool_cval sp false) in
+      let env' = (loop_name, placeholder) :: env in
+      let clos =
+        CClosure
+          {
+            cl_params = { ps_fixed = names; ps_rest = None };
+            cl_body = body;
+            cl_env = env';
+          }
+      in
+      placeholder := clos;
+      apply_val st clos init_vals sp
+  | `Parallel, binds_sx :: body ->
+      let binds = parse_bind binds_sx in
+      let vals = List.map (fun (_, v) -> eval_expr st env v) binds in
+      eval_body st (extend_env (List.map fst binds) vals env) body
+  | `Sequential, binds_sx :: body ->
+      let binds = parse_bind binds_sx in
+      let rec go env' = function
+        | [] -> eval_body st env' body
+        | (n, v) :: tl -> go ((n, ref (eval_expr st env' v)) :: env') tl
+      in
+      go env binds
+  | `Recursive, binds_sx :: body ->
+      let binds = parse_bind binds_sx in
+      let refs = List.map (fun (n, _) -> (n, ref (bool_cval sp false))) binds in
+      let env' = refs @ env in
+      List.iter2
+        (fun r (_, v) -> snd r := eval_expr st env' v)
+        refs binds;
+      eval_body st env' body
+  | _ ->
+      eval_refuse st "LAMA-E-MACRO" sp
+        "let expects (let ((name value) ...) body ...)"
+
+and eval_cond st env sp clauses =
+  match clauses with
+  | [] -> bool_cval sp false
+  | clause :: rest -> (
+      match list_of clause with
+      | Some [] ->
+          eval_refuse st "LAMA-E-MACRO" clause.sx_span "empty cond clause"
+      | Some (test :: body) -> (
+          if name_of test = Some "else" then
+            if body = [] then bool_cval sp true else eval_body st env body
+          else
+            let v = eval_expr st env test in
+            if truthy v then
+              if body = [] then v else eval_body st env body
+            else eval_cond st env sp rest)
+      | None ->
+          eval_refuse st "LAMA-E-MACRO" clause.sx_span
+            "cond clause must be a list")
+
+let collect_caller_ids st sx =
+  let rec go sx =
+    tick_nodes st sx.sx_span;
+    Hashtbl.replace st.caller_ids sx.sx_id ();
+    match sx.sx_node with SList xs -> List.iter go xs | _ -> ()
+  in
+  go sx
+
+(** Run a [defmacro] body against unevaluated argument syntax, then
+    stamp template-constructed nodes with the call-site span (keeping
+    the [defmacro] definition span in [sx_def_span] / [~related]).
+    Caller-supplied argument subtrees keep their own spans. *)
+let invoke_defmacro budget ~call_span dm args_sx =
+  let st =
+    {
+      budget;
+      call_span;
+      def_span = dm.dm_span;
+      steps = max_eval_steps;
+      caller_ids = Hashtbl.create 64;
+    }
+  in
+  let args =
+    List.map
+      (fun a ->
+        collect_caller_ids st a;
+        CSx a)
+      args_sx
+  in
+  let env = bind_params st dm.dm_params args [] call_span in
+  let result = eval_body st env dm.dm_body in
+  let result_sx = sx_of_cval st call_span result in
+  let rec stamp sx =
+    tick_nodes st sx.sx_span;
+    let is_caller = Hashtbl.mem st.caller_ids sx.sx_id in
+    let sp = if is_caller then sx.sx_span else call_span in
+    let def_sp = if is_caller then sx.sx_def_span else Some dm.dm_span in
+    match sx.sx_node with
+    | SList xs ->
+        {
+          sx with
+          sx_id = node_counter ();
+          sx_node = SList (List.map stamp xs);
+          sx_span = sp;
+          sx_def_span = def_sp;
+        }
+    | _ ->
+        { sx with sx_id = node_counter (); sx_span = sp; sx_def_span = def_sp }
+  in
+  stamp result_sx
+
 let expand_decls decls =
   let budget = { nodes = max_nodes; expansions = 0 } in
   let macros = Hashtbl.create 16 in
   let is_macro_decl d =
     match list_of d with
-    | Some ({ sx_node = SIdent ("define-syntax" | "define-syntax-rule"); _ } :: _) ->
+    | Some
+        ({
+           sx_node =
+             SIdent ("define-syntax" | "define-syntax-rule" | "defmacro");
+           _;
+         }
+        :: _) ->
         true
     | _ -> false
   in
@@ -571,7 +1275,17 @@ let expand_decls decls =
             refuse "LAMA-E-MACRO-DEPTH" sx.sx_span
               "macro expansion depth budget exhausted";
           let whole = { sx with sx_node = SList (h :: args) } in
+          let defmacro_expanded =
+            match m.m_defmacro with
+            | None -> None
+            | Some dm ->
+                let expanded =
+                  invoke_defmacro budget ~call_span:sx.sx_span dm args
+                in
+                Some { expanded with sx_span = sx.sx_span }
+          in
           let matched =
+            if defmacro_expanded <> None then None else
             List.find_map
               (fun clause ->
                 let pat' =
@@ -587,6 +1301,22 @@ let expand_decls decls =
                 | None -> None)
               m.m_clauses
           in
+          (match defmacro_expanded with
+          | Some expanded ->
+              if top then
+                (match list_of expanded with
+                | Some (hh :: _) -> (
+                    match name_of hh with
+                    | Some "define-validator" ->
+                        refuse "LAMA-E-ENTRY" sx.sx_span
+                          "define-validator may not be produced by a macro"
+                    | Some "define-param" ->
+                        refuse "LAMA-E-SUBPARAM" sx.sx_span
+                          "define-param may not be produced by a macro"
+                    | _ -> ())
+                | _ -> ());
+              expand ~bound ~depth:(depth + 1) ~top expanded
+          | None -> (
           match matched with
           | None ->
               let tried =
@@ -621,9 +1351,11 @@ let expand_decls decls =
                           "define-param may not be produced by a macro"
                     | _ -> ())
                 | _ -> ());
-              expand ~bound ~depth:(depth + 1) ~top expanded
+              expand ~bound ~depth:(depth + 1) ~top expanded))
         end else begin
           match hname with
+          | Some ("quote" | "quasiquote" | "unquote" | "unquote-splicing" | "defmacro") ->
+              sx
           | Some "lambda" -> (
               match args with
               | params_sx :: body ->

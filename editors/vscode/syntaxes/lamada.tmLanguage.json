@@ -58,7 +58,7 @@
       "patterns": [
         {
           "name": "keyword.other.declaration.lamada",
-          "match": "\\b(module|define-record|define-variant|define-validator|define-syntax-rule|define)\\b"
+          "match": "\\b(module|define-record|define-variant|define-validator|define-syntax-rule|defmacro|define)\\b"
         },
         {
           "name": "entity.name.function.lamada",
@@ -78,7 +78,7 @@
       "patterns": [
         {
           "name": "keyword.control.lamada",
-          "match": "\\b(lambda|let\\*|let|if|match|require!|begin|and|or|not|quote|spending|minting|certifying|rewarding|voting|proposing)\\b"
+          "match": "\\b(lambda|let\\*|let|if|match|require!|begin|and|or|not|quote|quasiquote|unquote-splicing|unquote|gensym|spending|minting|certifying|rewarding|voting|proposing)\\b"
         }
       ]
     },

@@ -502,7 +502,28 @@ and check_form ctx env ~expected ~lambda_ok sx h args =
   | Some "require!" -> check_require ctx env sx args
   | Some "error" -> check_error ctx env ~expected sx args
   | Some "quote" | Some "quasiquote" ->
-      refuse "LAMA-E-PARSE" sx.sx_span (Option.get head ^ " is not a validator expression")
+      refuse_ex
+        ~help:
+          "quote/quasiquote are compile-time forms: use them inside a defmacro \
+           body (or as 'x / `x sugar there); they cannot appear in validator \
+           runtime code"
+        "LAMA-E-PARSE" sx.sx_span
+        (Option.get head ^ " is not a validator expression")
+  | Some "unquote" | Some "unquote-splicing" ->
+      refuse_ex
+        ~help:
+          "unquote/unquote-splicing are only valid inside a quasiquote \
+           template in a defmacro body, e.g. `(f ,x ,@xs); a bare ,x / ,@x \
+           escaped to runtime"
+        "LAMA-E-PARSE" sx.sx_span
+        (Option.get head ^ " escaped quasiquote: not a validator expression")
+  | Some "defmacro" ->
+      refuse_ex
+        ~help:
+          "defmacro defines a compile-time macro and is only allowed at \
+           top level; it cannot appear inside a validator body"
+        "LAMA-E-PARSE" sx.sx_span
+        "defmacro is not a validator expression"
   | Some "set!" | Some "set-car!" | Some "set-cdr!" ->
       refuse "LAMA-E-NAME" sx.sx_span
         ("mutation (" ^ Option.get head ^ ") is not supported: validators are pure")

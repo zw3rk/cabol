@@ -146,10 +146,38 @@ let test_strings_bytes _ =
       assert_equal c (Z.of_int (Char.code 'a'))
   | _ -> assert_failure "string/bytes/char shapes")
 
+let test_reader_sugar _ =
+  let pp1 src =
+    match Cabol_lamada.Lamada.Lex.read_all ~path:"<t>" src with
+    | [ sx ] -> Cabol_lamada.Lamada.Pp.to_string sx
+    | _ -> assert_failure ("expected one datum: " ^ src)
+  in
+  assert_equal "(quote x)" (pp1 "'x");
+  assert_equal "(quote (a b))" (pp1 "'(a b)");
+  assert_equal "(quasiquote (a (unquote b) (unquote-splicing c)))"
+    (pp1 "`(a ,b ,@c)");
+  assert_equal "(quasiquote x)" (pp1 "`x");
+  assert_equal "(unquote x)" (pp1 ",x");
+  assert_equal "(unquote-splicing xs)" (pp1 ",@xs");
+  (* nested quasiquote keeps depth structure *)
+  assert_equal
+    "(quasiquote (a (quasiquote (b (unquote c) (unquote (unquote (d)))))))"
+    (pp1 "`(a `(b ,c ,,(d)))");
+  (* sugar span covers the whole prefixed datum *)
+  (match Cabol_lamada.Lamada.Lex.read_all ~path:"<t>" "'(a b)" with
+  | [ sx ] ->
+      assert_equal 0 sx.A.sx_span.Cabol_backend.Diagnostic.col_start;
+      assert_equal 6 sx.A.sx_span.Cabol_backend.Diagnostic.col_end
+  | _ -> assert_failure "quote span");
+  (* bare , at end of input refuses cleanly *)
+  expect_refuse "LAMA-E-PARSE" "`(a ,";
+  expect_refuse "LAMA-E-PARSE" ",@"
+
 let () =
   run_test_tt_main
     ("lamada_parse" >:::
      [
+       "reader sugar quote/quasiquote/unquote" >:: test_reader_sugar;
        "roundtrip contracts" >:: test_roundtrip;
        "lexicals" >:: test_lexicals;
        "comments incl ; @test" >:: test_comments;

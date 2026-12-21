@@ -354,6 +354,259 @@ let test_med6_macrodef _ =
   expect_refuse_code "LAMA-E-MACRO-FORM"
     {| (module t (define-syntax sw (syntax-rules (1) ((_ 1) 2))) (define (f) 1)) |}
 
+let test_defmacro_quasiquote _ =
+  let text =
+    pp_decls
+      (expand_src
+         {| (module t
+              (defmacro wrap (x) `(list ,x ,x))
+              (define (f) (wrap 3))) |})
+  in
+  assert_bool "unquote duplicates argument" (contains text "(list 3 3)");
+  let text2 =
+    pp_decls
+      (expand_src
+         {| (module t
+              (defmacro both (a . rest) `(list ,a ,@rest))
+              (define (f) (both 1 2 3))) |})
+  in
+  assert_bool "dotted rest + splicing" (contains text2 "(list 1 2 3)");
+  let text3 =
+    pp_decls
+      (expand_src
+         {| (module t
+              (defmacro all args `(list ,@args))
+              (define (f) (all 1 2 3))) |})
+  in
+  assert_bool "bare rest-args defmacro" (contains text3 "(list 1 2 3)");
+  let text4 =
+    pp_decls
+      (expand_src
+         {| (module t
+              (defmacro ident (x) x)
+              (define (f) (ident (+ 1 2)))) |})
+  in
+  assert_bool "identity macro returns argument syntax"
+    (contains text4 "(+ 1 2)");
+  (* nested quasiquote depth: inner ,x stays, inner ,,x evaluates once *)
+  let text5 =
+    pp_decls
+      (expand_src
+         {| (module t
+              (defmacro m (x) `(list `(inner ,x ,,x)))
+              (define (f) (m 42))) |})
+  in
+  assert_bool "nested quasiquote depth tracking"
+    (contains text5 "(quasiquote (inner (unquote x) (unquote 42)))")
+
+
+let test_defmacro_compile_time_ops _ =
+  let text =
+    pp_decls
+      (expand_src
+         {| (module t
+              (defmacro bump-all (xs)
+                `(list ,@(map (lambda (v) `(+ ,v 1)) xs)))
+              (define (f) (bump-all (1 2 3)))) |})
+  in
+  assert_bool "compile-time map + nested quasiquote"
+    (contains text "(list (+ 1 1) (+ 2 1) (+ 3 1))");
+  let classify_src arg =
+    {| (module t
+         (defmacro classify (x)
+           (cond ((symbol? x) '(quote symbol))
+                 ((number? x) `(+ ,x 1))
+                 (else '(quote other))))
+         (define (f) (classify |}
+    ^ arg ^ ")))"
+  in
+  assert_bool "cond + symbol?"
+    (contains (pp_decls (expand_src (classify_src "foo")))
+       "(quote symbol)");
+  assert_bool "cond + number?"
+    (contains (pp_decls (expand_src (classify_src "5"))) "(+ 5 1)");
+  assert_bool "cond else"
+    (contains (pp_decls (expand_src (classify_src "\"s\"")))
+       "(quote other)");
+  (* arithmetic, string surgery, append/reverse/length at compile time *)
+  let text2 =
+    pp_decls
+      (expand_src
+         {| (module t
+              (defmacro build (x)
+                (let ((ys (append (list x x) (reverse '(3 2 1)))))
+                  (if (and (= (length ys) 5) (< 1 2) (string? "s")
+                           (boolean? #t) (not #f))
+                      `(list ,@(cdr (cons 'head ys))
+                             ,(string->symbol
+                                 (string-append "a" (symbol->string 'b)))
+                             ,(+ 2 3))
+                      '(list none))))
+              (define (f) (build 9))) |})
+  in
+  assert_bool "append/reverse/length/strings/arith"
+    (contains text2 "(list 9 9 1 2 3 ab 5)");
+  (* let* + closure application at compile time *)
+  let text3 =
+    pp_decls
+      (expand_src
+         {| (module t
+              (defmacro m (x)
+                (let* ((double (lambda (v) (* v 2))) (y (double x)))
+                  (let ((z (+ y 1))) `(list ,z))))
+              (define (f) (m 10))) |})
+  in
+  assert_bool "let* + compile-time closure" (contains text3 "(list 21)");
+  (* quote returns datum; equal?/eq?/pair?/null? *)
+  let text4 =
+    pp_decls
+      (expand_src
+         {| (module t
+              (defmacro m ()
+                (if (and (equal? '(1 2) (list 1 2)) (pair? '(1))
+                         (null? '()) (eq? 'a 'a))
+                    '(list ok)
+                    '(list bad)))
+              (define (f) (m))) |})
+  in
+  assert_bool "equal?/eq?/pair?/null?" (contains text4 "(list ok)")
+
+let test_defmacro_gensym_hygiene _ =
+  let decls =
+    expand_src
+      {| (module t
+           (define tmp 41)
+           (defmacro with-tmp (v)
+             (let ((t (gensym "tmp")))
+               `(let ((,t ,v)) (+ ,t tmp))))
+           (define (f) (with-tmp 1))) |}
+  in
+  let lets = List.concat_map find_lets decls in
+  assert_bool "gensym let present" (lets <> []);
+  let (binds, body) = List.hd lets in
+  let binder =
+    match A.list_of binds with
+    | Some [ b ] -> (
+        match A.list_of b with
+        | Some (nm :: _) -> (match A.name_of nm with Some n -> n | None -> "")
+        | Some [] -> ""
+        | None -> "")
+    | _ -> ""
+  in
+  assert_bool "binder is a prefixed gensym"
+    (contains binder "lama$tmp$" && binder <> "tmp");
+  let body_idents =
+    List.concat_map
+      (fun sx ->
+        let rec go acc = function
+          | { A.sx_node = A.SIdent n; _ } | { A.sx_node = A.SDefRef n; _ } ->
+              n :: acc
+          | { A.sx_node = A.SList xs; _ } -> List.fold_left go acc xs
+          | _ -> acc
+        in
+        go [] sx)
+      body
+  in
+  assert_bool "body references gensym binder" (List.mem binder body_idents);
+  assert_bool "user tmp reference not captured" (List.mem "tmp" body_idents);
+  (* two bare gensyms are distinct unspellable symbols *)
+  let text =
+    pp_decls
+      (expand_src
+         {| (module t
+              (defmacro two ()
+                `(list ,(gensym) ,(gensym "x")))
+              (define (f) (two))) |})
+  in
+  assert_bool "bare gensym shape" (contains text "lama$" && contains text "lama$x$")
+
+let test_defmacro_stamping_and_error _ =
+  let decls =
+    expand_src
+      "(module t\n  (defmacro m (x) `(+ ,x 1))\n  (define (f) (m 10)))"
+  in
+  let rec find_plus = function
+    | { A.sx_node = A.SList (h :: _); _ } as sx when A.name_of h = Some "+" ->
+        [ sx ]
+    | { A.sx_node = A.SList xs; _ } -> List.concat_map find_plus xs
+    | _ -> []
+  in
+  let plusses = List.concat_map find_plus decls in
+  assert_bool "expanded (+) present" (plusses <> []);
+  let plus = List.hd plusses in
+  assert_equal ~msg:"template node stamped at call site (line 3)" 3
+    plus.A.sx_span.Cabol_backend.Diagnostic.line_start;
+  (match plus.A.sx_def_span with
+  | Some d ->
+      assert_equal ~msg:"def span retained (line 2)" 2
+        d.Cabol_backend.Diagnostic.line_start
+  | None -> assert_failure "sx_def_span must point at defmacro definition");
+  (* compile-time (error "msg"): call site primary, def site related *)
+  (try
+     ignore
+       (expand_src
+          "(module t\n  (defmacro bad (x) (error \"boom\"))\n  (define (f) (bad 1)))");
+     assert_failure "compile-time error must refuse"
+   with A.Refuse (c, sp, msg, _help, related) ->
+     assert_equal "LAMA-E-MACRO" c;
+     assert_bool "error message carried" (contains msg "boom");
+     assert_equal ~msg:"primary span is call site" 3
+       sp.Cabol_backend.Diagnostic.line_start;
+     assert_bool "related points at defmacro definition"
+       (List.exists
+          (fun r ->
+            r.Cabol_backend.Diagnostic.loc.Cabol_backend.Diagnostic.line_start
+            = 2)
+          related))
+
+let test_defmacro_dos_guards _ =
+  (* infinite compile-time recursion trips fuel, fast *)
+  let t0 = Sys.time () in
+  (try
+     ignore
+       (expand_src
+          {| (module t
+               (defmacro loop (x)
+                 (letrec ((go (lambda (n) (go (+ n 1)))))
+                   (go 0)))
+               (define (f) (loop 1))) |});
+     assert_failure "infinite defmacro recursion must be refused"
+   with A.Refuse (c, _sp, _msg, _h, _) ->
+     assert_equal "LAMA-E-MACRO-FUEL" c;
+     assert_bool "fuel refusal is fast" (Sys.time () -. t0 < 5.0));
+  (* exponential append fan-out trips the shared node budget *)
+  let t0 = Sys.time () in
+  (try
+     ignore
+       (expand_src
+          {| (module t
+               (defmacro bomb (x)
+                 (letrec ((grow (lambda (ys n)
+                                  (if (= n 100) ys
+                                      (grow (append ys ys) (+ n 1))))))
+                   (grow (list x) 0)))
+               (define (f) (bomb 1))) |});
+     assert_failure "fan-out defmacro must be refused"
+   with A.Refuse (c, _sp, _msg, _h, _) ->
+     assert_bool "budget or fuel refusal"
+       (c = "LAMA-E-MACRO-BUDGET" || c = "LAMA-E-MACRO-FUEL");
+     assert_bool "budget refusal is fast" (Sys.time () -. t0 < 5.0));
+  assert_equal ~msg:"max_eval_steps exported" 50_000
+    Cabol_lamada.Lamada.Expand.max_eval_steps
+
+let test_defmacro_form_errors _ =
+  expect_refuse_code "LAMA-E-MACRO-FORM"
+    {| (module t (defmacro m (x)) (define (f) (m 1))) |};
+  expect_refuse_code "LAMA-E-MACRO-FORM"
+    {| (module t (defmacro m (x) x) (defmacro m (x) x) (define (f) (m 1))) |};
+  expect_refuse_code "LAMA-E-MACRO-FORM"
+    {| (module t (defmacro if (x) x) (define (f) 1)) |};
+  expect_refuse_code "LAMA-E-MACRO"
+    {| (module t (defmacro m (x) x) (define (f) (m 1 2))) |};
+  (* unquote outside quasiquote in a defmacro body *)
+  expect_refuse_code "LAMA-E-MACRO"
+    {| (module t (defmacro m (x) (unquote x)) (define (f) (m 1))) |}
+
 let () =
   run_test_tt_main
     ("lamada_expand" >:::
@@ -370,4 +623,10 @@ let () =
        "CRIT-2 hygiene regressions" >:: test_crit2_hygiene;
        "CRIT-3 doubling bomb" >:: test_crit3_doubling;
        "MED-6 macro def validation" >:: test_med6_macrodef;
+       "defmacro quasiquote/unquote/splicing" >:: test_defmacro_quasiquote;
+       "defmacro compile-time ops" >:: test_defmacro_compile_time_ops;
+       "defmacro gensym hygiene" >:: test_defmacro_gensym_hygiene;
+       "defmacro stamping + error related" >:: test_defmacro_stamping_and_error;
+       "defmacro DoS guards" >:: test_defmacro_dos_guards;
+       "defmacro form errors" >:: test_defmacro_form_errors;
      ])

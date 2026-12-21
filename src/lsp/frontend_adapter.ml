@@ -921,6 +921,11 @@ let lamada_keywords =
     ("define-validator", "Validator declaration");
     ("define", "Function/binding definition");
     ("define-syntax-rule", "Hygienic macro definition");
+    ("defmacro", "Classic Lisp procedural macro (compile-time)");
+    ("quasiquote", "Quasiquote template (defmacro bodies)");
+    ("unquote", "Unquote inside a quasiquote template");
+    ("unquote-splicing", "Splice a list inside a quasiquote template");
+    ("gensym", "Fresh unspellable symbol (defmacro bodies)");
     ("lambda", "Lambda expression");
     ("let", "Local binding");
     ("let*", "Sequential local bindings");

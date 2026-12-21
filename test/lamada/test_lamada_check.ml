@@ -460,6 +460,37 @@ let test_r3_regressions _ =
   ok_src ("(module t (define (g x) (+ (if #t x x) 1)) (define-validator t spending ((datum data) (redeemer data)) (= (g 1) 2)))");
   ok_src ("(module t (define a (f 1)) (define (f (x int)) (+ x 1)) (define-validator t spending ((datum data) (redeemer data)) (= a 2)))")
 
+let test_quote_escape _ =
+  let wrap body =
+    "(module t (define-validator t spending ((datum data) (redeemer data)) "
+    ^ body ^ "))"
+  in
+  (* bare unquote / quasiquote / quote escaping to runtime *)
+  assert_bool "runtime ,x rejected"
+    (has_code "LAMA-E-PARSE" (wrap ",5"));
+  assert_bool "runtime ,@xs rejected"
+    (has_code "LAMA-E-PARSE" (wrap ",@(list 1)"));
+  assert_bool "runtime `x rejected"
+    (has_code "LAMA-E-PARSE" (wrap "`(1 2)"));
+  assert_bool "runtime 'x rejected"
+    (has_code "LAMA-E-PARSE" (wrap "'x"));
+  assert_bool "runtime defmacro rejected"
+    (has_code "LAMA-E-PARSE" (wrap "(defmacro m (x) x)"));
+  (* diagnostic carries actionable help *)
+  let (ds, _) =
+    Cabol_lamada.Lamada.check_source ~path:"<test>" (wrap ",5")
+  in
+  assert_bool "escape diagnostic has help"
+    (List.exists
+       (fun d -> d.Cabol_backend.Diagnostic.help <> None)
+       ds);
+  (* the same forms inside a defmacro body are fine *)
+  assert_bool "defmacro body quasiquote checks clean"
+    (not
+       (has_code "LAMA-E-PARSE"
+          ("(module t (defmacro m (x) `(list ,x))"
+           ^ " (define-validator t spending ((datum data) (redeemer data)) #t))")))
+
 let () =
   run_test_tt_main
     ("lamada_check" >:::
@@ -482,4 +513,5 @@ let () =
        "MED/LOW regressions" >:: test_med_low;
        "round-2 surgical regressions" >:: test_r2_regressions;
        "round-3 surgical regressions" >:: test_r3_regressions;
+       "quote/defmacro runtime escape" >:: test_quote_escape;
      ])

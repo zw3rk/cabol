@@ -72,7 +72,7 @@ let span_here st =
 
 let is_delim = function
   | '(' | ')' | '[' | ']' | '{' | '}' | ' ' | '\t' | '\n' | '\r' | ';' | '"'
-    | '\'' | '`' ->
+    | '\'' | '`' | ',' ->
       true
   | _ -> false
 
@@ -379,11 +379,17 @@ let rec read_datum st =
       let name =
         if peek st 0 = Some '@' then begin
           bump st;
-          ",@"
-        end else ","
+          "unquote-splicing"
+        end else "unquote"
       in
-      let sp = loc_at st l0 c0 l0 c0 in
-      mk sp (SIdent name)
+      let inner = read_datum st in
+      let sp = loc_at st l0 c0 st.line st.col in
+      mk sp
+        (SList
+           [
+             { (ident sp name) with sx_span = sp };
+             inner;
+           ])
   | Some '\\' ->
       refuse "LAMA-E-LEX" (loc_at st l0 c0 l0 c0) "bare backslash outside string"
   | Some _ ->

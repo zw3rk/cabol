@@ -311,7 +311,15 @@ let run_cases name arts cases =
         ~data ~accept)
     cases
 
+let test_defmacro_parity _ =
+  (* defmacro_escrow.lama has vesting's datum shape and semantics, but
+     its body is produced by defmacro + quasiquote/unquote-splicing +
+     gensym; Eval_reference must agree with pinned pluc per case. *)
+  let arts = compile_file "defmacro_escrow.lama" in
+  run_cases "defmacro-escrow" arts (vesting_cases ())
+
 let test_compile_all _ =
+  ignore (compile_file "defmacro_escrow.lama");
   ignore (compile_file "vesting.lama");
   ignore (compile_file "escrow.lama");
   ignore (compile_file ~params:() "mint_policy.lama");
@@ -720,6 +728,7 @@ let () =
     ("lamada_lower" >:::
      [
        "compile all five" >:: test_compile_all;
+       "defmacro Eval_reference==pluc" >:: test_defmacro_parity;
        "vectors Eval_reference==pluc" >:: test_vectors;
        "deep ingress unread+range" >:: test_deep_ingress;
        "params sidecar round-trip" >:: test_params_sidecar;
