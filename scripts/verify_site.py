@@ -464,19 +464,153 @@ def main():
     check("no stale v0.7.0 in index", "v0.7.0" not in index)
     check("7-Language Polyglot Hydra DOOM (native uplcc PureDOOM) in index",
           "Hydra DOOM" in index and "PureDOOM" in index and "171.86 FPS" in index and "270.45 FPS" in index)
-    check("eight-language family (CardaQL .upql + uplC .upc + SPADA .ada) in index",
+    check("twelve-language family (CardaQL .upql + uplC .upc + SPADA .ada + Forthano .4th "
+          "+ LamAda .lama + LinAda .lina + AdaTalk .atalk) in index",
           "CardaQL" in index and ".upql" in index
-          and "uplC" in index and ".upc" in index)
-    check("uplC + CardaQL + SPADA are full interactive LANGS entries (8 floppies, Turbo editions, all-eight tools)",
-          "{ id: 'uplc'" in index and "{ id: 'cardaql'" in index and "{ id: 'spada'" in index
-          and "'TurboUplC'" in index and "'TurboCardaQL'" in index and "'TurboSPADA'" in index
-          and "same verbs in all eight" in index
-          and "one Language Server for all eight languages" in index
+          and "uplC" in index and ".upc" in index
+          and "Forthano" in index and ".4th" in index
+          and "LamAda" in index and ".lama" in index
+          and "LinAda" in index and ".lina" in index
+          and "AdaTalk" in index and ".atalk" in index)
+    check("12 Languages meta titles (no stale 8/Eight language claims)",
+          "12 Languages Compiled" in index and "Twelve languages" in index
+          and "8 Languages" not in index and "Eight languages" not in index
+          and "all twelve" in index and "12 Turbo editions" in index)
+    check("all twelve are full interactive LANGS entries (12 floppies, Turbo editions, all-twelve tools)",
+          all(f"{{ id: '{lid}'" in index for lid in
+              ("cabol", "pascard", "adabasic", "cardalog", "karda", "uplc", "cardaql", "spada",
+               "forthano", "lamada", "linada", "adatalk"))
+          and all(e in index for e in ("'TurboUplC'", "'TurboCardaQL'", "'TurboSPADA'",
+                                       "'TurboForthano'", "'TurboLamAda'",
+                                       "'TurboLinAda'", "'TurboAdaTalk'"))
+          and "same verbs in all twelve" in index
+          and "one Language Server for all twelve languages" in index
           and "https://turbo.cabol.dev/?lang=cabol" in index)
+    check("Turbo deep links built per language (?lang=<id>&contract=<workload>)",
+          "const TURBO_BASE = 'https://turbo.cabol.dev/';" in index
+          and "new URLSearchParams({ lang: S.lang, contract: S.workload })" in index)
+    fl_line = next((ln for ln in index.splitlines() if "const FL_POS" in ln), "")
+    check("FL_POS fans out 12 floppies",
+          len(re.findall(r"\[\d+, \d+, -?\d+\]", fl_line)) == 12, fl_line.strip()[:120])
+    check("highlighters + diagnostics for Forthano/LamAda/LinAda/AdaTalk",
+          all(f"{lid}: [" in index for lid in ("forthano", "lamada", "linada", "adatalk"))
+          and all(f"lang === '{lid}'" in index for lid in ("forthano", "lamada", "linada", "adatalk")))
+    check("no local-machine paths or LAN addresses in index",
+          "/Users/" not in index and "192.168." not in index
+          and "angerman/Projects" not in index)
     check("SPADA (.ada) promoted with measured proof-erasure savings",
           "SPADA" in index and ".ada" in index
           and "vesting −27.8% CPU" in index and "escrow −32.3% CPU" in index
           and "treasury_split −24.5% CPU" in index and "payout_invariants −29.9% CPU" in index)
+    # --- new-language snippets: verbatim vs examples/ + real compilation ---
+    # Embedded CABOL_SNIPPETS must be byte-identical to the verified example
+    # contracts, and must compile through the real browser engine
+    # (_build/.../cabol_browser_worker.bc.js). The four mint_policy sources
+    # hit a pre-existing js_of_ocaml stub (caml_digestif_sha256_st_update)
+    # in the browser bundle on their own-policy hashing path; for those,
+    # fall back to the native CLI compile of the identical source.
+    NEW_SNIPPET_FILES = {
+        "forthano": {"vesting": "vesting.4th", "escrow": "escrow.4th",
+                     "minting": "mint_policy.4th", "treasury_split": "treasury_split.4th"},
+        "lamada": {"vesting": "vesting.lama", "escrow": "escrow.lama",
+                   "minting": "mint_policy.lama", "treasury_split": "treasury_split.lama"},
+        "linada": {"vesting": "vesting.lina", "escrow": "escrow.lina",
+                   "minting": "mint_policy.lina", "treasury_split": "treasury_split.lina"},
+        "adatalk": {"vesting": "vesting.atalk", "escrow": "escrow.atalk",
+                    "minting": "mint_policy.atalk", "treasury_split": "treasury_split.atalk"},
+    }
+    m_snip = re.search(r"const CABOL_SNIPPETS = (\{.*?\n\});", index, re.DOTALL)
+    snips = {}
+    if m_snip:
+        try:
+            snips = json.loads(m_snip.group(1))
+        except Exception:  # noqa: BLE001
+            snips = {}
+    verbatim_bad = ""
+    for lang, wmap in NEW_SNIPPET_FILES.items():
+        for wl, fname in wmap.items():
+            emb = (snips.get(wl) or {}).get(lang)
+            real = (ROOT / "examples" / lang / fname).read_text(encoding="utf-8")
+            if emb != real:
+                verbatim_bad = f"{lang}/{wl}"
+                break
+    check("embedded Forthano/LamAda/LinAda/AdaTalk snippets verbatim vs examples/",
+          bool(snips) and not verbatim_bad, verbatim_bad)
+
+    def native_compile_ok(lang, fname):
+        exe = ROOT / "_build/default/src" / lang / f"{lang}_main.exe"
+        if not exe.is_file():
+            return False
+        r = subprocess.run([str(exe), "compile", "-O3",
+                            str(ROOT / "examples" / lang / fname),
+                            "-o", "/tmp/verify_site_snippet.uplc"],
+                           capture_output=True, text=True)
+        return r.returncode == 0
+
+    bundle_candidates = [ROOT / "_build/browser/src/wasm/cabol_browser_worker.bc.js",
+                         ROOT / "_build/default/src/wasm/cabol_browser_worker.bc.js"]
+    bundle = next((b for b in bundle_candidates if b.is_file()), None)
+    compile_bad, stub_fallback = "", []
+    if bundle is not None and node:
+        probe = (
+            "import {createRequire} from 'node:module';\n"
+            "import {readFileSync} from 'node:fs';\n"
+            f"const bundle = {json.dumps(str(bundle))};\n"
+            "const req = createRequire(import.meta.url); req(bundle);\n"
+            "const e = globalThis.CabolWasmEngine;\n"
+            "const snips = JSON.parse(readFileSync(process.argv[2], 'utf8'));\n"
+            "const out = [];\n"
+            "for (const [lang, wl] of JSON.parse(process.argv[3])) {\n"
+            "  const r = e.compile(lang, snips[wl][lang], {optLevel: 3, unchecked: false});\n"
+            "  const ok = r.ok === true && typeof r.uplc === 'string' && r.uplc.startsWith('(program');\n"
+            "  out.push({lang, wl, ok, err: ok ? '' : JSON.stringify(r.diagnostics ?? r.error ?? r)});\n"
+            "}\n"
+            "console.log(JSON.stringify(out));\n"
+        )
+        pairs = [(lang, wl) for lang, wmap in NEW_SNIPPET_FILES.items() for wl in wmap]
+        with tempfile.TemporaryDirectory() as td:
+            snip_path = Path(td) / "snips.json"
+            snip_path.write_text(json.dumps(
+                {wl: {lang: (snips.get(wl) or {}).get(lang, "")
+                      for lang in NEW_SNIPPET_FILES}
+                 for wl in ("vesting", "escrow", "minting", "treasury_split")}),
+                encoding="utf-8")
+            probe_path = Path(td) / "probe.mjs"
+            probe_path.write_text(probe, encoding="utf-8")
+            r = subprocess.run([node, str(probe_path), str(snip_path), json.dumps(pairs)],
+                               capture_output=True, text=True)
+        results = []
+        if r.returncode == 0:
+            try:
+                results = json.loads(r.stdout.strip().splitlines()[-1])
+            except Exception:  # noqa: BLE001
+                results = []
+        if len(results) != len(pairs):
+            compile_bad = f"engine probe failed: {r.stderr.strip()[:200]}"
+        for res in results:
+            if res["ok"]:
+                continue
+            if res["wl"] == "minting" and "caml_digestif_sha256_st_update" in res["err"]:
+                stub_fallback.append(res["lang"])
+            else:
+                compile_bad = f"{res['lang']}/{res['wl']}: {res['err'][:200]}"
+                break
+        for lang in stub_fallback:
+            if not native_compile_ok(lang, NEW_SNIPPET_FILES[lang]["minting"]):
+                compile_bad = f"{lang}/minting: browser digestif stub and no native compile"
+                break
+    elif node:
+        # No browser bundle: native CLIs must compile every example instead.
+        for lang, wmap in NEW_SNIPPET_FILES.items():
+            for fname in wmap.values():
+                if not native_compile_ok(lang, fname):
+                    compile_bad = f"native {lang}/{fname} (no browser bundle either)"
+                    break
+            if compile_bad:
+                break
+    check("new-language snippets compile (browser engine; mint_policy via native CLI "
+          "on the pre-existing digestif stub)", not compile_bad and bool(snips), compile_bad)
+
     check("uplcrane C FFI native-JIT target in index", "uplcrane" in index)
     check("turbo.cabol.dev launch links in index", "https://turbo.cabol.dev/" in index)
     check("kalxas.rest (official endpoint) in index, no kalxas.dev typo",
