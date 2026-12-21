@@ -157,6 +157,25 @@ let usage () =
     \  linada parse FILE\n\
     \  linada --version"
 
+let ir_report prog =
+  Printf.printf "program %s\n" prog.Cabol_backend.Cardano_ir.prog_name;
+  Printf.printf "purpose %s\n"
+    (match prog.Cabol_backend.Cardano_ir.purpose with
+    | Some Cabol_kernel.Script_context.Spending -> "spending"
+    | Some Cabol_kernel.Script_context.Minting -> "minting"
+    | Some Cabol_kernel.Script_context.Certifying -> "certifying"
+    | Some Cabol_kernel.Script_context.Rewarding -> "rewarding"
+    | Some Cabol_kernel.Script_context.Voting -> "voting"
+    | Some Cabol_kernel.Script_context.Proposing -> "proposing"
+    | None -> "dispatch");
+  List.iter
+    (fun (n, _) -> Printf.printf "param %s\n" n)
+    prog.Cabol_backend.Cardano_ir.script_params;
+  List.iter
+    (fun f -> Printf.printf "fn %s\n" f.Cabol_backend.Cardano_ir.fn_name)
+    prog.Cabol_backend.Cardano_ir.fns;
+  0
+
 let main () =
   match Array.to_list Sys.argv with
   | _ :: ("--version" | "-v" | "version") :: _ ->
@@ -202,7 +221,46 @@ let main () =
                 ~language_id:"linada" ();
             ]
       in
+      let purpose_str prog =
+        match prog.Cabol_backend.Cardano_ir.purpose with
+        | Some Cabol_kernel.Script_context.Spending -> "spending"
+        | Some Cabol_kernel.Script_context.Minting -> "minting"
+        | Some Cabol_kernel.Script_context.Certifying -> "certifying"
+        | Some Cabol_kernel.Script_context.Rewarding -> "rewarding"
+        | Some Cabol_kernel.Script_context.Voting -> "voting"
+        | Some Cabol_kernel.Script_context.Proposing -> "proposing"
+        | None -> "dispatch"
+      in
       (match result with
+      | Ok prog when opts.json ->
+          print_endline
+            (Yojson.Safe.to_string
+               (`Assoc
+                  [
+                    ("ok", `Bool true);
+                    ( "program",
+                      `String prog.Cabol_backend.Cardano_ir.prog_name );
+                    ("purpose", `String (purpose_str prog));
+                  ]));
+          0
+      | Error ds when opts.json ->
+          print_endline
+            (Yojson.Safe.to_string
+               (`Assoc
+                  [
+                    ("ok", `Bool false);
+                    ( "diagnostics",
+                      `List
+                        (List.map
+                           (fun d ->
+                             `Assoc
+                               [
+                                 ("code", `String d.D.code);
+                                 ("message", `String d.D.message);
+                               ])
+                           ds) );
+                  ]));
+          1
       | Ok prog ->
           Printf.printf "%s (%s) ok\n" prog.Cabol_backend.Cardano_ir.prog_name
             (match prog.Cabol_backend.Cardano_ir.purpose with
@@ -220,24 +278,13 @@ let main () =
       let source = read_file opts.file in
       (match Cabol_linada.Linada.program_of_source ~path:opts.file source with
       | Error ds -> print_diags ds; 1
-      | Ok prog ->
-          Printf.printf "program %s\n" prog.Cabol_backend.Cardano_ir.prog_name;
-          Printf.printf "purpose %s\n"
-            (match prog.Cabol_backend.Cardano_ir.purpose with
-            | Some Cabol_kernel.Script_context.Spending -> "spending"
-            | Some Cabol_kernel.Script_context.Minting -> "minting"
-            | Some Cabol_kernel.Script_context.Certifying -> "certifying"
-            | Some Cabol_kernel.Script_context.Rewarding -> "rewarding"
-            | Some Cabol_kernel.Script_context.Voting -> "voting"
-            | Some Cabol_kernel.Script_context.Proposing -> "proposing"
-            | None -> "dispatch");
-          List.iter
-            (fun (n, _) -> Printf.printf "param %s\n" n)
-            prog.Cabol_backend.Cardano_ir.script_params;
-          List.iter
-            (fun f -> Printf.printf "fn %s\n" f.Cabol_backend.Cardano_ir.fn_name)
-            prog.Cabol_backend.Cardano_ir.fns;
-          0)
+      | Ok prog -> (
+          match sidecar_of opts with
+          | Some sc -> (
+              match Cabol_linada.Linada.Lower.bind_sidecar prog ~sidecar:sc with
+              | Error ds -> print_diags ds; 1
+              | Ok _ -> ir_report prog)
+          | None -> ir_report prog))
   | _ :: "compile" :: rest ->
       let opts = parse_args rest in
       let art = compile_opts opts in
@@ -247,6 +294,15 @@ let main () =
       | Some path ->
           (try Out_channel.with_open_bin path (fun oc -> output_string oc text)
            with Sys_error msg -> stop 1 ("cannot write " ^ path ^ ": " ^ msg));
+          (* M1: non-JSON --source-map writes a .map sidecar next to -o *)
+          if opts.source_map && not opts.json then
+            (match art.Cabol_backend.Backend_artifacts.source_map_v3 with
+            | Some sm ->
+                let map_path = path ^ ".map" in
+                (try Out_channel.with_open_bin map_path (fun oc -> output_string oc sm)
+                 with Sys_error msg ->
+                   stop 1 ("cannot write " ^ map_path ^ ": " ^ msg))
+            | None -> ());
           if not opts.json then
             Printf.printf "stamp=%s ok\n"
               (Cabol_backend.Backend_artifacts.cli_stamp_of_option

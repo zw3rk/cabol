@@ -247,6 +247,7 @@ let rec walk_expr acc e =
     match e with
     | IR.EReject (_, msg, _) -> msg :: acc
     | IR.EHalt _ -> "__EHALT__" :: acc
+    | IR.EListMem _ -> "__ELISTMEM__" :: acc
     | _ -> acc
   in
   let subs =
@@ -329,6 +330,152 @@ let test_zero_fallback _ =
     (spend {| settle_lovelace(own, datum.beneficiary, 0); return true; |});
   check_src "reject snippet" (spend {| reject(own, "user says no"); |})
 
+
+(* ---------- C1: shadowing must never hide a live linear ---------- *)
+
+let test_c1_shadowing _ =
+  expect_err "shadow by copy let" "LINA-E-LIN02"
+    (spend {| let own = 1; return true; |});
+  expect_err "shadow by linear let" "LINA-E-LIN02"
+    {|validator V { datum record D @0 { beneficiary: Pkh } linear record Box @0 { v: Int } redeemer opaque R; spending validate(own: OwnInput, datum: D, redeemer: R) -> Bool { let own = Box { v: 1 }; let Box { v } = own; require(v == 1); return true; } }|};
+  expect_err "shadow by destructure" "LINA-E-LIN02"
+    (spend {| let D { beneficiary as own } = datum; settle_lovelace(own, datum.beneficiary, 0); return true; |});
+  expect_err "shadow by match binder" "LINA-E-LIN02"
+    {|validator V { datum record D @0 { beneficiary: Pkh } redeemer variant RR { Go @0 (x: Int) } spending validate(own: OwnInput, datum: D, redeemer: RR) -> Bool { match redeemer { Go(own) => { settle_lovelace(own, datum.beneficiary, 0); return true; } } } }|};
+  expect_err "shadow inside if branch" "LINA-E-LIN02"
+    {|validator V { datum record D @0 { beneficiary: Pkh } linear record Box @0 { v: Int } redeemer opaque R; spending validate(own: OwnInput, datum: D, redeemer: R) -> Bool { if tx.signed_by(datum.beneficiary) { let own = Box { v: 99 }; } settle_lovelace(own, datum.beneficiary, 0); return true; } }|};
+  expect_err "duplicate fn params" "LINA-E-DUP"
+    {|validator V { datum record D @0 { beneficiary: Pkh } redeemer opaque R; fn drop2(x: OwnInput, x: Int) -> Bool { return true; } spending validate(own: OwnInput, datum: D, redeemer: R) -> Bool { settle_lovelace(own, datum.beneficiary, 0); return true; } }|};
+  expect_err "duplicate destructure binders" "LINA-E-DUP"
+    {|validator V { datum record D @0 { beneficiary: Pkh, deadline: PosixTime } redeemer opaque R; spending validate(own: OwnInput, datum: D, redeemer: R) -> Bool { let D { beneficiary as x, deadline as x } = datum; settle_lovelace(own, datum.beneficiary, 0); return true; } }|};
+  expect_err "duplicate match binders" "LINA-E-DUP"
+    {|validator V { datum record D @0 { beneficiary: Pkh } redeemer variant RR { Go @0 (x: Int, y: Int) } spending validate(own: OwnInput, datum: D, redeemer: RR) -> Bool { match redeemer { Go(a, a) => { settle_lovelace(own, datum.beneficiary, 0); return true; } } } }|}
+
+(* ---------- C2: borrows never escape / launder ---------- *)
+
+let test_c2_borrows _ =
+  expect_err "borrow returned from fn" "LINA-E-LIN06"
+    {|validator V { datum record D @0 { beneficiary: Pkh } redeemer opaque R; fn clone_own(&x: OwnInput) -> &OwnInput { return x; } spending validate(own: OwnInput, datum: D, redeemer: R) -> Bool { let f = clone_own(&own); settle_lovelace(f, datum.beneficiary, 0); settle_lovelace(own, datum.beneficiary, 0); return true; } }|};
+  expect_err "annotated borrow forged to owned" "LINA-E-LIN01"
+    {|validator V { datum record D @0 { beneficiary: Pkh } redeemer opaque R; fn dup(&x: OwnInput, h: Pkh) -> Bool { let r: &OwnInput = x; let o1 = r; let o2 = r; settle_lovelace(o1, h, 0); settle_lovelace(o2, h, 0); return true; } spending validate(own: OwnInput, datum: D, redeemer: R) -> Bool { return dup(&own, datum.beneficiary); } }|};
+  expect_err "borrow stored in record" "LINA-E-LIN06"
+    {|validator V { record Hold @0 { r: &OwnInput } datum record D @0 { beneficiary: Pkh } redeemer opaque R; spending validate(own: OwnInput, datum: D, redeemer: R) -> Bool { let h = Hold { r: &own }; settle_lovelace(own, datum.beneficiary, 0); return true; } }|};
+  expect_err "destructure of &w extracts owned" "LINA-E-LIN08"
+    {|validator V { linear record Wrap @0 { inner: OwnInput } datum record D @0 { beneficiary: Pkh } redeemer opaque R; spending validate(own: OwnInput, datum: D, redeemer: R) -> Bool { let w = Wrap { inner: own }; let Wrap { inner as o1 } = &w; settle_lovelace(o1, datum.beneficiary, 0); return true; } }|};
+  expect_err "borrow in alias" "LINA-E-LIN06"
+    {|validator V { type R = &OwnInput; datum record D @0 { beneficiary: Pkh } redeemer opaque R2; spending validate(own: OwnInput, datum: D, redeemer: R2) -> Bool { settle_lovelace(own, datum.beneficiary, 0); return true; } }|};
+  expect_err "borrow in List field" "LINA-E-LIN06"
+    {|validator V { datum record D @0 { beneficiary: Pkh, rs: List<&OwnInput> } redeemer opaque R; spending validate(own: OwnInput, datum: D, redeemer: R) -> Bool { settle_lovelace(own, datum.beneficiary, 0); return true; } }|}
+
+(* ---------- C3: six drop/double-move/forgery holes ---------- *)
+
+let test_c3_holes _ =
+  expect_err "unused fn linear param falls through" "LINA-E-LIN02"
+    {|validator V { datum record D @0 { beneficiary: Pkh } redeemer opaque R; fn drop_it(x: OwnInput) { } spending validate(own: OwnInput, datum: D, redeemer: R) -> Bool { drop_it(own); return true; } }|};
+  expect_err "affine launders linear field" "LINA-E-TYPE01"
+    {|validator V { affine record Launder @0 { inner: OwnInput } datum record D @0 { beneficiary: Pkh } redeemer opaque R; spending validate(own: OwnInput, datum: D, redeemer: R) -> Bool { let x = Launder { inner: own }; return true; } }|};
+  expect_err "temp field drop" "LINA-E-LIN02"
+    {|validator V { linear record Wrap @0 { inner: OwnInput, tag: Int } datum record D @0 { beneficiary: Pkh } redeemer opaque R; spending validate(own: OwnInput, datum: D, redeemer: R) -> Bool { let x = Wrap { inner: own, tag: 42 }.tag; return x == 42; } }|};
+  expect_err "temp method drop" "LINA-E-LIN02"
+    {|validator V { datum record D @0 { beneficiary: Pkh } redeemer opaque R; fn id(o: OwnInput) -> OwnInput { return o; } spending validate(own: OwnInput, datum: D, redeemer: R) -> Bool { let lov = id(own).lovelace(); return lov >= 0; } }|};
+  expect_err "equality on linear" "LINA-E-LIN01"
+    (spend {| let ok = own == own; return ok; |});
+  expect_err "destructure rvalue non-exhaustive" "LINA-E-LIN02"
+    {|validator V { linear record Pair @0 { a: Int, o: OwnInput } datum record D @0 { beneficiary: Pkh } redeemer opaque R; spending validate(own: OwnInput, datum: D, redeemer: R) -> Bool { let Pair { a } = Pair { a: 1, o: own }; return a == 1; } }|};
+  expect_err "for header double move" "LINA-E-LIN01"
+    {|validator V { datum record D @0 { beneficiary: Pkh } redeemer opaque R; fn spendamt(o: OwnInput, h: Pkh) -> Int { settle_lovelace(o, h, 0); return 0; } spending validate(own: OwnInput, datum: D, redeemer: R) -> Bool { for i in 0..spendamt(own, datum.beneficiary) { } settle_lovelace(own, datum.beneficiary, 0); return true; } }|};
+  expect_err "decode ThreadToken forges capability" "LINA-E-CODEC"
+    (spend {| let fake = decode<ThreadToken>(redeemer); return true; |});
+  expect_err "decode OwnInput forges capability" "LINA-E-CODEC"
+    (spend {| let fake = decode<OwnInput>(redeemer); return true; |});
+  expect_err "decode from Bytes refused" "LINA-E-TYPE01"
+    {|validator V { datum record D @0 { beneficiary: Pkh, raw: Bytes } redeemer opaque R; spending validate(own: OwnInput, datum: D, redeemer: R) -> Bool { let v = decode<Int>(datum.raw); require(v == 7); settle_lovelace(own, datum.beneficiary, 0); return true; } }|}
+
+(* ---------- H1: reject discharges every live linear ---------- *)
+
+let test_h1_reject _ =
+  expect_err "reject(msg) with live own" "LINA-E-LIN03"
+    (spend {| if tx.signed_by(datum.beneficiary) { reject("forgot own!"); } else { settle_lovelace(own, datum.beneficiary, 0); return true; } |});
+  expect_err "reject drops thread token" "LINA-E-LIN03"
+    (spend {| let tt = thread_token(&own, datum.pol, "NFT"); reject(own, "dropped tt"); |});
+  expect_err "reject borrowed handle" "LINA-E-LIN01"
+    (spend {| reject(&own, "borrowed"); |});
+  expect_err "reject copy handle" "LINA-E-LIN01"
+    (spend {| reject(42, "copy"); |});
+  expect_err "return reject leaves token" "LINA-E-LIN03"
+    (spend {| let tt = thread_token(&own, datum.pol, "NFT"); return reject(own, "dropped tt"); |});
+  expect_ok "reject discharges all handles"
+    (spend {| let tt = thread_token(&own, datum.pol, "NFT"); reject(own, tt, "both gone"); |})
+
+(* ---------- H3/H4 + M3 parser/const bits ---------- *)
+
+let test_h3_no_crash _ =
+  expect_err "cyclic consts" "LINA-E-TYPE01"
+    {|const A: Int = B; const B: Int = A; validator V { datum record D @0 { beneficiary: Pkh } redeemer opaque R; spending validate(own: OwnInput, datum: D, redeemer: R) -> Bool { settle_lovelace(own, datum.beneficiary, A); return true; } }|};
+  expect_err "bogus destructure field (no Not_found)" "LINA-E-TYPE01"
+    (spend {| let D { bogus } = datum; settle_lovelace(own, datum.beneficiary, 0); return true; |});
+  (* huge constant range: clean compile, no Z.Overflow *)
+  (match
+     L.program_of_source ~path:"huge.lina"
+       (spend {| for i in 0..100000000000000000000 { } settle_lovelace(own, datum.beneficiary, 0); return true; |})
+   with
+  | Ok _ -> ()
+  | Error ds ->
+      assert_failure
+        ("huge range: " ^ String.concat "; " (List.map D.to_string ds)));
+  expect_err "expr-if without else" "LINA-E-PARSE"
+    (spend {| let u = if true { require(true); }; settle_lovelace(own, datum.beneficiary, 0); return true; |});
+  expect_ok "expr-if with else"
+    (spend {| let u = if true { require(true); } else { require(true); }; settle_lovelace(own, datum.beneficiary, 0); return true; |})
+
+let test_m3_parser_consts _ =
+  expect_ok "empty record and variant"
+    {|validator V { record Empty @0 { } variant EV { } datum record D @0 { beneficiary: Pkh } redeemer opaque R; spending validate(own: OwnInput, datum: D, redeemer: R) -> Bool { settle_lovelace(own, datum.beneficiary, 0); return true; } }|};
+  expect_ok "trailing commas"
+    {|validator V { datum record D @0 { beneficiary: Pkh, } redeemer variant RR { Go @0 (x: Int,), } spending validate(own: OwnInput, datum: D, redeemer: RR) -> Bool { match redeemer { Go(x,) => { require(x == x); } } settle_lovelace(own, datum.beneficiary, 0); return true; } }|};
+  expect_err "duplicate params block" "LINA-E-PARSE"
+    {|validator V { params { a: Int } params { b: Int } datum record D @0 { beneficiary: Pkh } redeemer opaque R; spending validate(own: OwnInput, datum: D, redeemer: R) -> Bool { settle_lovelace(own, datum.beneficiary, 0); return true; } }|};
+  expect_ok "untyped const inferred"
+    {|const X = 10; validator V { datum record D @0 { beneficiary: Pkh } redeemer opaque R; spending validate(own: OwnInput, datum: D, redeemer: R) -> Bool { require(X == 10); settle_lovelace(own, datum.beneficiary, 0); return true; } }|}
+
+let test_h2_lowering_ok _ =
+  let ok_src label src =
+    match L.program_of_source ~path:(label ^ ".lina") src with
+    | Ok _ -> ()
+    | Error ds ->
+        assert_failure
+          (label ^ ": " ^ String.concat "; " (List.map D.to_string ds))
+  in
+  ok_src "option owninput"
+    (spend {| let o = Some(own); match o { Some(o2) => { settle_lovelace(o2, datum.beneficiary, 0); return true; } None => { return true; } } |});
+  ok_src "tuple fn"
+    {|validator V { datum record D @0 { beneficiary: Pkh } redeemer opaque R; fn pair(x: Int) -> (Int, Int) { return (x, x); } fn consume(t: (Int, Int)) -> Bool { return true; } spending validate(own: OwnInput, datum: D, redeemer: R) -> Bool { let p = pair(21); let ok = consume(p); require(ok); settle_lovelace(own, datum.beneficiary, 0); return true; } }|};
+  ok_src "tx outputs binding"
+    (spend {| let outs = tx.outputs; let sigs = tx.signatories; settle_lovelace(own, datum.beneficiary, 0); return true; |});
+  ok_src "mintauth helper fn"
+    {|validator V { redeemer opaque R; fn do_burn(a: MintAuth) -> Bool { burn_only(a); return true; } minting policy(auth: MintAuth, redeemer: R) -> Bool { return do_burn(auth); } }|};
+  ok_src "mintauth identity fn"
+    {|validator V { redeemer opaque R; fn id_auth(a: MintAuth) -> MintAuth { return a; } minting policy(auth: MintAuth, redeemer: R) -> Bool { burn_only(id_auth(auth)); return true; } }|};
+  ok_src "non-own param name destructure"
+    {|validator V { linear record Wrap @0 { inner: OwnInput } datum record D @0 { beneficiary: Pkh } redeemer opaque R; spending validate(inp: OwnInput, datum: D, redeemer: R) -> Bool { let Wrap { inner } = Wrap { inner: inp }; settle_lovelace(inner, datum.beneficiary, 0); return true; } }|};
+  ok_src "posix fn arg"
+    {|validator V { datum record D @0 { beneficiary: Pkh } redeemer opaque R; fn after(t: PosixTime) -> Bool { return tx.starts_at_or_after(t); } spending validate(own: OwnInput, datum: D, redeemer: R) -> Bool { let ok = after(1000); require(ok); settle_lovelace(own, datum.beneficiary, 0); return true; } }|};
+  ok_src "list literal for fold"
+    (spend {| let mut n = 0; let xs = [1, 2, 3]; for x in xs { n := n + x; } settle_lovelace(own, datum.beneficiary, n); return true; |});
+  ok_src "certifying two params"
+    {|validator V { certifying check(cert: Data, red: Data) -> Bool { return true; } }|};
+  expect_err "certifying three params" "LINA-E-LIN06"
+    {|validator V { certifying check(cert: Data, red: Data, extra: Pkh) -> Bool { return true; } }|};
+  (* 20 sequential ifs: compiles (no 2^n blowup) *)
+  let ifs =
+    String.concat "\n"
+      (List.init 20 (fun _ ->
+           "    if tx.signed_by(datum.beneficiary) { require(true); }"))
+  in
+  ok_src "20 sequential ifs"
+    (spend (ifs ^ {| settle_lovelace(own, datum.beneficiary, 0); return true; |}))
+
+
 let suite =
   "linada_check" >::: [
     "accepts" >:: test_accepts;
@@ -341,6 +488,13 @@ let suite =
     "nominal + schema caps" >:: test_nominal_and_schema;
     "linear script param" >:: test_param_linear;
     "zero fallback walker" >:: test_zero_fallback;
+    "C1 shadowing" >:: test_c1_shadowing;
+    "C2 borrows" >:: test_c2_borrows;
+    "C3 holes" >:: test_c3_holes;
+    "H1 reject" >:: test_h1_reject;
+    "H3/H4 no crash + expr-if" >:: test_h3_no_crash;
+    "M3 parser/consts" >:: test_m3_parser_consts;
+    "H2 lowering ok" >:: test_h2_lowering_ok;
   ]
 
 let () = run_test_tt_main suite

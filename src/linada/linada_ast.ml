@@ -191,6 +191,23 @@ type top_decl =
 
 type program = { prog_decls : top_decl list; prog_span : span }
 
+(** M1: classify a diagnostic origin from its [LINA-E-*] code. *)
+let origin_of_code code =
+  let has sub =
+    let n = String.length sub and m = String.length code in
+    let rec go i =
+      if i + n > m then false
+      else if String.sub code i n = sub then true
+      else go (i + 1)
+    in
+    go 0
+  in
+  if has "LINA-E-LEX" || has "LINA-E-PARSE" then
+    Cabol_backend.Diagnostic.Parser
+  else if has "CODEC" || has "PURP" || has "PARAM" then
+    Cabol_backend.Diagnostic.Domain
+  else Cabol_backend.Diagnostic.Typing
+
 let mk_expr span e_kind = { e_span = span; e_kind }
 let mk_stmt span s_kind = { s_span = span; s_kind }
 

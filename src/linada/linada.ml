@@ -12,7 +12,7 @@ let language_version = "0.1.0"
 
 let diag_of_refuse (code, sp, msg) =
   Cabol_backend.Diagnostic.error ~code ~message:msg ~primary:sp
-    ~origin:Cabol_backend.Diagnostic.Parser ~language_id ()
+    ~origin:(Ast.origin_of_code code) ~language_id ()
 
 let parse_source ~path source =
   try Ok (Parse.parse_source ~path source)

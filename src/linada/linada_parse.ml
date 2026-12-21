@@ -39,18 +39,18 @@ let expect_ident p =
   | Lex.Ident n -> bump p; n
   | _ -> err p "expected identifier"
 
-let tag_of_int p z =
+let tag_of_int_at sp z =
   if Z.compare z Z.zero < 0 || Z.compare z (Z.of_string "1073741823") > 0 then
     raise
       (Refuse
-         ( "LINA-E-PARSE-TAG",
-           span_of p,
+         ( "LINA-E-PARSE-TAG", sp,
            "constructor tag out of range 0..1073741823 (js_of_ocaml-safe)" ));
   Z.to_int z
 
 let expect_tag p =
+  let sp = span_of p in
   match (cur p).Lex.kind with
-  | Lex.Int z -> bump p; tag_of_int p z
+  | Lex.Int z -> bump p; tag_of_int_at sp z
   | _ -> err p "expected integer constructor tag after '@'"
 
 let builtin_ty = function
@@ -152,17 +152,15 @@ let parse_fields p =
     let ty = parse_ty p in
     let f = { f_name = name; f_ty = ty; f_span = sp } in
     if accept_sym p "," then
-      if (match (cur p).Lex.kind with Lex.Sym "}" -> true | _ -> false) then
-        List.rev (f :: acc)
+      if
+        (match (cur p).Lex.kind with
+        | Lex.Sym "}" | Lex.Sym ")" | Lex.Sym "]" -> true
+        | _ -> false)
+      then List.rev (f :: acc)
       else loop (f :: acc)
     else List.rev (f :: acc)
   in
   loop []
-
-let const_int_of_expr p = function
-  | { e_kind = EInt z; _ } -> z
-  | { e_kind = EUnop (Neg, { e_kind = EInt z; _ }); _ } -> Z.neg z
-  | _ -> err p "range bounds must be integer literals"
 
 let rec parse_type_decl_body p =
   let sp = span_of p in
@@ -178,8 +176,14 @@ let rec parse_type_decl_body p =
       let name = expect_ident p in
       let tag = if accept_sym p "@" then expect_tag p else 0 in
       expect_sym p "{";
-      let fields = if accept_sym p "}" then [] else parse_fields p in
-      expect_sym p "}";
+      let fields =
+        if accept_sym p "}" then []
+        else begin
+          let fs = parse_fields p in
+          expect_sym p "}";
+          fs
+        end
+      in
       let _ = accept_sym p ";" in
       { d_name = name; d_span = sp;
         d_kind = DRecord { tag; fields; cap } }
@@ -210,10 +214,20 @@ let rec parse_type_decl_body p =
           end else []
         in
         let a = { a_name = aname; a_tag = atag; a_fields = afields; a_span = asp } in
-        if accept_sym p "," then arm (a :: acc) else List.rev (a :: acc)
+        if accept_sym p "," then
+          if (match (cur p).Lex.kind with Lex.Sym "}" -> true | _ -> false) then
+            List.rev (a :: acc)
+          else arm (a :: acc)
+        else List.rev (a :: acc)
       in
-      let arms = if accept_sym p "}" then [] else arm [] in
-      expect_sym p "}";
+      let arms =
+        if accept_sym p "}" then []
+        else begin
+          let ars = arm [] in
+          expect_sym p "}";
+          ars
+        end
+      in
       let _ = accept_sym p ";" in
       { d_name = name; d_span = sp; d_kind = DVariant { arms; cap } }
   | Lex.Kw "opaque" ->
@@ -355,16 +369,17 @@ and parse_primary p =
       bump p;
       let cond = parse_expr p in
       let then_b = parse_block p in
+      (* H4: expression-position if requires an else branch *)
+      if not (accept_kw p "else") then
+        err p "expression if requires an 'else' branch (LINA-E-PARSE)";
       let else_b =
-        if accept_kw p "else" then begin
-          match (cur p).Lex.kind with
-          | Lex.Kw "if" ->
-              let e = parse_primary p in
-              (match e.e_kind with
-              | EIf (c2, t2, el2) -> [ mk_stmt e.e_span (SIf (c2, t2, Some el2)) ]
-              | _ -> [])
-          | _ -> parse_block p
-        end else []
+        match (cur p).Lex.kind with
+        | Lex.Kw "if" ->
+            let e = parse_primary p in
+            (match e.e_kind with
+            | EIf (c2, t2, el2) -> [ mk_stmt e.e_span (SIf (c2, t2, Some el2)) ]
+            | _ -> [])
+        | _ -> parse_block p
       in
       mk_expr sp (EIf (cond, then_b, else_b))
   | Lex.Ident name -> (
@@ -388,7 +403,10 @@ and parse_primary p =
           let fname = expect_ident p in
           expect_sym p ":";
           let fe = parse_expr p in
-          if accept_sym p "," then fields ((fname, fe) :: acc)
+          if accept_sym p "," then
+            if (match (cur p).Lex.kind with Lex.Sym "}" -> true | _ -> false) then
+              List.rev ((fname, fe) :: acc)
+            else fields ((fname, fe) :: acc)
           else List.rev ((fname, fe) :: acc)
         in
         let fs = fields [] in
@@ -456,7 +474,10 @@ and parse_stmt p =
           let b =
             if accept_kw p "as" then expect_ident p else f
           in
-          if accept_sym p "," then binders ((f, b) :: acc)
+          if accept_sym p "," then
+            if (match (cur p).Lex.kind with Lex.Sym "}" -> true | _ -> false) then
+              List.rev ((f, b) :: acc)
+            else binders ((f, b) :: acc)
           else List.rev ((f, b) :: acc)
         in
         let bs = binders [] in
@@ -515,7 +536,9 @@ and parse_stmt p =
                 if accept_sym p ")" then List.rev bacc
                 else begin
                   let b = expect_ident p in
-                  if accept_sym p "," then bs (b :: bacc)
+                  if accept_sym p "," then
+                    if accept_sym p ")" then List.rev (b :: bacc)
+                    else bs (b :: bacc)
                   else begin
                     expect_sym p ")";
                     List.rev (b :: bacc)
@@ -589,12 +612,15 @@ let parse_validator p =
   expect_sym p "{";
   let params = ref [] and types = ref [] and fns = ref [] and consts = ref []
   and entries = ref [] and invariants = ref [] in
+  let params_seen = ref false in
   let rec members () =
     if accept_sym p "}" then ()
     else if at_eof p then err p "unterminated validator"
     else begin
       (match (cur p).Lex.kind with
       | Lex.Kw "params" ->
+          if !params_seen then err p "duplicate params block (LINA-E-PARSE)";
+          params_seen := true;
           bump p;
           expect_sym p "{";
           let rec loop acc =

@@ -19,7 +19,12 @@ let escape_str s =
       | '\n' -> Buffer.add_string b "\\n"
       | '\t' -> Buffer.add_string b "\\t"
       | '\r' -> Buffer.add_string b "\\r"
-      | c -> Buffer.add_char b c)
+      | c ->
+          let n = Char.code c in
+          if n < 0x20 || n >= 0x7f then
+            Buffer.add_string b
+              (Printf.sprintf "\\x%02x" n)
+          else Buffer.add_char b c)
     s;
   Buffer.contents b
 
@@ -186,7 +191,7 @@ let validator_str v =
      else "params { "
           ^ String.concat ", " (List.map param_str v.v_params) ^ " }\n")
   ^ String.concat "\n"
-      (List.map (fun d -> "datum " ^ type_decl_str d) v.v_types
+      (List.map type_decl_str v.v_types
        @ List.map fn_str v.v_fns
        @ List.map const_str v.v_consts
        @ List.map entry_str v.v_entries

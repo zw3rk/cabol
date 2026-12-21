@@ -535,6 +535,12 @@ let test_continue_state _ =
       ("continue-own-missing-nft",
        mk ~inputs:[ own_input 2_000_000 [] ]
          ~outs:[ continuing 1_500_000 datumd ] (), false);
+      ("continue-output-missing-nft",
+       mk ~inputs:[ own_with_nft ]
+         ~outs:
+           [ txout (addr_pkh seller_b) 1_000_000 [ (policy_b, nft, 1) ] None;
+             txout (addr_script script_h) 1_000_000 [] (Some datumd) ] (),
+       false);
       ("continue-burn-collapse-blocked",
        mk ~inputs:[ own_with_nft ] ~outs:[ continuing 1_500_000 datumd ]
          ~mint:(mintmap (-1)) (), false) ]
@@ -601,6 +607,11 @@ let rec data_of_json (j : Yojson.Safe.t) : U.data =
       else U.I Z.zero
   | _ -> U.I Z.zero
 
+(* NOTE (M4): this inline source is the SPADA shootout minting ABI
+   (opaque redeemer, "TKN", qty 1); examples/linada/mint_policy.lina
+   deliberately follows the LinAda blueprint instead (Mint/Burn
+   variant, "LINA", supply_cap param), so the 32-vector replay must
+   compile this inline twin rather than the shipped example. *)
 let shootout_mint_src =
   {|validator ShootoutMint {
   params { owner: Pkh }
@@ -759,7 +770,407 @@ let test_cli _ =
         | _ -> false)
     | _ -> false);
   let (code, _) = run_cli [ "ir"; example_path "vesting.lina" ] in
-  assert_equal ~msg:"ir exit" 0 code
+  assert_equal ~msg:"ir exit" 0 code;
+  (* M1: check --json emits a JSON verdict *)
+  let (code, text) = run_cli [ "check"; example_path "escrow.lina"; "--json" ] in
+  assert_equal ~msg:"check --json exit" 0 code;
+  assert_bool "check --json ok:true" (includes text "\"ok\":true");
+  (* M1: ir --params with a missing sidecar is a hard error *)
+  let (code, _) =
+    run_cli [ "ir"; example_path "vesting.lina"; "--params"; "/nonexistent/linada-nope.json" ]
+  in
+  assert_bool "ir --params missing sidecar rejected" (code <> 0);
+  (* M1: compile --source-map -o writes the .map sidecar *)
+  let out2 = Filename.temp_file "linada_cli_srcmap" ".uplc" in
+  let (code, _) =
+    run_cli
+      [ "compile"; example_path "escrow.lina"; "--source-map"; "-o"; out2 ]
+  in
+  assert_equal ~msg:"compile --source-map exit" 0 code;
+  assert_bool "source-map sidecar written" (Sys.file_exists (out2 ^ ".map"));
+  let map_text = read_file (out2 ^ ".map") in
+  assert_bool "source-map sidecar is v3 json" (includes map_text "\"mappings\"");
+  ignore (Sys.remove out2);
+  ignore (Sys.remove (out2 ^ ".map"))
+
+
+(* ---------- C5: let mut accumulators thread through for ---------- *)
+
+let forbug_src =
+  {|validator ForBug {
+  datum record D @0 { beneficiary: Pkh }
+  redeemer opaque R;
+  spending validate(own: OwnInput, datum: D, redeemer: R) -> Bool {
+    let mut required_amt = 0;
+    for i in 0..5 {
+      required_amt := required_amt + 1000000;
+    }
+    settle_lovelace(own, datum.beneficiary, required_amt);
+    return true;
+  }
+}|}
+
+let forbug2_src =
+  {|validator ForBug2 {
+  datum record D @0 { beneficiary: Pkh }
+  redeemer opaque R;
+  spending validate(own: OwnInput, datum: D, redeemer: R) -> Bool {
+    let mut a = 0;
+    let mut b = 0;
+    for i in 0..5 {
+      a := a + 1000000;
+      b := b + 2000000;
+    }
+    settle_lovelace(own, datum.beneficiary, a + b);
+    return true;
+  }
+}|}
+
+let forfold_src =
+  {|validator ForFold {
+  datum record D @0 { beneficiary: Pkh }
+  redeemer opaque R;
+  spending validate(own: OwnInput, datum: D, redeemer: R) -> Bool {
+    let mut n = 0;
+    for x in tx.inputs {
+      n := n + (&own).lovelace();
+    }
+    settle_lovelace(own, datum.beneficiary, n);
+    return true;
+  }
+}|}
+
+let test_for_accumulators _ =
+  let ben = Bytes.make 28 'V' in
+  let datumd = uC 0 [ uB ben ] in
+  let mk _src ~outs ~inputs =
+    ctx ~inputs ~outputs:outs ~sigs:[] ~range:full_range
+      ~redeemer:(uC 0 []) ~si:(scriptinfo_spending datumd) ()
+  in
+  let arts = compile_src ~path:"forbug.lina" forbug_src in
+  List.iter
+    (fun (label, data, accept) ->
+      check_case ~label:("for-range-1mut " ^ label) arts arts.uplc_text ~data
+        ~accept)
+    [ ("accept-exact-5m", mk forbug_src ~inputs:[ own_input 0 [] ]
+         ~outs:[ pay ben 5_000_000 ], true);
+      ("reject-zero-paid", mk forbug_src ~inputs:[ own_input 0 [] ] ~outs:[], false);
+      ("reject-underpaid", mk forbug_src ~inputs:[ own_input 0 [] ]
+         ~outs:[ pay ben 4_999_999 ], false) ];
+  let arts2 = compile_src ~path:"forbug2.lina" forbug2_src in
+  List.iter
+    (fun (label, data, accept) ->
+      check_case ~label:("for-range-2mut " ^ label) arts2 arts2.uplc_text ~data
+        ~accept)
+    [ ("accept-exact-15m", mk forbug2_src ~inputs:[ own_input 0 [] ]
+         ~outs:[ pay ben 15_000_000 ], true);
+      ("reject-5m-only", mk forbug2_src ~inputs:[ own_input 0 [] ]
+         ~outs:[ pay ben 5_000_000 ], false);
+      ("reject-zero-paid", mk forbug2_src ~inputs:[ own_input 0 [] ] ~outs:[], false) ];
+  let arts3 = compile_src ~path:"forfold.lina" forfold_src in
+  List.iter
+    (fun (label, data, accept) ->
+      check_case ~label:("for-fold-1mut " ^ label) arts3 arts3.uplc_text ~data
+        ~accept)
+    [ ("accept-own-lovelace", mk forfold_src ~inputs:[ own_input 2_000_000 [] ]
+         ~outs:[ pay ben 2_000_000 ], true);
+      ("reject-zero-paid", mk forfold_src ~inputs:[ own_input 2_000_000 [] ]
+         ~outs:[], false) ]
+
+(* ---------- C6: params + plain/chained alias ingress guards ---------- *)
+
+let params_fee_src =
+  {|validator PF {
+  params { fee: Bps }
+  datum record D @0 { beneficiary: Pkh }
+  redeemer opaque R;
+  spending validate(own: OwnInput, datum: D, redeemer: R) -> Bool {
+    require(fee == 0);
+    settle_lovelace(own, datum.beneficiary, 0);
+    return true;
+  }
+}|}
+
+let alias_datum_src =
+  {|validator AD {
+  type Owner = Pkh;
+  type Fee = Bps;
+  datum record D @0 { beneficiary: Pkh, maybe_owner: Option<Owner>, fees: List<Fee> }
+  redeemer opaque R;
+  spending validate(own: OwnInput, datum: D, redeemer: R) -> Bool {
+    settle_lovelace(own, datum.beneficiary, 0);
+    return true;
+  }
+}|}
+
+let wide_src =
+  {|validator WD {
+  type Wide = Bps range -5..99999;
+  datum record D @0 { beneficiary: Pkh, w: Wide }
+  redeemer opaque R;
+  spending validate(own: OwnInput, datum: D, redeemer: R) -> Bool {
+    settle_lovelace(own, datum.beneficiary, 0);
+    return true;
+  }
+}|}
+
+let test_alias_params_guards _ =
+  let ben = Bytes.make 28 'V' in
+  let datumd = uC 0 [ uB ben ] in
+  let base_ctx datum =
+    ctx ~inputs:[ own_input 0 [] ] ~outputs:[] ~sigs:[] ~range:full_range
+      ~redeemer:(uC 0 []) ~si:(scriptinfo_spending datum) ()
+  in
+  (* params { fee: Bps } with fee = 99999 must reject at ingress *)
+  let arts_bad =
+    compile_src
+      ~params_sidecar:
+        ("pf.json", {|{"params":[{"name":"fee","data":"1a0001869f"}]}|})
+      ~path:"pf.lina" params_fee_src
+  in
+  check_case ~label:"params fee=99999 rejected" arts_bad arts_bad.uplc_text
+    ~data:(base_ctx datumd) ~accept:false;
+  let arts_ok =
+    compile_src
+      ~params_sidecar:("pf.json", {|{"params":[{"name":"fee","data":"1800"}]}|})
+      ~path:"pf.lina" params_fee_src
+  in
+  check_case ~label:"params fee=0 accepted" arts_ok arts_ok.uplc_text
+    ~data:(base_ctx datumd) ~accept:true;
+  (* plain aliases inside Option/List must still be guarded *)
+  let arts_a = compile_src ~path:"ad.lina" alias_datum_src in
+  let mk_alias ~maybe ~fees =
+    base_ctx (uC 0 [ uB ben; maybe; uL fees ])
+  in
+  List.iter
+    (fun (label, data, accept) ->
+      check_case ~label:("plain-alias " ^ label) arts_a arts_a.uplc_text ~data
+        ~accept)
+    [ ("ok", mk_alias ~maybe:(just (uB ben)) ~fees:[ uI 100 ], true);
+      ("option-short-pkh", mk_alias ~maybe:(just (uB (Bytes.make 3 'x'))) ~fees:[], false);
+      ("list-fee-too-big", mk_alias ~maybe:nothing ~fees:[ uI 99999 ], false);
+      ("list-fee-negative", mk_alias ~maybe:nothing ~fees:[ uI (-1) ], false) ];
+  (* Wide = Bps range -5..99999: Bps bounds still apply *)
+  let arts_w = compile_src ~path:"wd.lina" wide_src in
+  List.iter
+    (fun (label, w, accept) ->
+      check_case ~label:("wide " ^ label) arts_w arts_w.uplc_text
+        ~data:(base_ctx (uC 0 [ uB ben; uI w ])) ~accept)
+    [ ("in-bps-range", 500, true);
+      ("above-bps-range", 99999, false);
+      ("below-bps-range", -3, false) ]
+
+(* ---------- H2: Option/Tuple/tx.*/helpers execute on pluc ---------- *)
+
+let opt_int_src =
+  {|validator OI {
+  datum record D @0 { beneficiary: Pkh }
+  redeemer opaque R;
+  spending validate(own: OwnInput, datum: D, redeemer: R) -> Bool {
+    let o = Some(41);
+    match o {
+      Some(v) => { settle_lovelace(own, datum.beneficiary, v); return true; }
+      None => { reject(own, "none"); }
+    }
+  }
+}|}
+
+let opt_own_src =
+  {|validator OO {
+  datum record D @0 { beneficiary: Pkh }
+  redeemer opaque R;
+  spending validate(own: OwnInput, datum: D, redeemer: R) -> Bool {
+    let o = Some(own);
+    match o {
+      Some(o2) => { settle_lovelace(o2, datum.beneficiary, 41); return true; }
+      None => { return true; }
+    }
+  }
+}|}
+
+let tuple_src =
+  {|validator TP {
+  datum record D @0 { beneficiary: Pkh }
+  redeemer opaque R;
+  fn pair(x: Int) -> (Int, Int) { return (x, x); }
+  fn consume(t: (Int, Int)) -> Bool { return true; }
+  fn idv(x: Int) -> Int { return x; }
+  spending validate(own: OwnInput, datum: D, redeemer: R) -> Bool {
+    let p = pair(21);
+    let ok = consume(p);
+    require(ok);
+    settle_lovelace(own, datum.beneficiary, idv(41));
+    return true;
+  }
+}|}
+
+let nonown_src =
+  {|validator NO {
+  datum record D @0 { beneficiary: Pkh }
+  redeemer opaque R;
+  fn check_lov(a: OwnInput, h: Pkh) -> Bool { let lov = (&a).lovelace(); settle_to_tagged(a, h, lov); return true; }
+  spending validate(inp: OwnInput, datum: D, redeemer: R) -> Bool {
+    return check_lov(inp, datum.beneficiary);
+  }
+}|}
+
+let posix_src =
+  {|validator PX {
+  datum record D @0 { beneficiary: Pkh }
+  redeemer opaque R;
+  fn after(t: PosixTime) -> Bool { return tx.starts_at_or_after(t); }
+  spending validate(own: OwnInput, datum: D, redeemer: R) -> Bool {
+    let ok = after(1000);
+    require(ok);
+    settle_lovelace(own, datum.beneficiary, 0);
+    return true;
+  }
+}|}
+
+let mintfn_src =
+  {|validator MF {
+  redeemer opaque R;
+  fn do_burn(a: MintAuth) -> Bool { burn_only(a); return true; }
+  minting policy(auth: MintAuth, redeemer: R) -> Bool { return do_burn(auth); }
+}|}
+
+let decode_src =
+  {|validator DC {
+  datum record D @0 { beneficiary: Pkh, raw: Data }
+  redeemer opaque R;
+  spending validate(own: OwnInput, datum: D, redeemer: R) -> Bool {
+    let v = decode<Int>(datum.raw);
+    require(v == 7);
+    settle_lovelace(own, datum.beneficiary, 0);
+    return true;
+  }
+}|}
+
+let test_h2_runtime _ =
+  let ben = Bytes.make 28 'V' in
+  let datumd = uC 0 [ uB ben ] in
+  let mk ~outs ?(inputs = [ own_input 2_000_000 [] ]) ?(range = full_range) datum =
+    ctx ~inputs ~outputs:outs ~sigs:[] ~range
+      ~redeemer:(uC 0 []) ~si:(scriptinfo_spending datum) ()
+  in
+  let run2 label src cases =
+    let arts = compile_src ~path:(label ^ ".lina") src in
+    List.iter
+      (fun (clabel, data, accept) ->
+        check_case ~label:(label ^ " " ^ clabel) arts arts.uplc_text ~data ~accept)
+      cases
+  in
+  run2 "option-int" opt_int_src
+    [ ("pay-41", mk datumd ~outs:[ pay ben 41 ], true);
+      ("no-pay", mk datumd ~outs:[], false) ];
+  run2 "option-own" opt_own_src
+    [ ("pay-41", mk datumd ~outs:[ pay ben 41 ], true);
+      ("no-pay", mk datumd ~outs:[], false) ];
+  run2 "tuple-fn" tuple_src
+    [ ("pay-41", mk datumd ~outs:[ pay ben 41 ], true);
+      ("no-pay", mk datumd ~outs:[], false) ];
+  run2 "tx-outputs-binding"
+    {|validator TB {
+  datum record D @0 { beneficiary: Pkh }
+  redeemer opaque R;
+  spending validate(own: OwnInput, datum: D, redeemer: R) -> Bool {
+    let outs = tx.outputs;
+    let sigs = tx.signatories;
+    settle_lovelace(own, datum.beneficiary, 0);
+    return true;
+  }
+}|}
+    [ ("accept", mk datumd ~outs:[ pay ben 1 ], true) ];
+  run2 "listlit-for"
+    {|validator LL {
+  datum record D @0 { beneficiary: Pkh }
+  redeemer opaque R;
+  spending validate(own: OwnInput, datum: D, redeemer: R) -> Bool {
+    let mut n = 0;
+    let xs = [1, 2, 3];
+    for x in xs { n := n + x; }
+    settle_lovelace(own, datum.beneficiary, n);
+    return true;
+  }
+}|}
+    [ ("pay-6", mk datumd ~outs:[ pay ben 6 ], true);
+      ("no-pay", mk datumd ~outs:[], false) ];
+  run2 "decode-int" decode_src
+    [ ("raw-7", mk (uC 0 [ uB ben; uI 7 ]) ~outs:[], true);
+      ("raw-8", mk (uC 0 [ uB ben; uI 8 ]) ~outs:[], false) ];
+  run2 "posix-fn" posix_src
+    [ ("at-1000",
+       mk datumd ~outs:[]
+         ~range:(interval (bound (finite 1000) true) (bound posinf true)),
+       true);
+      ("at-999",
+       mk datumd ~outs:[]
+         ~range:(interval (bound (finite 999) true) (bound posinf true)),
+       false) ];
+  (* non-own param name + OwnInput helper fn with tagged settle *)
+  let arts_n = compile_src ~path:"nonown.lina" nonown_src in
+  let tagged amt d = txout (addr_pkh ben) amt [] (Some d) in
+  List.iter
+    (fun (label, data, accept) ->
+      check_case ~label:("nonown " ^ label) arts_n arts_n.uplc_text ~data ~accept)
+    [ ("tagged-accept", mk datumd ~outs:[ tagged 2_000_000 spent_ref ], true);
+      ("tagged-missing", mk datumd ~outs:[], false) ];
+  (* MintAuth helper fn in a minting validator *)
+  let arts_m = compile_src ~path:"mintfn.lina" mintfn_src in
+  let lina = Bytes.of_string "LINA" in
+  let mintmap q = U.Map [ (uB policy_b, U.Map [ (uB lina, uI q) ]) ] in
+  let mk_mint ~mint =
+    ctx ~inputs:[ own_input 0 [] ] ~outputs:[] ~sigs:[] ~range:full_range
+      ~redeemer:(uC 0 []) ~si:scriptinfo_minting ~mint ()
+  in
+  List.iter
+    (fun (label, data, accept) ->
+      check_case ~label:("mintfn " ^ label) arts_m arts_m.uplc_text ~data ~accept)
+    [ ("burn-accept", mk_mint ~mint:(mintmap (-3)), true);
+      ("burn-none", mk_mint ~mint:(U.Map []), false) ];
+  (* M2: raw \xff string literal evaluates cleanly *)
+  run2 "raw-ff-string"
+    {|validator FF {
+  datum record D @0 { beneficiary: Pkh }
+  redeemer opaque R;
+  spending validate(own: OwnInput, datum: D, redeemer: R) -> Bool {
+    let s = "\xff";
+    require(s == s);
+    settle_lovelace(own, datum.beneficiary, 0);
+    return true;
+  }
+}|}
+    [ ("accept", mk datumd ~outs:[], true) ];
+  (* H3: 20 sequential ifs compile and run *)
+  let ifs =
+    String.concat "\n"
+      (List.init 20 (fun _ ->
+           "    if tx.signed_by(datum.beneficiary) { require(true); }"))
+  in
+  run2 "seq-ifs"
+    ("validator SI {\n  datum record D @0 { beneficiary: Pkh }\n"
+     ^ "  redeemer opaque R;\n"
+     ^ "  spending validate(own: OwnInput, datum: D, redeemer: R) -> Bool {\n"
+     ^ ifs
+     ^ "\n    settle_lovelace(own, datum.beneficiary, 0);\n    return true;\n  }\n}")
+    [ ("signed",
+       ctx ~inputs:[ own_input 0 [] ] ~outputs:[] ~sigs:[ ben ]
+         ~range:full_range ~redeemer:(uC 0 [])
+         ~si:(scriptinfo_spending datumd) (),
+       true) ];
+  (* H4: expression-if with else *)
+  run2 "expr-if"
+    {|validator EI {
+  datum record D @0 { beneficiary: Pkh }
+  redeemer opaque R;
+  spending validate(own: OwnInput, datum: D, redeemer: R) -> Bool {
+    let u = if true { require(true); } else { require(true); };
+    settle_lovelace(own, datum.beneficiary, 0);
+    return true;
+  }
+}|}
+    [ ("accept", mk datumd ~outs:[], true) ]
+
 
 let suite =
   "linada_lower" >::: [
@@ -773,6 +1184,9 @@ let suite =
     "shootout 32 vectors" >:: test_shootout;
     "source map v3" >:: test_source_map;
     "CLI smoke" >:: test_cli;
+    "C5 for accumulators" >:: test_for_accumulators;
+    "C6 params+alias guards" >:: test_alias_params_guards;
+    "H2 runtime (Option/Tuple/tx/helpers)" >:: test_h2_runtime;
   ]
 
 let () = run_test_tt_main suite
