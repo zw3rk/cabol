@@ -62,12 +62,28 @@
     "declarations": {
       "patterns": [
         {
-          "name": "keyword.other.declaration.adatalk",
-          "match": "\\b(subclass:|instanceVariableNames:|classVariableNames:|poolDictionaries:|category:|methodsFor:)\\b"
+          "name": "entity.name.class.adatalk",
+          "match": "\\b(Validator)\\s+subclass:\\s*#?[A-Za-z_][A-Za-z0-9_]*"
         },
         {
-          "name": "entity.name.class.adatalk",
-          "match": "Validator\\s+subclass:\\s*#[A-Za-z_][A-Za-z0-9_]*"
+          "name": "keyword.other.declaration.adatalk",
+          "match": "\\b(subclass:|uses:|category:)\\b"
+        },
+        {
+          "name": "keyword.other.datum.adatalk",
+          "match": "\\b(datum|redeemer|params)\\s+(?=[A-Z#][A-Za-z0-9_]*)"
+        },
+        {
+          "name": "keyword.other.opaque.adatalk",
+          "match": "\\b(opaque)\\b"
+        },
+        {
+          "name": "keyword.other.tag.adatalk",
+          "match": "\\b(tag:|field:|fields:)\\b"
+        },
+        {
+          "name": "keyword.other.legacy-chunk.adatalk",
+          "match": "\\b(instanceVariableNames:|classVariableNames:|poolDictionaries:|methodsFor:)\\b"
         }
       ]
     },
@@ -84,6 +100,10 @@
         {
           "name": "keyword.control.adatalk",
           "match": "\\b(self|super|true|false|nil)\\b"
+        },
+        {
+          "name": "keyword.control.adatalk-modern",
+          "match": "\\b(datum|redeemer|params|opaque)\\b"
         }
       ]
     },
@@ -105,6 +125,10 @@
     },
     "operators": {
       "patterns": [
+        {
+          "name": "pattern.case-of-arm.adatalk",
+          "match": "#[A-Za-z_][A-Za-z0-9_]*\\s*->"
+        },
         {
           "name": "keyword.operator.adatalk",
           "match": ":=|->|>=|<=|=|<|>|\\^"

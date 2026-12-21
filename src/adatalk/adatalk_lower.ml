@@ -754,15 +754,18 @@ and lower_case_of lctx env recv recv_ty args sp =
           | ESend { recv = p; sel = "->"; args = [ b ] } -> (p, b)
           | _ -> refuse "TALK-E-TYPE01" elem.e_span "caseOf: bad arm"
         in
-        let blk_pat =
-          match pat.e_node with
-          | EBlockLit blk -> blk
-          | _ -> refuse "TALK-E-TYPE01" pat.e_span "caseOf: bad pattern"
-        in
         let arm_name =
-          match blk_pat.blk_body with
-          | [ { e_node = ESym s; _ } ] -> s
-          | _ -> refuse "TALK-E-TYPE01" pat.e_span "caseOf: pattern must be [ #Arm ]"
+          match pat.e_node with
+          | ESym s -> s
+          | EVar s -> s
+          | EBlockLit blk_pat -> (
+              match blk_pat.blk_body with
+              | [ { e_node = ESym s; _ } ] -> s
+              | [ { e_node = EVar s; _ } ] -> s
+              | _ ->
+                  refuse "TALK-E-TYPE01" pat.e_span
+                    "caseOf: pattern must be #Arm or [ #Arm ]")
+          | _ -> refuse "TALK-E-TYPE01" pat.e_span "caseOf: bad pattern"
         in
         let (_, tag, fields) =
           match List.find_opt (fun (n, _, _) -> n = arm_name) varms with

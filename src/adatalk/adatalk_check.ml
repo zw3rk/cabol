@@ -875,12 +875,25 @@ and infer_send_on ck ctx env recv recv_ty sel args sp =
                   "caseOf: arms look like [ #Arm ] -> [ :binders | body ]"
           in
           let arm_name =
-            let blk = block_parts pat.e_span pat.e_node in
-            match blk.blk_body with
-            | [ { e_node = ESym s; _ } ] -> s
+            match pat.e_node with
+            | ESym s -> s
+            | EVar s -> s
+            | EBlockLit blk -> (
+                match blk.blk_body with
+                | [ { e_node = ESym s; _ } ] -> s
+                | [ { e_node = EVar s; _ } ] -> s
+                | _ ->
+                    type_error "TALK-E-TYPE01" pat.e_span
+                      "caseOf: arm pattern must be #ArmName or [ #ArmName ]")
             | _ ->
-                type_error "TALK-E-TYPE01" pat.e_span
-                  "caseOf: arm pattern must be [ #ArmName ]"
+                (* Fall back to the shared block-parts validation so
+                   diagnostics for exotic patterns stay precise. *)
+                let blk = block_parts pat.e_span pat.e_node in
+                (match blk.blk_body with
+                | [ { e_node = ESym s; _ } ] -> s
+                | _ ->
+                    type_error "TALK-E-TYPE01" pat.e_span
+                      "caseOf: arm pattern must be #ArmName or [ #ArmName ]")
           in
           (match List.find_opt (fun (n, _, _) -> n = arm_name) varms with
           | None ->

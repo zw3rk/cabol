@@ -13,6 +13,9 @@ let peek st = st.toks.(!(st.pos))
 let peek2 st =
   let n = Array.length st.toks in
   if !(st.pos) + 1 < n then Some st.toks.(!(st.pos) + 1) else None
+let peek_at st n =
+  let i = !(st.pos) + n in
+  if i < Array.length st.toks then Some st.toks.(i) else None
 let bump st = incr st.pos
 let span_of st = (peek st).span
 let kind_of st = (peek st).kind
@@ -199,6 +202,17 @@ and parse_block st sp =
     in
     match kind_of st with
     | ColonTok -> go []
+    | BarTok ->
+        (* Modern block temporaries: [ | tx | ... ] *)
+        bump st;
+        let rec temps acc =
+          match kind_of st with
+          | Ident n -> bump st; temps (acc @ [ n ])
+          | BarTok -> bump st; acc
+          | _ -> fail st "TALK-E-PARSE01" "expected '|' after block temporaries"
+        in
+        ignore (temps []);
+        []
     | _ -> []
   in
   let body = parse_stmt_list st RBrackTok sp in
@@ -289,9 +303,11 @@ let parse_header_arg st what =
   | IntTok n -> bump st; `Int n
   | _ -> fail st "TALK-E-PARSE01" ("expected " ^ what ^ " in class header")
 
-let parse_class_def st super_name sp =
+(** Legacy Smalltalk-80 class header after [Super subclass: Name]:
+    keyword arguments up to the closing [!]. The name may already have
+    been consumed by the caller (modern-bracket dispatch). *)
+let parse_class_def_rest st super_name sp name =
   let ivars = ref [] and uses = ref [] and cat = ref "" in
-  let class_name_holder : string option ref = ref None in
   let rec go () =
     match kind_of st with
     | BangTok -> bump st
@@ -299,15 +315,12 @@ let parse_class_def st super_name sp =
         bump st;
         let arg = parse_header_arg st part in
         (match part, arg with
-        | "subclass:", `Sym n ->
-            (match !class_name_holder with
-            | Some _ -> fail st "TALK-E-PARSE01" "duplicate subclass:"
-            | None -> class_name_holder := Some n)
         | "instanceVariableNames:", `Str s -> ivars := split_words s
         | "uses:", `Sym n -> uses := !uses @ [ n ]
         | "uses:", `Ident n -> uses := !uses @ [ n ]
         | "category:", `Str s -> cat := s
-        | ("classVariableNames:" | "poolDictionaries:" | "package:"), _ -> ()
+        | ("subclass:" | "classVariableNames:" | "poolDictionaries:"
+          | "package:"), _ -> ()
         | _ ->
             fail st "TALK-E-PARSE01"
               (Printf.sprintf "unknown class-header keyword %s" part));
@@ -315,14 +328,20 @@ let parse_class_def st super_name sp =
     | _ -> fail st "TALK-E-PARSE01" "expected keyword or '!' in class definition"
   in
   go ();
-  let name =
-    match !class_name_holder with
-    | Some n -> n
-    | None -> fail st "TALK-E-PARSE01" "class definition needs subclass: #Name"
-  in
   ignore cat;
   Class { c_super = super_name; c_name = name; c_ivars = !ivars;
           c_uses = !uses; c_span = sp }
+
+let parse_class_def st super_name sp =
+  (* Legacy entry: current token is KwPart "subclass:". *)
+  bump st;
+  let name =
+    match kind_of st with
+    | SymTok n -> bump st; n
+    | Ident n -> bump st; n
+    | _ -> fail st "TALK-E-PARSE01" "class definition needs subclass: #Name"
+  in
+  parse_class_def_rest st super_name sp name
 
 
 let parse_trait_def st sp =
@@ -418,6 +437,408 @@ let parse_method_set st =
   ignore sp;
   ms
 
+(* ---- Modern Smalltalk (Option A) class blocks -------------------- *)
+
+let mk_e node sp = { e_node = node; e_span = sp; e_paren = false }
+let sym_e s sp = mk_e (ESym s) sp
+let int_e n sp = mk_e (EInt n) sp
+let var_e n sp = mk_e (EVar n) sp
+let send_e recv sel args sp = mk_e (ESend { recv; sel; args }) sp
+
+let spec_method ~cls ~sel ~expr ~span =
+  mk_method ~cls ~category:"datum" ~sel ~params:[] ~temps:[]
+    ~body:[ mk_e (EReturn expr) span ] ~span
+
+let cascade_msgs_expr head msgs sp =
+  match msgs with
+  | [] -> head
+  | (sel, args, _msp) :: rest ->
+      mk_e (ECascade { recv = head; first_sel = sel; first_args = args;
+                       rest = rest @ [ ("yourself", [], sp) ] }) sp
+
+let record_spec_expr name tag fields sp =
+  let head0 =
+    send_e (var_e "RecordSpec" sp) "named:tag:"
+      [ sym_e name sp; int_e (Z.of_int tag) sp ] sp
+  in
+  let head = { head0 with e_paren = true } in
+  cascade_msgs_expr head
+    (List.map (fun (fn, ft) -> ("field:type:", [ sym_e fn sp; ft ], sp)) fields)
+    sp
+
+let variant_spec_expr name arms sp =
+  let head = send_e (var_e "VariantSpec" sp) "named:" [ sym_e name sp ] sp in
+  let arm_msgs (an, tag, fields) =
+    match fields with
+    | [] -> [ ("arm:tag:", [ sym_e an sp; int_e (Z.of_int tag) sp ], sp) ]
+    | (fn, ft) :: rest ->
+        ("arm:tag:field:type:",
+          [ sym_e an sp; int_e (Z.of_int tag) sp; sym_e fn sp; ft ], sp)
+        :: List.map (fun (fn, ft) -> ("field:type:", [ sym_e fn sp; ft ], sp)) rest
+  in
+  cascade_msgs_expr head (List.concat_map arm_msgs arms) sp
+
+let opaque_spec_expr name sp =
+  cascade_msgs_expr (var_e "OpaqueSpec" sp)
+    [ ("named:", [ sym_e name sp ], sp) ] sp
+
+let params_spec_expr cls_name fields sp =
+  let head = send_e (var_e "ParamSpec" sp) "named:" [ sym_e cls_name sp ] sp in
+  cascade_msgs_expr head
+    (List.map (fun (fn, ft) -> ("param:type:", [ sym_e fn sp; ft ], sp)) fields)
+    sp
+
+let parse_spec_type st =
+  let sp = span_of st in
+  match kind_of st with
+  | LParenTok ->
+      bump st;
+      let e = parse_expr st in
+      expect st RParenTok "')' after parenthesised spec type";
+      { e with e_paren = true }
+  | SymTok s -> bump st; sym_e s sp
+  | Ident n -> (
+      bump st;
+      match n, kind_of st with
+      | ("ListSpec" | "OptionSpec" | "MapSpec"), KwPart _ ->
+          st.pos := !(st.pos) - 1;
+          parse_expr st
+      | _ -> sym_e n sp)
+  | _ -> fail st "TALK-E-PARSE01" "expected a spec type name"
+
+let parse_one_typed_field st =
+  let sp = span_of st in
+  match kind_of st with
+  | KwPart kw ->
+      bump st;
+      let ty = parse_spec_type st in
+      let kw' = String.sub kw 0 (String.length kw - 1) in
+      (kw', ty, sp)
+  | Ident n ->
+      bump st;
+      (match kind_of st with
+      | ColonTok ->
+          bump st;
+          let ty = parse_spec_type st in
+          (n, ty, sp)
+      | _ ->
+          fail st "TALK-E-PARSE01"
+            "expected ':' after field name in spec declaration")
+  | SymTok n ->
+      bump st;
+      (match kind_of st with
+      | ColonTok ->
+          bump st;
+          let ty = parse_spec_type st in
+          (n, ty, sp)
+      | _ ->
+          fail st "TALK-E-PARSE01"
+            "expected ':' after field name in spec declaration")
+  | _ -> fail st "TALK-E-PARSE01" "expected a field name in spec declaration"
+
+let parse_typed_fields st closer =
+  let rec go acc =
+    match kind_of st with
+    | k when k = closer -> bump st; List.rev acc
+    | DotTok -> bump st; go acc
+    | Binop "," -> bump st; go acc
+    | Ident _ | SymTok _ | KwPart _ ->
+        let (fn, ft, _fsp) = parse_one_typed_field st in
+        go ((fn, ft) :: acc)
+    | _ ->
+        fail st "TALK-E-PARSE01"
+          "expected a field declaration or closing bracket in spec declaration"
+  in
+  go []
+
+let parse_decl_name st what =
+  match kind_of st with
+  | Ident n -> bump st; n
+  | SymTok n -> bump st; n
+  | _ -> fail st "TALK-E-PARSE01" ("expected " ^ what)
+
+let parse_opt_tag st default =
+  match kind_of st with
+  | KwPart "tag:" ->
+      bump st;
+      (match kind_of st with
+      | IntTok n ->
+          bump st;
+          if Z.gt n (Z.of_int 1000000) || Z.lt n (Z.of_int (-1000000)) then
+            fail st "TALK-E-PARSE01" "tag: value out of range";
+          Z.to_int n
+      | _ -> fail st "TALK-E-PARSE01" "expected an integer after tag:")
+  | _ -> default
+
+let expect_dot st what =
+  match kind_of st with
+  | DotTok -> bump st
+  | _ -> fail st "TALK-E-PARSE01" ("expected '.' after " ^ what)
+
+let parse_datum_decl st cls_name =
+  let sp = span_of st in
+  bump st;
+  (* datum *)
+  let (name, opaque_first) =
+    match kind_of st with
+    | Ident "opaque" ->
+        bump st;
+        let n =
+          match kind_of st with
+          | Ident n -> bump st; n
+          | SymTok n -> bump st; n
+          | _ -> cls_name ^ "Datum"
+        in
+        (n, true)
+    | Ident n -> bump st; (n, false)
+    | SymTok n -> bump st; (n, false)
+    | _ -> fail st "TALK-E-PARSE01" "expected datum name or 'opaque' after datum"
+  in
+  let opaque_method () =
+    spec_method ~cls:cls_name ~sel:"datumSpec"
+      ~expr:(opaque_spec_expr name sp) ~span:sp
+  in
+  if opaque_first then (
+    expect_dot st "opaque datum";
+    opaque_method ())
+  else
+    match kind_of st with
+    | Ident "opaque" ->
+        bump st;
+        expect_dot st "opaque datum";
+        opaque_method ()
+    | DotTok ->
+        bump st;
+        opaque_method ()
+    | LBrackTok | KwPart "tag:" ->
+        let tag = parse_opt_tag st 0 in
+        expect st LBrackTok "'[' after datum tag:";
+        let fields = parse_typed_fields st RBrackTok in
+        (match kind_of st with DotTok -> bump st | _ -> ());
+        spec_method ~cls:cls_name ~sel:"datumSpec"
+          ~expr:(record_spec_expr name tag fields sp) ~span:sp
+    | _ ->
+        fail st "TALK-E-PARSE01"
+          "expected fields '[ ... ]', tag:, or opaque after datum name"
+
+let parse_redeemer_decl st cls_name =
+  let sp = span_of st in
+  bump st;
+  (* redeemer *)
+  let (name, opaque_first) =
+    match kind_of st with
+    | Ident "opaque" ->
+        bump st;
+        let n =
+          match kind_of st with
+          | Ident n -> bump st; n
+          | SymTok n -> bump st; n
+          | _ -> cls_name ^ "Redeemer"
+        in
+        (n, true)
+    | Ident n -> bump st; (n, false)
+    | SymTok n -> bump st; (n, false)
+    | _ ->
+        fail st "TALK-E-PARSE01" "expected redeemer name or 'opaque' after redeemer"
+  in
+  let opaque_method () =
+    spec_method ~cls:cls_name ~sel:"redeemerSpec"
+      ~expr:(opaque_spec_expr name sp) ~span:sp
+  in
+  if opaque_first then (
+    expect_dot st "opaque redeemer";
+    opaque_method ())
+  else
+    match kind_of st with
+    | Ident "opaque" ->
+        bump st;
+        expect_dot st "opaque redeemer";
+        opaque_method ()
+    | DotTok ->
+        bump st;
+        opaque_method ()
+    | LBrackTok ->
+        bump st;
+        let arms = ref [] in
+        let rec go () =
+          match kind_of st with
+          | RBrackTok -> bump st
+          | DotTok -> bump st; go ()
+          | Binop "," -> bump st; go ()
+          | Ident _ | SymTok _ ->
+              let an = parse_decl_name st "redeemer arm name" in
+              let tag = parse_opt_tag st (List.length !arms) in
+              let fields = ref [] in
+              let rec field_clauses () =
+                match kind_of st with
+                | KwPart ("field:" | "fields:") ->
+                    bump st;
+                    (match kind_of st with
+                    | LBrackTok ->
+                        bump st;
+                        fields := !fields @ parse_typed_fields st RBrackTok
+                    | LParenTok ->
+                        bump st;
+                        fields := !fields @ parse_typed_fields st RParenTok
+                    | Ident _ | SymTok _ | KwPart _ ->
+                        let (fn, ft, _fsp) = parse_one_typed_field st in
+                        fields := !fields @ [ (fn, ft) ]
+                    | _ ->
+                        fail st "TALK-E-PARSE01"
+                          "expected '( field : Type )' after field:/fields:");
+                    field_clauses ()
+                | LBrackTok ->
+                    bump st;
+                    fields := !fields @ parse_typed_fields st RBrackTok;
+                    field_clauses ()
+                | _ -> ()
+              in
+              field_clauses ();
+              arms := !arms @ [ (an, tag, !fields) ];
+              go ()
+          | _ ->
+              fail st "TALK-E-PARSE01"
+                "expected a redeemer arm name or ']' in redeemer declaration"
+        in
+        go ();
+        if !arms = [] then
+          fail st "TALK-E-PARSE01" "redeemer declaration needs at least one arm";
+        (match kind_of st with DotTok -> bump st | _ -> ());
+        spec_method ~cls:cls_name ~sel:"redeemerSpec"
+          ~expr:(variant_spec_expr name !arms sp) ~span:sp
+    | _ ->
+        fail st "TALK-E-PARSE01"
+          "expected arms '[ ... ]' or opaque after redeemer name"
+
+let parse_params_decl st cls_name ivars =
+  let sp = span_of st in
+  bump st;
+  (* params *)
+  let fields =
+    match kind_of st with
+    | LBrackTok -> bump st; parse_typed_fields st RBrackTok
+    | LParenTok -> bump st; parse_typed_fields st RParenTok
+    | _ -> fail st "TALK-E-PARSE01" "expected '[ ... ]' after params"
+  in
+  (match kind_of st with DotTok -> bump st | _ -> ());
+  ivars := List.map fst fields;
+  spec_method ~cls:cls_name ~sel:"paramsSpec"
+    ~expr:(params_spec_expr cls_name fields sp) ~span:sp
+
+let parse_method_header st =
+  match kind_of st with
+  | Ident n -> bump st; (n, [])
+  | Binop op ->
+      bump st;
+      (match kind_of st with
+      | Ident a -> bump st; (op, [ a ])
+      | _ -> fail st "TALK-E-PARSE01" "binary method needs a parameter")
+  | KwPart _ ->
+      let rec go sel params =
+        match kind_of st with
+        | KwPart part ->
+            bump st;
+            (match kind_of st with
+            | Ident a -> bump st; go (sel ^ part) (params @ [ a ])
+            | _ ->
+                fail st "TALK-E-PARSE01"
+                  "keyword method header needs a parameter name")
+        | _ -> (sel, params)
+      in
+      go "" []
+  | _ -> fail st "TALK-E-PARSE01" "expected method selector"
+
+let parse_modern_method st class_name =
+  let sp = span_of st in
+  let (sel, params) = parse_method_header st in
+  let temps0 = parse_temps st in
+  expect st LBrackTok "'[' after method header";
+  let temps1 = parse_temps st in
+  let body = parse_stmt_list st RBrackTok sp in
+  expect st RBrackTok "']' after method body";
+  mk_method ~cls:class_name ~category:"" ~sel ~params
+    ~temps:(temps0 @ temps1) ~body ~span:sp
+
+let is_test_annotation st =
+  (match kind_of st with Binop "@" -> (
+      match peek2 st with Some t -> t.kind = Ident "test" | None -> false)
+  | _ -> false)
+
+let skip_test_annotation st =
+  (* Inline [@test] / @test [ ... ] blocks are accepted and skipped:
+     executable @test vectors live in test/adatalk/ (see examples). *)
+  bump st;
+  bump st;
+  (* consume @ and test *)
+  match kind_of st with
+  | LBrackTok ->
+      let opener = span_of st in
+      let depth = ref 0 in
+      let rec go () =
+        match kind_of st with
+        | LBrackTok -> incr depth; bump st; go ()
+        | RBrackTok ->
+            bump st;
+            decr depth;
+            if !depth > 0 then go ()
+        | EofTok ->
+            fail_ex st "TALK-E-PARSE01" "unclosed '@test' block"
+              ~related:[ { Cabol_backend.Diagnostic.loc = opener;
+                           message = "opened here" } ]
+              ~help:"add a closing ']'"
+        | _ -> bump st; go ()
+      in
+      go ()
+  | StrTok _ -> bump st
+  | _ -> ();
+  match kind_of st with DotTok -> bump st | _ -> ()
+
+let parse_modern_class st super_name sp class_name =
+  let ivars = ref [] and uses = ref [] in
+  let methods = ref [] in
+  let rec go () =
+    match kind_of st with
+    | RBrackTok -> bump st
+    | EofTok ->
+        fail_ex st "TALK-E-PARSE01" "unclosed '[' class block"
+          ~related:[ { Cabol_backend.Diagnostic.loc = sp;
+                       message = "opened here" } ]
+          ~help:"add a closing ']'"
+    | DotTok -> bump st; go ()
+    | Binop "@" when is_test_annotation st -> skip_test_annotation st; go ()
+    | Ident "params" ->
+        let m = parse_params_decl st class_name ivars in
+        methods := m :: !methods;
+        go ()
+    | Ident "datum" ->
+        let m = parse_datum_decl st class_name in
+        methods := m :: !methods;
+        go ()
+    | Ident "redeemer" ->
+        let m = parse_redeemer_decl st class_name in
+        methods := m :: !methods;
+        go ()
+    | KwPart "uses:" ->
+        bump st;
+        uses := parse_decl_name st "trait name after uses:" :: !uses;
+        go ()
+    | KwPart "category:" ->
+        bump st;
+        (match kind_of st with StrTok _ -> bump st | _ -> ());
+        go ()
+    | Ident _ | Binop _ | KwPart _ ->
+        let m = parse_modern_method st class_name in
+        methods := m :: !methods;
+        go ()
+    | _ ->
+        fail st "TALK-E-PARSE01"
+          "expected datum, redeemer, params, a method, or ']' in class block"
+  in
+  go ();
+  (Class { c_super = super_name; c_name = class_name; c_ivars = !ivars;
+           c_uses = !uses; c_span = sp },
+   List.rev !methods)
+
 let parse_source ~path source =
   let toks = Array.of_list (tokenize ~path source) in
   let st = { toks; pos = ref 0; path } in
@@ -429,13 +850,42 @@ let parse_source ~path source =
     match kind_of st with
     | EofTok -> ()
     | Ident "Trait" -> protocols := (match parse_trait_def st (span_of st) with Protocol p -> p | Class _ -> fail st "TALK-E-PARSE01" "internal") :: !protocols; go ()
+    | Binop "@" when is_test_annotation st ->
+        skip_test_annotation st; go ()
     | Ident super_name ->
         let sp = span_of st in
         bump st;
         (match kind_of st with
-        | KwPart "subclass:" ->
-            let item = parse_class_def st super_name sp in
-            classes := (match item with Class c -> c | Protocol _ -> fail st "TALK-E-PARSE01" "internal") :: !classes; go ()
+        | KwPart "subclass:" -> (
+            (* Modern block form when the token after the class
+               name is '['; otherwise the legacy chunk header. *)
+            let name_tok =
+              match peek_at st 1 with Some t -> Some t.kind | None -> None
+            in
+            let after =
+              match peek_at st 2 with Some t -> Some t.kind | None -> None
+            in
+            (match name_tok, after with
+            | (Some (Ident _) | Some (SymTok _)), Some LBrackTok ->
+                bump st;
+                let class_name = parse_decl_name st "class name after subclass:" in
+                expect st LBrackTok "'[' after class name";
+                let (item, ms) = parse_modern_class st super_name sp class_name in
+                classes :=
+                  (match item with
+                  | Class c -> c
+                  | Protocol _ -> fail st "TALK-E-PARSE01" "internal")
+                  :: !classes;
+                if ms <> [] then groups := ms :: !groups;
+                go ()
+            | _ ->
+                let item = parse_class_def st super_name sp in
+                classes :=
+                  (match item with
+                  | Class c -> c
+                  | Protocol _ -> fail st "TALK-E-PARSE01" "internal")
+                  :: !classes;
+                go ()))
         | _ -> fail st "TALK-E-PARSE01" "expected subclass: after superclass name")
     | BangTok ->
         let ms = parse_method_set st in

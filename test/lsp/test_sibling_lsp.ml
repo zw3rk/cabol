@@ -263,40 +263,28 @@ validator Probe {
 let linada_broken = "validator Broken { @@@ }\n"
 
 let adatalk_src = {|"Probe: release pays seller, refund pays buyer."
-Validator subclass: #Probe
-    instanceVariableNames: ''
-    classVariableNames: ''
-    poolDictionaries: ''
-    category: 'AdaTalk-Probe'!
-
-!Probe methodsFor: 'validation'!
-validate: datum redeeming: redeemer
-    | tx |
-    tx := self txInfo.
-    ^ redeemer caseOf: {
-        [ #Release ] -> [
-            tx checkSigner: datum buyer;
-               checkPaidTo: datum seller atLeast: datum price ].
-        [ #Refund ] -> [
-            tx checkSigner: datum seller;
-               checkPaidTo: datum buyer atLeast: datum price ] }
-! !
-
-!Probe methodsFor: 'datum'
-!
-datumSpec
-    ^ (RecordSpec named: #ProbeDatum tag: 0)
-        field: #buyer type: #Pkh;
-        field: #seller type: #Pkh;
-        field: #price type: #Lovelace;
-        yourself
-!
-redeemerSpec
-    ^ (VariantSpec named: #ProbeAction)
-        arm: #Release tag: 0;
-        arm: #Refund tag: 1;
-        yourself
-! !
+Validator subclass: Probe [
+    datum ProbeDatum tag: 0 [
+        buyer : Pkh.
+        seller : Pkh.
+        price : Lovelace.
+    ]
+    redeemer ProbeAction [
+        Release tag: 0.
+        Refund tag: 1.
+    ]
+    validate: datum redeeming: redeemer [
+        | tx |
+        tx := self txInfo.
+        ^ redeemer caseOf: {
+            #Release -> [
+                tx checkSigner: datum buyer;
+                   checkPaidTo: datum seller atLeast: datum price ].
+            #Refund -> [
+                tx checkSigner: datum seller;
+                   checkPaidTo: datum buyer atLeast: datum price ] }
+    ]
+]
 |}
 
 let adatalk_broken = "Validator subclass: #Broken @@@\n"

@@ -1,29 +1,19 @@
 "Vesting: beneficiary signed and validity starts strictly after deadline.
 Datum ABI (SPADA shootout parity): Constr 0 [Beneficiary Pkh, Deadline PosixTime].
 Any redeemer (opaque). @test vesting accept/reject vectors in test/adatalk."
-Validator subclass: #Vesting
-    instanceVariableNames: ''
-    classVariableNames: ''
-    poolDictionaries: ''
-    category: 'AdaTalk-Examples'!
+Validator subclass: Vesting [
+    datum VestingDatum tag: 0 [
+        beneficiary : Pkh.
+        deadline : PosixTime.
+    ]
 
-!Vesting methodsFor: 'validation'!
-validate: datum redeeming: redeemer
-    "Answer true iff signed by beneficiary and range starts strictly after deadline."
-    | tx |
-    tx := self txInfo.
-    ^ (tx signatories includes: datum beneficiary)
-        and: [ tx validityRange startsStrictlyAfter: datum deadline ]
-! !
+    redeemer VestingRedeemer opaque.
 
-!Vesting methodsFor: 'datum'
-!
-datumSpec
-    ^ (RecordSpec named: #VestingDatum tag: 0)
-        field: #beneficiary type: #Pkh;
-        field: #deadline type: #PosixTime;
-        yourself
-!
-redeemerSpec
-    ^ OpaqueSpec named: #VestingRedeemer; yourself
-! !
+    validate: datum redeeming: redeemer [
+        "Answer true iff signed by beneficiary and range starts strictly after deadline."
+        | tx |
+        tx := self txInfo.
+        ^ (tx signatories includes: datum beneficiary)
+            and: [ tx validityRange startsStrictlyAfter: datum deadline ]
+    ]
+]

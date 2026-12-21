@@ -1,37 +1,27 @@
 "Escrow: shootout ABI exact. Datum Constr 0 [Buyer Pkh, Seller Pkh, Price Lovelace];
 Release Constr 0 [], Refund Constr 1 []. Release: buyer signed, pays seller >= price
 (summed across outputs). Refund: seller signed, pays buyer >= price. No deadline."
-Validator subclass: #Escrow
-    instanceVariableNames: ''
-    classVariableNames: ''
-    poolDictionaries: ''
-    category: 'AdaTalk-Examples'!
+Validator subclass: Escrow [
+    datum EscrowDatum tag: 0 [
+        buyer : Pkh.
+        seller : Pkh.
+        price : Lovelace.
+    ]
 
-!Escrow methodsFor: 'validation'!
-validate: datum redeeming: redeemer
-    | tx |
-    tx := self txInfo.
-    ^ redeemer caseOf: {
-        [ #Release ] -> [
-            tx checkSigner: datum buyer;
-               checkPaidTo: datum seller atLeast: datum price ].
-        [ #Refund ] -> [
-            tx checkSigner: datum seller;
-               checkPaidTo: datum buyer atLeast: datum price ] }
-! !
+    redeemer EscrowAction [
+        Release tag: 0.
+        Refund tag: 1.
+    ]
 
-!Escrow methodsFor: 'datum'
-!
-datumSpec
-    ^ (RecordSpec named: #EscrowDatum tag: 0)
-        field: #buyer type: #Pkh;
-        field: #seller type: #Pkh;
-        field: #price type: #Lovelace;
-        yourself
-!
-redeemerSpec
-    ^ (VariantSpec named: #EscrowAction)
-        arm: #Release tag: 0;
-        arm: #Refund tag: 1;
-        yourself
-! !
+    validate: datum redeeming: redeemer [
+        | tx |
+        tx := self txInfo.
+        ^ redeemer caseOf: {
+            #Release -> [
+                tx checkSigner: datum buyer;
+                   checkPaidTo: datum seller atLeast: datum price ].
+            #Refund -> [
+                tx checkSigner: datum seller;
+                   checkPaidTo: datum buyer atLeast: datum price ] }
+    ]
+]

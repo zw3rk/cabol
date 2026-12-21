@@ -1040,7 +1040,14 @@ let adatalk_keywords =
     ("classVariableNames:", "Class variable declaration");
     ("poolDictionaries:", "Pool dictionary declaration");
     ("category:", "Method category declaration");
-    ("methodsFor:", "Method set introducer");
+    ("methodsFor:", "Legacy method set introducer");
+    ("datum", "Datum declaration in a modern class block");
+    ("redeemer", "Redeemer declaration in a modern class block");
+    ("params", "Script parameters declaration in a modern class block");
+    ("opaque", "Opaque (uninterpreted) datum/redeemer declaration");
+    ("tag:", "Constructor tag in a datum/redeemer declaration");
+    ("field:", "Single redeemer-arm field declaration");
+    ("fields:", "Redeemer-arm field list declaration");
     ("self", "The receiver");
     ("super", "Superclass send");
     ("true", "Boolean true literal");

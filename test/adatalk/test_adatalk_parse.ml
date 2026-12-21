@@ -371,6 +371,119 @@ let test_literal_bits _ =
     (parse_err_code (wrap ("^ 16r" ^ String.make 80 'F')));
   ignore (parse_ok (wrap ("^ 16r" ^ String.make 63 'F' ^ " = 0")))
 
+
+let modern_escrow =
+  "Validator subclass: Escrow [\n\
+   datum EscrowDatum tag: 0 [\n\
+   buyer : Pkh. seller : Pkh. price : Lovelace. ]\n\
+   redeemer EscrowAction [ Release tag: 0. Refund tag: 1. ]\n\
+   validate: datum redeeming: redeemer [\n\
+   | tx |\n\
+   tx := self txInfo.\n\
+   ^ redeemer caseOf: {\n\
+   #Release -> [ tx checkSigner: datum buyer ].\n\
+   #Refund -> [ tx checkSigner: datum seller ] } ]\n\
+   helper [ ^ true ]\n\
+   feeFor: amount bps: bps [ ^ amount ]\n\
+   >= other [ ^ true ]\n\
+   ]\n"
+
+let test_modern_class_block _ =
+  let p = parse_ok modern_escrow in
+  (match p.prog_classes with
+  | [ c ] ->
+      assert_equal "Escrow" c.c_name;
+      assert_equal "Validator" c.c_super
+  | _ -> assert_failure "one modern class");
+  let sels = List.map (fun (m : Ast.method_def) -> m.m_selector) (Ast.all_methods p) in
+  assert_bool "datumSpec synthetic present" (List.mem "datumSpec" sels);
+  assert_bool "redeemerSpec synthetic present" (List.mem "redeemerSpec" sels);
+  assert_bool "validate method present"
+    (List.mem "validate:redeeming:" sels);
+  assert_bool "unary helper present" (List.mem "helper" sels);
+  assert_bool "keyword helper present" (List.mem "feeFor:bps:" sels);
+  assert_bool "binary helper present" (List.mem ">=" sels);
+  (match List.find_opt (fun (m : Ast.method_def) -> m.m_selector = "feeFor:bps:") (Ast.all_methods p) with
+  | Some m -> assert_equal [ "amount"; "bps" ] m.m_params
+  | None -> assert_failure "feeFor:bps: missing");
+  (match List.find_opt (fun (m : Ast.method_def) -> m.m_selector = "validate:redeeming:")
+           (Ast.all_methods p) with
+  | Some m -> assert_equal [ "tx" ] m.m_temps
+  | None -> assert_failure "validate missing")
+
+let test_modern_variants _ =
+  (* #Name class, omitted tag:, opaque datum + redeemer, params,
+     multi-field arms in field:/fields: forms, [ #Arm ] legacy arm. *)
+  let src =
+    "Validator subclass: #Tok [\n\
+     params [ owner : Pkh. tokenName : AssetName. ]\n\
+     datum TokDatum opaque.\n\
+     redeemer TokAction [\n\
+     Mint tag: 0 fields: (feeBps : Bps, note : Bytes).\n\
+     Burn tag: 1 field: [ qty : Integer ].\n\
+     Hold ]\n\
+     policy: redeemer [\n\
+     ^ redeemer caseOf: {\n\
+     [ #Mint ] -> [ :feeBps :note | true ].\n\
+     #Burn -> [ :qty | true ].\n\
+     #Hold -> [ true ] } ]\n\
+     ]\n"
+  in
+  let p = parse_ok src in
+  (match p.prog_classes with
+  | [ c ] -> assert_equal [ "owner"; "tokenName" ] c.c_ivars
+  | _ -> assert_failure "one class");
+  let sels = List.map (fun (m : Ast.method_def) -> m.m_selector) (Ast.all_methods p) in
+  assert_bool "paramsSpec synthetic" (List.mem "paramsSpec" sels);
+  (* pp must emit modern syntax and round-trip. *)
+  let s1 = A.Pp.to_string p in
+  assert_bool "pp modern class header"
+    (let n = "subclass: Tok [" in
+     let rec go i =
+       i + String.length n > String.length s1 && false
+       || (i + String.length n <= String.length s1
+           && (String.sub s1 i (String.length n) = n || go (i + 1)))
+     in
+     go 0);
+  assert_bool "pp has no chunk bangs" (not (String.contains s1 '!'));
+  let p2 = parse_ok s1 in
+  assert_equal s1 (A.Pp.to_string p2)
+
+let test_modern_at_test_and_bare_legacy _ =
+  ignore
+    (parse_ok
+       "@test [ ^ true ]\n\
+        Validator subclass: Bare [\n\
+        @test [ ignored body ]\n\
+        datum D [ f : Integer ]\n\
+        redeemer R opaque.\n\
+        validate: datum redeeming: redeemer [ ^ true ]\n\
+        ]\n");
+  (* Legacy chunk header with a bare (non-#) class name. *)
+  let src =
+    "Validator subclass: Bare\n    instanceVariableNames: ''\n    \
+     classVariableNames: ''\n    poolDictionaries: ''\n    category: 'T'!\n\
+     !Bare methodsFor: 'v'!\nvalidate: datum redeeming: redeemer\n\
+     ^ true\n! !\n"
+  in
+  let p = parse_ok src in
+  (match p.prog_classes with
+  | [ c ] -> assert_equal "Bare" c.c_name
+  | _ -> assert_failure "bare legacy class name")
+
+let test_modern_unclosed _ =
+  assert_equal (Some "TALK-E-PARSE01")
+    (parse_err_code "Validator subclass: Foo [\n    datum D [\n");
+  (match A.parse_source ~path:"t.atalk" "Validator subclass: Foo [\n" with
+  | Ok _ -> assert_failure "unclosed class block must refuse"
+  | Error ds ->
+      assert_bool "unclosed class block has related opener span"
+        (List.exists
+           (fun d ->
+             d.Cabol_backend.Diagnostic.related <> []
+             || d.Cabol_backend.Diagnostic.help <> None)
+           ds))
+
 let () =
   run_test_tt_main
     ("adatalk_parse" >:::
@@ -393,4 +506,8 @@ let () =
        "split words on all whitespace" >:: test_split_words_ws;
        "integer literal 256-bit bound" >:: test_literal_bits;
        "N3 parenthesised cascade yourself refused" >:: test_paren_cascade_yourself;
-       "N8 cascade binary minus lexing" >:: test_cascade_binary_minus ])
+       "N8 cascade binary minus lexing" >:: test_cascade_binary_minus;
+       "modern class block" >:: test_modern_class_block;
+       "modern variants + pp" >:: test_modern_variants;
+       "modern @test + bare legacy name" >:: test_modern_at_test_and_bare_legacy;
+       "modern unclosed block" >:: test_modern_unclosed ])

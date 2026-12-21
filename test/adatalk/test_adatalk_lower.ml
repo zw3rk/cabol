@@ -1915,6 +1915,224 @@ let test_r2_multipurpose_helpers _ =
         true );
       ("R2 cascade ownScriptHash minting accepts", mint_ctx, true) ]
 
+
+(* ---------- Modern Option A vs legacy chunk identity ---------- *)
+
+let flat_of arts =
+  match
+    Cabol_backend.Cli_eval.flat_bytes_gated
+      ~target:Cabol_backend.Backend_config.Cardano_uplc_v3 arts
+  with
+  | Some b -> Bytes.to_string b
+  | None -> assert_failure "cannot encode flat bytes"
+
+let assert_same_flat label modern legacy =
+  let ma = compile_src ~path:"modern.atalk" modern in
+  let la = compile_src ~path:"legacy.atalk" legacy in
+  assert_equal ~msg:(label ^ " uplc_text identical")
+    la.Cabol_backend.Backend_artifacts.uplc_text
+    ma.Cabol_backend.Backend_artifacts.uplc_text;
+  assert_equal ~msg:(label ^ " flat bytes identical")
+    (flat_of la) (flat_of ma)
+
+let legacy_escrow = {legacy|"Escrow: shootout ABI exact. Datum Constr 0 [Buyer Pkh, Seller Pkh, Price Lovelace];
+Release Constr 0 [], Refund Constr 1 []. Release: buyer signed, pays seller >= price
+(summed across outputs). Refund: seller signed, pays buyer >= price. No deadline."
+Validator subclass: #Escrow
+    instanceVariableNames: ''
+    classVariableNames: ''
+    poolDictionaries: ''
+    category: 'AdaTalk-Examples'!
+
+!Escrow methodsFor: 'validation'!
+validate: datum redeeming: redeemer
+    | tx |
+    tx := self txInfo.
+    ^ redeemer caseOf: {
+        [ #Release ] -> [
+            tx checkSigner: datum buyer;
+               checkPaidTo: datum seller atLeast: datum price ].
+        [ #Refund ] -> [
+            tx checkSigner: datum seller;
+               checkPaidTo: datum buyer atLeast: datum price ] }
+! !
+
+!Escrow methodsFor: 'datum'
+!
+datumSpec
+    ^ (RecordSpec named: #EscrowDatum tag: 0)
+        field: #buyer type: #Pkh;
+        field: #seller type: #Pkh;
+        field: #price type: #Lovelace;
+        yourself
+!
+redeemerSpec
+    ^ (VariantSpec named: #EscrowAction)
+        arm: #Release tag: 0;
+        arm: #Refund tag: 1;
+        yourself
+! !|legacy}
+
+let modern_escrow =
+  {|"Escrow: shootout ABI exact. Datum Constr 0 [Buyer Pkh, Seller Pkh, Price Lovelace];
+Release Constr 0 [], Refund Constr 1 []. Release: buyer signed, pays seller >= price
+(summed across outputs). Refund: seller signed, pays buyer >= price. No deadline."
+Validator subclass: Escrow [
+    datum EscrowDatum tag: 0 [
+        buyer : Pkh.
+        seller : Pkh.
+        price : Lovelace.
+    ]
+    redeemer EscrowAction [
+        Release tag: 0.
+        Refund tag: 1.
+    ]
+    validate: datum redeeming: redeemer [
+        | tx |
+        tx := self txInfo.
+        ^ redeemer caseOf: {
+            #Release -> [
+                tx checkSigner: datum buyer;
+                   checkPaidTo: datum seller atLeast: datum price ].
+            #Refund -> [
+                tx checkSigner: datum seller;
+                   checkPaidTo: datum buyer atLeast: datum price ] }
+    ]
+]
+|}
+
+let legacy_vesting = {legacy|"Vesting: beneficiary signed and validity starts strictly after deadline.
+Datum ABI (SPADA shootout parity): Constr 0 [Beneficiary Pkh, Deadline PosixTime].
+Any redeemer (opaque). @test vesting accept/reject vectors in test/adatalk."
+Validator subclass: #Vesting
+    instanceVariableNames: ''
+    classVariableNames: ''
+    poolDictionaries: ''
+    category: 'AdaTalk-Examples'!
+
+!Vesting methodsFor: 'validation'!
+validate: datum redeeming: redeemer
+    "Answer true iff signed by beneficiary and range starts strictly after deadline."
+    | tx |
+    tx := self txInfo.
+    ^ (tx signatories includes: datum beneficiary)
+        and: [ tx validityRange startsStrictlyAfter: datum deadline ]
+! !
+
+!Vesting methodsFor: 'datum'
+!
+datumSpec
+    ^ (RecordSpec named: #VestingDatum tag: 0)
+        field: #beneficiary type: #Pkh;
+        field: #deadline type: #PosixTime;
+        yourself
+!
+redeemerSpec
+    ^ OpaqueSpec named: #VestingRedeemer; yourself
+! !|legacy}
+
+let modern_vesting =
+  {|"Vesting: beneficiary signed and validity starts strictly after deadline.
+Datum ABI (SPADA shootout parity): Constr 0 [Beneficiary Pkh, Deadline PosixTime].
+Any redeemer (opaque). @test vesting accept/reject vectors in test/adatalk."
+Validator subclass: Vesting [
+    datum VestingDatum tag: 0 [
+        beneficiary : Pkh.
+        deadline : PosixTime.
+    ]
+    redeemer VestingRedeemer opaque.
+    validate: datum redeeming: redeemer [
+        "Answer true iff signed by beneficiary and range starts strictly after deadline."
+        | tx |
+        tx := self txInfo.
+        ^ (tx signatories includes: datum beneficiary)
+            and: [ tx validityRange startsStrictlyAfter: datum deadline ]
+    ]
+]
+|}
+
+let legacy_probe =
+  {|Validator subclass: #Probe
+    instanceVariableNames: 'owner tokenName'
+    classVariableNames: ''
+    poolDictionaries: ''
+    category: 'T'!
+!Probe methodsFor: 'minting'!
+policy: redeemer
+    | tx |
+    tx := self txInfo.
+    ^ redeemer caseOf: {
+        [ #Mint ] -> [ :feeBps :note |
+            ((tx checkSigner: owner) and: [ feeBps > 0 ]) and: [ note = tokenName ] ].
+        [ #Burn ] -> [ :qty |
+            (tx checkSigner: owner) and: [ qty < 0 ] ] }
+! !
+!Probe methodsFor: 'datum'!
+datumSpec
+    ^ (RecordSpec named: #ProbeDatum tag: 0)
+        field: #pot type: #Lovelace;
+        yourself
+!
+redeemerSpec
+    ^ (VariantSpec named: #ProbeAction)
+        arm: #Mint tag: 0 field: #feeBps type: #Bps;
+        field: #note type: #Bytes;
+        arm: #Burn tag: 1 field: #qty type: #Integer;
+        yourself
+!
+paramsSpec
+    ^ (ParamSpec named: #Probe)
+        param: #owner type: #Pkh;
+        param: #tokenName type: #AssetName;
+        yourself
+! !
+|}
+
+let modern_probe =
+  {|Validator subclass: Probe [
+    params [
+        owner : Pkh.
+        tokenName : AssetName.
+    ]
+    datum ProbeDatum tag: 0 [
+        pot : Lovelace.
+    ]
+    redeemer ProbeAction [
+        Mint tag: 0 fields: (feeBps : Bps, note : Bytes).
+        Burn tag: 1 field: (qty : Integer).
+    ]
+    policy: redeemer [
+        | tx |
+        tx := self txInfo.
+        ^ redeemer caseOf: {
+            #Mint -> [ :feeBps :note |
+                ((tx checkSigner: owner) and: [ feeBps > 0 ]) and: [ note = tokenName ] ].
+            #Burn -> [ :qty |
+                (tx checkSigner: owner) and: [ qty < 0 ] ] }
+    ]
+]
+|}
+
+let test_modern_legacy_identity _ =
+  assert_same_flat "escrow" modern_escrow legacy_escrow;
+  assert_same_flat "vesting (opaque redeemer)" modern_vesting legacy_vesting;
+  assert_same_flat "probe (params + multi-field arms)" modern_probe legacy_probe
+
+let test_example_flat_sizes _ =
+  let expected =
+    [ ("examples/adatalk/vesting.atalk", 261);
+      ("examples/adatalk/escrow.atalk", 402);
+      ("examples/adatalk/mint_policy.atalk", 555);
+      ("examples/adatalk/treasury_split.atalk", 599) ]
+  in
+  List.iter
+    (fun (rel, size) ->
+      let path = example_path rel in
+      let arts = compile_src ~path (read_file path) in
+      assert_equal ~msg:(rel ^ " flat size") size
+        (String.length (flat_of arts)))
+    expected
+
 let () =
   run_test_tt_main
     ("adatalk_lower" >:::
@@ -1947,4 +2165,6 @@ let () =
        "N5 multi-purpose helpers" >:: test_n5_multipurpose;
        "N6 decodeAs single decode" >:: test_n6_decode_once;
        "R1 ivar isolation under shadowing" >:: test_r1_ivar_isolation;
-       "R2 multi-purpose helper gating" >:: test_r2_multipurpose_helpers ])
+       "R2 multi-purpose helper gating" >:: test_r2_multipurpose_helpers;
+       "modern vs legacy flat identity" >:: test_modern_legacy_identity;
+       "example flat sizes (no regression)" >:: test_example_flat_sizes ])

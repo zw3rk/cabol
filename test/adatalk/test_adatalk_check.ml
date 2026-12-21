@@ -370,15 +370,29 @@ let test_h2_block_parts _ =
   let ds = check_diags (wrap "^ true and: false") in
   assert_bool "and: non-block clean TYPE01"
     (D.has_error ds && has_code "TALK-E-TYPE01" ds);
-  let src =
+  (* Modern Option A: [#Arm] block-patterns and bare [#Arm] symbol
+     patterns are both accepted; a non-symbol pattern still refuses
+     cleanly. *)
+  let spec_src =
+    "!T methodsFor: 'datum'!\nredeemerSpec\n\
+     ^ (VariantSpec named: #Act) arm: #Release tag: 0; yourself\n! !\n"
+  in
+  let modern_src =
     header
     ^ "!T methodsFor: 'validation'!\nvalidate: datum redeeming: redeemer\n\
        ^ redeemer caseOf: { #Release -> [ true ] }\n! !\n"
-    ^ "!T methodsFor: 'datum'!\nredeemerSpec\n\
-       ^ (VariantSpec named: #Act) arm: #Release tag: 0; yourself\n! !\n"
+    ^ spec_src
   in
-  let ds = check_diags src in
-  assert_bool "caseOf non-block pattern clean error"
+  let ds = check_diags modern_src in
+  assert_bool "caseOf modern #Arm pattern accepted" (not (D.has_error ds));
+  let bad_src =
+    header
+    ^ "!T methodsFor: 'validation'!\nvalidate: datum redeeming: redeemer\n\
+       ^ redeemer caseOf: { 42 -> [ true ] }\n! !\n"
+    ^ spec_src
+  in
+  let ds = check_diags bad_src in
+  assert_bool "caseOf non-symbol pattern clean error"
     (D.has_error ds && has_code "TALK-E-TYPE01" ds)
 
 let test_c3_class_cycle _ =

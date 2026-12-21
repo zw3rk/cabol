@@ -7,56 +7,43 @@ Payout contract: datum state must be Active; SettleWinner requires winner
 signature, payment >= winner_payout, and winner_payout + fee_payout ==
 pot_lovelace; AbortRefund requires player1 or player2 signature; the
 Start/Submit arms are refused here (lobby/checkpoint contracts own them)."
-Validator subclass: #PayoutInvariants
-    instanceVariableNames: ''
-    classVariableNames: ''
-    poolDictionaries: ''
-    category: 'AdaTalk-Examples'!
+Validator subclass: PayoutInvariants [
+    datum MatchDatum tag: 0 [
+        matchId : Bytes.
+        wadHash : Bytes.
+        player1 : Pkh.
+        player2 : Pkh.
+        potLovelace : Integer.
+        state : (VariantSpec named: #MatchState arm: #Lobby tag: 0; arm: #Ready tag: 1; arm: #Active tag: 2; arm: #Disputed tag: 3; arm: #Settled tag: 4; arm: #Aborted tag: 5; yourself).
+        lastGametic : Integer.
+        lastMemHash : Bytes.
+    ]
 
-!PayoutInvariants methodsFor: 'validation'!
-validate: datum redeeming: redeemer
-    | tx |
-    tx := self txInfo.
-    ^ ((datum state caseOf: {
-            [ #Lobby ] -> [ false ].
-            [ #Ready ] -> [ false ].
-            [ #Active ] -> [ true ].
-            [ #Disputed ] -> [ false ].
-            [ #Settled ] -> [ false ].
-            [ #Aborted ] -> [ false ] })
-        and: [ redeemer caseOf: {
-            [ #StartMatch ] -> [ :wadHash | false ].
-            [ #SubmitCheckpoint ] -> [ :newGametic :newMemHash | false ].
-            [ #SettleWinner ] -> [ :winnerPkh :winnerPayout :feePayout |
-                ((tx signedBy: winnerPkh)
-                    and: [ (tx paidLovelaceTo: winnerPkh) >= winnerPayout ])
-                    and: [ winnerPayout + feePayout = datum potLovelace ] ].
-            [ #AbortRefund ] -> [
-                (tx signedBy: datum player1) or: [ tx signedBy: datum player2 ] ] } ])
-! !
+    redeemer SettlementRedeemer [
+        StartMatch tag: 0 fields: (wadHash : Bytes).
+        SubmitCheckpoint tag: 1 fields: (newGametic : Integer, newMemHash : Bytes).
+        SettleWinner tag: 2 fields: (winnerPkh : Pkh, winnerPayout : Lovelace, feePayout : Lovelace).
+        AbortRefund tag: 3.
+    ]
 
-!PayoutInvariants methodsFor: 'datum'
-!
-datumSpec
-    ^ (RecordSpec named: #MatchDatum tag: 0)
-        field: #matchId type: #Bytes;
-        field: #wadHash type: #Bytes;
-        field: #player1 type: #Pkh;
-        field: #player2 type: #Pkh;
-        field: #potLovelace type: #Integer;
-        field: #state type: (VariantSpec named: #MatchState arm: #Lobby tag: 0; arm: #Ready tag: 1; arm: #Active tag: 2; arm: #Disputed tag: 3; arm: #Settled tag: 4; arm: #Aborted tag: 5; yourself);
-        field: #lastGametic type: #Integer;
-        field: #lastMemHash type: #Bytes;
-        yourself
-!
-redeemerSpec
-    ^ (VariantSpec named: #SettlementRedeemer)
-        arm: #StartMatch tag: 0 field: #wadHash type: #Bytes;
-        arm: #SubmitCheckpoint tag: 1 field: #newGametic type: #Integer;
-        field: #newMemHash type: #Bytes;
-        arm: #SettleWinner tag: 2 field: #winnerPkh type: #Pkh;
-        field: #winnerPayout type: #Lovelace;
-        field: #feePayout type: #Lovelace;
-        arm: #AbortRefund tag: 3;
-        yourself
-! !
+    validate: datum redeeming: redeemer [
+        | tx |
+        tx := self txInfo.
+        ^ ((datum state caseOf: {
+                #Lobby -> [ false ].
+                #Ready -> [ false ].
+                #Active -> [ true ].
+                #Disputed -> [ false ].
+                #Settled -> [ false ].
+                #Aborted -> [ false ] })
+            and: [ redeemer caseOf: {
+                #StartMatch -> [ :wadHash | false ].
+                #SubmitCheckpoint -> [ :newGametic :newMemHash | false ].
+                #SettleWinner -> [ :winnerPkh :winnerPayout :feePayout |
+                    ((tx signedBy: winnerPkh)
+                        and: [ (tx paidLovelaceTo: winnerPkh) >= winnerPayout ])
+                        and: [ winnerPayout + feePayout = datum potLovelace ] ].
+                #AbortRefund -> [
+                    (tx signedBy: datum player1) or: [ tx signedBy: datum player2 ] ] } ])
+    ]
+]
