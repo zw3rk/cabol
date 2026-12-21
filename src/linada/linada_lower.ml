@@ -2418,7 +2418,7 @@ let program_of_checked ck =
   in
   let prog =
     {
-      IR.prog_name = ln_name prog_name;
+      IR.prog_name = ln_name prog_name; language_id = Some "linada";
       purpose;
       script_params;
       check_policy = IR.Strict_lengths;

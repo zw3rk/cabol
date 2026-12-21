@@ -1,16 +1,17 @@
 (* Narrow PasCard surface for the public fixed-vector boundary. It uses the
    PasCard lexer and the established multi-circuit `program`/`circuit` form,
    but resolves only one scalar Uint64 ledger and exact Vector<Uint64, 2>
-   parameters. Source indexes stay 1-based; lowering performs the 0-based ABI
-   conversion. Claimed malformed forms cannot fall through to another route. *)
+   parameters. Source lines are 1-based and columns 0-based, matching
+   [Cabol_backend.Diagnostic.loc]. Claimed malformed forms cannot fall
+   through to another route. *)
 open Cabol_midnight.Bounded_vector_input
 
 let source_span (span : Pascard_ast.span) = {
   filename = span.file;
   line_start = span.start_p.line;
-  col_start = max 0 (span.start_p.col - 1);
+  col_start = span.start_p.col;
   line_end = span.end_p.line;
-  col_end = max 0 (span.end_p.col - 1);
+  col_end = span.end_p.col;
 }
 
 let checked_diagnostic code message span : Cabol_midnight.Checked_input.diagnostic = {

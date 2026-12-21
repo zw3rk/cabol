@@ -142,7 +142,7 @@ let coerce sp ty (v:S.value) =
     COUNT projections). Reuse the backend's type rules on typed placeholders. *)
 let primitive_type sp types make =
   let names=List.mapi(fun i ty->"CQL_TYPE_"^string_of_int i,ty) types in
-  let program={IR.prog_name="CardaQLType";purpose=None;script_params=[];
+  let program={IR.prog_name="CardaQLType"; language_id = Some "cardaql";purpose=None;script_params=[];
     check_policy=IR.Strict_lengths;source_path=sp.Cabol_backend.Diagnostic.filename;
     fns=[];body=IR.EUnit sp} in
   match IR.typeof_expr program names (make(List.map(fun(n,_)->IR.EVar(n,sp)) names)) with
@@ -498,5 +498,5 @@ let build_program ?(check_policy=IR.Strict_lengths) (m:module_) =
   let body=List.fold_right(fun(a,p) rest->
     IR.ELet(fresh "assert",IR.TUnit,IR.ERequire(p,a.assertion_span),rest,a.assertion_span)) predicates (IR.EUnit v.validator_span) in
   let body=List.fold_right(fun(_,n,t,value) rest->IR.ELet(n,t,value,rest,v.validator_span)) bindings body in
-  {IR.prog_name=v.validator_name;purpose=Some v.purpose;script_params=[];check_policy;
+  {IR.prog_name=v.validator_name; language_id = Some "cardaql";purpose=Some v.purpose;script_params=[];check_policy;
    source_path=m.path;fns=[];body}

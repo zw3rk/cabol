@@ -60,7 +60,7 @@ let build_program ~share_reductions ?(check_policy = IR.Strict_lengths) (c : C.c
          prelude around an [ERequire] of the arm logic. *)
       let arms, fns = C.dispatch_arms ~share_reductions c in
       let sp = v.C.v_span in
-      { IR.prog_name = c.C.c_name;
+      { IR.prog_name = c.C.c_name; language_id = Some "karda";
         purpose = None;
         script_params = c.C.c_params;
         check_policy;
@@ -117,7 +117,7 @@ let build_program ~share_reductions ?(check_policy = IR.Strict_lengths) (c : C.c
       (fun (x, ty, e) acc -> IR.ELet (x, ty, e, acc, sp))
       !binds core
   in
-  { IR.prog_name = c.C.c_name;
+  { IR.prog_name = c.C.c_name; language_id = Some "karda";
     purpose = v.C.v_purpose;
     script_params = c.C.c_params;
     check_policy;

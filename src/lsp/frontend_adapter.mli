@@ -78,6 +78,12 @@ val symbol_infos :
     Never raises; a frontend crash becomes one diagnostic at 1:1. *)
 val diagnostics : frontend -> filename:string -> string -> Diagnostic.t list
 
+(** Backend-to-LSP diagnostic conversion: preserves [notes]/[help]
+    in the message and [related] spans as [relatedInformation];
+    stored 0-based columns pass through clamped (Wave P0). *)
+val diag_of_backend :
+  frontend -> Cabol_backend.Diagnostic.t -> Diagnostic.t
+
 (** [diagnostics] plus parse-only symbols, in one call. *)
 val analyze :
   frontend -> filename:string -> string -> Diagnostic.t list * symbol list

@@ -20,7 +20,7 @@ let sp =
 
 let program =
   {
-    IR.prog_name = "requested-optimization";
+    IR.prog_name = "requested-optimization"; language_id = None;
     purpose = None;
     script_params = [];
     check_policy = IR.Strict_lengths;

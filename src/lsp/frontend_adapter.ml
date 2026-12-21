@@ -25,16 +25,32 @@ let frontend_of_language_id = of_language_id
 
 (* ── Position conversion ─────────────────────────────────────────── *)
 
-(** Column adjustment to LSP 0-based: PasCard/AdaBasic locations are
-    1-based in the column; CardaLog/Karda (and CABOL) are 0-based. *)
-let col_adjust (f : frontend) (c : int) : int =
-  match f with
-  | Pascard | Adabasic -> max 0 (c - 1)
-  | Cabol | Cardalog | Karda | Cardaql | Uplc_c | Spada | Forthano | Lamada
-  | Linada | Adatalk -> max 0 c
+(** Every frontend now stores 0-based columns (Wave P0 canonical
+    [Diagnostic.loc]), so LSP conversion is uniform: 1-based lines
+    become 0-based, columns pass through clamped at 0. *)
+let pos_of (_f : frontend) ~(line : int) ~(col : int) : Position.t =
+  Position.create ~line:(max 0 (line - 1)) ~character:(max 0 col)
 
-let pos_of (f : frontend) ~(line : int) ~(col : int) : Position.t =
-  Position.create ~line:(max 0 (line - 1)) ~character:(col_adjust f col)
+(** Sanitized internal-error text for an unexpected exception: the
+    bare [Failure]/[Invalid_argument] payload or a fixed phrase —
+    never a raw [Printexc.to_string] constructor dump. *)
+let internal_error_message = function
+  | Failure msg -> "internal error: " ^ msg
+  | Invalid_argument msg -> "internal error: " ^ msg
+  | Assert_failure _ -> "internal error: assertion failure"
+  | _ -> "internal error"
+
+(** Backend message enriched with its [notes] and [help], so nothing
+    the CLI prints is dropped on the LSP path. *)
+let enriched_message (d : D.t) : string =
+  let with_notes =
+    List.fold_left
+      (fun acc n -> acc ^ "\nnote: " ^ n)
+      d.D.message d.D.notes
+  in
+  match d.D.help with
+  | None -> with_notes
+  | Some h -> with_notes ^ "\nhelp: " ^ h
 
 let range_of_loc (f : frontend) (loc : D.loc) : Range.t =
   Range.create
@@ -46,6 +62,19 @@ let range_of_span_f (f : frontend) (line1 : int)
   Range.create
     ~start:(pos_of f ~line:line1 ~col:col1)
     ~end_:(pos_of f ~line:line2 ~col:col2)
+
+(** LSP [relatedInformation] from backend secondary spans. *)
+let related_information (f : frontend) (d : D.t) =
+  List.map
+    (fun (r : D.related_span) ->
+      DiagnosticRelatedInformation.create
+        ~location:
+          (Location.create
+             ~uri:(DocumentUri.of_path r.D.loc.D.filename)
+             ~range:(range_of_loc f r.D.loc))
+        ~message:r.D.message)
+    d.D.related
+
 
 (** LSP diagnostic from a backend diagnostic, honouring the
     frontend's column base. *)
@@ -65,10 +94,12 @@ let diag_of_backend (f : frontend) (d : D.t) : Diagnostic.t =
           ~start:(Position.create ~line:0 ~character:0)
           ~end_:(Position.create ~line:0 ~character:0)
   in
+  let related = related_information f d in
   Diagnostic.create () ~range ~severity
     ~source:(language_id f)
     ~code:(`String d.D.code)
-    ~message:d.D.message
+    ~message:(enriched_message d)
+    ?relatedInformation:(match related with [] -> None | _ -> Some related)
 
 let synth_diag (f : frontend) (message : string) : Diagnostic.t =
   let range =
@@ -2208,7 +2239,8 @@ let frontend_diagnostics (f : frontend) ~filename content : D.t list =
     | Linada -> Cabol_linada.Linada.check_diags ~path:filename content
     | Adatalk -> Cabol_adatalk.Adatalk.check_diags ~path:filename content
   with e ->
-    [ D.error ~code:"LSP-FRONTEND" ~message:(Printexc.to_string e)
+    [ D.error ~code:"LSP-E-INTERNAL" ~message:(internal_error_message e)
+        ~help:"internal compiler error — please report"
         ~origin:D.Backend ~language_id:(language_id f) () ]
 
 (* ── Midnight admission (sibling frontends) ──────────────────────── *)
@@ -2545,8 +2577,8 @@ let prepare_midnight (f : frontend) ~filename content :
     Error
       [
         {
-          MCI.code = "LSP-FRONTEND";
-          message = Printexc.to_string e;
+          MCI.code = "LSP-E-INTERNAL";
+          message = internal_error_message e;
           span =
             {
               MCI.filename;
@@ -2599,7 +2631,7 @@ let diagnostics (f : frontend) ~filename content : Diagnostic.t list =
         else
           List.map (diag_of_backend f)
             (frontend_diagnostics f ~filename content)
-  with e -> [ synth_diag f (Printexc.to_string e) ]
+  with e -> [ synth_diag f (internal_error_message e) ]
 
 let analyze (f : frontend) ~filename content =
   (diagnostics f ~filename content, extract_symbols f ~filename content)
@@ -2645,7 +2677,8 @@ let compile_to_uplc (f : frontend) ~filename content :
                             ~language_id:(language_id f) () ])))
     with e ->
       Error
-        [ D.error ~code:"LSP-FRONTEND" ~message:(Printexc.to_string e)
+        [ D.error ~code:"LSP-E-INTERNAL" ~message:(internal_error_message e)
+            ~help:"internal compiler error — please report"
             ~origin:D.Backend ~language_id:(language_id f) () ]
 
 (* ── Hover / definition / references / completion ────────────────── *)

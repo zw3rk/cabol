@@ -817,7 +817,7 @@ let parse_contract st : contract =
               Cabol_common.Check_policy.klass;
               file = pragma_tok.loc.D.filename;
               line = pragma_tok.loc.D.line_start;
-              column = pragma_tok.loc.D.col_start - 1;
+              column = pragma_tok.loc.D.col_start;
             }
             :: !checks)
       | _ -> fail_expected st "a check class name");
@@ -850,8 +850,8 @@ let parse ~filename source : (contract, D.t list) result =
   | Error msg ->
       Error
         [ L.error ~code:"ABAS-E2103" ~message:msg
-            { D.filename; line_start = 1; line_end = 1; col_start = 1;
-              col_end = 1 } ]
+            { D.filename; line_start = 1; line_end = 1; col_start = 0;
+              col_end = 0 } ]
   | Ok surface ->
   match L.tokenize ~filename surface.stripped with
   | Error ds -> Error ds

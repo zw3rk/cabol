@@ -2162,7 +2162,7 @@ let to_program ?(check_policy = IR.Strict_lengths) (an : C.analysis) =
     in
     let prog =
       {
-        IR.prog_name = an.C.module_name;
+        IR.prog_name = an.C.module_name; language_id = Some "cardalog";
         purpose;
         script_params = an.C.script_params;
         check_policy;

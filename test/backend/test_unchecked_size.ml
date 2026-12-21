@@ -37,7 +37,7 @@ let signed_fold target =
 
 let program =
   {
-    IR.prog_name = "unchecked-size";
+    IR.prog_name = "unchecked-size"; language_id = None;
     purpose = Some SC.Spending;
     script_params = [];
     check_policy = IR.Strict_lengths;
@@ -139,7 +139,7 @@ let test_subset_policy_keeps_elision level _ =
 
 let fence_program =
   {
-    IR.prog_name = "unchecked-fence";
+    IR.prog_name = "unchecked-fence"; language_id = None;
     purpose = Some SC.Spending;
     script_params = [];
     check_policy = IR.Strict_lengths;
@@ -245,7 +245,7 @@ let test_fence_differential _ =
 
 let mint_qty_program =
   {
-    IR.prog_name = "unchecked-mintqty";
+    IR.prog_name = "unchecked-mintqty"; language_id = None;
     purpose = Some SC.Spending;
     script_params = [];
     check_policy = IR.Strict_lengths;
@@ -298,7 +298,7 @@ let test_mintqty_differential _ =
 
 let eq_const_program =
   {
-    IR.prog_name = "unchecked-eqconst";
+    IR.prog_name = "unchecked-eqconst"; language_id = None;
     purpose = Some SC.Spending;
     script_params = [];
     check_policy = IR.Strict_lengths;
@@ -387,7 +387,7 @@ let singleton_program =
          (evar "s"))
   in
   {
-    IR.prog_name = "unchecked-singleton";
+    IR.prog_name = "unchecked-singleton"; language_id = None;
     purpose = Some SC.Minting;
     script_params = [];
     check_policy = IR.Strict_lengths;
@@ -508,7 +508,7 @@ let merkleized_program =
         fresh_sp () )
   in
   {
-    IR.prog_name = "unchecked-merkleized";
+    IR.prog_name = "unchecked-merkleized"; language_id = None;
     purpose = Some SC.Spending;
     script_params = [];
     check_policy = IR.Strict_lengths;
@@ -599,7 +599,7 @@ let dispatch_mint_helper =
 
 let dispatch_mint_program =
   {
-    IR.prog_name = "unchecked-dispatch-mint-helper";
+    IR.prog_name = "unchecked-dispatch-mint-helper"; language_id = None;
     purpose = None;
     script_params = [];
     check_policy = IR.Strict_lengths;
@@ -696,7 +696,7 @@ let assert_one_unconstr_each ~label text =
 let decode_data_program =
   let raw = elet "raw" IR.TOpaqueData (IR.EDatum (IR.TOpaqueData, fresh_sp ())) in
   {
-    IR.prog_name = "unchecked-decode-data-record";
+    IR.prog_name = "unchecked-decode-data-record"; language_id = None;
     purpose = Some SC.Spending;
     script_params = [];
     check_policy = IR.Strict_lengths;

@@ -9,9 +9,17 @@ open Lsp.Types
 
 (* Convert CABOL AST location to LSP range *)
 let range_of_loc (loc : Cabol_common.Ast.loc) : Range.t =
-  (* CABOL uses 1-based lines but 0-based columns *)
-  let start_pos = Position.create ~line:(loc.line_start - 1) ~character:loc.col_start in
-  let end_pos = Position.create ~line:(loc.line_end - 1) ~character:loc.col_end in
+  (* Family-canonical [loc]: 1-based lines, 0-based columns. LSP
+     positions are 0-based in both; clamp so a synthetic
+     [line_start = 0] can never become LSP line -1 (Wave P0). *)
+  let start_pos =
+    Position.create ~line:(max 0 (loc.line_start - 1))
+      ~character:(max 0 loc.col_start)
+  in
+  let end_pos =
+    Position.create ~line:(max 0 (loc.line_end - 1))
+      ~character:(max 0 loc.col_end)
+  in
   Range.create ~start:start_pos ~end_:end_pos
 
 (* Alias for interface compatibility *)

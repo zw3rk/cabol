@@ -290,6 +290,10 @@ type check_policy = Strict_lengths | Lenient_lengths
 
 type program = {
   prog_name : string;
+  (** Owning frontend id (["pascard"], ["cabol"], ...), preserved by
+      validation/lowering diagnostics instead of being overwritten
+      with ["cardano-ir"]. [None] for hand-built IR programs. *)
+  language_id : string option;
   purpose : Cabol_kernel.Script_context.purpose option;
   script_params : (string * ty) list;
   check_policy : check_policy;
@@ -300,9 +304,15 @@ type program = {
 
 module D = Diagnostic
 
-let err code message primary =
+(** The frontend id diagnostics for [prog] carry: the preserved
+    [prog.language_id], falling back to ["cardano-ir"] for hand-built
+    IR programs that name no frontend. *)
+let effective_language_id (prog : program) =
+  Option.value prog.language_id ~default:"cardano-ir"
+
+let err ?(language_id = "cardano-ir") code message primary =
   D.error ~code ~message ~primary ~origin:D.Lowering
-    ~language_id:"cardano-ir" ()
+    ~language_id ()
 
 let rec equal_ty a b =
   match (a, b) with
@@ -420,7 +430,9 @@ type cx = {
 }
 
 let error cx code message sp =
-  cx.errors := err code message sp :: !(cx.errors)
+  cx.errors :=
+    err ~language_id:(effective_language_id cx.prog) code message sp
+    :: !(cx.errors)
 
 (** Types that compare freely: equal, both [Data]-represented, both
     bytes-like or both int-like. *)
@@ -1684,6 +1696,7 @@ let is_reserved_name n =
   has "cir_" || has "cirjoin_"
 
 let validate ?(allow_self_recursion = false) prog =
+  let err = err ~language_id:(effective_language_id prog) in
   let errors = ref [] in
   let push d = errors := d :: !errors in
   let start_sp =
@@ -1997,7 +2010,8 @@ let unconditional_accept_warning prog =
                "validator with no purpose accepts unconditionally \
                 (R1/R2 review required)"
              ~primary:(span_of_expr prog.body)
-             ~origin:D.Lowering ~language_id:"cardano-ir" ())
+             ~origin:D.Lowering
+             ~language_id:(effective_language_id prog) ())
       else None
 
 (** Single lowering path [Cardano_ir] → [Cps_ast] →

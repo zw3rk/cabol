@@ -260,7 +260,7 @@ let lower_program ~filename ?(check_policy=I.Strict_lengths) (ast:program) =
     let env=List.fold_left(fun env(n,v,t,_)->C.bind env n t (I.EVar(v,entry.at))(match t with C.View _|C.Const _->false|_->true))env bindings in
     let body=lower_fn entry env(fun _ e->I.ERequire(e,entry.at))in
     let body=List.fold_right(fun(source,n,t,ir)body->if !((C.lookup env entry.at source).used) then I.ELet(n,C.ir_ty t,ir,body,entry.at) else body)bindings body in
-    let program={I.prog_name=entry.name;purpose=Some entry_purpose;script_params=[];check_policy;source_path=filename;fns=helpers;body}in
+    let program={I.prog_name=entry.name; language_id = Some "uplc-c";purpose=Some entry_purpose;script_params=[];check_policy;source_path=filename;fns=helpers;body}in
     (match I.validate program with Ok()->Ok program|Error(d::_)->Error d|Error[]->assert false)
   with C.Fail d -> Error d
 

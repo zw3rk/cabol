@@ -3,7 +3,7 @@ open OUnit2
 open Cir_test_support
 
 let mini fns body =
-  { IR.prog_name = "effects"; purpose = None; script_params = [];
+  { IR.prog_name = "effects"; language_id = None; purpose = None; script_params = [];
     check_policy = IR.Strict_lengths; source_path = "effects.cabol"; fns; body }
 
 let ctx n =

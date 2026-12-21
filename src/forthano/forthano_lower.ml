@@ -1828,7 +1828,7 @@ let build_program (ck : Ck.t) =
         (fun ln -> Hashtbl.find ctx.built_fns ln) !(ctx.fn_order)
     in
     let prog =
-      { IR.prog_name = "forthano_" ^ mangle_id entry_name;
+      { IR.prog_name = "forthano_" ^ mangle_id entry_name; language_id = Some "forthano";
         purpose = Some (purpose_ir purpose);
         script_params = List.map (fun (n, ty, _) -> (n, wire ctx ty)) ck.ck_params;
         check_policy = IR.Strict_lengths;

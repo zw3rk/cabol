@@ -14,7 +14,7 @@ open Cir_test_support
 
 let mini ?purpose ?(params = []) ?(fns = []) name body =
   {
-    IR.prog_name = name;
+    IR.prog_name = name; language_id = None;
     purpose;
     script_params = params;
     check_policy = IR.Strict_lengths;

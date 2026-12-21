@@ -51,7 +51,14 @@ let parse_with_diagnostics ~filename content
         ~range
         ~severity:DiagnosticSeverity.Error
         ~source:"cabol"
-        ~message:(Printexc.to_string e)
+        ~code:(`String "LSP-E-INTERNAL")
+        ~message:
+          (match e with
+           | Failure msg -> "internal parse error: " ^ msg
+           | Invalid_argument msg -> "internal parse error: " ^ msg
+           | Assert_failure _ ->
+               "internal parse error: assertion failure"
+           | _ -> "internal parse error")
       in
       (None, [diag])
 
@@ -175,10 +182,42 @@ let diagnostic_of_backend_diag (d : Cabol_backend.Diagnostic.t) =
           }
     | None -> document_range ()
   in
-  Diagnostic.create () ~range ~severity ~source:"cabol"
-    ~code:(`String d.Cabol_backend.Diagnostic.code)
-    ~message:(if d.code = "CBL-62"
-              then Printf.sprintf "[%s] %s" d.code d.message else d.message)
+  let module BD = Cabol_backend.Diagnostic in
+  let message =
+    let with_notes =
+      List.fold_left
+        (fun acc n -> acc ^ "\nnote: " ^ n)
+        d.BD.message d.BD.notes
+    in
+    match d.BD.help with
+    | None -> with_notes
+    | Some h -> with_notes ^ "\nhelp: " ^ h
+  in
+  let related_information =
+    List.map
+      (fun (r : BD.related_span) ->
+        DiagnosticRelatedInformation.create
+          ~location:
+            (Location.create
+               ~uri:(DocumentUri.of_path r.BD.loc.BD.filename)
+               ~range:
+                 (Lsp_protocol.ast_loc_to_range
+                    {
+                      Ast.filename = r.BD.loc.BD.filename;
+                      line_start = r.BD.loc.BD.line_start;
+                      line_end = r.BD.loc.BD.line_end;
+                      col_start = r.BD.loc.BD.col_start;
+                      col_end = r.BD.loc.BD.col_end;
+                    }))
+          ~message:r.BD.message)
+      d.BD.related
+  in
+  Diagnostic.create () ~range ~severity
+    ~source:
+      (Option.value d.BD.language_id ~default:"cabol")
+    ~code:(`String d.BD.code)
+    ~message
+    ?relatedInformation:(match related_information with [] -> None | _ -> Some related_information)
 
 (* Run the same validator chain that cabol.ml runs at compile time.
    Single parse — the result is reused for every downstream stage.
@@ -207,10 +246,20 @@ let analyze_document ~filename content =
       let diags = ref [] in
       let stage_failed = ref false in
       let internal stage e =
-        document_diagnostic
+        let detail =
+          match e with
+          | Failure msg -> msg
+          | Invalid_argument msg -> msg
+          | Assert_failure _ -> "assertion failure"
+          | _ -> "unexpected exception"
+        in
+        Diagnostic.create ()
+          ~range:(document_range ())
           ~severity:DiagnosticSeverity.Error
           ~source:"cabol-internal"
-          (Printf.sprintf "Internal %s error: %s" stage (Printexc.to_string e))
+          ~code:(`String "LSP-E-INTERNAL")
+          ~message:
+            (Printf.sprintf "Internal %s error: %s" stage detail)
       in
       (try
           let basic = validate_semantics prog in

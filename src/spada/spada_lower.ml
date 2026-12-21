@@ -2125,7 +2125,7 @@ let build_program ctx =
       let fns = Hashtbl.fold (fun _ d acc -> d :: acc) ctx.built_fns [] in
       let fns = List.sort (fun a b -> String.compare a.IR.fn_name b.IR.fn_name) fns in
       Some
-        { IR.prog_name = ck.Ck.ck_pkg.pkg_name;
+        { IR.prog_name = ck.Ck.ck_pkg.pkg_name; language_id = Some "spada";
           purpose; script_params = []; check_policy = IR.Strict_lengths;
           source_path = ck.Ck.ck_pkg.pkg_span.filename; fns; body = core }
 

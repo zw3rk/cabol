@@ -3,6 +3,8 @@
 module C = Cabol_cps.Cps_ast
 module P = Cabol_common.Plutus_v3
 
+exception Purpose_gate_error of string
+
 type purpose =
   | Spending
   | Minting
@@ -104,12 +106,12 @@ let[@warning "-16"] gate_term_core ~sp ~context_var ~reject ~reject_tag
    | None -> ()
    | Some _ ->
        if payload then
-         invalid_arg
+         raise (Purpose_gate_error
            "Purpose_gate.gate_term_core: spent_ref with payload (the plain \
-            walk only)";
+            walk only)");
        if purpose <> Spending then
-         invalid_arg
-           "Purpose_gate.gate_term_core: spent_ref requires Spending");
+         raise (Purpose_gate_error
+           "Purpose_gate.gate_term_core: spent_ref requires Spending"));
   (* Lane 88 (B1): when [reject_term_opt] is [Some t], every guard failure
      runs [t] instead of the located error, so a purpose-gated leg composes
      under [or]/[not]/[if] exactly like an unguarded check. [None] keeps the
@@ -142,7 +144,7 @@ let[@warning "-16"] gate_term_core ~sp ~context_var ~reject ~reject_tag
     | name :: rest ->
         pool := rest;
         name
-    | [] -> invalid_arg "Purpose_gate.gate_term_core: name pool exhausted"
+    | [] -> raise (Purpose_gate_error "Purpose_gate.gate_term_core: name pool exhausted")
   in
   let pv name = Cps_builder.var sp name in
   let bind1 prim args name next =

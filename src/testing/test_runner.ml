@@ -11,6 +11,7 @@ let default_config = { cases = 100; seed = 42L; max_shrinks = 500; pluc = false 
 type verdict = {
   accepted : bool;
   unsupported : string option;
+  infra_failed : bool;
   cpu : int option;
   mem : int option;
   budget_source : string;
@@ -108,7 +109,7 @@ let eval_reference arts ctx =
   let steps =
     List.fold_left (fun s (_, n) -> s + n) 0 trace.Eval_cost.steps
   in
-  { accepted; unsupported; cpu = Some steps; mem = Some steps; budget_source = "reference-steps" }
+  { accepted; unsupported; infra_failed = false; cpu = Some steps; mem = Some steps; budget_source = "reference-steps" }
 
 let eval_pluc arts ctx =
   match
@@ -118,7 +119,8 @@ let eval_pluc arts ctx =
   | Error msg ->
       {
         accepted = false;
-        unsupported = Some ("pluc: " ^ msg);
+        infra_failed = true;
+        unsupported = Some ("pluc infrastructure failure: " ^ msg);
         cpu = None;
         mem = None;
         budget_source = "pluc";
@@ -131,6 +133,7 @@ let eval_pluc arts ctx =
       let cost = Pluc_process.cost_line_of_output text in
       {
         accepted;
+        infra_failed = false;
         unsupported = (if accepted then None else Some "pluc rejected");
         cpu = Option.map (fun c -> c.Pluc_process.cpu) cost;
         mem = Option.map (fun c -> c.Pluc_process.mem) cost;
@@ -140,7 +143,7 @@ let eval_pluc arts ctx =
 let expect_met expect v =
   match expect with
   | Accept -> v.accepted
-  | Reject -> (not v.accepted) && v.unsupported = None
+  | Reject -> (not v.accepted) && v.unsupported = None && not v.infra_failed
   | Budget (cpu_b, mem_b) ->
       let le bound actual =
         match (bound, actual) with

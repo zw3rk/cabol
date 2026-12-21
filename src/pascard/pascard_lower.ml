@@ -1314,7 +1314,7 @@ let lower_program ~filename ?(check_policy = IR.Strict_lengths)
         in
         Ok
           {
-            IR.prog_name = p.name.text;
+            IR.prog_name = p.name.text; language_id = Some "pascard";
             purpose = ctx.C.purpose;
             script_params = !script_params;
             check_policy;

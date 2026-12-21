@@ -152,7 +152,85 @@ let bytes_to_hex bs =
 
 exception Parse_error of string
 
-let fail msg = raise (Parse_error msg)
+(** Current 1-based line / 0-based column while an extractor walks
+    the source (Wave P0). Extractors set these per line (or per byte
+    offset for the char-scanning surfaces) so every [fail] below —
+    including the shared literal/kind parsers — raises a located
+    [TEST-E0xx] message instead of a bare string. [0] = unknown
+    (standalone [parse_uplc_pragma] calls keep the plain message). *)
+let cur_line = ref 0
+let cur_col0 = ref 0
+
+let set_curpos line col0 =
+  cur_line := line;
+  cur_col0 := col0
+
+let leading_col0 line =
+  let n = String.length line in
+  let rec go i =
+    if i < n && (line.[i] = ' ' || line.[i] = '\t') then go (i + 1) else i
+  in
+  go 0
+
+let line_col_at source off =
+  let n = min (max 0 off) (String.length source) in
+  let line = ref 1 and line_start = ref 0 in
+  for i = 0 to n - 1 do
+    if source.[i] = '\n' then (
+      incr line;
+      line_start := i + 1)
+  done;
+  (!line, n - !line_start)
+
+let set_curpos_at source off =
+  let line, col0 = line_col_at source off in
+  set_curpos line col0
+
+let contains_sub_here s sub =
+  let n = String.length s and m = String.length sub in
+  let rec go i =
+    if i + m > n then false
+    else if String.sub s i m = sub then true
+    else go (i + 1)
+  in
+  go 0
+
+let test_error_code msg =
+  if contains_sub_here msg "unterminated" then "TEST-E002"
+  else if
+    contains_sub_here msg "bad hex"
+    || contains_sub_here msg "bad literal"
+    || contains_sub_here msg "bad ada"
+    || contains_sub_here msg "empty literal"
+  then "TEST-E003"
+  else if
+    contains_sub_here msg "bad int kind"
+    || contains_sub_here msg "bad bytes kind"
+    || contains_sub_here msg "bad list kind"
+    || contains_sub_here msg "bad kind"
+  then "TEST-E004"
+  else if contains_sub_here msg "unknown" then "TEST-E005"
+  else if
+    contains_sub_here msg "wants" || contains_sub_here msg "requires"
+  then "TEST-E006"
+  else if
+    contains_sub_here msg "missing EXPECT"
+    || contains_sub_here msg "unknown field"
+    || contains_sub_here msg "does not fit"
+  then "TEST-E007"
+  else if
+    contains_sub_here msg "bad set" || contains_sub_here msg "bad expect"
+    || contains_sub_here msg "bad Karda"
+  then "TEST-E008"
+  else "TEST-E001"
+
+let located_message msg =
+  if !cur_line > 0 then
+    Printf.sprintf "<test>:%d:%d: error: [%s] %s" !cur_line
+      (!cur_col0 + 1) (test_error_code msg) msg
+  else msg
+
+let fail msg = raise (Parse_error (located_message msg))
 
 let rec parse_literal s =
   let s = trim s in
@@ -385,22 +463,25 @@ let extract_cabol source =
         && String.sub t (n - String.length suf) (String.length suf) = suf
         && not (is_end_test line)
       in
-      let body_lines, kept_after =
+      let body_lines, kept_after, consumed_end =
         let rec go acc = function
-          | [] -> (List.rev acc, [])
-          | line :: rest when is_end_test line -> (List.rev acc, rest)
-          | line :: rest when is_division line -> (List.rev acc, line :: rest)
-          | line :: rest -> go (line :: acc) rest
+          | [] -> (List.rev acc, [], 0)
+          | line :: rest when is_end_test line -> (List.rev acc, rest, 1)
+          | line :: rest when is_division line -> (List.rev acc, line :: rest, 0)
+          | line :: rest ->
+              let body, kept, consumed = go (line :: acc) rest in
+              (body, kept, consumed)
         in
         go [] (List.drop (start + 1) ls)
       in
-      let kept_before = String.concat "\n" (List.take start ls) in
+      (* Wave P0: blank the stripped TEST DIVISION lines instead of
+         deleting them, so compile errors after the block keep
+         their original user line numbers. *)
       let kept =
-        match kept_after with
-        | [] -> if trim kept_before = "" then kept_before else kept_before ^ "\n"
-        | _ ->
-            let after = String.concat "\n" kept_after in
-            if trim kept_before = "" then after else kept_before ^ "\n" ^ after
+        let blanks =
+          List.init (1 + List.length body_lines + consumed_end) (fun _ -> "")
+        in
+        String.concat "\n" (List.take start ls @ blanks @ kept_after)
       in
       let cases = ref [] in
       let cur : (string * (string * var_kind) list * core_stmt list * bool) option ref = ref None in
@@ -411,8 +492,9 @@ let extract_cabol source =
             cases := finish_case ~is_property:is_prop name vars (List.rev stmts) :: !cases;
             cur := None
       in
-      List.iter
-        (fun line ->
+      List.iteri
+        (fun idx line ->
+          set_curpos (start + 2 + idx) (leading_col0 line);
           let t = trim line in
           let t = strip_suffix_char t '.' in
           let t = trim t in
@@ -516,6 +598,7 @@ let extract_pascard source =
           pos := at + kw_len;
           loop ())
         else begin
+          set_curpos_at source i;
           let name, j = read_pascal_string source i in
           let j = skip_ws source j in
           let vars, j =
@@ -544,6 +627,7 @@ let extract_pascard source =
               (j + 5 <= n
                && String.sub (lowercase (String.sub source j 5)) 0 5 = "begin")
           then fail "PasCard test block without begin";
+          set_curpos_at source at;
           let body_start = j + 5 in
           (* find matching end (nesting-aware) *)
           let rec find_end k depth =
@@ -559,6 +643,7 @@ let extract_pascard source =
                   if depth = 0 then ee else find_end (ee + 3) (depth - 1)
               | _ -> fail "PasCard test block without end;"
           in
+          set_curpos_at source body_start;
           let end_at = find_end body_start 0 in
           let after = skip_ws source (end_at + 3) in
           let block_end =
@@ -567,7 +652,18 @@ let extract_pascard source =
           let body = String.sub source body_start (end_at - body_start) in
           let stmts = stmts_of_core_strings (String.split_on_char ';' body) in
           let case = finish_case ~is_property:is_prop name vars stmts in
-          segments := String.sub source !last_kept (at - !last_kept) :: !segments;
+          segments :=
+            (let kept_seg = String.sub source !last_kept (at - !last_kept) in
+             let block =
+               String.sub source at (block_end - at)
+             in
+             let blanks =
+               let c = ref 0 in
+             String.iter (fun ch -> if ch = '\n' then incr c) block;
+             String.make !c '\n'
+             in
+             kept_seg ^ blanks)
+            :: !segments;
           cases := case :: !cases;
           last_kept := block_end;
           pos := block_end;
@@ -595,40 +691,48 @@ let extract_adabasic source =
         cases := finish_case ~is_property:is_prop name vars (List.rev stmts_rev) :: !cases;
         cur := None
   in
+  let line_idx = ref 0 in
+  let located msg = located_message msg in
   let rec loop = function
     | [] -> (
         match !cur with
         | None -> Ok ()
-        | Some _ -> Error "AdaBasic TEST/PROPERTY without END TEST/END PROPERTY")
+        | Some _ -> Error (located "AdaBasic TEST/PROPERTY without END TEST/END PROPERTY"))
     | line :: rest -> (
+        incr line_idx;
+        set_curpos !line_idx (leading_col0 line);
         let t = trim line in
         let lt = lowercase t in
         match !cur with
         | None when starts_with_ci lt "test \"" || starts_with_ci lt "test '" -> (
             let q = t.[5] in
             (match String.index_from_opt t 6 q with
-            | None -> Error "unterminated AdaBasic TEST name"
+            | None -> Error (located "unterminated AdaBasic TEST name")
             | Some j ->
                 let name = String.sub t 6 (j - 6) in
+                kept := "" :: !kept;
                 cur := Some (name, [], [], false);
                 loop rest))
         | None when starts_with_ci lt "property \"" || starts_with_ci lt "property '" -> (
             let q = t.[9] in
             (match String.index_from_opt t 10 q with
-            | None -> Error "unterminated AdaBasic PROPERTY name"
+            | None -> Error (located "unterminated AdaBasic PROPERTY name")
             | Some j ->
                 let name = String.sub t 10 (j - 10) in
                 let tail = trim (String.sub t (j + 1) (String.length t - j - 1)) in
                 if not (starts_with_ci tail "forall") then
-                  Error "AdaBasic PROPERTY wants FORALL"
+                  Error (located "AdaBasic PROPERTY wants FORALL")
                 else
                   let vars_str = trim (String.sub tail 6 (String.length tail - 6)) in
+                  kept := "" :: !kept;
                   cur := Some (name, parse_vars vars_str, [], true);
                   loop rest))
         | Some _ when starts_with_ci lt "end test" || starts_with_ci lt "end property" ->
+            kept := "" :: !kept;
             flush ();
             loop rest
         | Some (name, vars, stmts, is_prop) ->
+            kept := "" :: !kept;
             (match parse_core_stmt t with
             | None -> loop rest
             | Some st ->
@@ -693,7 +797,9 @@ let extract_cardalog source =
         | _ -> ());
         if not !close_ok then incr k
       done;
-      if not !close_ok then Error "unterminated CardaLog test header"
+      if not !close_ok then (
+        set_curpos_at source !pos;
+        Error (located_message "unterminated CardaLog test header"))
       else begin
         let header = String.sub source (open_paren + 1) (!k - open_paren - 1) in
         let name, vars =
@@ -712,9 +818,11 @@ let extract_cardalog source =
             | [] -> fail "bad CardaLog property header")
           else (trim (strip_suffix_char header ','), [])
         in
+        set_curpos_at source !pos;
         let k2 = skip_ws source (!k + 1) in
-        if k2 + 1 >= n || String.sub source k2 2 <> ":-" then
-          Error "CardaLog test wants :- body"
+        if k2 + 1 >= n || String.sub source k2 2 <> ":-" then (
+          set_curpos_at source k2;
+          Error (located_message "CardaLog test wants :- body"))
         else begin
           let body_start = k2 + 2 in
           (* clause ends at '.' at depth 0 followed by ws/eof; every
@@ -736,7 +844,11 @@ let extract_cardalog source =
             incr m
           done;
           match !found with
-          | None -> Error "CardaLog test clause without terminating ."
+          | None -> (
+              set_curpos_at source body_start;
+              Error
+                (located_message
+                   "CardaLog test clause without terminating ."))
           | Some dot ->
               let body = String.sub source body_start (dot - body_start) in
               let stmts =
@@ -744,7 +856,19 @@ let extract_cardalog source =
                 |> stmts_of_core_strings
               in
               let case = finish_case ~is_property:is_prop name vars stmts in
-              segments := String.sub source !last_kept (!pos - !last_kept) :: !segments;
+              set_curpos_at source !pos;
+              segments :=
+                (let kept_seg =
+                   String.sub source !last_kept (!pos - !last_kept)
+                 in
+                 let block = String.sub source !pos (dot + 1 - !pos) in
+                 let blanks =
+                   let c = ref 0 in
+                   String.iter (fun ch -> if ch = '\n' then incr c) block;
+                   String.make !c '\n'
+                 in
+                 kept_seg ^ blanks)
+                :: !segments;
               cases := case :: !cases;
               pos := dot + 1;
               last_kept := dot + 1;
@@ -855,14 +979,29 @@ let extract_karda source =
           loop ()
       | Some (is_prop, open_bracket) -> (
           match close_of open_bracket with
-          | None -> Error "Karda /test[...] without closing ]"
+          | None -> (
+              set_curpos_at source !pos;
+              Error (located_message "Karda /test[...] without closing ]"))
           | Some close_at ->
               let content =
                 String.sub source open_bracket (close_at - open_bracket)
               in
+              set_curpos_at source !pos;
               let case = case_of_content is_prop content in
               segments :=
-                String.sub source !last_kept (!pos - !last_kept) :: !segments;
+                (let kept_seg =
+                   String.sub source !last_kept (!pos - !last_kept)
+                 in
+                 let block =
+                   String.sub source !pos (close_at + 1 - !pos)
+                 in
+                 let blanks =
+                   let c = ref 0 in
+                   String.iter (fun ch -> if ch = '\n' then incr c) block;
+                   String.make !c '\n'
+                 in
+                 kept_seg ^ blanks)
+                :: !segments;
               cases := case :: !cases;
               last_kept := close_at + 1;
               pos := close_at + 1;
@@ -884,8 +1023,9 @@ let extract_karda source =
    source maps and compile output are identical with and without extraction. *)
 let extract_cardaql source =
   let cases = ref [] and current = ref None in
-  List.iter (fun line ->
-    let line = trim line in
+  List.iteri (fun idx raw_line ->
+    set_curpos (idx + 1) (leading_col0 raw_line);
+    let line = trim raw_line in
     if String.starts_with ~prefix:"-- @" line then begin
       let annotation = String.sub line 4 (String.length line - 4) |> trim in
       let lower = lowercase annotation in
@@ -921,9 +1061,10 @@ let extract_cardaql source =
    via [Uplc_c_pragmas.tests]). *)
 let extract_uplc_c source =
   let cases = ref [] in
-  List.iter
-    (fun line ->
-      let line = trim line in
+  List.iteri
+    (fun idx raw_line ->
+      set_curpos (idx + 1) (leading_col0 raw_line);
+      let line = trim raw_line in
       let prefix = "#pragma test" in
       if String.starts_with ~prefix line then
         let payload =
@@ -943,8 +1084,9 @@ let extract_uplc_c source =
    and without extraction. *)
 let extract_spada source =
   let cases = ref [] and current = ref None in
-  List.iter (fun line ->
-    let line = trim line in
+  List.iteri (fun idx raw_line ->
+    set_curpos (idx + 1) (leading_col0 raw_line);
+    let line = trim raw_line in
     if String.starts_with ~prefix:"-- @" line then begin
       let annotation = String.sub line 4 (String.length line - 4) |> trim in
       let lower = lowercase annotation in
@@ -983,8 +1125,9 @@ let extract_spada source =
 let extract_annotated ~prefix ~label ~trailing_quote source =
   let cases = ref [] and current = ref None in
   let plen = String.length prefix in
-  List.iter (fun line ->
-      let line = trim line in
+  List.iteri (fun idx raw_line ->
+      set_curpos (idx + 1) (leading_col0 raw_line);
+      let line = trim raw_line in
       if String.starts_with ~prefix line then begin
         let raw =
           String.sub line plen (String.length line - plen) |> trim
@@ -1044,6 +1187,8 @@ let extract_adatalk = extract_annotated ~prefix:"\" @" ~label:"AdaTalk"
 (* ---------- entry ---------- *)
 
 let extract lang source =
+  cur_line := 0;
+  cur_col0 := 0;
   try
     match lang with
     | Caboll -> extract_cabol source

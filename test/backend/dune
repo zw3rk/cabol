@@ -389,3 +389,8 @@
  (name test_uplcrane_v2_flat)
  (modules test_uplcrane_v2_flat)
  (libraries cabol.backend cabol.cps cabol.uplc cabol.dap cabol.common cabol.uplc_c ounit2 unix zarith))
+
+(test
+ (name test_diagnostic_p0)
+ (modules test_diagnostic_p0)
+ (libraries cabol.backend cabol.family_evidence ounit2))

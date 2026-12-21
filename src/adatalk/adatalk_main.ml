@@ -13,7 +13,40 @@ let read_file path =
   try In_channel.with_open_bin path In_channel.input_all
   with Sys_error msg -> stop 1 ("cannot read " ^ path ^ ": " ^ msg)
 
-let print_diags ds = List.iter (fun d -> prerr_endline (D.to_string d)) ds
+(* Wave P0: diagnostics render with source excerpts when the
+   primary file can be read; otherwise the plain header. *)
+let diag_source_cache : (string, string option) Hashtbl.t =
+  Hashtbl.create 4
+
+let diag_source_of_file filename =
+  match Hashtbl.find_opt diag_source_cache filename with
+  | Some s -> s
+  | None ->
+      let s =
+        try
+          let ic = open_in_bin filename in
+          Fun.protect
+            ~finally:(fun () -> close_in_noerr ic)
+            (fun () ->
+              Some (really_input_string ic (in_channel_length ic)))
+        with _ -> None
+      in
+      Hashtbl.replace diag_source_cache filename s;
+      s
+
+let print_diags ?source ds =
+  List.iter
+    (fun d ->
+      let source =
+        match source with
+        | Some _ -> source
+        | None -> (
+            match d.D.primary with
+            | Some p -> diag_source_of_file p.D.filename
+            | None -> None)
+      in
+      prerr_endline (D.render_with_source ?source d))
+    ds
 
 type opts = {
   file : string;
@@ -441,6 +474,27 @@ let () =
     | Unix.Unix_error (error, call, path) ->
         Printf.eprintf "adatalk: %s %S: %s\n" call path
           (Unix.error_message error);
+        1
+    | Failure msg ->
+        prerr_endline (
+          Cabol_backend.Diagnostic.to_string
+          (Cabol_backend.Diagnostic.error ~code:"BE-INTERNAL"
+             ~message:("internal compiler error: " ^ msg)
+             ~help:"internal compiler error — please report" ()));
+        1
+    | Invalid_argument msg ->
+        prerr_endline (
+          Cabol_backend.Diagnostic.to_string
+          (Cabol_backend.Diagnostic.error ~code:"BE-INTERNAL"
+             ~message:("internal compiler error: " ^ msg)
+             ~help:"internal compiler error — please report" ()));
+        1
+    | Assert_failure _ ->
+        prerr_endline (
+          Cabol_backend.Diagnostic.to_string
+          (Cabol_backend.Diagnostic.error ~code:"BE-INTERNAL"
+             ~message:"internal compiler error: assertion failure"
+             ~help:"internal compiler error — please report" ()));
         1
   in
   exit code

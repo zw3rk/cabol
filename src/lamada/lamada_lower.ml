@@ -1908,7 +1908,7 @@ let rec program_of_checked ck =
   in
   let prog =
     {
-      IR.prog_name = ck.Lamada_check.ck_name;
+      IR.prog_name = ck.Lamada_check.ck_name; language_id = Some "lamada";
       IR.purpose = Some v.Lamada_check.v_purpose;
       IR.script_params =
         List.map (fun (n, t, _) -> (n, wire lctx t)) ck.Lamada_check.ck_params;

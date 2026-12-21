@@ -1,8 +1,10 @@
 (* PasCard surface syntax — authentic Wirthian Pascal over Plutus V3.
 
    Plain data, no global state. [Pascard_parse] builds it; [Pascard_check]
-   and [Pascard_lower] consume it. Positions are 1-based line/column (the
-   convention of every PasCard diagnostic). *)
+   and [Pascard_lower] consume it. Positions use the family-canonical
+   convention (Wave P0): 1-based lines, 0-based columns — the same
+   convention [Cabol_backend.Diagnostic.loc] stores, so diagnostics and
+   source maps agree without conversion. *)
 
 type pos = { line : int; col : int }
 
@@ -12,12 +14,14 @@ let pos line col = { line; col }
 
 let span file start_p end_p = { file; start_p; end_p }
 
-let dummy_span = { file = "<input>"; start_p = pos 1 1; end_p = pos 1 1 }
+let dummy_span = { file = "<input>"; start_p = pos 1 0; end_p = pos 1 0 }
 
 (** Smallest span covering [a] then [b]. *)
 let join a b = { a with end_p = b.end_p }
 
-(** Diagnostic location (1-based columns, as printed). *)
+(** Diagnostic location. Columns are stored 0-based, exactly like
+    every sibling frontend; [Diagnostic.to_string] prints
+    [col_start + 1]. *)
 let to_loc (s : span) : Cabol_backend.Diagnostic.loc =
   {
     Cabol_backend.Diagnostic.filename = s.file;
@@ -27,15 +31,10 @@ let to_loc (s : span) : Cabol_backend.Diagnostic.loc =
     col_end = s.end_p.col;
   }
 
-(** Source-map location (0-based columns), carried by every IR node. *)
-let to_ir_loc (s : span) : Cabol_backend.Diagnostic.loc =
-  {
-    Cabol_backend.Diagnostic.filename = s.file;
-    line_start = s.start_p.line;
-    line_end = s.end_p.line;
-    col_start = max 0 (s.start_p.col - 1);
-    col_end = max 0 (s.end_p.col - 1);
-  }
+(** Source-map location, carried by every IR node. Identical to
+    [to_loc] now that stored columns are canonically 0-based (Wave
+    P0); kept as the named source-map conversion seam. *)
+let to_ir_loc (s : span) : Cabol_backend.Diagnostic.loc = to_loc s
 
 type ident = { text : string; at : span }
 

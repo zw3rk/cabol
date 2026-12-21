@@ -2596,6 +2596,7 @@ partition; dossier `midnight-pure-circuit-fail-closed-2026-10-02/`).
 | Tool | Status | Notes |
 |------|--------|-------|
 | LSP server | DONE | Diagnostics, folding, hover, symbols |
+| Diagnostics (Wave P0) | DONE | Canonical 0-based stored columns (1-based display) for all 12 languages; `help:`/`related:` + source-excerpt carets in CLI/LSP/browser; `Diagnostic_suggest`; col-0-safe family emit; located `@test` errors with line-preserving stripping |
 | VSCode extension | DONE | Syntax highlighting, LSP integration |
 | Source map visualizer | DONE | Single consolidated variant |
 | Watch mode | DONE | `cabol watch` via find + entr for auto-recompilation |

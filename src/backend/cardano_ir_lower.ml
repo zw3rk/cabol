@@ -20,11 +20,39 @@ module SC = Cabol_kernel.Script_context
 
 exception Lower_error of D.t
 
+(** Frontend id of the program currently lowering, set by
+    [lower_with_locs] for the duration of one synchronous lowering
+    (restored on exit). [fail_l] below has no [ctx] at many call
+    sites, so the owning frontend travels here instead of being
+    overwritten with ["cardano-ir"] (Wave P0). *)
+let active_language_id = ref "cardano-ir"
+
+(** Coded internal-compiler-error diagnostic: an unexpected raise or
+    a post-validation drift failure is a compiler bug, never user
+    input to blame. The [help] line carries the report request so it
+    survives every renderer (CLI, LSP, browser). *)
+let internal_error_diag ?language_id code message =
+  D.error ~code ~message ~origin:D.Lowering ?language_id
+    ~help:"internal compiler error — please report"
+    ()
+
 let fail_l (sp : IR.span) code msg =
+  let is_drift =
+    code = "CIR-E-LOWER"
+    && (String.ends_with ~suffix:"drift after validate" msg
+        || String.ends_with ~suffix:"drift" msg)
+  in
   raise
     (Lower_error
-       (D.error ~code ~message:msg ~primary:sp ~origin:D.Lowering
-          ~language_id:"cardano-ir" ()))
+       (if is_drift then
+          D.error ~code ~primary:sp ~origin:D.Lowering
+            ~language_id:!active_language_id
+            ~message:("internal compiler error: " ^ msg)
+            ~help:"internal compiler error — please report"
+            ()
+        else
+          D.error ~code ~message:msg ~primary:sp ~origin:D.Lowering
+            ~language_id:!active_language_id ()))
 
 (** Environment: IR name → (type, CPS variable). Every user binder (let,
     match, helper parameter, script parameter) is alpha-renamed to a fresh
@@ -8481,6 +8509,11 @@ let lower_with_locs ?(unit_result = false) ?debug_labels ?cabol_checks ?cabol_la
   match IR.validate ~allow_self_recursion:(Option.is_some cabol_layout) prog with
   | Error ds -> Error ds
   | Ok () -> (
+      let saved_language_id = !active_language_id in
+      active_language_id := IR.effective_language_id prog;
+      Fun.protect
+        ~finally:(fun () -> active_language_id := saved_language_id)
+        (fun () ->
       try
         (* An explicit unchecked policy (some class suppressed) keeps the
            compact guard forms at every level: passing [Some policy] must
@@ -8573,14 +8606,50 @@ let lower_with_locs ?(unit_result = false) ?debug_labels ?cabol_checks ?cabol_la
         let full = with_preamble ?cabol_checks ?cabol_layout ~context_free cx entry nd_global nd core in
         let params = List.map fst prog.IR.script_params @ [ "cir_ctx" ] in
         Ok (B.program ~name:prog.IR.prog_name ~params ~body:full (), cx.bound)
-      with Lower_error d -> Error [ d ])
+      with
+      | Lower_error d -> Error [ d ]
+      | Failure msg ->
+          Error
+            [
+              internal_error_diag ~language_id:!active_language_id
+                "CIR-E-INTERNAL"
+                ("internal compiler error during lowering: " ^ msg);
+            ]
+      | Invalid_argument msg ->
+          Error
+            [
+              internal_error_diag ~language_id:!active_language_id
+                "CIR-E-INTERNAL"
+                ("internal compiler error during lowering: " ^ msg);
+            ]
+      | Assert_failure _ ->
+          Error
+            [
+              internal_error_diag ~language_id:!active_language_id
+                "CIR-E-INTERNAL"
+                "internal compiler error during lowering: assertion failure";
+            ]
+      | Purpose_gate.Purpose_gate_error msg ->
+          Error
+            [
+              internal_error_diag ~language_id:!active_language_id
+                "CIR-E-INTERNAL"
+                ("internal compiler error during lowering: " ^ msg);
+            ]
+      | _ ->
+          Error
+            [
+              internal_error_diag ~language_id:!active_language_id
+                "CIR-E-INTERNAL"
+                "internal compiler error during lowering";
+            ]))
 
 let lower_program ?debug_labels ?cabol_checks ?cabol_layout ?context_free prog =
   match lower_with_locs ?debug_labels ?cabol_checks ?cabol_layout ?context_free prog with
   | Error ds -> Error ds
   | Ok (cps, _) -> Ok cps
 
-let compile ?requested_optimization ?params ?debug_labels ?cabol_checks ?cabol_layout ?context_free config prog =
+let compile_inner ?requested_optimization ?params ?debug_labels ?cabol_checks ?cabol_layout ?context_free config prog =
   match IR.validate ~allow_self_recursion:(Option.is_some cabol_layout) prog with
   | Error ds -> Error ds
   | Ok () ->
@@ -8600,7 +8669,8 @@ let compile ?requested_optimization ?params ?debug_labels ?cabol_checks ?cabol_l
             [
               D.error ~code:"CIR-E-PARAM"
                 ~message:("unknown script param '" ^ n ^ "'")
-                ~origin:D.Lowering ~language_id:"cardano-ir" ();
+                ~origin:D.Lowering
+                ~language_id:(IR.effective_language_id prog) ();
             ]
       | None ->
           let script_params_cfg =
@@ -8613,6 +8683,13 @@ let compile ?requested_optimization ?params ?debug_labels ?cabol_checks ?cabol_l
               config with
               BC.emit_source_map = true;
               script_params = script_params_cfg;
+              (* Route id, deliberately not [prog.language_id]: the
+                 backend's optimizer gates key on ["cardano-ir"] for
+                 every IR-routed compile, and changing the emitted
+                 id here changed artifacts (data round-trips off).
+                 The owning frontend id is preserved where it is a
+                 diagnostic label — validate/[fail_l]/[CIR-E-PARAM]
+                 above via [IR.effective_language_id]. *)
               language_id = "cardano-ir";
               language_version = "1";
             }
@@ -8638,6 +8715,7 @@ let compile ?requested_optimization ?params ?debug_labels ?cabol_checks ?cabol_l
                     source_files =
                       [ { path = prog.IR.source_path; content = None } ];
                     field_strategy = BI.No_fields;
+                    (* Route id (see the config note above). *)
                     language_id = "cardano-ir";
                     language_version = "1";
                     purpose = prog.IR.purpose;
@@ -8727,3 +8805,55 @@ let compile ?requested_optimization ?params ?debug_labels ?cabol_checks ?cabol_l
                         Ok outcome_c
                     | _ -> Ok outcome_u)
                 | Error _ -> Ok outcome_u))
+
+(** [compile] with the internal-error safety net (Wave P0):
+    unexpected [Failure]/[Invalid_argument]/[Assert_failure] (and the
+    typed [Purpose_gate_error]) anywhere in validate/specialize/
+    compile become a coded [CIR-E-INTERNAL] diagnostic carrying the
+    frontend id, never a raw raise to the CLI/LSP/browser. *)
+let compile ?requested_optimization ?params ?debug_labels ?cabol_checks
+    ?cabol_layout ?context_free config prog =
+  try
+    compile_inner ?requested_optimization ?params ?debug_labels
+      ?cabol_checks ?cabol_layout ?context_free config prog
+  with
+  | Failure msg ->
+      Error
+        [
+          internal_error_diag
+            ~language_id:(IR.effective_language_id prog)
+            "CIR-E-INTERNAL"
+            ("internal compiler error: " ^ msg);
+        ]
+  | Invalid_argument msg ->
+      Error
+        [
+          internal_error_diag
+            ~language_id:(IR.effective_language_id prog)
+            "CIR-E-INTERNAL"
+            ("internal compiler error: " ^ msg);
+        ]
+  | Assert_failure _ ->
+      Error
+        [
+          internal_error_diag
+            ~language_id:(IR.effective_language_id prog)
+            "CIR-E-INTERNAL"
+            "internal compiler error: assertion failure";
+        ]
+  | Purpose_gate.Purpose_gate_error msg ->
+      Error
+        [
+          internal_error_diag
+            ~language_id:(IR.effective_language_id prog)
+            "CIR-E-INTERNAL"
+            ("internal compiler error: " ^ msg);
+        ]
+  | _ ->
+      Error
+        [
+          internal_error_diag
+            ~language_id:(IR.effective_language_id prog)
+            "CIR-E-INTERNAL"
+            "internal compiler error";
+        ]

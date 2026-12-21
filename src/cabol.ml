@@ -1758,6 +1758,26 @@ let main () =
       reject_compile_json "ENVIRONMENT";
       Printf.eprintf "Error: %s: %s: %s\n" fn (Unix.error_message err) arg;
       exit 1
+  (* Wave P0 safety net: unexpected internal raises become a coded
+     BE-INTERNAL diagnostic instead of a raw OCaml crash dump. The
+     [Failure] arm above stays bare-message because CABOL commands
+     raise [Failure] deliberately for user-facing errors. *)
+  | Invalid_argument msg ->
+      reject_compile_json "INPUT";
+      Printf.eprintf "%s\n"
+        (Cabol_backend.Diagnostic.to_string
+           (Cabol_backend.Diagnostic.error ~code:"BE-INTERNAL"
+              ~message:("internal compiler error: " ^ msg)
+              ~help:"internal compiler error — please report" ()));
+      exit 1
+  | Assert_failure _ ->
+      reject_compile_json "INPUT";
+      Printf.eprintf "%s\n"
+        (Cabol_backend.Diagnostic.to_string
+           (Cabol_backend.Diagnostic.error ~code:"BE-INTERNAL"
+              ~message:"internal compiler error: assertion failure"
+              ~help:"internal compiler error — please report" ()));
+      exit 1
   | Arg.Bad msg ->
       reject_compile_json "INPUT";
       Printf.eprintf "%s" msg;

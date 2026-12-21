@@ -61,6 +61,11 @@ type error =
   | Cps_error of string
   | Codegen_error of string
   | Frontend_error of string
+  (** Legacy flattened sibling-frontend failure (retained for
+      machine-JSON compatibility); new code returns
+      [Frontend_diagnostics] so the structured backend diagnostics —
+      spans, codes, notes, help, related spans — survive. *)
+  | Frontend_diagnostics of Cabol_backend.Diagnostic.t list
   | Midnight_diagnostics_error of
       Cabol_midnight.Checked_input.diagnostic list
 
@@ -69,6 +74,16 @@ let cardano_required_error =
 
 let midnight_required_error =
   "cabol.compileToMidnight requires COMPILER-TARGET. MIDNIGHT-ZKIR-V1; use cabol.compileToUplc for CARDANO-UPLC-V3 documents."
+
+
+(** Sanitized internal-error text (Wave P0): bare payload for
+    [Failure]/[Invalid_argument], fixed phrase otherwise — never a
+    raw [Printexc.to_string] constructor dump to the editor. *)
+let sanitize_internal_error = function
+  | Failure msg -> "internal compiler error: " ^ msg
+  | Invalid_argument msg -> "internal compiler error: " ^ msg
+  | Assert_failure _ -> "internal compiler error: assertion failure"
+  | _ -> "internal compiler error"
 
 let error_to_machine_json err =
   let null_machine =
@@ -94,6 +109,27 @@ let error_to_machine_json err =
     | Cps_error m -> ("cps", m, null_machine)
     | Codegen_error m -> ("codegen", m, null_machine)
     | Frontend_error m -> ("frontend", m, null_machine)
+    | Frontend_diagnostics ds ->
+        let msg =
+          ds
+          |> List.map Cabol_backend.Diagnostic.to_string
+          |> String.concat "\n"
+        in
+        let machine =
+          match List.find_map (fun d -> d.Cabol_backend.Diagnostic.primary) ds with
+          | Some p ->
+              [
+                ("file", `String p.Cabol_backend.Diagnostic.filename);
+                ("line", `Int p.Cabol_backend.Diagnostic.line_start);
+                ("column", `Int p.Cabol_backend.Diagnostic.col_start);
+                ( "code",
+                  (match ds with
+                  | d :: _ -> `String d.Cabol_backend.Diagnostic.code
+                  | [] -> `Null) );
+              ]
+          | None -> null_machine
+        in
+        ("frontend", msg, machine)
     | Midnight_diagnostics_error ds ->
         let msg =
           ds
@@ -844,12 +880,7 @@ let compile_to_uplc ~filename content : (ok, error) result =
   if not (Frontend_adapter.is_cabol frontend) then
     match Frontend_adapter.compile_to_uplc frontend ~filename content with
     | Ok (uplc, sourcemap) -> Ok { uplc; sourcemap }
-    | Error diags ->
-        Error
-          (Frontend_error
-             (diags
-              |> List.map Cabol_backend.Diagnostic.to_string
-              |> String.concat "\n"))
+    | Error diags -> Error (Frontend_diagnostics diags)
   else
   match Cabol_parser.Parse.parse_string ~filename content with
   | Error err -> Error (Parse_error err)
@@ -905,7 +936,7 @@ let compile_to_uplc ~filename content : (ok, error) result =
                                "backend compile succeeded without source map"))))
        with
        | Failure msg -> Error (Codegen_error msg)
-       | exn -> Error (Codegen_error (Printexc.to_string exn)))
+       | exn -> Error (Codegen_error (sanitize_internal_error exn)))
     end
 
 (** Render every LSP Midnight preview artifact from one prepared
@@ -1066,7 +1097,7 @@ let compile_to_midnight_cabol ~filename content : (midnight_ok, error) result =
         Ok (midnight_ok_of_ir ir)
       with
       | Failure msg -> Error (Codegen_error msg)
-      | exn -> Error (Codegen_error (Printexc.to_string exn))
+      | exn -> Error (Codegen_error (sanitize_internal_error exn))
 
 (** Dispatch is by filename extension through [Frontend_adapter]:
     [.cabol] keeps the CABOL route byte-for-byte; the sibling
@@ -1089,6 +1120,6 @@ let compile_to_midnight ~filename content : (midnight_ok, error) result =
                 (Cabol_midnight.Product_service.ir prepared))
          with
          | Failure msg -> Error (Codegen_error msg)
-         | exn -> Error (Codegen_error (Printexc.to_string exn)))
+         | exn -> Error (Codegen_error (sanitize_internal_error exn)))
 
 let _ = Ast.dummy_loc  (* keep Cabol_common open non-dead *)

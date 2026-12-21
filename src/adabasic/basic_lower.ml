@@ -2322,7 +2322,7 @@ let lower_validator (g : genv) (v : validator) :
     check_unused st;
     Ok
       {
-        IR.prog_name = v.vname;
+        IR.prog_name = v.vname; language_id = Some "adabasic";
         purpose;
         script_params =
           List.map (fun ((p : param), vty) -> (norm p.pname, vty.ir)) params;

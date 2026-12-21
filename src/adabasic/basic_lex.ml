@@ -49,8 +49,8 @@ let tokenize ~filename source : (token array, D.t list) result =
       D.filename;
       line_start = !line;
       line_end = !line;
-      col_start = i - !line_start + 1;
-      col_end = i - !line_start + 1 + len;
+      col_start = i - !line_start;
+      col_end = i - !line_start + len;
     }
   in
   let push tok loc = toks := { tok; loc } :: !toks in

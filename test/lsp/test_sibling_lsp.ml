@@ -413,19 +413,19 @@ let parity_tests ~name ~frontend ~filename ~valid ~broken ~symbol ~word
     test "compile_to_uplc on broken source is a frontend error" (fun ctx ->
         match Cabol_lsp.Compile_helper.compile_to_uplc ~filename broken with
         | Ok _ -> assert_failure "expected compile error"
-        | Error (Cabol_lsp.Compile_helper.Frontend_error msg) ->
-            assert_bool ~ctxt:ctx "error message non-empty"
-              (String.length msg > 0);
+        | Error (Cabol_lsp.Compile_helper.Frontend_diagnostics ds) ->
+            (* Wave P0: structured backend diagnostics, not flattened text. *)
+            assert_bool ~ctxt:ctx "diagnostics non-empty" (ds <> []);
             let json =
               Cabol_lsp.Compile_helper.error_to_machine_json
-                (Cabol_lsp.Compile_helper.Frontend_error msg)
+                (Cabol_lsp.Compile_helper.Frontend_diagnostics ds)
             in
             (match json with
             | `Assoc fields ->
                 assert_equal ~ctxt:ctx (Some (`String "frontend"))
                   (List.assoc_opt "stage" fields)
             | _ -> assert_failure "machine json not an object")
-        | Error _ -> assert_failure "expected Frontend_error variant");
+        | Error _ -> assert_failure "expected Frontend_diagnostics variant");
     test "document symbols contain the key declaration" (fun ctx ->
         let names =
           flatten_doc_symbols (FA.document_symbols frontend ~filename valid)
@@ -857,7 +857,51 @@ let midnight_pairs =
           (contains_substring view "sourceLanguage"))
   ]
 
+let p0_pairs =
+  [
+    ( "diag_of_backend preserves notes/help and related spans (Wave P0)"
+    , fun ctx ->
+        let module D = Cabol_backend.Diagnostic in
+        let loc line col_start col_end =
+          { D.filename = "t.karda"; line_start = line; line_end = line
+          ; col_start; col_end }
+        in
+        let d =
+          D.error ~code:"TEST-E1" ~message:"duplicate"
+            ~primary:(loc 2 0 3)
+            ~related:[ { D.loc = loc 1 0 3; message = "first defined" } ]
+            ~notes:[ "kept note" ] ~help:"rename one"
+            ~language_id:"karda" ()
+        in
+        let diag = FA.diag_of_backend FA.Karda d in
+        assert_bool ~ctxt:ctx "help in message"
+          (contains_substring diag.message "help: rename one");
+        assert_bool ~ctxt:ctx "note in message"
+          (contains_substring diag.message "note: kept note");
+        (match diag.relatedInformation with
+        | Some [ r ] ->
+            assert_bool ~ctxt:ctx "related message"
+              (r.message = "first defined");
+            assert_equal ~ctxt:ctx 0 r.location.range.start.line;
+            assert_equal ~ctxt:ctx 0 r.location.range.start.character
+        | _ -> assert_failure "expected one relatedInformation entry") );
+    ( "0-based columns pass through for every frontend (Wave P0)"
+    , fun ctx ->
+        let module D = Cabol_backend.Diagnostic in
+        let d =
+          D.error ~code:"TEST-E2" ~message:"col zero"
+            ~primary:
+              { D.filename = "t.pascard"; line_start = 1; line_end = 1
+              ; col_start = 0; col_end = 4 }
+            ~language_id:"pascard" ()
+        in
+        let diag = FA.diag_of_backend FA.Pascard d in
+        assert_equal ~ctxt:ctx 0 diag.range.start.line;
+        assert_equal ~ctxt:ctx 0 diag.range.start.character;
+        assert_equal ~ctxt:ctx 4 diag.range.end_.character );
+  ]
+
 let suite =
-  "sibling_lsp" >::: List.map (fun (n, f) -> n >:: f) (pairs @ midnight_pairs)
+  "sibling_lsp" >::: List.map (fun (n, f) -> n >:: f) (pairs @ midnight_pairs @ p0_pairs)
 
 let () = run_test_tt_main suite

@@ -135,6 +135,31 @@ let language_id_of (input : Backend_input.t) : string option =
   | "" -> None
   | id -> Some id
 
+(** IR-routed frontend ids (Wave P0): [Backend_input.language_id]
+    remains the optimizer route id — every IR compile arrives as
+    ["cardano-ir"] ([Cardano_ir_lower.compile] documents why), while
+    the legacy CABOL CPS route arrives as ["cabol"]. The gates below
+    recognise the full IR-routed set so a hand-built input carrying
+    a frontend id (tests, direct CPS callers) gets the same
+    optimisation behaviour it would have had as ["cardano-ir"]:
+    round-trips on for IR routes, off for legacy ["cabol"]; outline
+    rescue on for both. *)
+let ir_sibling_language_ids =
+  [
+    "pascard"; "adabasic"; "cardalog"; "karda"; "cardaql"; "uplc-c";
+    "spada"; "forthano"; "lamada"; "linada"; "adatalk";
+  ]
+
+let data_roundtrips_for = function
+  | Some "cardano-ir" -> true
+  | Some id -> List.mem id ir_sibling_language_ids
+  | None -> false
+
+let allow_outline_for = function
+  | Some "cardano-ir" | Some "cabol" -> true
+  | Some id -> List.mem id ir_sibling_language_ids
+  | None -> false
+
 let cps_wf_diagnostics ~language_id (check : Cps_validator.result) :
     Diagnostic.t list =
   (* Source-name errors have already been diagnosed before IR construction.
@@ -655,16 +680,49 @@ let compile_once ?requested_optimization ?size_rescue_threshold (config : Backen
             Error
               [
                 Diagnostic.error ~code:"BE-CODEGEN" ~message:msg
-                  ~origin:Diagnostic.Backend ?language_id ();
+                  ~origin:Diagnostic.Backend ?language_id
+                  ~help:"internal compiler error — please report"
+                  ();
               ]
-        | exn ->
+        | Invalid_argument msg ->
             Error
               [
-                Diagnostic.error ~code:"BE-CODEGEN"
+                Diagnostic.error ~code:"BE-INTERNAL"
                   ~message:
-                    (Printf.sprintf "UPLC codegen failed: %s"
-                       (Printexc.to_string exn))
-                  ~origin:Diagnostic.Backend ?language_id ();
+                    ("internal compiler error in UPLC codegen: " ^ msg)
+                  ~origin:Diagnostic.Backend ?language_id
+                  ~help:"internal compiler error — please report"
+                  ();
+              ]
+        | Assert_failure _ ->
+            Error
+              [
+                Diagnostic.error ~code:"BE-INTERNAL"
+                  ~message:
+                    "internal compiler error in UPLC codegen: assertion \
+                     failure"
+                  ~origin:Diagnostic.Backend ?language_id
+                  ~help:"internal compiler error — please report"
+                  ();
+              ]
+        | Purpose_gate.Purpose_gate_error msg ->
+            Error
+              [
+                Diagnostic.error ~code:"BE-INTERNAL"
+                  ~message:
+                    ("internal compiler error in UPLC codegen: " ^ msg)
+                  ~origin:Diagnostic.Backend ?language_id
+                  ~help:"internal compiler error — please report"
+                  ();
+              ]
+        | _ ->
+            Error
+              [
+                Diagnostic.error ~code:"BE-INTERNAL"
+                  ~message:"internal compiler error in UPLC codegen"
+                  ~origin:Diagnostic.Backend ?language_id
+                  ~help:"internal compiler error — please report"
+                  ();
               ])
       in
       match uplc_prog_or_err with
@@ -757,7 +815,7 @@ let compile_once ?requested_optimization ?size_rescue_threshold (config : Backen
                     (fun () ->
                       let level_term =
                         Cabol_uplc.Optimize.optimize_at_level
-                          ~data_roundtrips:(language_id = Some "cardano-ir")
+                          ~data_roundtrips:(data_roundtrips_for language_id)
                           ~uplcrane_mode:uplcrane_target
                           ?size_rescue_threshold
                           optimization uplc_prog.term
@@ -766,8 +824,7 @@ let compile_once ?requested_optimization ?size_rescue_threshold (config : Backen
                         if uplcrane_target then Some level_term
                         else
                           Cabol_uplc.Optimize.ensure_encodable_depth
-                            ~allow_outline:(language_id = Some "cardano-ir"
-                                            || language_id = Some "cabol")
+                            ~allow_outline:(allow_outline_for language_id)
                             ~pre_opt:uplc_prog.term level_term )))
             in
             let finish optimized_term =
@@ -953,10 +1010,38 @@ let compile_from_cps_body ?requested_optimization ?size_rescue_threshold (config
         else if !Cps_sweep.sweep_last_shared <= 0 then first
         else gate_pick_winner first (run_plain ())
 
+(** Coded internal-compiler-error outcome (Wave P0): an unexpected
+    raise anywhere in the backend becomes a [BE-INTERNAL] diagnostic
+    with the report-request [help], never a raw
+    [Failure(...)]/[Printexc.to_string] leak to CLI/LSP/browser. *)
+let internal_error_outcome ?(language_id : string option) message :
+    compile_outcome =
+  outcome_error
+    [
+      Diagnostic.error ~code:"BE-INTERNAL"
+        ~message:("internal compiler error: " ^ message)
+        ~origin:Diagnostic.Backend ?language_id
+        ~help:"internal compiler error — please report"
+        ();
+    ]
+
 let compile_from_cps ?requested_optimization ?size_rescue_threshold (config : Backend_config.t)
     (input : Backend_input.t) : compile_outcome =
   (* Serialize concurrent in-process compiles so process-global name
      supplies are not interleaved. Unlock on every exit path (success
      or exception). Full per-call supplies remain a future redesign. *)
-  Transform_utils.with_compiler_state_lock
-    (fun () -> compile_from_cps_body ?requested_optimization ?size_rescue_threshold config input)
+  try
+    Transform_utils.with_compiler_state_lock (fun () ->
+        compile_from_cps_body ?requested_optimization ?size_rescue_threshold
+          config input)
+  with
+  | Failure msg -> internal_error_outcome ?language_id:(language_id_of input) msg
+  | Invalid_argument msg ->
+      internal_error_outcome ?language_id:(language_id_of input) msg
+  | Assert_failure _ ->
+      internal_error_outcome ?language_id:(language_id_of input) "assertion failure"
+  | Purpose_gate.Purpose_gate_error msg ->
+      internal_error_outcome ?language_id:(language_id_of input) msg
+  | _ ->
+      internal_error_outcome ?language_id:(language_id_of input)
+        "unexpected exception during backend compile"

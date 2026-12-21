@@ -170,12 +170,37 @@ let diag_json (d : D.t) : J.t =
           ]
     | None -> `Null
   in
+  let related =
+    `List
+      (List.map
+         (fun (r : D.related_span) ->
+           `Assoc
+             [
+               ("file", `String r.D.loc.D.filename);
+               ("lineStart", `Int r.D.loc.D.line_start);
+               ("lineEnd", `Int r.D.loc.D.line_end);
+               ("columnStart", `Int r.D.loc.D.col_start);
+               ("columnEnd", `Int r.D.loc.D.col_end);
+               ("message", `String r.D.message);
+             ])
+         d.D.related)
+  in
   `Assoc
     [
       ("code", `String d.D.code);
       ("severity", `String sev);
       ("message", `String d.D.message);
       ("loc", loc);
+      ("notes", `List (List.map (fun n -> `String n) d.D.notes));
+      ( "help",
+        (match d.D.help with Some h -> `String h | None -> `Null) );
+      ( "languageId",
+        (match d.D.language_id with
+        | Some l -> `String l
+        | None -> `Null) );
+      ("related", related);
+      (* All stored diagnostic columns are 0-based (Wave P0). *)
+      ("columnBase", `Int 0);
       ( "origin",
         `String
           (match d.D.origin with
@@ -233,9 +258,35 @@ let compile_cabol lang level ~unchecked ~filename src :
     (Backend_artifacts.t * D.t list, D.t list) result =
   match Cabol_parser.Parse.parse_string ~filename src with
   | Error err ->
+      (* Preserve CABOL's real diagnostic code and token span width
+         (Wave P0): the code comes from [diagnostic_code] (BW-PARSE
+         only as the no-code fallback), and the width is the token
+         at the error column in the snapshot source line. *)
+      let width =
+        match err.Cabol_parser.Parse.source_line with
+        | None -> 1
+        | Some line ->
+            let n = String.length line in
+            let col = err.Cabol_parser.Parse.column in
+            if col < 0 || col >= n then 1
+            else
+              let is_word c =
+                (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')
+                || (c >= '0' && c <= '9') || c = '_' || c = '-'
+              in
+              let j = ref col in
+              while !j < n && is_word line.[!j] do
+                incr j
+              done;
+              max 1 (!j - col)
+      in
       Error
         [
-          D.error ~code:"BW-PARSE" ~origin:D.Parser
+          D.error
+            ~code:
+              (Option.value err.Cabol_parser.Parse.diagnostic_code
+                 ~default:"BW-PARSE")
+            ~origin:D.Parser ~language_id:"cabol"
             ~message:err.Cabol_parser.Parse.message
             ~primary:
               {
@@ -243,7 +294,7 @@ let compile_cabol lang level ~unchecked ~filename src :
                 line_start = err.Cabol_parser.Parse.line;
                 line_end = err.Cabol_parser.Parse.line;
                 col_start = err.Cabol_parser.Parse.column;
-                col_end = err.Cabol_parser.Parse.column;
+                col_end = err.Cabol_parser.Parse.column + width;
               }
             ();
         ]
@@ -1105,7 +1156,19 @@ let dispatch (request_json : string) : string =
         else "error"
       in
       J.to_string (err_json kind msg)
-  | exn -> J.to_string (err_json "error" (Printexc.to_string exn))
+  | Invalid_argument msg ->
+      J.to_string
+        (err_json "error"
+           ("internal error: " ^ msg
+            ^ " (internal compiler error — please report)"))
+  | Assert_failure _ ->
+      J.to_string
+        (err_json "error"
+           "internal error: assertion failure             (internal compiler error — please report)")
+  | _ ->
+      J.to_string
+        (err_json "error"
+           "internal error (internal compiler error — please report)")
 
 (** Typed-entry convenience used by the JS binding layer: build a
     request object for [method_] from [fields] and dispatch it. *)

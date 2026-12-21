@@ -114,7 +114,7 @@ type program = {
 
 type diagnostic = { code : string; message : string; span : span }
 
-let pos0 (pos : Pascard_ast.pos) = { pos with col = max 0 (pos.col - 1) }
+let pos0 (pos : Pascard_ast.pos) = pos (* columns are stored 0-based since Wave P0 *)
 let zero_span (span : Pascard_ast.span) =
   { span with start_p = pos0 span.start_p; end_p = pos0 span.end_p }
 

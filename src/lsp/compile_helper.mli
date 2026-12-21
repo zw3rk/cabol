@@ -47,10 +47,14 @@ type error =
   | Cps_error of string
   | Codegen_error of string
   | Frontend_error of string
-  (** Sibling-frontend (PasCard/AdaBasic/CardaLog/Karda) parse,
-      check or lowering failure, dispatched by filename through
-      [Frontend_adapter]; the payload concatenates the backend
-      diagnostics. Machine stage ["frontend"]. *)
+  (** Legacy flattened sibling-frontend failure; retained for
+      machine-JSON compatibility. Prefer [Frontend_diagnostics]. *)
+  | Frontend_diagnostics of Cabol_backend.Diagnostic.t list
+  (** Sibling-frontend parse/check/lowering failure, dispatched by
+      filename through [Frontend_adapter], as structured backend
+      diagnostics (spans, codes, notes, help, related spans
+      preserved). Machine stage ["frontend"] with the first
+      diagnostic's file/line/column/code populated. *)
   | Midnight_diagnostics_error of
       Cabol_midnight.Checked_input.diagnostic list
   (** Sibling-frontend Midnight admission failure (source claiming

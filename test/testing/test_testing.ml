@@ -607,6 +607,65 @@ let spec_tests =
       assert_bool "marker gone" (not (contains_sub stripped "TEST DIVISION"));
       assert_bool "next division kept"
         (contains_sub stripped "PROCEDURE DIVISION."));
+    ("@test parse errors are located with TEST-E0xx codes (Wave P0)"
+     >:: fun _ ->
+      let src =
+        "       TEST DIVISION.\n\
+         \       UNIT-TEST \"x\".\n\
+         \           SET deadline = 0xZZ.\n\
+         \           EXPECT ACCEPT.\n\
+         \       END TEST DIVISION.\n"
+      in
+      (match TS.extract TS.Caboll src with
+       | Error e ->
+           assert_bool "located at line 3" (contains_sub e "<test>:3:");
+           assert_bool "bad-hex code" (contains_sub e "[TEST-E003]");
+           assert_bool "message kept" (contains_sub e "bad hex literal")
+       | Ok _ -> assert_failure "expected located extract error"));
+    ("stripping preserves original line numbers (Wave P0)"
+     >:: fun _ ->
+      let src =
+        "HEADER.\n\
+         \       TEST DIVISION.\n\
+         \       UNIT-TEST \"x\".\n\
+         \           SET deadline = 1.\n\
+         \           EXPECT ACCEPT.\n\
+         \       END TEST DIVISION.\n\
+         \       PROCEDURE DIVISION.\n"
+      in
+      let stripped, _spec = extract_ok TS.Caboll src in
+      let orig_lines = String.split_on_char '\n' src in
+      let stripped_lines = String.split_on_char '\n' stripped in
+      assert_equal ~msg:"same line count"
+        (List.length orig_lines) (List.length stripped_lines);
+      assert_equal "       PROCEDURE DIVISION."
+        (List.nth stripped_lines 6));
+    ("adabasic unterminated name is located (Wave P0)"
+     >:: fun _ ->
+      let src = "DIM X AS INTEGER\nTEST \"oops\n" in
+      (match TS.extract TS.Adabasic src with
+       | Error e ->
+           assert_bool "located at line 2" (contains_sub e "<test>:2:");
+           assert_bool "unterminated code" (contains_sub e "[TEST-E002]")
+       | Ok _ -> assert_failure "expected located extract error"));
+    ("pluc infra failure distinct from Reject verdict (Wave P0)"
+     >:: fun _ ->
+      let infra : TR.verdict =
+        { accepted = false; unsupported = Some "pluc infrastructure failure: boom"
+        ; infra_failed = true; cpu = None; mem = None
+        ; budget_source = "pluc" }
+      in
+      let reject : TR.verdict =
+        { accepted = false; unsupported = Some "pluc rejected"
+        ; infra_failed = false; cpu = Some 1; mem = Some 1
+        ; budget_source = "pluc" }
+      in
+      assert_bool "infra labelled"
+        (contains_sub (TR.pp_verdict infra) "pluc infrastructure failure");
+      assert_bool "reject labelled"
+        (contains_sub (TR.pp_verdict reject) "pluc rejected");
+      assert_bool "reject not infra-labelled"
+        (not (contains_sub (TR.pp_verdict reject) "infrastructure")));
   ]
 
 (* ---------------- end-to-end per language ---------------- *)

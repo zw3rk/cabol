@@ -12800,7 +12800,7 @@ and call_ss (env : env) (result_ty : IR.ty) (c : call_stmt) (loc : Ast.loc)
         | _ ->
             let v = intrinsic_value ~operands:args env name c.using_params loc in
             let probe =
-              { IR.prog_name = "dispatch"; purpose = None; script_params = [];
+              { IR.prog_name = "dispatch"; language_id = Some "cabol"; purpose = None; script_params = [];
                 check_policy = IR.Strict_lengths; source_path = env.ctx.source_path;
                 fns = []; body = v.oexpr } in
             (not (context_free env.ctx.prog)
@@ -13514,7 +13514,7 @@ let lower_unlocked ?(source_path = "") (prog : program) :
       else fns
     in
     let program =
-      { IR.prog_name; IR.purpose; IR.script_params;
+      { IR.prog_name; language_id = Some "cabol"; IR.purpose; IR.script_params;
         IR.check_policy = IR.Strict_lengths;
         IR.source_path; IR.fns; IR.body }
     in

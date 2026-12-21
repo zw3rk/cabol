@@ -13,6 +13,7 @@
   backend_config
   backend_input
   diagnostic
+  diagnostic_suggest
   family_diagnostic_emit
   backend_artifacts
   apply_params

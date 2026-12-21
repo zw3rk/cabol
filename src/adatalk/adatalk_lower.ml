@@ -2570,7 +2570,7 @@ let program_of_checked ck =
       match Ck.entry_class_of ck with Some c -> c | None -> "Validator"
     in
     let program : IR.program =
-      { prog_name = entry_cls;
+      { prog_name = entry_cls; language_id = Some "adatalk";
         IR.purpose;
         script_params =
           List.map

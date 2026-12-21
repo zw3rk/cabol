@@ -94,9 +94,9 @@ let unexpected_message c =
 let tokenize_generic ~lenient ~file (src : string) :
     (token list, error) result =
   let n = String.length src in
-  let line = ref 1 and col = ref 1 in
+  let line = ref 1 and col = ref 0 in
   let here () = { line = !line; col = !col } in
-  let advance c = if c = '\n' then (incr line; col := 1) else incr col in
+  let advance c = if c = '\n' then (incr line; col := 0) else incr col in
   let span_of start = span file start (here ()) in
   let rec skip i =
     if i >= n then i
@@ -265,8 +265,8 @@ let switch_class name =
     token stream is unchanged. *)
 let compiler_switches ~file src =
   let n = String.length src in
-  let line = ref 1 and col = ref 1 in
-  let advance c = if c = '\n' then (incr line; col := 1) else incr col in
+  let line = ref 1 and col = ref 0 in
+  let advance c = if c = '\n' then (incr line; col := 0) else incr col in
   let here () = { line = !line; col = !col } in
   let fail p message =
     Error
@@ -361,16 +361,15 @@ let compiler_switches ~file src =
                   match switch_class name with
                   | Error message -> fail start_pos message
                   | Ok klass ->
-                      (* D4 (lane 36 R3): [start_pos.col] is the 1-based
-                         `{` column; the shared directive stores it
-                         0-based. *)
+                      (* [start_pos.col] is already the 0-based `{`
+                         column the shared directive stores. *)
                       Ok
                         ( Some
                             {
                               Cabol_common.Check_policy.klass;
                               file;
                               line = start_pos.line;
-                              column = start_pos.col - 1;
+                              column = start_pos.col;
                             },
                           i + 1 ))
               | other ->

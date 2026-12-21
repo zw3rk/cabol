@@ -12,6 +12,12 @@
     as an untouched subtree. No business logic runs before the purpose is
     proven. *)
 
+(** Typed gate-construction failure ([spent_ref] misuse, binder-pool
+    exhaustion). Replaces the raw [invalid_arg] raises so callers can
+    map it to a coded internal-compiler-error [Diagnostic.t] instead
+    of leaking [Invalid_argument(...)] to users (Wave P0). *)
+exception Purpose_gate_error of string
+
 (** All six V3 script purposes.
 
     Only Spending and Minting existed here at first, because they were the
@@ -100,7 +106,7 @@ val gate_term_core :
     is proven well-formed with the [PP.Txoutref] check set, failing in
     [message] at [sp], instead of a separate fragment re-decoding
     ScriptContext/ScriptInfo around the gate. Spending only, and never with
-    [payload]: anything else is [invalid_arg]). Lane 88 (B1):
+    [payload]: anything else is [Purpose_gate_error]). Lane 88 (B1):
     [?reject_term_opt], when [Some t], runs [t] on every guard failure
     instead (leg-false routing for connectives); [None] keeps the error
     terms. *)

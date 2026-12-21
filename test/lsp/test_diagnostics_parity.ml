@@ -50,8 +50,10 @@ let cbl62_table_refusal_ranged _ =
   let d = List.hd ds in
   let diag = (d : Lsp.Types.Diagnostic.t) in
   assert_equal ~msg:"cbl62 diagnostic code" (Some (`String "CBL-62")) diag.code;
-  let needle = "[CBL-62] X is a table field (G OCCURS 3)" in
-  assert_bool ("expected CBL-62 mention in message, got: " ^ diag.message)
+  (* Wave P0: the code lives in the structured [code] field (above);
+     the message no longer double-prefixes "[CBL-62] ". *)
+  let needle = "X is a table field (G OCCURS 3)" in
+  assert_bool ("expected CBL-62 text in message, got: " ^ diag.message)
     (try
        let _ = Str.search_forward (Str.regexp_string needle) diag.message 0 in
        true

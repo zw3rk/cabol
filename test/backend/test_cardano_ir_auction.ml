@@ -322,7 +322,7 @@ let close_auction =
 
 let auction_program =
   {
-    IR.prog_name = "cu005-auction";
+    IR.prog_name = "cu005-auction"; language_id = None;
     purpose = Some SC.Spending;
     script_params = [];
     check_policy = IR.Strict_lengths;
@@ -776,7 +776,7 @@ let test_battery_o1 _ = run_battery O.O1
 let test_battery_labels_o1 _ = run_battery ~debug:true O.O1
 
 let lenient_program =
-  { auction_program with IR.prog_name = "cu005-lenient"; check_policy = IR.Lenient_lengths }
+  { auction_program with IR.prog_name = "cu005-lenient"; language_id = None; check_policy = IR.Lenient_lengths }
 
 let test_fam2_lengths _ =
   let strict = progs auction_program in

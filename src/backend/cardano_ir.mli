@@ -564,6 +564,9 @@ type check_policy =
 
 type program = {
   prog_name : string;
+  (** Owning frontend id, preserved by validation/lowering
+      diagnostics; [None] for hand-built IR programs. *)
+  language_id : string option;
   purpose : Cabol_kernel.Script_context.purpose option;
   script_params : (string * ty) list;
   (** Typed [SUB-PARAM-1] script parameters. Each name is a leading CPS
@@ -595,6 +598,11 @@ type program = {
     accepted. Only the CABOL paragraph lowering may opt in to direct self-calls.
     Distinct mutually recursive helpers are always refused. *)
 val validate : ?allow_self_recursion:bool -> program -> (unit, Diagnostic.t list) result
+
+(** [prog.language_id] when set, else ["cardano-ir"]. Validation and
+    lowering diagnostics carry this id so the owning frontend's
+    errors are never re-labelled as generic IR errors. *)
+val effective_language_id : program -> string
 
 (** R1/R2 unconditional-accept warning ([None] when inapplicable). Surfaced
     by [compile] even though [validate] only reports errors. *)

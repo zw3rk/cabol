@@ -25,6 +25,10 @@ val default_config : config
 type verdict = {
   accepted : bool;
   unsupported : string option;
+  (** [true] only when evaluation itself could not run (external
+      [pluc] crashed / produced no verdict) — distinguished from a
+      genuine validator [Reject] verdict (Wave P0). *)
+  infra_failed : bool;
   cpu : int option;
   mem : int option;
   budget_source : string; (** "pluc" | "reference-steps" | "none" *)
