@@ -20,7 +20,7 @@ module SC = Cabol_kernel.Script_context
 
 let max_ir_nodes = 100_000
 let max_sym_steps = 100_000
-let inline_threshold = 64
+let inline_threshold = 32
 let fold_bit_cap = 256
 
 exception Fail of D.t list
@@ -50,6 +50,7 @@ type lctx = {
   built_fns : (string, IR.fn_decl) Hashtbl.t;
   fn_order : string list ref;
   guard_memo : (fty, bool) Hashtbl.t;
+  guards_on : bool;
 }
 
 let fail_diag code msg sp =
@@ -576,7 +577,7 @@ and stmt_cost costs _wd stmt =
       in
       cap_cost (1 + arm_cost + def_cost)
   | S_do_loop { body; _ } -> cap_cost (1 + seq_cost costs _wd body)
-  | S_fold { body; _ } -> cap_cost (2 + seq_cost costs _wd body)
+  | S_fold { body; _ } -> cap_cost (40 + seq_cost costs _wd body)
   | S_word w ->
       let ln = lower w in
       if ln = "error" then 1
@@ -669,6 +670,10 @@ and needs_guard_go ctx ty =
       | _ -> false)
 
 let rec guard_on_var ctx ty var sp rest =
+  if not ctx.guards_on then rest
+  else guard_on_var_inner ctx ty var sp rest
+
+and guard_on_var_inner ctx ty var sp rest =
   step ctx sp;
   let rest =
     match scalar_preds ctx ty var sp with
@@ -787,7 +792,7 @@ let rec guard_on_var ctx ty var sp rest =
   | _ -> rest
 
 and guard_on_expr ctx ty expr sp rest =
-  if not (needs_guard ctx ty) then rest
+  if not ctx.guards_on || not (needs_guard ctx ty) then rest
   else
     match expr with
     | IR.EVar (v, _) -> guard_on_var ctx ty v sp rest
@@ -1225,14 +1230,18 @@ and lower_word ctx ~rej_ty st w sp k =
           fail_diag "FRTH-E-RANGE" (what ^ ": literal out of range") sp;
         k (push_entries st1 [ { e with e_ty = out_ty } ])
     | None ->
-        let u = fresh ctx "rng" in
-        let cond =
-          IR.EBinop (IR.And,
-            IR.EBinop (IR.Gte, e.e_ir, IR.EInt (Z.zero, sp), sp),
-            IR.EBinop (IR.Lte, e.e_ir, IR.EInt (hi, sp), sp), sp)
-        in
-        IR.ELet (u, IR.TUnit, IR.ERequire (cond, sp),
-          k (push_entries st1 [ { e with e_ty = out_ty } ]), sp))
+        if not ctx.guards_on then
+          k (push_entries st1 [ { e with e_ty = out_ty } ])
+        else begin
+          let u = fresh ctx "rng" in
+          let cond =
+            IR.EBinop (IR.And,
+              IR.EBinop (IR.Gte, e.e_ir, IR.EInt (Z.zero, sp), sp),
+              IR.EBinop (IR.Lte, e.e_ir, IR.EInt (hi, sp), sp), sp)
+          in
+          IR.ELet (u, IR.TUnit, IR.ERequire (cond, sp),
+            k (push_entries st1 [ { e with e_ty = out_ty } ]), sp)
+        end)
   end else if starts_with ln ">" && String.length ln > 1 then
     lower_projection ctx st ln sp k
   else if starts_with ln "decode-" then begin
@@ -1606,20 +1615,24 @@ and lower_prim ctx st1 ln taken outs sp k =
       | Some b when Bytes.length b = 28 ->
           k (push_entries st1 [ { e with e_ty = out_ty } ])
       | _ ->
-          let u = fresh ctx "pkhlen" in
-          let cond =
-            IR.EBinop
-              ( IR.Eq,
-                IR.EUnop (IR.ByteLength, e.e_ir, sp),
-                IR.EInt (Z.of_int 28, sp),
+          if not ctx.guards_on then
+            k (push_entries st1 [ { e with e_ty = out_ty } ])
+          else begin
+            let u = fresh ctx "pkhlen" in
+            let cond =
+              IR.EBinop
+                ( IR.Eq,
+                  IR.EUnop (IR.ByteLength, e.e_ir, sp),
+                  IR.EInt (Z.of_int 28, sp),
+                  sp )
+            in
+            IR.ELet
+              ( u,
+                IR.TUnit,
+                IR.ERequire (cond, sp),
+                k (push_entries st1 [ { e with e_ty = out_ty } ]),
                 sp )
-          in
-          IR.ELet
-            ( u,
-              IR.TUnit,
-              IR.ERequire (cond, sp),
-              k (push_entries st1 [ { e with e_ty = out_ty } ]),
-              sp ))
+          end)
   | _ ->
       fail_diag "FRTH-E-NAME" (Printf.sprintf "unsupported primitive %s" ln) sp
 
@@ -1782,11 +1795,11 @@ let count_expr_nodes e =
   go e
 
 
-let build_program (ck : Ck.t) =
+let build_program ?(guards_on = true) (ck : Ck.t) =
   let ctx =
     { ck; counter = ref 0; steps = ref 0; shared = ref (compute_shared ck);
       built_fns = Hashtbl.create 16; fn_order = ref [];
-      guard_memo = Hashtbl.create 32 }
+      guard_memo = Hashtbl.create 32; guards_on }
   in
   try
     build_shared_fns ctx;
@@ -1864,7 +1877,7 @@ let build_program (ck : Ck.t) =
       { IR.prog_name = "forthano_" ^ mangle_id entry_name; language_id = Some "forthano";
         purpose = Some (purpose_ir purpose);
         script_params = List.map (fun (n, ty, _) -> (n, wire ctx ty)) ck.ck_params;
-        check_policy = IR.Strict_lengths;
+        check_policy = (if guards_on then IR.Strict_lengths else IR.Lenient_lengths);
         source_path = ck.ck_prog.prog_span.filename; fns; body }
     in
     let validate_diags =
@@ -1939,8 +1952,8 @@ let bind_sidecar ?param_tys prog ~sidecar:(path, text) =
                    p.Cabol_backend.Backend_config.sp_data)
                bound))
 
-let compile_source ?optimization ?debug_labels ?params_sidecar ?emit_source_map ~path
-    source =
+let compile_source ?optimization ?debug_labels ?params_sidecar ?emit_source_map
+    ?cabol_checks ~path source =
   let ck_prog_span_placeholder =
     { Cabol_backend.Diagnostic.filename = path; line_start = 1; line_end = 1;
       col_start = 0; col_end = 0 }
@@ -1964,7 +1977,12 @@ let compile_source ?optimization ?debug_labels ?params_sidecar ?emit_source_map 
       match optimization with
       | Some o when not (valid_opt o) -> opt_error o
       | _ -> (
-      match build_program ck with
+      let guards_on =
+        Option.fold ~none:true
+          ~some:(fun cp -> cp.Cabol_common.Check_policy.fault_guards)
+          cabol_checks
+      in
+      match build_program ~guards_on ck with
       | Error ds2 -> Error (ds @ ds2)
       | Ok prog -> (
           let params =
@@ -2020,9 +2038,16 @@ let compile_source ?optimization ?debug_labels ?params_sidecar ?emit_source_map 
                   Cabol_backend.Backend_config.emit_source_map =
                     (match emit_source_map with Some b -> b | None -> false) }
               in
+              let cabol_checks =
+                Option.map
+                  (Cabol_common.Check_policy.with_d2_for_level
+                     (Option.value requested
+                        ~default:config.Cabol_backend.Backend_config.optimization))
+                  cabol_checks
+              in
               (match
                  Cabol_backend.Cardano_ir_lower.compile ?requested_optimization:requested
-                   ?debug_labels ?params config prog
+                   ?debug_labels ?params ?cabol_checks config prog
                with
               | Ok outcome ->
                   Ok

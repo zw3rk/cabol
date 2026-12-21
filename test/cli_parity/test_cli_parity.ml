@@ -189,7 +189,35 @@ let cli_blaster_tests =
               (Filename.concat out_dir "CabolBlaster/Theorems.lean"))))
     fixtures
 
-let tests = cli_test_tests @ cli_blaster_tests
+let cli_unchecked_tests =
+  List.map
+    (fun f ->
+      (f.lang ^ " compile --unchecked parity" >:: fun _ ->
+         let exe = exe_of f.var in
+         let file = file_for f in
+         let dir = Filename.concat tmp_root f.lang in
+         let checked_path = Filename.concat dir "vesting.checked.uplc" in
+         let unchecked_path = Filename.concat dir "vesting.unchecked.uplc" in
+         let (rc1, _o1, e1) =
+           run exe ["compile"; file; "-O3"; "-o"; checked_path] in
+         assert_equal ~msg:(f.lang ^ " checked compile failed: " ^ e1) 0 rc1;
+         let (rc2, _o2, e2) =
+           run exe ["compile"; file; "--unchecked"; "-O3"; "-o"; unchecked_path] in
+         assert_equal ~msg:(f.lang ^ " --unchecked compile failed: " ^ e2) 0 rc2;
+         let checked_size = String.length (read_file checked_path) in
+         let unchecked_size = String.length (read_file unchecked_path) in
+         assert_bool
+           (Printf.sprintf
+              "%s --unchecked (%d) must be strictly smaller than checked (%d)"
+              f.lang unchecked_size checked_size)
+           (unchecked_size < checked_size);
+         let (rc3, out3, e3) = run exe ["test"; "--unchecked"; file] in
+         assert_equal ~msg:(f.lang ^ " --unchecked test failed: " ^ e3) 0 rc3;
+         assert_bool (f.lang ^ " --unchecked test prints PASS")
+           (contains out3 "PASS")))
+    fixtures
+
+let tests = cli_test_tests @ cli_blaster_tests @ cli_unchecked_tests
 
 let () =
   mkdir_p tmp_root;

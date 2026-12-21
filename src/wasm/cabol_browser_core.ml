@@ -247,6 +247,18 @@ let unchecked_cli names =
       | Error msg -> failwith msg)
     Cabol_common.Check_policy.empty_cli names
 
+(* Merged policy for the four newest frontends: [None] when all-on
+   with no explicit request (library-default preamble bytes, the
+   Pascard route — matching their CLIs), [Some] otherwise. *)
+let policy_or_none unchecked =
+  let cli = unchecked_cli unchecked in
+  let p = Cabol_common.Check_policy.merge ~cli ~source:[] in
+  if
+    Cabol_common.Check_policy.cli_requested cli
+    || p.Cabol_common.Check_policy.suppressed <> []
+  then Some p
+  else None
+
 let outcome_to_result outcome =
   match outcome.Compile.artifacts with
   | Some arts when not (has_error outcome.Compile.diagnostics) ->
@@ -393,21 +405,19 @@ let compile_lang lang level ~unchecked ~filename src :
   | Spada -> (
       match
         Cabol_spada.Spada.compile_source ?requested_optimization:req
-          ?cabol_checks:
-            (Some
-               (Cabol_common.Check_policy.merge
-                  ~cli:(unchecked_cli unchecked) ~source:[]))
+          ?cabol_checks:(policy_or_none unchecked)
           ~path:filename src
       with
       | Error ds -> Error ds
       | Ok outcome -> outcome_to_result outcome)
   | Forthano -> (
       (* Forthano's facade takes the optimization as a CLI-style string
-         flag ("-O3") and has no check-policy parameter. *)
+         flag ("-O3"); forward the merged check policy like every peer. *)
       match
         Cabol_forthano.Forthano.compile_source
           ~optimization:
             ("-" ^ Cabol_common.Optimization_level.to_string level)
+          ?cabol_checks:(policy_or_none unchecked)
           ~emit_source_map:true ~path:filename src
       with
       | Error ds -> Error ds
@@ -415,10 +425,7 @@ let compile_lang lang level ~unchecked ~filename src :
   | Lamada -> (
       match
         Cabol_lamada.Lamada.compile_source ?requested_optimization:req
-          ?cabol_checks:
-            (Some
-               (Cabol_common.Check_policy.merge
-                  ~cli:(unchecked_cli unchecked) ~source:[]))
+          ?cabol_checks:(policy_or_none unchecked)
           ~path:filename src
       with
       | Error ds -> Error ds
@@ -426,10 +433,7 @@ let compile_lang lang level ~unchecked ~filename src :
   | Linada -> (
       match
         Cabol_linada.Linada.compile_source ?requested_optimization:req
-          ?cabol_checks:
-            (Some
-               (Cabol_common.Check_policy.merge
-                  ~cli:(unchecked_cli unchecked) ~source:[]))
+          ?cabol_checks:(policy_or_none unchecked)
           ~path:filename src
       with
       | Error ds -> Error ds
@@ -437,10 +441,7 @@ let compile_lang lang level ~unchecked ~filename src :
   | Adatalk -> (
       match
         Cabol_adatalk.Adatalk.compile_source ?requested_optimization:req
-          ?cabol_checks:
-            (Some
-               (Cabol_common.Check_policy.merge
-                  ~cli:(unchecked_cli unchecked) ~source:[]))
+          ?cabol_checks:(policy_or_none unchecked)
           ~path:filename src
       with
       | Error ds -> Error ds

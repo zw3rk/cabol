@@ -18,6 +18,7 @@ val wire_ty_of : Spada_check.t -> string -> IR.ty
 (** Build the [Cardano_ir.program] for a checked package. [Error]
     carries diagnostics (IR validation, txinfo cross-check). *)
 val program_of_ck :
+  ?guards_on:bool ->
   mode -> Vc.report -> Spada_check.t -> (IR.program, Cabol_backend.Diagnostic.t list) result
 
 (** Full route: parse -> check -> flow -> VC -> lower -> compile.

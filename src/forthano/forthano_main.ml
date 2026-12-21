@@ -5,6 +5,7 @@
     [BE-PARAM-*] codes are preserved); declared names are the
     lower-cased [PARAM] names, e.g. [PARAM OWNER PKH] is ["owner"]. *)
 module D = Cabol_backend.Diagnostic
+module CP = Cabol_common.Check_policy
 module Lower = Cabol_forthano.Forthano.Lower
 module Check = Cabol_forthano.Forthano.Check
 module CE = Cabol_backend.Cli_eval
@@ -65,9 +66,42 @@ type opts = {
   emit_flat : bool;
   json : bool;
   source_map : bool;
+  cli : CP.cli;
 }
 
+let value_options =
+  [ "-O"; "-o"; "--output"; "--params"; "--datum"; "--redeemer"; "--context" ]
+
+(* A bare --unchecked means all classes. Explicit class lists retain the
+   established family spelling, and --checked still wins. *)
+let rec normalize_checks = function
+  | "--unchecked" :: rest ->
+      let is_classes s =
+        match CP.add_unchecked CP.empty_cli s with Ok _ -> true | Error _ -> false
+      in
+      (match rest with
+       | s :: tail when is_classes s -> "--unchecked" :: s :: normalize_checks tail
+       | _ ->
+           ("--unchecked=" ^ String.concat "," (List.map CP.name CP.all))
+           :: normalize_checks rest)
+  | "--" :: rest -> "--" :: rest
+  | flag :: value :: rest when List.mem flag value_options ->
+      flag :: value :: normalize_checks rest
+  | x :: rest -> x :: normalize_checks rest
+  | [] -> []
+
+let level_of_string = function
+  | "-O0" | "--no-optimize" -> Cabol_common.Optimization_level.O0
+  | "-O1" -> Cabol_common.Optimization_level.O1
+  | "-O2" -> Cabol_common.Optimization_level.O2
+  | _ -> Cabol_common.Optimization_level.O3
+
 let parse_args args =
+  let (cli, args) =
+    match CP.consume ~tool:"forthano" ~value_options (normalize_checks args) with
+    | Ok x -> x
+    | Error code -> exit code
+  in
   let level = ref "-O1" in
   let output = ref None in
   let debug_labels = ref false in
@@ -143,17 +177,27 @@ let parse_args args =
   { file; level = !level; output = !output; debug_labels = !debug_labels;
     pluc = !pluc; datum = !datum; redeemer = !redeemer; context = !context;
     params = !params; emit_flat = !emit_flat; json = !json;
-    source_map = !source_map }
+    source_map = !source_map; cli }
 
 let sidecar_of opts =
   match opts.params with
   | None -> None
   | Some p -> Some (p, read_file p)
 
+let policy_of_level cli level_s =
+  let p =
+    CP.merge ~cli ~source:[] |> CP.with_d2_for_level (level_of_string level_s)
+  in
+  CP.report p;
+  if CP.cli_requested cli || p.Cabol_common.Check_policy.suppressed <> []
+  then Some p
+  else None
+
 let compile_opts opts =
   let source = read_file opts.file in
   match
     Lower.compile_source ~optimization:opts.level
+      ?cabol_checks:(policy_of_level opts.cli opts.level)
       ~debug_labels:opts.debug_labels
       ?emit_source_map:(if opts.source_map then Some true else None)
       ?params_sidecar:(sidecar_of opts) ~path:opts.file source
@@ -185,14 +229,21 @@ let level_string = function
 let test_command args =
   let module TC = Cabol_testing.Test_cli in
   let module TS = Cabol_testing.Test_spec in
-  match TC.parse_args ~tool:"forthano" args with
+  match TC.parse_args ~tool:"forthano" (normalize_checks args) with
   | Error code -> code
   | Ok opts ->
       TC.run_with_compile ~tool:"forthano" TS.Forthano opts
-        ~compile:(fun level _cli source ->
+        ~compile:(fun level cli source ->
+          let level' =
+            Option.value level ~default:Cabol_common.Optimization_level.O3
+          in
+          let checks =
+            CP.merge ~cli ~source:[] |> CP.with_d2_for_level level'
+          in
           match
             Lower.compile_source
               ?optimization:(Option.map level_string level)
+              ~cabol_checks:checks
               ~path:opts.TC.file source
           with
           | Ok outcome ->
@@ -212,10 +263,17 @@ let blaster_command args =
   | Error code -> code
   | Ok bargs ->
       BF.run_family_blaster ~language:BF.Forthano bargs
-        (fun opt _cli _dirs filename source ->
+        (fun opt cli _dirs filename source ->
+          let level' =
+            Option.value opt ~default:Cabol_common.Optimization_level.O3
+          in
+          let checks =
+            CP.merge ~cli ~source:[] |> CP.with_d2_for_level level'
+          in
           match
             Lower.compile_source
               ?optimization:(Option.map level_string opt)
+              ~cabol_checks:checks
               ~path:filename source
           with
           | Error ds ->
@@ -234,7 +292,7 @@ let blaster_command args =
 
 let usage () =
   prerr_endline
-    "usage: forthano <compile|check|ir|eval|run|cost> <file> [--params sidecar.json] [-O0|-O1|-O2|-O3] [-o out] [--datum D] [--redeemer R] [--context C] [--pluc]";
+    "usage: forthano <compile|check|ir|eval|run|cost> <file> [--params sidecar.json] [-O0|-O1|-O2|-O3] [-o out] [--datum D] [--redeemer R] [--context C] [--pluc] [--unchecked[=CLASSES]|--checked=all]";
 
   prerr_endline
     "       forthano test <file> [--cases N] [--seed N] [--max-shrinks N]";

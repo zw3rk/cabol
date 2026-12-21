@@ -2,6 +2,7 @@
     Executable-only deps ([unix]/[yojson]) live here so [cabol.adatalk]
     stays browser-clean (zarith + cabol.backend only). *)
 module D = Cabol_backend.Diagnostic
+module CP = Cabol_common.Check_policy
 module CE = Cabol_backend.Cli_eval
 module A = Cabol_adatalk.Adatalk
 
@@ -61,7 +62,29 @@ type opts = {
   emit_flat : bool;
   debug_labels : bool;
   source_map : bool;
+  cli : CP.cli;
 }
+
+let value_options =
+  [ "-O"; "-o"; "--output"; "--datum"; "--redeemer"; "--context"; "--params" ]
+
+(* A bare --unchecked means all classes. Explicit class lists retain the
+   established family spelling, and --checked still wins. *)
+let rec normalize_checks = function
+  | "--unchecked" :: rest ->
+      let is_classes s =
+        match CP.add_unchecked CP.empty_cli s with Ok _ -> true | Error _ -> false
+      in
+      (match rest with
+       | s :: tail when is_classes s -> "--unchecked" :: s :: normalize_checks tail
+       | _ ->
+           ("--unchecked=" ^ String.concat "," (List.map CP.name CP.all))
+           :: normalize_checks rest)
+  | "--" :: rest -> "--" :: rest
+  | flag :: value :: rest when List.mem flag value_options ->
+      flag :: value :: normalize_checks rest
+  | x :: rest -> x :: normalize_checks rest
+  | [] -> []
 
 let parse_level = function
   | "0" -> Cabol_common.Optimization_level.O0
@@ -71,6 +94,11 @@ let parse_level = function
   | other -> stop 2 ("invalid optimization level -O" ^ other)
 
 let parse_args args =
+  let (cli, args) =
+    match CP.consume ~tool:"adatalk" ~value_options (normalize_checks args) with
+    | Ok x -> x
+    | Error code -> exit code
+  in
   let level = ref Cabol_common.Optimization_level.O3 in
   let output = ref None in
   let datum = ref None in
@@ -167,6 +195,7 @@ let parse_args args =
     emit_flat = !emit_flat;
     debug_labels = !debug_labels;
     source_map = !source_map;
+    cli;
   }
 
 let sidecar_of opts =
@@ -174,11 +203,23 @@ let sidecar_of opts =
   | None -> None
   | Some p -> Some (p, read_file p)
 
+let policy_of opts =
+  let p =
+    CP.merge ~cli:opts.cli ~source:[] |> CP.with_d2_for_level opts.level
+  in
+  CP.report p;
+  (* All-on with no explicit check request forwards [None] so the
+     checked build keeps the library-default preamble bytes (the
+     Pascard route); any suppressed class forwards [Some]. *)
+  if CP.cli_requested opts.cli || p.Cabol_common.Check_policy.suppressed <> []
+  then Some p
+  else None
+
 let compile_opts opts =
   let source = read_file opts.file in
   match
     A.compile_source ~requested_optimization:opts.level
-      ~debug_labels:opts.debug_labels
+      ~debug_labels:opts.debug_labels ?cabol_checks:(policy_of opts)
       ?params_sidecar:(sidecar_of opts) ~path:opts.file source
   with
   | Ok outcome ->
@@ -248,7 +289,7 @@ let compile_for_test level cli path source =
 let test_command args =
   let module TC = Cabol_testing.Test_cli in
   let module TS = Cabol_testing.Test_spec in
-  match TC.parse_args ~tool:"adatalk" args with
+  match TC.parse_args ~tool:"adatalk" (normalize_checks args) with
   | Error code -> code
   | Ok opts ->
       TC.run_with_compile ~tool:"adatalk" TS.Adatalk opts
@@ -270,7 +311,7 @@ let usage () =
   prerr_endline
     "Usage:\n\
     \  adatalk check FILE [--params SIDECAR.json] [--json]\n\
-    \  adatalk compile FILE [-o OUT] [-O0|-O1|-O2|-O3] [--params SIDECAR.json] [--emit-flat] [--json] [--source-map] [--debug-labels]\n\
+    \  adatalk compile FILE [-o OUT] [-O0|-O1|-O2|-O3] [--params SIDECAR.json] [--emit-flat] [--json] [--source-map] [--debug-labels] [--unchecked[=CLASSES]|--checked=all]\n\
     \  adatalk ir FILE [--json]\n\
     \  adatalk parse FILE [--json]\n\
     \  adatalk eval|run|cost FILE [--datum DATA] [--redeemer DATA] [--context DATA] [--pluc] [--params SIDECAR.json]\n\

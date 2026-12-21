@@ -52,19 +52,13 @@ VARIANT AUCTION-ACTION PLACE-BID:0:BIDDER:PKH:AMOUNT:LOV CLOSE-AUCTION:1 END
   ENDFOLD
   R> DROP R> DROP ;
 
-\ ( -- int )  outputs paying the own script hash
-: COUNT-SCRIPT ( -- int )
-  OWN-SCRIPT-HASH 0
-  FOLD-TX-OUTPUTS
-    OVER ELEM OUT-PAYS-SCRIPT?
-    IF 1 + THEN
-  ENDFOLD
-  SWAP DROP ;
-
-\ ( auction-datum pkh lov -- bool )  every script output carries
-\ >= amount lovelace, >= 1 auction token, and the next datum inline.
+\ ( auction-datum pkh lov -- bool )  exactly one script output, and
+\ it carries >= amount lovelace, >= 1 auction token, and the next
+\ datum inline.  (Single fold: acc counts valid script outputs;
+\ invalid ones reject via VERIFY, so the count reaches 1 iff the
+\ unique script output is valid.)
 : CHECK-OUTPUTS ( auction-datum pkh lov -- bool )
-  ROT >R SWAP >R >R TRUE
+  ROT >R SWAP >R >R 0
   FOLD-TX-OUTPUTS
     ELEM OWN-SCRIPT-HASH SWAP OUT-PAYS-SCRIPT?
     IF
@@ -73,10 +67,10 @@ VARIANT AUCTION-ACTION PLACE-BID:0:BIDDER:PKH:AMOUNT:LOV CLOSE-AUCTION:1 END
       ROT >R >R DUP >POLICY >R DUP >TOKEN >R ELEM R> R> ROT ROT SWAP OUT-ASSET-QTY 1 >= VERIFY
       R> R> ROT
       ELEM OUT-INLINE-DATUM CHECK-NEXT
-      >R >R >R
+      >R >R >R 1 + R> R> R> >R >R >R
     THEN
   ENDFOLD
-  R> DROP R> DROP R> DROP ;
+  R> DROP R> DROP R> DROP 1 = ;
 
 : VALIDATE ( auction-datum auction-action -- bool )
   CASE
@@ -94,7 +88,6 @@ VARIANT AUCTION-ACTION PLACE-BID:0:BIDDER:PKH:AMOUNT:LOV CLOSE-AUCTION:1 END
           DUP >MIN-BID R> SWAP >R DUP R> LOV>INT >R LOV>INT R> >= VERIFY R> SWAP
         ENDOF
       ENDCASE
-      COUNT-SCRIPT 1 = VERIFY
       CHECK-OUTPUTS
     ENDOF
     CLOSE-AUCTION OF

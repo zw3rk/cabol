@@ -1,5 +1,6 @@
 (** Standalone [linada] CLI: check|compile|ir|parse. *)
 module D = Cabol_backend.Diagnostic
+module CP = Cabol_common.Check_policy
 module CE = Cabol_backend.Cli_eval
 
 exception Stop of int * string
@@ -54,7 +55,28 @@ type opts = {
   emit_flat : bool;
   debug_labels : bool;
   source_map : bool;
+  cli : CP.cli;
 }
+
+let value_options = [ "-O"; "-o"; "--output"; "--params" ]
+
+(* A bare --unchecked means all classes. Explicit class lists retain the
+   established family spelling, and --checked still wins. *)
+let rec normalize_checks = function
+  | "--unchecked" :: rest ->
+      let is_classes s =
+        match CP.add_unchecked CP.empty_cli s with Ok _ -> true | Error _ -> false
+      in
+      (match rest with
+       | s :: tail when is_classes s -> "--unchecked" :: s :: normalize_checks tail
+       | _ ->
+           ("--unchecked=" ^ String.concat "," (List.map CP.name CP.all))
+           :: normalize_checks rest)
+  | "--" :: rest -> "--" :: rest
+  | flag :: value :: rest when List.mem flag value_options ->
+      flag :: value :: normalize_checks rest
+  | x :: rest -> x :: normalize_checks rest
+  | [] -> []
 
 let parse_level = function
   | "0" -> Cabol_common.Optimization_level.O0
@@ -68,6 +90,11 @@ let has_prefix s pre =
   String.length s >= n && String.sub s 0 n = pre
 
 let parse_args args =
+  let (cli, args) =
+    match CP.consume ~tool:"linada" ~value_options (normalize_checks args) with
+    | Ok x -> x
+    | Error code -> exit code
+  in
   let level = ref Cabol_common.Optimization_level.O3 in
   let output = ref None in
   let params = ref None in
@@ -127,6 +154,7 @@ let parse_args args =
     emit_flat = !emit_flat;
     debug_labels = !debug_labels;
     source_map = !source_map;
+    cli;
   }
 
 let sidecar_of opts =
@@ -144,11 +172,23 @@ let hex_of_bytes b =
     b;
   Buffer.contents buf
 
+let policy_of opts =
+  let p =
+    CP.merge ~cli:opts.cli ~source:[] |> CP.with_d2_for_level opts.level
+  in
+  CP.report p;
+  (* All-on with no explicit check request forwards [None] so the
+     checked build keeps the library-default preamble bytes (the
+     Pascard route); any suppressed class forwards [Some]. *)
+  if CP.cli_requested opts.cli || p.Cabol_common.Check_policy.suppressed <> []
+  then Some p
+  else None
+
 let compile_opts opts =
   let source = read_file opts.file in
   match
     Cabol_linada.Linada.compile_source ~requested_optimization:opts.level
-      ~debug_labels:opts.debug_labels
+      ~debug_labels:opts.debug_labels ?cabol_checks:(policy_of opts)
       ?params_sidecar:(sidecar_of opts) ~path:opts.file source
   with
   | Ok outcome ->
@@ -205,7 +245,7 @@ let compile_for_test level cli path source =
 let test_command args =
   let module TC = Cabol_testing.Test_cli in
   let module TS = Cabol_testing.Test_spec in
-  match TC.parse_args ~tool:"linada" args with
+  match TC.parse_args ~tool:"linada" (normalize_checks args) with
   | Error code -> code
   | Ok opts ->
       TC.run_with_compile ~tool:"linada" TS.Linada opts
@@ -227,7 +267,7 @@ let usage () =
   prerr_endline
     "Usage:\n\
     \  linada check FILE [--params SIDECAR.json]\n\
-    \  linada compile FILE [-o OUT] [-O0|-O1|-O2|-O3] [--params SIDECAR.json] [--emit-flat] [--json] [--source-map] [--debug-labels]\n\
+    \  linada compile FILE [-o OUT] [-O0|-O1|-O2|-O3] [--params SIDECAR.json] [--emit-flat] [--json] [--source-map] [--debug-labels] [--unchecked[=CLASSES]|--checked=all]\n\
     \  linada ir FILE [--params SIDECAR.json]\n\
     \  linada parse FILE\n\
     \  linada test FILE [--cases N] [--seed N] [--max-shrinks N]\n\

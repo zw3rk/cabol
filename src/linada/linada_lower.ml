@@ -38,6 +38,7 @@ type lctx = {
   building : string list ref;
   consts : (string * const_decl) list;
   const_visiting : string list ref;
+  guards_on : bool;
 }
 
 let tuple_wire ws =
@@ -260,7 +261,7 @@ let rec ty_needs_guard lctx ty depth =
     | _ -> false
 
 and guard_value lctx ty expr rest sp depth =
-  if depth > 16 then rest
+  if depth > 16 || not lctx.guards_on then rest
   else
     (* N10: step [DAlias] one hop at a time, emitting each hop's
        own range exactly once (a k-hop chain must not re-emit the
@@ -2405,7 +2406,7 @@ let lower_entry lctx v e =
         (fun acc (fv, ty, src) -> IR.ELet (fv, ty, src, acc, sp0))
         core lets
 
-let program_of_checked ck =
+let program_of_checked ?(guards_on = true) ck =
   let types = Hashtbl.create 32 in
   List.iter (fun (n, d) -> Hashtbl.replace types n d) ck.Linada_check.ck_types;
   let lctx =
@@ -2417,6 +2418,7 @@ let program_of_checked ck =
       building = ref [];
       consts = ck.Linada_check.ck_consts;
       const_visiting = ref [];
+      guards_on;
     }
   in
   List.iter (build_fn lctx) ck.Linada_check.ck_fns;
@@ -2474,7 +2476,7 @@ let program_of_checked ck =
       IR.prog_name = ln_name prog_name; language_id = Some "linada";
       purpose;
       script_params;
-      check_policy = IR.Strict_lengths;
+      check_policy = (if guards_on then IR.Strict_lengths else IR.Lenient_lengths);
       source_path = ck.ck_program.prog_span.filename;
       fns;
       body = IR.ERequire (body, ck.ck_program.prog_span);
@@ -2522,7 +2524,12 @@ let compile_source ?requested_optimization ?params_sidecar ?debug_labels
   try
     let prog_sx = Linada_parse.parse_source ~path source in
     let ck = Linada_check.check_program prog_sx in
-    (match program_of_checked ck with
+    let guards_on =
+      Option.fold ~none:true
+        ~some:(fun cp -> cp.Cabol_common.Check_policy.fault_guards)
+        cabol_checks
+    in
+    (match program_of_checked ~guards_on ck with
     | Error ds -> Error ds
     | Ok prog -> (
         let params =

@@ -27,6 +27,7 @@ type lctx = {
   fns_tbl : (string * string, IR.fn_decl) Hashtbl.t;
   fns_building : (string * string, unit) Hashtbl.t;
   prog_span : span;
+  guards_on : bool;
 }
 
 type lenv = {
@@ -266,8 +267,11 @@ let rec guard_cond lctx ty expr sp =
           sp )
 
 let ingress_wrap lctx ty expr rest sp =
-  let u = fresh lctx "ing" in
-  IR.ELet (u, IR.TUnit, IR.ERequire (guard_cond lctx ty expr sp, sp), rest, sp)
+  if not lctx.guards_on then rest
+  else begin
+    let u = fresh lctx "ing" in
+    IR.ELet (u, IR.TUnit, IR.ERequire (guard_cond lctx ty expr sp, sp), rest, sp)
+  end
 
 (* ---------- statement lists & structured ^ ---------- *)
 
@@ -2149,11 +2153,13 @@ and lower_prim_send lctx env recv recv_ty sel args sp =
                   IR.EUnop
                     ( IR.DecodeData (wire_of_ty target_ty),
                       IR.EVar (v, sp), sp ),
-                  IR.ELet
-                    ( u, IR.TUnit,
-                      IR.ERequire (guard_cond lctx target_ty decoded sp, sp),
-                      decoded,
-                      sp ),
+                  (if lctx.guards_on then
+                     IR.ELet
+                       ( u, IR.TUnit,
+                         IR.ERequire (guard_cond lctx target_ty decoded sp, sp),
+                         decoded,
+                         sp )
+                   else decoded),
                   sp ),
               sp )
       | _ -> refuse "TALK-E-SEL01" sp ("unknown selector " ^ sel))
@@ -2535,7 +2541,7 @@ and proj_expr = function
       IR.EBinop (IR.Add, policy, token, dummy_span ~path:"<proj>")
   | _ -> IR.EUnit (dummy_span ~path:"<proj>")
 
-let program_of_checked ck =
+let program_of_checked ?(guards_on = true) ck =
   Ck.set_phase_lower ck;
   let prog = ck.Ck.ck_prog in
   let lctx =
@@ -2544,7 +2550,8 @@ let program_of_checked ck =
       nodes = ref 0;
       fns_tbl = Hashtbl.create 16;
       fns_building = Hashtbl.create 16;
-      prog_span = prog.prog_span }
+      prog_span = prog.prog_span;
+      guards_on }
   in
   try
     let entries = Ck.entries_of ck in
@@ -2579,7 +2586,7 @@ let program_of_checked ck =
           List.map
             (fun (n, t, _) -> (n, wire_of_ty t))
             (Ck.params_of ck);
-        check_policy = IR.Strict_lengths;
+        check_policy = (if guards_on then IR.Strict_lengths else IR.Lenient_lengths);
         source_path = prog.prog_span.Cabol_backend.Diagnostic.filename;
         IR.fns;
         IR.body }
@@ -2649,7 +2656,12 @@ let compile_source ?requested_optimization ?params_sidecar ?debug_labels
   | Some ck ->
       if D.has_error ds then Error ds
       else
-        (match program_of_checked ck with
+        let guards_on =
+          Option.fold ~none:true
+            ~some:(fun cp -> cp.Cabol_common.Check_policy.fault_guards)
+            cabol_checks
+        in
+        (match program_of_checked ~guards_on ck with
         | Error ds2 -> Error (ds @ ds2)
         | Ok prog ->
             let params =

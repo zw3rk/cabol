@@ -27,6 +27,9 @@ type lctx = {
   entry_sub : string;
   reads : string list ref;
   cur_sub : string ref;
+  guards_on : bool;
+  datum_var : string option ref;
+  redeemer_var : string option ref;
 }
 
 let note_reads ctx names =
@@ -122,8 +125,16 @@ let hex_decode s =
   Bytes.init n (fun i ->
     Char.chr (hexval clean.[i * 2] * 16 + hexval clean.[i * 2 + 1]))
 
+(* Frontend guard emission (ingress/range/predicate/pre/post/cc/loop
+   invariants) additionally requires the [fault_guards] check class:
+   [--unchecked] (all classes off) strips them, exactly like the
+   backend preamble classes.  Proof-mode erasure still applies on
+   top via [Vc.emit_check]. *)
+let emit_check ctx key =
+  ctx.guards_on && Vc.emit_check ctx.mode ctx.report key
+
 let emit_if ctx key (cond : IR.expr) (rest : IR.expr) (sp_expr : expr) : IR.expr =
-  if Vc.emit_check ctx.mode ctx.report key then begin
+  if emit_check ctx key then begin
     ctx.emitted_exprs := sp_expr :: !(ctx.emitted_exprs);
     let u = fresh ctx "chk" in
     IR.ELet (u, IR.TUnit, IR.ERequire (cond, sp_expr.e_span), rest, sp_expr.e_span)
@@ -551,8 +562,33 @@ let expr_names e =
   go e;
   !acc
 
+let param_rooted_var ctx env e =
+  let rec root e =
+    match e.e_node with
+    | E_name n -> Some (lower_name n)
+    | E_field (b, _, _) -> root b
+    | E_attr { at_base; _ } -> root at_base
+    | _ -> None
+  in
+  match root e with
+  | None -> false
+  | Some ln ->
+      (match env_find env ln with
+       | Some en ->
+           (match en.e_ir with
+            | IR.EVar (v, _) ->
+                Some v = !(ctx.datum_var) || Some v = !(ctx.redeemer_var)
+            | _ -> false)
+       | None -> false)
+
 let wrap_boundary ctx env ty_lower (value_expr : expr) (rest : IR.expr) : IR.expr =
   let sp = value_expr.e_span in
+  (* Datum/redeemer-rooted values were deep-ingress-checked where
+     the entry binds them (that wrap dominates the whole validator
+     body), so per-call boundary re-checks of the same fields are
+     redundant and skipped. *)
+  if param_rooted_var ctx env value_expr then rest
+  else begin
   let rest =
     match range_cond_ir ctx ty_lower (lower_expr ctx env value_expr).e_ir sp with
     | None -> rest
@@ -573,12 +609,13 @@ let wrap_boundary ctx env ty_lower (value_expr : expr) (rest : IR.expr) : IR.exp
     | Some b ->
         let goal = Vc.subst_expr [ (b, value_expr) ] pexpr in
         let key = Vc.pred_key klass ty_lower value_expr in
-        if Vc.emit_check ctx.mode ctx.report key then begin
+        if emit_check ctx key then begin
           ctx.emitted_exprs := goal :: !(ctx.emitted_exprs);
           let cond = (lower_expr ctx env goal).e_ir in
           let u = fresh ctx "pred" in
           IR.ELet (u, IR.TUnit, IR.ERequire (cond, sp), rest, sp)
         end else rest) rest (pred_aspects_of ctx ty_lower)
+  end
 
 let checked_let ctx env sty_lower (value : entry) (value_expr : expr)
     (body : entry -> IR.expr) : IR.expr =
@@ -929,7 +966,7 @@ let lower_user_call ctx env si args whole =
     match Ck.aspect_expr si.Ck.si_aspects "pre" with
     | Some (A_expr pre) ->
         let key = Vc.pre_key si.Ck.si_lower caller in
-        if Vc.emit_check ctx.mode ctx.report key then begin
+        if emit_check ctx key then begin
           let subst =
             List.filter_map (fun (pn, _, _) ->
               match Hashtbl.find_opt filled (lower_name pn) with
@@ -1251,6 +1288,49 @@ let assigned_roots stmts =
   let all = List.concat_map go stmts in
   List.fold_left (fun acc x -> if List.mem x acc then acc else acc @ [ x ]) [] all
 
+(* Phi-join pack for [S_if]/[S_case] fallthrough (same [SPADA_Join]
+   record the loop lowerings use for their accumulators): each branch
+   packs its modified variables once and the continuation is lowered
+   exactly once over the join record.  The naive form duplicated the
+   continuation into every branch, doubling emitted code per
+   sequential [if ... Ok := False] and exploding compile time. *)
+let join_ty_of ctx env mods =
+  match mods with
+  | [] -> IR.TUnit
+  | _ ->
+      IR.TRecord { name = "SPADA_Join"; constr_tag = 0; arity = IR.Exact_arity;
+                   fields = List.map (fun m ->
+                     let sty = (match env_find env m with Some en -> en.e_sty | None -> "integer") in
+                     (m, wire_ty_of ctx.ck sty)) mods }
+
+let build_join_of ctx sp env' mods join_ty =
+  match mods with
+  | [] -> IR.EUnit sp
+  | _ ->
+      IR.EMakeRecord (join_ty,
+        List.map (fun m ->
+          match env_find env' m with Some en -> en.e_ir | None -> default_expr ctx "integer" sp) mods, sp)
+
+let rec stmts_contain_return ss =
+  List.exists (fun s ->
+    match s.s_node with
+    | S_return _ -> true
+    | S_if { branches; else_body } ->
+        List.exists (fun (_, b) -> stmts_contain_return b) branches
+        || (match else_body with Some b -> stmts_contain_return b | None -> false)
+    | S_case { arms; _ } ->
+        List.exists (fun a -> stmts_contain_return a.ca_body) arms
+    | S_for_range { body; _ } | S_for_of { body; _ } ->
+        stmts_contain_return body
+    | _ -> false) ss
+
+let env_of_join ctx env mods jv sp =
+  List.fold_left (fun acc (idx, m) ->
+    let sty = (match env_find env m with Some en -> en.e_sty | None -> "integer") in
+    env_add acc m
+      (ent (IR.EProject (IR.EVar (jv, sp), idx, sp)) (wire_ty_of ctx.ck sty) sty)
+  ) env (List.mapi (fun i m -> (i, m)) mods)
+
 let rec cc_cases_of si =
   match Ck.aspect_expr si.Ck.si_aspects "contract_cases" with
   | Some (A_named entries) ->
@@ -1282,10 +1362,11 @@ and mk_name_expr_spada n sp : expr = { e_node = E_name n; e_span = sp }
 and mk_binary_spada op l r : expr = { e_node = E_binary (op, l, r); e_span = l.e_span }
 
 let cc_needed ctx si =
-  ctx.mode = Vc.Audit
+  ctx.guards_on
+  && (ctx.mode = Vc.Audit
   || List.exists (fun v ->
        (v.Vc.vc_klass = Vc.CC_Disjoint || v.Vc.vc_klass = Vc.CC_Complete)
-       && v.Vc.vc_sub = si.Ck.si_lower && v.Vc.vc_status = Vc.Unproved) ctx.report.Vc.vcs
+       && v.Vc.vc_sub = si.Ck.si_lower && v.Vc.vc_status = Vc.Unproved) ctx.report.Vc.vcs)
 
 let collect_old_paths e =
   let acc = ref [] in
@@ -1413,7 +1494,7 @@ let make_return_ir ctx si env ~result_en ~post_result_expr ~stmt_span =
   (match Ck.aspect_expr si.Ck.si_aspects "post", post_result_expr with
    | Some (A_expr post), Some rexpr ->
        let key = Vc.post_key si.Ck.si_lower stmt_span in
-       if Vc.emit_check ctx.mode ctx.report key then begin
+       if emit_check ctx key then begin
          let goal = Vc.replace_result si.Ck.si_lower rexpr post in
          ctx.emitted_exprs := goal :: !(ctx.emitted_exprs);
          let cond_en = lower_expr ctx env_r goal in
@@ -1494,7 +1575,41 @@ and lower_stmt ctx si ~ret_ty env s k =
                      diag ctx "SPADA-E-REFUSE" "field assignment needs a record variable" sp;
                      k env))
        | _ -> diag ctx "SPADA-E-REFUSE" "unsupported assignment target" sp; k env)
+  | S_if { branches; else_body } when
+      not (List.exists stmts_contain_return
+             (List.map snd branches
+              @ (match else_body with Some b -> [ b ] | None -> []))) ->
+      let bodies =
+        List.map snd branches
+        @ (match else_body with Some b -> [ b ] | None -> [])
+      in
+      let mods =
+        List.sort_uniq String.compare (List.concat_map assigned_roots bodies)
+      in
+      let join_ty = join_ty_of ctx env mods in
+      let build env' = build_join_of ctx sp env' mods join_ty in
+      let pack body =
+        lower_stmts ctx si ~ret_ty env body (fun env' -> build env')
+      in
+      let else_ir =
+        match else_body with
+        | Some body -> pack body
+        | None -> build env
+      in
+      let chain =
+        List.fold_right (fun (c, body) rest ->
+          let ce = lower_expr ctx env c in
+          IR.EIf (ce.e_ir, pack body, rest, sp)) branches else_ir
+      in
+      let jv = fresh ctx "join" in
+      let env_out = env_of_join ctx env mods jv sp in
+      IR.ELet (jv, join_ty, chain, k env_out, sp)
   | S_if { branches; else_body } ->
+      (* A branch returns: the continuation type is the validator
+         result there, so the pack join cannot apply.  The naive
+         form duplicates [k] only into fallthrough branches (return
+         branches ignore it), which stays linear for the usual
+         [if not C then return False] guards. *)
       let else_ir =
         match else_body with
         | Some body -> lower_stmts ctx si ~ret_ty env body k
@@ -1503,6 +1618,56 @@ and lower_stmt ctx si ~ret_ty env s k =
       List.fold_right (fun (c, body) rest ->
         let ce = lower_expr ctx env c in
         IR.EIf (ce.e_ir, lower_stmts ctx si ~ret_ty env body k, rest, sp)) branches else_ir
+  | S_case { scrut; arms } when
+      not (List.exists (fun a -> stmts_contain_return a.ca_body) arms) ->
+      let se = lower_expr ctx env scrut in
+      let sv = fresh ctx "case" in
+      let senv = env_add env "__scrut" (ent (IR.EVar (sv, sp)) se.e_ty se.e_sty) in
+      let scrut_var = (match env_find senv "__scrut" with Some en -> en | None -> se) in
+      let others_body =
+        List.find_opt (fun a -> List.exists (function C_others _ -> true | _ -> false) a.ca_choices) arms
+      in
+      let mods =
+        List.sort_uniq String.compare
+          (List.concat_map (fun a -> assigned_roots a.ca_body) arms)
+      in
+      let join_ty = join_ty_of ctx env mods in
+      let build env' = build_join_of ctx sp env' mods join_ty in
+      let pack body =
+        lower_stmts ctx si ~ret_ty senv body (fun env' -> build env')
+      in
+      let default_ir =
+        match others_body with
+        | Some a -> pack a.ca_body
+        | None -> IR.EReject (join_ty, "spada: no case arm matches", sp)
+      in
+      let real_arms =
+        List.filter (fun a -> not (List.exists (function C_others _ -> true | _ -> false) a.ca_choices)) arms
+      in
+      let folded =
+        List.fold_right (fun a rest ->
+          let cond =
+            let one = function
+              | C_lit (n, nsp) ->
+                  let le = lower_expr ctx senv { e_node = E_name n; e_span = nsp } in
+                  IR.EBinop (IR.Eq, scrut_var.e_ir, le.e_ir, sp)
+              | C_range (lo, hi) ->
+                  let loe = lower_expr ctx senv lo and hie = lower_expr ctx senv hi in
+                  IR.EBinop (IR.And,
+                    IR.EBinop (IR.Lte, loe.e_ir, scrut_var.e_ir, sp),
+                    IR.EBinop (IR.Lte, scrut_var.e_ir, hie.e_ir, sp), sp)
+              | C_others _ -> IR.EBool (true, sp)
+            in
+            (match List.map one a.ca_choices with
+             | [] -> IR.EBool (false, sp)
+             | c :: cs -> List.fold_left (fun acc x -> IR.EBinop (IR.Or, acc, x, sp)) c cs)
+          in
+          IR.EIf (cond, pack a.ca_body, rest, sp)) real_arms default_ir
+      in
+      let jv = fresh ctx "join" in
+      let env_out = env_of_join ctx env mods jv sp in
+      IR.ELet (sv, se.e_ty, se.e_ir,
+        IR.ELet (jv, join_ty, folded, k env_out, sp), sp)
   | S_case { scrut; arms } ->
       let se = lower_expr ctx env scrut in
       let sv = fresh ctx "case" in
@@ -1592,7 +1757,7 @@ and lower_for_range ctx si ~ret_ty env var lo hi body sp k =
   in
   let body_ir =
     List.fold_left (fun rest (a, sspan) ->
-      if Vc.emit_check ctx.mode ctx.report (Vc.loop_inv_key sspan) then begin
+      if emit_check ctx (Vc.loop_inv_key sspan) then begin
         ctx.emitted_exprs := a :: !(ctx.emitted_exprs);
         let cond = (lower_expr ctx body_env a).e_ir in
         let u = fresh ctx "inv" in
@@ -1609,7 +1774,7 @@ and lower_for_range ctx si ~ret_ty env var lo hi body sp k =
   in
   let loop_ir =
     List.fold_left (fun rest (a, sspan) ->
-      if Vc.emit_check ctx.mode ctx.report (Vc.loop_inv_key sspan)
+      if emit_check ctx (Vc.loop_inv_key sspan)
          && not (mentions_name a (lower_name var)) then begin
         let cond = (lower_expr ctx env1 a).e_ir in
         let u = fresh ctx "inv0" in
@@ -1688,7 +1853,7 @@ and lower_for_of ctx si ~ret_ty env var coll body sp k =
   in
   let body_ir =
     List.fold_left (fun rest (a, sspan) ->
-      if Vc.emit_check ctx.mode ctx.report (Vc.loop_inv_key sspan) then begin
+      if emit_check ctx (Vc.loop_inv_key sspan) then begin
         ctx.emitted_exprs := a :: !(ctx.emitted_exprs);
         let cond = (lower_expr ctx body_env a).e_ir in
         let u = fresh ctx "inv" in
@@ -1704,7 +1869,7 @@ and lower_for_of ctx si ~ret_ty env var coll body sp k =
   in
   let fold_ir =
     List.fold_left (fun rest (a, sspan) ->
-      if Vc.emit_check ctx.mode ctx.report (Vc.loop_inv_key sspan)
+      if emit_check ctx (Vc.loop_inv_key sspan)
          && not (mentions_name a (lower_name var)) then begin
         let cond = (lower_expr ctx env1 a).e_ir in
         let u = fresh ctx "inv0" in
@@ -1897,8 +2062,8 @@ let build_fn ctx si =
                      let key = Vc.pre_key si.Ck.si_lower !(ctx.cur_sub) in
                      ignore key;
                      let ekey = Vc.pre_key si.Ck.si_lower si.Ck.si_lower in
-                     if Vc.emit_check ctx.mode ctx.report ekey
-                        || Vc.emit_check ctx.mode ctx.report key then begin
+                     if emit_check ctx ekey
+                        || emit_check ctx key then begin
                        ctx.emitted_exprs := pre :: !(ctx.emitted_exprs);
                        let cond = (lower_expr ctx env0' pre).e_ir in
                        let u = fresh ctx "pre" in
@@ -2031,7 +2196,7 @@ and ingress_preds ctx env ty_lower field_expr rest =
     | Some b ->
         let goal = Vc.subst_expr [ (b, field_expr) ] pexpr in
         let key = Vc.pred_key klass ty_lower field_expr in
-        if Vc.emit_check ctx.mode ctx.report key then begin
+        if emit_check ctx key then begin
           ctx.emitted_exprs := goal :: !(ctx.emitted_exprs);
           let cond = (lower_expr ctx env goal).e_ir in
           let u = fresh ctx "ipred" in
@@ -2060,12 +2225,13 @@ let cc_entry_wrap ctx si env rest =
 
 (* ---------- program assembly ---------- *)
 
-let mk_ctx ck report mode entry_sub =
+let mk_ctx ?(guards_on = true) ck report mode entry_sub =
   { ck; report; mode; counter = ref 0;
     const_cache = Hashtbl.create 8; emitted_exprs = ref [];
     diags = ref []; built_fns = Hashtbl.create 16;
     building = Hashtbl.create 8; entry_sub; reads = ref [];
-    cur_sub = ref entry_sub }
+    cur_sub = ref entry_sub; guards_on;
+    datum_var = ref None; redeemer_var = ref None }
 
 let find_entry_sub ck =
   let found = ref None in
@@ -2083,15 +2249,22 @@ let build_program ctx =
       let sp0 = ck.Ck.ck_pkg.pkg_span in
       ctx.cur_sub := entry_si.Ck.si_lower;
       let (datum_p, redeemer_p) = Vc.validator_params entry_si in
+      (* Bind datum/redeemer once: entries below read the variables,
+         and [core] is wrapped in the defining lets at the end.  The
+         previous form stored the raw [EDatum]/[ERedeemer] node in
+         the env, so every field access re-emitted the full decode. *)
+      let datum_var = fresh ctx "datum" and redeemer_var = fresh ctx "redeemer" in
+      ctx.datum_var := Some datum_var;
+      ctx.redeemer_var := Some redeemer_var;
       let env0 =
         List.fold_left (fun acc (pn, pty, _m) ->
           let pl = lower_name pn in
           let wire = wire_ty_of ck pty in
           let en =
             if Some pn = datum_p && purpose = Some SC.Spending then
-              ent (IR.EDatum (wire, sp0)) wire pty
+              ent (IR.EVar (datum_var, sp0)) wire pty
             else if Some pn = redeemer_p then
-              ent (IR.ERedeemer (wire, sp0)) wire pty
+              ent (IR.EVar (redeemer_var, sp0)) wire pty
             else
               ent (default_expr ctx pty sp0) wire pty
           in
@@ -2136,7 +2309,7 @@ let build_program ctx =
         match Ck.aspect_expr entry_si.Ck.si_aspects "pre" with
         | Some (A_expr pre) ->
             let key = Vc.pre_key entry_si.Ck.si_lower "entry" in
-            if Vc.emit_check ctx.mode ctx.report key then begin
+            if emit_check ctx key then begin
               ctx.emitted_exprs := pre :: !(ctx.emitted_exprs);
               let cond = (lower_expr ctx env0 pre).e_ir in
               let u = fresh ctx "pre" in
@@ -2158,13 +2331,33 @@ let build_program ctx =
                 ~field_expr:(mk_name_expr_spada pn sp0) ~path:pl ~rest ~depth:0
         in
         let core = do_param core datum_p in
-        do_param core redeemer_p
+        let core = do_param core redeemer_p in
+        let bind_param core pn_opt var mk =
+          match pn_opt with
+          | None -> core
+          | Some pn ->
+              let pl = lower_name pn in
+              let pty =
+                match List.find_opt (fun (n, _, _) -> lower_name n = pl) entry_si.Ck.si_params with
+                | Some (_, t, _) -> t | None -> "unknown"
+              in
+              let wire = wire_ty_of ck pty in
+              IR.ELet (var, wire, mk wire, core, sp0)
+        in
+        let core =
+          if purpose = Some SC.Spending then
+            bind_param core datum_p datum_var (fun wire -> IR.EDatum (wire, sp0))
+          else core
+        in
+        bind_param core redeemer_p redeemer_var (fun wire -> IR.ERedeemer (wire, sp0))
       in
       let fns = Hashtbl.fold (fun _ d acc -> d :: acc) ctx.built_fns [] in
       let fns = List.sort (fun a b -> String.compare a.IR.fn_name b.IR.fn_name) fns in
       Some
         { IR.prog_name = ck.Ck.ck_pkg.pkg_name; language_id = Some "spada";
-          purpose; script_params = []; check_policy = IR.Strict_lengths;
+          purpose; script_params = [];
+          check_policy =
+            (if ctx.guards_on then IR.Strict_lengths else IR.Lenient_lengths);
           source_path = ck.Ck.ck_pkg.pkg_span.filename; fns; body = core }
 
 let atom_txinfo_index = function
@@ -2192,11 +2385,11 @@ let expected_of_reads reads =
   in
   idxs
 
-let program_of_ck mode report ck =
+let program_of_ck ?guards_on mode report ck =
   let entry_sub =
     match find_entry_sub ck with Some si -> si.Ck.si_lower | None -> ""
   in
-  let ctx = mk_ctx ck report mode entry_sub in
+  let ctx = mk_ctx ?guards_on ck report mode entry_sub in
   match build_program ctx with
   | None -> Error (List.rev !(ctx.diags))
   | Some prog ->
@@ -2230,7 +2423,12 @@ let expected_txinfo_fields mode report ck =
 let compile_ck mode report ?requested_optimization ?debug_labels ?cabol_checks
     ?(source_path = "") ck =
   ignore source_path;
-  match program_of_ck mode report ck with
+  let guards_on =
+    Option.fold ~none:true
+      ~some:(fun cp -> cp.Cabol_common.Check_policy.fault_guards)
+      cabol_checks
+  in
+  match program_of_ck ~guards_on mode report ck with
   | Error ds -> Error ds
   | Ok prog ->
       let level =
@@ -2239,6 +2437,14 @@ let compile_ck mode report ?requested_optimization ?debug_labels ?cabol_checks
       in
       let cabol_checks =
         Option.map (Cabol_common.Check_policy.with_d2_for_level level) cabol_checks
+      in
+      (* An all-on policy forwards as [None]: the backend keeps its
+         default (slimmer) preamble bytes, matching the Pascard
+         route.  Any suppressed class forwards the explicit policy. *)
+      let cabol_checks =
+        match cabol_checks with
+        | Some cp when cp.Cabol_common.Check_policy.suppressed = [] -> None
+        | x -> x
       in
       let config =
         { (Cabol_backend.Backend_config.default ()) with

@@ -27,6 +27,19 @@ Validator subclass: Auction [
             inject: 0 into: [ :acc :o | acc + (o assetAt: pol token: tok) ]
     ]
 
+    validNextOutput: o datum: datum bidder: bidder amount: amount [
+        | next |
+        next := o inlineDatum decodeAs: #AuctionDatum.
+        ^ (((next seller = (datum seller))
+            and: [ next policy = (datum policy) ])
+            and: [ ((next token = (datum token))
+                and: [ next minBid = (datum minBid) ])
+                and: [ ((next deadline = (datum deadline))
+                    and: [ next top caseOf: {
+                        #SomeBid -> [ :cur | (cur bidder = bidder) and: [ (cur amount) = amount ] ].
+                        #NoBid -> [ false ] } ]) ] ])
+    ]
+
     validate: datum redeeming: redeemer [
         | tx |
         tx := self txInfo.
@@ -40,11 +53,14 @@ Validator subclass: Auction [
                                 and: [ (tx paidLovelaceTo: (current bidder)) >= (current amount) ]) ].
                         #NoBid -> [
                             amount >= (datum minBid) ] } ])
-                    and: [ (((tx outputs select: [ :o | o paysScript: (self ownScriptHash) ]) size) = 1)
-                        and: [ tx outputs inject: true into: [ :acc :o |
+                    and: [ (tx outputs inject: 0 into: [ :acc :o |
                             (o paysScript: (self ownScriptHash))
-                                ifTrue: [ ((((((((o lovelace >= amount) and: [ ((o assetAt: (datum policy) token: (datum token)) >= 1) ]) and: [ ((o inlineDatum decodeAs: #AuctionDatum) seller = (datum seller)) ]) and: [ ((o inlineDatum decodeAs: #AuctionDatum) policy = (datum policy)) ]) and: [ ((o inlineDatum decodeAs: #AuctionDatum) token = (datum token)) ]) and: [ ((o inlineDatum decodeAs: #AuctionDatum) minBid = (datum minBid)) ]) and: [ ((o inlineDatum decodeAs: #AuctionDatum) deadline = (datum deadline)) ]) and: [ ((o inlineDatum decodeAs: #AuctionDatum) top caseOf: { #SomeBid -> [ :cur | (cur bidder = bidder) and: [ (cur amount) = amount ] ]. #NoBid -> [ false ] }) ]) ]
-                                ifFalse: [ acc ] ] ] ] ].
+                                ifTrue: [ (((o lovelace >= amount)
+                                    and: [ ((o assetAt: (datum policy) token: (datum token)) >= 1)
+                                        and: [ self validNextOutput: o datum: datum bidder: bidder amount: amount ] ])
+                                    ifTrue: [ acc + 1 ]
+                                    ifFalse: [ 0 - 1 ] ) ]
+                                ifFalse: [ acc ] ]) = 1 ] ].
             #CloseAuction -> [
                 (tx validityRange startsAtOrAfter: datum deadline)
                     and: [ datum top caseOf: {

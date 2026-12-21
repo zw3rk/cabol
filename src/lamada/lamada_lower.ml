@@ -23,6 +23,7 @@ type lctx = {
   counter : int ref;
   fns : IR.fn_decl list ref;
   top_vals : (string * env_entry) list ref;
+  guards_on : bool;
 }
 
 let fresh lctx prefix =
@@ -928,7 +929,8 @@ and guard_value lctx ty expr rest sp depth visited =
     | _ -> rest
 
 and require_range lctx sp expr lo hi rest =
-  ignore lctx;
+  if not lctx.guards_on then rest
+  else begin
   let u = fresh lctx "guard" in
   let cond =
     IR.EBinop
@@ -938,8 +940,11 @@ and require_range lctx sp expr lo hi rest =
        sp)
   in
   IR.ELet (u, IR.TUnit, IR.ERequire (cond, sp), rest, sp)
+  end
 
 and require_len_eq lctx sp expr want rest =
+  if not lctx.guards_on then rest
+  else begin
   let u = fresh lctx "guard" in
   let cond =
     IR.EBinop
@@ -947,8 +952,11 @@ and require_len_eq lctx sp expr want rest =
        IR.EInt (Z.of_int want, sp), sp)
   in
   IR.ELet (u, IR.TUnit, IR.ERequire (cond, sp), rest, sp)
+  end
 
 and require_len_le lctx sp expr want rest =
+  if not lctx.guards_on then rest
+  else begin
   let u = fresh lctx "guard" in
   let cond =
     IR.EBinop
@@ -956,6 +964,7 @@ and require_len_le lctx sp expr want rest =
        IR.EInt (Z.of_int want, sp), sp)
   in
   IR.ELet (u, IR.TUnit, IR.ERequire (cond, sp), rest, sp)
+  end
 
 and lower_call lctx env sx h args =
   match h.sx_node with
@@ -1823,8 +1832,8 @@ let build_fns lctx =
   in
   decls
 
-let rec program_of_checked ck =
-  let lctx = { ck; counter = ref 0; fns = ref []; top_vals = ref [] } in
+let rec program_of_checked ?(guards_on = true) ck =
+  let lctx = { ck; counter = ref 0; fns = ref []; top_vals = ref []; guards_on } in
   let v = ck.Lamada_check.ck_validator in
   let sp0 = ck.Lamada_check.ck_span in
   populate_top_vals lctx;
@@ -1912,7 +1921,7 @@ let rec program_of_checked ck =
       IR.purpose = Some v.Lamada_check.v_purpose;
       IR.script_params =
         List.map (fun (n, t, _) -> (n, wire lctx t)) ck.Lamada_check.ck_params;
-      IR.check_policy = IR.Strict_lengths;
+      IR.check_policy = (if guards_on then IR.Strict_lengths else IR.Lenient_lengths);
       IR.source_path = sp0.filename;
       IR.fns;
       IR.body = core;
@@ -1972,7 +1981,12 @@ let compile_source ?requested_optimization ?params_sidecar ?debug_labels
   in
   try
     let (ck, _prog_sx) = pipeline () in
-    match program_of_checked ck with
+    let guards_on =
+      Option.fold ~none:true
+        ~some:(fun cp -> cp.Cabol_common.Check_policy.fault_guards)
+        cabol_checks
+    in
+    match program_of_checked ~guards_on ck with
     | Error ds -> Error ds
     | Ok prog ->
         let params =

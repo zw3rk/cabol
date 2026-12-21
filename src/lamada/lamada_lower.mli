@@ -1,6 +1,6 @@
 module IR = Cabol_backend.Cardano_ir
 
-val program_of_checked : Lamada_check.checked -> (IR.program, Cabol_backend.Diagnostic.t list) result
+val program_of_checked : ?guards_on:bool -> Lamada_check.checked -> (IR.program, Cabol_backend.Diagnostic.t list) result
 
 val compile_source :
   ?requested_optimization:Cabol_common.Optimization_level.t ->
