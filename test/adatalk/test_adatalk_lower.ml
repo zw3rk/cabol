@@ -1759,6 +1759,162 @@ let test_n6_decode_once _ =
         false ) ]
 
 
+(* R1: params shadowing an ivar must not corrupt [self] ivars, on the
+   non-inlined (fn_decl), inlined (block helper), and record entry
+   param paths. Contract [owner] is PKH1; the shadowing caller values
+   are PKH2 (datum beneficiary) / the datum record itself. *)
+let test_r1_ivar_isolation _ =
+  let pkh1 = Bytes.make 28 '1' and pkh2 = Bytes.make 28 '2' in
+  let sidecar =
+    "{\"params\":[{\"name\":\"owner\",\"data\":\"581c" ^ hex_of_bytes pkh1
+    ^ "\"}]}"
+  in
+  let hdr =
+    "Validator subclass: #Probe\n    instanceVariableNames: 'owner'\n    \
+     classVariableNames: ''\n    poolDictionaries: ''\n    \
+     category: 'AdaTalk-Examples'!\n"
+  in
+  let tail =
+    "!Probe methodsFor: 'datum'!\ndatumSpec\n\
+     ^ (RecordSpec named: #ProbeDatum tag: 0) field: #beneficiary type: \
+     #Pkh; yourself\n! !\n\
+     !Probe methodsFor: 'params'!\nparamsSpec\n\
+     ^ (ParamSpec named: #ProbeParams) param: #owner type: #Pkh; \
+     yourself\n! !\n"
+  in
+  let mk_src validate helpers =
+    hdr ^ "!Probe methodsFor: 'validation'!\n" ^ validate ^ "\n! !\n"
+    ^ helpers ^ tail
+  in
+  let datum = uC 0 [ uB pkh2 ] in
+  let run label src =
+    let arts =
+      compile_src ~params:("r1_params.json", sidecar) ~path:"probe.atalk" src
+    in
+    check_cases ~arts
+      [ ( label ^ " accepts contract owner",
+          spending_ctx datum ~sigs:[ pkh1 ] ~outs:[] ~range:full_range,
+          true );
+        ( label ^ " rejects caller/shadow value",
+          spending_ctx datum ~sigs:[ pkh2 ] ~outs:[] ~range:full_range,
+          false );
+        ( label ^ " rejects unsigned",
+          spending_ctx datum ~sigs:[] ~outs:[] ~range:full_range,
+          false ) ]
+  in
+  (* 1. non-inlined: [outer: owner] shadows the ivar across a fn_decl call *)
+  run "R1 non-inlined"
+    (mk_src
+       "validate: datum redeeming: redeemer\n    ^ self outer: datum beneficiary"
+       "!Probe methodsFor: 'helpers'!\nouter: owner\n    ^ self checkOwner\n! \
+        !\n!Probe methodsFor: 'helpers'!\ncheckOwner\n\
+        ^ (self txInfo) signedBy: owner\n! !\n");
+  (* 2. inlined block helper across a shadowing param *)
+  run "R1 inlined block"
+    (mk_src
+       "validate: datum redeeming: redeemer\n    ^ self outer: datum beneficiary"
+       "!Probe methodsFor: 'helpers'!\nouter: owner\n    ^ self checkOwner\n! \
+        !\n!Probe methodsFor: 'helpers'!\ncheckOwner\n\
+        ^ true and: [ (self txInfo) signedBy: owner ]\n! !\n");
+  (* 3. record entry param named [owner] (= the datum) shadows the ivar *)
+  run "R1 entry param non-inlined"
+    (mk_src
+       "validate: owner redeeming: redeemer\n    ^ self checkOwner"
+       "!Probe methodsFor: 'helpers'!\ncheckOwner\n\
+        ^ (self txInfo) signedBy: owner\n! !\n");
+  run "R1 entry param inlined"
+    (mk_src
+       "validate: owner redeeming: redeemer\n    ^ self checkOwner"
+       "!Probe methodsFor: 'helpers'!\ncheckOwner\n\
+        ^ true and: [ (self txInfo) signedBy: owner ]\n! !\n")
+
+(* R2: multi-purpose helpers using continuing-datum sends, a [super]
+   override of a purpose-gated method, and a cascaded purpose-gated
+   send must inline (no CIR-E-PURPOSE / CIR-E-TYPE under EDispatch). *)
+let test_r2_multipurpose_helpers _ =
+  let datum_tail =
+    "!Probe methodsFor: 'datum'!\ndatumSpec\n\
+     ^ (RecordSpec named: #ProbeDatum tag: 0) field: #x type: #Integer; \
+     yourself\n! !\n"
+  in
+  let mint_ctx =
+    ctx ~inputs:[] ~outputs:[] ~sigs:[] ~range:full_range
+      ~redeemer:(uC 0 []) ~si:scriptinfo_minting ()
+  in
+  (* 1. continuing-datum selectors on any receiver are purpose-gated *)
+  List.iter
+    (fun sel ->
+      let src =
+        probe_header
+        ^ "!Probe methodsFor: 'helpers'!\ncheckCont: d\n\
+           ^ (self txInfo) " ^ sel ^ " d\n! !\n"
+        ^ "!Probe methodsFor: 'validation'!\nvalidate: datum redeeming: \
+           redeemer\n    ^ self checkCont: datum\n! !\n"
+        ^ "!Probe methodsFor: 'minting'!\npolicy: redeemer\n    ^ true\n! !\n"
+        ^ datum_tail
+      in
+      let arts = compile_source_probe src in
+      let datum = uC 0 [ uI 5 ] in
+      let cont_out = txout (addr_script script_h) 1_000_000 [] (Some datum) in
+      let wrong_out =
+        txout (addr_script script_h) 1_000_000 [] (Some (uC 0 [ uI 6 ]))
+      in
+      let no_out = txout (addr_script script_h) 1_000_000 [] None in
+      check_cases ~arts
+        [ ( "R2 continuing " ^ sel ^ " accepts continuing output",
+            spending_ctx datum ~sigs:[] ~outs:[ cont_out ]
+              ~range:full_range,
+            true );
+          ( "R2 continuing " ^ sel ^ " rejects wrong datum",
+            spending_ctx datum ~sigs:[] ~outs:[ wrong_out ]
+              ~range:full_range,
+            false );
+          ( "R2 continuing " ^ sel ^ " rejects missing continuing output",
+            spending_ctx datum ~sigs:[] ~outs:[ no_out ] ~range:full_range,
+            false ) ])
+    [ "checkContinuingDatum:"; "continuesWith:"; "checkContinuing:" ];
+  (* 2. [super] override of a purpose-gated method resolves from the
+     superclass, not the overriding class *)
+  let super_src =
+    "Validator subclass: #Base\n    instanceVariableNames: ''\n    \
+     classVariableNames: ''\n    poolDictionaries: ''\n    \
+     category: 'AdaTalk-Examples'!\n\
+     Base subclass: #Probe\n    instanceVariableNames: ''\n    \
+     classVariableNames: ''\n    poolDictionaries: ''\n    \
+     category: 'AdaTalk-Examples'!\n\
+     !Base methodsFor: 'helpers'!\ncheckOwn\n\
+     ^ self ownScriptHash size = 28\n! !\n\
+     !Probe methodsFor: 'helpers'!\ncheckOwn\n    ^ super checkOwn\n! !\n\
+     !Probe methodsFor: 'validation'!\nvalidate: datum redeeming: \
+     redeemer\n    ^ self checkOwn\n! !\n\
+     !Probe methodsFor: 'minting'!\npolicy: redeemer\n    ^ true\n! !\n"
+    ^ datum_tail
+  in
+  let super_arts = compile_source_probe super_src in
+  check_cases ~arts:super_arts
+    [ ( "R2 super checkOwn spending accepts",
+        spending_ctx (uC 0 [ uI 5 ]) ~sigs:[] ~outs:[] ~range:full_range,
+        true );
+      ("R2 super checkOwn minting accepts", mint_ctx, true) ];
+  (* 3. cascaded purpose-gated send: every cascade message counts, and
+     cascading on [self] binds the real TRecord wire type *)
+  let casc_src =
+    probe_header
+    ^ "!Probe methodsFor: 'helpers'!\nnoop\n    ^ true\n! !\n"
+    ^ "!Probe methodsFor: 'helpers'!\ncheckOwn\n\
+       ^ (self noop; ownScriptHash) size = 28\n! !\n"
+    ^ "!Probe methodsFor: 'validation'!\nvalidate: datum redeeming: \
+       redeemer\n    ^ self checkOwn\n! !\n"
+    ^ "!Probe methodsFor: 'minting'!\npolicy: redeemer\n    ^ true\n! !\n"
+    ^ datum_tail
+  in
+  let casc_arts = compile_source_probe casc_src in
+  check_cases ~arts:casc_arts
+    [ ( "R2 cascade ownScriptHash spending accepts",
+        spending_ctx (uC 0 [ uI 5 ]) ~sigs:[] ~outs:[] ~range:full_range,
+        true );
+      ("R2 cascade ownScriptHash minting accepts", mint_ctx, true) ]
+
 let () =
   run_test_tt_main
     ("adatalk_lower" >:::
@@ -1789,4 +1945,6 @@ let () =
        "N2 sound fusion + IR fold counts" >:: test_n2_fusion;
        "N4 posix wire coercions" >:: test_n4_wire;
        "N5 multi-purpose helpers" >:: test_n5_multipurpose;
-       "N6 decodeAs single decode" >:: test_n6_decode_once ])
+       "N6 decodeAs single decode" >:: test_n6_decode_once;
+       "R1 ivar isolation under shadowing" >:: test_r1_ivar_isolation;
+       "R2 multi-purpose helper gating" >:: test_r2_multipurpose_helpers ])

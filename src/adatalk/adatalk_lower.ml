@@ -35,6 +35,10 @@ type lenv = {
   lenv_entry : bool;
   lenv_nom : (string * Ck.ty) list;
   lenv_ir : (string * IR.expr) list;
+  (* Unshadowed ivar bindings, isolated from [lenv_nom]/[lenv_ir] so
+     params/temps shadowing an ivar name cannot corrupt [self]. *)
+  lenv_ivars_nom : (string * Ck.ty) list;
+  lenv_ivars_ir : (string * IR.expr) list;
 }
 
 let tick lctx sp =
@@ -473,15 +477,17 @@ and lower_expr lctx env e =
       lower_cascade lctx env recv first_sel first_args rest e.e_span
 
 and self_tuple_expr lctx env sp cls =
+  (* R1: ivars are read STRICTLY from the isolated ivar bindings, never
+     from [lenv_nom]/[lenv_ir] where a param/temp may shadow the name. *)
   let ivars = Ck.all_ivars lctx.ck cls in
   let fields =
     List.map
       (fun (n, _) ->
         ( mangle n,
           wire_of_ty
-            (match List.assoc_opt n env.lenv_nom with
+            (match List.assoc_opt n env.lenv_ivars_nom with
             | Some t -> t
-            | None -> Ck.TyPrim "Integer") ))
+            | None -> ivar_ty lctx n) ))
       ivars
   in
   let self_ty =
@@ -494,8 +500,10 @@ and self_tuple_expr lctx env sp cls =
   let values =
     List.map
       (fun (n, _) ->
-        try lookup_ir env sp n
-        with Refuse _ -> default_ir lctx (Ck.TyPrim "Integer") sp ())
+        match List.assoc_opt n env.lenv_ivars_ir with
+        | Some (IR.EVar (v, _)) -> IR.EVar (v, sp)
+        | Some e -> e
+        | None -> default_ir lctx (ivar_ty lctx n) sp ())
       ivars
   in
   IR.EMakeRecord (self_ty, values, sp)
@@ -527,6 +535,11 @@ and purpose_gated_method lctx m =
   let ambient_sels =
     [ "datum"; "redeemer"; "ownScriptHash"; "ownPolicy"; "policyId" ]
   in
+  (* R2: continuing-datum sends emit [EOwnScriptHash] under the hood on
+     ANY receiver, so they are purpose-gated wherever they appear. *)
+  let continuing_sels =
+    [ "checkContinuingDatum:"; "continuesWith:"; "checkContinuing:" ]
+  in
   let rec gated_method mm =
     let key = (mm.m_class, mm.m_selector) in
     if Hashtbl.mem seen key then false
@@ -534,24 +547,38 @@ and purpose_gated_method lctx m =
       Hashtbl.replace seen key ();
       List.exists (gated_expr mm.m_class) mm.m_body
     end
+  and lookup_cls cls recv =
+    (* R2: [super] resolves from the superclass of [cls], never [cls]. *)
+    match recv.e_node with
+    | ESuper -> (
+        match Ck.class_chain lctx.ck cls with
+        | _ :: c2 :: _ -> c2.c_name
+        | _ -> cls)
+    | _ -> cls
   and self_gated cls recv sel =
     (match recv.e_node with ESelf | ESuper -> true | _ -> false)
     && (List.mem sel ambient_sels
-        || (match Ck.lookup_method lctx.ck cls sel with
+        || (match Ck.lookup_method lctx.ck (lookup_cls cls recv) sel with
             | Some sub -> gated_method sub
             | None -> false))
   and gated_expr cls e =
     match e.e_node with
     | ESend { recv; sel; args } ->
-        self_gated cls recv sel
+        List.mem sel continuing_sels
+        || self_gated cls recv sel
         || gated_expr cls recv
         || List.exists (gated_expr cls) args
     | ECascade { recv; first_sel; first_args; rest } ->
-        self_gated cls recv first_sel
+        List.mem first_sel continuing_sels
+        || self_gated cls recv first_sel
         || gated_expr cls recv
         || List.exists (gated_expr cls) first_args
         || List.exists
-             (fun (_, a, _) -> List.exists (gated_expr cls) a) rest
+             (fun (s, a, _) ->
+               List.mem s continuing_sels
+               || self_gated cls recv s
+               || List.exists (gated_expr cls) a)
+             rest
     | EBlockLit blk -> List.exists (gated_expr cls) blk.blk_body
     | EArrayLit xs -> List.exists (gated_expr cls) xs
     | EAssign (_, rhs) -> gated_expr cls rhs
@@ -572,7 +599,7 @@ and self_ty_wire lctx env cls =
       (fun (n, _) ->
         ( mangle n,
           wire_of_ty
-            (match List.assoc_opt n env.lenv_nom with
+            (match List.assoc_opt n env.lenv_ivars_nom with
             | Some t -> t
             | None -> ivar_ty lctx n) ))
       ivars
@@ -783,6 +810,17 @@ and lower_cascade lctx env recv first_sel first_args rest sp =
       let rv = fresh lctx "recv" in
       let synth = { e_paren = false; e_node = EVar rv; e_span = sp } in
       let recv_ir = lower_expr lctx env recv in
+      (* R2: [self] lowers to a [TRecord] tuple, not the [TOpaqueData]
+         wire of [TyClass _]; bind the cascade receiver at its real wire
+         type so the [ELet] type-checks against [self_tuple_expr]. *)
+      let recv_wire =
+        match recv.e_node with
+        | ESelf | ESuper -> self_ty_wire lctx env env.lenv_cls
+        | _ -> (
+            match recv_ty with
+            | Ck.TyClass c -> self_ty_wire lctx env c
+            | _ -> wire_of_ty recv_ty)
+      in
       let env' =
         { env with
           lenv_nom = (rv, recv_ty) :: env.lenv_nom;
@@ -805,7 +843,7 @@ and lower_cascade lctx env recv first_sel first_args rest sp =
                 seq envcur rest',
                 msp )
       in
-      IR.ELet (rv, wire_of_ty recv_ty, recv_ir, seq env' msgs, sp)
+      IR.ELet (rv, recv_wire, recv_ir, seq env' msgs, sp)
 
 and is_tx_recv lctx env r =
   (try ty_of lctx env r = Ck.TyPrim "Tx" with Refuse _ -> false)
@@ -2174,18 +2212,24 @@ and lower_user_send lctx env cls sel args sp =
           (pn, v, at, actual))
         m.m_params
     in
+    (* R1: seed the callee with the isolated ivar bindings only, never
+       the caller's [lenv_nom]/[lenv_ir] (dynamic capture of caller
+       params/temps by callee ivars). *)
     let env' =
       { env with
+        lenv_cls = m.m_class;
         lenv_nom =
           (List.map (fun (pn, _, at, _) -> (pn, at)) binders)
           @ List.map (fun t -> (t, Ck.TyAny)) m.m_temps
-          @ env.lenv_nom;
+          @ env.lenv_ivars_nom;
         lenv_ir =
           (List.map (fun (pn, v, _, _) -> (pn, IR.EVar (v, sp))) binders)
           @ List.map
               (fun t -> (t, default_ir lctx Ck.TyAny sp ()))
               m.m_temps
-          @ env.lenv_ir;
+          @ env.lenv_ivars_ir;
+        lenv_ivars_nom = env.lenv_ivars_nom;
+        lenv_ivars_ir = env.lenv_ivars_ir;
         lenv_entry = false }
     in
     let body = lower_stmts lctx env' m.m_body (default_ir lctx result_ty sp) in
@@ -2248,10 +2292,19 @@ and get_or_build_fn lctx caller_env m arg_tys result_ty =
       let self_var = fresh lctx "self" in
       let param_vars = List.map (fun p -> fresh lctx ("p" ^ p)) m.m_params in
       let ivars = Ck.all_ivars lctx.ck m.m_class in
-      (* N1: method params shadow ivars (checker order). *)
+      (* N1: method params shadow ivars (checker order in [nom]/[ir]).
+         R1: the ivar portion is also kept separately, unshadowed, for
+         [self_tuple_expr]. *)
+      let ivars_nom = List.map (fun (n, _) -> (n, ivar_ty lctx n)) ivars in
+      let ivars_ir =
+        List.mapi
+          (fun i (n, _) ->
+            (n, IR.EProject (IR.EVar (self_var, m.m_span), i, m.m_span)))
+          ivars
+      in
       let nom =
         List.combine m.m_params arg_tys
-        @ List.map (fun (n, _) -> (n, ivar_ty lctx n)) ivars
+        @ ivars_nom
         @ List.map (fun t -> (t, Ck.TyAny)) m.m_temps
       in
       let env0 =
@@ -2262,14 +2315,12 @@ and get_or_build_fn lctx caller_env m arg_tys result_ty =
           lenv_ir =
             List.combine m.m_params
               (List.map (fun v -> IR.EVar (v, m.m_span)) param_vars)
-            @ List.mapi
-                (fun i (n, _) ->
-                  ( n,
-                    IR.EProject (IR.EVar (self_var, m.m_span), i, m.m_span) ))
-                ivars
+            @ ivars_ir
             @ List.map
                 (fun t -> (t, default_ir lctx Ck.TyAny m.m_span ()))
-                m.m_temps }
+                m.m_temps;
+          lenv_ivars_nom = ivars_nom;
+          lenv_ivars_ir = ivars_ir }
       in
       let body = lower_stmts lctx env0 m.m_body (default_ir lctx result_ty m.m_span) in
       let self_wire = self_ty_wire lctx env0 m.m_class in
@@ -2311,10 +2362,22 @@ let entry_body_ir lctx m purpose =
       m.m_params
   in
   let ivars = Ck.all_ivars lctx.ck m.m_class in
-  (* N1: method params shadow ivars (checker order). *)
+  (* N1: method params shadow ivars (checker order in [nom]/[ir]).
+     R1: the ivar portion is also kept separately, unshadowed, for
+     [self_tuple_expr]. *)
+  let ivars_nom = List.map (fun (n, _) -> (n, ivar_ty lctx n)) ivars in
+  let ivars_ir =
+    List.map
+      (fun (n, _) ->
+        ( n,
+          match List.assoc_opt n (Ck.params_of lctx.ck |> List.map (fun (pn, _, _) -> (pn, pn))) with
+          | Some _ -> IR.EVar (n, sp0)
+          | None -> default_ir lctx (ivar_ty lctx n) sp0 ()))
+      ivars
+  in
   let nom =
     List.combine m.m_params param_tys
-    @ List.map (fun (n, _) -> (n, ivar_ty lctx n)) ivars
+    @ ivars_nom
     @ List.map (fun t -> (t, Ck.TyAny)) m.m_temps
   in
   let env0 =
@@ -2325,16 +2388,12 @@ let entry_body_ir lctx m purpose =
       lenv_ir =
         List.combine m.m_params
           (List.map (fun v -> IR.EVar (v, sp0)) param_vars)
-        @ List.map
-            (fun (n, _) ->
-              ( n,
-                match List.assoc_opt n (Ck.params_of lctx.ck |> List.map (fun (pn, _, _) -> (pn, pn))) with
-                | Some _ -> IR.EVar (n, sp0)
-                | None -> default_ir lctx (ivar_ty lctx n) sp0 ()))
-            ivars
+        @ ivars_ir
         @ List.map
             (fun t -> (t, default_ir lctx Ck.TyAny sp0 ()))
-            m.m_temps }
+            m.m_temps;
+      lenv_ivars_nom = ivars_nom;
+      lenv_ivars_ir = ivars_ir }
   in
   let core_bool = lower_stmts lctx env0 m.m_body (fun () -> IR.EBool (false, sp0)) in
   let core = IR.ERequire (core_bool, sp0) in
