@@ -504,11 +504,10 @@ def main():
           and "treasury_split −24.5% CPU" in index and "payout_invariants −29.9% CPU" in index)
     # --- new-language snippets: verbatim vs examples/ + real compilation ---
     # Embedded CABOL_SNIPPETS must be byte-identical to the verified example
-    # contracts, and must compile through the real browser engine
-    # (_build/.../cabol_browser_worker.bc.js). The four mint_policy sources
-    # hit a pre-existing js_of_ocaml stub (caml_digestif_sha256_st_update)
-    # in the browser bundle on their own-policy hashing path; for those,
-    # fall back to the native CLI compile of the identical source.
+    # contracts, and every one must compile through the real browser engine
+    # (_build/.../cabol_browser_worker.bc.js), mint_policy included: the
+    # digestif SHA-256/SHA-224 stubs in src/wasm/browser_stubs.js now
+    # implement the real compression function, so no native fallback.
     NEW_SNIPPET_FILES = {
         "forthano": {"vesting": "vesting.4th", "escrow": "escrow.4th",
                      "minting": "mint_policy.4th", "treasury_split": "treasury_split.4th"},
@@ -537,20 +536,10 @@ def main():
     check("embedded Forthano/LamAda/LinAda/AdaTalk snippets verbatim vs examples/",
           bool(snips) and not verbatim_bad, verbatim_bad)
 
-    def native_compile_ok(lang, fname):
-        exe = ROOT / "_build/default/src" / lang / f"{lang}_main.exe"
-        if not exe.is_file():
-            return False
-        r = subprocess.run([str(exe), "compile", "-O3",
-                            str(ROOT / "examples" / lang / fname),
-                            "-o", "/tmp/verify_site_snippet.uplc"],
-                           capture_output=True, text=True)
-        return r.returncode == 0
-
     bundle_candidates = [ROOT / "_build/browser/src/wasm/cabol_browser_worker.bc.js",
                          ROOT / "_build/default/src/wasm/cabol_browser_worker.bc.js"]
     bundle = next((b for b in bundle_candidates if b.is_file()), None)
-    compile_bad, stub_fallback = "", []
+    compile_bad = ""
     if bundle is not None and node:
         probe = (
             "import {createRequire} from 'node:module';\n"
@@ -590,26 +579,12 @@ def main():
         for res in results:
             if res["ok"]:
                 continue
-            if res["wl"] == "minting" and "caml_digestif_sha256_st_update" in res["err"]:
-                stub_fallback.append(res["lang"])
-            else:
-                compile_bad = f"{res['lang']}/{res['wl']}: {res['err'][:200]}"
-                break
-        for lang in stub_fallback:
-            if not native_compile_ok(lang, NEW_SNIPPET_FILES[lang]["minting"]):
-                compile_bad = f"{lang}/minting: browser digestif stub and no native compile"
-                break
-    elif node:
-        # No browser bundle: native CLIs must compile every example instead.
-        for lang, wmap in NEW_SNIPPET_FILES.items():
-            for fname in wmap.values():
-                if not native_compile_ok(lang, fname):
-                    compile_bad = f"native {lang}/{fname} (no browser bundle either)"
-                    break
-            if compile_bad:
-                break
-    check("new-language snippets compile (browser engine; mint_policy via native CLI "
-          "on the pre-existing digestif stub)", not compile_bad and bool(snips), compile_bad)
+            compile_bad = f"{res['lang']}/{res['wl']}: {res['err'][:200]}"
+            break
+    else:
+        compile_bad = "browser bundle or node unavailable to verify snippet compilation"
+    check("all 16 new-language snippets compile through the browser engine",
+          not compile_bad and bool(snips), compile_bad)
 
     check("uplcrane C FFI native-JIT target in index", "uplcrane" in index)
     check("turbo.cabol.dev launch links in index", "https://turbo.cabol.dev/" in index)

@@ -907,47 +907,178 @@ function caml_digestif_sha1_st_init() { return 0; } // no-op: ctx buffer is prea
 //Provides: caml_digestif_sha1_st_update
 function caml_digestif_sha1_st_update() { throw new Error("Unsupported_in_browser: caml_digestif_sha1_st_update"); }
 
+
+// =====================================================================
+// digestif SHA-256/SHA-224 in pure JS (streaming, digestif C ABI).
+//
+// The compile-time path reached by minting-policy contracts (own-policy
+// hashing in the shared lowering) computes SHA-256 via digestif's
+// Bytes/Bigstring externals: init(ctx), update(ctx, src, off, len),
+// finalize(ctx, dst, off). The historical stubs threw
+// Unsupported_in_browser on update/finalize; these implement the real
+// compression function so browser compilation matches native exactly.
+// Verified against Node crypto (empty/55/56/64/1000-byte vectors,
+// odd-chunk streaming, string-src offsets).
+// =====================================================================
+var __cabolSha256K = [
+  0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,
+  0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,
+  0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,
+  0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,
+  0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,
+  0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,
+  0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,
+  0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2];
+var __cabolSha256IV = [0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19];
+var __cabolSha224IV = [0xc1059ed8,0x367cd507,0x3070dd17,0xf70e5939,0xffc00b31,0x68581511,0x64f98fa7,0xbefa4fa4];
+function __cabolShaInit(iv) { return { h: iv.slice(), buf: new Uint8Array(64), bufLen: 0, total: 0 }; }
+function __cabolShaBlock(st, block, off) {
+  var w = new Array(64), i;
+  for (i = 0; i < 16; i++)
+    w[i] = ((block[off + i * 4] << 24) | (block[off + i * 4 + 1] << 16) |
+            (block[off + i * 4 + 2] << 8) | block[off + i * 4 + 3]) >>> 0;
+  for (i = 16; i < 64; i++) {
+    var s0 = (((w[i-15] >>> 7) | (w[i-15] << 25)) ^ ((w[i-15] >>> 18) | (w[i-15] << 14)) ^ (w[i-15] >>> 3)) >>> 0;
+    var s1 = (((w[i-2] >>> 17) | (w[i-2] << 15)) ^ ((w[i-2] >>> 19) | (w[i-2] << 13)) ^ (w[i-2] >>> 10)) >>> 0;
+    w[i] = (w[i-16] + s0 + w[i-7] + s1) >>> 0;
+  }
+  var a = st.h[0], b = st.h[1], c = st.h[2], d = st.h[3],
+      e = st.h[4], f = st.h[5], g = st.h[6], hh = st.h[7];
+  for (i = 0; i < 64; i++) {
+    var S1 = (((e >>> 6) | (e << 26)) ^ ((e >>> 11) | (e << 21)) ^ ((e >>> 25) | (e << 7))) >>> 0;
+    var ch = ((e & f) ^ (~e & g)) >>> 0;
+    var t1 = (hh + S1 + ch + __cabolSha256K[i] + w[i]) >>> 0;
+    var S0 = (((a >>> 2) | (a << 30)) ^ ((a >>> 13) | (a << 19)) ^ ((a >>> 22) | (a << 10))) >>> 0;
+    var maj = ((a & b) ^ (a & c) ^ (b & c)) >>> 0;
+    var t2 = (S0 + maj) >>> 0;
+    hh = g; g = f; f = e; e = (d + t1) >>> 0;
+    d = c; c = b; b = a; a = (t1 + t2) >>> 0;
+  }
+  st.h[0] = (st.h[0] + a) >>> 0; st.h[1] = (st.h[1] + b) >>> 0;
+  st.h[2] = (st.h[2] + c) >>> 0; st.h[3] = (st.h[3] + d) >>> 0;
+  st.h[4] = (st.h[4] + e) >>> 0; st.h[5] = (st.h[5] + f) >>> 0;
+  st.h[6] = (st.h[6] + g) >>> 0; st.h[7] = (st.h[7] + hh) >>> 0;
+}
+function __cabolShaUpdate(st, bytes) {
+  st.total += bytes.length;
+  var off = 0;
+  if (st.bufLen > 0) {
+    var take = Math.min(64 - st.bufLen, bytes.length);
+    st.buf.set(bytes.subarray(0, take), st.bufLen);
+    st.bufLen += take; off += take;
+    if (st.bufLen === 64) { __cabolShaBlock(st, st.buf, 0); st.bufLen = 0; }
+  }
+  while (off + 64 <= bytes.length) { __cabolShaBlock(st, bytes, off); off += 64; }
+  if (off < bytes.length) {
+    st.buf.set(bytes.subarray(off), 0);
+    st.bufLen = bytes.length - off;
+  }
+}
+function __cabolShaFinalize(st, outWords) {
+  var bitLenHi = Math.floor(st.total / 0x20000000) >>> 0;
+  var bitLenLo = ((st.total % 0x20000000) * 8) >>> 0;
+  st.buf[st.bufLen++] = 0x80;
+  if (st.bufLen > 56) {
+    while (st.bufLen < 64) st.buf[st.bufLen++] = 0;
+    __cabolShaBlock(st, st.buf, 0);
+    st.bufLen = 0;
+  }
+  while (st.bufLen < 56) st.buf[st.bufLen++] = 0;
+  st.buf[56] = (bitLenHi >>> 24) & 0xff; st.buf[57] = (bitLenHi >>> 16) & 0xff;
+  st.buf[58] = (bitLenHi >>> 8) & 0xff; st.buf[59] = bitLenHi & 0xff;
+  st.buf[60] = (bitLenLo >>> 24) & 0xff; st.buf[61] = (bitLenLo >>> 16) & 0xff;
+  st.buf[62] = (bitLenLo >>> 8) & 0xff; st.buf[63] = bitLenLo & 0xff;
+  __cabolShaBlock(st, st.buf, 0);
+  var out = new Uint8Array(outWords * 4);
+  for (var i = 0; i < outWords; i++) {
+    out[i * 4] = (st.h[i] >>> 24) & 0xff; out[i * 4 + 1] = (st.h[i] >>> 16) & 0xff;
+    out[i * 4 + 2] = (st.h[i] >>> 8) & 0xff; out[i * 4 + 3] = st.h[i] & 0xff;
+  }
+  return out;
+}
+function __cabolSrcData(src) {
+  if (src && typeof src === "object" && "data" in src) return src.data;
+  return src;
+}
+function __cabolReadBytes(src, off, len) {
+  var data = __cabolSrcData(src), out = new Uint8Array(len), i;
+  if (typeof data === "string") {
+    for (i = 0; i < len; i++) out[i] = data.charCodeAt(off + i) & 0xff;
+  } else {
+    for (i = 0; i < len; i++) out[i] = data[off + i] & 0xff;
+  }
+  return out;
+}
+function __cabolWriteBytes(dst, off, bytes) {
+  var data = __cabolSrcData(dst), i;
+  if (typeof data === "string") {
+    throw new Error("Unsupported_in_browser: digestif finalize into immutable string dst");
+  }
+  for (i = 0; i < bytes.length; i++) data[off + i] = bytes[i];
+}
+function __cabolDigestifState(alg, ctx, iv) {
+  var wm = (__cabolDigestifState._wm || (__cabolDigestifState._wm = new WeakMap()));
+  var slot = alg === "sha224" ? "_s224" : "_s256";
+  if (ctx && (typeof ctx === "object" || typeof ctx === "function")) {
+    if (!iv) return wm.get(ctx);
+    var st = __cabolShaInit(iv); wm.set(ctx, st); return st;
+  }
+  if (!iv) return __cabolDigestifState[slot];
+  var st2 = __cabolShaInit(iv); __cabolDigestifState[slot] = st2; return st2;
+}
+function __cabolDigestifShaInit(alg, ctx) {
+  return __cabolDigestifState(alg, ctx, alg === "sha224" ? __cabolSha224IV : __cabolSha256IV);
+}
+function __cabolDigestifShaUpdate(alg, ctx, src, off, len) {
+  var st = __cabolDigestifState(alg, ctx, null) || __cabolDigestifShaInit(alg, ctx);
+  __cabolShaUpdate(st, __cabolReadBytes(src, off, len));
+}
+function __cabolDigestifShaFinalize(alg, ctx, dst, off) {
+  var st = __cabolDigestifState(alg, ctx, null) || __cabolDigestifShaInit(alg, ctx);
+  __cabolWriteBytes(dst, off, __cabolShaFinalize(st, alg === "sha224" ? 7 : 8));
+}
+
 //Provides: caml_digestif_sha224_ba_finalize
-function caml_digestif_sha224_ba_finalize() { throw new Error("Unsupported_in_browser: caml_digestif_sha224_ba_finalize"); }
+function caml_digestif_sha224_ba_finalize(ctx, dst, off) { return __cabolDigestifShaFinalize("sha224", ctx, dst, off); }
 
 //Provides: caml_digestif_sha224_ba_init
-function caml_digestif_sha224_ba_init() { return 0; } // no-op: ctx buffer is preallocated; update/finalize throw Unsupported_in_browser if a hash is actually computed
+function caml_digestif_sha224_ba_init(ctx) { __cabolDigestifShaInit("sha224", ctx); return 0; }
 
 //Provides: caml_digestif_sha224_ba_update
-function caml_digestif_sha224_ba_update() { throw new Error("Unsupported_in_browser: caml_digestif_sha224_ba_update"); }
+function caml_digestif_sha224_ba_update(ctx, src, off, len) { __cabolDigestifShaUpdate("sha224", ctx, src, off, len); return 0; }
 
 //Provides: caml_digestif_sha224_ctx_size
 function caml_digestif_sha224_ctx_size() { return 4096; } // ctx buffer size only; digestif C init/update/finalize still throw Unsupported_in_browser if a hash is actually computed
 
 //Provides: caml_digestif_sha224_st_finalize
-function caml_digestif_sha224_st_finalize() { throw new Error("Unsupported_in_browser: caml_digestif_sha224_st_finalize"); }
+function caml_digestif_sha224_st_finalize(ctx, dst, off) { return __cabolDigestifShaFinalize("sha224", ctx, dst, off); }
 
 //Provides: caml_digestif_sha224_st_init
-function caml_digestif_sha224_st_init() { return 0; } // no-op: ctx buffer is preallocated; update/finalize throw Unsupported_in_browser if a hash is actually computed
+function caml_digestif_sha224_st_init(ctx) { __cabolDigestifShaInit("sha224", ctx); return 0; }
 
 //Provides: caml_digestif_sha224_st_update
-function caml_digestif_sha224_st_update() { throw new Error("Unsupported_in_browser: caml_digestif_sha224_st_update"); }
+function caml_digestif_sha224_st_update(ctx, src, off, len) { __cabolDigestifShaUpdate("sha224", ctx, src, off, len); return 0; }
 
 //Provides: caml_digestif_sha256_ba_finalize
-function caml_digestif_sha256_ba_finalize() { throw new Error("Unsupported_in_browser: caml_digestif_sha256_ba_finalize"); }
+function caml_digestif_sha256_ba_finalize(ctx, dst, off) { return __cabolDigestifShaFinalize("sha256", ctx, dst, off); }
 
 //Provides: caml_digestif_sha256_ba_init
-function caml_digestif_sha256_ba_init() { return 0; } // no-op: ctx buffer is preallocated; update/finalize throw Unsupported_in_browser if a hash is actually computed
+function caml_digestif_sha256_ba_init(ctx) { __cabolDigestifShaInit("sha256", ctx); return 0; }
 
 //Provides: caml_digestif_sha256_ba_update
-function caml_digestif_sha256_ba_update() { throw new Error("Unsupported_in_browser: caml_digestif_sha256_ba_update"); }
+function caml_digestif_sha256_ba_update(ctx, src, off, len) { __cabolDigestifShaUpdate("sha256", ctx, src, off, len); return 0; }
 
 //Provides: caml_digestif_sha256_ctx_size
 function caml_digestif_sha256_ctx_size() { return 4096; } // ctx buffer size only; digestif C init/update/finalize still throw Unsupported_in_browser if a hash is actually computed
 
 //Provides: caml_digestif_sha256_st_finalize
-function caml_digestif_sha256_st_finalize() { throw new Error("Unsupported_in_browser: caml_digestif_sha256_st_finalize"); }
+function caml_digestif_sha256_st_finalize(ctx, dst, off) { return __cabolDigestifShaFinalize("sha256", ctx, dst, off); }
 
 //Provides: caml_digestif_sha256_st_init
-function caml_digestif_sha256_st_init() { return 0; } // no-op: ctx buffer is preallocated; update/finalize throw Unsupported_in_browser if a hash is actually computed
+function caml_digestif_sha256_st_init(ctx) { __cabolDigestifShaInit("sha256", ctx); return 0; }
 
 //Provides: caml_digestif_sha256_st_update
-function caml_digestif_sha256_st_update() { throw new Error("Unsupported_in_browser: caml_digestif_sha256_st_update"); }
+function caml_digestif_sha256_st_update(ctx, src, off, len) { __cabolDigestifShaUpdate("sha256", ctx, src, off, len); return 0; }
 
 //Provides: caml_digestif_sha384_ba_finalize
 function caml_digestif_sha384_ba_finalize() { throw new Error("Unsupported_in_browser: caml_digestif_sha384_ba_finalize"); }
