@@ -1,0 +1,33 @@
+% Treasury split (SPADA shootout ABI parity): seller signs on both
+% arms; Release pays seller >= pot - (pot*feeBps)/10000 (feeBps is
+% range-guarded 0..10000); Refund also needs the fee-target's
+% signature and validity starting strictly after the deadline.
+:- module(treasury_split, [spend/1]).
+:- use_module(cardano_plutus_v3).
+
+:- data treasury_datum/3 = [treasury(integer, pkh, pkh) -> constr(0)].
+:- data treasury_action/0 = [
+     release(integer) -> constr(0),
+     refund(posix_time) -> constr(1)
+   ].
+
+:- mode(spend(in), semidet).
+spend(script_context(Tx, Redeemer, spending_script(_OwnRef, just(RawDatum)))) :-
+    decode_data(RawDatum, Datum),
+    decode_data(Redeemer, Action),
+    settles(Tx, Datum, Action).
+
+settles(Tx, treasury(Pot, _FeeTarget, Seller), release(FeeBps)) :-
+    tx_signed_by(Tx, Seller),
+    FeeBps >= 0,
+    FeeBps =< 10000,
+    Fee is (Pot * FeeBps) // 10000,
+    lovelace_paid_to(Tx, Seller, Paid),
+    Paid >= Pot - Fee.
+settles(Tx, treasury(_Pot, FeeTarget, Seller), refund(Deadline)) :-
+    tx_signed_by(Tx, Seller),
+    tx_signed_by(Tx, FeeTarget),
+    validity_starts_after(Tx, Deadline).
+
+lovelace_paid_to(Tx, Who, Total) :-
+    sum_all(Ada, (tx_output(Tx, _Idx, Out), out_pkh(Out, Who), out_lovelace(Out, Ada)), Total).

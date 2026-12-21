@@ -450,7 +450,7 @@ and lower_field ctx env base fname whole =
                { IR.arm_tag = arm.ai_tag; IR.binders; arm_body = body }) i.ti_arms
            in
            ent (IR.EMatchVariant (bent.e_ir, arms, sp)) fw fty)
-  | Some i when i.ti_kind = Record ->
+  | Some i when i.ti_kind = Record && bent.e_sty <> "tx_out" ->
       let rec_ir =
         if IR.equal_ty bent.e_ty i.ti_wire then bent.e_ir
         else IR.EUnop (IR.DecodeData i.ti_wire, bent.e_ir, sp)
@@ -469,6 +469,7 @@ and lower_field ctx env base fname whole =
             | "payment_pkh" -> ent (IR.ETxOutProj (IR.OutPaymentPkh, bent.e_ir, sp)) IR.TBytes "pub_key_hash"
             | "script_hash" -> ent (IR.ETxOutProj (IR.OutScriptHash, bent.e_ir, sp)) IR.THash28 "script_hash"
             | "lovelace" -> ent (IR.ETxOutProj (IR.OutLovelace, bent.e_ir, sp)) IR.TInt "lovelace"
+            | "inline_datum" -> ent (IR.ETxOutProj (IR.OutInlineDatum, bent.e_ir, sp)) IR.TOpaqueData "opaque_data"
             | _ -> diag ctx "SPADA-E-FIELD" ("Tx_Out has no field " ^ fname) sp;
                    ent (IR.EReject (IR.TOpaqueData, "spada: bad tx_out field", sp)) IR.TOpaqueData "unknown")
        | "tx_in" ->
@@ -1004,6 +1005,31 @@ let lower_builtin ctx env (b : Spada_prelude.builtin) args whole =
                      fold_body = body }, sp)
        in
        ent (IR.ELet (wv, who.e_ty, who.e_ir, fold, sp)) IR.TInt "lovelace"
+   | "paid_asset" ->
+       let who = arg_en "who" and pol = arg_en "pol" and tok = arg_en "tok" in
+       let wv = fresh ctx "pawho" and pv = fresh ctx "papol" and tv = fresh ctx "patok" in
+       let acc = fresh ctx "paacc" and el = fresh ctx "pael" and ix = fresh ctx "paix" in
+       let body =
+         IR.EBinop (IR.Add, IR.EVar (acc, sp),
+           IR.EIf (IR.ETxOutProj (IR.OutPaysPkh (IR.EVar (wv, sp)), IR.EVar (el, sp), sp),
+             IR.ETxOutProj (IR.OutAsset { policy = IR.EVar (pv, sp); token = IR.EVar (tv, sp) }, IR.EVar (el, sp), sp),
+             IR.EInt (Z.zero, sp), sp), sp)
+       in
+       let fold =
+         IR.EFold ({ IR.fold_coll = IR.TxOutputs; fold_acc_ty = IR.TInt;
+                     fold_acc_init = IR.EInt (Z.zero, sp); fold_acc = acc;
+                     fold_elem = el; fold_index = ix; fold_pred = None;
+                     fold_body = body }, sp)
+       in
+       ent (IR.ELet (wv, who.e_ty, who.e_ir,
+              IR.ELet (pv, pol.e_ty, pol.e_ir,
+                IR.ELet (tv, tok.e_ty, tok.e_ir, fold, sp), sp), sp)) IR.TInt "integer"
+   | "output_asset" ->
+       let out = arg_en "out" and pol = arg_en "pol" and tok = arg_en "tok" in
+       ent (IR.ETxOutProj (IR.OutAsset { policy = pol.e_ir; token = tok.e_ir }, out.e_ir, sp)) IR.TInt "integer"
+   | "output_pays_script" ->
+       let out = arg_en "out" and who = arg_en "who" in
+       ent (IR.ETxOutProj (IR.OutPaysScript who.e_ir, out.e_ir, sp)) IR.TBool "boolean"
    | "value_of" ->
        let pol = arg_en "pol" and tok = arg_en "tok" in
        ent (IR.EMintQty (pol.e_ir, tok.e_ir, sp)) IR.TInt "integer"
@@ -1048,9 +1074,21 @@ let rec lower_apply ctx env prefix args whole =
         (match args with
          | [ a ] ->
              let ae = lower_expr ctx env a.arg_expr in
-             let v = fresh ctx "conv" in
-             let rest = wrap_boundary ctx env ln a.arg_expr (IR.EVar (v, sp)) in
-             ent (IR.ELet (v, ae.e_ty, ae.e_ir, rest, sp)) ae.e_ty ln
+             let decode_needed =
+               match type_info ctx ln with
+               | Some i ->
+                   (i.ti_kind = Record || i.ti_kind = Discriminated)
+                   && ae.e_ty = IR.TOpaqueData
+               | None -> false
+             in
+             if decode_needed then
+               let w = wire_ty_of ctx.ck ln in
+               ent (IR.EUnop (IR.DecodeData w, ae.e_ir, sp)) w ln
+             else begin
+               let v = fresh ctx "conv" in
+               let rest = wrap_boundary ctx env ln a.arg_expr (IR.EVar (v, sp)) in
+               ent (IR.ELet (v, ae.e_ty, ae.e_ir, rest, sp)) ae.e_ty ln
+             end
          | _ ->
              diag ctx "SPADA-E-CONVERT" "type conversion takes one argument" sp;
              ent (IR.EReject (IR.TInt, "spada: bad conversion", sp)) IR.TInt ln))

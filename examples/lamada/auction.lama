@@ -1,0 +1,103 @@
+;; English auction (CU-005 shootout ABI): datum Constr 0 [seller,
+;; policy, token, minBid, deadline, topBid] with topBid SomeBid(Bid)
+;; tag 0 / NoBid tag 1; redeemer PlaceBid(bidder, amount) tag 0 /
+;; CloseAuction tag 1. PlaceBid: bidder signed, before deadline,
+;; outbids (and refunds) any previous bid, and exactly one
+;; continuing output at the own script carries >= amount lovelace,
+;; >= 1 auction token, and the next datum inline. Close: at/after
+;; deadline, (seller or winner signed), seller paid the winning
+;; amount, winner paid >= 1 token (no bids: seller signed and paid
+;; >= 1 token).
+(module auction
+  (define-record bid 0
+    (bidder pkh) (amount lovelace))
+  (define-variant opt-bid
+    (some-bid 0 (current bid))
+    (no-bid 1))
+  (define-record auction-datum 0
+    (seller pkh) (policy policy-id) (token asset-name)
+    (min-bid lovelace) (deadline posix-time) (top opt-bid))
+  (define-variant auction-action
+    (place-bid 0 (bidder pkh) (amount lovelace))
+    (close-auction 1))
+
+  (define (paid-asset (who pkh) (pol policy-id) (tok asset-name))
+    (fold-outputs
+      (lambda (o acc)
+        (if (tx-out-pays-pkh? o who)
+            (+ acc (value-qty (tx-out-value o) pol tok))
+            acc))
+      0))
+
+  (define (next-ok? (inline data) (datum auction-datum) (bidder pkh) (amount lovelace))
+    (and (= (unconstr-tag inline) 0)
+         (let ((f (unconstr-fields inline)))
+           (and (bytes=? (unbdata (list-ref f 0))
+                         (pkh->bytes (auction-datum-seller datum)))
+                (bytes=? (unbdata (list-ref f 1))
+                         (policy-id->bytes (auction-datum-policy datum)))
+                (bytes=? (unbdata (list-ref f 2))
+                         (asset-name->bytes (auction-datum-token datum)))
+                (= (unidata (list-ref f 3))
+                   (lovelace->int (auction-datum-min-bid datum)))
+                (= (unidata (list-ref f 4))
+                   (posix->int (auction-datum-deadline datum)))
+                (let ((top (list-ref f 5)))
+                  (and (= (unconstr-tag top) 0)
+                       (let ((bf (unconstr-fields
+                                   (list-ref (unconstr-fields top) 0))))
+                         (and (bytes=? (unbdata (list-ref bf 0))
+                                       (pkh->bytes bidder))
+                              (= (unidata (list-ref bf 1))
+                                 (lovelace->int amount))))))))))
+
+  (define (continuing-ok? (datum auction-datum) (bidder pkh) (amount lovelace))
+    (and (= (fold-outputs
+              (lambda (o acc)
+                (if (tx-out-pays-script? o (own-script-hash))
+                    (+ acc 1)
+                    acc))
+              0)
+            1)
+         (any? (lambda (o)
+                 (and (tx-out-pays-script? o (own-script-hash))
+                      (>= (tx-out-lovelace o) amount)
+                      (>= (value-qty (tx-out-value o)
+                                     (auction-datum-policy datum)
+                                     (auction-datum-token datum))
+                          1)
+                      (next-ok? (tx-out-inline-datum o)
+                                datum bidder amount)))
+               (tx/outputs))))
+
+  (define-validator auction spending
+    ((datum auction-datum) (redeemer auction-action))
+    (match redeemer
+      ((place-bid bidder amount)
+       (and (signed-by? bidder)
+            (ends-before? (auction-datum-deadline datum))
+            (match (auction-datum-top datum)
+              ((some-bid cur)
+               (and (> amount (bid-amount cur))
+                    (>= (paid-to (bid-bidder cur)) (bid-amount cur))))
+              ((no-bid)
+               (>= amount (auction-datum-min-bid datum))))
+            (continuing-ok? datum bidder amount)))
+      ((close-auction)
+       (and (starts-at-or-after? (auction-datum-deadline datum))
+            (match (auction-datum-top datum)
+              ((some-bid cur)
+               (and (or (signed-by? (auction-datum-seller datum))
+                        (signed-by? (bid-bidder cur)))
+                    (>= (paid-to (auction-datum-seller datum))
+                        (bid-amount cur))
+                    (>= (paid-asset (bid-bidder cur)
+                                    (auction-datum-policy datum)
+                                    (auction-datum-token datum))
+                        1)))
+              ((no-bid)
+               (and (signed-by? (auction-datum-seller datum))
+                    (>= (paid-asset (auction-datum-seller datum)
+                                    (auction-datum-policy datum)
+                                    (auction-datum-token datum))
+                        1)))))))))

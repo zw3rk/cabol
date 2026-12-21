@@ -9,4 +9,4 @@
  (public_name lamada)
  (modules lamada_main)
  (libraries cabol.lamada cabol.backend cabol.common cabol.kernel cabol.uplc
-   cabol.testing unix yojson))
+   cabol.testing cabol.blaster unix yojson))

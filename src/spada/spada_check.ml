@@ -187,6 +187,10 @@ let rec compatible t ~expected ~source ~expr:_expr e =
        | _, None -> false)
   else if is_literal_int e then int_like t expected
   else if (match e.e_node with E_str _ -> true | _ -> false) then expected = "byte_array"
+  else if source = "opaque_data" then
+    (match find_type t expected with
+     | Some ei -> ei.ti_kind = Record || ei.ti_kind = Discriminated
+     | None -> false)
   else (
     match find_type t expected, find_type t source with
     | Some ei, Some si ->

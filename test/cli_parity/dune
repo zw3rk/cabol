@@ -1,0 +1,18 @@
+; CLI parity: <lang> test and <lang> blaster for forthano/lamada/linada/adatalk.
+(test
+ (name test_cli_parity)
+ (libraries unix ounit2)
+ (modules test_cli_parity)
+ (deps
+  ../../src/forthano/forthano_main.exe
+  ../../src/lamada/lamada_main.exe
+  ../../src/linada/linada_main.exe
+  ../../src/adatalk/adatalk_main.exe)
+ (action
+  (chdir %{workspace_root}
+   (setenv CLI_PARITY_FORTHANO_EXE %{dep:../../src/forthano/forthano_main.exe}
+    (setenv CLI_PARITY_LAMADA_EXE %{dep:../../src/lamada/lamada_main.exe}
+     (setenv CLI_PARITY_LINADA_EXE %{dep:../../src/linada/linada_main.exe}
+      (setenv CLI_PARITY_ADATALK_EXE %{dep:../../src/adatalk/adatalk_main.exe}
+       (setenv OUNIT_RUNNER sequential
+        (run %{test})))))))))

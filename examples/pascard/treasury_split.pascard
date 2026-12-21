@@ -1,0 +1,68 @@
+{ Treasury split (SPADA shootout ABI parity).
+  Datum    Constr 0 [Pot : Lovelace; FeeTarget, Seller : pkh28]
+  Redeemer Release [constr 0] (FeeBps : integer)
+         | Refund  [constr 1] (Deadline : TPosixTime)
+  The seller signs on BOTH arms. Release pays the seller at least
+  Pot - (Pot * FeeBps div 10000) (truncating division; FeeBps is
+  range-guarded 0..10000). Refund also needs the fee-target's
+  signature and a validity range starting strictly after Deadline. }
+program TreasurySplit;
+uses PlutusV3;
+plutus v3;
+
+type
+  TTreasuryDatum = record [constr 0]
+    Pot       : Lovelace;
+    FeeTarget : TPubKeyHash;
+    Seller    : TPubKeyHash;
+  end;
+
+  TTreasuryAction = (
+    Release [constr 0] (FeeBps : Integer),
+    Refund  [constr 1] (Deadline : TPosixTime)
+  );
+
+function LovelacePaidTo(const Tx: TTxInfo; const Who: TPubKeyHash): Lovelace;
+var
+  Out   : TTxOut;
+  Total : Lovelace;
+begin
+  Total := 0;
+  for Out in Tx.Outputs do
+    if Out.PaymentKey = SomeKey(Who) then
+      Total := Total + Out.Lovelace;
+  LovelacePaidTo := Total
+end;
+
+params Ctx: TScriptContext;
+
+var
+  Spend  : TSpendingScript;
+  Datum  : TTreasuryDatum;
+  Action : TTreasuryAction;
+
+begin
+  Spend  := Ctx.ScriptInfo as TSpendingScript;
+  Datum  := Spend.Datum as TTreasuryDatum;
+  Action := Ctx.Redeemer as TTreasuryAction;
+
+  case Action of
+    Release(FeeBps):
+      begin
+        require(SignedBy(Ctx.TxInfo, Datum.Seller));
+        require(FeeBps >= 0);
+        require(FeeBps <= 10000);
+        require(LovelacePaidTo(Ctx.TxInfo, Datum.Seller)
+                >= Datum.Pot - (Datum.Pot * FeeBps div 10000));
+        accept
+      end;
+
+    Refund(Deadline):
+      begin
+        require(SignedBy(Ctx.TxInfo, Datum.Seller));
+        require(SignedBy(Ctx.TxInfo, Datum.FeeTarget));
+        require(StartsAfter(Ctx.TxInfo.Validity, Deadline));
+        accept
+      end
+  end
+end.

@@ -1,4 +1,4 @@
-(** Standalone [forthano] CLI: [compile|check|eval|run|cost].
+(** Standalone [forthano] CLI: [compile|check|eval|run|cost|test|blaster].
     Executable-only deps ([unix]/[yojson]) live here so [cabol.forthano]
     stays browser-clean. [--params sidecar.json] applies a SUB-PARAM-1
     deployment sidecar through [Cabol_backend.Apply_params] (the
@@ -176,10 +176,69 @@ let inputs_of opts =
   { CE.datum = data opts.datum; redeemer = data opts.redeemer;
     context = data opts.context }
 
+let level_string = function
+  | Cabol_common.Optimization_level.O0 -> "-O0"
+  | Cabol_common.Optimization_level.O1 -> "-O1"
+  | Cabol_common.Optimization_level.O2 -> "-O2"
+  | Cabol_common.Optimization_level.O3 -> "-O3"
+
+let test_command args =
+  let module TC = Cabol_testing.Test_cli in
+  let module TS = Cabol_testing.Test_spec in
+  match TC.parse_args ~tool:"forthano" args with
+  | Error code -> code
+  | Ok opts ->
+      TC.run_with_compile ~tool:"forthano" TS.Forthano opts
+        ~compile:(fun level _cli source ->
+          match
+            Lower.compile_source
+              ?optimization:(Option.map level_string level)
+              ~path:opts.TC.file source
+          with
+          | Ok outcome ->
+              print_diags outcome.Cabol_backend.Compile.diagnostics;
+              (match outcome.Cabol_backend.Compile.artifacts with
+               | Some a
+                 when not
+                        (D.has_error
+                           outcome.Cabol_backend.Compile.diagnostics) ->
+                   Some a
+               | _ -> None)
+          | Error ds -> print_diags ds; None)
+
+let blaster_command args =
+  let module BF = Cabol_blaster.Blaster_family in
+  match BF.parse_blaster_argv ~language:BF.Forthano args with
+  | Error code -> code
+  | Ok bargs ->
+      BF.run_family_blaster ~language:BF.Forthano bargs
+        (fun opt _cli _dirs filename source ->
+          match
+            Lower.compile_source
+              ?optimization:(Option.map level_string opt)
+              ~path:filename source
+          with
+          | Error ds ->
+              Error (String.concat "\n" (List.map D.to_string ds))
+          | Ok outcome ->
+              if D.has_error outcome.Cabol_backend.Compile.diagnostics then
+                Error
+                  (String.concat "\n"
+                     (List.map D.to_string
+                        outcome.Cabol_backend.Compile.diagnostics))
+              else
+                (match outcome.Cabol_backend.Compile.artifacts with
+                 | Some a ->
+                     Ok a.Cabol_backend.Backend_artifacts.uplc_text
+                 | None -> Error "forthano blaster: no artifact produced"))
+
 let usage () =
   prerr_endline
     "usage: forthano <compile|check|ir|eval|run|cost> <file> [--params sidecar.json] [-O0|-O1|-O2|-O3] [-o out] [--datum D] [--redeemer R] [--context C] [--pluc]";
 
+  prerr_endline
+    "       forthano test <file> [--cases N] [--seed N] [--max-shrinks N]";
+  prerr_endline "       forthano blaster <file> -o OUT_DIR";
   prerr_endline "       forthano --version"
 
 let main () =
@@ -315,6 +374,8 @@ let main () =
       let art = compile_opts opts in
       List.iter print_endline (CE.cost_lines art);
       0
+  | _ :: "test" :: rest -> test_command rest
+  | _ :: "blaster" :: rest -> blaster_command rest
   | _ :: ("version" | "--version" | "-v") :: _ ->
       print_endline "forthano 0.8.0 (language_id=forthano)";
       0

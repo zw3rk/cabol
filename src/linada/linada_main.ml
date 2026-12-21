@@ -181,6 +181,48 @@ let emit_text opts art =
     | None -> stop 1 "artifact cannot be encoded as Flat"
   end else art.Cabol_backend.Backend_artifacts.uplc_text
 
+let compile_for_test level cli path source =
+  let module CP = Cabol_common.Check_policy in
+  let level' =
+    Option.value level ~default:Cabol_common.Optimization_level.O3
+  in
+  let checks =
+    CP.merge ~cli ~source:[] |> CP.with_d2_for_level level'
+  in
+  match
+    Cabol_linada.Linada.compile_source ~requested_optimization:level'
+      ~cabol_checks:checks ~path source
+  with
+  | Ok outcome ->
+      print_diags outcome.Cabol_backend.Compile.diagnostics;
+      (match outcome.Cabol_backend.Compile.artifacts with
+       | Some a
+         when not (D.has_error outcome.Cabol_backend.Compile.diagnostics) ->
+           Some a
+       | _ -> None)
+  | Error ds -> print_diags ds; None
+
+let test_command args =
+  let module TC = Cabol_testing.Test_cli in
+  let module TS = Cabol_testing.Test_spec in
+  match TC.parse_args ~tool:"linada" args with
+  | Error code -> code
+  | Ok opts ->
+      TC.run_with_compile ~tool:"linada" TS.Linada opts
+        ~compile:(fun level cli source ->
+          compile_for_test level cli opts.TC.file source)
+
+let blaster_command args =
+  let module BF = Cabol_blaster.Blaster_family in
+  match BF.parse_blaster_argv ~language:BF.Linada args with
+  | Error code -> code
+  | Ok bargs ->
+      BF.run_family_blaster ~language:BF.Linada bargs
+        (fun opt cli _dirs filename source ->
+          match compile_for_test opt cli filename source with
+          | Some a -> Ok a.Cabol_backend.Backend_artifacts.uplc_text
+          | None -> Error "linada blaster: compilation failed")
+
 let usage () =
   prerr_endline
     "Usage:\n\
@@ -188,6 +230,8 @@ let usage () =
     \  linada compile FILE [-o OUT] [-O0|-O1|-O2|-O3] [--params SIDECAR.json] [--emit-flat] [--json] [--source-map] [--debug-labels]\n\
     \  linada ir FILE [--params SIDECAR.json]\n\
     \  linada parse FILE\n\
+    \  linada test FILE [--cases N] [--seed N] [--max-shrinks N]\n\
+    \  linada blaster FILE [-o OUT_DIR]\n\
     \  linada --version"
 
 let ir_report prog =
@@ -342,6 +386,8 @@ let main () =
               (Cabol_backend.Backend_artifacts.cli_stamp_of_option
                  art.Cabol_backend.Backend_artifacts.residual_mode);
           0)
+  | _ :: "test" :: rest -> test_command rest
+  | _ :: "blaster" :: rest -> blaster_command rest
   | _ :: ("help" | "--help" | "-h") :: _ -> usage (); 0
   | _ -> usage (); 2
 

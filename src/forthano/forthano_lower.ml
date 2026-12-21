@@ -1557,6 +1557,39 @@ and lower_prim ctx st1 ln taken outs sp k =
       emit (IR.ETxOutProj (IR.OutScriptHash, List.hd ir_of, sp)) true
   | "out-payment-pkh" ->
       emit (IR.ETxOutProj (IR.OutPaymentPkh, List.hd ir_of, sp)) true
+  | "out-asset-qty" ->
+      emit
+        (IR.ETxOutProj
+           (IR.OutAsset
+              { policy = List.nth ir_of 0; token = List.nth ir_of 1 },
+            List.nth ir_of 2, sp))
+        true
+  | "out-inline-datum" ->
+      emit (IR.ETxOutProj (IR.OutInlineDatum, List.hd ir_of, sp)) true
+  | "unconstr-tag" ->
+      emit (IR.EUnop (IR.UnConstrTag, List.hd ir_of, sp)) true
+  | "unconstr-fields" ->
+      emit (IR.EUnop (IR.UnConstrFields, List.hd ir_of, sp)) true
+  | "list-nth-data" ->
+      let hv = fresh ctx "nthdata" in
+      emit
+        (IR.EMatchVariant
+           ( IR.EListAt (List.nth ir_of 0, List.nth ir_of 1, sp),
+             [
+               { IR.arm_tag = 0;
+                 IR.binders = [ (hv, IR.TOpaqueData) ];
+                 IR.arm_body = IR.EVar (hv, sp) };
+               { IR.arm_tag = 1;
+                 IR.binders = [];
+                 IR.arm_body =
+                   IR.EReject (IR.TOpaqueData, "forthano: list-nth-data out of range", sp) };
+             ],
+             sp ))
+        true
+  | "idata" -> emit (IR.EUnop (IR.IData, List.hd ir_of, sp)) false
+  | "bdata" -> emit (IR.EUnop (IR.BData, List.hd ir_of, sp)) false
+  | "unidata" -> emit (IR.EUnop (IR.UnIData, List.hd ir_of, sp)) true
+  | "unbdata" -> emit (IR.EUnop (IR.UnBData, List.hd ir_of, sp)) true
   | "in-out-ref" ->
       emit (IR.ETxInProj (IR.InOutRef, List.hd ir_of, sp)) true
   | "in-output" ->

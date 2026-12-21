@@ -1,0 +1,24 @@
+-- Treasury split (SPADA shootout ABI parity): Datum Constr 0
+-- [pot, feeTarget, seller]; Release Constr 0 [feeBps] pays the
+-- seller >= pot - (pot*feeBps)/10000 (integer division, feeBps
+-- range-guarded 0..10000); Refund Constr 1 [deadline] needs the
+-- seller AND fee-target signatures with validity strictly after
+-- the deadline. The seller signs on BOTH arms.
+TARGET CARDANO_UPLC_V3;
+CREATE TYPE TreasuryDatum AS (pot INT, fee_target BYTES(28), seller BYTES(28));
+CREATE VARIANT TreasuryAction AS (Release(fee_bps INT), Refund(deadline INT));
+CREATE VALIDATOR TreasurySplit (SPENDING)
+  DATUM d TreasuryDatum REDEEMER r TreasuryAction AS
+  ASSERT seller_signed:
+    EXISTS (SELECT 1 FROM tx_signatories s WHERE s.pkh = d.seller);
+  ASSERT valid_transition:
+    CASE
+      WHEN r IS Release(fee_bps) THEN
+        fee_bps >= 0 AND fee_bps <= 10000
+        AND COALESCE((SELECT SUM(o.lovelace) FROM tx_outputs o
+                      WHERE PAYS_PKH(o, d.seller)), 0)
+            >= d.pot - ((d.pot * fee_bps) / 10000)
+      WHEN r IS Refund(deadline) THEN
+        EXISTS (SELECT 1 FROM tx_signatories s WHERE s.pkh = d.fee_target)
+        AND VALIDITY_STARTS_AT_OR_AFTER(deadline + 1)
+    END;

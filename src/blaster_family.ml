@@ -2317,12 +2317,131 @@ let finish_surface ~filename source theorems ranges consts bounds =
   }
   |> fun s -> ignore filename; s
 
+(** Forthano/LamAda/LinAda/AdaTalk theorem surface: comment annotations
+    in each language's own line-comment idiom, mirroring the inline
+    [@test] surface in [Test_spec]:
+
+    {[
+      \ @theorem 'VestingClaim'
+      \ @for spending
+      \ @assume valid context
+      \ @when signed by beneficiary of datum
+      \ @and validity start after deadline of datum accepts
+      \ @end
+    ]}
+
+    The annotation text is reassembled into the shared English theorem
+    grammar and parsed by [parse_english_theorem]. The annotations are
+    comments in the host language, so the stripped source is the
+    original source (every frontend lexer already ignores them) and
+    no ranges are blanked. An unquoted [@theorem] line is prose and
+    ignored, exactly like [@test]. *)
+let annotated_prefix = function
+  | Forthano -> ("\\ @", false)
+  | Lamada -> ("; @", false)
+  | Linada -> ("// @", false)
+  | Adatalk -> ("\" @", true)
+  | _ -> ("", false)
+
+let trim_ascii s =
+  let n = String.length s in
+  let i = ref 0 and j = ref n in
+  while !i < !j && (s.[!i] = ' ' || s.[!i] = '\t' || s.[!i] = '\r') do
+    incr i
+  done;
+  while !j > !i && (s.[!j - 1] = ' ' || s.[!j - 1] = '\t' || s.[!j - 1] = '\r')
+  do
+    decr j
+  done;
+  String.sub s !i (!j - !i)
+
+let scan_annotated language ~filename source =
+  let prefix, trailing_quote = annotated_prefix language in
+  let label = language_name language in
+  let plen = String.length prefix in
+  let theorems = ref [] and consts = ref [] and bounds = ref [] in
+  let current : (string * string list) option ref = ref None in
+  (* [@test] blocks belong to [<lang> test] ([Test_spec]); skip them
+     here so a source may carry both annotation kinds. *)
+  let in_test = ref false in
+  let finish_block name body =
+    let synthetic =
+      "theorem " ^ name ^ " "
+      ^ String.concat " " (List.rev body)
+      ^ " ;"
+    in
+    let st = pst_of (lex Trivia_pascal synthetic) in
+    let th, meta, _, _ = parse_english_theorem st ~filename ~basic:false in
+    theorems := th :: !theorems;
+    consts := meta.m_consts @ !consts;
+    bounds := meta.m_bounds @ !bounds
+  in
+  List.iter
+    (fun raw_line ->
+      let line = trim_ascii raw_line in
+      if String.length line >= plen && String.sub line 0 plen = prefix then begin
+        let raw =
+          trim_ascii (String.sub line plen (String.length line - plen))
+        in
+        let raw =
+          if
+            trailing_quote && String.length raw > 0
+            && raw.[String.length raw - 1] = '"'
+          then trim_ascii (String.sub raw 0 (String.length raw - 1))
+          else raw
+        in
+        let lower = String.lowercase_ascii raw in
+        if !in_test then begin
+          if lower = "end" then in_test := false
+        end else if
+          String.starts_with ~prefix:"test " lower && !current = None
+        then begin
+          let text =
+            trim_ascii (String.sub raw 5 (String.length raw - 5))
+          in
+          if String.length text >= 1 && text.[0] = '\'' then
+            in_test := true
+        end else if String.starts_with ~prefix:"theorem " lower then begin
+          if !current <> None then
+            boom (label ^ " nested @theorem annotation");
+          let text =
+            trim_ascii (String.sub raw 8 (String.length raw - 8))
+          in
+          let n = String.length text in
+          if n >= 1 && text.[0] = '\'' then begin
+            if n < 2 || text.[n - 1] <> '\'' then
+              boom (label ^ " @theorem requires a quoted name");
+            current := Some (String.sub text 1 (n - 2), [])
+          end
+          (* Unquoted [@theorem] mention: prose, ignored like [@test]. *)
+        end else if lower = "end" then begin
+          match !current with
+          | None -> boom (label ^ " -- @end without -- @theorem")
+          | Some (name, body) ->
+              finish_block name body;
+              current := None
+        end else begin
+          match !current with
+          | None ->
+              if String.starts_with ~prefix:"theorem" lower then
+                boom (label ^ " malformed @theorem annotation")
+          | Some (name, body) ->
+              (* The whole annotation text ([for spending],
+                 [when signed by ...], ...) is theorem text. *)
+              current := Some (name, raw :: body)
+        end
+      end)
+    (String.split_on_char '\n' source);
+  if !current <> None then boom (label ^ " @theorem without @end");
+  (List.rev !theorems, [], List.rev !consts, List.rev !bounds)
+
 let extract_surface ~language ~filename source =
   try
     let theorems, ranges, consts, bounds =
       match language with
-      | Cabol | Cardaql | Spada | Forthano | Lamada | Linada | Adatalk ->
-          ([], [], [], [])
+      | Forthano | Lamada | Linada | Adatalk ->
+          scan_annotated language ~filename source
+      | Cabol | Cardaql | Spada -> ([], [], [], [])
       | Pascard ->
           let t, r, c, b =
             scan_english ~filename ~basic:false (lex Trivia_pascal source)

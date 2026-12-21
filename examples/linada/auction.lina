@@ -1,0 +1,77 @@
+// English auction (CU-005 shootout ABI): datum Constr 0 [seller,
+// policy, token, min_bid, deadline, top]; top = SomeBid(Bid) @0 /
+// NoBid @1; redeemer PlaceBid(bidder, amount) @0 / CloseAuction @1.
+// PlaceBid continues the auction state in exactly one funded
+// script output carrying the next datum inline.
+validator Auction {
+  record Bid @0 {
+    bidder: Pkh,
+    amount: Lovelace
+  }
+  variant OptBid {
+    SomeBid @0 (current: Bid),
+    NoBid @1
+  }
+  datum record AuctionDatum @0 {
+    seller: Pkh,
+    policy: PolicyId,
+    token: AssetName,
+    min_bid: Lovelace,
+    deadline: PosixTime,
+    top: OptBid
+  }
+  redeemer variant AuctionAction {
+    PlaceBid @0 (bidder: Pkh, amount: Lovelace),
+    CloseAuction @1
+  }
+  spending validate(own: OwnInput, datum: AuctionDatum, redeemer: AuctionAction) -> Bool {
+    match redeemer {
+      PlaceBid(bidder, amount) => {
+        require(tx.signed_by(bidder));
+        require(tx.ends_before(datum.deadline));
+        match datum.top {
+          SomeBid(current) => {
+            require(amount > current.amount);
+            require(tx.paid_to(current.bidder) >= current.amount);
+          }
+          NoBid => {
+            require(amount >= datum.min_bid);
+          }
+        }
+        continue_state_funded(own, datum.policy, datum.token,
+          AuctionDatum {
+            seller: datum.seller,
+            policy: datum.policy,
+            token: datum.token,
+            min_bid: datum.min_bid,
+            deadline: datum.deadline,
+            top: SomeBid(Bid { bidder: bidder, amount: amount })
+          },
+          amount);
+        return true;
+      }
+      CloseAuction => {
+        require(tx.starts_at_or_after(datum.deadline));
+        match datum.top {
+          SomeBid(current) => {
+            require(tx.paid_to(datum.seller) >= current.amount);
+            require(tx.paid_asset(current.bidder, datum.policy, datum.token) >= 1);
+            if tx.signed_by(datum.seller) {
+              authorize_spend(own, datum.seller);
+            } else {
+              require(tx.signed_by(current.bidder));
+              authorize_spend(own, current.bidder);
+            }
+            return true;
+          }
+          NoBid => {
+            require(tx.signed_by(datum.seller));
+            require(tx.paid_asset(datum.seller, datum.policy, datum.token) >= 1);
+            authorize_spend(own, datum.seller);
+            return true;
+          }
+        }
+      }
+    }
+  }
+}

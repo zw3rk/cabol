@@ -1124,6 +1124,10 @@ let extract_spada source =
    the closing double quote of AdaTalk's quoted comments. *)
 let extract_annotated ~prefix ~label ~trailing_quote source =
   let cases = ref [] and current = ref None in
+  (* [@theorem] blocks belong to [<lang> blaster] (see
+     [Blaster_family.scan_annotated]); skip them here so a source may
+     carry both annotation kinds. *)
+  let in_theorem = ref false in
   let plen = String.length prefix in
   List.iteri (fun idx raw_line ->
       set_curpos (idx + 1) (leading_col0 raw_line);
@@ -1139,7 +1143,17 @@ let extract_annotated ~prefix ~label ~trailing_quote source =
           else raw
         in
         let lower = lowercase raw in
-        if starts_with_ci lower "test " then begin
+        if !in_theorem then begin
+          if lower = "end" then in_theorem := false
+        end else if starts_with_ci lower "theorem " then begin
+          (* Quoted [@theorem 'Name'] starts a Blaster block to skip;
+             an unquoted mention is prose and opens nothing. *)
+          let text =
+            String.sub raw 8 (String.length raw - 8) |> trim
+          in
+          if String.length text >= 1 && text.[0] = '\'' then
+            in_theorem := true
+        end else if starts_with_ci lower "test " then begin
           if !current <> None then
             fail (label ^ " nested test annotation");
           let text =

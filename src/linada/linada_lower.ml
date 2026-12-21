@@ -445,6 +445,30 @@ let paid_to_expr lctx sp pkh =
             sp );
     }, sp)
 
+let paid_asset_expr lctx sp pkh pol tok =
+  let acc = fresh lctx "paacc" and el = fresh lctx "pael" and ix = fresh lctx "paix" in
+  IR.EFold (
+    {
+      IR.fold_coll = IR.TxOutputs;
+      fold_acc_ty = IR.TInt;
+      fold_acc_init = IR.EInt (Z.zero, sp);
+      fold_acc = acc;
+      fold_elem = el;
+      fold_index = ix;
+      fold_pred = None;
+      fold_body =
+        IR.EIf
+          ( IR.ETxOutProj (IR.OutPaysPkh pkh, IR.EVar (el, sp), sp),
+            IR.EBinop
+              ( IR.Add,
+                IR.EVar (acc, sp),
+                IR.ETxOutProj
+                  ( IR.OutAsset { policy = pol; token = tok }, IR.EVar (el, sp), sp ),
+                sp ),
+            IR.EVar (acc, sp),
+            sp );
+    }, sp)
+
 let own_policy_bytes sp =
   IR.EUnop (IR.UnBData, IR.EScriptSubject sp, sp)
 
@@ -975,6 +999,14 @@ and lower_call lctx env _e sp hint f args =
           | "paid_to" ->
               let a = lower_args lctx env args [ IR.THash28 ] in
               (paid_to_expr lctx sp (List.hd a), IR.TInt, TInt)
+          | "paid_asset" ->
+              let a =
+                lower_args lctx env args [ IR.THash28; IR.THash28; IR.TAssetName ]
+              in
+              ( paid_asset_expr lctx sp (List.nth a 0) (List.nth a 1)
+                  (List.nth a 2),
+                IR.TInt,
+                TInt )
           | "fee" -> (IR.ETxFee sp, IR.TInt, TInt)
           | "tx_id" -> (IR.ETxId sp, IR.THash32, THash32)
           | "own_policy" ->
@@ -1135,11 +1167,11 @@ and lower_call lctx env _e sp hint f args =
                     sp )
           in
           (IR.ERequire (cond, sp), IR.TUnit, TUnit))
-      | "continue_state" -> (
+      | ("continue_state" | "continue_state_funded") as prim -> (
           let own_arg = List.hd args in
           let own_out = own_output_ir lctx env own_arg sp in
           let (pol_ir, tok_ir, datum_ir, datum_lty) =
-            if List.length args = 4 then begin
+            if List.length args = 4 || List.length args = 5 then begin
               let rest = List.tl args in
               let (pi, _, _) = lower_expr lctx env (List.nth rest 0) IR.THash28 in
               let (ti, _, _) = lower_expr lctx env (List.nth rest 1) IR.TAssetName in
@@ -1178,6 +1210,23 @@ and lower_call lctx env _e sp hint f args =
                 IR.EInt (Z.one, sp),
                 sp )
           in
+          let min_ir =
+            if prim = "continue_state_funded" then
+              let (mi, _, _) = lower_expr lctx env (List.nth args 4) IR.TInt in
+              Some mi
+            else None
+          in
+          let min_v = fresh lctx "csmin" in
+          let funded_ok =
+            match min_ir with
+            | None -> IR.EBool (true, sp)
+            | Some _ ->
+                IR.EBinop
+                  ( IR.Gte,
+                    IR.ETxOutProj (IR.OutLovelace, IR.EVar (el, sp), sp),
+                    IR.EVar (min_v, sp),
+                    sp )
+          in
           let count =
             IR.EFold (
               {
@@ -1192,7 +1241,10 @@ and lower_call lctx env _e sp hint f args =
                   IR.EIf
                     ( IR.EBinop
                         ( IR.And,
-                          has_nft,
+                          funded_ok,
+                          IR.EBinop
+                            ( IR.And,
+                              has_nft,
                           IR.EBinop
                             ( IR.And,
                               IR.ETxOutProj
@@ -1212,6 +1264,7 @@ and lower_call lctx env _e sp hint f args =
                                   sp ),
                               sp ),
                           sp ),
+                        sp ),
                       IR.EBinop (IR.Add, IR.EVar (acc, sp), IR.EInt (Z.one, sp), sp),
                       IR.EVar (acc, sp),
                       sp );
@@ -1243,16 +1296,16 @@ and lower_call lctx env _e sp hint f args =
           in
           let req = IR.ERequire (cond, sp) in
           let bound =
+            let inner =
+              match min_ir with
+              | None -> IR.ELet (enc_v, IR.TOpaqueData, encoded, req, sp)
+              | Some mi -> IR.ELet (enc_v, IR.TOpaqueData, encoded, IR.ELet (min_v, IR.TInt, mi, req, sp), sp)
+            in
             IR.ELet
               ( pol_v,
                 IR.THash28,
                 pol_ir,
-                IR.ELet
-                  ( tok_v,
-                    IR.TAssetName,
-                    tok_ir,
-                    IR.ELet (enc_v, IR.TOpaqueData, encoded, req, sp),
-                    sp ),
+                IR.ELet (tok_v, IR.TAssetName, tok_ir, inner, sp),
                 sp )
           in
           (bound, IR.TUnit, TUnit))

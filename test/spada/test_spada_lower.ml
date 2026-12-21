@@ -245,6 +245,46 @@ let treasury_cases () =
      mk ~redeemer:(uC 0 [ uI 10001 ]) ~sigs:[ seller_b ]
        ~outs:[ pay seller_b 0 ] ~range:full_range, false) ]
 
+let auction_cases () =
+  (* Shootout ABI; token is 3 bytes, pinning the asset_name <= 32 ingress
+     bound (an exact-32 guard would reject every vector here). *)
+  let tok = Bytes.of_string "NFT" in
+  let bidder_a = Bytes.make 28 'A' and bidder_b = Bytes.make 28 'B' in
+  let top_none = uC 1 [] in
+  let top_some who amt = uC 0 [ uC 0 [ uB who; uI amt ] ] in
+  let datum top = uC 0 [ uB seller_b; uB policy_b; uB tok; uI 100; uI 1000; top ] in
+  let before = interval (bound neginf true) (bound (finite 999) true) in
+  let after = interval (bound (finite 1000) true) (bound posinf true) in
+  let cont amt top =
+    txout (addr_script script_h) amt [ (policy_b, tok, 1) ] (Some (datum top))
+  in
+  let pay pkh amt = txout (addr_pkh pkh) amt [] None in
+  let nft_to pkh = txout (addr_pkh pkh) 0 [ (policy_b, tok, 1) ] None in
+  let mk ~datum_top ~redeemer ~sigs ~outs ~range =
+    ctx ~inputs:[ own_input 0 [ (policy_b, tok, 1) ] ] ~outputs:outs ~sigs
+      ~range ~redeemer ~si:(scriptinfo_spending (datum datum_top)) ()
+  in
+  [ ("first-bid-accept",
+     mk ~datum_top:top_none ~redeemer:(uC 0 [ uB bidder_a; uI 150 ])
+       ~sigs:[ bidder_a ] ~outs:[ cont 150 (top_some bidder_a 150) ]
+       ~range:before, true);
+    ("outbid-split-refund-accept",
+     mk ~datum_top:(top_some bidder_a 150)
+       ~redeemer:(uC 0 [ uB bidder_b; uI 200 ]) ~sigs:[ bidder_b ]
+       ~outs:[ pay bidder_a 100; pay bidder_a 100;
+               cont 200 (top_some bidder_b 200) ]
+       ~range:before, true);
+    ("close-no-bids-accept",
+     mk ~datum_top:top_none ~redeemer:(uC 1 []) ~sigs:[ seller_b ]
+       ~outs:[ nft_to seller_b ] ~range:after, true);
+    ("close-early-reject",
+     mk ~datum_top:top_none ~redeemer:(uC 1 []) ~sigs:[ seller_b ]
+       ~outs:[ nft_to seller_b ] ~range:before, false);
+    ("first-bid-unsigned-reject",
+     mk ~datum_top:top_none ~redeemer:(uC 0 [ uB bidder_a; uI 150 ])
+       ~sigs:[] ~outs:[ cont 150 (top_some bidder_a 150) ]
+       ~range:before, false) ]
+
 let payout_cases () =
   let p1 = Bytes.make 28 '1' and p2 = Bytes.make 28 '2' in
   let winner = Bytes.make 28 'W' in
@@ -287,6 +327,7 @@ let test_vectors _ =
   let _ = both_modes "escrow.ada" (escrow_cases ()) in
   let _ = both_modes "mint_policy.ada" (mint_cases ()) in
   let _ = both_modes "treasury_split.ada" (treasury_cases ()) in
+  let _ = both_modes "auction.ada" (auction_cases ()) in
   let _ = both_modes "payout_invariants.ada" (payout_cases ()) in
   ()
 

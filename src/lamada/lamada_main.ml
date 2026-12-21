@@ -179,12 +179,56 @@ let inputs_of opts =
     context = parse_opt opts.context;
   }
 
+let compile_for_test level cli path source =
+  let module CP = Cabol_common.Check_policy in
+  let level' =
+    Option.value level ~default:Cabol_common.Optimization_level.O3
+  in
+  let checks =
+    CP.merge ~cli ~source:[] |> CP.with_d2_for_level level'
+  in
+  match
+    Cabol_lamada.Lamada.compile_source ~requested_optimization:level'
+      ~cabol_checks:checks ~path source
+  with
+  | Ok outcome ->
+      print_diags outcome.Cabol_backend.Compile.diagnostics;
+      (match outcome.Cabol_backend.Compile.artifacts with
+       | Some a
+         when not (D.has_error outcome.Cabol_backend.Compile.diagnostics) ->
+           Some a
+       | _ -> None)
+  | Error ds -> print_diags ds; None
+
+let test_command args =
+  let module TC = Cabol_testing.Test_cli in
+  let module TS = Cabol_testing.Test_spec in
+  match TC.parse_args ~tool:"lamada" args with
+  | Error code -> code
+  | Ok opts ->
+      TC.run_with_compile ~tool:"lamada" TS.Lamada opts
+        ~compile:(fun level cli source ->
+          compile_for_test level cli opts.TC.file source)
+
+let blaster_command args =
+  let module BF = Cabol_blaster.Blaster_family in
+  match BF.parse_blaster_argv ~language:BF.Lamada args with
+  | Error code -> code
+  | Ok bargs ->
+      BF.run_family_blaster ~language:BF.Lamada bargs
+        (fun opt cli _dirs filename source ->
+          match compile_for_test opt cli filename source with
+          | Some a -> Ok a.Cabol_backend.Backend_artifacts.uplc_text
+          | None -> Error "lamada blaster: compilation failed")
+
 let usage () =
   prerr_endline
     "Usage:\n\
     \  lamada parse|check FILE [--json]\n\
     \  lamada compile FILE [-o OUT] [-O0|-O1|-O2|-O3] [--params SIDECAR.json] [--emit-flat]\n\
     \  lamada eval|run|cost FILE [--datum DATA] [--redeemer DATA] [--context DATA] [--pluc] [--params SIDECAR.json]\n\
+    \  lamada test FILE [--cases N] [--seed N] [--max-shrinks N]\n\
+    \  lamada blaster FILE [-o OUT_DIR]\n\
     \  lamada params-audit FILE\n\
     \  lamada --version"
 
@@ -297,6 +341,8 @@ let main () =
       in
       List.iter print_endline (CE.cost_lines ?cpu_mem art);
       0
+  | _ :: "test" :: rest -> test_command rest
+  | _ :: "blaster" :: rest -> blaster_command rest
   | _ :: ("version" | "--version" | "-v") :: _ ->
       print_endline "lamada 0.1.0 (language_id=lamada)";
       0

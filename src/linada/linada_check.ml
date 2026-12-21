@@ -973,6 +973,10 @@ and check_call ctx st e f args =
           | "ends_at_or_before" ->
               (check_args st [ (TPosix, `Copy) ], TBool)
           | "paid_to" -> (check_args st [ (TPkh, `Copy) ], TInt)
+          | "paid_asset" ->
+              (check_args st
+                 [ (TPkh, `Copy); (TPolicyId, `Copy); (TAssetName, `Copy) ],
+               TInt)
           | "fee" -> (check_args st [], TInt)
           | "tx_id" -> (check_args st [], THash32)
           | "own_policy" ->
@@ -1193,6 +1197,12 @@ and prim_signature = function
         ( Some "spending",
           [ (TNamed "OwnInput", `Move); (TPolicyId, `Copy);
             (TAssetName, `Copy); (TOpaque, `Copy) ],
+          TUnit )
+  | "continue_state_funded" ->
+      Some
+        ( Some "spending",
+          [ (TNamed "OwnInput", `Move); (TPolicyId, `Copy);
+            (TAssetName, `Copy); (TOpaque, `Copy); (TLovelace, `Copy) ],
           TUnit )
   | "thread_token" ->
       Some
@@ -1978,6 +1988,7 @@ let check_program (prog : program) : checked =
     | "consume_mint" -> Some "minting"
     | "settle_lovelace" | "settle_to" | "settle_to_tagged"
     | "settle_to_single_input" | "authorize_spend" | "continue_state"
+    | "continue_state_funded"
     | "thread_token" -> Some "spending"
     | _ -> None
   in

@@ -202,3 +202,24 @@ All five reject the four malformed Vesting tags and field counts accepted
 by Pebble, Moist and Aiken. All five and Pebble reject both noncanonical
 Escrow outputs accepted by Moist and Aiken. The probes do not isolate the
 cost of validation.
+
+## Future Work — `Obj-uplC` (`.m`)
+
+A future thirteenth frontend, inspired by Objective-C 1984 / NeXTSTEP:
+Plutus UPLC validators written as message-passing object implementations.
+
+- `@record Name { field: Type; ... }` and `@variant Name { Case(tag) { ... } }`
+  declare Plutus `Data` schemas (Constr tags/arities) directly.
+- `@validator Name` opens a validator interface; `@implementation Name ... @end`
+  provides the method bodies, one per Plutus purpose
+  (`SPENDING`, `MINTING`, `CERTIFYING`, `REWARDING`, `VOTING`, `PROPOSING`).
+- Message sends use Objective-C bracket syntax, e.g.
+  `[txInfo signedBy: datum beneficiary]`, `[outputs paidLovelaceTo: seller]`,
+  with keyword-colon selectors lowering to the shared CPS/`compile_from_cps`
+  substrate like every other frontend — no SQL, no bespoke recognizer.
+- Ownership stays in the substrate: capabilities such as the own
+  input and mint authority are consumed exactly once by construction.
+
+Status: design note only. No parser, `.m` extension registration, or
+browser/WASM surface exists yet; landing it follows the same
+compositional-compiler rules as PasCard/AdaBasic/CardaLog/Karda.

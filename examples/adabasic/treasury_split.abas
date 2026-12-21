@@ -1,0 +1,50 @@
+' Treasury split (SPADA shootout ABI parity).
+' Datum    Constr 0 [Pot, FeeTarget, Seller]
+' Redeemer Release Constr 0 [FeeBps] | Refund Constr 1 [Deadline]
+' The seller signs on BOTH arms. Release pays the seller at least
+' Pot - (Pot * FeeBps \ 10000) (truncating); FeeBps is range-guarded.
+' Refund also needs the fee-target signature and validity strictly
+' after the deadline.
+CONTRACT TreasurySplit
+TARGET Cardano.PlutusV3
+
+TYPE TreasuryDatum CONSTR 0
+  Pot       AS Lovelace
+  FeeTarget AS PaymentKeyHash
+  Seller    AS PaymentKeyHash
+END TYPE
+
+CHOICE TreasuryAction
+  CASE Release(FeeBps AS Integer) CONSTR 0
+  CASE Refund(Deadline AS PosixTime) CONSTR 1
+END CHOICE
+
+FUNCTION LovelacePaidTo(Outputs AS TxOutList, Who AS PaymentKeyHash) AS Lovelace
+  DIM Total AS Lovelace = 0
+  FOR EACH Out IN Outputs
+    IF OUTPUT_PAYS_PKH(Out, Who) THEN
+      Total = Total + Out.Lovelace
+    END IF
+  NEXT Out
+  RETURN Total
+END FUNCTION
+
+VALIDATOR SpendTreasury SPENDING CONTEXT Ctx
+  DIM Datum  AS TreasuryDatum  = Ctx.Datum
+  DIM Action AS TreasuryAction = Ctx.Redeemer
+
+  SELECT CASE Action
+    CASE Release(FeeBps)
+      REQUIRE Datum.Seller IN Ctx.Signers
+      REQUIRE FeeBps >= 0
+      REQUIRE FeeBps <= 10000
+      REQUIRE LovelacePaidTo(Ctx.Outputs, Datum.Seller) >= Datum.Pot - ((Datum.Pot * FeeBps) \ 10000)
+      ACCEPT
+    CASE Refund(Deadline)
+      REQUIRE Datum.Seller IN Ctx.Signers
+      REQUIRE Datum.FeeTarget IN Ctx.Signers
+      REQUIRE VALIDITY_STARTS_AFTER(Ctx.Validity, Deadline)
+      ACCEPT
+  END SELECT
+END VALIDATOR
+END CONTRACT

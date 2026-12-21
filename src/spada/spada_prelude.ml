@@ -70,7 +70,7 @@ let mint_entry_info =
 let tx_out_info =
   let fields =
     [ field "Payment_Pkh" "pub_key_hash"; field "Script_Hash" "script_hash";
-      field "Lovelace" "lovelace" ]
+      field "Lovelace" "lovelace"; field "Inline_Datum" "opaque_data" ]
   in
   { (mk_info ~name:"Tx_Out" ~kind:Record ~wire:IR.TOpaqueData
       ~base:None ~lo:None ~hi:None) with
@@ -119,8 +119,7 @@ let is_hash_ty = function "pub_key_hash" | "script_hash" | "policy_id" -> true |
 let hash_len lower_name =
   if is_hash_ty lower_name then Some 28
   else if lower_name = "tx_id" then Some 32
-  else if lower_name = "asset_name" then Some 32
-  else None
+  else None (* asset_name is at most 32 bytes, not exactly 32 *)
 
 (** Ledger atoms: (lower name, original name, element/value type lower). *)
 let ledger_atoms =
@@ -181,6 +180,9 @@ let builtins =
     builtin "Paid_To_Script" [ ("Who", "script_hash") ] "lovelace" [ "tx_outputs" ];
     builtin "Value_Of" [ ("Pol", "policy_id"); ("Tok", "asset_name") ] "integer" [ "tx_mint" ];
     builtin "Mint_Count" [ ("Pol", "policy_id") ] "integer" [ "tx_mint" ];
+    builtin "Paid_Asset" [ ("Who", "pub_key_hash"); ("Pol", "policy_id"); ("Tok", "asset_name") ] "integer" [ "tx_outputs" ];
+    builtin "Output_Asset" [ ("Out", "tx_out"); ("Pol", "policy_id"); ("Tok", "asset_name") ] "integer" [ "tx_outputs" ];
+    builtin "Output_Pays_Script" [ ("Out", "tx_out"); ("Who", "script_hash") ] "boolean" [ "tx_outputs" ];
     builtin "Tx_Fee_Amount" [] "lovelace" [ "tx_fee" ] ]
 
 let find_builtin ln = List.find_opt (fun b -> b.b_lower = ln) builtins

@@ -224,6 +224,48 @@ let write_output opts ~residual text =
       Printf.printf "stamp=%s ok\n"
         (Cabol_backend.Backend_artifacts.cli_stamp_of_option residual)
 
+let compile_for_test level cli path source =
+  let module CP = Cabol_common.Check_policy in
+  let level' =
+    Option.value level ~default:Cabol_common.Optimization_level.O3
+  in
+  let checks =
+    CP.merge ~cli ~source:[] |> CP.with_d2_for_level level'
+  in
+  match
+    A.compile_source ~requested_optimization:level' ~cabol_checks:checks
+      ~path source
+  with
+  | Ok outcome ->
+      print_diags outcome.Cabol_backend.Compile.diagnostics;
+      (match outcome.Cabol_backend.Compile.artifacts with
+       | Some a
+         when not (D.has_error outcome.Cabol_backend.Compile.diagnostics) ->
+           Some a
+       | _ -> None)
+  | Error ds -> print_diags ds; None
+
+let test_command args =
+  let module TC = Cabol_testing.Test_cli in
+  let module TS = Cabol_testing.Test_spec in
+  match TC.parse_args ~tool:"adatalk" args with
+  | Error code -> code
+  | Ok opts ->
+      TC.run_with_compile ~tool:"adatalk" TS.Adatalk opts
+        ~compile:(fun level cli source ->
+          compile_for_test level cli opts.TC.file source)
+
+let blaster_command args =
+  let module BF = Cabol_blaster.Blaster_family in
+  match BF.parse_blaster_argv ~language:BF.Adatalk args with
+  | Error code -> code
+  | Ok bargs ->
+      BF.run_family_blaster ~language:BF.Adatalk bargs
+        (fun opt cli _dirs filename source ->
+          match compile_for_test opt cli filename source with
+          | Some a -> Ok a.Cabol_backend.Backend_artifacts.uplc_text
+          | None -> Error "adatalk blaster: compilation failed")
+
 let usage () =
   prerr_endline
     "Usage:\n\
@@ -232,6 +274,8 @@ let usage () =
     \  adatalk ir FILE [--json]\n\
     \  adatalk parse FILE [--json]\n\
     \  adatalk eval|run|cost FILE [--datum DATA] [--redeemer DATA] [--context DATA] [--pluc] [--params SIDECAR.json]\n\
+    \  adatalk test FILE [--cases N] [--seed N] [--max-shrinks N]\n\
+    \  adatalk blaster FILE [-o OUT_DIR]\n\
     \  adatalk --version"
 
 let main () =
@@ -462,6 +506,8 @@ let main () =
   | _ :: ("version" | "--version" | "-v") :: _ ->
       print_endline "adatalk 0.1.0";
       0
+  | _ :: "test" :: rest -> test_command rest
+  | _ :: "blaster" :: rest -> blaster_command rest
   | _ :: ("help" | "--help" | "-h") :: _ -> usage (); 0
   | _ -> usage (); 2
 

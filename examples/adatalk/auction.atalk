@@ -1,0 +1,61 @@
+"English auction (CU-005 shootout ABI): datum Constr 0 [seller,
+policy, token, minBid, deadline, top]; top SomeBid(Bid) tag 0 /
+NoBid tag 1; redeemer PlaceBid(bidder, amount) tag 0 /
+CloseAuction tag 1. PlaceBid continues in exactly one script
+output carrying >= amount lovelace, >= 1 auction token, and the
+next datum inline (checked fieldwise on the decoded datum)."
+Validator subclass: Auction [
+    datum AuctionDatum tag: 0 [
+        seller : Pkh.
+        policy : PolicyId.
+        token : AssetName.
+        minBid : Lovelace.
+        deadline : PosixTime.
+        top : (VariantSpec named: #OptBid
+            arm: #SomeBid tag: 0 field: #current type: (RecordSpec named: #Bid tag: 0 field: #bidder type: #Pkh; field: #amount type: #Lovelace; yourself);
+            arm: #NoBid tag: 1;
+            yourself).
+    ]
+
+    redeemer AuctionAction [
+        PlaceBid tag: 0 fields: (bidder : Pkh, amount : Lovelace).
+        CloseAuction tag: 1.
+    ]
+
+    paidAssetTo: who policy: pol token: tok [
+        ^ (self txInfo outputs select: [ :o | o paysPkh: who ])
+            inject: 0 into: [ :acc :o | acc + (o assetAt: pol token: tok) ]
+    ]
+
+    validate: datum redeeming: redeemer [
+        | tx |
+        tx := self txInfo.
+        ^ redeemer caseOf: {
+            #PlaceBid -> [ :bidder :amount |
+                (((tx signedBy: bidder)
+                    and: [ tx validityRange endsStrictlyBefore: datum deadline ])
+                    and: [ datum top caseOf: {
+                        #SomeBid -> [ :current |
+                            ((amount > (current amount))
+                                and: [ (tx paidLovelaceTo: (current bidder)) >= (current amount) ]) ].
+                        #NoBid -> [
+                            amount >= (datum minBid) ] } ])
+                    and: [ (((tx outputs select: [ :o | o paysScript: (self ownScriptHash) ]) size) = 1)
+                        and: [ tx outputs inject: true into: [ :acc :o |
+                            (o paysScript: (self ownScriptHash))
+                                ifTrue: [ ((((((((o lovelace >= amount) and: [ ((o assetAt: (datum policy) token: (datum token)) >= 1) ]) and: [ ((o inlineDatum decodeAs: #AuctionDatum) seller = (datum seller)) ]) and: [ ((o inlineDatum decodeAs: #AuctionDatum) policy = (datum policy)) ]) and: [ ((o inlineDatum decodeAs: #AuctionDatum) token = (datum token)) ]) and: [ ((o inlineDatum decodeAs: #AuctionDatum) minBid = (datum minBid)) ]) and: [ ((o inlineDatum decodeAs: #AuctionDatum) deadline = (datum deadline)) ]) and: [ ((o inlineDatum decodeAs: #AuctionDatum) top caseOf: { #SomeBid -> [ :cur | (cur bidder = bidder) and: [ (cur amount) = amount ] ]. #NoBid -> [ false ] }) ]) ]
+                                ifFalse: [ acc ] ] ] ] ].
+            #CloseAuction -> [
+                (tx validityRange startsAtOrAfter: datum deadline)
+                    and: [ datum top caseOf: {
+                        #SomeBid -> [ :winner |
+                            ((((tx signedBy: (datum seller))
+                                or: [ tx signedBy: (winner bidder) ])
+                                and: [ (tx paidLovelaceTo: (datum seller)) >= (winner amount) ])
+                                and: [ (self paidAssetTo: (winner bidder) policy: (datum policy) token: (datum token)) >= 1 ]) ].
+                        #NoBid -> [
+                            ((tx signedBy: (datum seller))
+                                and: [ (self paidAssetTo: (datum seller) policy: (datum policy) token: (datum token)) >= 1 ]) ] } ] ]
+        }
+    ]
+]
