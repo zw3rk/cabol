@@ -535,6 +535,65 @@ and stmt_contains_return s =
   | SFor (_, coll, body) ->
       expr_contains_return coll || List.exists stmt_contains_return body
 
+(** R1: an expression-position [EIf] returns no updated env, so an
+    [SAssign] to a variable bound outside the [EIf] would be silently
+    dropped at lowering. Detect assignments to names not shadowed by
+    an inner binding earlier in the enclosing branch block. *)
+let rec expr_contains_outer_assign shadowed e =
+  match e.e_kind with
+  | EIf (_, t, el) ->
+      block_contains_outer_assign shadowed t
+      || block_contains_outer_assign shadowed el
+  | EField (b, _) -> expr_contains_outer_assign shadowed b
+  | ECall (f, args) ->
+      expr_contains_outer_assign shadowed f
+      || List.exists (expr_contains_outer_assign shadowed) args
+  | EBinop (_, a, b) ->
+      expr_contains_outer_assign shadowed a
+      || expr_contains_outer_assign shadowed b
+  | EUnop (_, a) -> expr_contains_outer_assign shadowed a
+  | EListLit xs | ETupleLit xs ->
+      List.exists (expr_contains_outer_assign shadowed) xs
+  | ESome x | EDecode (_, x) -> expr_contains_outer_assign shadowed x
+  | ERecordLit (_, fs) ->
+      List.exists (fun (_, x) -> expr_contains_outer_assign shadowed x) fs
+  | _ -> false
+
+and stmt_contains_outer_assign shadowed s =
+  match s.s_kind with
+  | SAssign (n, e) ->
+      (not (List.mem n shadowed)) || expr_contains_outer_assign shadowed e
+  | SLet { value; _ } | SDestructure { value; _ } | SRequire value
+  | SReturn value | SExpr value ->
+      expr_contains_outer_assign shadowed value
+  | SIf (c, t, el) ->
+      expr_contains_outer_assign shadowed c
+      || block_contains_outer_assign shadowed t
+      || (match el with
+          | Some el -> block_contains_outer_assign shadowed el
+          | None -> false)
+  | SMatch (scrut, arms) ->
+      expr_contains_outer_assign shadowed scrut
+      || List.exists
+           (fun a ->
+             block_contains_outer_assign (a.ma_binders @ shadowed) a.ma_body)
+           arms
+  | SFor (var, coll, body) ->
+      expr_contains_outer_assign shadowed coll
+      || block_contains_outer_assign (var :: shadowed) body
+
+and block_contains_outer_assign shadowed = function
+  | [] -> false
+  | s :: rest ->
+      let shadowed' =
+        match s.s_kind with
+        | SLet { name; _ } -> name :: shadowed
+        | SDestructure { binders; _ } -> List.map snd binders @ shadowed
+        | _ -> shadowed
+      in
+      stmt_contains_outer_assign shadowed s
+      || block_contains_outer_assign shadowed' rest
+
 type mode = Mov | Read
 
 let rec check_expr ctx st e mode =
@@ -1122,6 +1181,12 @@ and check_if_expr ctx st e c t el =
       "return inside an expression if is refused (LINA-E-TYPE01): \
        only reject or fall-through statements may appear in a \
        value-position if; use a statement if for returns";
+  if
+    block_contains_outer_assign [] t || block_contains_outer_assign [] el
+  then
+    fail "LINA-E-TYPE01" e.e_span
+      "cannot mutate outer variable inside expression-position if; \
+       use a statement if instead (LINA-E-TYPE01)";
   let (s1, ct) = check_expr ctx st c Mov in
   let s1 = { s1 with borrows = st.borrows } in
   unify ctx c.e_span TBool ct;

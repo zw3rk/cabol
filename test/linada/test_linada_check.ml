@@ -523,6 +523,18 @@ let test_n3_expr_if_return _ =
   expect_ok "N3 fall-through expr-if"
     (spend {| let u = if true { require(true); } else { require(true); }; settle_lovelace(own, datum.beneficiary, 0); return true; |})
 
+(* ---------- R1: outer SAssign inside expression-position if ---------- *)
+
+let test_r1_expr_if_assign _ =
+  expect_err "R1 outer assign in expr-if" "LINA-E-TYPE01"
+    (spend {| let mut price = 0; let u = if true { price := 1000000; } else { price := 1000000; }; settle_lovelace(own, datum.beneficiary, price); return true; |});
+  expect_err "R1 outer assign in one expr-if branch" "LINA-E-TYPE01"
+    (spend {| let mut price = 0; let u = if true { price := 1; } else { require(true); }; settle_lovelace(own, datum.beneficiary, price); return true; |});
+  (* positive control: assignment to a variable shadowed inside the
+     branch targets the inner binding only and stays allowed *)
+  expect_ok "R1 shadowed inner assign in expr-if"
+    (spend {| let mut price = 0; let u = if true { let mut tmp = 0; tmp := 1; require(tmp == 1); } else { require(true); }; settle_lovelace(own, datum.beneficiary, price); return true; |})
+
 (* ---------- N5: linear consts ---------- *)
 
 let test_n5_linear_const _ =
@@ -637,6 +649,7 @@ let suite =
     "N1 Data forgery" >:: test_n1_data_forgery;
     "N2 borrow escape" >:: test_n2_borrow_escape;
     "N3 expr-if return" >:: test_n3_expr_if_return;
+    "R1 expr-if outer assign" >:: test_r1_expr_if_assign;
     "N5 linear const" >:: test_n5_linear_const;
     "N6 fn purpose" >:: test_n6_fn_purpose;
     "N7 tx.mint" >:: test_n7_tx_mint;

@@ -741,18 +741,54 @@ let rec lower_expr lctx env (e : expr) hint =
           (IR.EListCons (fir, tail, sp), IR.TList elem_wire, TList flt))
   | ETupleLit [] -> (IR.EUnit sp, IR.TUnit, TUnit)
   | ETupleLit xs ->
-      (* N7(2): per-field hints from a TRecord hint (tuple wire) *)
+      (* N7(2): per-field hints from a TRecord hint (tuple wire).
+         R2 low note: without such a hint (e.g. unannotated
+         [let p = ("abc", 1);]) derive each element's wire directly
+         from its inferred type instead of defaulting to opaque Data
+         (which wraps bytes literals as Data and mismatches the
+         declared tuple wire at use sites). *)
       let field_hints =
         match hint with
         | IR.TRecord { fields; _ } -> List.map snd fields
         | _ -> []
+      in
+      let rec infer_hint e =
+        match e.e_kind with
+        | EStr _ -> IR.TBytes
+        | EHex s -> if String.length s mod 2 = 1 then IR.TInt else IR.TBytes
+        | EInt _ -> IR.TInt
+        | EBool _ -> IR.TBool
+        | EVar n -> (
+            match lookup_env env n with
+            | Some en -> wire_ty lctx en.lty
+            | None -> (
+                match List.assoc_opt n lctx.consts with
+                | Some cd -> (
+                    match cd.c_ty with
+                    | Some t -> wire_ty lctx t
+                    | None -> infer_hint cd.c_value)
+                | None -> IR.TOpaqueData))
+        | ESome x ->
+            IR.TOption { some_tag = 0; none_tag = 1; elem = infer_hint x }
+        | ENone (Some t) -> wire_ty lctx (TOption t)
+        | EListLit (x :: _) -> IR.TList (infer_hint x)
+        | ETupleLit ys -> tuple_wire (List.map infer_hint ys)
+        | ERecordLit (name, _) -> wire_ty lctx (TNamed name)
+        | EDecode (t, _) -> wire_ty lctx t
+        | EBinop (op, a, _) -> (
+            match op with
+            | Eq | Neq | Lt | Lte | Gt | Gte | And | Or -> IR.TBool
+            | _ -> infer_hint a)
+        | EUnop (Not, _) -> IR.TBool
+        | EUnop (_, a) -> infer_hint a
+        | _ -> IR.TOpaqueData
       in
       let parts =
         List.mapi
           (fun i x ->
             let h =
               if i < List.length field_hints then List.nth field_hints i
-              else IR.TOpaqueData
+              else infer_hint x
             in
             lower_expr lctx env x h)
           xs
@@ -869,39 +905,25 @@ let rec lower_expr lctx env (e : expr) hint =
       let basef (_env : env) = IR.EUnit sp in
       let t_def = block_definitely_exits t in
       let e_def = block_definitely_exits el in
-      let t_may = block_may_exit t in
-      let e_may = block_may_exit el in
-      if t_def && e_def then begin
-        let (rw, _rl) = block_result lctx env t in
-        ( IR.EIf
-            (ci, lower_block lctx env t basef hint (fun x -> x),
-             lower_block lctx env el basef hint (fun x -> x), sp),
-          rw,
-          TNamed "__never" )
-      end else if (not t_may) && (not e_may) then
-        ( IR.EIf
-            (ci, lower_block lctx env t basef IR.TUnit (fun x -> x),
-             lower_block lctx env el basef IR.TUnit (fun x -> x), sp),
-          IR.TUnit,
-          TUnit )
-      else if t_def || e_def then begin
-        (* N3: the checker refuses SReturn in expression ifs, so a
-           definitely-exiting branch here diverges via reject only;
-           typing it at TUnit (never discarding a returned value)
-           is sound. No ifdisc wrapper. *)
-        ( IR.EIf
-            ( ci, lower_block lctx env t basef IR.TUnit (fun x -> x),
-              lower_block lctx env el basef IR.TUnit (fun x -> x), sp ),
-          IR.TUnit,
-          TUnit )
-      end else
-        (* may-exit-but-falls-through branches: best effort with the
-           caller's hint as the declared result type *)
+      if t_def && e_def then
+        (* R2: both branches diverge (reject only; SReturn is banned
+           by N3), lowered at [hint] — return [hint] so the declared
+           result wire matches the branches, not [block_result]. *)
         ( IR.EIf
             (ci, lower_block lctx env t basef hint (fun x -> x),
              lower_block lctx env el basef hint (fun x -> x), sp),
           hint,
           TNamed "__never" )
+      else begin
+        (* R2: all other cases fall through (SReturn banned by N3, so
+           the fallthrough value is always unit via [basef]); lower
+           both branches at TUnit and return TUnit. *)
+        ( IR.EIf
+            ( ci, lower_block lctx env t basef IR.TUnit (fun x -> x),
+              lower_block lctx env el basef IR.TUnit (fun x -> x), sp ),
+          IR.TUnit,
+          TUnit )
+      end
   | ERange _ -> refuse "LINA-E-INTERNAL" sp "range expression as a value"
   | ECall (f, args) -> lower_call lctx env e sp hint f args
 
@@ -1756,7 +1778,10 @@ and lower_block lctx env stmts base ctx_wire ret_wrap =
           let (ei, _, _) = lower_expr lctx env e ctx_wire in
           ret_wrap ei
       | SExpr e ->
-          if is_reject_expr e then
+          (* R2 low note: a definitely-exiting expression (reject or a
+             diverging EIf) never reaches [rest]; skip dead statements
+             after it instead of lowering them. *)
+          if expr_definitely_exits e then
             let (ei, _, _) = lower_expr lctx env e ctx_wire in
             ret_wrap ei
           else begin

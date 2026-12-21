@@ -1604,6 +1604,92 @@ let test_n_cli _ =
   assert_bool "n9: CLI nonzero on parse error" (rc <> 0);
   assert_bool "n9: CLI parse code" (includes text "LINA-E-PARSE")
 
+(* ---------- R2: EIf wire alignment + low notes ---------- *)
+
+let r2_reject_src =
+  {|validator V {
+  datum record D @0 { beneficiary: Pkh }
+  redeemer opaque R;
+  spending validate(own: OwnInput, datum: D, redeemer: R) -> Bool {
+    let u = if true { reject(own, "a"); } else { reject(own, "b"); };
+    return true;
+  }
+}|}
+
+let r2_nested_src =
+  {|validator V {
+  datum record D @0 { beneficiary: Pkh, flag: Bool }
+  redeemer opaque R;
+  spending validate(own: OwnInput, datum: D, redeemer: R) -> Bool {
+    let u = if datum.flag { if true { reject(own, "a"); } else { settle_lovelace(own, datum.beneficiary, 0); } } else { settle_lovelace(own, datum.beneficiary, 0); };
+    return true;
+  }
+}|}
+
+let test_r2_eif _ =
+  let ben = Bytes.make 28 'V' in
+  let run2 label src cases =
+    (* R2: both reproducers lower through program_of_source ... *)
+    (match L.program_of_source ~path:(label ^ ".lina") src with
+     | Ok _ -> ()
+     | Error ds ->
+         assert_failure
+           (label ^ ": program_of_source failed: "
+            ^ String.concat "; " (List.map D.to_string ds)));
+    (* ... and execute with Eval_reference == pluc *)
+    let arts = compile_src ~path:(label ^ ".lina") src in
+    List.iter
+      (fun (clabel, data, accept) ->
+        check_case ~label:(label ^ " " ^ clabel) arts arts.uplc_text ~data
+          ~accept)
+      cases
+  in
+  let mk datum ~outs =
+    ctx ~inputs:[ own_input 2_000_000 [] ] ~outputs:outs ~sigs:[] ~range:full_range
+      ~redeemer:(uC 0 []) ~si:(scriptinfo_spending datum) ()
+  in
+  (* both branches reject: always rejects *)
+  run2 "r2-reject-eif" r2_reject_src
+    [ ("always-reject", mk (uC 0 [ uB ben ]) ~outs:[], false);
+      ("reject-even-if-paid",
+       mk (uC 0 [ uB ben ]) ~outs:[ pay ben 1000000 ], false) ];
+  (* nested EIf: flag=true takes the rejecting inner branch;
+     flag=false settles 0 and accepts *)
+  (* Plutus Data Bool: False = Constr 0 [], True = Constr 1 [] *)
+  let datumd flag = uC 0 [ uB ben; uC flag [] ] in
+  run2 "r2-nested-eif" r2_nested_src
+    [ ("flag-true-rejects",
+       mk (datumd 1) ~outs:[ pay ben 1000000 ], false);
+      ("flag-true-rejects-unpaid", mk (datumd 1) ~outs:[], false);
+      ("flag-false-settles", mk (datumd 0) ~outs:[], true) ];
+  (* low note: dead statement after a diverging EIf is skipped *)
+  run2 "r2-dead-after-eif"
+    {|validator V {
+  datum record D @0 { beneficiary: Pkh }
+  redeemer opaque R;
+  spending validate(own: OwnInput, datum: D, redeemer: R) -> Bool {
+    (if true { reject(own, "a"); } else { reject(own, "b"); });
+    let z = undefined_var;
+    return true;
+  }
+}|}
+    [ ("always-reject", mk (uC 0 [ uB ben ]) ~outs:[], false) ];
+  (* low note: unannotated tuple literal infers element wires *)
+  run2 "r2-unannotated-tuple"
+    {|validator V {
+  datum record D @0 { beneficiary: Pkh }
+  redeemer opaque R;
+  fn consume(t: (Bytes, Int)) -> Bool { return true; }
+  spending validate(own: OwnInput, datum: D, redeemer: R) -> Bool {
+    let p = ("abc", 1);
+    let ok = consume(p);
+    require(ok);
+    settle_lovelace(own, datum.beneficiary, 0);
+    return true;
+  }
+}|}
+    [ ("accept", mk (uC 0 [ uB ben ]) ~outs:[], true) ]
+
 let suite =
   "linada_lower" >::: [
     "compile all" >:: test_compile_all;
@@ -1625,6 +1711,7 @@ let suite =
     "N9 empty record runtime" >:: test_n9_runtime;
     "N10 alias once + Eval==pluc" >:: test_n10_alias_once;
     "N CLI rejects" >:: test_n_cli;
+    "R1/R2 EIf + low notes Eval==pluc" >:: test_r2_eif;
   ]
 
 let () = run_test_tt_main suite
