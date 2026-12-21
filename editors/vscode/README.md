@@ -1,6 +1,27 @@
 # CABOL Language Support for Visual Studio Code
 
-This extension provides comprehensive language support for CABOL (Cardano Business Oriented Language) in Visual Studio Code, enabling a modern IDE experience for blockchain smart contract development.
+This extension provides comprehensive language support for the CABOL language family in Visual Studio Code, enabling a modern IDE experience for blockchain smart contract development.
+
+## Supported languages (12)
+
+All twelve CABOL-family languages are registered with syntax highlighting, snippets and LSP/DAP wiring:
+
+| Language | File extension | Language id |
+| --- | --- | --- |
+| CABOL | `.cabol` | `cabol` |
+| PasCard | `.pascard` | `pascard` |
+| AdaBasic | `.abas` | `adabasic` |
+| CardaLog | `.clog` | `cardalog` |
+| Karda | `.karda` | `karda` |
+| CardaQL | `.upql` | `cardaql` |
+| uplC | `.upc` | `uplc-c` |
+| SPADA | `.ada` | `spada` |
+| Forthano | `.4th` | `forthano` |
+| LamAda | `.lama` | `lamada` |
+| LinAda | `.lina` | `linada` |
+| AdaTalk | `.atalk` | `adatalk` |
+
+The language server is the single `cabol-lsp` binary for all twelve languages; the step-through debugger is `cabol-dap` over the compiled UPLC source maps.
 
 ## Features
 
@@ -195,7 +216,7 @@ END CONTRACT MyContract.
 ### Common Issues
 
 #### Extension Not Working
-- **Check file extension**: Must be `.cabol`
+- **Check file extension**: Must be one of the twelve supported extensions above (`.cabol`, `.pascard`, `.abas`, `.clog`, `.karda`, `.upql`, `.upc`, `.ada`, `.4th`, `.lama`, `.lina`, `.atalk`)
 - **Verify LSP server**: Run `cabol-lsp --version` in terminal
 - **Check output**: View → Output → "CABOL Language Server"
 - **Reload window**: `Ctrl+Shift+P` → "Developer: Reload Window"

@@ -930,4 +930,4 @@ if (failures > 0) {
   console.log(`\nFAIL: ${failures} check(s) failed`);
   process.exit(1);
 }
-console.log("\nPASS: all 8 languages (compile/check/eval/test/dapStep) verified in the browser bundle");
+console.log("\nPASS: all 12 languages (compile/check/eval/test/dapStep) verified in the browser bundle");

@@ -31,7 +31,10 @@ ROOT = Path(__file__).resolve().parent.parent
 SITE = ROOT / "site"
 FORBIDDEN = ["cardano_ir", "Cardano_ir", "legacy-cps", "CBL-CIR-FALLBACK", "Exec-IR"]
 DISPLAY = {"cabol": "CABOL", "pascard": "PasCard", "adabasic": "AdaBasic",
-           "cardalog": "CardaLog", "karda": "Karda", "pebble": "Pebble",
+           "cardalog": "CardaLog", "karda": "Karda", "cardaql": "CardaQL",
+           "uplc": "uplC", "spada": "SPADA", "forthano": "Forthano",
+           "lamada": "LamAda", "linada": "LinAda", "adatalk": "AdaTalk",
+           "pebble": "Pebble",
            "aiken": "Aiken", "scalus": "Scalus", "moist": "Moist",
            "plinth": "Plinth", "plutarch": "Plutarch", "opshin": "OpShin"}
 
@@ -535,6 +538,42 @@ def main():
                 break
     check("embedded Forthano/LamAda/LinAda/AdaTalk snippets verbatim vs examples/",
           bool(snips) and not verbatim_bad, verbatim_bad)
+
+    # --- 12-language measured coverage: every family language has checked
+    # vesting+escrow+minting metrics (wave4e O3 rows for the original five,
+    # measured SHOOTOUT rows for the seven later languages), and the four
+    # newest plus SPADA also carry treasury_split. Zero missing languages. ---
+    m_shoot = re.search(r"const SHOOTOUT = (\{.*?\n  \});", index, re.DOTALL)
+    shoot_block = m_shoot.group(1) if m_shoot else ""
+    def shoot_row(lang, wl):
+        lm = re.search(rf"\b{lang}: \{{(.*?)\n    \}}", shoot_block, re.DOTALL)
+        if not lm:
+            return None
+        rm = re.search(rf"{wl}:\s*\{{([^}}]*)\}}", lm.group(1))
+        if not rm:
+            return None
+        vals = dict(re.findall(r"(fee|cpu|mem|bytes):\s*(\d+)", rm.group(1)))
+        return vals if set(vals) == {"fee", "cpu", "mem", "bytes"} else None
+    shoot_langs = ("uplc", "cardaql", "spada", "forthano", "lamada", "linada", "adatalk")
+    missing = [f"{l}/{w}" for l in shoot_langs for w in ("vesting", "escrow", "minting")
+               if not shoot_row(l, w)]
+    check("SHOOTOUT checked vesting+escrow+minting measured for all 7 later languages",
+          bool(shoot_block) and not missing, ", ".join(missing[:6]))
+    missing_t = [f"{l}/treasury_split" for l in ("spada", "forthano", "lamada", "linada", "adatalk")
+                 if not shoot_row(l, "treasury_split")]
+    check("SHOOTOUT treasury_split measured for SPADA + Forthano/LamAda/LinAda/AdaTalk",
+          not missing_t, ", ".join(missing_t))
+    check("SHOOTOUT provenance names all measured CLIs",
+          "uplcc/cardaql/spada/forthano/lamada/linada/adatalk compile -O3" in index)
+    check("12-language checked table + capability matrix rendered in index",
+          'id="langTable"' in index and "Twelve-language capability matrix" in index
+          and "5 of 12" in index)
+    stale8 = re.compile(r"\b8 languages\b|\beight languages\b|\bhas eight\b", re.IGNORECASE)
+    check("zero stale 8/eight-language claims in index + midnight-shootout",
+          not stale8.search(index) and not stale8.search(shootout)
+          and not stale8.search((ROOT / "scripts/gen_midnight_shootout.py").read_text(encoding="utf-8")))
+    check("midnight page states twelve-language family, five targeting Midnight",
+          "has twelve languages" in shootout and "12 languages compiled to Cardano UPLC" in shootout)
 
     bundle_candidates = [ROOT / "_build/browser/src/wasm/cabol_browser_worker.bc.js",
                          ROOT / "_build/default/src/wasm/cabol_browser_worker.bc.js"]

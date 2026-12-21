@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-dBkCT4VdezhJUYl4/mcChwRfAhrRczZFfJD4Gu8gdUg=' 'sha256-3qsbAjZ6yvvqmTDVn3GbAgC1BaKYnelOCIPFizWiRK4='; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-qBsMj5DXGydKrPu6tmjOWnxwNAwDOoHrA1Maddt4oIk=' 'sha256-dsCBM1dcVlUSxeVjPjzHt+66zspqVLt5vK8MoWViPC8='; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <title>TURBO · CABOL — The Cardano Business Oriented Language Family</title>
 <meta name="description" content="CABOL (Cardano Business Oriented Language) v0.9.0 and the CABOL Language Family: CABOL, PasCard, AdaBasic, CardaLog, Karda, CardaQL, uplC, SPADA, Forthano, LamAda, LinAda and AdaTalk compile Cardano smart contracts to Untyped Plutus Core (Plutus V3). Hi-scores, a live turbo.cabol.dev preview, Midnight and Lean 4 + Blaster tracks, and the browser-to-native graduation.">
 <link rel="canonical" href="https://cabol.dev/">
@@ -665,8 +665,8 @@ a.go{text-decoration:none}
       <div class="art">
         <div class="floppies" id="floppies" role="group" aria-label="Pick an edition"></div>
         <p class="art-cap">▲ Cover disks — click one to load that edition on every page of this issue.</p>
-        <div class="burst cover-burst" aria-hidden="true"><span><em>New record!</em><span class="big">56,336</span><small>auction fee · CardaLog</small><small class="flag">--unchecked</small></span></div>
-        <a class="mn-badge" href="#bsides" aria-label="Also inside: CABOL family targets Midnight"><span>Also inside</span><b>Midnight</b><i>ZKIR target · all 5</i></a>
+        <div class="burst cover-burst" aria-hidden="true"><span><em>New record!</em><span class="big">56,336</span><small>auction fee · CardaLog</small><small class="flag">--unchecked · wave4e measured family record</small></span></div>
+        <a class="mn-badge" href="#bsides" aria-label="Also inside: CABOL family targets Midnight"><span>Also inside</span><b>Midnight</b><i>ZKIR target · 5 of 12</i></a>
       </div>
     </div>
 
@@ -734,7 +734,7 @@ a.go{text-decoration:none}
         <h2>Hi-Scores</h2>
         <p class="dek">Twelve Plutus V3 compilers, four contracts, one pinned evaluator, the same 62 scored vectors. Flip the cartridge switch:
           <b>checked</b> is the default, defensive build. <b>--unchecked</b> trusts the ledger the way Pebble, Scalus and Aiken do by default.
-          In <code>--unchecked</code> mode the family sweeps #1 on all four contracts — Auction (CardaLog 56,336 ℓ), Vesting (PasCard 9,447 ℓ), Escrow (PasCard 14,738 ℓ) and Minting (PasCard 11,613 ℓ). Every row comes from <code>wave4e/COMPARISON.md</code>.</p>
+          In <code>--unchecked</code> mode the family sweeps #1 on all four contracts among the wave4e-measured compilers — Auction (CardaLog 56,336 ℓ), Vesting (PasCard 9,447 ℓ), Escrow (PasCard 14,738 ℓ) and Minting (PasCard 11,613 ℓ). Every wave4e row comes from <code>wave4e/COMPARISON.md</code>; the seven later family languages (uplC, CardaQL, SPADA, Forthano, LamAda, LinAda, AdaTalk) are measured checked <code>-O3</code> in the 12-language table below — none of the four newest CLIs accepts <code>--unchecked</code>.</p>
       </div>
     </header>
 
@@ -788,6 +788,9 @@ a.go{text-decoration:none}
         <div id="recCards"></div>
         <div class="rtiles" id="recTiles"></div>
         <div class="legend2"><span><i style="background:var(--acc)"></i>CABOL family</span><span><i style="background:#9b9686"></i>Other compilers</span></div>
+        <h3 style="margin:22px 0 6px">All twelve languages, checked <code>-O3</code></h3>
+        <p class="src">Measured with each language's own CLI under pinned <code>pluc</code> 0.2.0 (first accept scenario; fee = witness·44 + mem·0.0577 + cpu·0.0000721). The five originals come from the wave4e checked rows above; uplC/CardaQL/SPADA/Forthano/LamAda/LinAda/AdaTalk from the measured SHOOTOUT rows. <span id="langTableNote">—</span> marks a contract not yet ported or measured for that language, never a hidden zero.</p>
+        <div style="overflow-x:auto"><table class="capmx" id="langTable" style="border-collapse:collapse;width:100%;text-align:left"></table></div>
       </div>
     </div>
   </div>
@@ -877,7 +880,7 @@ a.go{text-decoration:none}
           <span class="scope">All five languages</span>
         </div>
         <div class="bs-body">
-          <p>Every language targets <b>Midnight</b> — declared directly in source via each language's target selector (such as <code>COMPILER-TARGET. MIDNIGHT-ZKIR-V1.</code>) across <code>cabol</code>, <code>pascard</code>, <code>adabasic</code>, <code>cardalog</code> and <code>karda</code> — with LSP and VS Code support across all five. Copy elimination cut generated execution-code size (across 34 measured cases) from 641,807 → 563,307 bytes (−12.2%). The <a href="./midnight-shootout.html">9-compiler Midnight shootout</a> (5 CABOL-family languages + <code>compactc</code> + 3 reference compilers) races the five family compilers against live <code>compactc 0.31.1</code>, with <code>minocrab</code>, <code>damp</code> and <code>Moriarty</code> enrolled as reference-only cells. Live generic ZK proving (<code>zkir</code> 2.1.0, <code>compactc</code> 0.31.1) runs 93/93 executed parity checks — 46 verified accepts with real proofs and 47 sound refusals.</p>
+          <p>The <b>five original languages</b> target <b>Midnight</b> — declared directly in source via each language's target selector (such as <code>COMPILER-TARGET. MIDNIGHT-ZKIR-V1.</code>) across <code>cabol</code>, <code>pascard</code>, <code>adabasic</code>, <code>cardalog</code> and <code>karda</code> — with LSP and VS Code support across all five. Copy elimination cut generated execution-code size (across 34 measured cases) from 641,807 → 563,307 bytes (−12.2%). The <a href="./midnight-shootout.html">9-compiler Midnight shootout</a> (5 CABOL-family languages + <code>compactc</code> + 3 reference compilers) races the five family compilers against live <code>compactc 0.31.1</code>, with <code>minocrab</code>, <code>damp</code> and <code>Moriarty</code> enrolled as reference-only cells. Live generic ZK proving (<code>zkir</code> 2.1.0, <code>compactc</code> 0.31.1) runs 93/93 executed parity checks — 46 verified accepts with real proofs and 47 sound refusals.</p>
           <pre class="scr bs-code" aria-label="CABOL Midnight target example"><span class="tk-k">ENVIRONMENT DIVISION</span>.
 <span class="tk-k">CONFIGURATION SECTION</span>.
        <span class="tk-d">COMPILER-TARGET</span>. <span class="tk-t">MIDNIGHT-ZKIR-V1</span>.</pre>
@@ -907,16 +910,39 @@ a.go{text-decoration:none}
             <li><b data-blaster-closed>15/24</b><span>verified Lean 4 product closures</span></li>
             <li><b>120/120</b><span>5-language safety-invariant falsifications verified on <code>pluc</code> + <code>Eval_reference</code></span></li>
             <li><b>7</b><span>repaired <a href="https://github.com/Invariant-0/cardano-ctf" target="_blank" rel="noopener noreferrer">Invariant0 contracts</a> · Lean <code>safety_holds</code> QED proofs + <code>pluc</code> exploit-rejection receipts</span></li>
-            <li class="open"><b>&lt;lang&gt; blaster</b><span>all twelve CLIs emit Lean 4 projects</span></li>
+            <li class="open"><b>&lt;lang&gt; blaster</b><span>8 of 12 CLIs emit Lean 4 projects (all but Forthano, LamAda, LinAda, AdaTalk)</span></li>
           </ul>
           <ul class="bs-list">
             <li><b>Checks</b><span>exact <code>OCCURS</code> cardinality · PV11 <code>Int128</code> &amp; byte bounds</span></li>
             <li><b>Target</b><span>compiled UPLC through a symbolic CEK machine</span></li>
           </ul>
-          <p class="bs-fine">Scope: <code>&lt;lang&gt; blaster</code> in all twelve CLIs, with the 120 <a href="https://github.com/Invariant-0/cardano-ctf" target="_blank" rel="noopener noreferrer">Invariant0 contracts</a> (<code>24 × 5</code>) falsified across the five original languages CABOL, PasCard, AdaBasic, CardaLog and Karda. Only closures recorded in <code>lode/BLASTER_STATUS.json</code> count as proven — preparing an obligation suite does not prove it. Separately, all 24 safety invariants (10 CTF + 14 Bank) are falsified with Lean 4 kernel proofs using only the standard axioms, replayed on Haskell <code>pluc</code> and <code>Eval_reference</code> (see <code>lode/BLASTER_SAFETY_STATUS.md</code>); a falsification exhibits a concrete counterexample transaction each defective contract wrongly accepts. The 120/120 five-language falsifications (<code>lode/BLASTER_FAMILY_SAFETY_STATUS.md</code>) and 7 repaired contracts with universal Lean <code>safety_holds</code> proofs (<code>lode/BLASTER_FIXED_SAFETY_STATUS.md</code>) extend this coverage.</p>
+          <p class="bs-fine">Scope: <code>&lt;lang&gt; blaster</code> in eight of the twelve CLIs (CABOL, PasCard, AdaBasic, CardaLog, Karda, CardaQL, uplC and SPADA; Forthano, LamAda, LinAda and AdaTalk have no <code>blaster</code> verb yet), with the 120 <a href="https://github.com/Invariant-0/cardano-ctf" target="_blank" rel="noopener noreferrer">Invariant0 contracts</a> (<code>24 × 5</code>) falsified across the five original languages CABOL, PasCard, AdaBasic, CardaLog and Karda. Only closures recorded in <code>lode/BLASTER_STATUS.json</code> count as proven — preparing an obligation suite does not prove it. Separately, all 24 safety invariants (10 CTF + 14 Bank) are falsified with Lean 4 kernel proofs using only the standard axioms, replayed on Haskell <code>pluc</code> and <code>Eval_reference</code> (see <code>lode/BLASTER_SAFETY_STATUS.md</code>); a falsification exhibits a concrete counterexample transaction each defective contract wrongly accepts. The 120/120 five-language falsifications (<code>lode/BLASTER_FAMILY_SAFETY_STATUS.md</code>) and 7 repaired contracts with universal Lean <code>safety_holds</code> proofs (<code>lode/BLASTER_FIXED_SAFETY_STATUS.md</code>) extend this coverage.</p>
         </div>
       </article>
     </div>
+    <article class="bside" aria-labelledby="capH" style="margin-top:18px">
+      <div class="bs-top"><span class="bs-side">Side B · Track 3</span><h3 id="capH">Twelve-language capability matrix</h3><p>Exact scope per language, today</p><span class="scope">12 languages</span></div>
+      <div class="bs-body">
+        <div style="overflow-x:auto"><table class="capmx" style="border-collapse:collapse;width:100%;text-align:left">
+          <thead><tr><th>Language</th><th>Cardano UPLC V3</th><th>Turbo browser IDE</th><th>LSP + VS Code</th><th>DAP debugger</th><th>Inline @test</th><th>Midnight ZKIR</th><th>Blaster Lean 4</th><th>Proof erasure</th></tr></thead>
+          <tbody>
+            <tr><td>CABOL</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>—</td></tr>
+            <tr><td>PasCard</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>—</td></tr>
+            <tr><td>AdaBasic</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>—</td></tr>
+            <tr><td>CardaLog</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>—</td></tr>
+            <tr><td>Karda</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>—</td></tr>
+            <tr><td>CardaQL</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>—</td><td>✓</td><td>—</td></tr>
+            <tr><td>uplC</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>—</td><td>✓</td><td>—</td></tr>
+            <tr><td>SPADA</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>—</td><td>✓</td><td>✓</td></tr>
+            <tr><td>Forthano</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>—</td><td>—</td><td>—</td><td>—</td></tr>
+            <tr><td>LamAda</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>—</td><td>—</td><td>—</td><td>—</td></tr>
+            <tr><td>LinAda</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>—</td><td>—</td><td>—</td><td>—</td></tr>
+            <tr><td>AdaTalk</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>—</td><td>—</td><td>—</td><td>—</td></tr>
+          </tbody>
+        </table></div>
+        <p class="bs-fine">Scope notes: Midnight ZKIR is 5 of 12 (the five original languages). Proof erasure is SPADA-only (<code>--proof=erase-proven</code>). Inline <code>@test</code> is a CLI <code>test</code> verb: present in CABOL, PasCard, AdaBasic, CardaLog, Karda, CardaQL, uplC and SPADA; Forthano, LamAda, LinAda and AdaTalk have no <code>test</code> verb yet. DAP (<code>cabol-dap</code>) steps compiled UPLC with <code>.uplc.map</code>, so it follows every language that emits a source map.</p>
+      </div>
+    </article>
   </div>
 </section>
 
@@ -975,6 +1001,14 @@ a.go{text-decoration:none}
       <button class="btn" type="button" data-open-dip="strip">Open diploma</button>
     </div>
     <ol class="glog" id="glog" aria-live="polite"><li>Ready. Your token waits on square 1.</li></ol>
+    <h3 style="margin:26px 0 8px">12-Compiler CLI reference</h3>
+    <p class="dek" style="margin-bottom:10px">Every edition installs its own binary with the same verbs (<code>compile</code>, <code>check</code>, <code>run</code>/<code>eval</code>, <code>cost</code>, <code>version</code>):</p>
+    <ul class="bs-list" style="margin-bottom:14px">
+      <li><b>Binaries</b><span><code>cabol</code> <code>pascard</code> <code>adabasic</code> <code>cardalog</code> <code>karda</code> <code>cardaql</code> <code>uplcc</code> <code>spada</code> <code>forthano</code> <code>lamada</code> <code>linada</code> <code>adatalk</code></span></li>
+      <li><b>Servers</b><span><code>cabol-lsp</code> (one language server for all twelve) · <code>cabol-dap</code> (step-through UPLC debugger)</span></li>
+      <li><b>Install (Nix)</b><span><code>nix build .#cabol</code> or <code>nix build .#cabol-static</code>, then take all twelve binaries from the install <code>bin/</code> directory</span></li>
+      <li><b>Example</b><span><code>forthano compile -O3 vesting.4th -o vesting.uplc</code> · <code>lamada compile -O3 vesting.lama -o vesting.uplc</code> · <code>linada compile -O3 vesting.lina -o vesting.uplc</code> · <code>adatalk compile -O3 vesting.atalk -o vesting.uplc</code></span></li>
+    </ul>
     <p class="honest"><b>Proposed UX.</b> <code>turbo://</code>, <code>install.sh</code>, <code>--import</code> and the 127.0.0.1:47101 bridge are the
       product experience this concept proposes; this page simulates the bridge locally and sends nothing over the network.</p>
   </div>
@@ -1228,8 +1262,9 @@ const CABOL_SNIPPETS = {
   };
   const MATRIX_SOURCE = 'comparison/v3-bench/RESULTS.md · pluc 0.2.0 · default -O3, all checks on · first accept scenario';
 
-  /* uplC / CardaQL are not rows of the wave4e board above (that shootout races the
-     five original family compilers). These figures were measured the same way:
+  /* uplC / CardaQL / SPADA / Forthano / LamAda / LinAda / AdaTalk are not rows of the
+     wave4e board above (that shootout races the five original family compilers).
+     These figures were measured the same way:
      uplcc/cardaql compile -O3 (checked) and -O3 --unchecked on the shared
      v3-bench contracts, evaluated under pinned pluc 0.2.0 on the first accept
      scenario per workload; all 62 shared vectors per language agree. */
@@ -1249,28 +1284,48 @@ const CABOL_SNIPPETS = {
     spada: {
       vesting:  { fee: 16677, cpu: 6745744, mem: 32767, bytes: 325 },
       escrow:   { fee: 29464, cpu: 14012004, mem: 55427, bytes: 574 },
-      minting:  { fee: 16856, cpu: 6050275, mem: 30636, bytes: 333 }
+      minting:  { fee: 16856, cpu: 6050275, mem: 30636, bytes: 333 },
+      treasury_split: { fee: 89208, cpu: 30734515, mem: 120556, bytes: 1813 }
+    },
+    /* Forthano/LamAda/LinAda/AdaTalk measured the same way (native CLI compile
+       -O3 checked -> pinned pluc 0.2.0 flat + --costs-stdout on the first accept
+       vector; full shared batteries match: vesting 9/9, escrow 13/13,
+       minting 10/10 except LinAda, whose mint_policy is a LINA-token
+       discriminated-redeemer ranged-supply variant measured on its own
+       first-accept vector 6/6). treasury_split first-accept is the constructed
+       SPADA-parity Release vector (250 bps fee). None of the four CLIs accepts
+       --unchecked (probed: unknown option), so no unchecked rows exist. */
+    forthano: {
+      vesting:  { fee: 13905, cpu: 4789493, mem: 26067, bytes: 268 },
+      escrow:   { fee: 20793, cpu: 8191998, mem: 39768, bytes: 401 },
+      minting:  { fee: 19127, cpu: 6661028, mem: 34912, bytes: 372 },
+      treasury_split: { fee: 30869, cpu: 10448009, mem: 49901, bytes: 613 }
+    },
+    lamada: {
+      vesting:  { fee: 13030, cpu: 4597493, mem: 24867, bytes: 252 },
+      escrow:   { fee: 20133, cpu: 7923949, mem: 38567, bytes: 388 },
+      minting:  { fee: 16878, cpu: 5976979, mem: 31111, bytes: 327 },
+      treasury_split: { fee: 29225, cpu: 10523634, mem: 50302, bytes: 575 }
+    },
+    linada: {
+      vesting:  { fee: 17786, cpu: 7425489, mem: 32835, bytes: 343 },
+      escrow:   { fee: 27276, cpu: 10208239, mem: 43603, bytes: 540 },
+      minting:  { fee: 27075, cpu: 7671807, mem: 40238, bytes: 544 },
+      treasury_split: { fee: 34044, cpu: 12752250, mem: 55536, bytes: 674 }
+    },
+    adatalk: {
+      vesting:  { fee: 13576, cpu: 4799926, mem: 25678, bytes: 261 },
+      escrow:   { fee: 20831, cpu: 8141437, mem: 39731, bytes: 402 },
+      minting:  { fee: 29098, cpu: 8322356, mem: 42455, bytes: 586 },
+      treasury_split: { fee: 30330, cpu: 10716634, mem: 50902, bytes: 599 }
     }
   };
-  const SHOOTOUT_SOURCE = 'uplcc/cardaql/spada compile -O3 · pinned pluc 0.2.0 · first accept scenario · shared vectors agree';
+  const SHOOTOUT_SOURCE = 'uplcc/cardaql/spada/forthano/lamada/linada/adatalk compile -O3 (checked) · pinned pluc 0.2.0 · first accept scenario · shared vectors agree';
 
-  /* wave4e pinned pluc 12-compiler shootout, --unchecked route (record cards). */
+  /* Record headlines are derived at render time from the ranked WAVE4E rows
+     (derivedHeadline in the scores renderer); this object carries only the
+     static facts that derivation does not compute. */
   const HEADLINE = {
-    source: 'wave4e pinned pluc 12-compiler shootout · CABOL-family --unchecked',
-    beats: ['Pebble 0.7.1', 'Aiken 1.1.24', 'Plutarch', 'Plinth', 'OpShin', 'Helios', 'plu-ts'],
-    auction: [
-      { rank: 1, name: 'CardaLog', note: '--unchecked', fee: 56336, bytes: 1139, cpu: 21.7e6, family: true },
-      { rank: 2, name: 'AdaBasic', note: '--unchecked', fee: 57120, family: true },
-      { rank: null, name: 'Pebble', note: '0.7.1', fee: 59686, cpu: 34.8e6, family: false }
-    ],
-    escrow: [
-      { rank: 1, name: 'PasCard', note: '--unchecked · #1–#5 all CABOL-family', fee: 14738, bytes: 282, family: true },
-      { rank: null, name: 'Pebble', note: '0.7.1', fee: 19441, family: false },
-      { rank: null, name: 'Aiken', note: '', fee: 37763, family: false },
-      { rank: null, name: 'Scalus', note: '', fee: 64556, family: false }
-    ],
-    cpu: '#1 CPU across all 4 workloads (Auction, Escrow, Vesting, Minting)',
-    corpus: { deployed: 735, total: 735, limit: '16 KiB', growers: 0, savedBytes: 278888, savedPct: 18.95 },
     builtins: { done: 200, total: 200, list: ['BLS12-381', 'secp256k1 ECDSA', 'secp256k1 Schnorr', 'Ed25519', 'RIPEMD-160', 'bitwise'] },
     verification: 'Lean 4 + Blaster symbolic CEK verification of compiled UPLC'
   };
@@ -2379,12 +2434,12 @@ const CABOL_SNIPPETS = {
     $('#boxGrid').innerHTML = C.LANGS.map(L => {
       const file = C.fileOf(L.id, S.workload);
       return `<button class="box" type="button" data-lang="${L.id}" aria-pressed="${L.id === S.lang}" style="--c:${L.accent}" aria-label="Select ${L.edition}">
-        ${L.id === 'cabol' ? '<span class="box-mn">+ Midnight</span>' : ''}<span class="box-top"><span class="tb">TURBO</span><span class="nm">${L.name}</span><span class="ver">v${C.VERSION}</span></span>
+        ${['cabol','pascard','adabasic','cardalog','karda'].indexOf(L.id) >= 0 ? '<span class="box-mn">+ Midnight</span>' : ''}<span class="box-top"><span class="tb">TURBO</span><span class="nm">${L.name}</span><span class="ver">v${C.VERSION}</span></span>
         <span class="box-body">
           <span class="box-lin">${C.esc(L.lineage)} lineage</span>
           <span class="box-era">Root ${L.root} · Turbo era '${String(L.era).slice(2)} · ${C.esc(L.paradigm)}</span>
           <span class="box-code" aria-hidden="true">${excerpt(L.id, C.SNIPPETS[S.workload][L.id], 7)}</span>
-          <span class="box-specs"><span><em>File</em>${C.esc(file)}</span><span><em>CLI</em>${L.cli}</span>${C.SHOOTOUT[L.id] ? `<span><em>Flat · checked -O3</em>${C.fmt(C.SHOOTOUT[L.id][S.workload].bytes)} B</span><span><em>Fee · ${WNAME[S.workload]}</em>${C.fmt(C.SHOOTOUT[L.id][S.workload].fee)} ℓ</span>` : ''}</span>
+          <span class="box-specs"><span><em>File</em>${C.esc(file)}</span><span><em>CLI</em>${L.cli}</span>${(() => { const m = C.familyMetrics(L.id, S.workload); return m && m.bytes != null ? `<span><em>Flat · checked -O3</em>${C.fmt(m.bytes)} B</span><span><em>Fee · ${WNAME[S.workload]}</em>${C.fmt(m.fee)} ℓ</span>` : ''; })()}</span>
         </span>
         <span class="box-cta">${L.id === S.lang ? '✓ Now playing' : '▶ Select edition'}</span>
       </button>`;
@@ -2415,12 +2470,13 @@ const CABOL_SNIPPETS = {
     $('#specName').textContent = L.edition;
     $('#specLine').textContent = `${L.lineage} · root ${L.root} · Turbo era ${L.era} · ${L.ext}`;
     $('#specBlurb').textContent = `${L.paradigm}. ${L.blurb}` +
-      (C.SHOOTOUT[L.id] ? ` Measured shootout: ${C.fmt(C.SHOOTOUT[L.id][S.workload].bytes)} B Flat · fee ${C.fmt(C.SHOOTOUT[L.id][S.workload].fee)} ℓ (${C.SHOOTOUT_SOURCE}; not a wave4e board row).` : '');
+      (() => { const m = C.familyMetrics(L.id, S.workload); return m && m.bytes != null ? ` Measured checked -O3: ${C.fmt(m.bytes)} B Flat · fee ${C.fmt(m.fee)} ℓ (pinned pluc shootout).` : ''; })();
     const stem = S.workload;
+    const uncOk = ['cabol','pascard','adabasic','cardalog','karda','uplc','cardaql','spada'].indexOf(L.id) >= 0;
     $('#specCmds').innerHTML = [
       ['check', `${L.cli} check ${file}`],
       ['compile', `${L.cli} compile -O3 ${file} -o ${stem}.uplc`],
-      ['trust', `${L.cli} compile -O3 --unchecked ${file} -o ${stem}.uplc`],
+      ...(uncOk ? [['trust', `${L.cli} compile -O3 --unchecked ${file} -o ${stem}.uplc`]] : []),
       ['cost', `${L.cli} cost ${file}`],
       ['run', `${L.cli} run ${file}`],
       ['version', `${L.cli} version`]
@@ -2436,6 +2492,17 @@ const CABOL_SNIPPETS = {
   const META = {};
   C.COMPILERS.forEach(c => { META[c.id] = c; });
   META.aiken.ver = '1.1.24'; META.pebble.ver = '0.7.1';
+  /* The seven later family languages are not wave4e rows. Their measured checked
+     -O3 SHOOTOUT rows join the board here (never the literal WAVE4E JSON above,
+     which stays byte-identical to wave4e/COMPARISON.md): */
+  Object.keys(C.SHOOTOUT).forEach(id => {
+    if (!META[id]) META[id] = { id, name: C.LANG[id].name, ver: C.VERSION, family: true };
+    ['vesting', 'escrow', 'minting'].forEach(w => {
+      const s = C.SHOOTOUT[id][w];
+      if (s && !WAVE4E[w].some(r => r.id === id && r.level === 'O3'))
+        WAVE4E[w].push({ rank: 99, level: 'O3', id, matched: 'measured', flat: s.bytes, cpu: s.cpu, mem: s.mem, fee: s.fee });
+    });
+  });
   /* Load the checked -O3 + external rows into the core matrix so the Turbo window's
      F9/Ctrl-F9 numbers are the same wave4e measurements as the board (size = Flat B). */
   Object.keys(WAVE4E).forEach(w => C.COMPILERS.forEach((c, i) => {
@@ -2456,8 +2523,10 @@ const CABOL_SNIPPETS = {
     `<button class="tab" type="button" role="tab" id="m-tab-${m.id}" data-metric="${m.id}" aria-selected="false" aria-controls="lb" tabindex="-1">${m.label}</button>`).join(''));
   const RANKC = ['#ffd23f', '#e9e4d6', '#ff9b3d', '#5ad1ff', '#7dff7a', '#ff7ad9', '#c9b3ff', '#8fe3ff', '#ffe28a', '#b8f5b0', '#ffb3a8', '#d8d2c3'];
   const lbRows = {};
-  WAVE4E.auction.forEach(r => {
-    const c = META[r.id], k = keyOf(r), li = document.createElement('li');
+  const seenRow = {};
+  Object.keys(WAVE4E).forEach(w => WAVE4E[w].forEach(r => { seenRow[keyOf(r)] = r; }));
+  Object.keys(seenRow).forEach(k => { const r = seenRow[k];
+    const c = META[r.id], li = document.createElement('li');
     li.className = 'lb-row' + (c.family ? ' fam' : '');
     li.dataset.key = k; li.dataset.level = r.level;
     if (c.family) li.style.setProperty('--c', C.LANG[c.id].accent);
@@ -2493,12 +2562,12 @@ const CABOL_SNIPPETS = {
     $('#cabSub').textContent = `${WNAME[S.lbW]} · ${M.sub}`;
     $('#cabMode').textContent = S.mode === 'unchecked'
       ? `${rows.length} entries · family checked + --unchecked · -O3`
-      : `${rows.length} entries · family checked -O3 + 7 external`;
+      : `${rows.length} entries · 12 family checked -O3 + 7 external`;
     const me = rowOf(S.lbW, S.lang, S.mode === 'unchecked');
-    /* uplC/CardaQL are not wave4e board rows: point at their measured shootout figures instead. */
+    /* Languages without a row for this workload (e.g. no auction port yet) are marked honestly. */
     $('#p1Line').textContent = me
       ? `${C.LANG[S.lang].edition}${S.mode === 'unchecked' ? ' --unchecked' : ''} · ${ord(placeOf(rows, me, S.metric))} of ${rows.length} · ${C.fmt(me[S.metric])}`
-      : `${C.LANG[S.lang].edition} · not on the wave4e board · see Box Set shootout`;
+      : `${C.LANG[S.lang].edition} · no checked row for ${WNAME[S.lbW]} yet · see the 12-language table`;
     const best = rows.find(r => META[r.id].family);
     $('#cabBest').innerHTML = `Best family: <b>${ord(placeOf(rows, best, S.metric))} · ${C.esc(nameOf(best))}</b>`;
     $('#mxSrc').textContent = 'wave4e/COMPARISON.md · ' + (S.mode === 'unchecked' ? '-O3 checked + --unchecked' : '-O3 checked') + ' · first accept scenario';
@@ -2568,6 +2637,19 @@ const CABOL_SNIPPETS = {
       `<div class="rtile"><b>200/200 frontend parity cells across 40 builtins and five languages</b><span>Plutus V3/PV11 crypto &amp; bitwise builtins: ${bi.list.map(C.esc).join(', ')}</span></div>` +
       `<div class="rtile wide"><span><b style="font-size:16px;display:inline">Best family entry beats on fee, on all 4 contracts:</b></span><div class="beats">${beaten.map(b => `<span>${C.esc(b)}</span>`).join('')}</div></div>`;
   }
+  /* 12-language checked -O3 table: every family language, every measured contract. */
+  (() => {
+    const cell = m => m ? `${C.fmt(m.fee)} ℓ · ${C.fmt(m.bytes != null ? m.bytes : m.flat)} B` : '—';
+    const row12 = id => {
+      const w4 = w => WAVE4E[w].find(r => r.id === id && r.level === 'O3');
+      const sh = C.SHOOTOUT[id] || {};
+      const m = w => { const r = w4(w); return r ? { fee: r.fee, bytes: r.flat } : sh[w]; };
+      return `<tr><td><b>${C.esc(C.LANG[id].name)}</b></td><td>${cell(m('vesting'))}</td><td>${cell(m('escrow'))}</td><td>${cell(m('minting'))}</td><td>${cell(sh.treasury_split)}</td><td>${cell(m('auction'))}</td></tr>`;
+    };
+    $('#langTable').innerHTML = '<thead><tr><th>Language</th><th>Vesting fee · flat</th><th>Escrow fee · flat</th><th>Minting fee · flat</th><th>Treasury split fee · flat</th><th>Auction fee · flat</th></tr></thead><tbody>' +
+      C.LANGS.map(l => row12(l.id)).join('') + '</tbody>';
+    $('#langTableNote').textContent = 'LinAda minting is its LINA-token discriminated-redeemer variant (own first-accept vector); SPADA/Forthano/LamAda/LinAda/AdaTalk have no auction port yet; the four newest CLIs have no --unchecked mode.';
+  })();
   $('#verif').textContent = C.HEADLINE.verification;
   $('#tools').innerHTML = C.TOOLS.map(t => `<li><b>${C.esc(t.name)}</b> — ${C.esc(t.detail)}</li>`).join('');
 

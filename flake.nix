@@ -195,10 +195,12 @@
         packages.release-tarball = pkgs.callPackage ./nix/release-tarball.nix {
           cabolStatic = config.packages.cabol-static;
         };
-        # The unified five-compiler release package: bin/ holds cabol,
-        # pascard, karda, cardalog and adabasic (all built --profile
-        # release). Each compiler carries the Midnight wrapper env
-        # (the symlink views below inherit it from packages.cabol).
+        # The unified twelve-compiler release package: bin/ holds cabol,
+        # pascard, adabasic, cardalog, karda, cardaql, uplcc, spada,
+        # forthano, lamada, linada and adatalk plus cabol-lsp/cabol-dap
+        # (all built --profile release). The five original compilers carry
+        # the Midnight wrapper env (the symlink views below inherit it
+        # from packages.cabol).
         packages.compilers = config.packages.cabol;
         # Single-binary views over the unified package, so each compiler
         # is individually installable/runnable without rebuilding. These
@@ -239,7 +241,79 @@
           type = "app";
           program = "${config.packages.adabasic}/bin/adabasic";
         };
+        packages.cardaql = pkgs.runCommand "cardaql-0.1.0-midnight-product" {} ''
+          mkdir -p "$out/bin"
+          ln -s "${config.packages.cabol}/bin/cardaql" "$out/bin/cardaql"
+        '';
+        packages.uplcc = pkgs.runCommand "uplcc-0.1.0-midnight-product" {} ''
+          mkdir -p "$out/bin"
+          ln -s "${config.packages.cabol}/bin/uplcc" "$out/bin/uplcc"
+        '';
+        packages.spada = pkgs.runCommand "spada-0.1.0-midnight-product" {} ''
+          mkdir -p "$out/bin"
+          ln -s "${config.packages.cabol}/bin/spada" "$out/bin/spada"
+        '';
+        packages.forthano = pkgs.runCommand "forthano-0.1.0-midnight-product" {} ''
+          mkdir -p "$out/bin"
+          ln -s "${config.packages.cabol}/bin/forthano" "$out/bin/forthano"
+        '';
+        packages.lamada = pkgs.runCommand "lamada-0.1.0-midnight-product" {} ''
+          mkdir -p "$out/bin"
+          ln -s "${config.packages.cabol}/bin/lamada" "$out/bin/lamada"
+        '';
+        packages.linada = pkgs.runCommand "linada-0.1.0-midnight-product" {} ''
+          mkdir -p "$out/bin"
+          ln -s "${config.packages.cabol}/bin/linada" "$out/bin/linada"
+        '';
+        packages.adatalk = pkgs.runCommand "adatalk-0.1.0-midnight-product" {} ''
+          mkdir -p "$out/bin"
+          ln -s "${config.packages.cabol}/bin/adatalk" "$out/bin/adatalk"
+        '';
+        packages.cabol-lsp = pkgs.runCommand "cabol-lsp-0.1.0-midnight-product" {} ''
+          mkdir -p "$out/bin"
+          ln -s "${config.packages.cabol}/bin/cabol-lsp" "$out/bin/cabol-lsp"
+        '';
+        packages.cabol-dap = pkgs.runCommand "cabol-dap-0.1.0-midnight-product" {} ''
+          mkdir -p "$out/bin"
+          ln -s "${config.packages.cabol}/bin/cabol-dap" "$out/bin/cabol-dap"
+        '';
         apps.compilers = config.apps.cabol;
+        apps.cardaql = {
+          type = "app";
+          program = "${config.packages.cardaql}/bin/cardaql";
+        };
+        apps.uplcc = {
+          type = "app";
+          program = "${config.packages.uplcc}/bin/uplcc";
+        };
+        apps.spada = {
+          type = "app";
+          program = "${config.packages.spada}/bin/spada";
+        };
+        apps.forthano = {
+          type = "app";
+          program = "${config.packages.forthano}/bin/forthano";
+        };
+        apps.lamada = {
+          type = "app";
+          program = "${config.packages.lamada}/bin/lamada";
+        };
+        apps.linada = {
+          type = "app";
+          program = "${config.packages.linada}/bin/linada";
+        };
+        apps.adatalk = {
+          type = "app";
+          program = "${config.packages.adatalk}/bin/adatalk";
+        };
+        apps.cabol-lsp = {
+          type = "app";
+          program = "${config.packages.cabol-lsp}/bin/cabol-lsp";
+        };
+        apps.cabol-dap = {
+          type = "app";
+          program = "${config.packages.cabol-dap}/bin/cabol-dap";
+        };
         apps.default = config.apps.cabol;
 
         # The proof runner also needs the SMT solvers on PATH. Keep a single

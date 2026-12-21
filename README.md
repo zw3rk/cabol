@@ -2,10 +2,12 @@
 
 CABOL is a COBOL-inspired domain-specific language designed for writing smart contracts on the Cardano blockchain. It compiles to UPLC (Untyped Plutus Core) and provides a familiar, business-oriented syntax for blockchain development.
 
-> **v0.9.0.** Eight UPLC compilers — CABOL, PasCard, AdaBasic, CardaLog,
-> Karda, CardaQL (`.upql`, SQL-92), uplC (`uplcc`, `.upc`) and SPADA
-> (`spada`, `.ada`) — plus the Midnight target, shipped as one unified
-> `cabol` flake package. All eight lower through the shared kernel →
+> **v0.9.0.** Twelve UPLC compilers — CABOL, PasCard, AdaBasic, CardaLog,
+> Karda, CardaQL (`.upql`, SQL-92), uplC (`uplcc`, `.upc`), SPADA
+> (`spada`, `.ada`), Forthano (`forthano`, `.4th`), LamAda (`lamada`,
+> `.lama`), LinAda (`linada`, `.lina`) and AdaTalk (`adatalk`, `.atalk`) —
+> plus the Midnight target (the five original languages), shipped as one
+> unified `cabol` flake package. All twelve lower through the shared kernel →
 > CPS → `compile_from_cps` path; the old direct CABOL AST-to-CPS route
 > is retired (`--backend=legacy-cps` now fails with
 > `CABOL-BACKEND-RETIRED`).
@@ -22,7 +24,8 @@ CABOL is a COBOL-inspired domain-specific language designed for writing smart co
 ### Results and comparisons
 
 - [12-language shootout](docs/language-shootout.html) — tabbed source and
-  metrics for four contracts across 12 compilers (offline page).
+  metrics for four contracts across the wave4e 12-compiler board
+  (5 CABOL-family + 7 external compilers; offline page).
 - [Benchmark dashboard](docs/benchmark-dashboard.html) — Wave progression of
   size, CPU, memory and fee, plus recorded corpus ledger labels.
 - [v0.1.0 → v0.2.0 language changes](docs/v0.2.0-language-changes.html) —

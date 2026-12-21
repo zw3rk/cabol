@@ -283,14 +283,14 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 <meta property="og:image:type" content="image/png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="TURBO CABOL v0.9.0 — 8 languages compiled to Cardano UPLC (Plutus V3); Midnight Shootout B-Side with 9 compilers over 4 workloads">
+<meta property="og:image:alt" content="TURBO CABOL v0.9.0 — 12 languages compiled to Cardano UPLC (Plutus V3), 5 of them also targeting Midnight ZKIR; Midnight Shootout B-Side with 9 compilers over 4 workloads">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:site" content="@angerman">
 <meta name="twitter:creator" content="@angerman">
 <meta name="twitter:title" content="TURBO CABOL B-Side: Midnight Shootout — 9 Compilers · 4 Workloads">
 <meta name="twitter:description" content="9 compilers, 4 workloads, zero estimated metrics: 5 CABOL-family languages + live compactc + 3 reference compilers race the Midnight ZKIR workloads with measured provenance and live ZK proving.">
 <meta name="twitter:image" content="https://cabol.dev/og-image.png">
-<meta name="twitter:image:alt" content="TURBO CABOL v0.9.0 — 8 languages compiled to Cardano UPLC (Plutus V3); Midnight Shootout B-Side with 9 compilers over 4 workloads">
+<meta name="twitter:image:alt" content="TURBO CABOL v0.9.0 — 12 languages compiled to Cardano UPLC (Plutus V3), 5 of them also targeting Midnight ZKIR; Midnight Shootout B-Side with 9 compilers over 4 workloads">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' __CSP_SCRIPT_HASH__; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <style>
 @font-face{font-family:"Archivo Black";font-style:normal;font-weight:400;font-display:swap;src:url("fonts/archivo-black-400.woff2") format("woff2")}
@@ -566,7 +566,7 @@ footer code{color:#fff}
       <div>
         <span class="cl-kick">The shootout</span>
         <p class="cl-h">Nine compilers, four workloads, <mark>zero estimated metrics</mark></p>
-        <p class="cl-dek">5 CABOL-family languages + <code>compactc</code> + 3 reference compilers (9 rows) — not nine CABOL languages; the CABOL family itself has eight.</p>
+        <p class="cl-dek">5 CABOL-family languages + <code>compactc</code> + 3 reference compilers (9 rows) — not nine CABOL languages; the CABOL family itself has twelve languages — five of the twelve (CABOL, PasCard, AdaBasic, CardaLog, Karda) target Midnight ZKIR today, while CardaQL, uplC, SPADA, Forthano, LamAda, LinAda and AdaTalk compile to Cardano UPLC only.</p>
         <p class="cl-dek">The CABOL family (<b>CABOL, PasCard, AdaBasic, CardaLog, Karda</b>) is measured by real
           compiler and <code>zkir</code> executions in <code>comparison/midnight-bench/</code>, with live
           Compact (<code>compactc</code>) compiles per workload, live
