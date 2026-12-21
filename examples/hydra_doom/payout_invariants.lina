@@ -1,0 +1,56 @@
+// Hydra DOOM payout invariants: exact ABI parity with
+// hydra_doom_schema.json (MatchDatum Constr 0, MatchState variant,
+// SettlementRedeemer StartMatch@0[wad_hash],
+// SubmitCheckpoint@1[new_gametic, new_mem_hash],
+// SettleWinner@2[winner_pkh, winner_payout, fee_payout],
+// AbortRefund@3[]). Settle requires Active state, winner signature,
+// winner paid, and payout + fee == pot exactly. Start/Submit arms
+// reject here (payout settlement only, as in payout_invariants.ada).
+validator PayoutInvariants {
+  variant MatchState {
+    Lobby @0,
+    Ready @1,
+    Active @2,
+    Disputed @3,
+    Settled @4,
+    Aborted @5
+  }
+  datum record MatchDatum @0 {
+    match_id: Bytes,
+    wad_hash: Bytes,
+    player1: Pkh,
+    player2: Pkh,
+    pot_lovelace: Lovelace,
+    state: MatchState,
+    last_gametic: Int,
+    last_mem_hash: Bytes
+  }
+  redeemer variant SettlementRedeemer {
+    StartMatch @0 (wad_hash: Bytes),
+    SubmitCheckpoint @1 (new_gametic: Int, new_mem_hash: Bytes),
+    SettleWinner @2 (winner_pkh: Pkh, winner_payout: Lovelace, fee_payout: Lovelace),
+    AbortRefund @3
+  }
+  spending settle(own: OwnInput, datum: MatchDatum, redeemer: SettlementRedeemer) -> Bool {
+    require(datum.state == Active);
+    match redeemer {
+      StartMatch(wad_hash) => {
+        reject(own, "start match handled by lobby validator");
+      }
+      SubmitCheckpoint(new_gametic, new_mem_hash) => {
+        reject(own, "checkpoint handled by ticbatch validator");
+      }
+      SettleWinner(winner_pkh, winner_payout, fee_payout) => {
+        require(tx.signed_by(winner_pkh));
+        require(winner_payout + fee_payout == datum.pot_lovelace);
+        settle_lovelace(own, winner_pkh, winner_payout);
+        return true;
+      }
+      AbortRefund => {
+        require(tx.signed_by(datum.player1) || tx.signed_by(datum.player2));
+        settle_lovelace(own, datum.player1, 0);
+        return true;
+      }
+    }
+  }
+}
