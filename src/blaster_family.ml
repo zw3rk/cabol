@@ -11,6 +11,10 @@ type language =
   | Cardaql
   | Uplc_c
   | Spada
+  | Forthano
+  | Lamada
+  | Linada
+  | Adatalk
 
 let language_name = function
   | Cabol -> "cabol"
@@ -21,6 +25,10 @@ let language_name = function
   | Cardaql -> "cardaql"
   | Uplc_c -> "uplc-c"
   | Spada -> "spada"
+  | Forthano -> "forthano"
+  | Lamada -> "lamada"
+  | Linada -> "linada"
+  | Adatalk -> "adatalk"
 
 let language_of_string s =
   match String.lowercase_ascii (String.trim s) with
@@ -32,6 +40,10 @@ let language_of_string s =
   | "cardaql" -> Some Cardaql
   | "uplc-c" | "uplcc" -> Some Uplc_c
   | "spada" -> Some Spada
+  | "forthano" -> Some Forthano
+  | "lamada" -> Some Lamada
+  | "linada" -> Some Linada
+  | "adatalk" -> Some Adatalk
   | _ -> None
 
 let purpose_of_string s =
@@ -2309,7 +2321,8 @@ let extract_surface ~language ~filename source =
   try
     let theorems, ranges, consts, bounds =
       match language with
-      | Cabol | Cardaql | Spada -> ([], [], [], [])
+      | Cabol | Cardaql | Spada | Forthano | Lamada | Linada | Adatalk ->
+          ([], [], [], [])
       | Pascard ->
           let t, r, c, b =
             scan_english ~filename ~basic:false (lex Trivia_pascal source)

@@ -9,6 +9,10 @@ type frontend =
   | Cardaql
   | Uplc_c
   | Spada
+  | Forthano
+  | Lamada
+  | Linada
+  | Adatalk
 
 val all : frontend list
 

@@ -7,6 +7,10 @@ type lang =
   | Cardaql
   | Uplc_c
   | Spada
+  | Forthano
+  | Lamada
+  | Linada
+  | Adatalk
 
 let bytes_of_int_list xs =
   Bytes.init (List.length xs) (fun i -> Char.chr (List.nth xs i))
@@ -21,6 +25,10 @@ let lang_name = function
   | Cardaql -> "cardaql"
   | Uplc_c -> "uplc-c"
   | Spada -> "spada"
+  | Forthano -> "forthano"
+  | Lamada -> "lamada"
+  | Linada -> "linada"
+  | Adatalk -> "adatalk"
 
 let lang_of_extension ext =
   match String.lowercase_ascii ext with
@@ -32,6 +40,10 @@ let lang_of_extension ext =
   | ".upql" -> Some Cardaql
   | ".upc" -> Some Uplc_c
   | ".ada" -> Some Spada
+  | ".4th" -> Some Forthano
+  | ".lama" -> Some Lamada
+  | ".lina" -> Some Linada
+  | ".atalk" -> Some Adatalk
   | _ -> None
 
 type expectation = Accept | Reject | Budget of int option * int option
@@ -961,6 +973,74 @@ let extract_spada source =
   if !current <> None then fail "SPADA -- @test without -- @end";
   Ok (source, { cases = List.rev !cases })
 
+(* Forthano/LamAda/LinAda/AdaTalk inline tests are comment annotations
+   in each language's own line-comment idiom ([\\ @test 'name'],
+   [; @test ...], [// @test ...], [" @test ... "]), mirroring the
+   SPADA/CardaQL route. Keep the original bytes: every frontend lexer
+   already ignores these comments, so source maps and compile output
+   are identical with and without extraction. [~trailing_quote] strips
+   the closing double quote of AdaTalk's quoted comments. *)
+let extract_annotated ~prefix ~label ~trailing_quote source =
+  let cases = ref [] and current = ref None in
+  let plen = String.length prefix in
+  List.iter (fun line ->
+      let line = trim line in
+      if String.starts_with ~prefix line then begin
+        let raw =
+          String.sub line plen (String.length line - plen) |> trim
+        in
+        let raw =
+          if trailing_quote && String.length raw > 0
+             && raw.[String.length raw - 1] = '"' then
+            trim (String.sub raw 0 (String.length raw - 1))
+          else raw
+        in
+        let lower = lowercase raw in
+        if starts_with_ci lower "test " then begin
+          if !current <> None then
+            fail (label ^ " nested test annotation");
+          let text =
+            String.sub raw 5 (String.length raw - 5) |> trim
+          in
+          let n = String.length text in
+          (* An unquoted [@test ...] line is prose mentioning tests
+             (e.g. LinAda's vesting example header), not an annotation:
+             ignore it. A following [@set] outside a block still fails
+             loudly below. *)
+          if n >= 1 && text.[0] = '\'' then begin
+            if n < 2 || text.[n - 1] <> '\'' then
+              fail (label ^ " @test requires a quoted name");
+            current := Some (String.sub text 1 (n - 2), [])
+          end
+        end else if lower = "end" then begin
+          match !current with
+          | None -> fail (label ^ " -- @end without -- @test")
+          | Some (name, stmts) ->
+              cases :=
+                finish_case ~is_property:false name [] (List.rev stmts)
+                :: !cases;
+              current := None
+        end else begin
+          match !current with
+          | None -> fail (label ^ " test statement outside @test")
+          | Some (name, stmts) -> (
+              match parse_core_stmt raw with
+              | None -> ()
+              | Some stmt -> current := Some (name, stmt :: stmts))
+        end
+      end) (lines_of source);
+  if !current <> None then fail (label ^ " @test without @end");
+  Ok (source, { cases = List.rev !cases })
+
+let extract_forthano = extract_annotated ~prefix:"\\ @" ~label:"Forthano"
+  ~trailing_quote:false
+let extract_lamada = extract_annotated ~prefix:"; @" ~label:"LamAda"
+  ~trailing_quote:false
+let extract_linada = extract_annotated ~prefix:"// @" ~label:"LinAda"
+  ~trailing_quote:false
+let extract_adatalk = extract_annotated ~prefix:"\" @" ~label:"AdaTalk"
+  ~trailing_quote:true
+
 (* ---------- entry ---------- *)
 
 let extract lang source =
@@ -974,6 +1054,10 @@ let extract lang source =
     | Cardaql -> extract_cardaql source
     | Uplc_c -> extract_uplc_c source
     | Spada -> extract_spada source
+    | Forthano -> extract_forthano source
+    | Lamada -> extract_lamada source
+    | Linada -> extract_linada source
+    | Adatalk -> extract_adatalk source
   with Parse_error e -> Error e
 
 (* ---------- pretty printing ---------- *)
@@ -1017,5 +1101,9 @@ let pp_assignments lang assigns =
       | Karda -> Printf.sprintf "set[%s;%s]" f lv
       | Cardaql -> Printf.sprintf "-- @set %s = %s" f lv
       | Uplc_c -> Printf.sprintf "SET %s = %s;" f lv
-      | Spada -> Printf.sprintf "-- @set %s = %s" f lv)
+      | Spada -> Printf.sprintf "-- @set %s = %s" f lv
+      | Forthano -> Printf.sprintf "\\ @set %s = %s" f lv
+      | Lamada -> Printf.sprintf "; @set %s = %s" f lv
+      | Linada -> Printf.sprintf "// @set %s = %s" f lv
+      | Adatalk -> Printf.sprintf "\" @set %s = %s \"" f lv)
     assigns

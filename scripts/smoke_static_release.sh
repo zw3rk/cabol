@@ -118,7 +118,55 @@ for src in \
   echo "ok: adabasic compile $src"
 done
 
-echo "--- 8. Negative fail-closed diagnostic check ---"
+echo "--- 8. Forthano contracts ---"
+for src in \
+  examples/forthano/vesting.4th \
+  examples/forthano/escrow.4th; do
+  base="$(basename "$src" .4th)"
+  out="$TMP_DIR/forthano_${base}.uplc"
+  "$BIN_DIR/forthano" compile "$src" -o "$out"
+  assert_nonempty "$out"
+  compiled=$((compiled + 1))
+  echo "ok: forthano compile $src"
+done
+
+echo "--- 9. LamAda contracts ---"
+for src in \
+  examples/lamada/vesting.lama \
+  examples/lamada/escrow.lama; do
+  base="$(basename "$src" .lama)"
+  out="$TMP_DIR/lamada_${base}.uplc"
+  "$BIN_DIR/lamada" compile "$src" -o "$out"
+  assert_nonempty "$out"
+  compiled=$((compiled + 1))
+  echo "ok: lamada compile $src"
+done
+
+echo "--- 10. LinAda contracts ---"
+for src in \
+  examples/linada/vesting.lina \
+  examples/linada/escrow.lina; do
+  base="$(basename "$src" .lina)"
+  out="$TMP_DIR/linada_${base}.uplc"
+  "$BIN_DIR/linada" compile "$src" -o "$out"
+  assert_nonempty "$out"
+  compiled=$((compiled + 1))
+  echo "ok: linada compile $src"
+done
+
+echo "--- 11. AdaTalk contracts ---"
+for src in \
+  examples/adatalk/vesting.atalk \
+  examples/adatalk/escrow.atalk; do
+  base="$(basename "$src" .atalk)"
+  out="$TMP_DIR/adatalk_${base}.uplc"
+  "$BIN_DIR/adatalk" compile "$src" -o "$out"
+  assert_nonempty "$out"
+  compiled=$((compiled + 1))
+  echo "ok: adatalk compile $src"
+done
+
+echo "--- 12. Negative fail-closed diagnostic check ---"
 printf 'THIS IS NOT VALID CABOL.\n' > "$TMP_DIR/invalid.cabol"
 if "$BIN_DIR/cabol" compile -I copybooks -o "$TMP_DIR/invalid.uplc" "$TMP_DIR/invalid.cabol" >/dev/null 2>&1; then
   echo "error: invalid CABOL source unexpectedly succeeded" >&2
@@ -126,7 +174,7 @@ if "$BIN_DIR/cabol" compile -I copybooks -o "$TMP_DIR/invalid.uplc" "$TMP_DIR/in
 fi
 echo "ok: invalid source rejected fail-closed"
 
-echo "--- 9. CABOL_DEBUG_* is ignored in release mode ---"
+echo "--- 13. CABOL_DEBUG_* is ignored in release mode ---"
 CABOL_DEBUG_SMOKE=1 "$BIN_DIR/cabol" compile -I copybooks \
   -o "$TMP_DIR/debug_on.uplc" test/contracts/always_accept.cabol
 "$BIN_DIR/cabol" compile -I copybooks \

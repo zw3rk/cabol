@@ -30,6 +30,10 @@
   cabol.cardaql
   cabol.uplc_c
   cabol.spada
+  cabol.forthano
+  cabol.lamada
+  cabol.linada
+  cabol.adatalk
   yojson
   zarith
   unix))

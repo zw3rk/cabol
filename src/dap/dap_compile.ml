@@ -14,6 +14,10 @@ type frontend =
   | Cardaql
   | Uplc_c
   | Spada
+  | Forthano
+  | Lamada
+  | Linada
+  | Adatalk
 
 let language_id_of = function
   | Cabol -> "cabol"
@@ -24,6 +28,10 @@ let language_id_of = function
   | Cardaql -> "cardaql"
   | Uplc_c -> "uplc-c"
   | Spada -> "spada"
+  | Forthano -> "forthano"
+  | Lamada -> "lamada"
+  | Linada -> "linada"
+  | Adatalk -> "adatalk"
 
 let extension_of = function
   | Cabol -> ".cabol"
@@ -34,9 +42,14 @@ let extension_of = function
   | Cardaql -> ".upql"
   | Uplc_c -> ".upc"
   | Spada -> ".ada"
+  | Forthano -> ".4th"
+  | Lamada -> ".lama"
+  | Linada -> ".lina"
+  | Adatalk -> ".atalk"
 
 let all_frontends =
-  [ Cabol; Pascard; Adabasic; Cardalog; Karda; Cardaql; Uplc_c; Spada ]
+  [ Cabol; Pascard; Adabasic; Cardalog; Karda; Cardaql; Uplc_c; Spada;
+    Forthano; Lamada; Linada; Adatalk ]
 
 let frontend_variant_of_filename filename =
   let lower = String.lowercase_ascii filename in
@@ -55,7 +68,8 @@ let frontend_of_filename name =
 let dap_column frontend col =
   match frontend with
   | Pascard | Adabasic -> max 1 col
-  | Cabol | Cardalog | Karda | Cardaql | Uplc_c | Spada -> col + 1
+  | Cabol | Cardalog | Karda | Cardaql | Uplc_c | Spada | Forthano | Lamada
+  | Linada | Adatalk -> col + 1
 
 type span = { file : string; line : int; column : int; name : string option }
 
@@ -109,6 +123,10 @@ let to_ir_program (f : frontend) ~filename content :
   | Cardaql -> Cabol_cardaql.Cardaql.program_of_source ~path:filename content
   | Uplc_c -> Cabol_uplc_c.Uplc_c.program_of_source ~path:filename content
   | Spada -> Cabol_spada.Spada.program_of_source ~path:filename content
+  | Forthano -> Cabol_forthano.Forthano.program_of_source ~path:filename content
+  | Lamada -> Cabol_lamada.Lamada.program_of_source ~path:filename content
+  | Linada -> Cabol_linada.Linada.program_of_source ~path:filename content
+  | Adatalk -> Cabol_adatalk.Adatalk.program_of_source ~path:filename content
 
 (* ── Span extraction ─────────────────────────────────────────────────── *)
 

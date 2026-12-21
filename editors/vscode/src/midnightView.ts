@@ -158,6 +158,13 @@ const SOURCE_LANGUAGE_IDS = new Set([
   'adabasic',
   'cardalog',
   'karda',
+  'cardaql',
+  'uplc-c',
+  'spada',
+  'forthano',
+  'lamada',
+  'linada',
+  'adatalk',
 ]);
 
 function lookupSpanBySource(

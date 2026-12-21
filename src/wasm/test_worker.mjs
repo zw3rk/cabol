@@ -1,12 +1,13 @@
 #!/usr/bin/env node
-// Node smoke test for the unified 8-language browser engine
+// Node smoke test for the unified 12-language browser engine
 // (v0.5.0 Lane C Part 2, src/wasm).
 //
 // Loads the js_of_ocaml bundle built by
 //   nix develop .#wasm -c dune build --profile=browser -j 1 \
 //     src/wasm/cabol_browser_worker.bc.js
 // and verifies, for every language (cabol, pascard, adabasic,
-// cardalog, karda, cardaql, uplc-c, spada): compile, check (valid + invalid), eval,
+// cardalog, karda, cardaql, uplc-c, spada, forthano, lamada, linada,
+// adatalk): compile, check (valid + invalid), eval,
 // test (passing inline tests + a buggy property shrinking to a
 // counterexample), and the dapStep (cabol-dap) hook.
 //
@@ -14,7 +15,7 @@
 // Exits 0 only if every check passes.
 
 import { createRequire } from "node:module";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -157,6 +158,88 @@ package body Vesting is
    end Validate;
 end Vesting;
 `,
+  forthano: `\\ Vesting: shootout ABI exact. Accept iff beneficiary signed AND
+\\ validity starts strictly after deadline. Redeemer: any (dropped).
+RECORD VESTING-DATUM 0 BENEFICIARY:PKH DEADLINE:POSIX END
+
+: VALIDATE ( vesting-datum data -- bool )
+  DROP
+  DUP >BENEFICIARY SIGNED-BY?
+  SWAP >DEADLINE STARTS-AFTER?
+  AND ;
+ENTRY SPENDING VALIDATE
+`,
+  lamada: `;; Vesting: beneficiary signed and validity starts strictly after the
+;; deadline. Datum Constr 0 [Beneficiary, Deadline]; any redeemer.
+(module vesting
+  (define-record vesting-datum 0
+    (beneficiary pkh) (deadline posix-time))
+
+  ;; Hygienic helper macro: the template binder can never capture, and
+  ;; the injected require! cannot be captured by a use-site \`require!\`.
+  (define-syntax-rule (require-signed-by who)
+    (require! (signed-by? who) "signatory missing"))
+
+  (define-validator vesting spending
+    ((datum vesting-datum) (redeemer data))
+    (require-signed-by (vesting-datum-beneficiary datum))
+    (starts-after? (vesting-datum-deadline datum))))
+`,
+  linada: `// Vesting: shootout ABI exact. Datum Constr 0 [Beneficiary, Deadline];
+// any redeemer. The OwnInput must be discharged on every path:
+// strictly after deadline authorizes the spend (authorize_spend
+// itself scans the signatories, so no duplicate fold here), anything
+// else explicitly rejects while consuming the handle.
+// @test vesting
+validator Vesting {
+  datum record VestingDatum @0 {
+    beneficiary: Pkh,
+    deadline: PosixTime
+  }
+  redeemer opaque OpaqueRedeemer;
+  invariant beneficiary_authorized(beneficiary: Pkh) -> Bool {
+    return tx.signed_by(beneficiary);
+  }
+  spending validate(own: OwnInput, datum: VestingDatum, redeemer: OpaqueRedeemer) -> Bool {
+    if tx.starts_strictly_after(datum.deadline) {
+      authorize_spend(own, datum.beneficiary);
+      return true;
+    } else {
+      reject(own, "vesting conditions not met");
+    }
+  }
+}
+`,
+  adatalk: `"Vesting: beneficiary signed and validity starts strictly after deadline.
+Datum ABI (SPADA shootout parity): Constr 0 [Beneficiary Pkh, Deadline PosixTime].
+Any redeemer (opaque). @test vesting accept/reject vectors in test/adatalk."
+Validator subclass: #Vesting
+    instanceVariableNames: ''
+    classVariableNames: ''
+    poolDictionaries: ''
+    category: 'AdaTalk-Examples'!
+
+!Vesting methodsFor: 'validation'!
+validate: datum redeeming: redeemer
+    "Answer true iff signed by beneficiary and range starts strictly after deadline."
+    | tx |
+    tx := self txInfo.
+    ^ (tx signatories includes: datum beneficiary)
+        and: [ tx validityRange startsStrictlyAfter: datum deadline ]
+! !
+
+!Vesting methodsFor: 'datum'
+!
+datumSpec
+    ^ (RecordSpec named: #VestingDatum tag: 0)
+        field: #beneficiary type: #Pkh;
+        field: #deadline type: #PosixTime;
+        yourself
+!
+redeemerSpec
+    ^ OpaqueSpec named: #VestingRedeemer; yourself
+! !
+`,
 };
 
 const INLINE_TESTS = {
@@ -252,6 +335,66 @@ property(enough_paid, [lovelace:int(40, 500)]) :- set(beneficiary, 0x${BENC}), e
 -- @expect reject
 -- @end
 `,
+  forthano: `\\ @test 'after deadline accepts'
+\\ @set beneficiary = 0x${BENP}
+\\ @set signatory = 0x${BENP}
+\\ @set deadline = 1000
+\\ @set validity-lower = 2000
+\\ @expect accept
+\\ @end
+\\ @test 'before deadline rejects'
+\\ @set beneficiary = 0x${BENP}
+\\ @set signatory = 0x${BENP}
+\\ @set deadline = 1000
+\\ @set validity-lower = 500
+\\ @expect reject
+\\ @end
+`,
+  lamada: `; @test 'after deadline accepts'
+; @set beneficiary = 0x${BENP}
+; @set signatory = 0x${BENP}
+; @set deadline = 1000
+; @set validity-lower = 2000
+; @expect accept
+; @end
+; @test 'before deadline rejects'
+; @set beneficiary = 0x${BENP}
+; @set signatory = 0x${BENP}
+; @set deadline = 1000
+; @set validity-lower = 500
+; @expect reject
+; @end
+`,
+  linada: `// @test 'after deadline accepts'
+// @set beneficiary = 0x${BENP}
+// @set signatory = 0x${BENP}
+// @set deadline = 1000
+// @set validity-lower = 2000
+// @expect accept
+// @end
+// @test 'before deadline rejects'
+// @set beneficiary = 0x${BENP}
+// @set signatory = 0x${BENP}
+// @set deadline = 1000
+// @set validity-lower = 500
+// @expect reject
+// @end
+`,
+  adatalk: `" @test 'after deadline accepts' "
+" @set beneficiary = 0x${BENP} "
+" @set signatory = 0x${BENP} "
+" @set deadline = 1000 "
+" @set validity-lower = 2000 "
+" @expect accept "
+" @end "
+" @test 'before deadline rejects' "
+" @set beneficiary = 0x${BENP} "
+" @set signatory = 0x${BENP} "
+" @set deadline = 1000 "
+" @set validity-lower = 500 "
+" @expect reject "
+" @end "
+`,
 };
 
 // Buggy properties: each must FAIL and shrink to a counterexample.
@@ -295,10 +438,42 @@ END PROPERTY
 -- @expect accept
 -- @end
 `,
+  forthano: `\\ @test 'early validity accepts'
+\\ @set beneficiary = 0x${BENP}
+\\ @set signatory = 0x${BENP}
+\\ @set deadline = 1000
+\\ @set validity-lower = 500
+\\ @expect accept
+\\ @end
+`,
+  lamada: `; @test 'early validity accepts'
+; @set beneficiary = 0x${BENP}
+; @set signatory = 0x${BENP}
+; @set deadline = 1000
+; @set validity-lower = 500
+; @expect accept
+; @end
+`,
+  linada: `// @test 'early validity accepts'
+// @set beneficiary = 0x${BENP}
+// @set signatory = 0x${BENP}
+// @set deadline = 1000
+// @set validity-lower = 500
+// @expect accept
+// @end
+`,
+  adatalk: `" @test 'early validity accepts' "
+" @set beneficiary = 0x${BENP} "
+" @set signatory = 0x${BENP} "
+" @set deadline = 1000 "
+" @set validity-lower = 500 "
+" @expect accept "
+" @end "
+`,
 };
 
 const INVALID = "this is not valid source @@@";
-const LANGS = ["cabol", "pascard", "adabasic", "cardalog", "karda", "cardaql", "uplc-c", "spada"];
+const LANGS = ["cabol", "pascard", "adabasic", "cardalog", "karda", "cardaql", "uplc-c", "spada", "forthano", "lamada", "linada", "adatalk"];
 
 let failures = 0;
 function check(label, cond, detail = "") {
@@ -316,7 +491,7 @@ const isPosNumber = (v) => typeof v === "number" && Number.isFinite(v) && v > 0;
 const ping = JSON.parse(engine.dispatch(JSON.stringify({ method: "ping" })));
 check("ping ok", ping.ok === true && ping.engine === "cabol-browser-worker",
   JSON.stringify(ping).slice(0, 200));
-check("ping lists 8 languages",
+check("ping lists 12 languages",
   LANGS.every((l) => Array.isArray(ping.languages) && ping.languages.includes(l)),
   JSON.stringify(ping.languages));
 
@@ -378,6 +553,22 @@ for (const lang of LANGS) {
     console.log(`    counterexample shrunkSteps=${cex.shrunkSteps} ` +
       cex.assignments.map((a) => `${a.field}=${a.value}`).join(" "));
   }
+}
+
+// --- real example contracts (escrow shootout ABI) --------------------------
+console.log("examples (escrow):");
+for (const [lang, file] of [
+  ["forthano", "examples/forthano/escrow.4th"],
+  ["lamada", "examples/lamada/escrow.lama"],
+  ["linada", "examples/linada/escrow.lina"],
+  ["adatalk", "examples/adatalk/escrow.atalk"],
+]) {
+  const src = readFileSync(join(root, file), "utf8");
+  const compiled = engine.compile(lang, src, { optLevel: 3, unchecked: false });
+  check(`${lang} escrow. example compiles`,
+    compiled.ok === true && isNonEmptyString(compiled.uplc)
+      && compiled.uplc.startsWith("(program"),
+    JSON.stringify(compiled.diagnostics ?? compiled.error ?? compiled).slice(0, 300));
 }
 
 // --- dapStep (cabol-dap engine hook) -------------------------------------
@@ -453,6 +644,26 @@ if (spadaInit.ok === true) {
     JSON.stringify(spadaContinued.budget ?? spadaContinued).slice(0, 300));
   const spadaClosed = engine.dapStep({ op: "close", session: spadaInit.session });
   check("dapStep spada close ok", spadaClosed.ok === true && spadaClosed.closed === true);
+}
+
+for (const lang of ["forthano", "lamada", "linada", "adatalk"]) {
+  console.log(`dapStep (${lang}):`);
+  const langInit = engine.dapStep({ op: "init", lang, source: CONTRACTS[lang] });
+  check(`dapStep ${lang} init ok`, langInit.ok === true && Number.isInteger(langInit.session),
+    JSON.stringify(langInit).slice(0, 300));
+  if (langInit.ok === true) {
+    const langStepped = engine.dapStep({ op: "stepIn", session: langInit.session });
+    check(`dapStep ${lang} stepIn ok`, langStepped.ok === true,
+      JSON.stringify(langStepped.error ?? langStepped).slice(0, 300));
+    const langContinued = engine.dapStep({ op: "continue", session: langInit.session });
+    check(`dapStep ${lang} continue finished`,
+      langContinued.ok === true && langContinued.finished === true &&
+        isPosNumber(langContinued.budget?.cpu) && isPosNumber(langContinued.budget?.mem) &&
+        isPosNumber(langContinued.budget?.steps),
+      JSON.stringify(langContinued.budget ?? langContinued).slice(0, 300));
+    const langClosed = engine.dapStep({ op: "close", session: langInit.session });
+    check(`dapStep ${lang} close ok`, langClosed.ok === true && langClosed.closed === true);
+  }
 }
 
 // --- Plutus V3 / PV11 crypto parity (evalUplc) -------------------------

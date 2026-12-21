@@ -1,0 +1,110 @@
+{
+  "name": "LamAda",
+  "scopeName": "source.lamada",
+  "fileTypes": [
+    "lama"
+  ],
+  "patterns": [
+    {
+      "include": "#comments"
+    },
+    {
+      "include": "#strings"
+    },
+    {
+      "include": "#declarations"
+    },
+    {
+      "include": "#builtins"
+    },
+    {
+      "include": "#keywords"
+    },
+    {
+      "include": "#types"
+    },
+    {
+      "include": "#numbers"
+    },
+    {
+      "include": "#operators"
+    }
+  ],
+  "repository": {
+    "comments": {
+      "patterns": [
+        {
+          "name": "comment.line.semicolon.lamada",
+          "match": ";.*$"
+        }
+      ]
+    },
+    "strings": {
+      "patterns": [
+        {
+          "name": "string.quoted.double.lamada",
+          "begin": "\"",
+          "end": "\"",
+          "patterns": [
+            {
+              "name": "constant.character.escape.lamada",
+              "match": "\\\\."
+            }
+          ]
+        }
+      ]
+    },
+    "declarations": {
+      "patterns": [
+        {
+          "name": "keyword.other.declaration.lamada",
+          "match": "\\b(module|define-record|define-variant|define-validator|define-syntax-rule|define)\\b"
+        },
+        {
+          "name": "entity.name.function.lamada",
+          "match": "(?<=\\(define\\s+)[A-Za-z_][A-Za-z0-9_-]*"
+        }
+      ]
+    },
+    "builtins": {
+      "patterns": [
+        {
+          "name": "support.function.ledger.lamada",
+          "match": "\\b(signed-by\\?|paid-to|paid-to-script|starts-after\\?|starts-at-or-after\\?|ends-before\\?|ends-at-or-before\\?|own-policy|own-script-hash|own-tx-out-ref|tx-outputs|tx-mint|tx-signatories|tx-fee|tx-id|mint-qty|value-qty|value-lovelace|verify-ed25519|blake2b-256|sha2-256|bls-g1-add|bls-miller-loop|bls-final-verify)\\b"
+        }
+      ]
+    },
+    "keywords": {
+      "patterns": [
+        {
+          "name": "keyword.control.lamada",
+          "match": "\\b(lambda|let\\*|let|if|match|require!|begin|and|or|not|quote|spending|minting|certifying|rewarding|voting|proposing)\\b"
+        }
+      ]
+    },
+    "types": {
+      "patterns": [
+        {
+          "name": "entity.name.type.lamada",
+          "match": "\\b(int|bool|bytes|pkh|lovelace|basis-points|posix-time|asset-name|data|unit)\\b"
+        }
+      ]
+    },
+    "numbers": {
+      "patterns": [
+        {
+          "name": "constant.numeric.integer.lamada",
+          "match": "\\b[0-9][0-9_]*\\b"
+        }
+      ]
+    },
+    "operators": {
+      "patterns": [
+        {
+          "name": "keyword.operator.lamada",
+          "match": ">=|<=|/=|=|<|>|\\+|\\*|/"
+        }
+      ]
+    }
+  }
+}

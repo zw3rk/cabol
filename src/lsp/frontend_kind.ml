@@ -11,9 +11,14 @@ type frontend =
   | Cardaql
   | Uplc_c
   | Spada
+  | Forthano
+  | Lamada
+  | Linada
+  | Adatalk
 
 let all =
-  [ Cabol; Pascard; Adabasic; Cardalog; Karda; Cardaql; Uplc_c; Spada ]
+  [ Cabol; Pascard; Adabasic; Cardalog; Karda; Cardaql; Uplc_c; Spada;
+    Forthano; Lamada; Linada; Adatalk ]
 
 (** The LSP [languageId] of each frontend. *)
 let language_id = function
@@ -25,6 +30,10 @@ let language_id = function
   | Cardaql -> "cardaql"
   | Uplc_c -> "uplc-c"
   | Spada -> "spada"
+  | Forthano -> "forthano"
+  | Lamada -> "lamada"
+  | Linada -> "linada"
+  | Adatalk -> "adatalk"
 
 (** Recognised file extension (with dot) of each frontend. *)
 let extension = function
@@ -36,6 +45,10 @@ let extension = function
   | Cardaql -> ".upql"
   | Uplc_c -> ".upc"
   | Spada -> ".ada"
+  | Forthano -> ".4th"
+  | Lamada -> ".lama"
+  | Linada -> ".lina"
+  | Adatalk -> ".atalk"
 
 let of_language_id (id : string) : frontend option =
   let id = String.lowercase_ascii (String.trim id) in
@@ -56,5 +69,5 @@ let is_cabol = function Cabol -> true | _ -> false
     CardaQL (SQL keywords/identifiers fold to lower case). C99/C11
     identifiers are case-sensitive. *)
 let case_insensitive = function
-  | Pascard | Adabasic | Cardaql | Spada -> true
-  | Cabol | Cardalog | Karda | Uplc_c -> false
+  | Pascard | Adabasic | Cardaql | Spada | Forthano -> true
+  | Cabol | Cardalog | Karda | Uplc_c | Lamada | Linada | Adatalk -> false

@@ -1,0 +1,115 @@
+{
+  "name": "LinAda",
+  "scopeName": "source.linada",
+  "fileTypes": [
+    "lina"
+  ],
+  "patterns": [
+    {
+      "include": "#comments"
+    },
+    {
+      "include": "#strings"
+    },
+    {
+      "include": "#declarations"
+    },
+    {
+      "include": "#builtins"
+    },
+    {
+      "include": "#keywords"
+    },
+    {
+      "include": "#types"
+    },
+    {
+      "include": "#numbers"
+    },
+    {
+      "include": "#operators"
+    }
+  ],
+  "repository": {
+    "comments": {
+      "patterns": [
+        {
+          "name": "comment.line.double-slash.linada",
+          "match": "//.*$"
+        },
+        {
+          "name": "comment.block.linada",
+          "begin": "/\\*",
+          "end": "\\*/"
+        }
+      ]
+    },
+    "strings": {
+      "patterns": [
+        {
+          "name": "string.quoted.double.linada",
+          "begin": "\"",
+          "end": "\"",
+          "patterns": [
+            {
+              "name": "constant.character.escape.linada",
+              "match": "\\\\."
+            }
+          ]
+        }
+      ]
+    },
+    "declarations": {
+      "patterns": [
+        {
+          "name": "keyword.other.declaration.linada",
+          "match": "\\b(validator|params|record|variant|opaque|fn|const|type|invariant|linear|affine|copy)\\b"
+        },
+        {
+          "name": "entity.name.function.linada",
+          "match": "\\b(spending|minting|certifying|rewarding|voting|proposing)\\s+([A-Za-z_][A-Za-z0-9_]*)"
+        }
+      ]
+    },
+    "builtins": {
+      "patterns": [
+        {
+          "name": "support.function.ledger.linada",
+          "match": "\\btx\\.[A-Za-z_][A-Za-z0-9_]*|\\b(authorize_spend|settle_lovelace|reject|own_policy|own_script_hash)\\b"
+        }
+      ]
+    },
+    "keywords": {
+      "patterns": [
+        {
+          "name": "keyword.control.linada",
+          "match": "\\b(let|mut|match|require|return|for|in|if|else|as|range|true|false)\\b"
+        }
+      ]
+    },
+    "types": {
+      "patterns": [
+        {
+          "name": "entity.name.type.linada",
+          "match": "\\b(Int|Bool|Bytes|Pkh|PolicyId|Lovelace|BasisPoints|PosixTime|AssetName|Data|OwnInput|Unit)\\b"
+        }
+      ]
+    },
+    "numbers": {
+      "patterns": [
+        {
+          "name": "constant.numeric.integer.linada",
+          "match": "\\b[0-9][0-9_]*\\b"
+        }
+      ]
+    },
+    "operators": {
+      "patterns": [
+        {
+          "name": "keyword.operator.linada",
+          "match": ":=|=>|->|>=|<=|==|!=|=|<|>"
+        }
+      ]
+    }
+  }
+}

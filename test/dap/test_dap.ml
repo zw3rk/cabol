@@ -20,6 +20,8 @@ type lang = {
   source : string;
   bp_line : int;
   unchecked : string list;
+  datum : string;
+  redeemer : string;
 }
 
 let join_lines ls = String.concat "\n" ls ^ "\n"
@@ -157,6 +159,87 @@ let spada_source =
       "end Probe;";
     ]
 
+let forthano_source =
+  join_lines
+    [
+      "\\ Vesting: beneficiary signed and starts after deadline.";
+      "RECORD VESTING-DATUM 0 BENEFICIARY:PKH DEADLINE:POSIX END";
+      "";
+      ": VALIDATE ( vesting-datum data -- bool )";
+      "  DROP";
+      "  DUP >BENEFICIARY SIGNED-BY?";
+      "  SWAP >DEADLINE STARTS-AFTER?";
+      "  AND ;";
+      "ENTRY SPENDING VALIDATE";
+    ]
+
+let lamada_source =
+  join_lines
+    [
+      ";; Vesting probe.";
+      "(module vesting";
+      "  (define-record vesting-datum 0";
+      "    (beneficiary pkh) (deadline posix-time))";
+      "  (define-validator vesting spending";
+      "    ((datum vesting-datum) (redeemer data))";
+      "    (require! (signed-by? (vesting-datum-beneficiary datum)) \
+       \"signatory missing\")";
+      "    (starts-after? (vesting-datum-deadline datum))))";
+    ]
+
+let linada_source =
+  join_lines
+    [
+      "// Vesting probe.";
+      "validator Vesting {";
+      "  datum record VestingDatum @0 {";
+      "    beneficiary: Pkh,";
+      "    deadline: PosixTime";
+      "  }";
+      "  redeemer opaque OpaqueRedeemer;";
+      "  spending validate(own: OwnInput, datum: VestingDatum, \
+       redeemer: OpaqueRedeemer) -> Bool {";
+      "    if tx.starts_strictly_after(datum.deadline) {";
+      "      authorize_spend(own, datum.beneficiary);";
+      "      return true;";
+      "    } else {";
+      "      reject(own, \"vesting conditions not met\");";
+      "    }";
+      "  }";
+      "}";
+    ]
+
+let adatalk_source =
+  join_lines
+    [
+      "\"Vesting probe.\"";
+      "Validator subclass: #Vesting";
+      "    instanceVariableNames: ''";
+      "    classVariableNames: ''";
+      "    poolDictionaries: ''";
+      "    category: 'AdaTalk-Examples'!";
+      "";
+      "!Vesting methodsFor: 'validation'!";
+      "validate: datum redeeming: redeemer";
+      "    | tx |";
+      "    tx := self txInfo.";
+      "    ^ (tx signatories includes: datum beneficiary)";
+      "        and: [ tx validityRange startsStrictlyAfter: datum deadline ]";
+      "! !";
+      "";
+      "!Vesting methodsFor: 'datum'";
+      "!";
+      "datumSpec";
+      "    ^ (RecordSpec named: #VestingDatum tag: 0)";
+      "        field: #beneficiary type: #Pkh;";
+      "        field: #deadline type: #PosixTime;";
+      "        yourself";
+      "!";
+      "redeemerSpec";
+      "    ^ OpaqueSpec named: #VestingRedeemer; yourself";
+      "! !";
+    ]
+
 let langs =
   [
     {
@@ -165,6 +248,8 @@ let langs =
       source = cabol_source;
       bp_line = 21;
       unchecked = [ "ledger-context" ];
+      datum = "d87980";
+      redeemer = "00";
     };
     {
       id = "pascard";
@@ -172,6 +257,8 @@ let langs =
       source = pascard_source;
       bp_line = 13;
       unchecked = [];
+      datum = "d87980";
+      redeemer = "00";
     };
     {
       id = "adabasic";
@@ -179,6 +266,8 @@ let langs =
       source = adabasic_source;
       bp_line = 8;
       unchecked = [];
+      datum = "d87980";
+      redeemer = "00";
     };
     {
       id = "cardalog";
@@ -186,6 +275,8 @@ let langs =
       source = cardalog_source;
       bp_line = 5;
       unchecked = [];
+      datum = "d87980";
+      redeemer = "00";
     };
     {
       id = "karda";
@@ -193,6 +284,8 @@ let langs =
       source = karda_source;
       bp_line = 2;
       unchecked = [];
+      datum = "d87980";
+      redeemer = "00";
     };
     {
       id = "cardaql";
@@ -200,6 +293,8 @@ let langs =
       source = cardaql_source;
       bp_line = 4;
       unchecked = [];
+      datum = "d87980";
+      redeemer = "00";
     };
     {
       id = "uplc-c";
@@ -207,6 +302,8 @@ let langs =
       source = uplc_source;
       bp_line = 4;
       unchecked = [];
+      datum = "d87980";
+      redeemer = "00";
     };
     {
       id = "spada";
@@ -214,6 +311,44 @@ let langs =
       source = spada_source;
       bp_line = 16;
       unchecked = [];
+      datum = "d87980";
+      redeemer = "00";
+    };
+    {
+      id = "forthano";
+      file_name = "accept.4th";
+      source = forthano_source;
+      bp_line = 7;
+      unchecked = [];
+      datum = "d87982581c82fdbc9227c26b0aa318e046ccdda132b4b9f8d0ea5e28a878b56d0b1903e8";
+      redeemer = "d87980";
+    };
+    {
+      id = "lamada";
+      file_name = "accept.lama";
+      source = lamada_source;
+      bp_line = 7;
+      unchecked = [];
+      datum = "d87982581c82fdbc9227c26b0aa318e046ccdda132b4b9f8d0ea5e28a878b56d0b1903e8";
+      redeemer = "d87980";
+    };
+    {
+      id = "linada";
+      file_name = "accept.lina";
+      source = linada_source;
+      bp_line = 8;
+      unchecked = [];
+      datum = "d87982581c82fdbc9227c26b0aa318e046ccdda132b4b9f8d0ea5e28a878b56d0b1903e8";
+      redeemer = "d87980";
+    };
+    {
+      id = "adatalk";
+      file_name = "accept.atalk";
+      source = adatalk_source;
+      bp_line = 12;
+      unchecked = [];
+      datum = "d87982581c82fdbc9227c26b0aa318e046ccdda132b4b9f8d0ea5e28a878b56d0b1903e8";
+      redeemer = "d87980";
     };
   ]
 
@@ -468,8 +603,8 @@ let transcript (l : lang) _ctxt =
       let launch_args =
         [
           ("program", `String file);
-          ("datum", `String "d87980");
-          ("redeemer", `String "00");
+          ("datum", `String l.datum);
+          ("redeemer", `String l.redeemer);
           ("optLevel", `Int 1);
           ("stopOnEntry", `Bool true);
         ]

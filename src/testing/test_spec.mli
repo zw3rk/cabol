@@ -15,6 +15,10 @@
       [property(Name, [Vars]) :- ... .] with [set/2] and [expect/1,2,3].
     - Karda: [/test[...]] and [/prop[...]] with [set[field;v]] and
       [expect[...]] segments.
+    - Four annotation frontends share the core vocabulary in their own
+      line comments: Forthano [\ @test '...'], LamAda [; @test '...'],
+      LinAda [// @test '...'], AdaTalk [" @test '...' "] (closed by
+      [@end]).
 
     All five share one core vocabulary for assignments and
     expectations: [SET <field> = <lit>], [EXPECT ACCEPT|REJECT],
@@ -32,6 +36,10 @@ type lang =
   | Cardaql
   | Uplc_c
   | Spada
+  | Forthano
+  | Lamada
+  | Linada
+  | Adatalk
 
 val lang_of_extension : string -> lang option
 (** [.cabol] / [.pascard] / [.abas] / [.clog] / [.karda]. *)

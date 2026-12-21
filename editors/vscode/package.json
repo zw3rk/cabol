@@ -1,7 +1,7 @@
 {
   "name": "cabol-vscode",
   "displayName": "CABOL Language Support",
-  "description": "Language support for CABOL, PasCard, AdaBasic, CardaLog, Karda, CardaQL, uplC, and SPADA (Cardano smart-contract languages)",
+  "description": "Language support for CABOL, PasCard, AdaBasic, CardaLog, Karda, CardaQL, uplC, SPADA, Forthano, LamAda, LinAda, and AdaTalk (Cardano smart-contract languages)",
   "version": "0.9.0",
   "publisher": "zw3rk pte ltd",
   "engines": {
@@ -21,7 +21,11 @@
     "spada",
     "cardano",
     "smart contracts",
-    "blockchain"
+    "blockchain",
+    "forthano",
+    "lamada",
+    "linada",
+    "adatalk"
   ],
   "main": "./out/extension.js",
   "contributes": {
@@ -117,6 +121,50 @@
           ".ada"
         ],
         "configuration": "./spada-language-configuration.json"
+      },
+      {
+        "id": "forthano",
+        "aliases": [
+          "Forthano",
+          "forthano"
+        ],
+        "extensions": [
+          ".4th"
+        ],
+        "configuration": "./forthano-language-configuration.json"
+      },
+      {
+        "id": "lamada",
+        "aliases": [
+          "LamAda",
+          "lamada"
+        ],
+        "extensions": [
+          ".lama"
+        ],
+        "configuration": "./lamada-language-configuration.json"
+      },
+      {
+        "id": "linada",
+        "aliases": [
+          "LinAda",
+          "linada"
+        ],
+        "extensions": [
+          ".lina"
+        ],
+        "configuration": "./linada-language-configuration.json"
+      },
+      {
+        "id": "adatalk",
+        "aliases": [
+          "AdaTalk",
+          "adatalk"
+        ],
+        "extensions": [
+          ".atalk"
+        ],
+        "configuration": "./adatalk-language-configuration.json"
       }
     ],
     "grammars": [
@@ -159,6 +207,26 @@
         "language": "spada",
         "scopeName": "source.spada",
         "path": "./syntaxes/spada.tmLanguage.json"
+      },
+      {
+        "language": "forthano",
+        "scopeName": "source.forthano",
+        "path": "./syntaxes/forthano.tmLanguage.json"
+      },
+      {
+        "language": "lamada",
+        "scopeName": "source.lamada",
+        "path": "./syntaxes/lamada.tmLanguage.json"
+      },
+      {
+        "language": "linada",
+        "scopeName": "source.linada",
+        "path": "./syntaxes/linada.tmLanguage.json"
+      },
+      {
+        "language": "adatalk",
+        "scopeName": "source.adatalk",
+        "path": "./syntaxes/adatalk.tmLanguage.json"
       }
     ],
     "debuggers": [
@@ -173,7 +241,11 @@
           "karda",
           "cardaql",
           "uplc-c",
-          "spada"
+          "spada",
+          "forthano",
+          "lamada",
+          "linada",
+          "adatalk"
         ],
         "configurationAttributes": {
           "launch": {
@@ -183,7 +255,7 @@
             "properties": {
               "program": {
                 "type": "string",
-                "description": "Source file (.cabol/.pascard/.abas/.clog/.karda/.upql/.upc/.ada) to compile in memory and debug",
+                "description": "Source file (.cabol/.pascard/.abas/.clog/.karda/.upql/.upc/.ada/.4th/.lama/.lina/.atalk) to compile in memory and debug",
                 "default": "${file}"
               },
               "datum": {
@@ -240,7 +312,11 @@
           "karda",
           "cardaql",
           "uplc-c",
-          "spada"
+          "spada",
+          "forthano",
+          "lamada",
+          "linada",
+          "adatalk"
         ]
       }
     ],
@@ -261,7 +337,7 @@
       },
       {
         "command": "cabol.showGeneratedMidnightArtifact",
-        "title": "CABOL: Show Generated Midnight Artifact…",
+        "title": "CABOL: Show Generated Midnight Artifact\u2026",
         "icon": "$(list-tree)"
       }
     ],
@@ -269,32 +345,32 @@
       "editor/title": [
         {
           "command": "cabol.showGeneratedUplc",
-          "when": "editorLangId == cabol || editorLangId == pascard || editorLangId == adabasic || editorLangId == cardalog || editorLangId == karda || editorLangId == cardaql || editorLangId == uplc-c || editorLangId == spada",
+          "when": "editorLangId == cabol || editorLangId == pascard || editorLangId == adabasic || editorLangId == cardalog || editorLangId == karda || editorLangId == cardaql || editorLangId == uplc-c || editorLangId == spada || editorLangId == forthano || editorLangId == lamada || editorLangId == linada || editorLangId == adatalk",
           "group": "navigation"
         },
         {
           "command": "cabol.showGeneratedMidnight",
-          "when": "editorLangId == cabol || editorLangId == pascard || editorLangId == adabasic || editorLangId == cardalog || editorLangId == karda || editorLangId == cardaql || editorLangId == uplc-c || editorLangId == spada",
+          "when": "editorLangId == cabol || editorLangId == pascard || editorLangId == adabasic || editorLangId == cardalog || editorLangId == karda || editorLangId == cardaql || editorLangId == uplc-c || editorLangId == spada || editorLangId == forthano || editorLangId == lamada || editorLangId == linada || editorLangId == adatalk",
           "group": "navigation"
         },
         {
           "command": "cabol.showGeneratedMidnightArtifact",
-          "when": "editorLangId == cabol || editorLangId == pascard || editorLangId == adabasic || editorLangId == cardalog || editorLangId == karda || editorLangId == cardaql || editorLangId == uplc-c || editorLangId == spada",
+          "when": "editorLangId == cabol || editorLangId == pascard || editorLangId == adabasic || editorLangId == cardalog || editorLangId == karda || editorLangId == cardaql || editorLangId == uplc-c || editorLangId == spada || editorLangId == forthano || editorLangId == lamada || editorLangId == linada || editorLangId == adatalk",
           "group": "navigation"
         }
       ],
       "commandPalette": [
         {
           "command": "cabol.showGeneratedUplc",
-          "when": "editorLangId == cabol || editorLangId == pascard || editorLangId == adabasic || editorLangId == cardalog || editorLangId == karda || editorLangId == cardaql || editorLangId == uplc-c || editorLangId == spada"
+          "when": "editorLangId == cabol || editorLangId == pascard || editorLangId == adabasic || editorLangId == cardalog || editorLangId == karda || editorLangId == cardaql || editorLangId == uplc-c || editorLangId == spada || editorLangId == forthano || editorLangId == lamada || editorLangId == linada || editorLangId == adatalk"
         },
         {
           "command": "cabol.showGeneratedMidnight",
-          "when": "editorLangId == cabol || editorLangId == pascard || editorLangId == adabasic || editorLangId == cardalog || editorLangId == karda || editorLangId == cardaql || editorLangId == uplc-c || editorLangId == spada"
+          "when": "editorLangId == cabol || editorLangId == pascard || editorLangId == adabasic || editorLangId == cardalog || editorLangId == karda || editorLangId == cardaql || editorLangId == uplc-c || editorLangId == spada || editorLangId == forthano || editorLangId == lamada || editorLangId == linada || editorLangId == adatalk"
         },
         {
           "command": "cabol.showGeneratedMidnightArtifact",
-          "when": "editorLangId == cabol || editorLangId == pascard || editorLangId == adabasic || editorLangId == cardalog || editorLangId == karda || editorLangId == cardaql || editorLangId == uplc-c || editorLangId == spada"
+          "when": "editorLangId == cabol || editorLangId == pascard || editorLangId == adabasic || editorLangId == cardalog || editorLangId == karda || editorLangId == cardaql || editorLangId == uplc-c || editorLangId == spada || editorLangId == forthano || editorLangId == lamada || editorLangId == linada || editorLangId == adatalk"
         }
       ]
     },
@@ -313,7 +389,11 @@
         },
         "cabol.trace.server": {
           "type": "string",
-          "enum": ["off", "messages", "verbose"],
+          "enum": [
+            "off",
+            "messages",
+            "verbose"
+          ],
           "default": "messages",
           "description": "Traces the communication between VS Code and the CABOL language server"
         },

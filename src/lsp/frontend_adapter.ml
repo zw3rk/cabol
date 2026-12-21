@@ -30,7 +30,8 @@ let frontend_of_language_id = of_language_id
 let col_adjust (f : frontend) (c : int) : int =
   match f with
   | Pascard | Adabasic -> max 0 (c - 1)
-  | Cabol | Cardalog | Karda | Cardaql | Uplc_c | Spada -> max 0 c
+  | Cabol | Cardalog | Karda | Cardaql | Uplc_c | Spada | Forthano | Lamada
+  | Linada | Adatalk -> max 0 c
 
 let pos_of (f : frontend) ~(line : int) ~(col : int) : Position.t =
   Position.create ~line:(max 0 (line - 1)) ~character:(col_adjust f col)
@@ -89,7 +90,13 @@ let is_word_char (f : frontend) (c : char) : bool =
     (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')
     || (c >= '0' && c <= '9') || c = '_'
   in
-  base || (match f with Karda -> c = '.' | _ -> false)
+  base
+  || (match f with
+      | Karda | Linada -> c = '.'
+      | Forthano -> c = '-' || c = '?'
+      | Lamada -> c = '-' || c = '?' || c = '!'
+      | Adatalk -> c = ':'
+      | _ -> false)
 
 let lines_of content = String.split_on_char '\n' content
 
@@ -808,6 +815,222 @@ let spada_builtins =
     ("Hex", "Byte-string literal helper (Hex(\"..\"))");
   ]
 
+let forthano_keywords =
+  [
+    ("\\", "Line comment introducer");
+    (":", "Word definition introducer");
+    (";", "Word definition terminator");
+    ("RECORD", "Record type declaration (Constr datum)");
+    ("VARIANT", "Variant type declaration");
+    ("ENUM", "Enum type declaration");
+    ("END", "Declaration terminator");
+    ("PARAM", "Parameter declaration");
+    ("ENTRY", "Validator entry declaration");
+    ("SPENDING", "Plutus V3 spending purpose");
+    ("MINTING", "Plutus V3 minting purpose");
+    ("CERTIFYING", "Plutus V3 certifying purpose");
+    ("REWARDING", "Plutus V3 rewarding purpose");
+    ("VOTING", "Plutus V3 voting purpose");
+    ("PROPOSING", "Plutus V3 proposing purpose");
+    ("CASE", "Stack-value dispatch");
+    ("OF", "Case arm introducer");
+    ("ENDOF", "Case arm terminator");
+    ("ENDCASE", "Case terminator");
+    ("IF", "Conditional word");
+    ("ELSE", "Conditional fallback");
+    ("THEN", "Conditional terminator (no-op)");
+    ("DO", "Bounded loop introducer");
+    ("LOOP", "Fold introducer");
+    ("INVARIANT", "Blaster safety invariant declaration");
+    ("INT", "Plutus integer type");
+    ("LOV", "Lovelace amount type");
+    ("PKH", "Payment key hash (28 bytes) type");
+    ("POSIX", "POSIX time type");
+    ("BOOL", "Boolean type");
+    ("BYTES", "Byte string type");
+    ("DATA", "Opaque Plutus Data type");
+  ]
+
+let forthano_builtins =
+  [
+    ("SIGNED-BY?", "Ledger helper: a payment key hash signed the transaction");
+    ("PAID-TO", "Ledger helper: lovelace paid to a payment key hash");
+    ("PAID-TO-SCRIPT", "Ledger helper: lovelace paid to a script hash");
+    ("STARTS-AFTER?", "Ledger helper: validity starts strictly after a time");
+    ("STARTS-AT-OR-AFTER?", "Ledger helper: validity lower bound (inclusive)");
+    ("ENDS-BEFORE?", "Ledger helper: validity upper bound (strict)");
+    ("ENDS-AT-OR-BEFORE?", "Ledger helper: validity upper bound (inclusive)");
+    ("OWN-POLICY", "Ledger atom: own policy id (minting)");
+    ("OWN-SCRIPT-HASH", "Ledger atom: own script hash");
+    ("TX-INPUTS", "Ledger atom: transaction inputs");
+    ("TX-OUTPUTS", "Ledger atom: transaction outputs");
+    ("TX-MINT", "Ledger atom: minted/burned value");
+    ("TX-SIGNATORIES", "Ledger atom: transaction signatories");
+    ("TX-FEE", "Ledger atom: transaction fee");
+    ("TX-ID", "Ledger atom: transaction id");
+    ("MINT-QTY", "Minted quantity of an asset class");
+    ("VALUE-LOVELACE", "Lovelace amount of a value");
+    ("DUP", "Duplicate the top stack value");
+    ("DROP", "Discard the top stack value");
+    ("SWAP", "Swap the top two stack values");
+    ("OVER", "Copy the second stack value to the top");
+    ("ROT", "Rotate the top three stack values");
+    ("CONSTR", "Build a Plutus Data constructor");
+    ("DATA-KIND", "Kind of a Plutus Data value");
+    ("VERIFY-SIG", "Verify an Ed25519 signature");
+    ("BLAKE2B-256", "BLAKE2b-256 hash");
+    ("SHA2-256", "SHA2-256 hash");
+  ]
+
+let lamada_keywords =
+  [
+    ("module", "Module form introducer");
+    ("define-record", "Record type declaration (Constr datum)");
+    ("define-variant", "Variant type declaration");
+    ("define-validator", "Validator declaration");
+    ("define", "Function/binding definition");
+    ("define-syntax-rule", "Hygienic macro definition");
+    ("lambda", "Lambda expression");
+    ("let", "Local binding");
+    ("let*", "Sequential local bindings");
+    ("if", "Conditional expression");
+    ("match", "Variant/record match");
+    ("require!", "Assertion: refuse unless the predicate holds");
+    ("begin", "Sequence expression");
+    ("and", "Boolean conjunction");
+    ("or", "Boolean disjunction");
+    ("not", "Boolean negation");
+    ("quote", "Quoted datum");
+    ("spending", "Plutus V3 spending purpose");
+    ("minting", "Plutus V3 minting purpose");
+    ("certifying", "Plutus V3 certifying purpose");
+    ("rewarding", "Plutus V3 rewarding purpose");
+    ("voting", "Plutus V3 voting purpose");
+    ("proposing", "Plutus V3 proposing purpose");
+  ]
+
+let lamada_builtins =
+  [
+    ("signed-by?", "Ledger helper: a payment key hash signed the transaction");
+    ("paid-to", "Ledger helper: lovelace paid to a payment key hash");
+    ("paid-to-script", "Ledger helper: lovelace paid to a script hash");
+    ("starts-after?", "Ledger helper: validity starts strictly after a time");
+    ("starts-at-or-after?", "Ledger helper: validity lower bound (inclusive)");
+    ("ends-before?", "Ledger helper: validity upper bound (strict)");
+    ("ends-at-or-before?", "Ledger helper: validity upper bound (inclusive)");
+    ("own-policy", "Ledger atom: own policy id (minting)");
+    ("own-script-hash", "Ledger atom: own script hash");
+    ("own-tx-out-ref", "Ledger atom: the spent script input out-ref");
+    ("tx-outputs", "Ledger atom: transaction outputs");
+    ("tx-mint", "Ledger atom: minted/burned value");
+    ("tx-signatories", "Ledger atom: transaction signatories");
+    ("tx-fee", "Ledger atom: transaction fee");
+    ("tx-id", "Ledger atom: transaction id");
+    ("mint-qty", "Minted quantity of an asset class");
+    ("value-lovelace", "Lovelace amount of a value");
+    ("verify-ed25519", "Verify an Ed25519 signature");
+    ("blake2b-256", "BLAKE2b-256 hash");
+    ("sha2-256", "SHA2-256 hash");
+    ("bls-g1-add", "BLS12-381 G1 addition");
+    ("bls-miller-loop", "BLS12-381 Miller loop");
+    ("bls-final-verify", "BLS12-381 final pairing verification");
+    ("length", "List length");
+    ("encode-utf8", "Encode a string as UTF-8 bytes");
+    ("serialise-data", "Serialise Plutus Data to bytes");
+  ]
+
+let linada_keywords =
+  [
+    ("validator", "Validator declaration");
+    ("params", "Parameter block introducer");
+    ("spending", "Plutus V3 spending purpose");
+    ("minting", "Plutus V3 minting purpose");
+    ("certifying", "Plutus V3 certifying purpose");
+    ("rewarding", "Plutus V3 rewarding purpose");
+    ("voting", "Plutus V3 voting purpose");
+    ("proposing", "Plutus V3 proposing purpose");
+    ("record", "Record type declaration (Constr datum)");
+    ("variant", "Variant type declaration");
+    ("opaque", "Opaque type declaration");
+    ("linear", "Linear (consume exactly once) capability");
+    ("affine", "Affine (consume at most once) capability");
+    ("copy", "Copy (freely duplicable) capability");
+    ("let", "Local binding");
+    ("mut", "Mutable binding");
+    ("match", "Variant match");
+    ("require", "Assertion: refuse unless the predicate holds");
+    ("return", "Function result");
+    ("for", "Bounded loop");
+    ("in", "Loop/membership source");
+    ("if", "Conditional statement/expression");
+    ("else", "Fallback branch");
+    ("fn", "Helper function declaration");
+    ("const", "Constant declaration");
+    ("type", "Type alias declaration");
+    ("range", "Range-constrained subtype");
+    ("invariant", "Blaster safety invariant declaration");
+    ("as", "Type ascription");
+    ("true", "Boolean true literal");
+    ("false", "Boolean false literal");
+  ]
+
+let linada_builtins =
+  [
+    ("tx.signed_by", "Ledger helper: a payment key hash signed the transaction");
+    ("tx.paid_to", "Ledger helper: lovelace paid to a payment key hash");
+    ("tx.starts_strictly_after", "Validity starts strictly after a time");
+    ("tx.starts_at_or_after", "Validity lower bound (inclusive)");
+    ("tx.ends_strictly_before", "Validity upper bound (strict)");
+    ("tx.ends_at_or_before", "Validity upper bound (inclusive)");
+    ("tx.signatories", "Ledger atom: transaction signatories");
+    ("tx.outputs", "Ledger atom: transaction outputs");
+    ("tx.mint", "Ledger atom: minted/burned value");
+    ("tx.fee", "Ledger atom: transaction fee");
+    ("tx.id", "Ledger atom: transaction id");
+    ("own_policy", "Ledger atom: own policy id (minting)");
+    ("own_script_hash", "Ledger atom: own script hash");
+    ("authorize_spend", "Discharge an OwnInput handle under a signatory");
+    ("settle_lovelace", "Require payment of at least an amount to a PKH");
+    ("reject", "Reject while consuming the OwnInput handle");
+    ("sha2_256", "SHA2-256 hash");
+    ("blake2b_256", "BLAKE2b-256 hash");
+  ]
+
+let adatalk_keywords =
+  [
+    ("Validator", "Validator class superclass");
+    ("subclass:", "Class definition message");
+    ("instanceVariableNames:", "Instance variable declaration");
+    ("classVariableNames:", "Class variable declaration");
+    ("poolDictionaries:", "Pool dictionary declaration");
+    ("category:", "Method category declaration");
+    ("methodsFor:", "Method set introducer");
+    ("self", "The receiver");
+    ("super", "Superclass send");
+    ("true", "Boolean true literal");
+    ("false", "Boolean false literal");
+    ("nil", "The nil object");
+  ]
+
+let adatalk_builtins =
+  [
+    ("txInfo", "Ledger helper: the transaction info argument");
+    ("checkSigner:", "Ledger helper: require a payment key hash signatory");
+    ("checkPaidTo:atLeast:", "Ledger helper: require payment of at least an amount");
+    ("checkPaidToScript:atLeast:", "Ledger helper: require payment to a script hash");
+    ("startsStrictlyAfter:", "Validity starts strictly after a time");
+    ("startsAtOrAfter:", "Validity lower bound (inclusive)");
+    ("endsStrictlyBefore:", "Validity upper bound (strict)");
+    ("endsAtOrBefore:", "Validity upper bound (inclusive)");
+    ("signatories", "Ledger atom: transaction signatories");
+    ("includes:", "Collection membership test");
+    ("validityRange", "Ledger atom: transaction validity range");
+    ("caseOf:", "Variant dispatch over Constru tags");
+    ("RecordSpec", "Datum record specification");
+    ("VariantSpec", "Redeemer variant specification");
+    ("OpaqueSpec", "Opaque (uninterpreted) data specification");
+  ]
+
 let keywords = function
   | Cabol -> []
   | Pascard -> pascard_keywords
@@ -817,6 +1040,10 @@ let keywords = function
   | Cardaql -> cardaql_keywords
   | Uplc_c -> uplc_keywords
   | Spada -> spada_keywords
+  | Forthano -> forthano_keywords
+  | Lamada -> lamada_keywords
+  | Linada -> linada_keywords
+  | Adatalk -> adatalk_keywords
 
 let builtins = function
   | Cabol -> []
@@ -827,6 +1054,10 @@ let builtins = function
   | Cardaql -> cardaql_builtins
   | Uplc_c -> uplc_builtins
   | Spada -> spada_builtins
+  | Forthano -> forthano_builtins
+  | Lamada -> lamada_builtins
+  | Linada -> linada_builtins
+  | Adatalk -> adatalk_builtins
 
 let lookup_ci table word =
   let w = String.lowercase_ascii word in
@@ -847,6 +1078,10 @@ module KA = Cabol_karda.Karda_ast
 module QA = Cabol_cardaql.Cardaql_ast
 module UA = Cabol_uplc_c.Uplc_c_ast
 module SA = Cabol_spada.Spada.Ast
+module F4 = Cabol_forthano.Forthano_ast
+module LA = Cabol_lamada.Lamada_ast
+module IA = Cabol_linada.Linada_ast
+module TA = Cabol_adatalk.Adatalk_ast
 
 let mk_sym ~name ~kind ~kind_text ~detail ~range ~selection_range ?parent ()
     : symbol =
@@ -1578,6 +1813,243 @@ let spada_symbols ~filename content : symbol list =
       List.iter add_sub pkg.SA.pkg_body_subs;
       List.rev !acc
 
+let forthano_symbols ~filename content : symbol list =
+  let parse_or_empty () : F4.program option =
+    try Some (Cabol_forthano.Forthano_parse.parse_source ~path:filename content)
+    with _ -> None
+  in
+  match parse_or_empty () with
+  | None -> []
+  | Some prog ->
+      let acc = ref [] in
+      let add s = acc := s :: !acc in
+      let add_decl name kind kind_text detail (loc : D.loc) parent =
+        let range = range_of_loc Forthano loc in
+        add
+          (mk_sym ~name ~kind ~kind_text ~detail ~range
+             ~selection_range:
+               (name_range_at_or_after Forthano ~content
+                  ~from_line1:loc.D.line_start name range)
+             ?parent ())
+      in
+      List.iter
+        (fun (t : F4.type_decl) ->
+          let kind, kind_text =
+            match t.F4.td_kind with
+            | F4.Enum_kind -> (SymbolKind.Enum, "enum")
+            | F4.Variant_kind -> (SymbolKind.Enum, "variant")
+            | F4.Record_kind -> (SymbolKind.Struct, "record")
+          in
+          add_decl t.F4.td_name kind kind_text
+            (kind_text ^ " " ^ t.F4.td_name ^ " (Constr " ^ string_of_int t.F4.td_tag ^ ")")
+            t.F4.td_span None;
+          List.iter
+            (fun (fd : F4.field_decl) ->
+              add_decl fd.F4.fd_name SymbolKind.Property "field"
+                (fd.F4.fd_name ^ ": " ^ fd.F4.fd_ty_name)
+                fd.F4.fd_span (Some t.F4.td_name))
+            t.F4.td_fields;
+          List.iter
+            (fun (ad : F4.arm_decl) ->
+              add_decl ad.F4.ad_name SymbolKind.EnumMember "arm"
+                (ad.F4.ad_name ^ " (Constr " ^ string_of_int ad.F4.ad_tag ^ ")")
+                ad.F4.ad_span (Some t.F4.td_name))
+            t.F4.td_arms)
+        prog.F4.prog_types;
+      List.iter
+        (fun (p : F4.param_decl) ->
+          add_decl p.F4.pd_name SymbolKind.Constant "parameter"
+            ("parameter " ^ p.F4.pd_name ^ ": " ^ p.F4.pd_ty_name)
+            p.F4.pd_span None)
+        prog.F4.prog_params;
+      List.iter
+        (fun (w : F4.word_def) ->
+          let is_entry =
+            match prog.F4.prog_entry with
+            | Some (_, ename, _) ->
+                String.lowercase_ascii ename
+                = String.lowercase_ascii w.F4.wd_name
+            | None -> false
+          in
+          let kind_text = if is_entry then "validator" else "word" in
+          add_decl w.F4.wd_name SymbolKind.Function kind_text
+            (kind_text ^ " " ^ w.F4.wd_name) w.F4.wd_span None)
+        prog.F4.prog_words;
+      List.rev !acc
+
+let lamada_symbols ~filename content : symbol list =
+  let parse_or_empty () : LA.program option =
+    try Some (Cabol_lamada.Lamada_parse.parse_source ~path:filename content)
+    with _ -> None
+  in
+  match parse_or_empty () with
+  | None -> []
+  | Some prog ->
+      let acc = ref [] in
+      let add s = acc := s :: !acc in
+      let add_decl name kind kind_text detail (loc : D.loc) parent =
+        let range = range_of_loc Lamada loc in
+        add
+          (mk_sym ~name ~kind ~kind_text ~detail ~range
+             ~selection_range:
+               (name_range_at_or_after Lamada ~content
+                  ~from_line1:loc.D.line_start name range)
+             ?parent ())
+      in
+      let prog_range = range_of_loc Lamada prog.LA.prog_span in
+      add
+        (mk_sym ~name:prog.LA.prog_name ~kind:SymbolKind.Module
+           ~kind_text:"module" ~detail:("module " ^ prog.LA.prog_name)
+           ~range:prog_range
+           ~selection_range:
+             (name_range_at_or_after Lamada ~content
+                ~from_line1:prog.LA.prog_span.D.line_start prog.LA.prog_name
+                prog_range)
+           ());
+      List.iter
+        (fun (sx : LA.sx) ->
+          match LA.list_of sx with
+          | Some (head :: name_sx :: _) -> (
+              match (LA.name_of head, LA.name_of name_sx) with
+              | Some head_name, Some name ->
+                  let span = sx.LA.sx_span in
+                  (match head_name with
+                  | "define-record" ->
+                      add_decl name SymbolKind.Struct "record"
+                        ("record " ^ name) span None
+                  | "define-variant" ->
+                      add_decl name SymbolKind.Enum "variant"
+                        ("variant " ^ name) span None
+                  | "define-validator" ->
+                      add_decl name SymbolKind.Function "validator"
+                        ("validator " ^ name) span None
+                  | "define-syntax-rule" ->
+                      add_decl name SymbolKind.Function "macro"
+                        ("macro " ^ name) span None
+                  | "define" ->
+                      add_decl name SymbolKind.Function "function"
+                        ("function " ^ name) span None
+                  | _ -> ())
+              | _ -> ())
+          | _ -> ())
+        prog.LA.prog_decls;
+      List.rev !acc
+
+let linada_symbols ~filename content : symbol list =
+  let parse_or_empty () : IA.program option =
+    try Some (Cabol_linada.Linada_parse.parse_source ~path:filename content)
+    with _ -> None
+  in
+  match parse_or_empty () with
+  | None -> []
+  | Some prog ->
+      let acc = ref [] in
+      let add s = acc := s :: !acc in
+      let add_decl name kind kind_text detail (loc : D.loc) parent =
+        let range = range_of_loc Linada loc in
+        add
+          (mk_sym ~name ~kind ~kind_text ~detail ~range
+             ~selection_range:
+               (name_range_at_or_after Linada ~content
+                  ~from_line1:loc.D.line_start name range)
+             ?parent ())
+      in
+      let add_type (t : IA.type_decl) =
+        let kind, kind_text =
+          match t.IA.d_kind with
+          | IA.DRecord _ -> (SymbolKind.Struct, "record")
+          | IA.DVariant _ -> (SymbolKind.Enum, "variant")
+          | IA.DAlias _ -> (SymbolKind.Interface, "type alias")
+          | IA.DOpaque -> (SymbolKind.Struct, "opaque type")
+        in
+        add_decl t.IA.d_name kind kind_text
+          (kind_text ^ " " ^ t.IA.d_name) t.IA.d_span None
+      in
+      let add_fn (parent : string option) (fn : IA.fn_decl) =
+        add_decl fn.IA.fn_name SymbolKind.Function "function"
+          ("function " ^ fn.IA.fn_name) fn.IA.fn_span parent;
+        List.iter
+          (fun (p : IA.param_decl) ->
+            add_decl p.IA.p_name SymbolKind.Variable "parameter"
+              ("parameter " ^ p.IA.p_name) p.IA.p_span (Some fn.IA.fn_name))
+          fn.IA.fn_params
+      in
+      let add_const (c : IA.const_decl) =
+        add_decl c.IA.c_name SymbolKind.Constant "const"
+          ("const " ^ c.IA.c_name) c.IA.c_span None
+      in
+      List.iter
+        (function
+          | IA.TValidator v ->
+              add_decl v.IA.v_name SymbolKind.Function "validator"
+                ("validator " ^ v.IA.v_name) v.IA.v_span None;
+              List.iter add_type v.IA.v_types;
+              List.iter (add_fn (Some v.IA.v_name)) v.IA.v_fns;
+              List.iter add_const v.IA.v_consts;
+              List.iter
+                (fun (e : IA.entry_decl) ->
+                  add_decl e.IA.e_name SymbolKind.Function "validator entry"
+                    (e.IA.e_purpose ^ " " ^ e.IA.e_name) e.IA.e_span
+                    (Some v.IA.v_name);
+                  List.iter
+                    (fun (p : IA.param_decl) ->
+                      add_decl p.IA.p_name SymbolKind.Variable "parameter"
+                        ("parameter " ^ p.IA.p_name) p.IA.p_span
+                        (Some e.IA.e_name))
+                    e.IA.e_params)
+                v.IA.v_entries
+          | IA.TType t -> add_type t
+          | IA.TFn fn -> add_fn None fn
+          | IA.TConst c -> add_const c)
+        prog.IA.prog_decls;
+      List.rev !acc
+
+let adatalk_symbols ~filename content : symbol list =
+  let parse_or_empty () : TA.program option =
+    try Some (Cabol_adatalk.Adatalk_parse.parse_source ~path:filename content)
+    with _ -> None
+  in
+  match parse_or_empty () with
+  | None -> []
+  | Some prog ->
+      let acc = ref [] in
+      let add s = acc := s :: !acc in
+      let add_decl name kind kind_text detail (loc : D.loc) parent =
+        let range = range_of_loc Adatalk loc in
+        add
+          (mk_sym ~name ~kind ~kind_text ~detail ~range
+             ~selection_range:
+               (name_range_at_or_after Adatalk ~content
+                  ~from_line1:loc.D.line_start name range)
+             ?parent ())
+      in
+      List.iter
+        (fun (c : TA.class_def) ->
+          let detail =
+            Printf.sprintf "Validator subclass: #%s" c.TA.c_name
+          in
+          add_decl c.TA.c_name SymbolKind.Module "class" detail
+            c.TA.c_span None;
+          List.iter
+            (fun iv ->
+              add_decl iv SymbolKind.Property "instance variable"
+                ("instance variable " ^ iv) c.TA.c_span (Some c.TA.c_name))
+            c.TA.c_ivars)
+        prog.TA.prog_classes;
+      List.iter
+        (fun (m : TA.method_def) ->
+          let detail =
+            if m.TA.m_category = "" then
+              Printf.sprintf "%s>>%s" m.TA.m_class m.TA.m_selector
+            else
+              Printf.sprintf "%s>>%s (%s)" m.TA.m_class m.TA.m_selector
+                m.TA.m_category
+          in
+          add_decl m.TA.m_selector SymbolKind.Function "method" detail
+            m.TA.m_span (Some m.TA.m_class))
+        (TA.all_methods prog);
+      List.rev !acc
+
 let extract_symbols (f : frontend) ~filename content : symbol list =
   try
     match f with
@@ -1589,6 +2061,10 @@ let extract_symbols (f : frontend) ~filename content : symbol list =
     | Cardaql -> cardaql_symbols ~filename content
     | Uplc_c -> uplc_symbols ~filename content
     | Spada -> spada_symbols ~filename content
+    | Forthano -> forthano_symbols ~filename content
+    | Lamada -> lamada_symbols ~filename content
+    | Linada -> linada_symbols ~filename content
+    | Adatalk -> adatalk_symbols ~filename content
   with _ -> []
 
 let document_symbols (f : frontend) ~filename content : DocumentSymbol.t list =
@@ -1686,6 +2162,10 @@ let to_ir_program (f : frontend) ~filename content :
   | Cardaql -> Cabol_cardaql.Cardaql.program_of_source ~path:filename content
   | Uplc_c -> Cabol_uplc_c.Uplc_c.program_of_source ~path:filename content
   | Spada -> Cabol_spada.Spada.program_of_source ~path:filename content
+  | Forthano -> Cabol_forthano.Forthano.program_of_source ~path:filename content
+  | Lamada -> Cabol_lamada.Lamada.program_of_source ~path:filename content
+  | Linada -> Cabol_linada.Linada.program_of_source ~path:filename content
+  | Adatalk -> Cabol_adatalk.Adatalk.program_of_source ~path:filename content
 
 (** Backend diagnostics for a successfully lowered program
     (validation + the unconditional-accept warning), mirroring the
@@ -1723,6 +2203,10 @@ let frontend_diagnostics (f : frontend) ~filename content : D.t list =
     | Cardaql -> Cabol_cardaql.Cardaql.check_source ~path:filename content
     | Uplc_c -> Cabol_uplc_c.Uplc_c.check_source ~filename content
     | Spada -> Cabol_spada.Spada.check_diags ~path:filename content
+    | Forthano -> Cabol_forthano.Forthano.check_diags ~path:filename content
+    | Lamada -> Cabol_lamada.Lamada.check_diags ~path:filename content
+    | Linada -> Cabol_linada.Linada.check_diags ~path:filename content
+    | Adatalk -> Cabol_adatalk.Adatalk.check_diags ~path:filename content
   with e ->
     [ D.error ~code:"LSP-FRONTEND" ~message:(Printexc.to_string e)
         ~origin:D.Backend ~language_id:(language_id f) () ]
@@ -1798,7 +2282,7 @@ let claims_midnight (f : frontend) ~filename content : bool =
              ~source:content
         || Cabol_cardalog.Midnight_syntax.claims_source ~filename
              ~source:content
-    | Cardaql | Uplc_c | Spada -> false
+    | Cardaql | Uplc_c | Spada | Forthano | Lamada | Linada | Adatalk -> false
     | Karda ->
         Cabol_karda.Midnight_vector_check.claims_source ~filename
           ~source:content
@@ -2055,7 +2539,7 @@ let prepare_midnight (f : frontend) ~filename content :
           | Error ds -> Error ds
           | Ok checked -> PS.prepare_checked checked)
         else Error [ midnight_not_claimed_diag f ~filename ]
-    | Cardaql | Uplc_c | Spada ->
+    | Cardaql | Uplc_c | Spada | Forthano | Lamada | Linada | Adatalk ->
         Error [ midnight_not_claimed_diag f ~filename ]
   with e ->
     Error
@@ -2414,6 +2898,13 @@ let lex_spans (f : frontend) (content : string) :
     | Cardalog -> content.[i] = '%'
     | Cardaql | Spada ->
         i + 1 < n && content.[i] = '-' && content.[i + 1] = '-'
+    | Forthano ->
+        content.[i] = '\\'
+        && (i + 1 >= n || content.[i + 1] = ' ' || content.[i + 1] = '\t'
+            || content.[i + 1] = '\n')
+    | Lamada -> content.[i] = ';'
+    | Linada ->
+        i + 1 < n && content.[i] = '/' && content.[i + 1] = '/'
     | Uplc_c -> i + 1 < n && content.[i] = '/' && content.[i + 1] = '/'
     | Karda ->
         content.[i] = '/'
@@ -2426,6 +2917,7 @@ let lex_spans (f : frontend) (content : string) :
             !only_ws
             && (i + 1 >= n || content.[i + 1] = '\n' || content.[i + 1] = ' '
                 || content.[i + 1] = '\t'))
+    | Adatalk -> false
     | Cabol -> false
   in
   let block_comment_at i : string option =
@@ -2439,16 +2931,19 @@ let lex_spans (f : frontend) (content : string) :
         if i + 1 < n && content.[i] = '/' && content.[i + 1] = '*'
         then Some "*/"
         else None
-    | Cardaql | Uplc_c ->
+    | Cardaql | Uplc_c | Linada ->
         if i + 1 < n && content.[i] = '/' && content.[i + 1] = '*'
         then Some "*/"
         else None
+    | Adatalk ->
+        (* Smalltalk double-quoted comments, possibly multi-line. *)
+        if content.[i] = '"' then Some "\"" else None
     | _ -> None
   in
   let string_quote_at i : char option =
     match f with
     | Pascard -> if content.[i] = '\'' then Some '\'' else None
-    | Adabasic | Karda | Spada ->
+    | Adabasic | Karda | Spada | Forthano | Lamada | Linada ->
         if content.[i] = '"' then Some '"' else None
     | Cardaql -> if content.[i] = '\'' then Some '\'' else None
     | Uplc_c ->
@@ -2457,6 +2952,7 @@ let lex_spans (f : frontend) (content : string) :
     | Cardalog ->
         if content.[i] = '\'' || content.[i] = '"' then Some content.[i]
         else None
+    | Adatalk -> None (* `"..."` is a comment here; `'sym'` is a symbol *)
     | Cabol -> None
   in
   let i = ref 0 in
@@ -2999,6 +3495,122 @@ let spada_folding ~filename:_ content : FoldingRange.t list =
     (lines_of content);
   List.rev !acc
 
+(** Generic bracket-stack folding for the bracketed sibling
+    frontends (LamAda parens, LinAda braces, AdaTalk blocks/brackets),
+    skipping each language's line comments and strings. *)
+let bracket_folding ~(opens : char list) ~(closes : char list)
+    ~(line_comment : string) ~(string_quote : char option) content :
+    FoldingRange.t list =
+  let acc = ref [] in
+  let stack : int list ref = ref [] in
+  let line_starts =
+    let starts = ref [ 0 ] in
+    String.iteri
+      (fun i c -> if c = '\n' then starts := (i + 1) :: !starts)
+      content;
+    Array.of_list (List.rev !starts)
+  in
+  let line_of off =
+    let lo = ref 0 and hi = ref (Array.length line_starts - 1) in
+    while !lo < !hi do
+      let mid = (!lo + !hi + 1) / 2 in
+      if line_starts.(mid) <= off then lo := mid else hi := mid - 1
+    done;
+    !lo
+  in
+  let n = String.length content in
+  let i = ref 0 in
+  let clen = String.length line_comment in
+  while !i < n do
+    let c = content.[!i] in
+    if
+      clen > 0 && !i + clen <= n && String.sub content !i clen = line_comment
+    then begin
+      while !i < n && content.[!i] <> '\n' do incr i done
+    end else if Some c = string_quote then begin
+      let q = c in
+      incr i;
+      while !i < n && content.[!i] <> q do
+        if content.[!i] = '\\' && !i + 1 < n then i := !i + 2 else incr i
+      done;
+      if !i < n then incr i
+    end else if List.mem c opens then begin
+      stack := line_of !i :: !stack;
+      incr i
+    end else if List.mem c closes then begin
+      (match !stack with
+      | open_line :: rest ->
+          stack := rest;
+          (match folding_range_lines open_line (line_of !i) with
+          | Some fr -> acc := fr :: !acc
+          | None -> ())
+      | [] -> ());
+      incr i
+    end else incr i
+  done;
+  List.rev !acc
+
+(** Forthano folding: word definitions (`:` ... `;`) and CASE blocks,
+    outside backslash comments and strings. *)
+let forthano_folding ~filename:_ content : FoldingRange.t list =
+  let acc = ref [] in
+  let stack : int list ref = ref [] in
+  let line_no = ref 0 in
+  let words_of_line line =
+    let n = String.length line in
+    let buf = Buffer.create n in
+    let i = ref 0 in
+    while !i < n do
+      let c = line.[!i] in
+      if c = '\\' && (!i + 1 >= n || line.[!i + 1] = ' ') then i := n
+      else if c = '"' then begin
+        while !i < n && line.[!i] <> '"' do incr i done;
+        if !i < n then incr i;
+        Buffer.add_char buf ' '
+      end else begin
+        Buffer.add_char buf c;
+        incr i
+      end
+    done;
+    String.split_on_char ' '
+      (Buffer.contents buf
+       |> String.map (fun c ->
+              if
+                (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')
+                || (c >= '0' && c <= '9') || c = '_' || c = ':' || c = ';'
+              then c
+              else ' '))
+    |> List.filter (fun w -> w <> "")
+    |> List.map String.lowercase_ascii
+  in
+  List.iter
+    (fun line ->
+      let words = words_of_line line in
+      let first = match words with w :: _ -> w | [] -> "" in
+      (* A `:` opening a definition at line head pushes; a lone `;`
+         (word terminator) pops. CASE/ENDCASE nest the same way. *)
+      (match words with ":" :: _ -> stack := !line_no :: !stack | _ -> ());
+      if first = "case" then stack := !line_no :: !stack;
+      if List.mem "endcase" words then
+        (match !stack with
+        | open_line :: rest ->
+            stack := rest;
+            (match folding_range_lines open_line !line_no with
+            | Some fr -> acc := fr :: !acc
+            | None -> ())
+        | [] -> ());
+      if (match List.rev words with ";" :: _ -> true | _ -> false) then
+        (match !stack with
+        | open_line :: rest ->
+            stack := rest;
+            (match folding_range_lines open_line !line_no with
+            | Some fr -> acc := fr :: !acc
+            | None -> ())
+        | [] -> ());
+      incr line_no)
+    (lines_of content);
+  List.rev !acc
+
 let folding_ranges (f : frontend) ~filename content : FoldingRange.t list =
   if is_cabol f then []
   else begin
@@ -3013,6 +3625,16 @@ let folding_ranges (f : frontend) ~filename content : FoldingRange.t list =
         | Cardaql -> cardaql_folding ~filename content
         | Uplc_c -> uplc_folding ~filename content
         | Spada -> spada_folding ~filename content
+        | Forthano -> forthano_folding ~filename content
+        | Lamada ->
+            bracket_folding ~opens:[ '(' ] ~closes:[ ')' ]
+              ~line_comment:";" ~string_quote:(Some '"') content
+        | Linada ->
+            bracket_folding ~opens:[ '{' ] ~closes:[ '}' ]
+              ~line_comment:"//" ~string_quote:(Some '"') content
+        | Adatalk ->
+            bracket_folding ~opens:[ '['; '{' ] ~closes:[ ']'; '}' ]
+              ~line_comment:"" ~string_quote:None content
       with _ -> []
     in
     let (_, blocks) = lex_spans f content in

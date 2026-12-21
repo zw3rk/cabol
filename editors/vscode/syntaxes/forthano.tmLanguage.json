@@ -1,0 +1,104 @@
+{
+  "name": "Forthano",
+  "scopeName": "source.forthano",
+  "fileTypes": [
+    "4th"
+  ],
+  "patterns": [
+    {
+      "include": "#comments"
+    },
+    {
+      "include": "#strings"
+    },
+    {
+      "include": "#declarations"
+    },
+    {
+      "include": "#builtins"
+    },
+    {
+      "include": "#keywords"
+    },
+    {
+      "include": "#types"
+    },
+    {
+      "include": "#numbers"
+    },
+    {
+      "include": "#operators"
+    }
+  ],
+  "repository": {
+    "comments": {
+      "patterns": [
+        {
+          "name": "comment.line.backslash.forthano",
+          "match": "\\\\.*$"
+        }
+      ]
+    },
+    "strings": {
+      "patterns": [
+        {
+          "name": "string.quoted.double.forthano",
+          "begin": "\"",
+          "end": "\""
+        }
+      ]
+    },
+    "declarations": {
+      "patterns": [
+        {
+          "name": "keyword.other.declaration.forthano",
+          "match": "(?i)\\b(RECORD|VARIANT|ENUM|END|PARAM|ENTRY|INVARIANT)\\b"
+        },
+        {
+          "name": "entity.name.function.word.forthano",
+          "match": "^\\s*:\\s+([A-Za-z_][A-Za-z0-9_-]*)"
+        }
+      ]
+    },
+    "builtins": {
+      "patterns": [
+        {
+          "name": "support.function.ledger.forthano",
+          "match": "(?i)\\b(SIGNED-BY\\?|STARTS-AFTER\\?|STARTS-AT-OR-AFTER\\?|ENDS-BEFORE\\?|ENDS-AT-OR-BEFORE\\?|PAID-TO|PAID-TO-SCRIPT|OWN-POLICY|OWN-SCRIPT-HASH|TX-INPUTS|TX-OUTPUTS|TX-MINT|TX-SIGNATORIES|TX-FEE|TX-ID|MINT-QTY|VALUE-LOVELACE|VERIFY-SIG|CONSTR|DATA-KIND)\\b"
+        }
+      ]
+    },
+    "keywords": {
+      "patterns": [
+        {
+          "name": "keyword.control.forthano",
+          "match": "(?i)\\b(CASE|OF|ENDOF|ENDCASE|IF|ELSE|THEN|DO|LOOP|DUP|DROP|SWAP|OVER|ROT|AND|OR)\\b"
+        }
+      ]
+    },
+    "types": {
+      "patterns": [
+        {
+          "name": "entity.name.type.forthano",
+          "match": "(?i)\\b(INT|LOV|BPS|POSIX|BOOL|BYTES|PKH|POLICY|ASSET|HASH32|DATA|UNIT)\\b"
+        }
+      ]
+    },
+    "numbers": {
+      "patterns": [
+        {
+          "name": "constant.numeric.integer.forthano",
+          "match": "\\b[0-9][0-9_]*\\b"
+        }
+      ]
+    },
+    "operators": {
+      "patterns": [
+        {
+          "name": "keyword.operator.forthano",
+          "match": ">=|<=|=|<|>|\\+"
+        }
+      ]
+    }
+  }
+}

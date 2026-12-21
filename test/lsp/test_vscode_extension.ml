@@ -233,7 +233,7 @@ let () =
   let results = List.map test_file test_files in
   generate_report results;
   
-  (* VS Code Midnight wiring spans all five languages: the
+  (* VS Code Midnight wiring spans all twelve languages: the
      package.json when-clauses for showGeneratedMidnight /
      showGeneratedMidnightArtifact and the midnightView
      SOURCE_LANGUAGE_IDS set. Located relative to the repo root;
@@ -259,11 +259,13 @@ let () =
        Printf.printf "\n%s (extension sources not reachable)\n"
          (yellow "• VS Code Midnight wiring: skipped")
    | Some pkg ->
-       let all8 =
+       let all12 =
          "editorLangId == cabol || editorLangId == pascard || \
           editorLangId == adabasic || editorLangId == cardalog || \
           editorLangId == karda || editorLangId == cardaql || \
-          editorLangId == uplc-c || editorLangId == spada"
+          editorLangId == uplc-c || editorLangId == spada || \
+          editorLangId == forthano || editorLangId == lamada || \
+          editorLangId == linada || editorLangId == adatalk"
        in
        let count_subs haystack needle =
          let n = String.length needle and h = String.length haystack in
@@ -274,7 +276,7 @@ let () =
          in
          scan 0 0
        in
-       let when_count = count_subs pkg all8 in
+       let when_count = count_subs pkg all12 in
        let contains_sub haystack needle =
          let n = String.length needle and h = String.length haystack in
          let rec scan i =
@@ -295,7 +297,7 @@ let () =
        in
        if when_count >= 4 && view_ok then
          Printf.printf "\n%s\n"
-           (green "• VS Code Midnight wiring: all five languages ✓")
+           (green "• VS Code Midnight wiring: all twelve languages ✓")
        else begin
          Printf.printf "\n%s\n"
            (red (Printf.sprintf

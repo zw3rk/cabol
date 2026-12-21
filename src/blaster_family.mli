@@ -22,6 +22,10 @@ type language =
   | Cardaql
   | Uplc_c
   | Spada
+  | Forthano
+  | Lamada
+  | Linada
+  | Adatalk
 
 val language_name : language -> string
 (** ["cabol"] / ["pascard"] / ["adabasic"] / ["cardalog"] / ["karda"]. *)

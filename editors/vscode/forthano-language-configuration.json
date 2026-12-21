@@ -1,0 +1,22 @@
+{
+  "comments": {
+    "lineComment": "\\"
+  },
+  "autoClosingPairs": [
+    {
+      "open": "\"",
+      "close": "\"",
+      "notIn": [
+        "string",
+        "comment"
+      ]
+    }
+  ],
+  "surroundingPairs": [
+    {
+      "open": "\"",
+      "close": "\""
+    }
+  ],
+  "wordPattern": "([A-Za-z_][A-Za-z0-9_-]*)"
+}

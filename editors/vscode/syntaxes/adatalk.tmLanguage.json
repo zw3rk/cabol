@@ -1,0 +1,115 @@
+{
+  "name": "AdaTalk",
+  "scopeName": "source.adatalk",
+  "fileTypes": [
+    "atalk"
+  ],
+  "patterns": [
+    {
+      "include": "#comments"
+    },
+    {
+      "include": "#strings"
+    },
+    {
+      "include": "#declarations"
+    },
+    {
+      "include": "#builtins"
+    },
+    {
+      "include": "#keywords"
+    },
+    {
+      "include": "#types"
+    },
+    {
+      "include": "#numbers"
+    },
+    {
+      "include": "#operators"
+    }
+  ],
+  "repository": {
+    "comments": {
+      "patterns": [
+        {
+          "name": "comment.block.double-quoted.adatalk",
+          "begin": "\"",
+          "end": "\""
+        }
+      ]
+    },
+    "strings": {
+      "patterns": [
+        {
+          "name": "string.quoted.single.adatalk",
+          "begin": "'",
+          "end": "'",
+          "patterns": [
+            {
+              "name": "constant.character.escape.adatalk",
+              "match": "''"
+            }
+          ]
+        },
+        {
+          "name": "constant.other.symbol.adatalk",
+          "match": "#[A-Za-z_][A-Za-z0-9_]*"
+        }
+      ]
+    },
+    "declarations": {
+      "patterns": [
+        {
+          "name": "keyword.other.declaration.adatalk",
+          "match": "\\b(subclass:|instanceVariableNames:|classVariableNames:|poolDictionaries:|category:|methodsFor:)\\b"
+        },
+        {
+          "name": "entity.name.class.adatalk",
+          "match": "Validator\\s+subclass:\\s*#[A-Za-z_][A-Za-z0-9_]*"
+        }
+      ]
+    },
+    "builtins": {
+      "patterns": [
+        {
+          "name": "support.function.ledger.adatalk",
+          "match": "\\b(checkSigner:|checkPaidTo:atLeast:|checkPaidToScript:atLeast:|startsStrictlyAfter:|startsAtOrAfter:|endsStrictlyBefore:|endsAtOrBefore:|txInfo|signatories|validityRange|includes:|caseOf:)\\b"
+        }
+      ]
+    },
+    "keywords": {
+      "patterns": [
+        {
+          "name": "keyword.control.adatalk",
+          "match": "\\b(self|super|true|false|nil)\\b"
+        }
+      ]
+    },
+    "types": {
+      "patterns": [
+        {
+          "name": "entity.name.type.adatalk",
+          "match": "\\b(RecordSpec|VariantSpec|OpaqueSpec|Validator)\\b"
+        }
+      ]
+    },
+    "numbers": {
+      "patterns": [
+        {
+          "name": "constant.numeric.integer.adatalk",
+          "match": "\\b(16r[0-9A-Fa-f]+|[0-9][0-9_]*)\\b"
+        }
+      ]
+    },
+    "operators": {
+      "patterns": [
+        {
+          "name": "keyword.operator.adatalk",
+          "match": ":=|->|>=|<=|=|<|>|\\^"
+        }
+      ]
+    }
+  }
+}

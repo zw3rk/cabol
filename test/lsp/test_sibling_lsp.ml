@@ -218,6 +218,89 @@ end Probe;
 
 let spada_broken = "package Broken is\n   @@@\n"
 
+let forthano_src = {|\ Probe: beneficiary signed.
+RECORD PROBE-DATUM 0 OWNER:PKH AMOUNT:LOV END
+
+: VALIDATE ( probe-datum data -- bool )
+  DROP
+  DUP >OWNER SIGNED-BY?
+  SWAP >AMOUNT 0 >=
+  AND ;
+ENTRY SPENDING VALIDATE
+|}
+
+let forthano_broken = "RECORD BROKEN 0 @@@ END\n"
+
+let lamada_src = {|;; Probe: beneficiary signed.
+(module probe
+  (define-record probe-datum 0
+    (owner pkh) (amount lovelace))
+  (define-validator probe-validator spending
+    ((datum probe-datum) (redeemer data))
+    (signed-by? (probe-datum-owner datum))))
+|}
+
+let lamada_broken = "(module broken\n  @@@\n"
+
+let linada_src = {|// Probe: strictly after deadline authorizes the spend.
+validator Probe {
+  datum record ProbeDatum @0 {
+    beneficiary: Pkh,
+    deadline: PosixTime
+  }
+  redeemer opaque ProbeRedeemer;
+  spending validate(own: OwnInput, datum: ProbeDatum, redeemer: ProbeRedeemer) -> Bool {
+    if tx.starts_strictly_after(datum.deadline) {
+      authorize_spend(own, datum.beneficiary);
+      return true;
+    } else {
+      reject(own, "probe conditions not met");
+    }
+  }
+}
+|}
+
+let linada_broken = "validator Broken { @@@ }\n"
+
+let adatalk_src = {|"Probe: release pays seller, refund pays buyer."
+Validator subclass: #Probe
+    instanceVariableNames: ''
+    classVariableNames: ''
+    poolDictionaries: ''
+    category: 'AdaTalk-Probe'!
+
+!Probe methodsFor: 'validation'!
+validate: datum redeeming: redeemer
+    | tx |
+    tx := self txInfo.
+    ^ redeemer caseOf: {
+        [ #Release ] -> [
+            tx checkSigner: datum buyer;
+               checkPaidTo: datum seller atLeast: datum price ].
+        [ #Refund ] -> [
+            tx checkSigner: datum seller;
+               checkPaidTo: datum buyer atLeast: datum price ] }
+! !
+
+!Probe methodsFor: 'datum'
+!
+datumSpec
+    ^ (RecordSpec named: #ProbeDatum tag: 0)
+        field: #buyer type: #Pkh;
+        field: #seller type: #Pkh;
+        field: #price type: #Lovelace;
+        yourself
+!
+redeemerSpec
+    ^ (VariantSpec named: #ProbeAction)
+        arm: #Release tag: 0;
+        arm: #Refund tag: 1;
+        yourself
+! !
+|}
+
+let adatalk_broken = "Validator subclass: #Broken @@@\n"
+
 
 (* ── Helpers ─────────────────────────────────────────────────────── *)
 
@@ -418,6 +501,10 @@ let pairs =
               assert_equal ~ctxt:ctx Cardaql (of_filename "x.upql");
               assert_equal ~ctxt:ctx Uplc_c (of_filename "x.upc");
               assert_equal ~ctxt:ctx Spada (of_filename "x.ada");
+              assert_equal ~ctxt:ctx Forthano (of_filename "x.4th");
+              assert_equal ~ctxt:ctx Lamada (of_filename "x.lama");
+              assert_equal ~ctxt:ctx Linada (of_filename "x.lina");
+              assert_equal ~ctxt:ctx Adatalk (of_filename "x.atalk");
               assert_equal ~ctxt:ctx Cabol (of_filename "x.unknown");
               assert_equal ~ctxt:ctx (Some Pascard) (of_language_id "pascard");
               assert_equal ~ctxt:ctx (Some Adabasic) (of_language_id "adabasic");
@@ -426,6 +513,10 @@ let pairs =
               assert_equal ~ctxt:ctx (Some Cardaql) (of_language_id "cardaql");
               assert_equal ~ctxt:ctx (Some Uplc_c) (of_language_id "uplc-c");
               assert_equal ~ctxt:ctx (Some Spada) (of_language_id "spada");
+              assert_equal ~ctxt:ctx (Some Forthano) (of_language_id "forthano");
+              assert_equal ~ctxt:ctx (Some Lamada) (of_language_id "lamada");
+              assert_equal ~ctxt:ctx (Some Linada) (of_language_id "linada");
+              assert_equal ~ctxt:ctx (Some Adatalk) (of_language_id "adatalk");
               assert_equal ~ctxt:ctx None (of_language_id "plaintext") );
           ( "semantic legend keeps CABOL indices and appends sibling types"
           , fun ctx ->
@@ -451,6 +542,10 @@ let pairs =
               write "probe.upql" cardaql_src;
               write "probe.upc" uplc_src;
               write "probe.ada" spada_src;
+              write "probe.4th" forthano_src;
+              write "probe.lama" lamada_src;
+              write "probe.lina" linada_src;
+              write "probe.atalk" adatalk_src;
               Cabol_lsp.Lsp_workspace.clear_cache ();
               let names query =
                 Cabol_lsp.Lsp_workspace.workspace_symbols
@@ -467,6 +562,14 @@ let pairs =
                 (List.mem "FeeDatum" (names "FeeDatum"));
               assert_bool ~ctxt:ctx "Validate found (spada)"
                 (List.mem "Validate" (names "Validate"));
+              assert_bool ~ctxt:ctx "VALIDATE found (forthano)"
+                (List.exists
+                   (fun n -> String.lowercase_ascii n = "validate")
+                   (names "VALIDATE"));
+              assert_bool ~ctxt:ctx "probe-validator found (lamada)"
+                (List.mem "probe-validator" (names "probe-validator"));
+              assert_bool ~ctxt:ctx "Probe found (linada+adatalk)"
+                (List.length (names "Probe") >= 2);
               assert_bool ~ctxt:ctx "spend found (cardalog)"
                 (List.exists
                    (fun n -> String.starts_with ~prefix:"spend" n)
@@ -500,6 +603,23 @@ let pairs =
             ~filename:"probe.ada" ~valid:spada_src
             ~broken:spada_broken ~symbol:"Validate" ~word:"Validate"
             ~builtin_label:"Signed_By" ~keyword_label:"function"
+        @ parity_tests ~name:"forthano" ~frontend:FA.Forthano
+            ~filename:"probe.4th" ~valid:forthano_src
+            ~broken:forthano_broken ~symbol:"VALIDATE" ~word:"VALIDATE"
+            ~builtin_label:"SIGNED-BY?" ~keyword_label:"RECORD"
+        @ parity_tests ~name:"lamada" ~frontend:FA.Lamada
+            ~filename:"probe.lama" ~valid:lamada_src
+            ~broken:lamada_broken ~symbol:"probe-validator"
+            ~word:"probe-datum" ~builtin_label:"signed-by?"
+            ~keyword_label:"define-validator"
+        @ parity_tests ~name:"linada" ~frontend:FA.Linada
+            ~filename:"probe.lina" ~valid:linada_src
+            ~broken:linada_broken ~symbol:"Probe" ~word:"ProbeDatum"
+            ~builtin_label:"tx.signed_by" ~keyword_label:"validator"
+        @ parity_tests ~name:"adatalk" ~frontend:FA.Adatalk
+            ~filename:"probe.atalk" ~valid:adatalk_src
+            ~broken:adatalk_broken ~symbol:"Probe" ~word:"Probe"
+            ~builtin_label:"txInfo" ~keyword_label:"self"
         @ [
           ( "pascard: definition, builtin hover, keyword hover, references"
           , fun ctx ->

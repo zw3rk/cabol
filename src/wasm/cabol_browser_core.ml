@@ -43,6 +43,10 @@ type lang =
   | Cardaql
   | Uplc_c
   | Spada
+  | Forthano
+  | Lamada
+  | Linada
+  | Adatalk
 
 let lang_name = function
   | Caboll -> "cabol"
@@ -53,6 +57,10 @@ let lang_name = function
   | Cardaql -> "cardaql"
   | Uplc_c -> "uplc-c"
   | Spada -> "spada"
+  | Forthano -> "forthano"
+  | Lamada -> "lamada"
+  | Linada -> "linada"
+  | Adatalk -> "adatalk"
 
 let filename_of_lang l =
   "browser." ^
@@ -65,6 +73,10 @@ let filename_of_lang l =
   | Cardaql -> "upql"
   | Uplc_c -> "upc"
   | Spada -> "ada"
+  | Forthano -> "4th"
+  | Lamada -> "lama"
+  | Linada -> "lina"
+  | Adatalk -> "atalk"
 
 let test_lang = function
   | Caboll -> TS.Caboll
@@ -75,6 +87,10 @@ let test_lang = function
   | Cardaql -> TS.Cardaql
   | Uplc_c -> TS.Uplc_c
   | Spada -> TS.Spada
+  | Forthano -> TS.Forthano
+  | Lamada -> TS.Lamada
+  | Linada -> TS.Linada
+  | Adatalk -> TS.Adatalk
 
 let lang_of_string = function
   | "cabol" | ".cabol" | "caboll" -> Some Caboll
@@ -85,6 +101,10 @@ let lang_of_string = function
   | "cardaql" | ".upql" -> Some Cardaql
   | "uplc-c" | "uplc_c" | "uplc" | ".upc" -> Some Uplc_c
   | "spada" | ".ada" -> Some Spada
+  | "forthano" | ".4th" -> Some Forthano
+  | "lamada" | ".lama" -> Some Lamada
+  | "linada" | ".lina" -> Some Linada
+  | "adatalk" | ".atalk" -> Some Adatalk
   | _ -> None
 
 let lang_of_extension ext = lang_of_string ext
@@ -322,6 +342,50 @@ let compile_lang lang level ~unchecked ~filename src :
   | Spada -> (
       match
         Cabol_spada.Spada.compile_source ?requested_optimization:req
+          ?cabol_checks:
+            (Some
+               (Cabol_common.Check_policy.merge
+                  ~cli:(unchecked_cli unchecked) ~source:[]))
+          ~path:filename src
+      with
+      | Error ds -> Error ds
+      | Ok outcome -> outcome_to_result outcome)
+  | Forthano -> (
+      (* Forthano's facade takes the optimization as a CLI-style string
+         flag ("-O3") and has no check-policy parameter. *)
+      match
+        Cabol_forthano.Forthano.compile_source
+          ~optimization:
+            ("-" ^ Cabol_common.Optimization_level.to_string level)
+          ~emit_source_map:true ~path:filename src
+      with
+      | Error ds -> Error ds
+      | Ok outcome -> outcome_to_result outcome)
+  | Lamada -> (
+      match
+        Cabol_lamada.Lamada.compile_source ?requested_optimization:req
+          ?cabol_checks:
+            (Some
+               (Cabol_common.Check_policy.merge
+                  ~cli:(unchecked_cli unchecked) ~source:[]))
+          ~path:filename src
+      with
+      | Error ds -> Error ds
+      | Ok outcome -> outcome_to_result outcome)
+  | Linada -> (
+      match
+        Cabol_linada.Linada.compile_source ?requested_optimization:req
+          ?cabol_checks:
+            (Some
+               (Cabol_common.Check_policy.merge
+                  ~cli:(unchecked_cli unchecked) ~source:[]))
+          ~path:filename src
+      with
+      | Error ds -> Error ds
+      | Ok outcome -> outcome_to_result outcome)
+  | Adatalk -> (
+      match
+        Cabol_adatalk.Adatalk.compile_source ?requested_optimization:req
           ?cabol_checks:
             (Some
                (Cabol_common.Check_policy.merge
@@ -1014,7 +1078,8 @@ let dispatch_json (request : J.t) : J.t =
              `List
                (List.map
                   (fun l -> `String (lang_name l))
-                  [ Caboll; Pascard; Adabasic; Cardalog; Karda; Cardaql; Uplc_c; Spada ]));
+                  [ Caboll; Pascard; Adabasic; Cardalog; Karda; Cardaql; Uplc_c;
+                    Spada; Forthano; Lamada; Linada; Adatalk ]));
           ]
     | other -> failwith ("unknown method: " ^ other)
   in
@@ -1050,4 +1115,4 @@ let call method_ fields =
 
 let languages =
   [ "cabol"; "pascard"; "adabasic"; "cardalog"; "karda"; "cardaql"; "uplc-c";
-    "spada" ]
+    "spada"; "forthano"; "lamada"; "linada"; "adatalk" ]

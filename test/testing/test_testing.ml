@@ -375,6 +375,146 @@ let karda_tests =
 /test[underpaid_rejects;set[beneficiary;|} ^ ben_karda_hex ^ {|];set[lovelace;0];expect[reject]]
 /prop[enough_paid;lovelace:int(40,500);set[beneficiary;|} ^ ben_karda_hex ^ "];expect[accept]]\n"
 
+let forthano_contract =
+  {|\ Vesting: shootout ABI exact. Accept iff beneficiary signed AND
+\ validity starts strictly after deadline. Redeemer: any (dropped).
+RECORD VESTING-DATUM 0 BENEFICIARY:PKH DEADLINE:POSIX END
+
+: VALIDATE ( vesting-datum data -- bool )
+  DROP
+  DUP >BENEFICIARY SIGNED-BY?
+  SWAP >DEADLINE STARTS-AFTER?
+  AND ;
+ENTRY SPENDING VALIDATE
+|}
+
+let forthano_tests =
+  "\\ @test 'after deadline accepts'\n"
+  ^ "\\ @set beneficiary = " ^ ben_pascard_hex ^ "\n"
+  ^ "\\ @set signatory = " ^ ben_pascard_hex ^ "\n"
+  ^ "\\ @set deadline = 1000\n"
+  ^ "\\ @set validity-lower = 2000\n"
+  ^ "\\ @expect accept\n"
+  ^ "\\ @end\n"
+  ^ "\\ @test 'before deadline rejects'\n"
+  ^ "\\ @set beneficiary = " ^ ben_pascard_hex ^ "\n"
+  ^ "\\ @set signatory = " ^ ben_pascard_hex ^ "\n"
+  ^ "\\ @set deadline = 1000\n"
+  ^ "\\ @set validity-lower = 500\n"
+  ^ "\\ @expect reject\n"
+  ^ "\\ @end\n"
+
+let lamada_contract =
+  {|;; Vesting: beneficiary signed and validity starts strictly after the
+;; deadline. Datum Constr 0 [Beneficiary, Deadline]; any redeemer.
+(module vesting
+  (define-record vesting-datum 0
+    (beneficiary pkh) (deadline posix-time))
+  (define-validator vesting spending
+    ((datum vesting-datum) (redeemer data))
+    (require! (signed-by? (vesting-datum-beneficiary datum)) "signatory missing")
+    (starts-after? (vesting-datum-deadline datum))))
+|}
+
+let lamada_tests =
+  "; @test 'after deadline accepts'\n"
+  ^ "; @set beneficiary = " ^ ben_pascard_hex ^ "\n"
+  ^ "; @set signatory = " ^ ben_pascard_hex ^ "\n"
+  ^ "; @set deadline = 1000\n"
+  ^ "; @set validity-lower = 2000\n"
+  ^ "; @expect accept\n"
+  ^ "; @end\n"
+  ^ "; @test 'before deadline rejects'\n"
+  ^ "; @set beneficiary = " ^ ben_pascard_hex ^ "\n"
+  ^ "; @set signatory = " ^ ben_pascard_hex ^ "\n"
+  ^ "; @set deadline = 1000\n"
+  ^ "; @set validity-lower = 500\n"
+  ^ "; @expect reject\n"
+  ^ "; @end\n"
+
+let linada_contract =
+  {|// Vesting: shootout ABI exact. Datum Constr 0 [Beneficiary, Deadline];
+// any redeemer.
+validator Vesting {
+  datum record VestingDatum @0 {
+    beneficiary: Pkh,
+    deadline: PosixTime
+  }
+  redeemer opaque OpaqueRedeemer;
+  spending validate(own: OwnInput, datum: VestingDatum, redeemer: OpaqueRedeemer) -> Bool {
+    if tx.starts_strictly_after(datum.deadline) {
+      authorize_spend(own, datum.beneficiary);
+      return true;
+    } else {
+      reject(own, "vesting conditions not met");
+    }
+  }
+}
+|}
+
+let linada_tests =
+  "// @test 'after deadline accepts'\n"
+  ^ "// @set beneficiary = " ^ ben_pascard_hex ^ "\n"
+  ^ "// @set signatory = " ^ ben_pascard_hex ^ "\n"
+  ^ "// @set deadline = 1000\n"
+  ^ "// @set validity-lower = 2000\n"
+  ^ "// @expect accept\n"
+  ^ "// @end\n"
+  ^ "// @test 'before deadline rejects'\n"
+  ^ "// @set beneficiary = " ^ ben_pascard_hex ^ "\n"
+  ^ "// @set signatory = " ^ ben_pascard_hex ^ "\n"
+  ^ "// @set deadline = 1000\n"
+  ^ "// @set validity-lower = 500\n"
+  ^ "// @expect reject\n"
+  ^ "// @end\n"
+
+let adatalk_contract =
+  {|"Vesting: beneficiary signed and validity starts strictly after deadline.
+Datum ABI (SPADA shootout parity): Constr 0 [Beneficiary Pkh, Deadline PosixTime].
+Any redeemer (opaque)."
+Validator subclass: #Vesting
+    instanceVariableNames: ''
+    classVariableNames: ''
+    poolDictionaries: ''
+    category: 'AdaTalk-Examples'!
+
+!Vesting methodsFor: 'validation'!
+validate: datum redeeming: redeemer
+    | tx |
+    tx := self txInfo.
+    ^ (tx signatories includes: datum beneficiary)
+        and: [ tx validityRange startsStrictlyAfter: datum deadline ]
+! !
+
+!Vesting methodsFor: 'datum'
+!
+datumSpec
+    ^ (RecordSpec named: #VestingDatum tag: 0)
+        field: #beneficiary type: #Pkh;
+        field: #deadline type: #PosixTime;
+        yourself
+!
+redeemerSpec
+    ^ OpaqueSpec named: #VestingRedeemer; yourself
+! !
+|}
+
+let adatalk_tests =
+  "\" @test 'after deadline accepts' \"\n"
+  ^ "\" @set beneficiary = " ^ ben_pascard_hex ^ " \"\n"
+  ^ "\" @set signatory = " ^ ben_pascard_hex ^ " \"\n"
+  ^ "\" @set deadline = 1000 \"\n"
+  ^ "\" @set validity-lower = 2000 \"\n"
+  ^ "\" @expect accept \"\n"
+  ^ "\" @end \"\n"
+  ^ "\" @test 'before deadline rejects' \"\n"
+  ^ "\" @set beneficiary = " ^ ben_pascard_hex ^ " \"\n"
+  ^ "\" @set signatory = " ^ ben_pascard_hex ^ " \"\n"
+  ^ "\" @set deadline = 1000 \"\n"
+  ^ "\" @set validity-lower = 500 \"\n"
+  ^ "\" @expect reject \"\n"
+  ^ "\" @end \"\n"
+
 let contains_sub s needle =
   let n = String.length s and m = String.length needle in
   let rec go i =
@@ -412,6 +552,27 @@ let spec_tests =
      >:: fun _ ->
       let _, spec = extract_ok TS.Karda (karda_contract ^ karda_tests) in
       assert_equal 3 (List.length spec.TS.cases));
+    ("forthano extract"
+     >:: fun _ ->
+      let _, spec = extract_ok TS.Forthano (forthano_contract ^ forthano_tests) in
+      assert_equal 2 (List.length spec.TS.cases));
+    ("lamada extract"
+     >:: fun _ ->
+      let _, spec = extract_ok TS.Lamada (lamada_contract ^ lamada_tests) in
+      assert_equal 2 (List.length spec.TS.cases));
+    ("linada extract"
+     >:: fun _ ->
+      let _, spec = extract_ok TS.Linada (linada_contract ^ linada_tests) in
+      assert_equal 2 (List.length spec.TS.cases));
+    ("adatalk extract"
+     >:: fun _ ->
+      let _, spec = extract_ok TS.Adatalk (adatalk_contract ^ adatalk_tests) in
+      assert_equal 2 (List.length spec.TS.cases));
+    ("forthano prose @test mention ignored"
+     >:: fun _ ->
+      let (stripped, spec) = extract_ok TS.Forthano "\\ @test vesting\n" in
+      assert_equal "\\ @test vesting\n" stripped;
+      assert_equal false (TS.has_tests spec));
     ("no-test source unchanged"
      >:: fun _ ->
       let src = pascard_contract in
@@ -499,6 +660,40 @@ let karda_compile src =
        | Some a -> a
        | None -> assert_failure "karda compile: no artifacts")
 
+let facade_compile ~name = function
+  | Error ds ->
+      assert_failure
+        (name ^ " compile: "
+         ^ String.concat "; "
+             (List.map Cabol_backend.Diagnostic.to_string ds))
+  | Ok out -> (
+      if Cabol_backend.Diagnostic.has_error out.Cabol_backend.Compile.diagnostics
+      then
+        assert_failure
+          (name ^ " compile diagnostics: "
+           ^ String.concat "; "
+               (List.map Cabol_backend.Diagnostic.to_string
+                  out.Cabol_backend.Compile.diagnostics));
+      match out.Cabol_backend.Compile.artifacts with
+      | Some a -> a
+      | None -> assert_failure (name ^ " compile: no artifacts"))
+
+let forthano_compile src =
+  facade_compile ~name:"forthano"
+    (Cabol_forthano.Forthano.compile_source ~path:"t.4th" src)
+
+let lamada_compile src =
+  facade_compile ~name:"lamada"
+    (Cabol_lamada.Lamada.compile_source ~path:"t.lama" src)
+
+let linada_compile src =
+  facade_compile ~name:"linada"
+    (Cabol_linada.Linada.compile_source ~path:"t.lina" src)
+
+let adatalk_compile src =
+  facade_compile ~name:"adatalk"
+    (Cabol_adatalk.Adatalk.compile_source ~path:"t.atalk" src)
+
 let flat_of arts =
   match
     Cabol_uplc.Flat_encode.encode_program arts.Cabol_backend.Backend_artifacts.uplc_program.version
@@ -546,6 +741,38 @@ let e2e_tests =
           ~contract:karda_contract ~tests:karda_tests
       in
       assert_equal 3 res.TR.cases_passed;
+      assert_equal 0 res.TR.cases_failed);
+    ("forthano e2e"
+     >:: fun _ ->
+      let _, res, _ =
+        run_all ~lang:TS.Forthano ~compile:forthano_compile
+          ~contract:forthano_contract ~tests:forthano_tests
+      in
+      assert_equal 2 res.TR.cases_passed;
+      assert_equal 0 res.TR.cases_failed);
+    ("lamada e2e"
+     >:: fun _ ->
+      let _, res, _ =
+        run_all ~lang:TS.Lamada ~compile:lamada_compile
+          ~contract:lamada_contract ~tests:lamada_tests
+      in
+      assert_equal 2 res.TR.cases_passed;
+      assert_equal 0 res.TR.cases_failed);
+    ("linada e2e"
+     >:: fun _ ->
+      let _, res, _ =
+        run_all ~lang:TS.Linada ~compile:linada_compile
+          ~contract:linada_contract ~tests:linada_tests
+      in
+      assert_equal 2 res.TR.cases_passed;
+      assert_equal 0 res.TR.cases_failed);
+    ("adatalk e2e"
+     >:: fun _ ->
+      let _, res, _ =
+        run_all ~lang:TS.Adatalk ~compile:adatalk_compile
+          ~contract:adatalk_contract ~tests:adatalk_tests
+      in
+      assert_equal 2 res.TR.cases_passed;
       assert_equal 0 res.TR.cases_failed);
     ("budget expectations"
      >:: fun _ ->
@@ -604,6 +831,22 @@ let byte_identical_tests =
      >:: fun _ ->
       byte_identical ~compile:karda_compile ~contract:karda_contract
         ~tests:karda_tests ~lang:TS.Karda);
+    ("forthano byte-identical"
+     >:: fun _ ->
+      byte_identical ~compile:forthano_compile ~contract:forthano_contract
+        ~tests:forthano_tests ~lang:TS.Forthano);
+    ("lamada byte-identical"
+     >:: fun _ ->
+      byte_identical ~compile:lamada_compile ~contract:lamada_contract
+        ~tests:lamada_tests ~lang:TS.Lamada);
+    ("linada byte-identical"
+     >:: fun _ ->
+      byte_identical ~compile:linada_compile ~contract:linada_contract
+        ~tests:linada_tests ~lang:TS.Linada);
+    ("adatalk byte-identical"
+     >:: fun _ ->
+      byte_identical ~compile:adatalk_compile ~contract:adatalk_contract
+        ~tests:adatalk_tests ~lang:TS.Adatalk);
   ]
 
 (* ---------------- CABOL e2e (temp files, real parser) ---------------- *)

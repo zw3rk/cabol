@@ -158,7 +158,7 @@ export async function activate(context: vscode.ExtensionContext) {
         },
     };
 
-    // Client options — one unified cabol-lsp server serves all five
+    // Client options — one unified cabol-lsp server serves all twelve
     // languages; the server dispatches by languageId/extension.
     const clientOptions: LanguageClientOptions = {
         documentSelector: [
@@ -167,11 +167,18 @@ export async function activate(context: vscode.ExtensionContext) {
             { scheme: 'file', language: 'adabasic' },
             { scheme: 'file', language: 'cardalog' },
             { scheme: 'file', language: 'karda' },
+            { scheme: 'file', language: 'cardaql' },
+            { scheme: 'file', language: 'uplc-c' },
+            { scheme: 'file', language: 'spada' },
+            { scheme: 'file', language: 'forthano' },
+            { scheme: 'file', language: 'lamada' },
+            { scheme: 'file', language: 'linada' },
+            { scheme: 'file', language: 'adatalk' },
         ],
         outputChannel: outputChannel,
         traceOutputChannel: outputChannel,
         synchronize: {
-            fileEvents: vscode.workspace.createFileSystemWatcher('**/*.{cabol,pascard,abas,clog,karda}')
+            fileEvents: vscode.workspace.createFileSystemWatcher('**/*.{cabol,pascard,abas,clog,karda,upql,upc,ada,4th,lama,lina,atalk}')
         },
         initializationOptions,
     };

@@ -6,6 +6,10 @@
   cabol.adabasic
   cabol.cardalog
   cabol.karda
+  cabol.forthano
+  cabol.lamada
+  cabol.linada
+  cabol.adatalk
   cabol.parser
   cabol.cir
   cabol.backend
