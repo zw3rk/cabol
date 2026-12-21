@@ -20,8 +20,21 @@ type env = {
   negating : bool;
   in_scan : bool;
 }
-let refuse code sp msg = raise (Refuse (code, sp, msg))
-let fail sp msg = refuse "CQL-E3003" sp msg
+let refuse ?help code sp msg = raise (Refuse (code, sp, msg, help))
+let fail ?help sp msg = refuse ?help "CQL-E3003" sp msg
+let suggest = Cabol_backend.Diagnostic_suggest.format_unknown
+(* Wave P1: readable IR type names for expected/found messages. *)
+let rec string_of_ty = function
+  | IR.TUnit -> "unit" | IR.TBool -> "bool" | IR.TInt -> "int"
+  | IR.TBytes -> "bytes" | IR.THash28 -> "hash28" | IR.THash32 -> "hash32"
+  | IR.TAssetName -> "asset_name" | IR.TPosixTime -> "posix_time"
+  | IR.TOption o -> "option<" ^ string_of_ty o.elem ^ ">"
+  | IR.TList t -> "list<" ^ string_of_ty t ^ ">"
+  | IR.TMap m -> "map<" ^ string_of_ty m.key ^ "," ^ string_of_ty m.value ^ ">"
+  | IR.TTuple ts -> "(" ^ String.concat ", " (List.map string_of_ty ts) ^ ")"
+  | IR.TRecord r -> r.name | IR.TVariant v -> v.name
+  | IR.TOpaqueData -> "data" | IR.TBlsG1 -> "bls_g1" | IR.TBlsG2 -> "bls_g2"
+  | IR.TBlsMlResult -> "bls_ml_result"
 let scalar = S.scalar
 let int = S.int
 let bin = S.bin
@@ -58,7 +71,11 @@ let rec type_of env sp = function
   | Named ("bytes"|"bytea") -> IR.TBytes
   | Named ("data"|"plutus_data") -> IR.TOpaqueData
   | Named ("posix_time"|"timestamp") -> IR.TPosixTime
-  | Named name -> (match List.assoc_opt name env with Some t -> t | None -> fail sp ("unknown type '"^name^"'"))
+  | Named name -> (match List.assoc_opt name env with Some t -> t
+      | None ->
+          let msg, help = suggest ~kind:"type" ~name
+            (List.map fst env @ ["int";"bool";"bytes";"data";"posix_time"]) in
+          fail ?help sp msg)
   | ListTy t -> IR.TList (type_of env sp t)
   | MapTy (k,v) -> IR.TMap {key=type_of env sp k;value=type_of env sp v}
   | OptionTy t -> IR.TOption {some_tag=0;none_tag=1;elem=type_of env sp t}
@@ -84,7 +101,9 @@ let rec project_name sp (v:S.value) = function
       (match v.ty with
       | IR.TRecord r ->
           let rec find i = function
-            | [] -> fail sp ("unknown field '"^name^"'")
+            | [] ->
+                let msg, help = suggest ~kind:"field" ~name (List.map fst r.fields) in
+                fail ?help sp msg
             | (n,t)::xs -> if n=name then i,t else find (i+1) xs in
           let i,t = find 0 r.fields in
           let p = option_value sp t (IR.EProject(v.value,i,sp)) in
@@ -106,11 +125,20 @@ let lookup env sp names =
              let row = match lookup_row env n with
                | Some r -> r
                | None when S.singleton n -> S.singleton_row ~purpose:env.purpose sp n
-               | None -> fail sp ("unknown relation alias '"^n^"'") in
+               | None ->
+                   let aliases = List.map fst env.rows @ List.map fst env.ctes
+                     @ S.known_relations in
+                   let msg, help = suggest ~kind:"relation alias" ~name:n aliases in
+                   fail ?help sp msg in
              project_name sp (S.get sp row field) tail
          | [] ->
              let rec search = function
-               | [] -> fail sp ("unknown name '"^n^"'")
+               | [] ->
+                  let cols = List.concat_map (fun (_, r) -> List.map fst r.S.columns)
+                    (env.rows @ List.concat env.outer_rows) in
+                  let vars = List.map fst env.vars in
+                  let msg, help = suggest ~kind:"name" ~name:n (vars @ cols) in
+                  fail ?help sp msg
                | rows::rest ->
                    let found=List.filter_map(fun(_,r)->List.assoc_opt n r.S.columns) rows in
                    match found with [v]->v | []->search rest
@@ -124,7 +152,10 @@ let rec guards e = match e.node with
   | _ -> []
 let guarded env e = match key e with Some n -> List.mem n env.guards | None -> false
 let expect sp ty (v:S.value) =
-  if not(IR.equal_ty ty v.ty) then fail sp "expression has an incompatible type";
+  if not(IR.equal_ty ty v.ty) then
+    fail ~help:(Printf.sprintf "expected %s, found %s; add an explicit conversion (COALESCE for nullable values)"
+                  (string_of_ty ty) (string_of_ty v.ty))
+      sp (Printf.sprintf "expected %s, found %s" (string_of_ty ty) (string_of_ty v.ty));
   require_present sp v
 let bytes_like = function IR.TBytes | IR.THash28 | IR.THash32 | IR.TAssetName -> true | _ -> false
 let int_like = function IR.TInt | IR.TPosixTime -> true | _ -> false
@@ -137,7 +168,8 @@ let coerce sp ty (v:S.value) =
     {v with ty; value=IR.EUnop(IR.DecodeData ty, IR.EUnop(IR.EncodeData v.ty,v.value,sp),sp)}
   else if int_like ty && int_like v.ty then
     {v with ty; value=IR.EUnop(IR.DecodeData ty, IR.EUnop(IR.EncodeData v.ty,v.value,sp),sp)}
-  else fail sp "incompatible result types"
+  else fail ~help:(Printf.sprintf "expected %s, found %s" (string_of_ty ty) (string_of_ty v.ty))
+      sp (Printf.sprintf "expected %s, found %s: incompatible types" (string_of_ty ty) (string_of_ty v.ty))
 (* Check primitives even when SQL can discard their result (EXISTS and
     COUNT projections). Reuse the backend's type rules on typed placeholders. *)
 let primitive_type sp types make =
@@ -173,10 +205,28 @@ let add_ctes env ctes =
     "CTE" (List.map fst ctes);
   {env with ctes=List.rev ctes @ env.ctes}
 let query_checks env q =
-  if q.group_by<>[] then refuse "CQL-E3022" q.query_span "dynamic GROUP BY is not statically bounded; use a filtered aggregate";
-  if q.order_by<>[] || q.limit<>None || q.offset<>None then
-    if query_unordered env q then refuse "CQL-E3024" q.query_span "ORDER BY, LIMIT, and OFFSET are forbidden on unordered map-backed relations"
-    else fail q.query_span "ORDER BY, LIMIT, and OFFSET are not part of bounded validator queries"
+  let clause_span sp_opt fallback = Option.value sp_opt ~default:fallback in
+  if q.group_by<>[] then
+    refuse "CQL-E3022" (clause_span q.group_span q.query_span)
+      "dynamic GROUP BY is not statically bounded; use a filtered aggregate";
+  if q.order_by<>[] then
+    if query_unordered env q then
+      refuse "CQL-E3024" (clause_span q.order_span q.query_span)
+        "ORDER BY is forbidden on unordered map-backed relations"
+    else fail (clause_span q.order_span q.query_span)
+      "ORDER BY is not part of bounded validator queries";
+  if q.limit<>None then
+    if query_unordered env q then
+      refuse "CQL-E3024" (clause_span q.limit_span q.query_span)
+        "LIMIT is forbidden on unordered map-backed relations"
+    else fail (clause_span q.limit_span q.query_span)
+      "LIMIT is not part of bounded validator queries";
+  if q.offset<>None then
+    if query_unordered env q then
+      refuse "CQL-E3024" (clause_span q.offset_span q.query_span)
+        "OFFSET is forbidden on unordered map-backed relations"
+    else fail (clause_span q.offset_span q.query_span)
+      "OFFSET is not part of bounded validator queries"
 let relation_singleton env name =
   let rec relation seen name =
     if List.mem name seen then false else
@@ -255,7 +305,11 @@ let rec expr ?(aggregate_ok=false) env e : S.value =
       let vs=List.map(coerce sp ty) vs in
       let rec lower = function
         | [] -> IR.EReject(ty,"COALESCE has no non-null value",sp)
-        | v::rest -> if not(IR.equal_ty ty v.S.ty) then fail sp "COALESCE argument types differ";
+        | v::rest -> if not(IR.equal_ty ty v.S.ty) then
+            fail ~help:(Printf.sprintf "COALESCE arguments must share one type: expected %s, found %s"
+                          (string_of_ty ty) (string_of_ty v.S.ty))
+              sp (Printf.sprintf "expected %s, found %s: COALESCE argument types differ"
+                      (string_of_ty ty) (string_of_ty v.S.ty));
             (match v.present with None->v.value|Some p->IR.EIf(p,v.value,lower rest,sp)) in
       let all_nullable=List.for_all(fun(v:S.value)->v.present<>None) vs in
       let p=if all_nullable then Some(List.fold_left(fun a v->bin sp IR.Or a (present sp v)) (falsehood sp) vs) else None in
@@ -263,7 +317,10 @@ let rec expr ?(aggregate_ok=false) env e : S.value =
   | Call(("pays_pkh"|"pays_script"|"has_datum_hash" as fn),[r;arg]) ->
       let row=match r.node with Name[n]->(match lookup_row env n with
         |Some r->r|None when S.singleton n->S.singleton_row ~purpose:env.purpose sp n
-        |None->fail sp ("unknown output alias '"^n^"'"))|_->fail sp "payment predicate requires an output relation alias" in
+        |None->
+            let msg, help = suggest ~kind:"output alias" ~name:n
+              (List.map fst env.rows @ S.known_relations) in
+            fail ?help sp msg)|_->fail sp "payment predicate requires an output relation alias" in
       let o=match row.output with Some o->o|None->fail sp "payment predicate requires tx_outputs or an input relation" in
       let a=expr env arg in let a=require_present sp a in
       let value=match fn with
@@ -284,7 +341,10 @@ let rec expr ?(aggregate_ok=false) env e : S.value =
         |"sha2_256"->IR.Sha2_256,IR.TBytes|"sha3_256"->IR.Sha3_256,IR.TBytes
         |"serialise_data"->IR.SerialiseData,IR.TBytes|_->IR.ByteLength,IR.TInt in
       let actual=primitive_type sp [x.ty] (function [a]->IR.EUnop(op,a,sp)|_->assert false) in
-      if not(IR.equal_ty ty actual) then fail sp "builtin result type mismatch";
+      if not(IR.equal_ty ty actual) then
+        fail ~help:(Printf.sprintf "builtin %s: expected %s, found %s" fn (string_of_ty ty) (string_of_ty actual))
+          sp (Printf.sprintf "builtin %s result type mismatch: expected %s, found %s"
+                fn (string_of_ty ty) (string_of_ty actual));
       {S.ty=ty;value=IR.EUnop(op,x.value,sp);present=x.present}
   | Call(("count"|"sum"|"sum0"|"min"|"max" as fn),args) ->
       (match env.aggregate_query with
@@ -296,7 +356,10 @@ let rec expr ?(aggregate_ok=false) env e : S.value =
   | Call(fn,args) ->
       let args=List.map(expr env) args in
       let arguments fields =
-        if List.length fields<>List.length args then fail sp "constructor arity differs from its type declaration";
+        if List.length fields<>List.length args then
+          fail ~help:(Printf.sprintf "expected %d argument(s), found %d" (List.length fields) (List.length args))
+            sp (Printf.sprintf "expected %d argument(s), found %d: constructor arity differs from its type declaration"
+                  (List.length fields) (List.length args));
         List.map2(fun(_,ty) v->require_present sp (coerce sp ty v)) fields args in
       (match List.assoc_opt fn env.types with
       | Some(IR.TRecord r as ty) -> scalar ty (IR.EMakeRecord(ty,arguments r.fields,sp))
@@ -306,7 +369,15 @@ let rec expr ?(aggregate_ok=false) env e : S.value =
             |_->[]) env.types in
           match candidates with
           |[ty,arm]->scalar ty (IR.EMakeVariant(ty,arm.IR.arm_tag,arguments arm.IR.arm_fields,sp))
-          |_ ->fail sp ("unknown function '"^fn^"'"))
+          |_ ->
+              let arms = List.concat_map (function _, IR.TVariant v ->
+                List.map (fun (a:IR.variant_arm)->a.arm_name) v.arms | _ -> []) env.types in
+              let builtins = ["coalesce";"pays_pkh";"pays_script";"has_datum_hash";
+                "blake2b_256";"blake2b_224";"sha2_256";"sha3_256";"serialise_data";
+                "length";"count";"sum";"sum0";"min";"max";"encode_data"] in
+              let msg, help = suggest ~kind:"function" ~name:fn
+                (List.map fst env.types @ arms @ builtins) in
+              fail ?help sp msg)
 and case_expr env sp arms otherwise =
   match arms with
   | ({node=IsArm(scrut,_,_);_},_)::_ ->
@@ -316,8 +387,16 @@ and case_expr env sp arms otherwise =
         | IsArm(s,name,names) ->
             if s.node<>scrut.node then fail cond.span "all typed CASE arms must scrutinize the same value";
             let arm=match List.find_opt(fun(a:IR.variant_arm)->a.arm_name=name) variants with
-              |Some a->a|None->fail cond.span ("unknown variant arm '"^name^"'") in
-            if List.length names<>List.length arm.arm_fields then fail cond.span "variant pattern arity does not match declaration";
+              |Some a->a
+               |None ->
+                   let msg, help = suggest ~kind:"variant arm" ~name
+                     (List.map (fun (a:IR.variant_arm)->a.arm_name) variants) in
+                   fail ?help cond.span msg in
+            if List.length names<>List.length arm.arm_fields then
+              fail ~help:(Printf.sprintf "expected %d pattern binding(s), found %d"
+                            (List.length arm.arm_fields) (List.length names))
+                cond.span (Printf.sprintf "expected %d pattern binding(s), found %d: variant pattern arity does not match declaration"
+                             (List.length arm.arm_fields) (List.length names));
             unique cond.span "pattern binding" names;
             let binds=List.map2(fun n (_,t)->n,t) names arm.arm_fields in
             let env={env with vars=List.map(fun(n,t)->n,option_value sp t (IR.EVar(n,sp))) binds @ env.vars} in
@@ -378,7 +457,9 @@ and scalar_query ~aggregate_ok env q =
        value=IR.EMatchVariant(item,arm (IR.EVar("__cql_result",sp)) (IR.EReject(ty,"NULL scalar query",sp)),sp)}
   | _ ->fail q.query_span "a scalar SELECT requires exactly one column"
 and aggregate env q fn args sp =
-  let arg=match args with [x]->x|_->fail sp "aggregate requires exactly one argument" in
+  let arg=match args with [x]->x
+    |_->fail ~help:(Printf.sprintf "expected 1 argument, found %d" (List.length args))
+        sp (Printf.sprintf "expected 1 argument, found %d: aggregate requires exactly one argument" (List.length args)) in
   if fn="count" then
     scalar IR.TInt (rows_for env q IR.TInt (int sp 0) (fun env a->
       let p=match arg.node with Star->truth sp|_->present sp (expr env arg) in
@@ -389,7 +470,8 @@ and aggregate env q fn args sp =
     let make seen value=IR.EMakeRecord(acc_ty,[seen;value],sp) in
     let folded=rows_for env q acc_ty (make (falsehood sp) (int sp 0)) (fun env a->
       let v=expr env arg in
-      if not(IR.equal_ty v.ty IR.TInt || IR.equal_ty v.ty IR.TPosixTime) then fail arg.span "numeric aggregate requires an integer";
+      if not(IR.equal_ty v.ty IR.TInt || IR.equal_ty v.ty IR.TPosixTime) then
+        fail arg.span (Printf.sprintf "expected int, found %s: numeric aggregate requires an integer" (string_of_ty v.ty));
       let v=coerce sp IR.TInt v in
       let seen=IR.EProject(a,0,sp) and old=IR.EProject(a,1,sp) in
       let next=match fn with

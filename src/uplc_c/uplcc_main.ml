@@ -13,7 +13,7 @@ let usage () =
     Commands: compile, check, run (eval), cost, test, blaster, version\n\
     Common: -I DIR, --target TARGET, -O0..-O3, --unchecked[=CLASS,...], --checked[=all]\n\
     compile: -o FILE, --stdout, --flat (always emits FILE.uplc.map beside text output)\n\
-    compile/check (uplcrane-v2 only): --cpp (clang -E -P -std=gnu11 -D__UPLC_V2__ -target wasm32), -D NAME[=VAL]\n\
+    compile/check (uplcrane-v2 only): --cpp (clang -E -std=gnu11 -D__UPLC_V2__ -target wasm32; linemarkers preserved), -D NAME[=VAL]\n\
     run/cost: --context DATA|@FILE, --datum DATA|@FILE, --redeemer DATA|@FILE, --pluc\n\
     test: --cases N, --seed N, --max-shrinks N, --pluc\n\
     blaster: -o DIR, --blaster-prep-fuel N, --blaster-solver-timeout N"
@@ -133,7 +133,7 @@ let cpp_preprocess o =
   let err_path = Filename.temp_file "uplcc-cpp-" ".err" in
   let argv =
     Array.of_list
-      ([ clang; "-E"; "-P"; "-std=gnu11"; "-D__UPLC_V2__"; "-target"; "wasm32";
+      ([ clang; "-E"; "-std=gnu11"; "-D__UPLC_V2__"; "-target"; "wasm32";
          "-fno-builtin" ]
        @ List.concat_map (fun d -> [ "-D"; d ]) o.defines
        @ List.concat_map (fun d -> [ "-I"; d ]) o.includes

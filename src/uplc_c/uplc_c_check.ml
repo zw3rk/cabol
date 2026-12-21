@@ -2,10 +2,28 @@
 open Uplc_c_ast
 module I = Cabol_backend.Cardano_ir
 module D = Cabol_backend.Diagnostic
+module SC = Cabol_kernel.Script_context
 module M = Map.Make (String)
 exception Fail of D.t
-let fail_code code at message = raise (Fail (D.error ~code ~message ~primary:at ~origin:D.Typing ~language_id:"uplc_c" ()))
+let fail_code_ex ?help ?related code at message =
+  raise (Fail (D.error ~code ~message ~primary:at ?help ?related ~origin:D.Typing ~language_id:"uplc_c" ()))
+let fail_code code at message = fail_code_ex code at message
 let fail at message = fail_code "UPLC-E3001" at message
+let suggest = Cabol_backend.Diagnostic_suggest.format_unknown
+let builtin_arities =
+  [ ("plutus_starts_at_or_after",2);("plutus_ends_before",2);("plutus_starts_after",2);
+    ("plutus_ends_at_or_before",2);("plutus_signed_by",2);("plutus_own_script_hash",1);
+    ("plutus_own_policy_id",1);("plutus_own_output_ref",1);("plutus_script_subject",1);
+    ("plutus_script_info",1);("plutus_cert_index",1);("plutus_proposal_index",1);
+    ("plutus_certificate",1);("plutus_proposal",1);("plutus_voter",1);
+    ("plutus_reward_credential",1);("plutus_pays_pkh",2);("plutus_pays_script",2);
+    ("plutus_output_lovelace",1);("plutus_inline_datum",1);("plutus_has_inline_datum",1);
+    ("plutus_output_asset",3);("plutus_mint_quantity",3);("plutus_constr_tag",1);
+    ("plutus_constr_fields",1);("plutus_integer",1);("plutus_bytes",1);("plutus_list",1);
+    ("plutus_serialise_data",1);("plutus_sha2_256",1);("plutus_sha3_256",1);
+    ("plutus_blake2b_256",1);("plutus_append_string",2);("plutus_decode_utf8",1);
+    ("plutus_encode_utf8",1);("plutus_rotate_bytes",2);("plutus_verify_ed25519",3);
+    ("bytes",1) ]
 type typ =
   | Int | UInt of int | Bool | Bytes of int option | Str | Data | Unit
   | Record of string * int * (string * typ) list
@@ -21,6 +39,10 @@ type ctx = {
   enums : (string * (string * Z.t) list) list;
   mutable serial : int;
   mutable functions : signature M.t;
+  (* Wave P1: user function currently being checked (recursion
+      refusal by user name) and the validator purpose (datum gate). *)
+  mutable current_fn : string option;
+  mutable purpose : SC.purpose option;
 }
 type env = {
   vars : binding M.t;
@@ -42,6 +64,17 @@ let rec ir_ty = function
   | Pair(k,v) -> I.TTuple [ir_ty k;ir_ty v]
   | Record (name,constr_tag,fields) -> I.TRecord {name;constr_tag;arity=I.Exact_arity;fields=List.map (fun (n,t)->n,ir_ty t) fields}
   | Variant (name,_,_,arms) -> I.TVariant {name;arms=List.map (fun a -> {I.arm_tag=a.tag;arm_name=a.name;arm_fields=List.map (fun (n,t)->n,ir_ty t) a.fields}) arms}
+let rec string_of_ty = function
+  | Int -> "int" | UInt w -> "uint" ^ string_of_int w | Bool -> "bool"
+  | Bytes None -> "bytes" | Bytes (Some n) -> "bytes" ^ string_of_int n
+  | Str -> "str" | Data -> "data" | Unit -> "void"
+  | Record (n, _, _) -> n | Variant (n, _, _, _) -> n
+  | List t -> "list<" ^ string_of_ty t ^ ">"
+  | Map (k, v) -> "map<" ^ string_of_ty k ^ "," ^ string_of_ty v ^ ">"
+  | Pair (k, v) -> "pair<" ^ string_of_ty k ^ "," ^ string_of_ty v ^ ">"
+  | View t -> string_of_ty t ^ " view" | Const t -> string_of_ty t
+  | Context -> "ScriptContext" | Tx -> "TxInfo" | Output -> "TxOut"
+  | Input -> "TxInInfo" | Mint -> "MintEntry"
 let same a b = match base a,base b with
   | UInt n, UInt m -> n=m
   | a,b -> a=b
@@ -65,7 +98,12 @@ let rec resolve c at ?(seen=[]) = function
       | _ when List.mem_assoc n c.enums -> Int
       | _ -> if List.mem n seen then fail at ("recursive data type: "^n);
           match List.assoc_opt n c.types with
-          | None -> fail at ("unknown type '"^n^"'")
+          | None ->
+              let known = List.map fst c.types @ List.map fst c.enums
+                @ ["int";"bool";"bytes_t";"pkh_t";"policy_id_t";"tx_id_t";
+                   "str_t";"data_t";"ScriptContext";"TxInfo";"TxOut";"TxInInfo"] in
+              let msg, help = suggest ~kind:"type" ~name:n known in
+              fail_code_ex "UPLC-E3001" at msg ?help
           | Some (Named _ as t) -> resolve c at ~seen:(n::seen) t
           | Some t ->
               (match resolve c at ~seen:(n::seen) t with
@@ -99,7 +137,10 @@ let rec resolve c at ?(seen=[]) = function
                 Variant("anonymous",tn,un,arms)
             | _ -> fail at "a tagged union requires exactly one enum tag and one union; arms follow enum declaration order")
        | _ -> fail at "a tagged struct must have exactly one union")
-let lookup env at n = match M.find_opt n env.vars with Some b->b |None->fail at ("unknown identifier '"^n^"'")
+let lookup env at n = match M.find_opt n env.vars with Some b->b
+  |None->
+      let msg, help = suggest ~kind:"identifier" ~name:n (List.map fst (M.bindings env.vars)) in
+      fail_code_ex "UPLC-E3001" at msg ?help
 let read env at n = let b=lookup env at n in b.used := true; match b.current with Some ir->value b.ty ir |None->fail at ("read of uninitialized variable '"^n^"'")
 let bind env n ty ir writable = {env with vars=M.add n {ty;current=Some ir;writable;used=ref false} env.vars}
 let rec default at = function
@@ -130,7 +171,12 @@ let coerce _c at dest (v:value) =
         I.EUnop(I.DecodeData(ir_ty dest),I.EUnop(I.BData,v.ir,at),at)
        |_->v.ir)
   | Data,t when I.is_data_ty(ir_ty t) -> I.EUnop(I.EncodeData(ir_ty t),v.ir,at)
-  | _ -> fail at "incompatible types"
+  | _ ->
+      fail_code_ex "UPLC-E3001" at
+        (Printf.sprintf "expected %s, found %s: incompatible types"
+           (string_of_ty dest) (string_of_ty v.ty))
+        ~help:(Printf.sprintf "expected %s, found %s; add an explicit conversion"
+                 (string_of_ty dest) (string_of_ty v.ty))
 let bool c at v = coerce c at Bool v
 (* Guard and induction-variable identities use SSA binders, not source names.
    Shadowing or assignment therefore cannot reuse an old tag/index proof. *)
@@ -213,7 +259,16 @@ and member c _env (e:expr) (v:value) n =
   | Context,"tx" -> value Tx v.ir
   | Context,"own_policy_id" -> value (Bytes(Some 28)) (I.EUnop(I.UnBData,I.EScriptSubject at,at))
   | Context,"redeemer" -> value Data (I.ERedeemer(I.TOpaqueData,at))
-  | Context,"datum" -> value Data (I.EDatum(I.TOpaqueData,at))
+  | Context,"datum" ->
+      (match c.purpose with
+       | Some SC.Spending -> ()
+       | Some purp ->
+           fail_code_ex "UPLC-E-PURPOSE" at
+             (Printf.sprintf "datum access requires a spending validator, found %s purpose"
+                (Cabol_kernel.Script_context.purpose_to_string purp))
+             ~help:"move the datum access into a [[plutus::validator(spending)]] function, or use tx.datums / inline datum accessors"
+       | None -> ());
+      value Data (I.EDatum(I.TOpaqueData,at))
   | Context,"script_info" -> value Data (I.EScriptInfo at)
   | Tx,"signatories" -> value (List(Bytes None)) (I.ETxSignatories at)
   | Tx,"outputs" -> value (List Output) (I.ETxOutputs at)
@@ -251,7 +306,9 @@ and member c _env (e:expr) (v:value) n =
   | Mint,("quantity"|"qty") -> value Int (I.EProject(v.ir,2,at))
   | Record(_,_,fs),_ ->
       (match List.find_index(fun(k,_)->k=n)fs with
-       | None->fail at ("unknown record field '"^n^"'")
+       | None->
+           let msg, help = suggest ~kind:"record field" ~name:n (List.map fst fs) in
+           fail_code_ex "UPLC-E3001" at msg ?help
        | Some i -> let t=snd(List.nth fs i) in let ir=I.EProject(v.ir,i,at) in
            value t (match t with UInt w->width_guard c at w ir|_->ir))
   | Variant(_,tf,_,_),n when n=tf -> value Int (I.EUnop(I.UnConstrTag,I.EUnop(I.EncodeData(ir_ty v.ty),v.ir,at),at))
@@ -294,6 +351,14 @@ and binary c env at op a b =
       value t (match t with UInt w->wrap_uint at w ir|_->ir)
   | _ -> fail at ("unsupported binary operator '"^op^"'")
 and call c env at n args =
+  (* Wave P1: recursion refused by user function name, never by
+     internal SSA name. *)
+  (match c.current_fn with
+   | Some cur when cur = n ->
+       fail_code_ex "UPLC-E-RECURSE" at
+         (Printf.sprintf "recursive call to '%s' is refused: uplC functions must be acyclic" n)
+         ~help:(Printf.sprintf "inline or restructure '%s' so it does not call itself; use a bounded loop or fold instead" n)
+   | _ -> ());
   if M.mem n env.vars then fail at ("local value is not callable: "^n);
   if List.mem n ["malloc";"calloc";"realloc";"free";"alloca"] then fail_code "UPLC-E3012" at "heap allocation and raw pointers are unavailable on-chain";
   let vs=List.map(expr c env)args in
@@ -351,9 +416,23 @@ and call c env at n args =
       match M.find_opt n c.functions with
       | None when List.mem n ffi_intrinsics ->
           fail_code "FFI-E4001" at ("uplcrane memory intrinsic '"^n^"' is forbidden on cardano-uplc-v3; use --target uplcrane-v1")
-      | None -> fail at ("unknown function or invalid builtin arguments: "^n)
+      | None ->
+          (match List.assoc_opt n builtin_arities with
+           | Some want ->
+               fail_code_ex "UPLC-E-ARITY" at
+                 (Printf.sprintf "wrong number of arguments for builtin '%s': expected %d, found %d"
+                    n want (List.length args))
+                 ~help:(Printf.sprintf "builtin '%s' takes exactly %d argument(s)" n want)
+           | None ->
+               let known = List.map fst (M.bindings c.functions) @ List.map fst builtin_arities in
+               let msg, help = suggest ~kind:"function" ~name:n known in
+               fail_code_ex "UPLC-E3001" at msg ?help)
       | Some f ->
-          if List.length vs<>List.length f.params then fail at ("wrong argument count for "^n);
+          if List.length vs<>List.length f.params then
+            fail_code_ex "UPLC-E-ARITY" at
+              (Printf.sprintf "wrong number of arguments for '%s': expected %d, found %d"
+                 n (List.length f.params) (List.length vs))
+              ~help:(Printf.sprintf "function '%s' takes %d argument(s)" n (List.length f.params));
           value f.result (I.ECall(f.ir_name,List.map2(fun(_,t)v->coerce c at t v)f.params vs,at))
 and initialize c env at t (e:expr) = match base t,e.node with
   | Record(_,_,fs),Init xs ->

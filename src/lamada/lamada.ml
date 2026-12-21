@@ -12,26 +12,27 @@ module Lower = Lamada_lower
 let language_id = "lamada"
 let language_version = "0.1.0"
 
-let diag_of_refuse (code, sp, msg) =
-  Cabol_backend.Diagnostic.error ~code ~message:msg ~primary:sp
+let diag_of_refuse (code, sp, msg, help, related) =
+  Cabol_backend.Diagnostic.error ~code ~message:msg ~primary:sp ?help ~related
     ~origin:Cabol_backend.Diagnostic.Parser ~language_id ()
 
 let parse_source ~path source =
   try Ok (Parse.parse_source ~path source)
-  with Ast.Refuse (code, sp, msg) -> Error [ diag_of_refuse (code, sp, msg) ]
+  with Ast.Refuse (code, sp, msg, help, related) -> Error [ diag_of_refuse (code, sp, msg, help, related) ]
 
 let expand_source ~path source =
   try
     let p = Parse.parse_source ~path source in
     Ok (Expand.expand_decls p.Ast.prog_decls, p)
-  with Ast.Refuse (code, sp, msg) -> Error [ diag_of_refuse (code, sp, msg) ]
+  with Ast.Refuse (code, sp, msg, help, related) -> Error [ diag_of_refuse (code, sp, msg, help, related) ]
 
 let check_source ~path source =
   try
     let p = Parse.parse_source ~path source in
     let expanded = Expand.expand_decls p.Ast.prog_decls in
     ([], Some (Check.check_program p.Ast.prog_name expanded p.Ast.prog_span))
-  with Ast.Refuse (code, sp, msg) -> ([ diag_of_refuse (code, sp, msg) ], None)
+  with Ast.Refuse (code, sp, msg, help, related) ->
+    ([ diag_of_refuse (code, sp, msg, help, related) ], None)
 
 let program_of_source ~path source =
   match check_source ~path source with

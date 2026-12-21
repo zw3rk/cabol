@@ -16,7 +16,21 @@ let tag sp d = IR.EUnop (IR.UnConstrTag, d, sp)
 let tagged sp d n = bin sp IR.Eq (tag sp d) (int sp n)
 let decode sp ty d = IR.EUnop (IR.DecodeData ty, d, sp)
 let project sp e i = IR.EProject (e, i, sp)
-let fail sp message = raise (Refuse ("CQL-E3002", sp, message))
+let fail ?help sp message = raise (Refuse ("CQL-E3002", sp, message, help))
+let suggest = Cabol_backend.Diagnostic_suggest.format_unknown
+let known_relations =
+  ["tx_info"; "tx_valid_range"; "own_input"; "own_mint"; "own_reward";
+   "own_cert"; "own_vote"; "own_proposal"; "tx_outputs"; "tx_inputs";
+   "tx_reference_inputs"; "tx_signatories"; "tx_mint"; "tx_output_assets";
+   "tx_input_assets"; "tx_withdrawals"; "tx_certs"; "tx_proposals";
+   "tx_datums"; "tx_redeemers"; "tx_votes"]
+let singleton_relations =
+  ["tx_info"; "tx_valid_range"; "own_input"; "own_mint"; "own_reward";
+   "own_cert"; "own_vote"; "own_proposal"]
+let string_of_purpose = function
+  | SC.Spending -> "spending" | SC.Minting -> "minting"
+  | SC.Certifying -> "certifying" | SC.Rewarding -> "rewarding"
+  | SC.Voting -> "voting" | SC.Proposing -> "proposing"
 let unwrap sp ty opt =
   IR.EMatchVariant (opt,
     [{ IR.arm_tag = 0; binders = ["__cql_some", ty]; arm_body = IR.EVar ("__cql_some", sp) };
@@ -37,10 +51,12 @@ let singleton = function
   | _ -> false
 let get sp r name =
   if name = "idx" && r.unordered then
-    raise (Refuse ("CQL-E3024", sp, "unordered map-backed relations have no positional idx"));
+    raise (Refuse ("CQL-E3024", sp, "unordered map-backed relations have no positional idx", None));
   match List.assoc_opt name r.columns with
   | Some x -> x
-  | None -> fail sp ("unknown virtual column '" ^ name ^ "'")
+  | None ->
+      let msg, help = suggest ~kind:"virtual column" ~name (List.map fst r.columns) in
+      fail ?help sp msg
 
 let credential sp d =
   ["credential_kind", scalar IR.TBytes (IR.EIf (tagged sp d 0, str sp "key", str sp "script", sp));
@@ -117,7 +133,11 @@ let own_output sp =
       find_pred = bin sp IR.Eq (IR.ETxInProj (IR.InOutRef, input, sp)) (IR.EOwnTxOutRef sp);
       find_ty = IR.TOpaqueData; find_body = IR.ETxInProj (IR.InOutput, input, sp) }, sp)
 let singleton_row ~purpose sp name =
-  let require p = if purpose <> p then fail sp (name ^ " is only available in its matching script purpose") in
+  let require p =
+    if purpose <> p then
+      fail ~help:("use a " ^ string_of_purpose p ^ " validator for '" ^ name ^ "', or query tx_* relations available in every purpose")
+        sp (Printf.sprintf "relation '%s' requires script purpose %s, found %s"
+              name (string_of_purpose p) (string_of_purpose purpose)) in
   match name with
   | "tx_info" ->
       let tx = field sp (IR.EScriptContext sp) 0 in
@@ -146,7 +166,9 @@ let singleton_row ~purpose sp name =
   | "own_vote" -> require SC.Voting; row (voter sp (IR.EScriptInfoArg (IR.SIVoter, sp)))
   | "own_proposal" -> require SC.Proposing;
       proposal_row sp (IR.EScriptInfoArg (IR.SIProposal, sp)) (IR.EScriptInfoArg (IR.SIProposalIndex, sp))
-  | _ -> fail sp ("unknown singleton relation '" ^ name ^ "'")
+  | _ ->
+      let msg, help = suggest ~kind:"singleton relation" ~name singleton_relations in
+      fail ?help sp msg
 
 let fold ~fresh sp coll acc_ty initial make_row body =
   let an = fresh "acc" and en = fresh "row" and ix = fresh "idx" in
@@ -213,4 +235,6 @@ let rec scan ~fresh ~purpose sp name acc_ty initial body =
               ["gov_action_tx_id", scalar IR.THash32 (dfield sp IR.THash32 action 0);
                "gov_action_idx", scalar IR.TInt (dfield sp IR.TInt action 1);
                "vote", scalar IR.TInt (tag sp (project sp e 1))])) body)
-  | _ -> fail sp ("unknown virtual relation '" ^ name ^ "'")
+  | _ ->
+      let msg, help = suggest ~kind:"virtual relation" ~name known_relations in
+      fail ?help sp msg

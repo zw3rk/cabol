@@ -394,3 +394,8 @@
  (name test_diagnostic_p0)
  (modules test_diagnostic_p0)
  (libraries cabol.backend cabol.family_evidence ounit2))
+
+(test
+ (name test_diagnostic_p1)
+ (modules test_diagnostic_p1)
+ (libraries cabol.backend cabol.cardaql cabol.forthano cabol.spada cabol.linada cabol.lamada cabol.uplc_c cabol.adatalk ounit2))

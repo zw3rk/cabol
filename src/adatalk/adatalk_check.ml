@@ -9,7 +9,10 @@ open Adatalk_ast
 module IR = Cabol_backend.Cardano_ir
 module D = Cabol_backend.Diagnostic
 
-let refuse code sp msg = raise (Refuse (code, sp, msg))
+let refuse code sp msg = Adatalk_ast.refuse code sp msg
+let refuse_ex ?help ?related code sp msg =
+  Adatalk_ast.refuse ?help ?related code sp msg
+let suggest = Cabol_backend.Diagnostic_suggest.format_unknown
 
 (* ---------------- checker types ---------------- *)
 
@@ -590,10 +593,27 @@ let lookup_var env sp name =
       type_error "TALK-E-TYPE01" sp
         ("unbound variable or unknown method receiver '" ^ name ^ "'")
 
+let rec string_of_ty = function
+  | TyPrim p -> p
+  | TyList t -> "OrderedCollection of " ^ string_of_ty t
+  | TyOption t -> "Option of " ^ string_of_ty t
+  | TyMap (k, v) -> "Dictionary(" ^ string_of_ty k ^ "->" ^ string_of_ty v ^ ")"
+  | TyTuple ts -> "Tuple(" ^ String.concat "," (List.map string_of_ty ts) ^ ")"
+  | TyRecord { tr_name; _ } -> tr_name
+  | TyVariant { tv_name; _ } -> tv_name
+  | TyBlock (ps, r) ->
+      "Block(" ^ String.concat "," (List.map string_of_ty ps) ^ "->"
+      ^ string_of_ty r ^ ")"
+  | TyClass c -> c
+  | TyAny -> "Any"
+
 let expect_arg_compat sp want got what =
   if not (compat want got) then
-    type_error "TALK-E-TYPE01" sp
-      (Printf.sprintf "%s: argument type mismatch" what)
+    refuse_ex "TALK-E-TYPE01" sp
+      (Printf.sprintf "%s: expected %s, found %s" what
+         (string_of_ty want) (string_of_ty got))
+      ~help:(Printf.sprintf "expected %s, found %s; convert the argument explicitly"
+               (string_of_ty want) (string_of_ty got))
 
 let is_block_lit e = match e.e_node with EBlockLit _ -> true | _ -> false
 
@@ -768,8 +788,9 @@ and block_arg ck ctx env _sp binder_tys can_return arg =
   let blk = block_parts arg.e_span arg.e_node in
   if List.length blk.blk_params <> List.length binder_tys then
     type_error "TALK-E-TYPE01" arg.e_span
-      (Printf.sprintf "block arity mismatch: expected %d parameter(s)"
-         (List.length binder_tys));
+      (Printf.sprintf
+         "block arity mismatch: expected %d parameter(s), found %d"
+         (List.length binder_tys) (List.length blk.blk_params));
   infer_block ck ctx env blk binder_tys can_return
 
 and arg_tys ck ctx env args =
@@ -937,8 +958,7 @@ and infer_send_on ck ctx env recv recv_ty sel args sp =
     | TyTuple [ k; _ ], ("key" | "first") -> k
     | TyTuple [ _; v ], ("value" | "second") -> v
     | _ ->
-        type_error "TALK-E-SEL01" sp
-          (Printf.sprintf "unknown selector %s for Tuple" sel))
+        unknown_sel_for sel "Tuple" [ "key"; "first"; "value"; "second" ] sp)
   end
   else if sel = "value" && (match recv_ty with TyBlock _ -> true | _ -> false) then begin
     match recv_ty with
@@ -993,11 +1013,24 @@ and infer_send_general ck ctx env recv recv_ty sel args sp =
   | Some cls ->
       (match infer_user_send ck ctx env cls sel args sp with
       | Some t -> t
-      | None ->
-          type_error "TALK-E-SEL01" sp
-            (Printf.sprintf "unknown selector %s for %s (zero doesNotUnderstand:)"
-               sel cls))
+      | None -> unknown_selector ck cls sel sp)
   | None -> infer_send_general2 ck ctx env recv recv_ty sel args sp)
+
+and unknown_sel_for sel receiver legal sp =
+  let msg, help = suggest ~kind:"selector" ~name:sel legal in
+  let help = match help with Some h -> Some h
+    | None -> Some (Printf.sprintf "legal selectors: %s" (String.concat ", " legal)) in
+  refuse_ex "TALK-E-SEL01" sp
+    (Printf.sprintf "%s for %s" msg receiver) ?help
+
+and unknown_selector ck cls sel sp =
+  let legal =
+    Hashtbl.fold (fun (c, s) _ acc -> if c = cls then s :: acc else acc)
+      ck.ck_methods [] in
+  let msg, help = suggest ~kind:"selector" ~name:sel legal in
+  let help = match help with Some h -> Some h
+    | None -> Some (Printf.sprintf "receiver class %s has no selectors" cls) in
+  refuse_ex "TALK-E-SEL01" sp msg ?help
 
 and infer_user_send ck ctx env cls sel args sp =
   match lookup_method ck cls sel with
@@ -1191,8 +1224,7 @@ and infer_send_general2 ck ctx env recv recv_ty sel args sp =
         | "key" | "first" -> k
         | "value" | "second" -> v
         | _ ->
-            type_error "TALK-E-SEL01" sp
-              (Printf.sprintf "unknown selector %s for Tuple" sel))
+            unknown_sel_for sel "Tuple" [ "key"; "first"; "value"; "second" ] sp)
       end
   | _ -> infer_record_or_prim ck ctx env recv recv_ty sel args sp)
 
@@ -1203,8 +1235,7 @@ and infer_record_or_prim ck ctx env recv recv_ty sel args sp =
       (match List.assoc_opt sel tr_fields with
       | Some t -> t
       | None ->
-          type_error "TALK-E-SEL01" sp
-            (Printf.sprintf "unknown selector %s for %s record" sel tr_name))
+          unknown_sel_for sel (tr_name ^ " record") (List.map fst tr_fields) sp)
   | TyVariant { tv_arms; tv_name } when args = [] ->
       ignore tv_arms;
       type_error "TALK-E-TYPE01" sp
@@ -1296,8 +1327,16 @@ and infer_prelude_send ck ctx env recv recv_ty sel args sp =
       | "mintAt:token:" -> arg_expect sel [ policy; asset ]; int_ty
       | "mintQty:token:" -> arg_expect sel [ policy; asset ]; int_ty
       | _ ->
-          type_error "TALK-E-SEL01" sp
-            ("unknown selector " ^ sel ^ " for Tx"))
+          unknown_sel_for sel "Tx"
+            [ "signatories"; "outputs"; "inputs"; "refInputs"; "mint";
+              "mintFlattened"; "validityRange"; "fee"; "txId"; "signedBy:";
+              "includesSigner:"; "checkSigner:"; "checkPaidTo:atLeast:";
+              "paidTo:atLeast:"; "checkPaidToScript:atLeast:";
+              "paidLovelaceTo:"; "paidLovelaceToScript:";
+              "checkStartsAtOrAfter:"; "checkStartsStrictlyAfter:";
+              "checkEndsStrictlyBefore:"; "checkEndsAtOrBefore:";
+              "checkContinuingDatum:"; "continuesWith:"; "checkContinuing:";
+              "mintAt:token:"; "mintQty:token:" ] sp)
   | TyPrim "TxOut" ->
       (match sel with
       | "lovelace" -> arity sp sel 0 (List.length args); int_ty
@@ -1311,15 +1350,16 @@ and infer_prelude_send ck ctx env recv recv_ty sel args sp =
       | "assetAt:token:" -> arg_expect sel [ policy; asset ]; int_ty
       | "qtyAt:token:" -> arg_expect sel [ policy; asset ]; int_ty
       | _ ->
-          type_error "TALK-E-SEL01" sp
-            ("unknown selector " ^ sel ^ " for TxOut"))
+          unknown_sel_for sel "TxOut"
+            [ "lovelace"; "paysPkh:"; "paysScript:"; "hasInlineDatum";
+              "inlineDatum"; "paymentPkh"; "value"; "scriptHash";
+              "assetAt:token:"; "qtyAt:token:" ] sp)
   | TyPrim "TxIn" ->
       (match sel with
       | "out" -> arity sp sel 0 (List.length args); prim "TxOut"
       | "lovelace" -> arity sp sel 0 (List.length args); int_ty
       | _ ->
-          type_error "TALK-E-SEL01" sp
-            ("unknown selector " ^ sel ^ " for TxIn"))
+          unknown_sel_for sel "TxIn" [ "out"; "lovelace" ] sp)
   | TyPrim "ValidityRange" ->
       (match sel with
       | "startsAtOrAfter:" -> arg_expect sel [ posix ]; bool_ty
@@ -1332,16 +1372,17 @@ and infer_prelude_send ck ctx env recv recv_ty sel args sp =
              ^ " is ambiguous; use startsAtOrAfter: / startsStrictlyAfter: / \
                 endsStrictlyBefore: / endsAtOrBefore:")
       | _ ->
-          type_error "TALK-E-SEL01" sp
-            ("unknown selector " ^ sel ^ " for ValidityRange"))
+          unknown_sel_for sel "ValidityRange"
+            [ "startsAtOrAfter:"; "startsStrictlyAfter:";
+              "endsStrictlyBefore:"; "endsAtOrBefore:" ] sp)
   | TyPrim "Value" ->
       (match sel with
       | "lovelace" -> arity sp sel 0 (List.length args); int_ty
       | "qtyAt:token:" -> arg_expect sel [ policy; asset ]; int_ty
       | "assetAt:token:" -> arg_expect sel [ policy; asset ]; int_ty
       | _ ->
-          type_error "TALK-E-SEL01" sp
-            ("unknown selector " ^ sel ^ " for Value"))
+          unknown_sel_for sel "Value"
+            [ "lovelace"; "qtyAt:token:"; "assetAt:token:" ] sp)
   | TyPrim "OpaqueData" ->
       (match sel with
       | "decodeAs:" ->
@@ -1397,10 +1438,7 @@ and infer_prim_fallback ck ctx env recv recv_ty sel args sp =
   | Some cls ->
       (match infer_user_send ck ctx env cls sel args sp with
       | Some t -> t
-      | None ->
-          type_error "TALK-E-SEL01" sp
-            (Printf.sprintf "unknown selector %s for %s (zero doesNotUnderstand:)"
-               sel cls))
+      | None -> unknown_selector ck cls sel sp)
   | None ->
       let what =
         match recv_ty with
@@ -1415,9 +1453,7 @@ and infer_prim_fallback ck ctx env recv recv_ty sel args sp =
         | TyTuple _ -> "Tuple"
         | TyAny -> "?"
       in
-      type_error "TALK-E-SEL01" sp
-        (Printf.sprintf "unknown selector %s for %s (zero doesNotUnderstand:)"
-           sel what))
+      unknown_selector ck what sel sp)
 
 and infer_method ck caller_purpose m =
   let key = (m.m_class, m.m_selector) in
@@ -1477,7 +1513,7 @@ and infer_method ck caller_purpose m =
       in
       let (result, _) =
         (try infer_stmts ck ctx env0 m.m_body
-         with Refuse (_, _, _) as e ->
+         with Refuse (_, _, _, _, _) as e ->
            Hashtbl.remove ck.ck_inferring key; raise e)
       in
       (match result with
@@ -1510,7 +1546,7 @@ let infer_in ck ~cls ~purpose ~entry env e =
 
 (* ---------------- program checking ---------------- *)
 
-let diag_of_code code sp msg =
+let diag_of_code ?help ?related code sp msg =
   let origin =
     match code with
     | "TALK-E-PARSE01" | "TALK-E-PARSE02" | "TALK-E-LEX" -> D.Parser
@@ -1518,7 +1554,8 @@ let diag_of_code code sp msg =
     | "TALK-E-PRO01" -> D.Resolver
     | _ -> D.Typing
   in
-  D.error ~code ~message:msg ~primary:sp ~origin ~language_id:"adatalk" ()
+  D.error ~code ~message:msg ~primary:sp ?help ?related ~origin
+    ~language_id:"adatalk" ()
 
 let reserved_check diags name sp what =
   if is_reserved name then
@@ -1544,23 +1581,12 @@ let class_chain_names tbl name =
   in
   go [] (Some name)
 
-let rec string_of_ty = function
-  | TyPrim p -> p
-  | TyList t -> "OrderedCollection of " ^ string_of_ty t
-  | TyOption t -> "Option of " ^ string_of_ty t
-  | TyMap (k, v) -> "Dictionary(" ^ string_of_ty k ^ "->" ^ string_of_ty v ^ ")"
-  | TyTuple ts -> "Tuple(" ^ String.concat "," (List.map string_of_ty ts) ^ ")"
-  | TyRecord { tr_name; _ } -> tr_name
-  | TyVariant { tv_name; _ } -> tv_name
-  | TyBlock (ps, r) ->
-      "Block(" ^ String.concat "," (List.map string_of_ty ps) ^ "->"
-      ^ string_of_ty r ^ ")"
-  | TyClass c -> c
-  | TyAny -> "Any"
 
 let check_program prog =
   let diags = ref [] in
   let add code sp msg = diags := diag_of_code code sp msg :: !diags in
+  let add_refuse (code, sp, msg, help, related) =
+    diags := diag_of_code ?help ~related code sp msg :: !diags in
   (* classes *)
   let class_tbl : (string * class_def) list ref = ref [] in
   List.iter
@@ -1681,12 +1707,12 @@ let check_program prog =
                    redeemer_spec := Some (m, sty)
                end
              with
-            | Refuse (code, sp, msg) -> add code sp msg)
+            | Refuse (code, sp, msg, help, related) -> add_refuse (code, sp, msg, help, related))
       end)
     (all_methods prog);
   let expand_for (m, sty) =
     try Some (expand_spec ~sp:m.m_span !registry sty)
-    with Refuse (code, sp, msg) -> add code sp msg; None
+    with Refuse (code, sp, msg, help, related) -> add_refuse (code, sp, msg, help, related); None
   in
   let datum_ty =
     match !datum_spec with None -> None | Some ds -> expand_for ds
@@ -1728,7 +1754,7 @@ let check_program prog =
           | SPrim pn ->
               if List.mem pn scalar_whitelist then
                 (try Some (n, expand_spec ~sp !registry sty, sp)
-                 with Refuse (code, esp, msg) -> add code esp msg; None)
+                 with Refuse (code, sp, msg, help, related) -> add_refuse (code, sp, msg, help, related); None)
               else begin
                 add "TALK-E-PARAM01" sp
                   (Printf.sprintf
@@ -1838,7 +1864,7 @@ let check_program prog =
              add "TALK-E-TYPE01" m.m_span
                "methodsFor: 'invariants' methods must answer Boolean"
          with
-        | Refuse (code, sp, msg) -> add code sp msg
+        | Refuse (code, sp, msg, help, related) -> add_refuse (code, sp, msg, help, related)
         | Invalid_argument msg ->
             add "TALK-E-TYPE01" m.m_span ("arity mismatch: " ^ msg)))
     infer_order;
@@ -1850,18 +1876,19 @@ let check_source ~path source =
     let prog = Adatalk_parse.parse_source ~path source in
     check_program prog
   with
-  | Failure msg ->
-      ( [ D.error ~code:"TALK-E-TYPE01"
-            ~message:("internal checker failure: " ^ msg)
+  | Failure _msg ->
+      ( [ D.error ~code:"TALK-E-INTERNAL"
+            ~message:"internal checker failure (please report)"
             ~primary:(dummy_span ~path) ~origin:D.Typing
+            ~help:"this is a compiler bug, not a source error — please report it"
             ~language_id:"adatalk" () ],
         None )
-  | Refuse (code, sp, msg) ->
+  | Refuse (code, sp, msg, help, related) ->
       let origin =
         if code = "TALK-E-LEX" || code = "TALK-E-PARSE01" then D.Parser
         else D.Typing
       in
-      ( [ D.error ~code ~message:msg ~primary:sp ~origin
+      ( [ D.error ~code ~message:msg ~primary:sp ?help ~related ~origin
             ~language_id:"adatalk" () ],
         None )
 

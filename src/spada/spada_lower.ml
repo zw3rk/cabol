@@ -804,7 +804,7 @@ let lower_attr ctx env at_base at_attr at_span whole =
          ent (IR.EListLen (be.e_ir, sp)) IR.TInt "integer"
      | _ -> ent (IR.EUnop (IR.ByteLength, be.e_ir, sp)) IR.TInt "integer")
   else begin
-    diag ctx "SPADA-E-ATTR" (Printf.sprintf "unknown attribute '%s" at_attr) at_span;
+    diag ctx "SPADA-E-ATTR" (Printf.sprintf "unknown attribute '%s'" at_attr) at_span;
     ent (IR.EReject (IR.TOpaqueData, "spada: bad attribute", sp)) IR.TOpaqueData "unknown"
   end
 
@@ -2050,7 +2050,7 @@ let build_program ctx =
           let pl = lower_name pn in
           let wire = wire_ty_of ck pty in
           let en =
-            if Some pn = datum_p then
+            if Some pn = datum_p && purpose = Some SC.Spending then
               ent (IR.EDatum (wire, sp0)) wire pty
             else if Some pn = redeemer_p then
               ent (IR.ERedeemer (wire, sp0)) wire pty

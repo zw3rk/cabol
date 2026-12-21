@@ -3,7 +3,13 @@
 
 type span = Cabol_backend.Diagnostic.loc
 
-exception Refuse of string * span * string
+(* Wave P1: [Refuse (code, span, message, help, related)] — [help]
+    and [related] thread into [Diagnostic.t] at the facade boundary. *)
+exception Refuse of string * span * string * string option
+  * Cabol_backend.Diagnostic.related_span list
+
+let refuse ?help ?(related = []) code sp msg =
+  raise (Refuse (code, sp, msg, help, related))
 
 let language_id = "linada"
 let lovelace_max = Z.of_string "45000000000000000"

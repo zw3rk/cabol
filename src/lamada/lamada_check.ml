@@ -92,7 +92,25 @@ type checked = {
   ck_decls : sx list;
 }
 
-let refuse code sp msg = raise (Refuse (code, sp, msg))
+(* Wave P1: innermost macro-template definition span for the
+    expression currently being checked (set by [check_expr]). *)
+let cur_macro_def : span option ref = ref None
+
+let refuse_ex ?help ?related code sp msg =
+  let related =
+    match related with
+    | Some _ as r -> r
+    | None -> (
+        match !cur_macro_def with
+        | Some d when d <> sp ->
+            Some [ { Cabol_backend.Diagnostic.loc = d;
+                     message = "macro template defined here" } ]
+        | _ -> None)
+  in
+  Lamada_ast.refuse ?help ?related code sp msg
+
+let refuse code sp msg = refuse_ex code sp msg
+let suggest = Cabol_backend.Diagnostic_suggest.format_unknown
 let lovelace_max = Lamada_ast.lovelace_max
 
 (* ---------- state ---------- *)
@@ -144,8 +162,25 @@ let rec unify sp a b =
   | TRecord_ref x, TRecord_ref y when x = y -> ()
   | TVariant_ref x, TVariant_ref y when x = y -> ()
   | _ ->
-      refuse "LAMA-E-TYPE" sp
-        (Printf.sprintf "type mismatch: %s vs %s" (string_of_ty a) (string_of_ty b))
+      let conversion_help =
+        match (prune a, prune b) with
+        | TLovelace, TInt -> Some "convert with lovelace->int (or int->lovelace)"
+        | TInt, TLovelace -> Some "convert with int->lovelace"
+        | TBps, TInt -> Some "convert with bps->int (or int->bps)"
+        | TInt, TBps -> Some "convert with int->bps"
+        | TPosix, TInt -> Some "convert with posix->int (or int->posix)"
+        | TInt, TPosix -> Some "convert with int->posix"
+        | THash28_nom _, TBytes -> Some "convert with pkh->bytes / policy-id->bytes / script-hash->bytes"
+        | TBytes, THash28_nom _ -> Some "convert with bytes->pkh / bytes->policy-id / bytes->script-hash"
+        | TBytes, THash32 -> Some "convert with bytes->hash32"
+        | THash32, TBytes -> Some "convert with hash32->bytes"
+        | TAssetName, TBytes -> Some "convert with asset-name->bytes"
+        | TBytes, TAssetName -> Some "convert with bytes->asset-name"
+        | _ -> None in
+      refuse_ex "LAMA-E-TYPE" sp
+        (Printf.sprintf "type mismatch: expected %s, found %s"
+           (string_of_ty a) (string_of_ty b))
+        ?help:conversion_help
 
 let rec ty_equal a b =
   let a = prune a and b = prune b in
@@ -241,7 +276,9 @@ let rec parse_ty ctx sx =
       | None ->
           if record_of_name ctx n <> None then TRecord_ref n
           else if variant_of_name ctx n <> None then TVariant_ref n
-          else refuse "LAMA-E-NAME" sx.sx_span ("unknown type " ^ n))
+          else
+            let msg, help = suggest ~kind:"type" ~name:n Lamada_prelude.ty_names in
+            refuse_ex "LAMA-E-NAME" sx.sx_span msg ?help)
   | SList (h :: args) -> (
       match name_of h with
       | Some "list" -> (match args with [ t ] -> TList (parse_ty ctx t) | _ -> refuse "LAMA-E-TYPE" sx.sx_span "(list T) takes one type argument")
@@ -336,6 +373,9 @@ type accessor =
 let fail_loop_none () = raise_notrace Not_found
 
 let rec check_expr ctx env ~expected ~lambda_ok sx : ty =
+  let saved_def = !cur_macro_def in
+  (match sx.sx_def_span with Some d -> cur_macro_def := Some d | None -> ());
+  Fun.protect ~finally:(fun () -> cur_macro_def := saved_def) (fun () ->
   let result =
     match sx.sx_node with
     | SInt n -> (
@@ -367,7 +407,7 @@ let rec check_expr ctx env ~expected ~lambda_ok sx : ty =
     | _ -> result
   in
   Hashtbl.replace ctx.tys sx.sx_id result;
-  result
+  result)
 
 and check_ident ctx env ~lambda_ok sx n is_defref =
   ignore lambda_ok;
@@ -391,7 +431,11 @@ and check_ident ctx env ~lambda_ok sx n is_defref =
             refuse "LAMA-E-HIGHER-ORDER" sx.sx_span
               ("builtin " ^ n ^ " used as a value; builtins are not first-class")
           else
-            refuse "LAMA-E-NAME" sx.sx_span ("unbound identifier " ^ n))
+            let known = List.map fst lookup_env
+              @ List.map (fun f -> f.fn_name) ctx.fns
+              @ Lamada_prelude.builtin_names in
+            let msg, help = suggest ~kind:"identifier" ~name:n known in
+            refuse_ex "LAMA-E-NAME" sx.sx_span msg ?help)
 
 and ary0_builtin_ty ctx sp n =
   match n with
@@ -559,6 +603,7 @@ and sx_dummy sp =
     sx_node = SList [];
     sx_span = sp;
     sx_scopes = [];
+    sx_def_span = None;
   }
 
 and check_if ctx env ~expected sx args =
@@ -1957,7 +2002,8 @@ and check_builtin ctx env ~expected sx n args =
       | [ a ] -> ignore (one (TList (TTuple [ TOpaque; TOpaque ])) a); TOpaque
       | _ -> arity_error sx 1 (List.length args))
   | _ ->
-      refuse "LAMA-E-NAME" sp ("unknown builtin " ^ n)
+      let msg, help = suggest ~kind:"builtin" ~name:n Lamada_prelude.builtin_names in
+      refuse_ex "LAMA-E-NAME" sp msg ?help
 
 and check_conversion ctx env sx n args =
   let (from_ty, to_ty, guard) = conversion_spec n sx in
@@ -1994,7 +2040,9 @@ and conversion_spec n sx =
   | "bytes->asset-name" -> (TBytes, TAssetName, "len32le")
   | "hash32->bytes" -> (THash32, TBytes, "none")
   | "bytes->hash32" -> (TBytes, THash32, "len32")
-  | _ -> refuse "LAMA-E-NAME" sx.sx_span ("unknown conversion " ^ n)
+  | _ ->
+      let msg, help = suggest ~kind:"conversion" ~name:n Lamada_prelude.conversions in
+      refuse_ex "LAMA-E-NAME" sx.sx_span msg ?help
 
 and check_combinator ctx env ~expected sx n args =
   ignore expected;
@@ -2070,7 +2118,9 @@ and check_combinator ctx env ~expected sx n args =
       refuse "LAMA-E-TYPE" sp
         "(filter ...) materialises lists and is not supported in LamAda v1; \
          use foldl / any? / every? / find-unique"
-  | _ -> refuse "LAMA-E-NAME" sp ("unknown combinator " ^ n)
+  | _ ->
+      let msg, help = suggest ~kind:"combinator" ~name:n Lamada_prelude.combinators in
+      refuse_ex "LAMA-E-NAME" sp msg ?help
 
 and collection_elem_of_coll ctx env coll =
   let coll_name =
@@ -2516,7 +2566,19 @@ let collect_fns ctx decls =
   in
   let names = List.map (fun f -> f.fn_name) infos in
   (match duplicates names with
-  | Some n -> refuse "LAMA-E-DUP" (dummy_span ()) ("duplicate define " ^ n)
+  | Some n ->
+      let dup_span =
+        match List.filter (fun f -> f.fn_name = n) infos with
+        | _ :: (f :: _) -> f.fn_span
+        | [ f ] -> f.fn_span
+        | [] -> dummy_span () in
+      let first_span =
+        match List.find_opt (fun f -> f.fn_name = n) infos with
+        | Some f -> f.fn_span
+        | None -> dup_span in
+      refuse_ex "LAMA-E-DUP" dup_span ("duplicate define " ^ n)
+        ~related:[ { Cabol_backend.Diagnostic.loc = first_span;
+                     message = "first defined here" } ]
   | None -> ());
   ctx.fns <- infos;
   (* cycle check over top-level call graph (approximate scan) *)
@@ -2612,10 +2674,11 @@ let check_fns ctx =
         f.fn_params)
     ctx.fns
 
-let parse_validator ctx prog_name _decls validator_decls =
+let parse_validator ctx prog_name decls validator_decls =
   match validator_decls with
   | [] ->
-      refuse "LAMA-E-ENTRY" (dummy_span ())
+      let sp = match decls with d :: _ -> d.sx_span | [] -> dummy_span () in
+      refuse_ex "LAMA-E-ENTRY" sp
         "no (define-validator ...) found: exactly one validator per file in LamAda v1"
   | _ :: _ :: _ ->
       refuse "LAMA-E-ENTRY" (List.hd (List.tl validator_decls)).sx_span
@@ -2770,7 +2833,11 @@ let wire_ty_of_checked ck ty =
     | TBls_g1 -> IR.TBlsG1
     | TBls_g2 -> IR.TBlsG2
     | TBls_ml -> IR.TBlsMlResult
-    | TVar _ -> refuse "LAMA-E-TYPE" (dummy_span ()) "unresolved type variable"
+    | TVar _ ->
+        let sp =
+          match ck.ck_decls with d :: _ -> d.sx_span | [] -> dummy_span () in
+        refuse_ex "LAMA-E-TYPE" sp
+          "unresolved type variable: annotate the value with an explicit type"
   in
   go (prune ty)
 

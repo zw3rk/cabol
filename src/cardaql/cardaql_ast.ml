@@ -2,7 +2,10 @@
     source positions retain their spelling. Queries preserve SQL bag semantics. *)
 module Loc = struct type t = Cabol_backend.Diagnostic.loc end
 type span = Loc.t
-exception Refuse of string * span * string
+(* [Refuse (code, span, message, help)]; [help] is the Wave P1
+    optional [help:] guidance threaded into [Diagnostic.t]. *)
+exception Refuse of string * span * string * string option
+let refuse ?help code span message = raise (Refuse (code, span, message, help))
 
 type typ =
   | Named of string
@@ -53,6 +56,12 @@ and query = {
   order_by : expr list;
   limit : expr option;
   offset : expr option;
+  (* Wave P1: clause spans so GROUP BY / ORDER BY / LIMIT / OFFSET
+      errors anchor at the offending clause, not the whole query. *)
+  group_span : span option;
+  order_span : span option;
+  limit_span : span option;
+  offset_span : span option;
   query_span : span;
 }
 and relation = { table : string; alias : string; relation_span : span }

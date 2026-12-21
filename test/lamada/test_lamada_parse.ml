@@ -30,7 +30,7 @@ let expect_refuse code src =
   (try
      ignore (Cabol_lamada.Lamada.Lex.read_all ~path:"<test>" src);
      assert_failure ("expected refusal " ^ code)
-   with A.Refuse (c, _sp, _msg) ->
+   with A.Refuse (c, _sp, _msg, _, _) ->
      assert_equal code c ~msg:("refusal code for: " ^ src))
 
 let test_roundtrip _ =
@@ -91,7 +91,7 @@ let test_lexicals _ =
   (try
      ignore (Cabol_lamada.Lamada.Lex.read_all ~path:"<t>" "ok\n#x123zzz");
      assert_failure "expected hex refusal on line 2"
-   with A.Refuse (c, sp, _m) ->
+   with A.Refuse (c, sp, _m, _, _) ->
      assert_equal "LAMA-E-HEX" c;
      assert_equal 2 sp.Cabol_backend.Diagnostic.line_start);
   (* identifiers with digits/underscores/separators *)

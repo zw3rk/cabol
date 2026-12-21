@@ -5,6 +5,7 @@ module C = Uplc_c_check
 module I = Cabol_backend.Cardano_ir
 module M = C.M
 module SC = Cabol_kernel.Script_context
+module D = Cabol_backend.Diagnostic
 let fail = C.fail
 let rec root (e:expr) = match e.node with Name n->n|Member(x,_)->root x|_->fail e.at "assignment needs a local scalar or struct field"
 let assigned s =
@@ -215,7 +216,7 @@ let lower_program ~filename ?(check_policy=I.Strict_lengths) (ast:program) =
     if ast.target="cardano-uplc-v3" then List.iter(fun f->if f.library<>None then C.fail_code "FFI-E4001" f.at "foreign declarations are forbidden on cardano-uplc-v3")fns
     else C.fail_code "UPLC-E3030" at ("Unsupported("^ast.target^" code generation requires the native Foreign_ffi backend)");
     let c={C.types=List.filter_map(function Typedef(n,t,_)->Some(n,t)|_->None)ast.declarations;
-      enums=List.filter_map(function Enum(n,vs,_)->Some(n,vs)|_->None)ast.declarations;serial=0;functions=M.empty}in
+      enums=List.filter_map(function Enum(n,vs,_)->Some(n,vs)|_->None)ast.declarations;serial=0;functions=M.empty;current_fn=None;purpose=None}in
     let names=List.map fst c.types @ List.map fst c.enums in
     if List.length names<>List.length(List.sort_uniq String.compare names)then fail at "duplicate type declaration";
     List.iter(function Typedef(_,t,at)->ignore(C.resolve c at t)|_->())ast.declarations;
@@ -229,6 +230,7 @@ let lower_program ~filename ?(check_policy=I.Strict_lengths) (ast:program) =
     let entries=List.filter(fun f->f.purpose<>None)fns in
     let entry=match entries with [f]->f|_->fail at "exactly one [[plutus::validator(purpose)]] function is required"in
     let entry_purpose=purpose entry.at (Option.get entry.purpose)in
+    c.C.purpose<-Some entry_purpose;
     List.iter(fun f->
       if M.mem f.name c.functions || M.mem f.name globals.C.vars then fail f.at ("duplicate function "^f.name);
       let params=List.map(fun(n,t)->n,C.resolve c f.at t)f.params in
@@ -239,7 +241,9 @@ let lower_program ~filename ?(check_policy=I.Strict_lengths) (ast:program) =
       let body=match f.body with Some b->b|None->fail f.at "function declaration needs a definition"in
       check_scope c (List.map fst f.params)body;
       let flow={result=sig_.result;return;break=None;continue=None}in
-      stmt c flow env body (fun env->if sig_.result=C.Unit then return env (I.EUnit f.at) else fail f.at "non-void function may reach its end without returning")in
+      let saved_fn=c.C.current_fn in c.C.current_fn<-Some f.name;
+      Fun.protect ~finally:(fun()->c.C.current_fn<-saved_fn)
+        (fun()->stmt c flow env body (fun env->if sig_.result=C.Unit then return env (I.EUnit f.at) else fail f.at "non-void function may reach its end without returning"))in
     let helpers=List.filter(fun f->f.purpose=None)fns |> List.map(fun f->
       let sig_=M.find f.name c.functions in
       let params=List.map(fun(n,t)->n,C.fresh c n,t)sig_.params in
@@ -261,7 +265,25 @@ let lower_program ~filename ?(check_policy=I.Strict_lengths) (ast:program) =
     let body=lower_fn entry env(fun _ e->I.ERequire(e,entry.at))in
     let body=List.fold_right(fun(source,n,t,ir)body->if !((C.lookup env entry.at source).used) then I.ELet(n,C.ir_ty t,ir,body,entry.at) else body)bindings body in
     let program={I.prog_name=entry.name; language_id = Some "uplc-c";purpose=Some entry_purpose;script_params=[];check_policy;source_path=filename;fns=helpers;body}in
-    (match I.validate program with Ok()->Ok program|Error(d::_)->Error d|Error[]->assert false)
+    (match I.validate program with Ok()->Ok program
+     |Error(d::_)->
+         (* Wave P1: never leak internal SSA names (upc_<fn>_N) or raw
+            backend purpose jargon (CIR-E-PURPOSE/EDatum). *)
+         let replace_all needle repl str =
+           let n=String.length needle in let h=String.length str in
+           let buf=Buffer.create h and i=ref 0 in
+           while !i+n<=h do
+             if String.sub str !i n=needle then (Buffer.add_string buf repl;i:=!i+n)
+             else (Buffer.add_char buf str.[!i];incr i)
+           done; while !i<h do Buffer.add_char buf str.[!i];incr i done; Buffer.contents buf in
+         let user_names=M.fold(fun user sig_ acc->(sig_.C.ir_name,user)::acc)c.C.functions [] in
+         let msg=List.fold_left(fun m (ir,user)->replace_all ir ("'"^user^"'") m) d.D.message user_names in
+         let msg=replace_all "EDatum" "datum access" msg in
+         let msg=replace_all "EOwnTxOutRef" "own tx out ref" msg in
+         let msg=replace_all "EOwnScriptHash" "own script hash" msg in
+         let code=if d.D.code="CIR-E-PURPOSE" then "UPLC-E-PURPOSE" else d.D.code in
+         Error {d with D.code;D.message=msg}
+     |Error[]->assert false)
   with C.Fail d -> Error d
 
 (* ---------- uplcrane FFI ([Main_zero]) lowering ----------

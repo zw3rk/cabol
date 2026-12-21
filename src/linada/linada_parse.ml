@@ -17,7 +17,7 @@ let peek_at p n =
   p.toks.(i)
 let bump p = p.idx := !(p.idx) + 1
 let span_of p = (cur p).Lex.span
-let err p msg = raise (Refuse ("LINA-E-PARSE", span_of p, msg))
+let err p msg = raise (Refuse ("LINA-E-PARSE", span_of p, msg, None, []))
 
 let at_eof p = match (cur p).Lex.kind with Lex.Eof -> true | _ -> false
 
@@ -31,8 +31,18 @@ let accept_kw p s =
   | Lex.Kw s' when s' = s -> bump p; true
   | _ -> false
 
+let found_token p = match (cur p).Lex.kind with
+  | Lex.Ident n -> "'" ^ n ^ "'"
+  | Lex.Kw n -> "keyword '" ^ n ^ "'"
+  | Lex.Sym n -> "'" ^ n ^ "'"
+  | Lex.Int z -> "'" ^ Z.to_string z ^ "'"
+  | Lex.Str _ -> "a string literal"
+  | Lex.Hex _ -> "a hex literal"
+  | Lex.Eof -> "end of input"
+
 let expect_sym p s =
-  if not (accept_sym p s) then err p ("expected '" ^ s ^ "'")
+  if not (accept_sym p s) then
+    err p (Printf.sprintf "expected '%s', found %s" s (found_token p))
 
 let expect_ident p =
   match (cur p).Lex.kind with
@@ -44,7 +54,7 @@ let tag_of_int_at sp z =
     raise
       (Refuse
          ( "LINA-E-PARSE-TAG", sp,
-           "constructor tag out of range 0..1073741823 (js_of_ocaml-safe)" ));
+           "constructor tag out of range 0..1073741823 (js_of_ocaml-safe)", None, [] ));
   Z.to_int z
 
 let expect_tag p =
@@ -296,7 +306,8 @@ and parse_cmp p =
            ( "LINA-E-PARSE-EQ",
              sp,
              "LinAda refuses bare '=' in expressions; use '==' for equality \
-              (declaration bindings let/const/type still use '=')" ))
+              (declaration bindings let/const/type still use '=')",
+             None, [] ))
     else None
   in
   match op with

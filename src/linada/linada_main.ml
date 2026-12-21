@@ -247,10 +247,10 @@ let main () =
                   match Cabol_linada.Linada.Lower.bind_sidecar prog ~sidecar:sc with
                   | Ok _ -> Ok prog
                   | Error ds -> Error ds)))
-        with Cabol_linada.Linada.Ast.Refuse (code, sp, msg) ->
+        with Cabol_linada.Linada.Ast.Refuse (code, sp, msg, help, related) ->
           Error
             [
-              D.error ~code ~message:msg ~primary:sp
+              D.error ~code ~message:msg ~primary:sp ?help ~related
                 ~origin:(Cabol_linada.Linada.Ast.origin_of_code code)
                 ~language_id:"linada" ();
             ]

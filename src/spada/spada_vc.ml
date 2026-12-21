@@ -26,6 +26,8 @@ type vc = {
   vc_key : string; vc_status : status; vc_unreachable : bool;
   vc_mentions_ghost : bool; vc_budget_exceeded : bool;
   vc_counterexample : (string * Z.t) list option;
+  (* Wave P1: printed goal formula, attached to REFUTED/UNPROVED diagnostics. *)
+  vc_goal : string;
 }
 
 type mode = Erase_proven | Audit | Strict
@@ -1593,20 +1595,26 @@ and elem_type_of ck pty =
      | _ -> if pty = "byte_array" then "integer" else "unknown")
 
 let add_vc gen ~klass ~sub ~span ~key ~hyps ~goal ~st ~ghost =
-  let ivs = !(st.intervals) in
-  let tys = Hashtbl.fold (fun k v acc -> (k, v) :: acc) st.tys [] in
-  let (status, unreachable, wit, budget) =
-    prove_formula_with_tys (Some gen.ck) !(st.subst) ~var_tys:tys ~intervals:ivs ~hyps ~goal
-  in
-  incr gen.next_id;
-  let vc =
-    { vc_id = !(gen.next_id); vc_klass = klass; vc_sub = sub; vc_span = span;
-      vc_key = key; vc_status = status; vc_unreachable = unreachable;
-      vc_mentions_ghost = ghost; vc_budget_exceeded = budget;
-      vc_counterexample = wit }
-  in
-  gen.all_vcs := vc :: !(gen.all_vcs);
-  vc
+  let goal_str = Spada_pp.pp_expr 0 goal in
+  (* Wave P1: deduplicate identical (key, goal) VCs — notably the
+     Ingress hash-length and range goals that shared one key. *)
+  match List.find_opt (fun (v : vc) -> v.vc_key = key && v.vc_goal = goal_str) !(gen.all_vcs) with
+  | Some existing -> existing
+  | None ->
+      let ivs = !(st.intervals) in
+      let tys = Hashtbl.fold (fun k v acc -> (k, v) :: acc) st.tys [] in
+      let (status, unreachable, wit, budget) =
+        prove_formula_with_tys (Some gen.ck) !(st.subst) ~var_tys:tys ~intervals:ivs ~hyps ~goal
+      in
+      incr gen.next_id;
+      let vc =
+        { vc_id = !(gen.next_id); vc_klass = klass; vc_sub = sub; vc_span = span;
+          vc_key = key; vc_status = status; vc_unreachable = unreachable;
+          vc_mentions_ghost = ghost; vc_budget_exceeded = budget;
+          vc_counterexample = wit; vc_goal = goal_str }
+      in
+      gen.all_vcs := vc :: !(gen.all_vcs);
+      vc
 
 let mk_range_goal gen ty_lower e =
   match Ck.find_type gen.ck ty_lower with
@@ -2218,14 +2226,14 @@ let rec ingress_vcs_for_type gen st ~sub ~param_lower ~ty_lower ~base_expr ~path
                  (mk_int_expr (Z.of_int want) base_expr.e_span)
              in
              ignore (add_vc gen ~klass:Ingress ~sub ~span:base_expr.e_span
-                       ~key:(ingress_key param_lower path) ~hyps ~goal ~st ~ghost)
+                       ~key:(ingress_key param_lower (path ^ ":length")) ~hyps ~goal ~st ~ghost)
          | None -> ());
         (match i.ti_kind with
          | Scalar ->
              (match mk_range_goal gen ty_lower base_expr with
               | Some goal ->
                   ignore (add_vc gen ~klass:Ingress ~sub ~span:base_expr.e_span
-                            ~key:(ingress_key param_lower path) ~hyps ~goal ~st ~ghost)
+                            ~key:(ingress_key param_lower (path ^ ":range")) ~hyps ~goal ~st ~ghost)
               | None -> ());
              (* predicates at ingress *)
              boundary_vcs gen st ~hyps ~sub ~ty_lower ~value:base_expr ~span:base_expr.e_span ~ghost ~do_range:false
@@ -2358,7 +2366,7 @@ let process_sub gen si =
              vc_span = esp0; vc_key = cc_key sub_lower "complete";
              vc_status = Proved; vc_unreachable = false;
              vc_mentions_ghost = ghost_sub; vc_budget_exceeded = false;
-             vc_counterexample = None } :: !(gen.all_vcs)
+             vc_counterexample = None; vc_goal = "(contract cases cover every input)" } :: !(gen.all_vcs)
        end else if real <> [] then begin
          let goal =
            match List.map (fun (_, g, _, _) -> g) real with
@@ -2469,8 +2477,13 @@ let generate_and_prove ck =
     if v.vc_status = Refuted then
       diags :=
         D.error ~code:"SPADA-E-VC-REFUTED"
-          ~message:(Printf.sprintf "%s VC for %s is always failing (refuted with a verified witness)"
-                      (string_of_klass v.vc_klass) v.vc_sub)
+          ~message:(Printf.sprintf "%s VC for %s is always failing (refuted with a verified witness): goal %s%s"
+                      (string_of_klass v.vc_klass) v.vc_sub v.vc_goal
+                      (match v.vc_counterexample with
+                       | Some wit -> "; counterexample witness: "
+                                     ^ String.concat ", "
+                                         (List.map (fun (k, z) -> k ^ "=" ^ Z.to_string z) wit)
+                       | None -> ""))
           ~primary:v.vc_span ~origin:D.Typing ~language_id:"spada" () :: !diags;
     if v.vc_status = Unproved && v.vc_mentions_ghost then
       diags :=
@@ -2486,8 +2499,13 @@ let mode_diags mode report =
       List.filter_map (fun v ->
         if v.vc_status = Unproved && not v.vc_mentions_ghost then
           Some (D.error ~code:"SPADA-E-VC-UNPROVED"
-                  ~message:(Printf.sprintf "%s VC for %s is UNPROVED under --proof=strict"
-                              (string_of_klass v.vc_klass) v.vc_sub)
+                  ~message:(Printf.sprintf "%s VC for %s is UNPROVED under --proof=strict: goal %s%s"
+                              (string_of_klass v.vc_klass) v.vc_sub v.vc_goal
+                              (match v.vc_counterexample with
+                               | Some wit -> "; counterexample witness: "
+                                             ^ String.concat ", "
+                                                 (List.map (fun (k, z) -> k ^ "=" ^ Z.to_string z) wit)
+                               | None -> ""))
                   ~primary:v.vc_span ~origin:D.Typing ~language_id:"spada" ())
         else None) report.vcs
   | Erase_proven | Audit -> []

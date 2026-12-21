@@ -16,10 +16,22 @@ let err_at code sp msg = raise (Refuse (code, sp, msg))
 
 let eat_kw t s = if is_kw t s then (bump t; true) else false
 let eat_sym t s = if is_sym t s then (bump t; true) else false
+(* Wave P1: render the found token for [expect_*] messages. *)
+let found_token t = match (cur t).kind with
+  | Ident s -> "'" ^ s ^ "'"
+  | Kw s -> "keyword '" ^ s ^ "'"
+  | Sym s -> "'" ^ s ^ "'"
+  | Int z -> "'" ^ Z.to_string z ^ "'"
+  | Str _ -> "a string literal"
+  | _ -> "end of input"
 let expect_kw t s =
-  if not (eat_kw t s) then err t "SPADA-E-PARSE" ("expected keyword " ^ s)
+  if not (eat_kw t s) then
+    err t "SPADA-E-PARSE"
+      (Printf.sprintf "expected keyword '%s', found %s" s (found_token t))
 let expect_sym t s =
-  if not (eat_sym t s) then err t "SPADA-E-PARSE" ("expected " ^ s)
+  if not (eat_sym t s) then
+    err t "SPADA-E-PARSE"
+      (Printf.sprintf "expected '%s', found %s" s (found_token t))
 
 let ident t =
   match (cur t).kind with

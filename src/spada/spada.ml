@@ -29,6 +29,29 @@ let vc_program ck = Vc.generate_and_prove ck
 
 let language_version = "0.8.0"
 
+(* Wave P1: re-code any backend purpose diagnostic that still reaches
+    the SPADA boundary so raw [CIR-E-PURPOSE]/[EDatum] jargon never
+    leaks to users. *)
+let sanitize_purpose (d : Cabol_backend.Diagnostic.t) =
+  if d.Cabol_backend.Diagnostic.code = "CIR-E-PURPOSE" then
+    let replace needle repl s =
+      let n = String.length needle and h = String.length s in
+      let buf = Buffer.create h in let i = ref 0 in
+      while !i + n <= h do
+        if String.sub s !i n = needle then (Buffer.add_string buf repl; i := !i + n)
+        else (Buffer.add_char buf s.[!i]; incr i)
+      done;
+      while !i < h do Buffer.add_char buf s.[!i]; incr i done;
+      Buffer.contents buf in
+    let msg0 = d.Cabol_backend.Diagnostic.message in
+    let msg = replace "EDatum" "datum access" msg0 in
+    let msg = replace "EOwnTxOutRef" "own tx out ref" msg in
+    let msg = replace "EOwnScriptHash" "own script hash" msg in
+    let msg = replace "EScriptInfoArg" "script info access" msg in
+    { d with Cabol_backend.Diagnostic.code = "SPADA-E-PURPOSE";
+             Cabol_backend.Diagnostic.message = msg }
+  else d
+
 let compile_source = Lower.compile_source
 
 (** All diagnostics of the [spada check] route (parse + nominal check
@@ -57,4 +80,4 @@ let program_of_source ~path source =
           else
             match Lower.program_of_ck Vc.Erase_proven report ck with
             | Ok prog -> Ok prog
-            | Error ds2 -> Error (all @ ds2))
+            | Error ds2 -> Error (all @ List.map sanitize_purpose ds2))

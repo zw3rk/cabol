@@ -19,7 +19,7 @@ let tokenize ~path source =
     { Cabol_backend.Diagnostic.filename = path; line_start = l;
       col_start = c; line_end = !line; col_end = !col }
   in
-  let fail l c message = raise (Refuse ("CQL-E3001", location l c, message)) in
+  let fail l c message = raise (Refuse ("CQL-E3001", location l c, message, None)) in
   let rec spaces () =
     match peek 0, peek 1 with
     | Some (' ' | '\t' | '\r' | '\n'), _ -> advance (); spaces ()

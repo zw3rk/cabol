@@ -2,7 +2,7 @@ open Lamada_ast
 module IR = Cabol_backend.Cardano_ir
 module D = Cabol_backend.Diagnostic
 
-let refuse code sp msg = raise (Refuse (code, sp, msg))
+let refuse code sp msg = Lamada_ast.refuse code sp msg
 
 let sp_of sx = sx.sx_span
 
@@ -2005,14 +2005,14 @@ let compile_source ?requested_optimization ?params_sidecar ?debug_labels
             in
             Cabol_backend.Cardano_ir_lower.compile ?requested_optimization
               ?params ?debug_labels ?cabol_checks config prog)
-  with Refuse (_, _, _) as e ->
+  with Refuse (_, _, _, _, _) as e ->
     (* Converted by facade; lower compile_source callers in tests use
        Lamada facade which catches Refuse. Re-raise as diagnostic. *)
     (match e with
-    | Refuse (code, sp, msg) ->
+    | Refuse (code, sp, msg, help, related) ->
         Error
           [
-            D.error ~code ~message:msg ~primary:sp ~origin:D.Typing
-              ~language_id:"lamada" ();
+            D.error ~code ~message:msg ~primary:sp ?help ~related
+              ~origin:D.Typing ~language_id:"lamada" ();
           ]
     | _ -> raise e)

@@ -94,7 +94,7 @@ let test_lexer_columns _ =
   try
     ignore (L.tokenize ~path:"columns.upql" "-- heading\n  @");
     assert_failure "invalid character accepted"
-  with Cabol_cardaql.Cardaql_ast.Refuse (code, span, _) ->
+  with Cabol_cardaql.Cardaql_ast.Refuse (code, span, _, _) ->
     assert_equal "CQL-E3001" code;
     assert_equal ~printer:string_of_int 2 span.D.line_start;
     assert_equal ~printer:string_of_int 2 span.D.col_start;

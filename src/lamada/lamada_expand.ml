@@ -4,7 +4,7 @@ let max_nodes = 100_000
 let max_expansions = 4096
 let max_depth = 64
 
-let refuse code sp msg = raise (Refuse (code, sp, msg))
+let refuse ?help ?related code sp msg = Lamada_ast.refuse ?help ?related code sp msg
 
 type budget = { mutable nodes : int; mutable expansions : int }
 
@@ -184,8 +184,13 @@ let patvars_in_template tmpl patvar_names =
   in
   go [] tmpl
 
-let inst_template b ~bindings ~patvar_names tmpl =
+(* Wave P1: template-originated nodes are stamped with the macro
+    invocation ([~call_span]) span; [sx_def_span] keeps the original
+    template span so errors can cite the definition site. *)
+let inst_template b ~call_span ~bindings ~patvar_names tmpl =
   let scope = fresh_scope () in
+  let stamp t =
+    { (mk ~scopes:[ scope ] call_span t.sx_node) with sx_def_span = Some t.sx_span } in
   let rec inst env t =
     tick b t.sx_span;
     match t.sx_node with
@@ -193,17 +198,22 @@ let inst_template b ~bindings ~patvar_names tmpl =
         match lookup_val n env with
         | Some (VOne sx) -> { (clone_tick b sx) with sx_span = sx.sx_span }
         | Some (VList _) ->
-            refuse "LAMA-E-MACRO-ELLIPSIS" t.sx_span
-              ("pattern variable " ^ n ^ " used without matching ellipsis")
+            refuse "LAMA-E-MACRO-ELLIPSIS" call_span
+              ("pattern variable " ^ n ^ " used without matching ellipsis, at macro call")
         | None ->
-            refuse "LAMA-E-MACRO-ELLIPSIS" t.sx_span
-              ("unbound pattern variable " ^ n))
+            refuse "LAMA-E-MACRO-ELLIPSIS" call_span
+              ("unbound pattern variable " ^ n ^ ", at macro call"))
     | SIdent "..." ->
-        refuse "LAMA-E-MACRO-ELLIPSIS" t.sx_span "dangling ellipsis in template"
-    | SIdent n -> mk ~scopes:[ scope ] t.sx_span (SIdent n)
-    | SDefRef n -> mk ~scopes:[ scope ] t.sx_span (SDefRef n)
+        refuse "LAMA-E-MACRO-ELLIPSIS" call_span "dangling ellipsis in template, at macro call"
+    | SIdent n -> stamp t |> fun x -> { x with sx_node = SIdent n }
+    | SDefRef n -> stamp t |> fun x -> { x with sx_node = SDefRef n }
     | SList xs -> inst_list env t.sx_span xs
-    | _ -> { t with sx_id = node_counter (); sx_scopes = scope :: t.sx_scopes }
+    | _ ->
+        { t with
+          sx_id = node_counter ();
+          sx_scopes = scope :: t.sx_scopes;
+          sx_span = call_span;
+          sx_def_span = Some t.sx_span }
   and inst_list env sp xs =
     let rec go env = function
       | [] -> []
@@ -261,7 +271,7 @@ let inst_template b ~bindings ~patvar_names tmpl =
     in
     let node = SList (go env xs) in
     tick b sp;
-    mk ~scopes:[ scope ] sp node
+    { (mk ~scopes:[ scope ] call_span node) with sx_def_span = Some sp }
   in
   inst bindings tmpl
 
@@ -579,7 +589,13 @@ let expand_decls decls =
           in
           match matched with
           | None ->
-              refuse_form sx.sx_span ("no syntax-rules clause matches macro " ^ n)
+              let tried =
+                String.concat "; "
+                  (List.map (fun c -> Lamada_pp.to_string c.pat) m.m_clauses) in
+              refuse ~help:("tried patterns: " ^ tried) "LAMA-E-MACRO-MATCH"
+                sx.sx_span
+                (Printf.sprintf "no syntax-rules clause matches macro %s (tried: %s)"
+                   n tried)
           | Some (clause, bindings) ->
               let patvar_names = patvars_of_pattern ~literals:clause.literals clause.pat in
               List.iter
@@ -589,7 +605,8 @@ let expand_decls decls =
                 patvar_names;
               let tmpl' = alpha_rename ~budget clause.tmpl patvar_names in
               let expanded =
-                inst_template budget ~bindings ~patvar_names tmpl'
+                inst_template budget ~call_span:sx.sx_span ~bindings
+                  ~patvar_names tmpl'
               in
               let expanded = { expanded with sx_span = sx.sx_span } in
               if top then

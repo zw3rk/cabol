@@ -23,7 +23,16 @@ let take s = let token = peek s in s.pos <- s.pos + 1; token
 let is s spelling = match (peek s).L.kind with
   | L.Id x | Symbol x -> x = spelling | _ -> false
 let accept s spelling = if is s spelling then (ignore (take s); true) else false
-let expect s spelling = if not (accept s spelling) then fail (at s) ("Expected '" ^ spelling ^ "'")
+let found_token s = match (peek s).L.kind with
+  | L.Id x -> "'" ^ x ^ "'"
+  | L.Integer z -> "'" ^ Z.to_string z ^ "'"
+  | L.Float _ -> "a floating-point literal"
+  | L.Str _ -> "a string literal"
+  | L.Symbol x -> "'" ^ x ^ "'"
+  | L.Eof -> "end of input"
+let expect s spelling =
+  if not (accept s spelling) then
+    fail (at s) (Printf.sprintf "expected '%s', found %s" spelling (found_token s))
 let reserved = ["auto"; "break"; "case"; "char"; "const"; "continue";
   "default"; "do"; "double"; "else"; "enum"; "extern"; "float"; "for";
   "goto"; "if"; "inline"; "int"; "long"; "register"; "restrict"; "return";

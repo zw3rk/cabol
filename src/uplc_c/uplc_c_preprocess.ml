@@ -7,8 +7,8 @@ type source = { text : string; origins : Loc.t array }
 type result = { source : source; target : string; pragmas : pragma list }
 exception Error of D.t
 
-let fail at message =
-  raise (Error (D.error ~code:"UPLC-E3001" ~message ~primary:at
+let fail ?help at message =
+  raise (Error (D.error ~code:"UPLC-E3001" ~message ~primary:at ?help
                   ~origin:D.Parser ~language_id:"uplc_c" ()))
 
 let loc filename line col =
@@ -125,6 +125,17 @@ let preprocess ~filename ?(include_dirs = []) text =
     let source = remove_comments (splice ~filename input) in
     if depth > 64 then fail source.origins.(0) "Include nesting exceeds 64 files";
     let conditionals = ref [] in
+    (* Wave P1: [#line]/linemarker adjustment ([clang -E] without [-P]
+       emits [# <line> "<file>"] markers): following origins are
+       re-mapped to the marked file/line so diagnostics survive
+       preprocessing. *)
+    let adj_file = ref filename and adj_delta = ref 0 in
+    let adj (at : Loc.t) =
+      if at.D.filename = filename then
+        { at with D.filename = !adj_file;
+                  line_start = at.line_start + !adj_delta;
+                  line_end = at.line_end + !adj_delta }
+      else at in
     let active () = List.for_all (fun (_, enabled, _) -> enabled) !conditionals in
     let n = String.length source.text in
     let process start finish =
@@ -145,7 +156,33 @@ let preprocess ~filename ?(include_dirs = []) text =
           fail at "Expected one preprocessor identifier";
         name
       in
-      if String.starts_with ~prefix:"#" trimmed then begin
+      let linemarker =
+        if String.starts_with ~prefix:"#" trimmed then begin
+          let body = String.trim (String.sub trimmed 1 (String.length trimmed - 1)) in
+          let body = if String.starts_with ~prefix:"line" body
+                     && (String.length body = 4 || body.[4] = ' ' || body.[4] = '\t')
+                     then String.trim (String.sub body 4 (String.length body - 4))
+                     else body in
+          let i = ref 0 in
+          while !i < String.length body && body.[!i] >= '0' && body.[!i] <= '9' do incr i done;
+          if !i > 0 then begin
+            let num = int_of_string_opt (String.sub body 0 !i) in
+            let rest = String.trim (String.sub body !i (String.length body - !i)) in
+            if String.length rest >= 2 && rest.[0] = '"' then begin
+              match String.index_from_opt rest 1 '"' with
+              | Some j -> Some (Option.value ~default:1 num, String.sub rest 1 (j-1))
+              | None -> None
+            end else None
+          end else None
+        end else None in
+      (match linemarker with
+       | Some (marker_line, marker_file) ->
+           let physical_next = source.origins.(start).line_start + 1 in
+           adj_file := marker_file;
+           adj_delta := marker_line - physical_next
+       | None -> ());
+      if linemarker <> None then ()
+      else if String.starts_with ~prefix:"#" trimmed then begin
         let directive, args = split_word
             (String.sub trimmed 1 (String.length trimmed-1)) in
         match directive with
@@ -202,12 +239,19 @@ let preprocess ~filename ?(include_dirs = []) text =
                 | Some old when old <> body -> fail at "Conflicting #pragma target declarations"
                 | _ -> explicit_target := Some body; target := body)
             | "blaster" | "test" | "pack" -> pragmas := { kind; text = body; at } :: !pragmas
-            | _ -> fail at ("Unknown #pragma: " ^ kind))
+            | _ ->
+                let known = ["target"; "blaster"; "test"; "pack"] in
+                (match Cabol_backend.Diagnostic_suggest.did_you_mean kind known with
+                 | Some s -> fail ~help:(Printf.sprintf "did you mean '%s'? known pragmas: target, blaster, test, pack" s)
+                                at (Printf.sprintf "Unknown #pragma: %s; did you mean '%s'?" kind s)
+                 | None -> fail ~help:"known pragmas: target, blaster, test, pack"
+                                at (Printf.sprintf "Unknown #pragma: %s" kind)))
         | "" -> ()
         | _ -> fail at ("Unsupported preprocessor directive #" ^ directive)
       end else if active () then
-        expand emit [] 0 line (Array.sub source.origins start (finish-start+1));
-      emit "\n" [|source.origins.(min finish n)|]
+        expand (fun s o -> emit s (Array.map adj o)) [] 0 line
+          (Array.sub source.origins start (finish-start+1));
+      emit "\n" [|adj source.origins.(min finish n)|]
     in
     let rec lines start =
       if start < n then

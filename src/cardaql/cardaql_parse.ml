@@ -10,9 +10,20 @@ let span p = (current p).L.span
 let advance p = let t = current p in if t.L.kind <> L.Eof then p.at <- p.at + 1; t
 let is p s = match kind p with L.Ident x | L.Symbol x -> x = s | _ -> false
 let accept p s = if is p s then (ignore (advance p); true) else false
-let refuse p code message = raise (Refuse (code, span p, message))
-let syntax p message = refuse p "CQL-E3001" message
-let expect p s = if not (accept p s) then syntax p ("expected '" ^ String.uppercase_ascii s ^ "'")
+let refuse ?help p code message = raise (Refuse (code, span p, message, help))
+let syntax ?help p message = refuse ?help p "CQL-E3001" message
+(* Wave P1: render the found token so [expect] shows both sides. *)
+let found_token p = match kind p with
+  | L.Ident s -> "'" ^ s ^ "'"
+  | L.Symbol s -> "'" ^ s ^ "'"
+  | L.Number n -> "'" ^ Z.to_string n ^ "'"
+  | L.Text s -> "\"" ^ s ^ "\""
+  | L.Blob _ -> "a byte literal"
+  | L.Eof -> "end of input"
+let expect p s =
+  if not (accept p s) then
+    syntax ~help:("found " ^ found_token p ^ "; expected '" ^ String.uppercase_ascii s ^ "'")
+      p ("expected '" ^ String.uppercase_ascii s ^ "', found " ^ found_token p)
 let ident p = match kind p with
   | L.Ident n -> ignore (advance p); n
   | _ -> syntax p "expected an identifier"
@@ -187,11 +198,21 @@ and query p =
       if accept p "," then loop (x :: acc) else List.rev (x :: acc)
     in loop []
   in
-  let group_by = if accept p "group" then (expect p "by"; expressions ()) else [] in
-  let order_by = if accept p "order" then (expect p "by"; expressions ()) else [] in
-  let limit = if accept p "limit" then Some (expression p) else None in
-  let offset = if accept p "offset" then Some (expression p) else None in
+  let clause keyword parse =
+    if accept p keyword then
+      let cstart = previous_span p in
+      let v = parse () in Some (v, merge cstart (previous_span p))
+    else None in
+  let group = clause "group" (fun () -> expect p "by"; expressions ()) in
+  let ord = clause "order" (fun () -> expect p "by"; expressions ()) in
+  let lim = clause "limit" (fun () -> expression p) in
+  let off = clause "offset" (fun () -> expression p) in
+  let group_by, group_span = match group with Some (v, sp) -> (v, Some sp) | None -> ([], None) in
+  let order_by, order_span = match ord with Some (v, sp) -> (v, Some sp) | None -> ([], None) in
+  let limit, limit_span = match lim with Some (v, sp) -> (Some v, Some sp) | None -> (None, None) in
+  let offset, offset_span = match off with Some (v, sp) -> (Some v, Some sp) | None -> (None, None) in
   {ctes = bindings; select; from; joins; where; group_by; order_by; limit; offset;
+   group_span; order_span; limit_span; offset_span;
    query_span = finish p start}
 
 let declaration p =
@@ -218,7 +239,8 @@ let purpose p =
   | "spending" -> S.Spending | "minting" -> S.Minting
   | "certifying" -> S.Certifying | "rewarding" -> S.Rewarding
   | "voting" -> S.Voting | "proposing" -> S.Proposing
-  | _ -> raise (Refuse ("CQL-E3002", previous_span p, "expected a Plutus V3 script purpose"))
+  | other -> raise (Refuse ("CQL-E3002", previous_span p,
+      Printf.sprintf "expected a Plutus V3 script purpose (spending, minting, certifying, rewarding, voting, proposing), found '%s'" other, None))
 
 let assertion p =
   let start = span p in
@@ -235,7 +257,7 @@ let parse_module ~path source =
   if accept p "target" then (
     let loc = span p in
     if ident p <> "cardano_uplc_v3" then
-      raise (Refuse ("CQL-E3003",loc,"CardaQL supports TARGET CARDANO_UPLC_V3 only"));
+      raise (Refuse ("CQL-E3003",loc,"CardaQL supports TARGET CARDANO_UPLC_V3 only",None));
     expect p ";");
   let rec types acc =
     banned_statement p;

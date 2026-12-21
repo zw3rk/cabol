@@ -56,7 +56,7 @@ let tokenize ~path source =
     { Cabol_backend.Diagnostic.filename = path; line_start = l; col_start = c;
       line_end = !line; col_end = !col }
   in
-  let fail_at l c code msg = raise (Refuse (code, loc l c, msg)) in
+  let fail_at l c code msg = raise (Refuse (code, loc l c, msg, None, [])) in
   let rec skip_ws_comments () =
     match peek 0 with
     | Some (' ' | '\t' | '\r' | '\n') -> advance (); skip_ws_comments ()

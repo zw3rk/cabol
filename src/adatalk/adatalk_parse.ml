@@ -17,7 +17,9 @@ let bump st = incr st.pos
 let span_of st = (peek st).span
 let kind_of st = (peek st).kind
 
-let fail st code msg = raise (Refuse (code, span_of st, msg))
+let fail st code msg = raise (Refuse (code, span_of st, msg, None, []))
+let fail_ex st code msg ?help ?related =
+  raise (Refuse (code, span_of st, msg, help, Option.value related ~default:[]))
 
 let expect st k what =
   if kind_of st = k then bump st else fail st "TALK-E-PARSE01" ("expected " ^ what)
@@ -199,7 +201,7 @@ and parse_block st sp =
     | ColonTok -> go []
     | _ -> []
   in
-  let body = parse_stmt_list st RBrackTok in
+  let body = parse_stmt_list st RBrackTok sp in
   expect st RBrackTok "']'";
   { e_paren = false; e_node = EBlockLit { blk_params = params; blk_body = body; blk_span = sp };
     e_span = sp }
@@ -213,18 +215,32 @@ and parse_stmt st =
       { e_paren = false; e_node = EReturn e; e_span = sp }
   | _ -> parse_expr st
 
-and parse_stmt_list st terminator =
+and parse_stmt_list st terminator opener =
+  (* Wave P1: EOF inside a block/method body reports the unclosed
+     opener instead of silently swallowing the body. *)
+  let unclosed () =
+    let what, closer =
+      match terminator with
+      | RBrackTok -> ("unclosed '[' block", "add a closing ']'")
+      | _ -> ("unclosed '!' method body", "add a closing '!'") in
+    fail_ex st "TALK-E-PARSE01" what
+      ~related:[ { Cabol_backend.Diagnostic.loc = opener;
+                   message = "opened here" } ]
+      ~help:closer in
   let rec go acc =
     match kind_of st with
     | k when k = terminator -> List.rev acc
-    | BangTok -> List.rev acc
-    | EofTok -> List.rev acc
+    | BangTok when terminator <> BangTok ->
+        if terminator = RBrackTok then unclosed () else List.rev acc
+    | EofTok -> unclosed ()
     | DotTok -> bump st; go acc
     | _ ->
         let s = parse_stmt st in
         (match kind_of st with
         | k when k = terminator -> List.rev (s :: acc)
-        | BangTok | EofTok -> List.rev (s :: acc)
+        | BangTok when terminator <> BangTok ->
+            if terminator = RBrackTok then unclosed () else List.rev (s :: acc)
+        | EofTok -> unclosed ()
         | DotTok -> bump st; go (s :: acc)
         | _ ->
             fail st "TALK-E-PARSE01"
@@ -364,7 +380,7 @@ let parse_method st class_name category =
     | _ -> fail st "TALK-E-PARSE01" "expected method selector"
   in
   let temps = parse_temps st in
-  let body = parse_stmt_list st BangTok in
+  let body = parse_stmt_list st BangTok sp in
   mk_method ~cls:class_name ~category ~sel ~params ~temps ~body ~span:sp
 
 let parse_method_set st =

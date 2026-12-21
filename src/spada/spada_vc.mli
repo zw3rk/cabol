@@ -41,6 +41,7 @@ type vc = {
   vc_mentions_ghost : bool;
   vc_budget_exceeded : bool;
   vc_counterexample : (string * Z.t) list option;
+  vc_goal : string;
 }
 
 type mode = Erase_proven | Audit | Strict

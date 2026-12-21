@@ -18,12 +18,12 @@ let program_of_module ?check_policy ast =
     | Ok (),Ok () -> Ok program
     | Error ds,Ok () | Ok (),Error ds -> Error (brand ds)
     | Error ds,Error more -> Error (brand (ds @ more))
-  with Cardaql_ast.Refuse(code,span,message)->
-    Error [D.error ~code ~message ~primary:span ~origin:D.Typing ~language_id ()]
+  with Cardaql_ast.Refuse(code,span,message,help)->
+    Error [D.error ~code ~message ?help ~primary:span ~origin:D.Typing ~language_id ()]
 let program_of_source ?check_policy ~path source =
   try program_of_module ?check_policy (Cardaql_parse.parse_module ~path source)
-  with Cardaql_ast.Refuse(code,span,message)->
-    Error [D.error ~code ~message ~primary:span ~origin:D.Parser ~language_id ()]
+  with Cardaql_ast.Refuse(code,span,message,help)->
+    Error [D.error ~code ~message ?help ~primary:span ~origin:D.Parser ~language_id ()]
 let compile_source ?requested_optimization ?config ?debug_labels ?check_policy ?cabol_checks ~path source =
   match program_of_source ?check_policy ~path source with
   | Error ds -> Error ds

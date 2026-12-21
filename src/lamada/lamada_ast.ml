@@ -1,6 +1,11 @@
 type span = Cabol_backend.Diagnostic.loc
 
-exception Refuse of string * span * string
+(* Wave P1: [Refuse (code, span, message, help, related)]. *)
+exception Refuse of string * span * string * string option
+  * Cabol_backend.Diagnostic.related_span list
+
+let refuse ?help ?(related = []) code sp msg =
+  raise (Refuse (code, sp, msg, help, related))
 
 let language_id = "lamada"
 let lovelace_max = Z.of_string "45000000000000000"
@@ -19,10 +24,20 @@ type sx_node =
   | SDefRef of string
   | SList of sx list
 
-and sx = { sx_id : int; sx_node : sx_node; sx_span : span; sx_scopes : int list }
+and sx = {
+  sx_id : int;
+  sx_node : sx_node;
+  sx_span : span;
+  sx_scopes : int list;
+  (* Wave P1: for macro-template nodes, the [define-syntax]
+      template span this node was instantiated from ([sx_span] is
+      re-stamped to the macro call site). *)
+  sx_def_span : span option;
+}
 
 let mk ?(scopes = []) sp node =
-  { sx_id = node_counter (); sx_node = node; sx_span = sp; sx_scopes = scopes }
+  { sx_id = node_counter (); sx_node = node; sx_span = sp; sx_scopes = scopes;
+    sx_def_span = None }
 
 let ident sp name = mk sp (SIdent name)
 let name_of = function

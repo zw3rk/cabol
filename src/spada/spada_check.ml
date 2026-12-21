@@ -39,6 +39,37 @@ let diag t code msg sp =
   t.ck_diags <-
     D.error ~code ~message:msg ~primary:sp ~origin:D.Typing ~language_id:"spada" () :: t.ck_diags
 
+(* Wave P1: diagnostic with optional [~help] / [~related]. *)
+let diag_ex ?help ?related t code msg sp =
+  t.ck_diags <-
+    D.error ~code ~message:msg ~primary:sp ?help ?related ~origin:D.Typing
+      ~language_id:"spada" () :: t.ck_diags
+
+let suggest = Cabol_backend.Diagnostic_suggest.format_unknown
+let did_you_mean = Cabol_backend.Diagnostic_suggest.did_you_mean
+
+(* Wave P1: user-cased type name for messages (e.g. [Pub_Key_Hash],
+    never the lowercased internal [pub_key_hash]). *)
+let display_ty t ln =
+  match Hashtbl.find_opt t.ck_types ln with Some i -> i.ti_name | None -> ln
+
+(* Wave P1: the closed aspect vocabulary. Unknown aspects (e.g. a
+    misspelled [Pere]) are refused, never silently ignored. *)
+let known_aspect_names =
+  [ "Pre"; "Post"; "Ghost"; "Contract_Cases"; "Global"; "Depends";
+    "Validator_Entry"; "Plutus_Tag"; "Plutus_Arity"; "Static_Predicate";
+    "Static_Precondition"; "Dynamic_Predicate"; "Dynamic_Precondition";
+    "Type_Invariant"; "Invariant" ]
+
+let check_unknown_aspects t aspects =
+  List.iter (fun (a : aspect) ->
+    if not (List.exists (fun k -> lower k = a.asp_name_lower) known_aspect_names) then
+      let msg, help = suggest ~kind:"aspect" ~name:a.asp_name known_aspect_names in
+      let help = match help with Some h -> Some h
+        | None -> Some (Printf.sprintf "%s is not a known aspect; known aspects: %s"
+                          a.asp_name (String.concat ", " known_aspect_names)) in
+      diag_ex t "SPADA-E-ASPECT" msg a.asp_span ?help) aspects
+
 let find_type t ln = Hashtbl.find_opt t.ck_types ln
 let type_exists t ln = Hashtbl.mem t.ck_types ln
 
@@ -210,6 +241,7 @@ let wire_of t ln =
 let build_type_decl t enum_use (td : decl) =
   match td with
   | Type_decl { t_name; t_def; t_aspects; t_span; t_disc = _ } ->
+      check_unknown_aspects t t_aspects;
       let ln = lower t_name in
       if type_exists t ln then
         diag t "SPADA-E-DUP" (Printf.sprintf "duplicate type %s" t_name) t_span
@@ -355,7 +387,8 @@ let build_type_decl t enum_use (td : decl) =
                 ti_elem_lower = Some eln }
         in
         Hashtbl.replace t.ck_types ln info)
-  | Subtype_decl { s_name; s_base; s_range; s_span; _ } ->
+  | Subtype_decl { s_name; s_base; s_range; s_span; s_aspects } ->
+      check_unknown_aspects t s_aspects;
       let ln = lower s_name in
       let bln = lower s_base.tn_name in
       if type_exists t ln then
@@ -416,8 +449,10 @@ let rec type_expr t env ctx e : string =
                            (Printf.sprintf "type %s used as a value" n) sp;
                          unknown_ty)
                        else (
-                         diag t "SPADA-E-NAME"
-                           (Printf.sprintf "unknown name %s" n) sp;
+                         let known = Hashtbl.fold (fun k _ acc -> k :: acc) env.vars []
+                           @ Hashtbl.fold (fun k _ acc -> k :: acc) t.ck_subs [] in
+                         let msg, help = suggest ~kind:"name" ~name:n known in
+                         diag_ex t "SPADA-E-NAME" msg sp ?help;
                          unknown_ty)
                    | tl :: _ -> tl))))
   | E_field (base, fname, fsp) ->
@@ -428,8 +463,10 @@ let rec type_expr t env ctx e : string =
            (match List.find_opt (fun f -> f.fi_lower = fl) i.ti_fields with
             | Some f -> f.fi_ty_lower
             | None ->
-                diag t "SPADA-E-FIELD"
-                  (Printf.sprintf "%s has no field %s" i.ti_name fname) fsp;
+                let msg, help = suggest ~kind:"field" ~name:fname
+                  (List.map (fun f -> f.fi_name) i.ti_fields) in
+                diag_ex t "SPADA-E-FIELD"
+                  (Printf.sprintf "%s: %s" i.ti_name msg) fsp ?help;
                 unknown_ty)
        | Some i when i.ti_kind = Discriminated ->
            (match i.ti_disc with
@@ -488,7 +525,7 @@ let rec type_expr t env ctx e : string =
       else if la = "valid" then (ignore (type_expr t env ctx at_base); "boolean")
       else if la = "length" then (ignore (type_expr t env ctx at_base); "integer")
       else (
-        diag t "SPADA-E-ATTR" (Printf.sprintf "unknown attribute '%s" at_attr) at_span;
+        diag t "SPADA-E-ATTR" (Printf.sprintf "unknown attribute '%s'" at_attr) at_span;
         unknown_ty)
   | E_unary (op, x) ->
       let xty = type_expr t env ctx x in
@@ -789,7 +826,7 @@ and check_actuals t env ctx sig_params args sp =
                  diag t "SPADA-E-TYPE" "out/in out actual must be a variable" a.arg_expr.e_span));
           if not (compatible t ~expected:pty ~source:aty ~expr:a.arg_expr a.arg_expr) then
             diag t "SPADA-E-TYPE"
-              (Printf.sprintf "actual type %s does not match parameter type %s" aty pty) a.arg_span
+              (Printf.sprintf "actual type %s does not match parameter type %s" (display_ty t aty) (display_ty t pty)) a.arg_span
           else check_range_literal t pty a.arg_expr a.arg_span)
     args;
   List.iter
@@ -925,7 +962,7 @@ and check_stmt t env ctx s =
                 let ety = type_expr t env ctx e in
                 if not (compatible t ~expected:rty ~source:ety ~expr:e e) then
                   diag t "SPADA-E-TYPE"
-                    (Printf.sprintf "return type %s does not match %s" ety rty) e.e_span
+                    (Printf.sprintf "return type %s does not match %s" (display_ty t ety) (display_ty t rty)) e.e_span
                 else check_range_literal t rty e e.e_span
             | None ->
                 if si.si_kind = `Procedure then
@@ -983,11 +1020,24 @@ and check_stmt t env ctx s =
       with_var env var
         { v_ty = ety; v_mutable = false; v_is_param = false; v_mode = None }
         (fun () -> check_stmts t env ctx body)
-  | S_pragma (name, args, _nsp) ->
+  | S_pragma (name, args, nsp) ->
       let cctx = { ctx with c_in_contract = true } in
       if lower name = "loop_invariant" then
         List.iter (check_bool t env cctx) args
-      else List.iter (fun a -> ignore (type_expr t env cctx a)) args
+      else begin
+        (* Wave P1: refuse unsupported pragmas (e.g. [Loop_Variant])
+           instead of silently ignoring them. *)
+        let suggestion = did_you_mean ~case_insensitive:true name [ "Loop_Invariant" ] in
+        let msg, help =
+          match suggestion with
+          | Some s -> (Printf.sprintf "unsupported pragma %s; did you mean '%s'?" name s,
+                       Some "the only supported pragma is Loop_Invariant")
+          | None -> (Printf.sprintf "unsupported pragma %s" name,
+                     Some "the only supported pragma is Loop_Invariant (pragma Loop_Invariant (expr);)")
+        in
+        diag_ex t "SPADA-E-PRAGMA" msg nsp ?help;
+        List.iter (fun a -> ignore (type_expr t env cctx a)) args
+      end
   | S_assign { target; value } -> check_assign t env ctx target value s.s_span
   | S_call e ->
       (match e.e_node with
@@ -1020,13 +1070,15 @@ and check_assign t env ctx target value sp =
                (Printf.sprintf "cannot assign to %s (in parameter, constant, or loop variable)" n) sp;
            if not (compatible t ~expected:v.v_ty ~source:vty ~expr:value value) then
              diag t "SPADA-E-TYPE"
-               (Printf.sprintf "assignment type %s does not match %s" vty v.v_ty) sp
+               (Printf.sprintf "assignment type %s does not match %s" (display_ty t vty) (display_ty t v.v_ty)) sp
            else check_range_literal t v.v_ty value sp
        | None ->
            if Hashtbl.mem t.ck_consts ln then
              diag t "SPADA-E-ASSIGN" (Printf.sprintf "cannot assign to constant %s" n) sp
            else
-             diag t "SPADA-E-NAME" (Printf.sprintf "unknown assignment target %s" n) sp)
+            let known = Hashtbl.fold (fun k _ acc -> k :: acc) env.vars [] in
+            let msg, help = suggest ~kind:"assignment target" ~name:n known in
+            diag_ex t "SPADA-E-NAME" msg sp ?help)
   | E_field ({ e_node = E_name bn; _ }, fname, fsp) ->
       let bln = lower bn in
       (match Hashtbl.find_opt env.vars bln with
@@ -1043,7 +1095,7 @@ and check_assign t env ctx target value sp =
                  | Some f ->
                      if not (compatible t ~expected:f.fi_ty_lower ~source:vty ~expr:value value) then
                        diag t "SPADA-E-TYPE"
-                         (Printf.sprintf "field %s expects %s, got %s" fname f.fi_ty_lower vty) sp
+                         (Printf.sprintf "field %s expects %s, got %s" fname (display_ty t f.fi_ty_lower) (display_ty t vty)) sp
                      else check_range_literal t f.fi_ty_lower value sp
                  | None ->
                      diag t "SPADA-E-FIELD"
@@ -1090,7 +1142,9 @@ let register_consts t env decls =
            | Some e ->
                let ety = type_expr t env ctx0 e in
                if not (compatible t ~expected:(lower v_ty.tn_name) ~source:ety ~expr:e e) then
-                 diag t "SPADA-E-TYPE" "initializer type mismatch" e.e_span
+                 diag t "SPADA-E-TYPE"
+                   (Printf.sprintf "initializer type mismatch: expected %s, found %s"
+                      v_ty.tn_name (display_ty t ety)) e.e_span
            | None -> ());
           List.iter
             (fun n ->
@@ -1112,6 +1166,8 @@ let aspect_names_value = function
   | _ -> []
 
 let check_contracts t env si =
+  (* Wave P1: refuse unknown aspects at the aspect clause span. *)
+  check_unknown_aspects t si.si_aspects;
   let ctx = { c_sub = Some si; c_in_contract = true } in
   let body_env = new_env () in
   Hashtbl.iter (fun k v -> Hashtbl.add body_env.vars k v) env.vars;
@@ -1187,9 +1243,20 @@ let check_contracts t env si =
              | A_expr { e_node = E_name n; _ } ->
                  (match purpose_of_name (lower n) with
                   | None ->
-                      diag t "SPADA-E-PURPOSE"
-                        (Printf.sprintf "unknown validator purpose %s" n) esp
-                  | Some _ -> ())
+                      let msg, help = suggest ~kind:"validator purpose" ~name:n
+                        [ "Spending"; "Minting"; "Certifying"; "Rewarding"; "Voting"; "Proposing" ] in
+                      diag_ex t "SPADA-E-PURPOSE" msg esp ?help
+                  | Some purp ->
+                      (* Wave P1: frontend purpose gate — a datum
+                         parameter only exists under Spending; refuse
+                         here so no raw backend purpose error leaks. *)
+                      if purp <> Cabol_kernel.Script_context.Spending
+                         && List.length si.si_params >= 2 then
+                        diag t "SPADA-E-PURPOSE"
+                          (Printf.sprintf
+                             "datum parameter requires script purpose Spending, found %s"
+                             (Cabol_kernel.Script_context.purpose_to_string purp))
+                          esp)
              | _ -> diag t "SPADA-E-PURPOSE" "Validator_Entry Purpose needs a name" esp)
          entries
    | Some _ -> diag t "SPADA-E-PURPOSE" "Validator_Entry needs (Purpose => ...)" si.si_spec_span
@@ -1270,13 +1337,13 @@ let check_package pkg =
     (fun _ si ->
       (match si.si_return with
        | Some r when not (type_exists t r) ->
-           diag t "SPADA-E-UNKNOWN-TY" (Printf.sprintf "unknown return type %s" r) si.si_spec_span
+           diag t "SPADA-E-UNKNOWN-TY" (Printf.sprintf "unknown return type %s" (display_ty t r)) si.si_spec_span
        | _ -> ());
       List.iter
         (fun (pn, pty, _) ->
           if not (type_exists t pty) then
             diag t "SPADA-E-UNKNOWN-TY"
-              (Printf.sprintf "unknown type %s for parameter %s" pty pn) si.si_spec_span)
+              (Printf.sprintf "unknown type %s for parameter %s" (display_ty t pty) pn) si.si_spec_span)
         si.si_params;
       check_contracts t genv si;
       (match si.si_body with

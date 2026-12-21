@@ -19,7 +19,9 @@
     - [LINA-E-LIT] oversized integer literal *)
 open Linada_ast
 
-let fail code span msg = raise (Refuse (code, span, msg))
+let fail code span msg = Linada_ast.refuse code span msg
+let fail_ex ?help ?related code span msg = Linada_ast.refuse ?help ?related code span msg
+let suggest = Cabol_backend.Diagnostic_suggest.format_unknown
 
 let reserved_prefixes = [ "cir_"; "cirjoin_"; "ln_"; "linada$"; "lina$" ]
 
@@ -68,7 +70,10 @@ type entry_v = {
 type state = {
   env : (string * entry_v) list;
   theta : (int * string * span) list;
-  borrows : string list;
+  (* Wave P1: first move/consume site per binder id, for dual-site
+      [LINA-E-LIN01] diagnostics. *)
+  moved_at : (int * string * span) list;
+  borrows : (string * span) list;
   for_depth : int;
 }
 
@@ -106,8 +111,12 @@ let decl_of ctx span n =
   match Hashtbl.find_opt ctx.types n with
   | Some d -> d
   | None ->
-      if is_capability n then fail "LINA-E-TYPE01" span ("unknown type " ^ n)
-      else fail "LINA-E-TYPE01" span ("unknown type " ^ n)
+      let known = Hashtbl.fold (fun k _ acc -> k :: acc) ctx.types []
+        @ [ "Int"; "Bool"; "Bytes"; "Pkh"; "PolicyId"; "ScriptHash"; "Hash32";
+            "AssetName"; "TokenName"; "Posix"; "Lovelace"; "Bps"; "Unit" ]
+        @ capabilities in
+      let msg, help = suggest ~kind:"type" ~name:n known in
+      fail_ex "LINA-E-TYPE01" span msg ?help
 
 let cap_rank = function CapCopy -> 0 | CapAffine -> 1 | CapLinear -> 2
 let cap_of_rank = function 2 -> CapLinear | 1 -> CapAffine | _ -> CapCopy
@@ -411,7 +420,7 @@ let wellformed_ty ctx span ~in_data ty =
 
 (* ---------- state ---------- *)
 
-let empty_state = { env = []; theta = []; borrows = []; for_depth = 0 }
+let empty_state = { env = []; theta = []; moved_at = []; borrows = []; for_depth = 0 }
 
 let lookup st name = List.assoc_opt name st.env
 
@@ -451,9 +460,27 @@ let check_dup_binders span what names =
   in
   go [] names
 
+(* Wave P1: dual-site [LINA-E-LIN01] — primary at the second use,
+    [~related] at the first move/borrow, plus [&x] borrow help. *)
+let moved_related st id =
+  match List.find_opt (fun (mid, _, _) -> mid = id) st.moved_at with
+  | Some (_, _, msp) ->
+      [ { Cabol_backend.Diagnostic.loc = msp; message = "first moved or consumed here" } ]
+  | None -> []
+
+let fail_use_after_move st en name span =
+  fail_ex "LINA-E-LIN01" span
+    (Printf.sprintf "'%s' was already moved or consumed (LINA-E-LIN01)" name)
+    ~related:(moved_related st en.v_id)
+    ~help:(Printf.sprintf
+             "if you only need to read '%s', borrow it with &%s instead of moving it; a linear value can be moved exactly once"
+             name name)
+
 let use_move _ctx st name span =
   match lookup st name with
-  | None -> fail "LINA-E-TYPE01" span ("unknown variable '" ^ name ^ "'")
+  | None ->
+      let msg, help = suggest ~kind:"variable" ~name (List.map fst st.env) in
+      fail_ex "LINA-E-TYPE01" span msg ?help
   | Some en -> (
       match en.v_kind with
       | KMove ->
@@ -462,32 +489,39 @@ let use_move _ctx st name span =
               (Printf.sprintf
                  "cannot move outer linear variable '%s' inside a for fold (LINA-E-LIN05); borrow it instead"
                  name);
-          if List.mem name st.borrows then
-            fail "LINA-E-LIN01" span
-              (Printf.sprintf
-                 "cannot move '%s' while it is borrowed (LINA-E-LIN01)" name);
-          if not (theta_mem st en.v_id) then
-            fail "LINA-E-LIN01" span
-              (Printf.sprintf
-                 "'%s' was already moved or consumed (LINA-E-LIN01)" name);
+          (match List.find_opt (fun (bn, _) -> bn = name) st.borrows with
+           | Some (_, bsp) ->
+               fail_ex "LINA-E-LIN01" span
+                 (Printf.sprintf
+                    "cannot move '%s' while it is borrowed (LINA-E-LIN01)" name)
+                 ~related:[ { Cabol_backend.Diagnostic.loc = bsp;
+                              message = Printf.sprintf "'%s' is borrowed here" name } ]
+                 ~help:(Printf.sprintf
+                          "move '%s' only after the &%s borrow ends, or keep using the borrow instead of moving"
+                          name name)
+           | None -> ());
+          if not (theta_mem st en.v_id) then fail_use_after_move st en name span;
           { st with
-            theta = List.filter (fun (tid, _, _) -> tid <> en.v_id) st.theta }
-      | KBorrow _ ->
-          fail "LINA-E-LIN01" span
+            theta = List.filter (fun (tid, _, _) -> tid <> en.v_id) st.theta;
+            moved_at = (en.v_id, name, span) :: st.moved_at }
+      | KBorrow src ->
+          fail_ex "LINA-E-LIN01" span
             (Printf.sprintf
                "cannot move through borrow '%s' (LINA-E-LIN01)" name)
+            ~related:[ { Cabol_backend.Diagnostic.loc = en.v_span;
+                         message = Printf.sprintf "'%s' is a borrow of '%s' here" name src } ]
+            ~help:(Printf.sprintf "borrowed values are read through &%s; move '%s' itself, not the borrow" src src)
       | KCopy | KMut -> st)
 
 let use_read _ctx st name span =
   match lookup st name with
-  | None -> fail "LINA-E-TYPE01" span ("unknown variable '" ^ name ^ "'")
+  | None ->
+      let msg, help = suggest ~kind:"variable" ~name (List.map fst st.env) in
+      fail_ex "LINA-E-TYPE01" span msg ?help
   | Some en -> (
       match en.v_kind with
       | KMove ->
-          if not (theta_mem st en.v_id) then
-            fail "LINA-E-LIN01" span
-              (Printf.sprintf
-                 "'%s' was already moved or consumed (LINA-E-LIN01)" name);
+          if not (theta_mem st en.v_id) then fail_use_after_move st en name span;
           st
       | _ -> st)
 
@@ -713,7 +747,7 @@ let rec check_expr ctx st e mode =
               let s =
                 match en.v_kind with
                 | KMove ->
-                    { st with borrows = n :: List.filter (( <> ) n) st.borrows }
+                    { st with borrows = (n, x.e_span) :: List.filter (fun (bn, _) -> bn <> n) st.borrows }
                 | _ -> st
               in
               (s, TBorrow (unwrap_borrow en.v_ty))
@@ -778,7 +812,7 @@ and binop_result_ty ctx span op lt rt _l r =
            it would move and discard the handle; compare Copy data views instead";
       unify_arg ctx span lt rt r;
       TBool
-  | And | Or -> failwith "and/or handled separately"
+  | And | Or -> fail "LINA-E-TYPE01" span "logical &&/|| operands are checked by the short-circuit path"
 
 and check_field ctx st e base fname =
   match base.e_kind with
@@ -1032,7 +1066,7 @@ and check_call ctx st e f args =
                   | h :: rest ->
                       let (hs, m) = split rest in
                       (h :: hs, m)
-                  | [] -> failwith "reject []"
+                  | [] -> fail "LINA-E-TYPE01" e.e_span "reject requires a message"
                 in
                 split args
               in
@@ -1137,8 +1171,8 @@ and check_call ctx st e f args =
                       in
                       (check_args st params, TNamed vn)
                   | [] ->
-                      fail "LINA-E-TYPE01" e.e_span
-                        ("unknown function '" ^ name ^ "'")
+                      let msg, help = suggest ~kind:"function" ~name ctx.fn_names in
+                      fail_ex "LINA-E-TYPE01" e.e_span msg ?help
                   | _ ->
                       fail "LINA-E-TYPE01" e.e_span
                         ("ambiguous constructor '" ^ name ^ "'")))))
@@ -1224,14 +1258,33 @@ and merge_outcomes ctx span st1 outcomes states _check_tys =
   (match sets with
   | [] -> (None, { st1 with theta = [] })
   | s0 :: rest ->
-      if List.exists (( <> ) s0) rest then
-        fail "LINA-E-LIN04" span
+      if List.exists (( <> ) s0) rest then begin
+        (* Wave P1: variable names + binding spans, never raw ids. *)
+        let name_of_id id =
+          match List.find_opt (fun (tid, _, _) -> tid = id) st1.theta with
+          | Some (_, n, _) -> n
+          | None -> (match List.find_opt (fun (_, e) -> e.v_id = id) st1.env with
+              | Some (n, _) -> n | None -> "?") in
+        let names_of ids = List.map name_of_id ids in
+        let other = List.find (( <> ) s0) rest in
+        let diff = List.filter (fun id -> not (List.mem id other)) s0
+          @ List.filter (fun id -> not (List.mem id s0)) other in
+        let related =
+          List.filter_map (fun id ->
+            match List.find_opt (fun (tid, _, _) -> tid = id) st1.theta with
+            | Some (_, n, bsp) ->
+                Some { Cabol_backend.Diagnostic.loc = bsp;
+                       message = Printf.sprintf "'%s' is live on only some branches" n }
+            | None -> None) diff in
+        fail_ex "LINA-E-LIN04" span
           (Printf.sprintf
              "branch disagreement (LINA-E-LIN04): remaining live linear \
-              ids differ: [%s] vs [%s]"
-             (String.concat ", " (List.map string_of_int s0))
-             (String.concat ", "
-                (List.map string_of_int (List.find (( <> ) s0) rest))));
+              variables differ: [%s] vs [%s]"
+             (String.concat ", " (names_of s0))
+             (String.concat ", " (names_of other)))
+          ~related
+          ~help:"every live linear variable must be consumed identically on all branches (or in none)"
+      end;
       let (ft, fs) = List.hd fell in
       List.iter
         (fun (t, _) -> unify ctx span ft t)
@@ -1244,11 +1297,13 @@ and terminal_outcome outcomes =
   else Fell TUnit
 
 and check_block ctx st stmts entry_ids =
+  let last_span = ref None in
   let rec go st stmts fell_ty =
     match stmts with
     | [] ->
         (* scope-exit drop check for vars bound inside this block,
-           keyed by unique binder id (C1) *)
+           keyed by unique binder id (C1). Wave P1: anchored at the
+           scope-exit (last statement) span, related to the binding. *)
         List.iter
           (fun (id, name, bspan) ->
             if
@@ -1257,13 +1312,16 @@ and check_block ctx st stmts entry_ids =
                   | Some en -> cls_of_ty ctx bspan en.v_ty = CapLinear
                   | None -> false)
             then
-              fail "LINA-E-LIN02" bspan
+              fail_ex "LINA-E-LIN02" (Option.value !last_span ~default:bspan)
                 (Printf.sprintf
                    "linear variable '%s' is dropped at scope exit without being consumed (LINA-E-LIN02); discharge it with settle_*/authorize_*/continue_state/reject"
-                   name))
+                   name)
+                ~related:[ { Cabol_backend.Diagnostic.loc = bspan;
+                             message = Printf.sprintf "'%s' is bound here" name } ])
           st.theta;
         (Fell fell_ty, st)
     | stmt :: rest -> (
+        last_span := Some stmt.s_span;
         let (out, st', stmt_ty) = check_stmt ctx st stmt in
         match out with
         | Returned | Diverged -> (out, st')
@@ -1441,10 +1499,12 @@ and check_stmt ctx st stmt =
         (fun (id, name, bspan) ->
           match env_entry_of_id s id with
           | Some en when cls_of_ty ctx bspan en.v_ty = CapLinear ->
-              fail "LINA-E-LIN03" bspan
+              fail_ex "LINA-E-LIN03" stmt.s_span
                 (Printf.sprintf
                    "linear handle '%s' is undischarged at return (LINA-E-LIN03); discharge it on every path"
                    name)
+                ~related:[ { Cabol_backend.Diagnostic.loc = bspan;
+                             message = Printf.sprintf "'%s' is bound here" name } ]
           | _ -> ())
         s.theta;
       (Returned, s, TUnit)
@@ -1458,11 +1518,13 @@ and check_stmt ctx st stmt =
           (fun (id, name, bspan) ->
             match env_entry_of_id s id with
             | Some en when cls_of_ty ctx bspan en.v_ty = CapLinear ->
-                fail "LINA-E-LIN03" bspan
+                fail_ex "LINA-E-LIN03" stmt.s_span
                   (Printf.sprintf
                      "linear handle '%s' is undischarged at reject \
                       (LINA-E-LIN03); pass it to reject"
                      name)
+                  ~related:[ { Cabol_backend.Diagnostic.loc = bspan;
+                               message = Printf.sprintf "'%s' is bound here" name } ]
             | _ -> ())
           s.theta;
         (Diverged, s, TUnit)
@@ -1607,7 +1669,9 @@ and check_match_stmt ctx st stmt scrut arms =
               | "None", [] -> s1
               | "None", _ ->
                   fail "LINA-E-TYPE01" arm.ma_span "None arm takes no binders"
-              | _ -> failwith "unreachable"
+              | _ ->
+                  let msg, help = suggest ~kind:"match arm" ~name:arm.ma_name [ "Some"; "None" ] in
+                  fail_ex "LINA-E-TYPE01" arm.ma_span msg ?help
             in
             check_block ctx s_arm arm.ma_body (theta_ids s1))
           arms
@@ -2214,8 +2278,8 @@ let check_program (prog : program) : checked =
       let rec try_purposes first_err = function
         | [] -> (
             match first_err with
-            | Some (code, sp, msg) -> fail code sp msg
-            | None -> failwith "try_purposes: no purpose")
+            | Some (code, sp, msg, help, related) -> fail_ex ?help ~related code sp msg
+            | None -> fail "LINA-E-TYPE01" f.fn_span "function has no applicable script purpose")
         | purp :: rest ->
             let ctx =
               { base_ctx with purpose = purp; ret_ty = ret; in_entry = false }
@@ -2224,9 +2288,9 @@ let check_program (prog : program) : checked =
                Some
                  (check_body ctx owner_params f.fn_params f.fn_body
                     ~require_terminal:false "function" f.fn_span)
-             with Refuse (code, sp, msg) as r ->
+             with Refuse (code, sp, msg, help, related) as r ->
                let first_err =
-                 match first_err with Some _ -> first_err | None -> Some (code, sp, msg)
+                 match first_err with Some _ -> first_err | None -> Some (code, sp, msg, help, related)
                in
                (ignore r; try_purposes first_err rest))
       in

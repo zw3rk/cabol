@@ -1,7 +1,7 @@
 open Lamada_ast
 module D = Cabol_backend.Diagnostic
 
-let refuse code sp msg = raise (Refuse (code, sp, msg))
+let refuse code sp msg = Lamada_ast.refuse code sp msg
 
 let hex_val c =
   match c with

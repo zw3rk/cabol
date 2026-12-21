@@ -3,7 +3,12 @@
 
 type span = Cabol_backend.Diagnostic.loc
 
-exception Refuse of string * span * string
+(* Wave P1: [Refuse (code, span, message, help, related)]. *)
+exception Refuse of string * span * string * string option
+  * Cabol_backend.Diagnostic.related_span list
+
+let refuse ?help ?(related = []) code sp msg =
+  raise (Refuse (code, sp, msg, help, related))
 
 let dummy_span ~path =
   { Cabol_backend.Diagnostic.filename = path; line_start = 1; col_start = 0;

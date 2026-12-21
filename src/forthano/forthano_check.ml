@@ -231,6 +231,15 @@ let diag ctx code msg sp =
       ~language_id:"forthano" ()
     :: !(ctx.diags)
 
+(* Wave P1: diagnostic with optional [~help] / [~related]. *)
+let diag_ex ?help ?related ctx code msg sp =
+  ctx.diags :=
+    D.error ~code ~message:msg ~primary:sp ?help ?related ~origin:D.Typing
+      ~language_id:"forthano" ()
+    :: !(ctx.diags)
+
+let suggest = Cabol_backend.Diagnostic_suggest.format_unknown
+
 let check_bounds ctx expected z sp =
   match expected with
   | FLov when Z.compare z Z.zero < 0 || Z.compare z lovelace_max > 0 ->
@@ -278,10 +287,25 @@ let resolve ctx expected actual sp =
              (string_of_fty expected) (string_of_fty a)) sp;
       expected
 
+let string_of_slot = function
+  | S_ty t -> string_of_fty t
+  | S_intlit z -> Z.to_string z
+  | S_hex _ -> "bytes"
+
+let string_of_stack slots =
+  "[" ^ String.concat " " (List.map string_of_slot slots) ^ "]"
+
+(** Declared [( in -- out )] picture from the word definition,
+    preserving the user's original slot spellings. *)
+let picture_of_effect eff =
+  "( " ^ String.concat " " (List.map fst eff.eff_in) ^ " -- "
+  ^ String.concat " " (List.map fst eff.eff_out) ^ " )"
+
 let join_slots ctx a b sp what =
   let mismatch () =
     diag ctx "FRTH-E-BRANCH"
-      (Printf.sprintf "%s branches disagree on a stack slot" what) sp;
+      (Printf.sprintf "%s branches disagree on a stack slot: %s vs %s"
+         what (string_of_slot a) (string_of_slot b)) sp;
     None
   in
   match (a, b) with
@@ -301,8 +325,8 @@ let join_slots ctx a b sp what =
 let join_slot_lists ctx what a b sp =
   if List.length a <> List.length b then begin
     diag ctx "FRTH-E-BRANCH"
-      (Printf.sprintf "%s branches leave different stack depths (%d vs %d)"
-         what (List.length a) (List.length b)) sp;
+      (Printf.sprintf "%s branches leave different stack depths (%d vs %d): %s vs %s"
+         what (List.length a) (List.length b) (string_of_stack a) (string_of_stack b)) sp;
     a
   end else begin
     let rec go acc = function
@@ -345,7 +369,8 @@ let stack_take ctx st n sp what =
   let len = List.length st in
   if len < n then begin
     diag ctx "FRTH-E-UNDERFLOW"
-      (Printf.sprintf "%s needs %d stack item(s), %d present" what n len) sp;
+      (Printf.sprintf "%s needs %d stack item(s), %d present: stack %s"
+         what n len (string_of_stack st)) sp;
     ([], List.init n (fun _ -> S_ty FInt))
   end else begin
     let rec split k xs disordered =
@@ -383,7 +408,7 @@ let pop_any ctx st_state n sp what =
 let peek_slot ctx st_state sp what =
   match List.rev st_state.st_stack with
   | [] ->
-      diag ctx "FRTH-E-UNDERFLOW" (what ^ " needs a non-empty stack") sp;
+      diag ctx "FRTH-E-UNDERFLOW" (what ^ " needs a non-empty stack: stack []") sp;
       S_ty FInt
   | x :: _ -> x
 
@@ -487,8 +512,10 @@ and exec_case ctx t st stmt arms default_body =
           let al = lower arm_name in
           (match List.find_opt (fun a -> a.ai_lower = al) ti.ti_arms with
           | None ->
-              diag ctx "FRTH-E-CASE"
-                (Printf.sprintf "unknown arm %s for %s" arm_name ti.ti_name) asp
+              let msg, help = suggest ~kind:"arm" ~name:arm_name
+                (List.map (fun a -> a.ai_name) ti.ti_arms) in
+              diag_ex ctx "FRTH-E-CASE"
+                (Printf.sprintf "%s for %s" msg ti.ti_name) asp ?help
           | Some arm ->
               if List.mem al !seen then
                 diag ctx "FRTH-E-CASE" ("duplicate CASE arm " ^ arm_name) asp;
@@ -552,7 +579,8 @@ and exec_do ctx t st stmt limit body =
       diag ctx "FRTH-E-RSTACK" "DO loop body must preserve return stack" sp;
     if List.length out.st_stack <> List.length entry.st_stack then
       diag ctx "FRTH-E-LOOP"
-        "DO loop body must be stack-invariant at the loop head" sp;
+        (Printf.sprintf "DO loop body must be stack-invariant at the loop head: entry stack %s, loop-exit stack %s"
+           (string_of_stack entry.st_stack) (string_of_stack out.st_stack)) sp;
     let joined_ret =
       if List.length out.st_ret = List.length entry.st_ret then begin
         let rec go acc = function
@@ -631,7 +659,9 @@ and exec_fold ctx t st stmt kind body =
     if List.length out.st_ret <> List.length entry.st_ret then
       diag ctx "FRTH-E-RSTACK" "fold body must preserve return stack" sp;
     if List.length out.st_stack <> List.length entry.st_stack then
-      diag ctx "FRTH-E-LOOP" "fold body must be stack-invariant" sp;
+      diag ctx "FRTH-E-LOOP"
+        (Printf.sprintf "fold body must be stack-invariant: entry stack %s, fold-exit stack %s"
+           (string_of_stack entry.st_stack) (string_of_stack out.st_stack)) sp;
     let joined_stack =
       if List.length out.st_stack = List.length entry.st_stack then
         join_slot_lists ctx "FOLD" entry.st_stack out.st_stack sp
@@ -795,13 +825,22 @@ and exec_word ctx t st w sp =
     Some (push_slots ctx st1 [ S_ty FBool ] sp)
   end else if ln = "=" || ln = "<>" then begin
     let (st1, taken) = pop_any ctx st 2 sp what in
+    (* Wave P1: [=] does not go through [join_slots] (that emitted a
+       misleading FRTH-E-BRANCH); a clean type-mismatch instead. *)
     (match taken with
     | [ a; b ] ->
-        (match join_slots ctx a b sp what with
-        | Some _ -> ()
-        | None ->
-            diag ctx "FRTH-E-TYPE-MIX"
-              (Printf.sprintf "%s needs operands of one nominal type" what) sp)
+        let compatible =
+          match (a, b) with
+          | S_ty x, S_ty y -> equal_fty x y
+          | S_intlit _, S_ty t | S_ty t, S_intlit _ -> fty_is_intlike t
+          | S_hex _, S_ty t | S_ty t, S_hex _ -> fty_is_byteslike t
+          | S_intlit _, S_intlit _ | S_hex _, S_hex _ -> true
+          | S_intlit _, S_hex _ | S_hex _, S_intlit _ -> false
+        in
+        if not compatible then
+          diag ctx "FRTH-E-TYPE-MIX"
+            (Printf.sprintf "%s needs operands of one nominal type: expected %s, found %s"
+               what (string_of_slot a) (string_of_slot b)) sp
     | _ -> ());
     Some (push_slots ctx st1 [ S_ty FBool ] sp)
   end else if ln = "0=" then begin
@@ -820,7 +859,7 @@ and exec_word ctx t st w sp =
     let (st1, _) = pop_expect ctx st [ FBool ] sp what in
     Some (push_slots ctx st1 [ S_ty FBool ] sp)
   end else if starts_with ln ">" && String.length ln > 1 then
-    exec_projection ctx t st ln sp
+    exec_projection ctx t st w sp
   else if starts_with ln "decode-" then begin
     let plen = String.length "decode-" in
     let type_lower =
@@ -864,8 +903,17 @@ and exec_word ctx t st w sp =
             let (st1, _) = pop_expect ctx st wi.wi_in sp what in
             Some (push_slots ctx st1 (List.map (fun o -> S_ty o) wi.wi_out) sp)
         | None ->
-            diag ctx "FRTH-E-NAME"
-              (Printf.sprintf "unknown word %s (words must be defined before use)" w) sp;
+            let prims = List.filter_map (fun n ->
+              if Option.is_some (prim_effect n) then Some n else None)
+              [ "signed-by?";"paid-to";"tx-inputs";"tx-outputs";"mint-qty";
+                "blake2b-256";"sha2-256";"own-policy";"constr";"dup";"drop";
+                "swap";"over" ] in
+            let known = prims @ Hashtbl.fold (fun k _ acc -> k :: acc) t.ck_words []
+              @ List.map (fun (n, _, _) -> n) t.ck_params in
+            let msg, help = suggest ~kind:"word" ~name:w known in
+            let help = match help with Some _ as h -> h | None ->
+              Some (Printf.sprintf "%s (words must be defined before use)" msg) in
+            diag_ex ctx "FRTH-E-NAME" msg sp ?help;
             Some st)
   end
 
@@ -907,12 +955,25 @@ and exec_juggling ctx st ln sp =
       (match t with [ a; c; d; e ] -> push_slots ctx b [ d; e; a; c ] sp | _ -> b)
   | _ -> st
 
-and exec_projection ctx t st ln sp =
+and exec_projection ctx t st w sp =
+  let ln = lower w in
   let field_lower = String.sub ln 1 (String.length ln - 1) in
   match projection_candidates t field_lower with
   | [] ->
-      diag ctx "FRTH-E-NAME"
-        (Printf.sprintf "unknown projection word %s" ln) sp;
+      let field_name =
+        if String.length w > 1 then String.sub w 1 (String.length w - 1) else w in
+      let known =
+        List.concat_map (fun (_, xs) ->
+          List.map (fun (r, _, _) -> ">" ^ r) xs) !(t.ck_projections) in
+      let msg, help = suggest ~case_insensitive:false ~kind:"projection word"
+        ~name:w (known @ [ ">" ^ field_name ]) in
+      (* Wave P1: preserve the user's original spelling (e.g. >SELLER). *)
+      diag_ex ctx "FRTH-E-NAME"
+        (Printf.sprintf "unknown projection word %s" w) sp
+        ~help:(match help with
+          | Some h -> h
+          | None -> (match msg with
+              | m when m <> "" -> m | _ -> "no such projection field"));
       Some st
   | candidates ->
       let tos = peek_slot ctx st sp "projection" in
@@ -923,12 +984,14 @@ and exec_projection ctx t st ln sp =
               let (st1, _) = pop_any ctx st 1 sp "projection" in
               Some (push_slots ctx st1 [ S_ty ft ] sp)
           | None ->
+              let rec_name =
+                match find_type t rec_lower with Some i -> i.ti_name | None -> rec_lower in
               diag ctx "FRTH-E-TYPE"
-                (Printf.sprintf "%s does not project a field of %s" ln rec_lower) sp;
+                (Printf.sprintf "%s does not project a field of %s" w rec_name) sp;
               Some st)
       | _ ->
           diag ctx "FRTH-E-TYPE"
-            (Printf.sprintf "%s needs a record on top of stack" ln) sp;
+            (Printf.sprintf "%s needs a record on top of stack" w) sp;
           Some st)
 
 (* ---------- type-name resolution & registry ---------- *)
@@ -990,7 +1053,11 @@ let rec parse_ty_name ctx t name sp : fty =
             FData)
       end else if Option.is_some (find_type t s) then FNamed s
       else begin
-        diag ctx "FRTH-E-TYPE" (Printf.sprintf "unknown type %s" name) sp;
+        let known = [ "int";"lov";"bps";"posix";"bool";"bytes";"pkh";"policy";
+                      "asset";"hash32";"script-hash";"data";"unit" ]
+          @ Hashtbl.fold (fun k _ acc -> k :: acc) t.ck_types [] in
+        let msg, help = suggest ~kind:"type" ~name known in
+        diag_ex ctx "FRTH-E-TYPE" msg sp ?help;
         FData
       end
 
@@ -1364,19 +1431,31 @@ let check_source ~path source =
           (match exec_seq ctx t (Some init) wd.wd_body with
           | None -> ()
           | Some out ->
+              let sig_related =
+                [ { D.loc = wd.wd_span; message =
+                      Printf.sprintf "declared effect %s here" (picture_of_effect wd.wd_effect) } ] in
               (let (base, _) =
-                 pop_expect ctx out outs wd.wd_span
-                   ("exit of " ^ wd.wd_name)
+                 pop_expect ctx out outs wd.wd_end_span
+                   ("exit of " ^ wd.wd_name
+                    ^ ": declared " ^ picture_of_effect wd.wd_effect
+                    ^ ", actual stack " ^ string_of_stack out.st_stack)
                in
                if base.st_stack <> [] then
-                 diag ctx "FRTH-E-EFFECT"
+                 diag_ex ctx "FRTH-E-EFFECT"
                    (Printf.sprintf
-                      "word %s leaves %d extra stack item(s) beyond its declared effect"
-                      wd.wd_name (List.length base.st_stack)) wd.wd_span;
+                      "word %s leaves %d extra stack item(s) beyond its declared effect %s: actual stack %s"
+                      wd.wd_name (List.length base.st_stack)
+                      (picture_of_effect wd.wd_effect)
+                      (string_of_stack out.st_stack))
+                   wd.wd_end_span ~related:sig_related
+                   ~help:(Printf.sprintf "word must exit with stack %s to match its declared effect %s"
+                            (string_of_stack (List.map (fun t -> S_ty t) outs))
+                            (picture_of_effect wd.wd_effect));
                if out.st_ret <> [] then
-                 diag ctx "FRTH-E-RSTACK"
-                   (Printf.sprintf "word %s exits with a non-empty return stack"
-                      wd.wd_name) wd.wd_span));
+                 diag_ex ctx "FRTH-E-RSTACK"
+                   (Printf.sprintf "word %s exits with a non-empty return stack %s"
+                      wd.wd_name (string_of_stack out.st_ret))
+                   wd.wd_end_span ~related:sig_related));
           ctx.cur_word := "";
           if not (Hashtbl.mem t.ck_words ln) then
             Hashtbl.replace t.ck_words ln wi)
@@ -1394,15 +1473,23 @@ let check_source ~path source =
               let need_in =
                 match purp with Spending -> 2 | _ -> 1
               in
+              let picture =
+                match wi.wi_def with
+                | Some wd -> picture_of_effect wd.wd_effect
+                | None ->
+                    "( " ^ String.concat " " (List.map string_of_fty wi.wi_in)
+                    ^ " -- " ^ String.concat " " (List.map string_of_fty wi.wi_out) ^ " )" in
               if List.length wi.wi_in <> need_in then
                 diag ctx "FRTH-E-EFFECT"
                   (Printf.sprintf
-                     "ENTRY %s word %s must take %d input(s) (got %d)"
+                     "ENTRY %s word %s must take %d input(s) (got %d): declared %s"
                      (string_of_purpose purp) wn need_in
-                     (List.length wi.wi_in)) esp;
+                     (List.length wi.wi_in) picture) esp;
               if wi.wi_out <> [ FBool ] then
                 diag ctx "FRTH-E-EFFECT"
-                  (Printf.sprintf "ENTRY word %s must return exactly ( bool )" wn)
+                  (Printf.sprintf
+                     "ENTRY word %s must return exactly ( bool ): declared %s, actual stack [%s]"
+                     wn picture (String.concat " " (List.map string_of_fty wi.wi_out)))
                   esp));
       (List.rev !diags, Some t)
 

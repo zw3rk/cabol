@@ -190,6 +190,13 @@ let rec parse_seq p stops =
     | Some t -> (
         match word_lower t with
         | Some w when List.mem w stops -> ()
+        | Some w when List.mem ";" stops
+                      && List.mem w [ "entry"; "record"; "variant"; "enum"; "param"; ":"; "invariant" ] ->
+            (* Wave P1: a top-level starter inside a word body means the
+               closing [;] is missing — one crisp diagnostic, no cascade. *)
+            raise (Refuse ("FRTH-E-PARSE", t.tok_span,
+                             Printf.sprintf "missing ';' to close word definition before %s"
+                               (String.uppercase_ascii w)))
         | _ -> (
             match t.tok with
             | TParen _ -> ignore (next p); loop ()
@@ -316,9 +323,10 @@ let parse_word_def p colon_sp =
   let (name, _name_sp) = next_word p "word name after :" in
   let eff = parse_effect p in
   let body = parse_seq p [ ";" ] in
+  let semi_sp = cur_span p in
   ignore (expect_word p ";");
   { wd_name = name; wd_lower = lower name; wd_effect = eff; wd_body = body;
-    wd_span = colon_sp }
+    wd_span = colon_sp; wd_end_span = semi_sp }
 
 
 let show_token = function

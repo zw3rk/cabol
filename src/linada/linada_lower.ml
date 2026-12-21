@@ -6,7 +6,7 @@ open Linada_ast
 module IR = Cabol_backend.Cardano_ir
 module D = Cabol_backend.Diagnostic
 
-let refuse code sp msg = raise (Refuse (code, sp, msg))
+let refuse code sp msg = Linada_ast.refuse code sp msg
 
 let sanitize s =
   let buf = Buffer.create (String.length s * 2) in
@@ -563,11 +563,11 @@ let own_ir_of_arg _lctx env arg sp =
   | EVar n -> (
       match lookup_env env n with
       | Some en -> en.ir_name
-      | None -> refuse "LINA-E-INTERNAL" sp ("unbound OwnInput variable '" ^ n ^ "'"))
+      | None -> refuse "LINA-E-TYPE01" sp ("unbound OwnInput variable '" ^ n ^ "'"))
   | EUnop (Borrow, { e_kind = EVar n; _ }) -> (
       match lookup_env env n with
       | Some en -> en.ir_name
-      | None -> refuse "LINA-E-INTERNAL" sp ("unbound OwnInput variable '" ^ n ^ "'"))
+      | None -> refuse "LINA-E-TYPE01" sp ("unbound OwnInput variable '" ^ n ^ "'"))
   | _ -> refuse "LINA-E-INTERNAL" sp "OwnInput argument must be a variable"
 
 let own_output_ir lctx env arg sp =
@@ -984,7 +984,7 @@ and lower_call lctx env _e sp hint f args =
           | "minted_qty" ->
               let a = lower_args lctx env args [ IR.THash28; IR.TAssetName ] in
               (IR.EMintQty (List.nth a 0, List.nth a 1, sp), IR.TInt, TInt)
-          | _ -> refuse "LINA-E-INTERNAL" sp ("unknown tx method '" ^ m ^ "'"))
+          | _ -> refuse "LINA-E-TYPE01" sp ("unknown tx method '" ^ m ^ "'"))
       | _ -> (
           let (bi, bw, bl) = lower_expr lctx env base IR.TOpaqueData in
           ignore bw;
@@ -1017,15 +1017,15 @@ and lower_call lctx env _e sp hint f args =
                     TInt )
               | "own_script_input_count" ->
                   (own_script_input_count_expr lctx sp, IR.TInt, TInt)
-              | _ -> refuse "LINA-E-INTERNAL" sp ("unknown accessor '" ^ m ^ "'"))
+              | _ -> refuse "LINA-E-TYPE01" sp ("unknown accessor '" ^ m ^ "'"))
           | TNamed "LinearValue" -> (
               match m with
               | "lovelace" -> (IR.EValueLovelace (bi, sp), IR.TInt, TInt)
               | "token_qty" ->
                   let a = lower_args lctx env args [ IR.THash28; IR.TAssetName ] in
                   (IR.EValueQty (bi, List.nth a 0, List.nth a 1, sp), IR.TInt, TInt)
-              | _ -> refuse "LINA-E-INTERNAL" sp ("unknown accessor '" ^ m ^ "'"))
-          | _ -> refuse "LINA-E-INTERNAL" sp ("unknown method '" ^ m ^ "'")))
+              | _ -> refuse "LINA-E-TYPE01" sp ("unknown accessor '" ^ m ^ "'"))
+          | _ -> refuse "LINA-E-TYPE01" sp ("unknown method '" ^ m ^ "'")))
   | EVar name -> (
       match name with
       | "reject" ->
@@ -1352,8 +1352,8 @@ and lower_call lctx env _e sp hint f args =
                   ( IR.EMakeVariant (wire_ty lctx (TNamed vn), tag, irs, sp),
                     wire_ty lctx (TNamed vn),
                     TNamed vn )
-              | _ -> refuse "LINA-E-INTERNAL" sp ("unknown call to '" ^ name ^ "'"))))
-  | _ -> refuse "LINA-E-INTERNAL" sp "expression is not callable at lowering"
+              | _ -> refuse "LINA-E-TYPE01" sp ("unknown call to '" ^ name ^ "'"))))
+  | _ -> refuse "LINA-E-TYPE01" sp "expression is not callable"
 
 and is_reject_expr = function
   | { e_kind = ECall ({ e_kind = EVar "reject"; _ }, _); _ } -> true
@@ -2502,9 +2502,9 @@ let compile_source ?requested_optimization ?params_sidecar ?debug_labels
             in
             Cabol_backend.Cardano_ir_lower.compile ?requested_optimization
               ?params ?debug_labels ?cabol_checks config prog))
-  with Refuse (code, sp, msg) ->
+  with Refuse (code, sp, msg, help, related) ->
     Error
       [
-        D.error ~code ~message:msg ~primary:sp ~origin:(origin_of_code code)
-          ~language_id:"linada" ();
+        D.error ~code ~message:msg ~primary:sp ?help ~related
+          ~origin:(origin_of_code code) ~language_id:"linada" ();
       ]

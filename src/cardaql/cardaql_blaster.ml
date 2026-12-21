@@ -52,7 +52,7 @@ let run argv =
         Printf.printf "Wrote Blaster obligations to %s (not yet proved)\n" args.ba_output_dir;
         0
       with
-      | A.Refuse (code, span, message) ->
-          prerr_endline (B.Diagnostic.to_string (B.Diagnostic.error ~code ~primary:span ~message ())); 1
+      | A.Refuse (code, span, message, help) ->
+          prerr_endline (B.Diagnostic.to_string (B.Diagnostic.error ~code ~primary:span ~message ?help ())); 1
       | Failure message | Sys_error message ->
           prerr_endline ("cardaql blaster: " ^ message); 1

@@ -110,6 +110,9 @@ type word_def = {
   wd_effect : stack_effect;
   wd_body : stmt list;
   wd_span : span;
+  (* Wave P1: span of the closing [;] so word-exit errors anchor
+      there with [~related] back to the [:] signature line. *)
+  wd_end_span : span;
 }
 
 type purpose =

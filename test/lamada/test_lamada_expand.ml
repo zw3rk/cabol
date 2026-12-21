@@ -19,7 +19,7 @@ let expect_refuse_code code src =
   (try
      ignore (expand_src src);
      assert_failure ("expected refusal " ^ code)
-   with A.Refuse (c, _sp, _msg) -> assert_equal code c)
+   with A.Refuse (c, _sp, _msg, _, _) -> assert_equal code c)
 
 let rec find_calls name = function
   | { A.sx_node = A.SList (h :: args); _ } ->
@@ -174,7 +174,7 @@ let test_fanout_bomb _ =
   (try
      ignore (expand_src src);
      assert_failure "fan-out bomb must be refused"
-   with A.Refuse (c, _sp, _msg) ->
+   with A.Refuse (c, _sp, _msg, _, _) ->
      assert_equal "LAMA-E-MACRO-FUEL" c;
      assert_bool "bomb refused fast" (Sys.time () -. t0 < 5.0))
 
@@ -186,7 +186,7 @@ let test_self_expanding _ =
                (define-syntax-rule (loop x) (loop x))
                (define (f) (loop 1))) |});
      assert_failure "self-expanding macro must terminate by budget"
-   with A.Refuse (c, _sp, _msg) ->
+   with A.Refuse (c, _sp, _msg, _, _) ->
      assert_bool "fuel or depth"
        (c = "LAMA-E-MACRO-FUEL" || c = "LAMA-E-MACRO-DEPTH"))
 
@@ -339,7 +339,7 @@ let test_crit3_doubling _ =
   (try
      ignore (expand_src src);
      assert_failure "doubling bomb must be refused"
-   with A.Refuse (c, _sp, _msg) ->
+   with A.Refuse (c, _sp, _msg, _, _) ->
      assert_bool "budget refusal"
        (String.length c >= 10 && String.sub c 0 10 = "LAMA-E-MAC");
      assert_bool "bomb refused fast" (Sys.time () -. t0 < 5.0))

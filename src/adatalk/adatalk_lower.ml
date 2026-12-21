@@ -16,7 +16,7 @@ module IR = Cabol_backend.Cardano_ir
 module D = Cabol_backend.Diagnostic
 module Ck = Adatalk_check
 
-let refuse code sp msg = raise (Refuse (code, sp, msg))
+let refuse code sp msg = Adatalk_ast.refuse code sp msg
 
 let mono_budget = 4096
 
@@ -2590,17 +2590,16 @@ let program_of_checked ck =
         [ D.error ~code:"TALK-E-LOWER" ~primary:prog.prog_span
             ~origin:D.Lowering ~language_id:"adatalk"
             ~message:
-              "lowering emitted a forbidden node (EHalt/EListMem/fallback \
-               EReject)" () ]
+              "lowering produced an unsupported construct" () ]
     else
       (match IR.validate program with
       | Ok () -> Ok program
       | Error ds -> Error ds)
   with
-  | Refuse (code, sp, msg) ->
+  | Refuse (code, sp, msg, help, related) ->
       Error
-        [ D.error ~code ~message:msg ~primary:sp ~origin:D.Lowering
-            ~language_id:"adatalk" () ]
+        [ D.error ~code ~message:msg ~primary:sp ?help ~related
+            ~origin:D.Lowering ~language_id:"adatalk" () ]
 
 let shape_of_wire = function
   | IR.THash28 ->

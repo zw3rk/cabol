@@ -4,7 +4,12 @@
     references ([SDefRef]) at the macro-definition site. *)
 type span = Cabol_backend.Diagnostic.loc
 
-exception Refuse of string * span * string
+exception Refuse of string * span * string * string option
+  * Cabol_backend.Diagnostic.related_span list
+
+val refuse :
+  ?help:string -> ?related:Cabol_backend.Diagnostic.related_span list ->
+  string -> span -> string -> 'a
 
 val language_id : string
 val lovelace_max : Z.t
@@ -24,6 +29,7 @@ and sx = {
   sx_node : sx_node;
   sx_span : span;
   sx_scopes : int list;
+  sx_def_span : span option;
 }
 
 val mk : ?scopes:int list -> span -> sx_node -> sx

@@ -40,7 +40,7 @@ let tokenize ~path source =
       col_end = !col;
     }
   in
-  let fail_at l c code msg = raise (Refuse (code, location l c, msg)) in
+  let fail_at l c code msg = raise (Refuse (code, location l c, msg, None, [])) in
   let rec spaces () =
     match peek 0 with
     | Some (' ' | '\t' | '\r' | '\n') -> advance (); spaces ()

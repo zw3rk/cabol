@@ -22,14 +22,23 @@ type state = {
   pack_pragmas : (Loc.t * string) list;
 }
 
-let fail ?(code = "UPLCC-V2-E3001") at message =
-  raise (Parse_error (D.error ~code ~message ~primary:at ~origin:D.Parser ~language_id:"uplc_c_v2" ()))
+let fail ?(code = "UPLCC-V2-E3001") ?help at message =
+  raise (Parse_error (D.error ~code ~message ~primary:at ?help ~origin:D.Parser ~language_id:"uplc_c_v2" ()))
 let peek s = s.tokens.(min s.pos (Array.length s.tokens - 1))
 let at s = (peek s).L.at
 let take s = let t = peek s in s.pos <- s.pos + 1; t
 let is s spelling = match (peek s).L.kind with L.Id x | L.Symbol x -> x = spelling | _ -> false
 let accept s spelling = if is s spelling then (ignore (take s); true) else false
-let expect s spelling = if not (accept s spelling) then fail (at s) ("Expected '" ^ spelling ^ "'")
+let found_token s = match (peek s).L.kind with
+  | L.Id x -> "'" ^ x ^ "'"
+  | L.Integer z -> "'" ^ Z.to_string z ^ "'"
+  | L.Float _ -> "a floating-point literal"
+  | L.Str _ -> "a string literal"
+  | L.Symbol x -> "'" ^ x ^ "'"
+  | L.Eof -> "end of input"
+let expect s spelling =
+  if not (accept s spelling) then
+    fail (at s) (Printf.sprintf "expected '%s', found %s" spelling (found_token s))
 (* The shared lexer merges adjacent closers into the []] attribute
    token, so [a[b[i]]] lexes with one []]] token. Splitting it here
    lets nested subscripts parse: consume the first bracket virtually
@@ -781,30 +790,58 @@ let top_declaration s : declaration list =
 
 (* [clang -E] output can carry foreign [#pragma] directives the shared
    preprocessor does not know (PureDOOM emits MSVC-style
-   [#pragma warning(...)]). The v2 frontend drops pragma lines whose
-   directive word is not one the shared preprocessor handles, keeping
-   line numbers intact; the Cardano V3 frontend is unaffected. *)
-let drop_unknown_pragmas source =
+   [#pragma warning(...)], [#pragma comment(...)],
+   [#pragma implementation ...]). Wave P1: clearly-foreign pragmas are
+   still dropped (keeping line numbers intact), but unknown pragmas in
+   the uplC vocabulary — including typos of known kinds — are refused
+   with a did-you-mean suggestion instead of being silently dropped. *)
+let foreign_pragmas =
+  [ "warning"; "comment"; "implementation"; "GCC"; "clang"; "once";
+    "STDC"; "push_macro"; "pop_macro"; "region"; "endregion"; "message";
+    "push"; "pop"; "omp"; "ident"; "sccs"; "copyright" ]
+
+let drop_unknown_pragmas ~filename source =
   let known = [ "target"; "blaster"; "test"; "pack" ] in
   let lines = String.split_on_char '\n' source in
   let buf = Buffer.create (String.length source) in
   let first = ref true in
-  List.iter
-    (fun line ->
+  List.iteri
+    (fun idx line ->
       if not !first then Buffer.add_char buf '\n';
       first := false;
       let trimmed = String.trim line in
+      let pragma_word =
+        if String.starts_with ~prefix:"#pragma" trimmed then begin
+          let rest = String.trim (String.sub trimmed 7 (String.length trimmed - 7)) in
+          let endw = ref 0 in
+          while !endw < String.length rest
+                && (let c = rest.[!endw] in
+                    (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c = '_') do
+            incr endw
+          done;
+          Some (String.sub rest 0 !endw)
+        end else None in
+      (match pragma_word with
+       | Some word when not (List.mem word known) && not (List.mem word foreign_pragmas) ->
+           let at : Loc.t =
+             { filename; line_start = idx + 1; line_end = idx + 1;
+               col_start = 0; col_end = String.length word + 8 } in
+           let suggestion =
+             Cabol_backend.Diagnostic_suggest.did_you_mean word known in
+           let msg, help =
+             match suggestion with
+             | Some sug ->
+                 (Printf.sprintf "unknown #pragma: %s; did you mean '%s'?" word sug,
+                  Some "known pragmas: target, blaster, test, pack")
+             | None ->
+                 (Printf.sprintf "unknown #pragma: %s" word,
+                  Some "known pragmas: target, blaster, test, pack") in
+           fail ?help at msg
+       | _ -> ());
       let drop =
-        String.starts_with ~prefix:"#pragma" trimmed
-        && (let rest = String.trim (String.sub trimmed 7 (String.length trimmed - 7)) in
-            let endw = ref 0 in
-            while !endw < String.length rest
-                  && (let c = rest.[!endw] in
-                      (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c = '_') do
-              incr endw
-            done;
-            not (List.mem (String.sub rest 0 !endw) known))
-      in
+        match pragma_word with
+        | Some word -> List.mem word foreign_pragmas
+        | None -> false in
       if drop then () else Buffer.add_string buf line)
     lines;
   Buffer.contents buf
@@ -859,7 +896,11 @@ let fix_leading_dot_floats source =
   Buffer.contents buf
 
 let parse ~filename ?include_dirs source =
-  let source = fix_leading_dot_floats (drop_unknown_pragmas source) in
+  let source_ref = try Ok (drop_unknown_pragmas ~filename source) with Parse_error d -> Error d in
+  match source_ref with
+  | Error d -> Error d
+  | Ok source ->
+  let source = fix_leading_dot_floats source in
   match Uplc_c_preprocess.preprocess ~filename ?include_dirs source with
   | Error d -> Error d
   | Ok processed ->
