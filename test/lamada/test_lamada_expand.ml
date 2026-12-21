@@ -229,16 +229,56 @@ let test_crit2_hygiene _ =
   let text = pp_decls decls in
   assert_bool "let RHS uses outer y (not renamed binder)"
     (contains text "(+ 5 1)" && not (contains text "(+ lama$"));
-  (* let* sequential threading inside template *)
+  (* let* sequential threading inside template (NEW-CRIT-2): binder
+     gensyms, the second RHS reference, and the body reference must
+     all agree pairwise. *)
   let decls2 = expand_src {|
     (module t
       (define-syntax-rule (seq y) (let* ((a y) (b (+ a 1))) b))
       (define (f) (seq 7))) |} in
   let text2 = pp_decls decls2 in
   assert_bool "let* sequential" (contains text2 "(let*");
-  (* sequential reference: second RHS mentions first binder name (renamed pair equal) *)
-  let lets = List.concat_map find_lets decls2 in
-  ignore lets;
+  let rec find_letstars = function
+    | { A.sx_node = A.SList (h :: binds :: body); _ } when A.name_of h = Some "let*" ->
+        (binds, body)
+        :: (List.concat_map find_letstars body
+            @ List.concat_map find_letstars
+                (match A.list_of binds with Some bs -> bs | None -> []))
+    | { A.sx_node = A.SList xs; _ } -> List.concat_map find_letstars xs
+    | _ -> []
+  in
+  let letstars = List.concat_map find_letstars decls2 in
+  assert_bool "expanded let* found" (letstars <> []);
+  let (binds2, body2) = List.hd letstars in
+  let bind_list = match A.list_of binds2 with Some bs -> bs | None -> [] in
+  let binder_of b =
+    match A.list_of b with
+    | Some (nm :: _) -> (match A.name_of nm with Some n -> n | None -> "")
+    | _ -> ""
+  in
+  let rhs_of b =
+    match A.list_of b with Some (_ :: rhs) -> rhs | _ -> []
+  in
+  assert_bool "let* has two binders" (List.length bind_list = 2);
+  let gensym_a = binder_of (List.nth bind_list 0) in
+  let gensym_b = binder_of (List.nth bind_list 1) in
+  assert_bool "binders are distinct gensyms"
+    (gensym_a <> "" && gensym_b <> "" && gensym_a <> gensym_b
+     && contains gensym_a "lama$" && contains gensym_b "lama$");
+  let rec idents_in acc sx =
+    match sx.A.sx_node with
+    | A.SIdent n | A.SDefRef n -> n :: acc
+    | A.SList xs -> List.fold_left idents_in acc xs
+    | _ -> acc
+  in
+  let second_rhs_idents = List.fold_left idents_in [] (rhs_of (List.nth bind_list 1)) in
+  assert_bool "second RHS references first binder gensym"
+    (List.mem gensym_a second_rhs_idents);
+  let body_idents = List.fold_left idents_in [] body2 in
+  assert_bool "body references second binder gensym"
+    (List.mem gensym_b body_idents);
+  assert_bool "body does not reference first binder gensym"
+    (not (List.mem gensym_a body_idents));
   (* macro-to-macro under use-site shadow still expands (SDefRef before bound) *)
   let decls3 = expand_src {|
     (module t
@@ -247,12 +287,21 @@ let test_crit2_hygiene _ =
       (define (f) (let ((m1 (lambda (z) 999))) (m2 10)))) |} in
   let text3 = pp_decls decls3 in
   assert_bool "macro-to-macro expands despite shadow" (contains text3 "(+ 10 1)");
-  (* syntax-rules literal referenced in template does not crash *)
+  (* syntax-rules literal referenced in template expands to the literal *)
   let decls4 = expand_src {|
     (module t
       (define-syntax sw (syntax-rules (lit) ((_ lit) lit) ((_ other) 2)))
       (define (f) (sw lit))) |} in
-  ignore decls4;
+  assert_bool "literal clause template is the literal"
+    (contains (pp_decls decls4) "(f) lit");
+  (* NEW-MED-1: pattern head bound as pattern variable must not break
+     matching ((m m) invoked as (m 5)) *)
+  let decls_mm = expand_src {|
+    (module t
+      (define-syntax-rule (m m) (+ m 1))
+      (define (f) (m 5))) |} in
+  assert_bool "(m m) matches and substitutes argument"
+    (contains (pp_decls decls_mm) "(+ 5 1)");
   (* zero-rep ellipsis *)
   let decls5 = expand_src {|
     (module t

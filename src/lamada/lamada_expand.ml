@@ -314,11 +314,10 @@ let alpha_rename ?budget tmpl patvar_names =
                       | _ -> None)
                     binds
                 in
-                let renames_body = add_renames binder_names renames in
-                let binds' =
+                let (binds', body_renames) =
                   if name_of h = Some "let*" then begin
                     let rec go_binds acc_renames = function
-                      | [] -> []
+                      | [] -> ([], acc_renames)
                       | b :: tl -> (
                           match list_of b with
                           | Some (nm :: rhs) ->
@@ -328,30 +327,37 @@ let alpha_rename ?budget tmpl patvar_names =
                                  | Some bn -> add_renames [bn] acc_renames
                                  | None -> acc_renames)
                               in
-                              mk b.sx_span
-                                (SList (rename_binder acc' patvar_names nm :: rhs'))
-                              :: go_binds acc' tl
-                          | _ -> go acc_renames b :: go_binds acc_renames tl)
+                              let (tl', final_renames) = go_binds acc' tl in
+                              (mk b.sx_span
+                                 (SList (rename_binder acc' patvar_names nm :: rhs'))
+                               :: tl', final_renames)
+                          | _ ->
+                              let (tl', final_renames) = go_binds acc_renames tl in
+                              (go acc_renames b :: tl', final_renames))
                     in
                     go_binds renames binds
                   end else begin
+                    let renames_body = add_renames binder_names renames in
                     let rhs_renames =
                       if name_of h = Some "letrec" then renames_body else renames
                     in
-                    List.map
-                      (fun b ->
-                        match list_of b with
-                        | Some (nm :: rhs) ->
-                            let rhs' = List.map (go rhs_renames) rhs in
-                            mk b.sx_span
-                              (SList (rename_binder renames_body patvar_names nm :: rhs'))
-                        | _ -> go renames b)
-                      binds
+                    let binds' =
+                      List.map
+                        (fun b ->
+                          match list_of b with
+                          | Some (nm :: rhs) ->
+                              let rhs' = List.map (go rhs_renames) rhs in
+                              mk b.sx_span
+                                (SList (rename_binder renames_body patvar_names nm :: rhs'))
+                          | _ -> go renames b)
+                        binds
+                    in
+                    (binds', renames_body)
                   end
                 in
                 mk t.sx_span
                   (SList
-                     (h :: mk t.sx_span (SList binds') :: List.map (go renames_body) body)))
+                     (h :: mk t.sx_span (SList binds') :: List.map (go body_renames) body)))
             | _ -> go_list renames t)
         | Some "match" -> (
             match rest with
@@ -558,7 +564,15 @@ let expand_decls decls =
           let matched =
             List.find_map
               (fun clause ->
-                match match_pat ~budget ~literals:clause.literals ~bound clause.pat whole [] with
+                let pat' =
+                  match clause.pat.sx_node with
+                  | SList (_head :: pat_args) ->
+                      { clause.pat with
+                        sx_node =
+                          SList (ident clause.pat.sx_span "_" :: pat_args) }
+                  | _ -> clause.pat
+                in
+                match match_pat ~budget ~literals:clause.literals ~bound pat' whole [] with
                 | Some bindings -> Some (clause, bindings)
                 | None -> None)
               m.m_clauses

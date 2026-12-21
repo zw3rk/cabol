@@ -8,6 +8,7 @@ let sp_of sx = sx.sx_span
 
 type env_entry =
   | LVar of { ty : IR.ty; ir : IR.expr; raw : IR.expr option }
+  | LTopVal of { ty : IR.ty; ir : IR.expr; raw : IR.expr option }
   | LFun of {
       lf_params : (string * IR.ty) list;
       lf_param_sxs : sx list;
@@ -107,18 +108,28 @@ and lower_ident lctx env sx n =
   match lookup env n with
   | Some (LVar { ir = IR.EVar (v, _); _ }) -> IR.EVar (v, (sp_of sx))
   | Some (LVar { ir; _ }) -> ir
+  | Some (LTopVal { ir = IR.EVar (v, _); _ }) -> IR.EVar (v, (sp_of sx))
+  | Some (LTopVal { ir; _ }) -> ir
   | Some (LFun _) | Some (LTopFn _) ->
       IR.EReject (wire_of_sx lctx sx, "lamada: function used as value", (sp_of sx))
   | None -> lower_0ary lctx sx n
 
-and lower_defref lctx _env sx n =
-  (* definition-site: resolve only in top environment *)
-  match lookup (param_env lctx) n with
-  | Some (LVar { ir; _ }) -> ir
-  | _ -> (
-      match top_value_entry lctx n with
-      | Some ir -> ir
-      | None -> lower_0ary lctx sx n)
+and lower_defref lctx env sx n =
+  (* definition-site: resolve top-level values/params only; local
+     binders in [env] never capture a definition-site reference. *)
+  (match lookup env n with
+   | Some (LTopVal { ir; _ }) -> Some ir
+   | _ -> None)
+  |> (fun top_val ->
+       match top_val with
+       | Some ir -> ir
+       | None -> (
+           match lookup (param_env lctx) n with
+           | Some (LVar { ir; _ }) -> ir
+           | _ -> (
+               match top_value_entry lctx n with
+               | Some ir -> ir
+               | None -> lower_0ary lctx sx n)))
 
 and lower_0ary lctx sx n =
   let sp = (sp_of sx) in
@@ -152,27 +163,66 @@ and is_value_def_fn (f : Lamada_check.fn_info) =
       | _ -> true)
   | None -> false
 
+and mentions_value_name name sx =
+  let rec go sx =
+    match sx.sx_node with
+    | SIdent n -> n = name
+    | SDefRef n -> n = name
+    | SList xs -> List.exists go xs
+    | _ -> false
+  in
+  go sx
+
+and topo_value_defs lctx =
+  (* Value definitions in dependency-first order (NEW-CRIT-4). Cycles
+     are refused by the checker (LAMA-E-RECURSION in collect_fns); on
+     a residual cycle the def is emitted once anyway. *)
+  let defs =
+    List.filter is_value_def_fn lctx.ck.Lamada_check.ck_fns
+  in
+  let done_ref = ref [] in
+  let visiting = ref [] in
+  let rec visit (f : Lamada_check.fn_info) =
+    if List.exists (fun g -> g.Lamada_check.fn_name = f.Lamada_check.fn_name) !done_ref
+       || List.mem f.Lamada_check.fn_name !visiting then ()
+    else begin
+      visiting := f.Lamada_check.fn_name :: !visiting;
+      (match f.Lamada_check.fn_value_lambda with
+       | Some rhs ->
+           List.iter
+             (fun (g : Lamada_check.fn_info) ->
+               if g.Lamada_check.fn_name <> f.Lamada_check.fn_name
+                  && mentions_value_name g.Lamada_check.fn_name rhs
+               then visit g)
+             defs
+       | None -> ());
+      visiting := List.tl !visiting;
+      done_ref := f :: !done_ref
+    end
+  in
+  List.iter visit defs;
+  List.rev !done_ref
+
 and top_value_entry lctx n =
-  match List.find_opt (fun f -> f.Lamada_check.fn_name = n && is_value_def_fn f) lctx.ck.Lamada_check.ck_fns with
-  | Some f -> (
-      match f.Lamada_check.fn_value_lambda with
-      | Some rhs -> Some (lower_expr lctx (param_env lctx) rhs)
-      | None -> None)
-  | None -> None
+  match lookup (top_value_env lctx) n with
+  | Some (LTopVal { ir; _ }) -> Some ir
+  | _ -> None
 
 and top_value_env lctx =
-  let base = param_env lctx in
+  (* Thread each lowered value def into the environment for the next
+     one (NEW-CRIT-4): [env] accumulates params plus every value def
+     lowered so far in topological order, so chained definitions
+     [(define a 10) (define b (+ a 1))] and references via [SDefRef]
+     resolve. *)
   List.fold_left
     (fun e (f : Lamada_check.fn_info) ->
-      if is_value_def_fn f then
-        match f.Lamada_check.fn_value_lambda with
-        | Some rhs ->
-            (f.Lamada_check.fn_name,
-             LVar { ty = wire lctx f.Lamada_check.fn_ret; ir = lower_expr lctx base rhs; raw = None })
-            :: e
-        | None -> e
-      else e)
-    base lctx.ck.Lamada_check.ck_fns
+      match f.Lamada_check.fn_value_lambda with
+      | Some rhs ->
+          (f.Lamada_check.fn_name,
+           LTopVal { ty = wire lctx f.Lamada_check.fn_ret; ir = lower_expr lctx e rhs; raw = None })
+          :: e
+      | None -> e)
+    (param_env lctx) (topo_value_defs lctx)
 
 and lower_form lctx env sx h args =
   match name_of h with
@@ -960,14 +1010,18 @@ and lower_call_named lctx env sx n h args =
       List.fold_right
         (fun (_pn, v, ty, ir) acc -> IR.ELet (v, ty, ir, acc, sp))
         lets body_ir
-  | Some (LVar _) ->
+  | Some (LVar _) | Some (LTopVal _) ->
       IR.EReject (wire_of_sx lctx sx, "lamada: calling non-function " ^ n, sp)
   | None ->
       if defref && is_top_fn lctx n then
         IR.ECall (fn_ir_name n, List.map (lower_expr lctx env) args, sp)
+      else if args = [] && List.mem n Lamada_prelude.ledger_atoms then
+        lower_0ary lctx sx n
       else if List.mem n [ "foldl"; "fold-range"; "fold-mint"; "fold-outputs";
                       "find-unique"; "any?"; "every?" ] then
         lower_combinator lctx env sx n args
+      else if List.mem n builtin_dispatch_names_lower then
+        lower_builtin lctx env sx n args
       else if is_accessor_name lctx n then
         lower_accessor lctx env sx n args
       else if is_conversion_name n then
@@ -981,6 +1035,35 @@ and lower_call_named lctx env sx n h args =
 
 and is_top_fn lctx n =
   List.exists (fun f -> f.Lamada_check.fn_name = n) lctx.ck.Lamada_check.ck_fns
+
+and builtin_dispatch_names_lower =
+  (* Mirrors [builtin_dispatch_names] in lamada_check.ml exactly (NEW-HIGH-1):
+     dispatch order must agree between checker and lowering. *)
+  [
+    "signed-by?"; "paid-to"; "paid-to-script";
+    "starts-after?"; "starts-at-or-after?"; "ends-before?";
+    "ends-strictly-before?"; "ends-at-or-before?";
+    "own-policy"; "own-script-hash"; "own-tx-out-ref";
+    "+"; "-"; "*"; "quotient"; "remainder"; "modulo"; "floor-quotient";
+    "="; "/="; "<"; "<="; ">"; ">="; "not";
+    "bytes=?"; "bytes-length"; "append-bytes"; "slice-bytes";
+    "blake2b-256"; "sha2-256"; "blake2b-224"; "sha3-256"; "keccak-256";
+    "ripemd160"; "verify-ed25519";
+    "bls-g1-add"; "bls-g1-equal"; "bls-g1-scalar-mul"; "bls-g1-hash-to-group";
+    "bls-g1-neg"; "bls-g1-compress"; "bls-g1-uncompress";
+    "bls-g2-add"; "bls-g2-equal"; "bls-g2-scalar-mul"; "bls-g2-hash-to-group";
+    "bls-g2-neg"; "bls-g2-compress"; "bls-g2-uncompress";
+    "bls-miller-loop"; "bls-mul-ml-result"; "bls-final-verify";
+    "mint-qty"; "value-qty"; "value-lovelace";
+    "mint-entry-policy"; "mint-entry-token"; "mint-entry-quantity";
+    "tx-out-lovelace"; "tx-out-pays-pkh?"; "tx-out-pays-script?";
+    "tx-out-payment-pkh"; "tx-out-script-hash"; "tx-out-has-inline-datum?";
+    "tx-out-inline-datum"; "tx-out-datum-hash"; "tx-out-value";
+    "length"; "first"; "list-ref"; "cons"; "nil?";
+    "encode-utf8"; "decode-utf8"; "serialise-data";
+    "data-kind"; "unconstr-tag"; "unconstr-fields";
+    "unidata"; "unbdata"; "listdata"; "mapdata"; "idata"; "bdata";
+  ]
 
 and is_conversion_name n =
   List.mem n Lamada_prelude.conversions
@@ -1536,6 +1619,9 @@ and lower_builtin lctx env sx n args =
       match args with
       | [ v ] -> IR.EValueLovelace (lower_expr lctx env v, sp)
       | _ -> reject_ir lctx sx)
+  | "mint-entry-policy" -> proj1 lctx env sx args 0
+  | "mint-entry-token" -> proj1 lctx env sx args 1
+  | "mint-entry-quantity" -> proj1 lctx env sx args 2
   | "tx-out-lovelace" -> txout1 lctx env sx args IR.OutLovelace
   | "tx-out-pays-pkh?" -> (
       match args with
@@ -1641,6 +1727,8 @@ and lower_builtin lctx env sx n args =
   | "bdata" -> un1 lctx env sx args IR.BData
   | "listdata" -> un1 lctx env sx args IR.ListData
   | "mapdata" -> un1 lctx env sx args IR.MapData
+  | _ when args = [] && List.mem n Lamada_prelude.ledger_atoms ->
+      lower_0ary lctx sx n
   | _ -> reject_ir lctx sx
 
 and fence1 lctx env sx args fence =
@@ -1651,6 +1739,11 @@ and fence1 lctx env sx args fence =
 and txout1 lctx env sx args proj =
   match args with
   | [ a ] -> IR.ETxOutProj (proj, lower_expr lctx env a, (sp_of sx))
+  | _ -> reject_ir lctx sx
+
+and proj1 lctx env sx args idx =
+  match args with
+  | [ a ] -> IR.EProject (lower_expr lctx env a, idx, (sp_of sx))
   | _ -> reject_ir lctx sx
 
 and bin2 lctx env sx args op =
@@ -1714,7 +1807,7 @@ let build_fns lctx =
           IR.fn_body = body_ir;
           IR.fn_span = f.Lamada_check.fn_span;
         })
-      lctx.ck.Lamada_check.ck_fns
+      (List.filter (fun f -> not (is_value_def_fn f)) lctx.ck.Lamada_check.ck_fns)
   in
   decls
 

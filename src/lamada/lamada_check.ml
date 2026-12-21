@@ -398,7 +398,7 @@ and ary0_builtin_ty ctx sp n =
   | "tx/inputs" | "tx/ref-inputs" | "tx/outputs" | "tx/certs" | "tx/proposals" ->
       Some (TList TOpaque)
   | "tx/withdrawals" -> Some (TMap (TOpaque, TInt))
-  | "tx/votes" -> Some (TMap (TOpaque, TMap (TOpaque, TOpaque)))
+  | "tx/votes" -> Some (TMap (TOpaque, TOpaque))
   | "tx/redeemers" -> Some (TMap (TOpaque, TOpaque))
   | "tx/datums" -> Some (TMap (THash32, TOpaque))
   | "tx/mint" -> Some (TMap (TBytes, TMap (TBytes, TInt)))
@@ -585,12 +585,20 @@ and check_if ctx env ~expected sx args =
             "(if c t) without else is only allowed for bool/unit results")
   | _ -> arity_error sx 3 (List.length args))
 
-and check_let_bind_rhs ctx env sx name rhs =
-  (* Returns binding for a let binding; lambda RHS becomes BLocalFn. *)
+and check_let_bind_rhs_ann ctx env sx name ann rhs =
+  (* Binding for a let binding; lambda RHS becomes BLocalFn. [ann] is
+     the optional binder type annotation, enforced by unification. *)
+  ignore sx;
   match rhs.sx_node with
   | SList (h :: rargs) when name_of h = Some "lambda" -> (
       match rargs with
       | params_sx :: body ->
+          (match ann with
+          | Some aty ->
+              refuse "LAMA-E-TYPE" rhs.sx_span
+                (Printf.sprintf "annotated let binder %s: %s cannot annotate a lambda binding"
+                   name (string_of_ty aty))
+          | None -> ());
           let info = check_lambda ctx env params_sx body rhs.sx_span in
           BLocalFn
             {
@@ -601,9 +609,10 @@ and check_let_bind_rhs ctx env sx name rhs =
             }
       | _ -> refuse "LAMA-E-PARSE" rhs.sx_span "malformed lambda in let")
   | _ ->
-      let t = check_expr ctx env ~expected:None ~lambda_ok:false rhs in
-      ignore name;
-      ignore sx;
+      let t = check_expr ctx env ~expected:ann ~lambda_ok:false rhs in
+      (match ann with
+      | Some aty -> unify rhs.sx_span t aty
+      | None -> ());
       BVar t
 
 and check_let ctx env ~expected ~mode sx args =
@@ -631,13 +640,13 @@ and check_let ctx env ~expected ~mode sx args =
         | b :: tl -> (
             match list_of b with
             | Some (nm :: rhs) ->
-                let n = binder_name_of nm in
+                let (n, ann) = parse_binder ctx nm in
                 (match (mode, rhs) with
                 | `Let, [ fn_sx ] when is_fn_shorthand fn_sx ->
                     let binding = shorthand_binding ctx env' fn_sx in
                     go_bind ((n, binding) :: env') tl
                 | _, [ r ] ->
-                    let binding = check_let_bind_rhs ctx env' sx n r in
+                    let binding = check_let_bind_rhs_ann ctx env' sx n ann r in
                     go_bind ((n, binding) :: env') tl
                 | _ -> refuse "LAMA-E-PARSE" b.sx_span "let binding takes one value expression")
             | _ -> refuse "LAMA-E-PARSE" b.sx_span "malformed let binding")
@@ -650,11 +659,11 @@ and check_let ctx env ~expected ~mode sx args =
                 (fun e b ->
                   match list_of b with
                   | Some (nm :: rhs) ->
-                      let n = binder_name_of nm in
+                      let (n, ann) = parse_binder ctx nm in
                       (match rhs with
                       | [ fn_sx ] when is_fn_shorthand fn_sx ->
                           (n, shorthand_binding ctx env fn_sx) :: e
-                      | [ r ] -> (n, check_let_bind_rhs ctx env sx n r) :: e
+                      | [ r ] -> (n, check_let_bind_rhs_ann ctx env sx n ann r) :: e
                       | _ -> refuse "LAMA-E-PARSE" b.sx_span "let binding takes one value")
                   | _ -> refuse "LAMA-E-PARSE" b.sx_span "malformed let binding")
                 env binds
@@ -751,9 +760,11 @@ and try_range_loop ctx env sx loop_name lam body =
   in
   if List.length params <> 2 then fail_loop_none ();
   let index_sx = List.nth params 0 in
-  let (index_name, _) = parse_binder ctx index_sx in
+  let (index_name, index_ann) = parse_binder ctx index_sx in
   let acc_sxs = List.tl params in
-  let acc_names = List.map (fun a -> fst (parse_binder ctx a)) acc_sxs in
+  let acc_binders = List.map (parse_binder ctx) acc_sxs in
+  let acc_names = List.map fst acc_binders in
+  let acc_anns = List.map snd acc_binders in
   if_has_dups (index_name :: acc_names) sx.sx_span;
   if index_name = List.hd acc_names then fail_loop_none ();
   (* body must be a single call (loop lo init...) as final expr; preceding
@@ -796,7 +807,12 @@ and try_range_loop ctx env sx loop_name lam body =
                       then fail_loop_none ();
                       (* type accs *)
                       let index_ty = ty_var () in
+                      (match index_ann with Some aty -> unify sx.sx_span aty TInt | None -> ());
                       let acc_tys = List.map (fun _ -> ty_var ()) acc_names in
+                      List.iter2
+                        (fun aty_opt aty ->
+                          match aty_opt with Some at -> unify sx.sx_span at aty | None -> ())
+                        acc_anns acc_tys;
                       let lam_env =
                         (index_name, BVar index_ty)
                         :: List.fold_left2
@@ -878,9 +894,11 @@ and try_list_loop ctx env sx loop_name lam body =
     match list_of params_sx with Some ps -> ps | None -> fail_loop_none ()
   in
   if List.length params <> 2 then fail_loop_none ();
-  let (xs_name, _) = parse_binder ctx (List.nth params 0) in
+  let (xs_name, xs_ann) = parse_binder ctx (List.nth params 0) in
   let acc_sxs = List.tl params in
-  let acc_names = List.map (fun a -> fst (parse_binder ctx a)) acc_sxs in
+  let acc_binders = List.map (parse_binder ctx) acc_sxs in
+  let acc_names = List.map fst acc_binders in
+  let acc_anns = List.map snd acc_binders in
   if_has_dups (xs_name :: acc_names) sx.sx_span;
   (match body with
   | [ call ] -> (
@@ -917,13 +935,13 @@ and try_list_loop ctx env sx loop_name lam body =
                     | _ -> fail_loop_none ()
                   in
                   ignore cons_pat;
-                  let (head_name, tail_name) =
+                  let (head_name, tail_name, head_ann, tail_ann) =
                     match cons_binders with
                     | [ hd; tl ] ->
-                        let hn = fst (parse_binder ctx hd) in
-                        let tn = fst (parse_binder ctx tl) in
+                        let (hn, ha) = parse_binder ctx hd in
+                        let (tn, ta) = parse_binder ctx tl in
                         if hn = tn then fail_loop_none ();
-                        (hn, tn)
+                        (hn, tn, ha, ta)
                     | _ -> fail_loop_none ()
                   in
                   if_has_dups [ head_name; tail_name ] sx.sx_span;
@@ -955,7 +973,14 @@ and try_list_loop ctx env sx loop_name lam body =
                                 refuse "LAMA-E-TYPE" coll.sx_span
                                   "list tail loop requires a list collection"
                           in
+                          (match xs_ann with Some aty -> unify sx.sx_span aty coll_ty | None -> ());
+                          (match head_ann with Some aty -> unify sx.sx_span aty elem_ty | None -> ());
+                          (match tail_ann with Some aty -> unify sx.sx_span aty coll_ty | None -> ());
                           let acc_tys = List.map (fun _ -> ty_var ()) acc_names in
+                          List.iter2
+                            (fun aty_opt aty ->
+                              match aty_opt with Some at -> unify sx.sx_span at aty | None -> ())
+                            acc_anns acc_tys;
                           List.iter (fun upd -> if mentions_name xs_name upd then fail_loop_none ()) updates;
                           let lam_env =
                             (head_name, BVar elem_ty)
@@ -1599,8 +1624,10 @@ and check_builtin ctx env ~expected sx n args =
           match find2 (List.combine args tys) with
           | Some c -> c
           | None ->
-              refuse "LAMA-E-TYPE" sx.sx_span
-                (Printf.sprintf "%s expects integer operands" n)
+              if List.for_all is_int_literal_sx args then "int"
+              else
+                refuse "LAMA-E-TYPE" sx.sx_span
+                  (Printf.sprintf "%s expects integer operands" n)
         in
         List.iter2
           (fun a t ->
@@ -1633,10 +1660,18 @@ and check_builtin ctx env ~expected sx n args =
           let is_ordering = n = "<" || n = "<=" || n = ">" || n = ">=" in
           if is_ordering then begin
             if is_unresolved pa || is_unresolved pb then begin
-              if is_unresolved pa then unify sp ta TInt;
-              if is_unresolved pb then unify sp tb TInt;
-              range_check_if_literal sp tb a;
-              range_check_if_literal sp ta b
+              if is_unresolved pa && is_unresolved pb then begin
+                unify sp ta TInt;
+                unify sp tb TInt
+              end else if is_unresolved pa && is_int_like pb then
+                unify sp ta tb
+              else if is_unresolved pb && is_int_like pa then
+                unify sp tb ta;
+              if not (is_int_like (prune ta) && is_int_like (prune tb)) then
+                refuse "LAMA-E-TYPE" sp
+                  (Printf.sprintf "%s is only defined on integer-like values (got %s and %s)" n (string_of_ty ta) (string_of_ty tb));
+              range_check_if_literal sp (prune tb) a;
+              range_check_if_literal sp (prune ta) b
             end else if is_int_like pa && is_int_like pb then begin
               range_check_if_literal sp tb a;
               range_check_if_literal sp ta b;
@@ -1666,7 +1701,10 @@ and check_builtin ctx env ~expected sx n args =
             else
               refuse "LAMA-E-TYPE" sp
                 (Printf.sprintf "%s: nominal bytes mismatch %s vs %s" n (string_of_ty ta) (string_of_ty tb))
-          end else if ty_equal ta tb then ()
+          end else if (match (pa, pb) with TBls_ml, _ | _, TBls_ml -> true | _ -> false) then
+            refuse "LAMA-E-TYPE" sp
+              (Printf.sprintf "%s on bls-ml-result is not supported; use bls-final-verify to compare BLS results" n)
+          else if ty_equal ta tb then ()
           else if is_unresolved pa || is_unresolved pb then unify sp ta tb
           else
             refuse "LAMA-E-TYPE" sp
@@ -2044,9 +2082,13 @@ and collection_elem_of_coll ctx env coll =
   | Some "tx/mint" ->
       refuse "LAMA-E-TYPE" coll.sx_span
         "(tx/mint) is a Value map, not a list: use (fold-mint f init) or (mint-qty p t)"
+  | Some ("tx/withdrawals" | "tx/votes" | "tx/redeemers" | "tx/datums") ->
+      refuse "LAMA-E-TYPE" coll.sx_span
+        (Printf.sprintf "%s is a map, not a list: ledger map entries have no \
+exposed tuple projections in LamAda; foldl/any?/every?/find-unique over map \
+ledger fields is refused" (Option.get coll_name))
   | Some ("tx/outputs" | "tx/inputs" | "tx/ref-inputs" | "tx/certs"
-         | "tx/withdrawals" | "tx/votes" | "tx/proposals" | "tx/redeemers"
-         | "tx/datums") ->
+         | "tx/proposals") ->
       ignore (check_expr ctx env ~expected:None ~lambda_ok:false coll);
       TOpaque
   | Some "tx/signatories" ->
@@ -2175,6 +2217,11 @@ let collect_type_names ctx decls =
     List.filter (fun (n, _) -> n <> "mint-entry") ctx.records
     @ [ ("mint-entry", mint_entry_record) ]
 
+let reject_accessor_collision sp gen_name =
+  if Lamada_prelude.is_builtin_name gen_name || gen_name = "not" then
+    refuse "LAMA-E-NAME" sp
+      (Printf.sprintf "generated name %s collides with a LamAda builtin" gen_name)
+
 let rec fill_type_bodies ctx decls =
   List.iter
     (fun d ->
@@ -2192,12 +2239,25 @@ let rec fill_type_bodies ctx decls =
                   | Some dn ->
                       refuse "LAMA-E-DUP" d.sx_span ("duplicate field " ^ dn)
                   | None -> ());
+                  List.iter
+                    (fun f ->
+                      reject_accessor_collision f.fi_span (tname ^ "-" ^ f.fi_name))
+                    fields;
+                  reject_accessor_collision d.sx_span ("make-" ^ tname);
                   ctx.records <-
                     (tname,
                      { ri_name = tname; ri_tag = tag; ri_fields = fields; ri_span = d.sx_span })
                     :: List.remove_assoc tname ctx.records
               | _ -> refuse "LAMA-E-PARSE" d.sx_span "(define-record name tag (field type)*) expected")
           | Some "define-variant" ->
+              let check_variant_collisions arms =
+                List.iter
+                  (fun a ->
+                    reject_accessor_collision a.ai_span (tname ^ "-" ^ a.ai_name);
+                    reject_accessor_collision a.ai_span ("make-" ^ a.ai_name);
+                    reject_accessor_collision a.ai_span (a.ai_name ^ "?"))
+                  arms
+              in
               let arms =
                 List.map
                   (fun arm ->
@@ -2247,6 +2307,7 @@ let rec fill_type_bodies ctx decls =
                           "variant arm must be (arm tag (field type)*)")
                   rest
               in
+              check_variant_collisions arms;
               check_dup_tags d arms;
               ctx.variants <-
                 (tname, { vi_name = tname; vi_arms = arms; vi_span = d.sx_span })
@@ -2273,6 +2334,12 @@ let rec fill_type_bodies ctx decls =
                           "enum arm must be (arm tag)")
                   rest
               in
+              List.iter
+                (fun a ->
+                  reject_accessor_collision a.ai_span (tname ^ "-" ^ a.ai_name);
+                  reject_accessor_collision a.ai_span ("make-" ^ a.ai_name);
+                  reject_accessor_collision a.ai_span (a.ai_name ^ "?"))
+                arms;
               check_dup_tags d arms;
               ctx.variants <-
                 (tname, { vi_name = tname; vi_arms = arms; vi_span = d.sx_span })
@@ -2309,10 +2376,18 @@ let rec fill_type_bodies ctx decls =
       List.map fst ctx.records @ List.map fst ctx.variants
     in
     let color = Hashtbl.create 16 in
+    let span_of_type_name n =
+      match List.assoc_opt n ctx.records with
+      | Some ri -> ri.ri_span
+      | None -> (
+          match List.assoc_opt n ctx.variants with
+          | Some vi -> vi.vi_span
+          | None -> dummy_span ())
+    in
     let rec dfs n =
       match Hashtbl.find_opt color n with
       | Some `Gray ->
-          refuse "LAMA-E-CODEC" (dummy_span ())
+          refuse "LAMA-E-CODEC" (span_of_type_name n)
             ("recursive type definition involving " ^ n)
       | Some `Black -> ()
       | _ ->
@@ -2706,7 +2781,7 @@ let variant_of ck name = List.assoc_opt name ck.ck_variants
 let known_top_form = function
   | "define-record" | "define-variant" | "define-enum" | "define-param"
   | "define" | "define-validator" | "define-invariant" | "define-syntax"
-  | "define-syntax-rule" | "module" ->
+  | "define-syntax-rule" ->
       true
   | _ -> false
 

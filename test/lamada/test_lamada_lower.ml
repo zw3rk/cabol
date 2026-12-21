@@ -551,6 +551,112 @@ let test_med3_parenthesised _ =
   let data = ctx ~inputs:[ own_input 0 [] ] ~outputs:[] ~sigs:[ seller_b ] ~range:full_range ~redeemer:(uC 0 []) ~si:(scriptinfo_spending (uC 0 [])) () in
   check_case ~label:"any? (tx/signatories) fast path" arts arts.Cabol_backend.Backend_artifacts.uplc_text ~data ~accept:true
 
+let simple_ctx ?(outs = []) ?(sigs = []) () =
+  ctx ~inputs:[ own_input 0 [] ] ~outputs:outs ~sigs ~range:full_range
+    ~redeemer:(uC 0 []) ~si:(scriptinfo_spending (uC 0 [])) ()
+
+let test_r2_surgical _ =
+  (* NEW-CRIT-1: all-literal arithmetic evaluates *)
+  let arts =
+    compile_src ~path:"r2a.lama"
+      {| (module r2a (define-validator r2a spending ((datum data) (redeemer data))
+           (and (= (+ 1 2) 3) (= (- 10 3) 7) (= (* 2 5) 10)))) |}
+  in
+  check_case ~label:"all-literal arith accept" arts arts.Cabol_backend.Backend_artifacts.uplc_text
+    ~data:(simple_ctx ()) ~accept:true;
+  let arts_bad =
+    compile_src ~path:"r2a2.lama"
+      {| (module r2a2 (define-validator r2a2 spending ((datum data) (redeemer data)) (= (+ 1 2) 4))) |}
+  in
+  check_case ~label:"all-literal arith reject" arts_bad arts_bad.Cabol_backend.Backend_artifacts.uplc_text
+    ~data:(simple_ctx ()) ~accept:false;
+  (* NEW-CRIT-2: let* inside macro template *)
+  let arts2 =
+    compile_src ~path:"r2b.lama"
+      {| (module r2b (define-syntax-rule (seq y) (let* ((a y) (b (+ a 1))) b))
+           (define-validator r2b spending ((datum data) (redeemer data)) (= (seq 7) 8))) |}
+  in
+  check_case ~label:"macro let* accept" arts2 arts2.Cabol_backend.Backend_artifacts.uplc_text
+    ~data:(simple_ctx ()) ~accept:true;
+  let arts2_bad =
+    compile_src ~path:"r2b2.lama"
+      {| (module r2b2 (define-syntax-rule (seq y) (let* ((a y) (b (+ a 1))) b))
+           (define-validator r2b2 spending ((datum data) (redeemer data)) (= (seq 7) 9))) |}
+  in
+  check_case ~label:"macro let* reject" arts2_bad arts2_bad.Cabol_backend.Backend_artifacts.uplc_text
+    ~data:(simple_ctx ()) ~accept:false;
+  (* NEW-CRIT-3: parenthesized tx/* atoms *)
+  let arts3 =
+    compile_src ~path:"r2c.lama"
+      {| (module r2c (define-validator r2c spending ((datum data) (redeemer data))
+           (and (>= (tx/fee) 0) (= (length (tx/signatories)) 0)
+                (match-list (tx/signatories) ((nil) #t) ((cons h t) #t))))) |}
+  in
+  check_case ~label:"(tx/fee)+(tx/signatories) empty accept" arts3 arts3.Cabol_backend.Backend_artifacts.uplc_text
+    ~data:(simple_ctx ()) ~accept:true;
+  check_case ~label:"(tx/signatories) nonempty reject" arts3 arts3.Cabol_backend.Backend_artifacts.uplc_text
+    ~data:(simple_ctx ~sigs:[ seller_b ] ()) ~accept:false;
+  let arts3b =
+    compile_src ~path:"r2c2.lama"
+      {| (module r2c2 (define-validator r2c2 spending ((datum data) (redeemer data))
+           (let ((o (first (tx/outputs)))) (signed-by? (tx-out-payment-pkh o))))) |}
+  in
+  let pay_seller = txout (addr_pkh seller_b) 1_000_000 [] None in
+  check_case ~label:"first output payer signed accept" arts3b arts3b.Cabol_backend.Backend_artifacts.uplc_text
+    ~data:(simple_ctx ~outs:[ pay_seller ] ~sigs:[ seller_b ] ()) ~accept:true;
+  check_case ~label:"first output payer unsigned reject" arts3b arts3b.Cabol_backend.Backend_artifacts.uplc_text
+    ~data:(simple_ctx ~outs:[ pay_seller ] ()) ~accept:false;
+  (* NEW-CRIT-4: chained value defs (validator, helper fn, macro DefRef) *)
+  let arts4 =
+    compile_src ~path:"r2d.lama"
+      {| (module r2d (define a 10) (define b (+ a 1))
+           (define (getb) b)
+           (define-syntax-rule (get-b2) b)
+           (define-validator r2d spending ((datum data) (redeemer data))
+             (and (= b 11) (= (getb) 11) (= (get-b2) 11)))) |}
+  in
+  check_case ~label:"chained value defs accept" arts4 arts4.Cabol_backend.Backend_artifacts.uplc_text
+    ~data:(simple_ctx ()) ~accept:true;
+  let arts4_bad =
+    compile_src ~path:"r2d2.lama"
+      {| (module r2d2 (define a 10) (define b (+ a 1))
+           (define-validator r2d2 spending ((datum data) (redeemer data)) (= b 12))) |}
+  in
+  check_case ~label:"chained value defs reject wrong" arts4_bad arts4_bad.Cabol_backend.Backend_artifacts.uplc_text
+    ~data:(simple_ctx ()) ~accept:false;
+  let arts4_rev =
+    compile_src ~path:"r2d3.lama"
+      {| (module r2d3 (define b (+ a 1)) (define a 10)
+           (define-validator r2d3 spending ((datum data) (redeemer data)) (= b 11))) |}
+  in
+  check_case ~label:"chained value defs reversed accept" arts4_rev arts4_rev.Cabol_backend.Backend_artifacts.uplc_text
+    ~data:(simple_ctx ()) ~accept:true;
+  (* NEW-MED-1: (define-syntax-rule (m m) ...) *)
+  let arts5 =
+    compile_src ~path:"r2e.lama"
+      {| (module r2e (define-syntax-rule (m m) (+ m 1))
+           (define-validator r2e spending ((datum data) (redeemer data)) (= (m 5) 6))) |}
+  in
+  check_case ~label:"(m m) macro accept" arts5 arts5.Cabol_backend.Backend_artifacts.uplc_text
+    ~data:(simple_ctx ()) ~accept:true;
+  (* NEW-HIGH-2: tx/votes binds at the wire type *)
+  let arts6 =
+    compile_src ~path:"r2f.lama"
+      {| (module r2f (define-validator r2f spending ((datum data) (redeemer data))
+           (let ((v tx/votes)) #t))) |}
+  in
+  check_case ~label:"tx/votes let accept" arts6 arts6.Cabol_backend.Backend_artifacts.uplc_text
+    ~data:(simple_ctx ()) ~accept:true;
+  (* NEW-LOW-3: no unused 0-arg fn_decl for value defs *)
+  (match Cabol_lamada.Lamada.program_of_source ~path:"r2f.lama"
+      {| (module r2f (define a 10) (define b (+ a 1))
+           (define-validator r2f spending ((datum data) (redeemer data)) (= b 11))) |} with
+  | Ok prog ->
+      assert_bool "no fn_decl for value defs a/b"
+        (not (List.exists (fun f -> f.Cabol_backend.Cardano_ir.fn_name = "la_a" || f.Cabol_backend.Cardano_ir.fn_name = "la_b") prog.Cabol_backend.Cardano_ir.fns))
+  | Error ds ->
+      assert_failure (String.concat "; " (List.map D.to_string ds)))
+
 let () =
   run_test_tt_main
     ("lamada_lower" >:::
@@ -567,4 +673,5 @@ let () =
        "CRIT-5 floor combos + blake2b-224" >:: test_crit5_floor_combos;
        "HIGH-1 shadowing semantics" >:: test_high1_semantics;
        "MED-3 parenthesised collections" >:: test_med3_parenthesised;
+       "round-2 surgical eval==pluc" >:: test_r2_surgical;
      ])
