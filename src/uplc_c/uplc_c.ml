@@ -91,7 +91,18 @@ let compile_source_with ?requested_optimization ?config ?cabol_checks
            in
            Uplc_c_lower.compile_ffi_program ~filename ~target:eff_target ~config ast
        | None ->
-           (match Uplc_c_lower.lower_program ~filename ?check_policy:check_lengths ast with
+           (let check_lengths =
+              match check_lengths with
+              | Some _ -> check_lengths
+              | None ->
+                  Option.map
+                    (fun cp ->
+                      if cp.Cabol_common.Check_policy.fault_guards
+                      then Cabol_backend.Cardano_ir.Strict_lengths
+                      else Cabol_backend.Cardano_ir.Lenient_lengths)
+                    cabol_checks
+            in
+            match Uplc_c_lower.lower_program ~filename ?check_policy:check_lengths ast with
             | Error d -> { Compile.artifacts = None; diagnostics = [d] }
             | Ok program ->
                 let level = Option.value requested_optimization ~default:config.optimization in

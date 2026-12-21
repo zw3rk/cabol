@@ -40,7 +40,7 @@ bool treasury_split(const ScriptContext *ctx, const TreasuryDatum *d,
         }
         case Refund:
             return signed_by(ctx, d->fee_target)
-                && plutus_starts_at_or_after(ctx, action->as.refund.deadline + 1);
+                && plutus_starts_after(ctx, action->as.refund.deadline);
     }
     return false;
 }

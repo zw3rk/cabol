@@ -1101,20 +1101,39 @@ and lower_fold ctx ~rej_ty:_ st stmt kind body k =
   let elem_var = fresh ctx "felem" in
   let idx_var = fresh ctx "fidx" in
   let pack_cont out_st = pack_expr ctx packed_ty (combined out_st) sp in
+  (* Mint folds: decode the flattened entry ONCE per iteration and
+     share it across every [ELEM] use (previously each [ELEM]
+     re-emitted a full [DecodeData] of the entry record). *)
+  let mint_dec_var = if is_mint then Some (fresh ctx "mdec") else None in
   let body_expr =
     bind_unpacked ctx acc_var acc_ftys sp (fun entries ->
         let unpacked =
           split_combined acc_st
             (List.map (fun e -> e.e_ty) acc_st.ls_data) entries
         in
+        let (elem_for_body, mint_flag) =
+          match mint_dec_var with
+          | Some d -> (d, false)
+          | None -> (elem_var, is_mint)
+        in
         let body_state =
           { unpacked with
             ls_folds =
-              { fc_elem_var = elem_var; fc_elem_ty = elem_ty; fc_mint = is_mint;
+              { fc_elem_var = elem_for_body; fc_elem_ty = elem_ty; fc_mint = mint_flag;
                 fc_idx_var = idx_var }
               :: acc_st.ls_folds }
         in
         lower_seq ctx ~rej_ty:packed_ty body_state body pack_cont)
+  in
+  let body_expr =
+    match mint_dec_var with
+    | None -> body_expr
+    | Some d ->
+        let mint_wire = wire ctx elem_ty in
+        IR.ELet
+          ( d, mint_wire,
+            IR.EUnop (IR.DecodeData mint_wire, IR.EVar (elem_var, sp), sp),
+            body_expr, sp )
   in
   let fold_expr =
     IR.EFold

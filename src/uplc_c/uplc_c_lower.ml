@@ -64,6 +64,20 @@ type control = {
   break : (C.env -> I.expr) option;
   continue : (C.env -> I.expr) option;
 }
+(* Whether [s] breaks/continues/returns out of the enclosing loop:
+   switch-local breaks and nested-loop break/continue do not count,
+   but returns at any depth do. *)
+let rec stmt_has_loop_control break_counts continue_counts (s:stmt) =
+  match s.stmt with
+  | Break -> break_counts
+  | Continue -> continue_counts
+  | Return _ -> true
+  | Block ss -> List.exists (stmt_has_loop_control break_counts continue_counts) ss
+  | If(_,a,b) -> stmt_has_loop_control break_counts continue_counts a
+      || (match b with None->false|Some b->stmt_has_loop_control break_counts continue_counts b)
+  | Switch(_,arms) -> List.exists(fun(_,ss)->List.exists(stmt_has_loop_control false continue_counts)ss)arms
+  | For(_,_,_,b) -> stmt_has_loop_control false false b
+  | _ -> false
 let rec stmts c flow env ss k = match ss with
   | [] -> k env
   | s::rest -> stmt c flow env s (fun env->stmts c flow env rest k)
@@ -157,23 +171,31 @@ and lower_for c flow outer at init test step body k =
   (* The finite fold carries modified outer locals and control state:
      0 continues, 1 breaks this loop, 2 returns from the surrounding function.
      A structural fold still visits its spine after a break, but executes no
-     more user code. Range folds use the substrate's explicit stop predicate. *)
+     more user code. Range folds use the substrate's explicit stop predicate.
+     Loops whose body never breaks/continues/returns take a simple fold
+     whose accumulator is just the modified locals (scalar for a single
+     local, unit for none) with no control record or stopped check. *)
+  let simple=not(stmt_has_loop_control true true body)in
   let fields=List.map(fun n->n,(C.lookup outer at n).ty)mods in
-  let state_ty=C.Record("loop_state",0,fields@["flow",C.Int;"return",flow.result])in
-  let ir_state=C.ir_ty state_ty and nf=List.length fields in
+  let state_ty=if simple then C.Record("loop_state",0,fields)else C.Record("loop_state",0,fields@["flow",C.Int;"return",flow.result])in
+  let nf=List.length fields in
+  let ir_state=if simple then (match fields with []->I.TUnit|[(_,t)]->C.ir_ty t|_->C.ir_ty state_ty)else C.ir_ty state_ty in
   let state=C.fresh c "state" and idx=C.fresh c index in
   let state_expr=I.EVar(state,at)in
-  let state_env={outer with C.vars=List.mapi(fun i (n,t)->n,{C.ty=t;current=Some(I.EProject(state_expr,i,at));writable=true;used=ref false})fields |> List.fold_left(fun m(n,b)->M.add n b m)outer.C.vars}in
+  let unpack_state expr=match fields with []->[]|[(_,t)] when simple->[(List.hd mods,t,expr)]|_->List.mapi(fun i(n,t)->n,t,I.EProject(expr,i,at))fields in
+  let state_env={outer with C.vars=List.fold_left(fun m(n,t,e)->M.add n {C.ty=t;current=Some e;writable=true;used=ref false}m)outer.C.vars(unpack_state state_expr)}in
   let state_env=C.bind state_env index C.Int (I.EVar(idx,at))false in
-  let pack env flag result = I.EMakeRecord(ir_state,List.map(fun n->(C.read env at n).ir)mods@[C.int flag at;result],at)in
-  let normal env=pack env 0 (C.default at flow.result)in
-  let inner={flow with return=(fun env result->pack env 2 result);break=Some(fun env->pack env 1(C.default at flow.result));continue=Some normal}in
+  let pack_mods env=match mods with []->I.EUnit at|[n]->(C.read env at n).ir|_->I.EMakeRecord(ir_state,List.map(fun n->(C.read env at n).ir)mods,at)in
+  let pack env flag result = if simple then pack_mods env else I.EMakeRecord(ir_state,List.map(fun n->(C.read env at n).ir)mods@[C.int flag at;result],at)in
+  let normal env=if simple then pack_mods env else pack env 0 (C.default at flow.result)in
+  let inner=if simple then flow else {flow with return=(fun env result->pack env 2 result);break=Some(fun env->pack env 1(C.default at flow.result));continue=Some normal}in
   let stopped=I.EBinop(I.Neq,I.EProject(state_expr,nf,at),C.int 0 at,at)in
-  let init_state=pack outer 0 (C.default at flow.result)in
+  let init_state=if simple then pack_mods outer else pack outer 0 (C.default at flow.result)in
   let lowered=match high.node with
     | Member(xs,"len") ->
         if List.mem (root xs) (assigned body) then C.fail_code "UPLC-E3015" xs.at "a structural traversal must not reassign its collection or owning record";
         if not(Z.equal(const_int c outer lo)Z.zero)then C.fail_code "UPLC-E3015" lo.at "collection traversal starts at index zero";
+        let is_mint=match xs.node with Member(_,"mint")->true|_->false in
         let coll=C.expr c outer xs in
         let coll=match C.base coll.ty with
           | C.Map(key,item) -> C.value (C.List(C.Pair(key,item))) (I.EMapEntries(coll.ir,at))
@@ -181,18 +203,23 @@ and lower_for c flow outer at init test step body k =
         let elem_ty=match C.base coll.ty with C.List t->t|_->fail high.at "collection length requires a list"in
         let elem=C.fresh c "element"in
         let items={node=Member(xs,"items");at=xs.at}in
-        let ev=C.value elem_ty(I.EVar(elem,at))in
+        let dec=if is_mint then Some(C.fresh c "mintdec")else None in
+        let ev=match dec with Some d->C.value elem_ty(I.EVar(d,at))|None->C.value elem_ty(I.EVar(elem,at))in
         let env={state_env with C.indexes=(C.path state_env xs,C.path state_env {node=Name index;at},ev)::(C.path state_env items,C.path state_env {node=Name index;at},ev)::state_env.C.indexes}in
-        let body=stmt c inner env body normal in
-        I.EFold({fold_coll=I.UserList coll.ir;fold_acc_ty=ir_state;fold_acc_init=init_state;fold_acc=state;fold_elem=elem;fold_index=idx;fold_pred=None;fold_body=I.EIf(stopped,state_expr,body,at)},at)
+        let body_ir=stmt c inner env body normal in
+        let body_ir=match dec with None->body_ir|Some d->I.ELet(d,C.ir_ty elem_ty,I.EUnop(I.DecodeData(C.ir_ty elem_ty),I.EVar(elem,at),at),body_ir,at)in
+        let fold_coll=if is_mint then I.TxMintFlattened else I.UserList coll.ir in
+        let fold_body=if simple then body_ir else I.EIf(stopped,state_expr,body_ir,at)in
+        I.EFold({fold_coll;fold_acc_ty=ir_state;fold_acc_init=init_state;fold_acc=state;fold_elem=elem;fold_index=idx;fold_pred=None;fold_body},at)
     | _ ->
         let low=const_int c outer lo and hi=const_int c outer high in
         let bound=Z.max Z.one (Z.sub hi low)in
         if not(Z.fits_int bound)||Z.gt bound(Z.of_int I.max_for_range_bound)then C.fail_code "UPLC-E3015" at "static loop bound exceeds the shared termination limit";
-        I.EForRange({for_lo=I.EInt(low,lo.at);for_hi=I.EInt(hi,high.at);for_bound=Z.to_int bound;for_acc_ty=ir_state;for_acc_init=init_state;for_acc=state;for_index=idx;for_stop=Some stopped;for_body=stmt c inner state_env body normal},at)in
+        I.EForRange({for_lo=I.EInt(low,lo.at);for_hi=I.EInt(hi,high.at);for_bound=Z.to_int bound;for_acc_ty=ir_state;for_acc_init=init_state;for_acc=state;for_index=idx;for_stop=(if simple then None else Some stopped);for_body=stmt c inner state_env body normal},at)in
   let done_name=C.fresh c "loop_done"in let done_expr=I.EVar(done_name,at)in
-  let env=List.mapi(fun i(n,t)->n,t,I.EProject(done_expr,i,at))fields |> List.fold_left(fun env(n,t,e)->C.bind env n t e true)outer in
-  I.ELet(done_name,ir_state,lowered,I.EIf(I.EBinop(I.Eq,I.EProject(done_expr,nf,at),C.int 2 at,at),flow.return env (I.EProject(done_expr,nf+1,at)),k env,at),at)
+  let env=List.fold_left(fun env(n,t,e)->C.bind env n t e true)outer(unpack_state done_expr) in
+  if simple then I.ELet(done_name,ir_state,lowered,k env,at)
+  else I.ELet(done_name,ir_state,lowered,I.EIf(I.EBinop(I.Eq,I.EProject(done_expr,nf,at),C.int 2 at,at),flow.return env (I.EProject(done_expr,nf+1,at)),k env,at),at)
 let purpose at = function
   | "spending" -> SC.Spending | "minting" -> SC.Minting
   | "certifying" -> SC.Certifying | "rewarding" -> SC.Rewarding

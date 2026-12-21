@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-Me5BYUh1kR3XYg732Ez5nriSIERYQKvDeE0d05PFQd0=' 'sha256-iL00zSnASFS9a9AP9/fD1OUH/SvsWiboglwtDm/eB7o='; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-xWnZjjUMjv+G6oYSiNKgpSrms3b17LjgbP2OY85sVfM=' 'sha256-iL00zSnASFS9a9AP9/fD1OUH/SvsWiboglwtDm/eB7o='; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <title>TURBO · CABOL — The Cardano Business Oriented Language Family</title>
 <meta name="description" content="CABOL (Cardano Business Oriented Language) v0.9.0 and the CABOL Language Family: CABOL, PasCard, AdaBasic, CardaLog, Karda, CardaQL, uplC, SPADA, Forthano, LamAda, LinAda and AdaTalk compile Cardano smart contracts to Untyped Plutus Core (Plutus V3). Hi-scores, a live turbo.cabol.dev preview, Midnight and Lean 4 + Blaster tracks, and the browser-to-native graduation.">
 <link rel="canonical" href="https://cabol.dev/">
@@ -1097,7 +1097,7 @@ const CABOL_SNIPPETS = {
   "adabasic": "' Vesting (v3-bench workload).\n' Datum Constr 0 [Beneficiary, Deadline]; any redeemer.\n' Accept iff the beneficiary signed and the validity lower bound is finite\n' and strictly after the deadline.\nCONTRACT Vesting\nTARGET Cardano.PlutusV3\n\nTYPE VestingDatum CONSTR 0\n  Beneficiary AS PaymentKeyHash\n  Deadline    AS PosixTime\nEND TYPE\n\nVALIDATOR SpendVesting SPENDING CONTEXT Ctx\n  DIM Datum AS VestingDatum = Ctx.Datum\n\n  REQUIRE Datum.Beneficiary IN Ctx.Signers\n  REQUIRE VALIDITY_STARTS_AFTER(Ctx.Validity, Datum.Deadline)\n  ACCEPT\nEND VALIDATOR\nEND CONTRACT\n",
   "cardalog": "% Vesting (spending): the beneficiary must have signed and the validity\n% range must start strictly after the datum's deadline.\n:- module(vesting, [spend/1]).\n:- use_module(cardano_plutus_v3).\n\n:- data vesting_datum/2 = [vesting(pkh, posix_time) -> constr(0)].\n\n:- mode(spend(in), semidet).\nspend(script_context(Tx, _Redeemer, spending_script(_OwnRef, just(RawDatum)))) :-\n    decode_data(RawDatum, vesting(Beneficiary, Deadline)),\n    tx_signed_by(Tx, Beneficiary),\n    validity_starts_after(Tx, Deadline).\n",
   "karda": "/ Vesting (spending): the beneficiary must have signed and the validity\n/ range must start strictly after the datum's deadline.\nimports:`PlutusV3;\n\nVesting: PlutusV3.constr[0; `beneficiary`deadline ! (`pkh;`int)];\n\nhasSig: {[tx;who] (tx.sigs ? who) < #tx.sigs};\n\nclaim: {[tx;d;r;own] hasSig[tx;d.beneficiary] & tx.valid.from > d.deadline};\n\nvalidator: PlutusV3.spending[Vesting; `data; claim];\nPlutusV3.export[`validator; validator];\n",
-  "uplc": "#pragma target cardano-uplc-v3\n#include \"ledger.uph\"\n\n/* Shootout ABI: Constr 0 [beneficiary, deadline]. */\ntypedef struct {\n    pkh_t beneficiary;\n    plutus_int_t deadline;\n} VestingDatum;\n\n[[plutus::validator(spending)]]\nbool vesting(const ScriptContext *ctx, const VestingDatum *d, data_t redeemer) {\n    /* This workload requires strictly after, including open-bound handling. */\n    return signed_by(ctx, d->beneficiary)\n        && plutus_starts_at_or_after(ctx, d->deadline + 1);\n}\n",
+  "uplc": "#pragma target cardano-uplc-v3\n#include \"ledger.uph\"\n\n/* Shootout ABI: Constr 0 [beneficiary, deadline]. */\ntypedef struct {\n    pkh_t beneficiary;\n    plutus_int_t deadline;\n} VestingDatum;\n\n[[plutus::validator(spending)]]\nbool vesting(const ScriptContext *ctx, const VestingDatum *d, data_t redeemer) {\n    /* This workload requires strictly after, including open-bound handling. */\n    return signed_by(ctx, d->beneficiary)\n        && plutus_starts_after(ctx, d->deadline);\n}\n",
   "cardaql": "-- v3-bench ABI: Constr 0 [beneficiary, deadline]. The lower fence is strict.\nTARGET CARDANO_UPLC_V3;\nCREATE TYPE VestingDatum AS (beneficiary BYTES(28), deadline INT);\nCREATE VALIDATOR Vesting (SPENDING) DATUM d VestingDatum AS\n  ASSERT beneficiary_signed:\n    EXISTS (SELECT 1 FROM tx_signatories s WHERE s.pkh = d.beneficiary);\n  ASSERT deadline_passed: VALIDITY_STARTS_AT_OR_AFTER(d.deadline + 1);\n",
   "spada": "-- Vesting: shootout ABI exact. Datum Constr 0 [Beneficiary, Deadline];\n-- any redeemer. Accept iff beneficiary signed and validity starts\n-- strictly after the deadline.\npackage Vesting is\n   type Vesting_Datum is record\n      Beneficiary : Pub_Key_Hash;\n      Deadline    : Posix_Time;\n   end record with Plutus_Tag => 0;\n\n   function Validate (Datum : in Vesting_Datum; Redeemer : in Opaque_Data)\n     return Boolean\n     with Pre             => (Datum.Deadline > 0),\n          Post            => (if Validate'Result then Signed_By (Datum.Beneficiary) and then Starts_After (Datum.Deadline) else True),\n          Global          => (Input => (Tx_Signatories, Tx_Validity_Range)),\n          Depends         => (Validate'Result => (Datum, Tx_Signatories, Tx_Validity_Range), null => Redeemer),\n          Validator_Entry => (Purpose => Spending);\nend Vesting;\n\npackage body Vesting is\n   function Validate (Datum : in Vesting_Datum; Redeemer : in Opaque_Data)\n     return Boolean is\n   begin\n      if not Signed_By (Datum.Beneficiary) then\n         return False;\n      end if;\n      return Starts_After (Datum.Deadline);\n   end Validate;\nend Vesting;\n",
   "forthano": "\\ Vesting: shootout ABI exact. Accept iff beneficiary signed AND\n\\ validity starts strictly after deadline. Redeemer: any (dropped).\nRECORD VESTING-DATUM 0 BENEFICIARY:PKH DEADLINE:POSIX END\n\n: VALIDATE ( vesting-datum data -- bool )\n  DROP\n  DUP >BENEFICIARY SIGNED-BY?\n  SWAP >DEADLINE STARTS-AFTER?\n  AND ;\nENTRY SPENDING VALIDATE\n",
@@ -1310,11 +1310,11 @@ const CABOL_SNIPPETS = {
       treasury_split: { fee: 28022, cpu: 8851759, mem: 42221, bytes: 561, unchecked: { fee: 21646, cpu: 8365278, mem: 34502, bytes: 427 } },
     },
     uplc: {
-      vesting: { fee: 17324, cpu: 6149351, mem: 31768, bytes: 336, unchecked: { fee: 14597, cpu: 6380765, mem: 27681, bytes: 279 } },
-      escrow: { fee: 27416, cpu: 9930663, mem: 47132, bytes: 539, unchecked: { fee: 24287, cpu: 9645765, mem: 42838, bytes: 474 } },
-      minting: { fee: 29137, cpu: 10446375, mem: 52683, bytes: 570, unchecked: { fee: 27788, cpu: 12611053, mem: 50243, bytes: 539 } },
-      auction: { fee: 113503, cpu: 27246200, mem: 117416, bytes: 2375, unchecked: { fee: 99045, cpu: 25403202, mem: 104016, bytes: 2067 } },
-      treasury_split: { fee: 31646, cpu: 10973979, mem: 53558, bytes: 625, unchecked: { fee: 27509, cpu: 10795640, mem: 47671, bytes: 539 } },
+      vesting: { fee: 13083, cpu: 5752064, mem: 24331, bytes: 252, unchecked: { fee: 10460, cpu: 6026661, mem: 20476, bytes: 197 } },
+      escrow: { fee: 22157, cpu: 9503022, mem: 38892, bytes: 431, unchecked: { fee: 19029, cpu: 9218124, mem: 34598, bytes: 366 } },
+      minting: { fee: 16019, cpu: 6509397, mem: 27762, bytes: 311, unchecked: { fee: 14842, cpu: 8583985, mem: 25362, bytes: 284 } },
+      auction: { fee: 102145, cpu: 26754559, mem: 108776, bytes: 2129, unchecked: { fee: 87731, cpu: 24911561, mem: 95376, bytes: 1822 } },
+      treasury_split: { fee: 25811, cpu: 10434338, mem: 44618, bytes: 505, unchecked: { fee: 21695, cpu: 10303999, mem: 39031, bytes: 419 } },
     },
     cardaql: {
       vesting: { fee: 16094, cpu: 5886451, mem: 30601, bytes: 310, unchecked: { fee: 10568, cpu: 6011845, mem: 20850, bytes: 199 } },
@@ -1345,11 +1345,11 @@ const CABOL_SNIPPETS = {
       treasury_split: { fee: 29145, cpu: 10241682, mem: 49268, bytes: 575, unchecked: { fee: 21148, cpu: 8594936, mem: 36264, bytes: 413 } },
     },
     linada: {
-      vesting: { fee: 17786, cpu: 7425489, mem: 32835, bytes: 343, unchecked: { fee: 14203, cpu: 8287944, mem: 26084, bytes: 269 } },
-      escrow: { fee: 27276, cpu: 10208239, mem: 43603, bytes: 540, unchecked: { fee: 22123, cpu: 10336603, mem: 34975, bytes: 434 } },
+      vesting: { fee: 13030, cpu: 4597493, mem: 24867, bytes: 252, unchecked: { fee: 9447, cpu: 5459948, mem: 18116, bytes: 178 } },
+      escrow: { fee: 20089, cpu: 7923949, mem: 38567, bytes: 387, unchecked: { fee: 15237, cpu: 8036313, mem: 29839, bytes: 288 } },
       minting: { fee: 27075, cpu: 7671807, mem: 40238, bytes: 544, unchecked: { fee: 22325, cpu: 9708761, mem: 32395, bytes: 443 } },
       auction: { fee: 93008, cpu: 28867295, mem: 108677, bytes: 1918, unchecked: { fee: 71708, cpu: 25846152, mem: 87220, bytes: 1467 } },
-      treasury_split: { fee: 33964, cpu: 12470298, mem: 54502, bytes: 674, unchecked: { fee: 24650, cpu: 11869077, mem: 41004, bytes: 481 } },
+      treasury_split: { fee: 29521, cpu: 9818008, mem: 47166, bytes: 587, unchecked: { fee: 20207, cpu: 9216787, mem: 33668, bytes: 394 } },
     },
     adatalk: {
       vesting: { fee: 13576, cpu: 4799926, mem: 25678, bytes: 261, unchecked: { fee: 10168, cpu: 5816090, mem: 20248, bytes: 191 } },

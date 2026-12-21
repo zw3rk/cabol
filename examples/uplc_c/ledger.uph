@@ -2,13 +2,7 @@
 #define UPLC_LEDGER_UPH
 /* Structural traversals preserve duplicate outputs and signatories. */
 static bool signed_by(const ScriptContext *ctx, pkh_t who) {
-    bool found = false;
-    for (size_t i = 0; i < ctx->tx.signatories.len; i++) {
-        if (ctx->tx.signatories.items[i] == who) {
-            found = true;
-        }
-    }
-    return found;
+    return plutus_signed_by(ctx, who);
 }
 
 static plutus_int_t paid_lovelace(const ScriptContext *ctx, pkh_t who) {

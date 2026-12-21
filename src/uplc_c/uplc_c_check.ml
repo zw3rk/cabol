@@ -371,7 +371,10 @@ and call c env at n args =
       expect_ctx ctx; if not(integer ts.ty) then fail at "time fence requires an integer timestamp";
       value Bool (I.EFence((match n with "plutus_starts_at_or_after"->I.StartsAtOrAfter|"plutus_starts_after"->I.StartsAfter|"plutus_ends_at_or_before"->I.EndsAtOrBefore|_->I.EndsBefore),ts.ir,at))
   | "plutus_signed_by",[ctx;p] -> expect_ctx ctx; if not(bytes p.ty) then fail at "signer must be bytes";
-      value Bool (I.EListMem(p.ir,I.ETxSignatories at,at))
+      let elem_ir=match ir_ty p.ty with
+        | I.THash28|I.THash32|I.TAssetName -> I.EUnop(I.UnBData,I.EUnop(I.BData,p.ir,at),at)
+        | _ -> p.ir in
+      value Bool (I.EListMem(elem_ir,I.ETxSignatories at,at))
   | "plutus_own_script_hash",[ctx] -> expect_ctx ctx; value (Bytes(Some 28)) (I.EOwnScriptHash at)
   | "plutus_own_policy_id",[ctx] -> expect_ctx ctx; value (Bytes(Some 28)) (I.EUnop(I.UnBData,I.EScriptSubject at,at))
   | "plutus_own_output_ref",[ctx] -> expect_ctx ctx; value Data (I.EOwnTxOutRef at)

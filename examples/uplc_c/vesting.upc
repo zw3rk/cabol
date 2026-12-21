@@ -11,5 +11,5 @@ typedef struct {
 bool vesting(const ScriptContext *ctx, const VestingDatum *d, data_t redeemer) {
     /* This workload requires strictly after, including open-bound handling. */
     return signed_by(ctx, d->beneficiary)
-        && plutus_starts_at_or_after(ctx, d->deadline + 1);
+        && plutus_starts_after(ctx, d->deadline);
 }

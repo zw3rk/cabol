@@ -39,6 +39,7 @@ type lctx = {
   consts : (string * const_decl) list;
   const_visiting : string list ref;
   guards_on : bool;
+  own_insp : (string * int, bool) Hashtbl.t;
 }
 
 let tuple_wire ws =
@@ -165,6 +166,14 @@ let rec resolve_named lctx ty =
       | _ -> ty)
   | TBorrow t -> resolve_named lctx t
   | t -> t
+
+let is_owninput_ty lctx ty = resolve_named lctx ty = TNamed "OwnInput"
+
+let own_param_inspected lctx fn_name idx =
+  Option.value (Hashtbl.find_opt lctx.own_insp (fn_name, idx)) ~default:false
+
+let own_param_erased lctx fn_name idx prm =
+  is_owninput_ty lctx prm.p_ty && not (own_param_inspected lctx fn_name idx)
 
 let record_fields lctx ty =
   match resolve_named lctx ty with
@@ -1379,7 +1388,11 @@ and lower_call lctx env _e sp hint f args =
           match List.assoc_opt name lctx.ck.Linada_check.ck_fns with
           | Some fd -> (
               let hints =
-                List.map (fun prm -> wire_ty lctx prm.p_ty) fd.fn_params
+                List.mapi
+                  (fun i prm ->
+                    if own_param_erased lctx name i prm then IR.TUnit
+                    else wire_ty lctx prm.p_ty)
+                  fd.fn_params
               in
               let irs = lower_args lctx env args hints in
               let ret_lty = Option.value fd.fn_return ~default:TUnit in
@@ -2188,6 +2201,152 @@ and dummy_span_fake () =
     col_end = 0;
   }
 
+(** OwnInput runtime-inspection analysis: an [OwnInput] used only as
+    a linear capability token (discharge prims [authorize_spend],
+    [settle_lovelace], [settle_to], [settle_to_single_input],
+    [reject], or passed to a helper that itself only discharges it)
+    erases to [TUnit] like [MintAuth], skipping the entry
+    [EFindUnique] over [TxInputs]. Any runtime read (own methods
+    [lovelace]/[out_ref]/[datum]/[value]/[token_qty],
+    [settle_to_tagged], [continue_state*], [thread_token], or any
+    other mention) keeps the materialized [TxInInfo]. *)
+let own_capability_prims =
+  [ "authorize_spend"; "settle_lovelace"; "settle_to";
+    "settle_to_single_input"; "reject" ]
+
+let own_runtime_prims =
+  [ "settle_to_tagged"; "continue_state"; "continue_state_funded";
+    "thread_token" ]
+
+let own_runtime_methods =
+  [ "lovelace"; "out_ref"; "datum"; "value"; "token_qty" ]
+
+let is_plain_own name e =
+  match e.e_kind with
+  | EVar n -> n = name
+  | EUnop (Borrow, x) -> (match x.e_kind with EVar n -> n = name | _ -> false)
+  | _ -> false
+
+let rec own_expr_inspects insp fns name e =
+  match e.e_kind with
+  | EVar n -> n = name
+  | EUnop (_, x) -> own_expr_inspects insp fns name x
+  | EField (base, m) ->
+      if is_plain_own name base then begin
+        (* field access not via a call: conservatively inspecting *)
+        ignore m; true
+      end else own_expr_inspects insp fns name base
+  | ECall (f, args) -> own_call_inspects insp fns name f args
+  | EIf (c, t, el) ->
+      own_expr_inspects insp fns name c
+      || own_block_inspects insp fns name t
+      || own_block_inspects insp fns name el
+  | EBinop (_, a, b) ->
+      own_expr_inspects insp fns name a || own_expr_inspects insp fns name b
+  | ESome x | EDecode (_, x) -> own_expr_inspects insp fns name x
+  | EListLit xs | ETupleLit xs ->
+      List.exists (own_expr_inspects insp fns name) xs
+  | ERecordLit (_, fs) ->
+      List.exists (fun (_, x) -> own_expr_inspects insp fns name x) fs
+  | _ -> false
+
+and own_call_inspects insp fns name f args =
+  match f.e_kind with
+  | EField (base, m) ->
+      if is_plain_own name base then
+        (List.mem m own_runtime_methods)
+        || (m <> "own_script_input_count"
+            && not (List.mem m own_capability_prims)
+            && not (List.mem m own_runtime_prims))
+        || List.exists (own_expr_inspects insp fns name) args
+      else
+        own_expr_inspects insp fns name base
+        || List.exists (own_expr_inspects insp fns name) args
+  | EVar prim ->
+      if List.mem prim own_capability_prims then
+        (match args with
+         | first :: rest ->
+             (not (is_plain_own name first)
+              && own_expr_inspects insp fns name first)
+             || List.exists (own_expr_inspects insp fns name) rest
+         | [] -> List.exists (own_expr_inspects insp fns name) args)
+      else if List.mem prim own_runtime_prims then
+        (match args with
+         | first :: _ when is_plain_own name first -> true
+         | _ -> List.exists (own_expr_inspects insp fns name) args)
+      else (
+        match List.find_opt (fun (n, _) -> n = prim) fns with
+        | Some _ ->
+            List.exists snd
+              (List.mapi
+                 (fun i a ->
+                   ( i,
+                     if is_plain_own name a then
+                       Option.value
+                         (Hashtbl.find_opt insp (prim, i)) ~default:false
+                     else own_expr_inspects insp fns name a ))
+                 args)
+        | None -> List.exists (own_expr_inspects insp fns name) args)
+  | _ ->
+      own_expr_inspects insp fns name f
+      || List.exists (own_expr_inspects insp fns name) args
+
+and own_block_inspects insp fns name stmts =
+  List.exists (own_stmt_inspects insp fns name) stmts
+
+and own_stmt_inspects insp fns name s =
+  match s.s_kind with
+  | SLet { value; _ } -> own_expr_inspects insp fns name value
+  | SDestructure { value; _ } -> own_expr_inspects insp fns name value
+  | SRequire e | SReturn e | SExpr e -> own_expr_inspects insp fns name e
+  | SAssign (n, e) -> n = name || own_expr_inspects insp fns name e
+  | SIf (c, t, el) ->
+      own_expr_inspects insp fns name c
+      || own_block_inspects insp fns name t
+      || (match el with Some el -> own_block_inspects insp fns name el | None -> false)
+  | SMatch (scrut, arms) ->
+      own_expr_inspects insp fns name scrut
+      || List.exists (fun a -> own_block_inspects insp fns name a.ma_body) arms
+  | SFor (_, coll, body) ->
+      own_expr_inspects insp fns name coll
+      || own_block_inspects insp fns name body
+
+let compute_own_inspecting ck =
+  let insp : (string * int, bool) Hashtbl.t = Hashtbl.create 16 in
+  let types = Hashtbl.create 32 in
+  List.iter (fun (n, d) -> Hashtbl.replace types n d) ck.Linada_check.ck_types;
+  let is_own ty =
+    let rec go ty =
+      match ty with
+      | TBorrow t -> go t
+      | TNamed "OwnInput" -> true
+      | TNamed n -> (
+          match Hashtbl.find_opt types n with
+          | Some { d_kind = DAlias { aliased; _ }; _ } -> go aliased
+          | _ -> false)
+      | _ -> false
+    in
+    go ty
+  in
+  let changed = ref true in
+  while !changed do
+    changed := false;
+    List.iter
+      (fun (_, (fd : fn_decl)) ->
+        List.iteri
+          (fun i prm ->
+            if is_own prm.p_ty
+               && not (Option.value (Hashtbl.find_opt insp (fd.fn_name, i)) ~default:false)
+               && own_block_inspects insp ck.Linada_check.ck_fns prm.p_name fd.fn_body
+            then begin
+              Hashtbl.replace insp (fd.fn_name, i) true;
+              changed := true
+            end)
+          fd.fn_params)
+      ck.Linada_check.ck_fns
+  done;
+  insp
+
 let script_param_env v =
   List.map
     (fun prm ->
@@ -2212,10 +2371,14 @@ let build_fn lctx (_name, fd) =
     let env_list =
       owner_params
       @ List.map2
-          (fun prm fv ->
+          (fun (i, prm) fv ->
+            let lty =
+              if own_param_erased lctx fd.fn_name i prm then TNamed "__never"
+              else unwrap_borrow_ty' prm.p_ty
+            in
             (prm.p_name,
-             { ir_name = fv; lty = unwrap_borrow_ty' prm.p_ty; own_base = None; oid = fresh_oid () }))
-          fd.fn_params fvs
+             { ir_name = fv; lty; own_base = None; oid = fresh_oid () }))
+          (List.mapi (fun i prm -> (i, prm)) fd.fn_params) fvs
     in
     let ret_lty = Option.value fd.fn_return ~default:TUnit in
     let ret_wire = wire_ty lctx ret_lty in
@@ -2233,7 +2396,12 @@ let build_fn lctx (_name, fd) =
       {
         IR.fn_name = fn_ir_name fd.fn_name;
         fn_params =
-          List.map2 (fun prm fv -> (fv, wire_ty lctx prm.p_ty)) fd.fn_params fvs;
+          List.map2
+            (fun (i, prm) fv ->
+              ( fv,
+                if own_param_erased lctx fd.fn_name i prm then IR.TUnit
+                else wire_ty lctx prm.p_ty ))
+            (List.mapi (fun i prm -> (i, prm)) fd.fn_params) fvs;
         fn_return = ret_wire;
         fn_body = body;
         fn_span = fd.fn_span;
@@ -2261,11 +2429,18 @@ let lower_entry lctx v e =
           let own_in = fresh lctx own.p_name in
           let datum_var = fresh lctx datum.p_name in
           let redeemer_var = fresh lctx redeemer.p_name in
+          let own_erased =
+            not
+              (own_block_inspects lctx.own_insp
+                 lctx.ck.Linada_check.ck_fns own.p_name e.e_body)
+          in
           let env =
             script_param_env v
             @ [
               (own.p_name,
-               { ir_name = own_in; lty = TNamed "OwnInput"; own_base = None; oid = fresh_oid () });
+               { ir_name = own_in;
+                 lty = (if own_erased then TNamed "__never" else TNamed "OwnInput");
+                 own_base = None; oid = fresh_oid () });
               (datum.p_name,
                { ir_name = datum_var; lty = datum.p_ty; own_base = None; oid = fresh_oid () });
               (redeemer.p_name,
@@ -2319,7 +2494,8 @@ let lower_entry lctx v e =
                 core,
                 sp0 )
           in
-          IR.ELet (own_in, IR.TOpaqueData, findunique, core, sp0)
+          if own_erased then IR.ELet (own_in, IR.TUnit, IR.EUnit sp0, core, sp0)
+          else IR.ELet (own_in, IR.TOpaqueData, findunique, core, sp0)
       | _ -> refuse "LINA-E-LIN06" sp0 "bad spending params at lowering")
   | "minting" -> (
       match e.e_params with
@@ -2419,6 +2595,7 @@ let program_of_checked ?(guards_on = true) ck =
       consts = ck.Linada_check.ck_consts;
       const_visiting = ref [];
       guards_on;
+      own_insp = compute_own_inspecting ck;
     }
   in
   List.iter (build_fn lctx) ck.Linada_check.ck_fns;

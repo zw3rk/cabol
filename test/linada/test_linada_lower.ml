@@ -1690,6 +1690,119 @@ let test_r2_eif _ =
 }|}
     [ ("accept", mk (uC 0 [ uB ben ]) ~outs:[], true) ]
 
+let rec proj_has_findunique p =
+  match p with
+  | IR.OutPaysPkh e | IR.OutPaysScript e -> ir_has_findunique e
+  | IR.OutAsset { policy; token } ->
+      ir_has_findunique policy || ir_has_findunique token
+  | _ -> false
+
+and ir_has_findunique e =
+  let any xs = List.exists ir_has_findunique xs in
+  match e with
+  | IR.EFindUnique _ -> true
+  | IR.ELet (_, _, a, b, _) -> ir_has_findunique a || ir_has_findunique b
+  | IR.ECall (_, args, _) -> any args
+  | IR.EUnop (_, a, _) -> ir_has_findunique a
+  | IR.EBinop (_, a, b, _) -> ir_has_findunique a || ir_has_findunique b
+  | IR.ETernop (_, a, b, c, _) ->
+      ir_has_findunique a || ir_has_findunique b || ir_has_findunique c
+  | IR.EIf (a, b, c, _) ->
+      ir_has_findunique a || ir_has_findunique b || ir_has_findunique c
+  | IR.EDispatch (arms, _) ->
+      List.exists (fun a -> ir_has_findunique a.IR.dispatch_body) arms
+  | IR.EMakeRecord (_, args, _) -> any args
+  | IR.EProject (a, _, _) -> ir_has_findunique a
+  | IR.EMakeVariant (_, _, args, _) -> any args
+  | IR.EMatchVariant (a, arms, _) ->
+      ir_has_findunique a
+      || List.exists (fun a -> ir_has_findunique a.IR.arm_body) arms
+  | IR.ETxInProj (IR.InTxOut p, a, _) ->
+      proj_has_findunique p || ir_has_findunique a
+  | IR.ETxInProj (_, a, _) -> ir_has_findunique a
+  | IR.ETxOutProj (p, a, _) -> proj_has_findunique p || ir_has_findunique a
+  | IR.ETxDatumLookup (a, _) | IR.ETxRedeemerLookup (a, _)
+  | IR.EListRev (a, _) | IR.EListLen (a, _) | IR.EDataKind (a, _)
+  | IR.EMapKeys (a, _) | IR.EMapEntries (a, _) | IR.EWithdrawOf (a, _)
+  | IR.EValueLovelace (a, _) | IR.ERequire (a, _) | IR.EHalt (a, _) ->
+      ir_has_findunique a
+  | IR.EListCons (a, b, _) | IR.EListAt (a, b, _) | IR.EMapAt (a, b, _)
+  | IR.EMintQty (a, b, _) | IR.EListMem (a, b, _) | IR.EMapLookup (a, b, _) ->
+      ir_has_findunique a || ir_has_findunique b
+  | IR.EValueQty (a, b, c, _) ->
+      ir_has_findunique a || ir_has_findunique b || ir_has_findunique c
+  | IR.EFold (s, _) ->
+      (match s.IR.fold_coll with IR.UserList e -> ir_has_findunique e | _ -> false)
+      || ir_has_findunique s.IR.fold_acc_init
+      || (match s.IR.fold_pred with Some p -> ir_has_findunique p | None -> false)
+      || ir_has_findunique s.IR.fold_body
+  | IR.EForRange (s, _) ->
+      ir_has_findunique s.IR.for_lo || ir_has_findunique s.IR.for_hi
+      || ir_has_findunique s.IR.for_acc_init
+      || (match s.IR.for_stop with Some p -> ir_has_findunique p | None -> false)
+      || ir_has_findunique s.IR.for_body
+  | IR.EMapFold (s, _) ->
+      ir_has_findunique s.IR.map_fold_map
+      || ir_has_findunique s.IR.map_fold_acc_init
+      || ir_has_findunique s.IR.map_fold_body
+  | IR.EMatchList (s, _) ->
+      ir_has_findunique s.IR.ml_list || ir_has_findunique s.IR.ml_nil
+      || ir_has_findunique s.IR.ml_cons
+  | IR.EFoldTree (s, _) ->
+      ir_has_findunique s.IR.ft_root
+      || List.exists (fun a -> ir_has_findunique a.IR.ta_body) s.IR.ft_arms
+  | IR.EFence (_, a, _) -> ir_has_findunique a
+  | IR.EInt _ | IR.EBytes _ | IR.EBool _ | IR.EUnit _ | IR.EVar _
+  | IR.EOwnTxOutRef _ | IR.EOwnScriptHash _ | IR.EDatum _ | IR.ERedeemer _
+  | IR.EScriptContext _ | IR.EScriptInfo _ | IR.EScriptSubject _
+  | IR.EScriptInfoArg _ | IR.ETxFee _ | IR.ETxId _ | IR.ETxCerts _
+  | IR.ETxVotes _ | IR.ETxMintData _ | IR.ETxInputs _ | IR.ETxRefInputs _
+  | IR.ETxOutputs _ | IR.ETxProposals _ | IR.ETxSignatories _ | IR.ETxRedeemers _ | IR.ETxDatums _
+  | IR.ETxWithdrawals _ | IR.EListNil _ | IR.EValidTime _ | IR.EEndpoint _
+  | IR.EReject _ -> false
+
+let program_has_findunique prog =
+  ir_has_findunique prog.IR.body
+  || List.exists (fun f -> ir_has_findunique f.IR.fn_body) prog.IR.fns
+
+let own_read_src =
+  {|validator OwnRead {
+  datum record D @0 { beneficiary: Pkh }
+  redeemer opaque R;
+  spending validate(own: OwnInput, datum: D, redeemer: R) -> Bool {
+    require((&own).lovelace() > 0);
+    settle_lovelace(own, datum.beneficiary, 0);
+    return true;
+  }
+}|}
+
+let test_own_erasure _ =
+  let prog_of_file name =
+    match L.program_of_source ~path:name (read_file (example_path name)) with
+    | Ok p -> p
+    | Error ds ->
+        assert_failure
+          (String.concat "; " (List.map D.to_string ds))
+  in
+  (* Capability-only discharge: OwnInput erases to unit, no find. *)
+  assert_bool "vesting own erased (no EFindUnique)"
+    (not (program_has_findunique (prog_of_file "vesting.lina")));
+  assert_bool "escrow own erased (no EFindUnique)"
+    (not (program_has_findunique (prog_of_file "escrow.lina")));
+  (* Runtime-inspected own: find-unique retained. *)
+  (match L.program_of_source ~path:"ownread.lina" own_read_src with
+   | Ok p ->
+       assert_bool "own.lovelace() keeps EFindUnique"
+         (program_has_findunique p)
+   | Error ds ->
+       assert_failure (String.concat "; " (List.map D.to_string ds)));
+  (match L.program_of_source ~path:"cont.lina" continue_src with
+   | Ok p ->
+       assert_bool "continue_state keeps EFindUnique"
+         (program_has_findunique p)
+   | Error ds ->
+       assert_failure (String.concat "; " (List.map D.to_string ds)))
+
 let suite =
   "linada_lower" >::: [
     "compile all" >:: test_compile_all;
@@ -1712,6 +1825,7 @@ let suite =
     "N10 alias once + Eval==pluc" >:: test_n10_alias_once;
     "N CLI rejects" >:: test_n_cli;
     "R1/R2 EIf + low notes Eval==pluc" >:: test_r2_eif;
+    "OwnInput erasure vs runtime-inspected" >:: test_own_erasure;
   ]
 
 let () = run_test_tt_main suite
