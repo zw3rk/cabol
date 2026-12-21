@@ -1,0 +1,34 @@
+// Treasury split: SPADA parity. Release deducts a basis-points fee
+// (runtime 0..10000 ingress guard on Bps) and pays the seller the
+// remainder (summed); Refund is signed by the fee target strictly
+// after the deadline. The seller signs on BOTH arms. On Refund the
+// own input is discharged by a zero-minimum settlement (SPADA checks
+// no payment leg there).
+validator TreasurySplit {
+  datum record TreasuryDatum @0 {
+    pot: Lovelace,
+    fee_target: Pkh,
+    seller: Pkh
+  }
+  redeemer variant TreasuryAction {
+    Release @0 (fee_bps: Bps),
+    Refund @1 (deadline: PosixTime)
+  }
+  spending validate(own: OwnInput, datum: TreasuryDatum, redeemer: TreasuryAction) -> Bool {
+    require(tx.signed_by(datum.seller));
+    match redeemer {
+      Release(fee_bps) => {
+        let fee: Lovelace = (datum.pot * fee_bps) / 10000;
+        require(tx.paid_to(datum.seller) >= datum.pot - fee);
+        settle_lovelace(own, datum.fee_target, 0);
+        return true;
+      }
+      Refund(deadline) => {
+        require(tx.signed_by(datum.fee_target));
+        require(tx.starts_strictly_after(deadline));
+        settle_lovelace(own, datum.seller, 0);
+        return true;
+      }
+    }
+  }
+}

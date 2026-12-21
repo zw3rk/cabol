@@ -1,0 +1,26 @@
+// Minting policy: the MintAuth capability must be consumed exactly
+// once. Mint: owner signed, exactly one token ("LINA") minted under
+// the own policy, quantity in 1..supply_cap (PARAM sidecar). Burn:
+// every entry under the own policy is negative (count >= 1).
+validator MintPolicy {
+  params { owner: Pkh, supply_cap: Int }
+  redeemer variant MintAction {
+    Mint @0 (qty: Int),
+    Burn @1 (qty: Int)
+  }
+  minting policy(auth: MintAuth, redeemer: MintAction) -> Bool {
+    match redeemer {
+      Mint(qty) => {
+        require(tx.signed_by(owner));
+        require(qty > 0 && qty <= supply_cap);
+        mint_single_token(auth, "LINA", qty);
+        return true;
+      }
+      Burn(qty) => {
+        require(qty < 0);
+        burn_only(auth);
+        return true;
+      }
+    }
+  }
+}

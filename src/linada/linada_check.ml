@@ -1,0 +1,1636 @@
+(** LinAda checker: nominal types + linear ownership ([Theta]/[Beta])
+    in a single threaded pass.
+
+    Diagnostics (first error raised as [Refuse]):
+    - [LINA-E-LIN01] use-after-move / move-while-borrowed
+    - [LINA-E-LIN02] linear dropped at scope exit / discarded value
+    - [LINA-E-LIN03] undischarged linear handle at return / fallthrough
+    - [LINA-E-LIN04] branch disagreement or conditional RHS move (&&/||)
+    - [LINA-E-LIN05] move of an outer linear var inside [for]
+    - [LINA-E-LIN06] entrypoint/fn capability signature violation
+    - [LINA-E-LIN07] [:=] on non-mut-copy, or moving a borrow param
+    - [LINA-E-LIN08] partial move ([r.f] with non-Copy field)
+    - [LINA-E-LINEAR-CONTAINER] Linear/Affine inside List/Map
+    - [LINA-E-PURP01] purpose-illegal capability use (incl. [own_policy])
+    - [LINA-E-PARAM01] non-Copy script param
+    - [LINA-E-TYPE01] nominal type mismatch / unknown / non-exhaustive
+    - [LINA-E-CODEC] schema cycle/depth/size/BLS-in-Data refusals
+    - [LINA-E-RESERVED] reserved identifier prefixes
+    - [LINA-E-LIT] oversized integer literal *)
+open Linada_ast
+
+let fail code span msg = raise (Refuse (code, span, msg))
+
+let reserved_prefixes = [ "cir_"; "cirjoin_"; "ln_"; "linada$"; "lina$" ]
+
+let check_reserved span what name =
+  if
+    List.exists
+      (fun pre ->
+        let n = String.length pre in
+        String.length name >= n && String.sub name 0 n = pre)
+      reserved_prefixes
+  then
+    fail "LINA-E-RESERVED" span
+      (Printf.sprintf "%s '%s' uses a reserved prefix (cir_/cirjoin_/ln_/linada$/lina$)"
+         what name)
+
+let capabilities = [ "OwnInput"; "MintAuth"; "ThreadToken"; "LinearValue" ]
+let is_capability n = List.mem n capabilities
+
+type ('a, 'b) either = Left of 'a | Right of 'b
+
+type ctx = {
+  types : (string, type_decl) Hashtbl.t;
+  fns : (string, fn_decl) Hashtbl.t;
+  fn_names : string list;
+  purpose : string;
+  ret_ty : ty;
+  in_entry : bool;
+}
+
+type varkind = KCopy | KMove | KBorrow of string | KMut
+
+type entry_v = {
+  v_ty : ty;
+  v_kind : varkind;
+  v_span : span;
+  v_depth : int;
+}
+
+type state = {
+  env : (string * entry_v) list;
+  theta : (string * span) list;
+  borrows : string list;
+  for_depth : int;
+}
+
+type outcome =
+  | Returned
+  | Diverged
+  | Fell of ty
+
+let never_ty = TNamed "__never"
+let tx_ty = TNamed "__tx"
+
+let rec resolve_alias ctx = function
+  | TNamed n as t -> (
+      match Hashtbl.find_opt ctx.types n with
+      | Some { d_kind = DAlias { aliased; _ }; _ } ->
+          resolve_alias ctx aliased
+      | _ -> t)
+  | TBorrow t -> TBorrow (resolve_alias ctx t)
+  | TList t -> TList (resolve_alias ctx t)
+  | TOption t -> TOption (resolve_alias ctx t)
+  | TMap (a, b) -> TMap (resolve_alias ctx a, resolve_alias ctx b)
+  | TTuple ts -> TTuple (List.map (resolve_alias ctx) ts)
+  | t -> t
+
+let decl_of ctx span n =
+  match Hashtbl.find_opt ctx.types n with
+  | Some d -> d
+  | None ->
+      if is_capability n then fail "LINA-E-TYPE01" span ("unknown type " ^ n)
+      else fail "LINA-E-TYPE01" span ("unknown type " ^ n)
+
+let cap_rank = function CapCopy -> 0 | CapAffine -> 1 | CapLinear -> 2
+let cap_of_rank = function 2 -> CapLinear | 1 -> CapAffine | _ -> CapCopy
+
+let rec cls_of_ty ctx span ty =
+  cls_of_ty_aux ctx span [] ty
+
+and cls_of_ty_aux ctx span visited = function
+  | TBorrow _ -> CapCopy
+  | TNamed n ->
+      if is_capability n then CapLinear
+      else if n = "__never" || n = "__tx" then CapCopy
+      else if List.mem n visited then CapCopy
+      else begin
+        let d = decl_of ctx span n in
+        match d.d_kind with
+        | DOpaque -> CapCopy
+        | DAlias { aliased; _ } -> cls_of_ty_aux ctx span (n :: visited) aliased
+        | DRecord { fields; cap; _ } ->
+            (match cap with
+            | Some c -> c
+            | None ->
+                cap_of_rank
+                  (List.fold_left
+                     (fun acc f ->
+                       max acc
+                         (cap_rank
+                            (cls_of_ty_aux ctx span (n :: visited) f.f_ty)))
+                     0 fields))
+        | DVariant { arms; cap } ->
+            (match cap with
+            | Some c -> c
+            | None ->
+                cap_of_rank
+                  (List.fold_left
+                     (fun acc a ->
+                       List.fold_left
+                         (fun acc f ->
+                           max acc
+                             (cap_rank
+                                (cls_of_ty_aux ctx span (n :: visited) f.f_ty)))
+                         acc a.a_fields)
+                     0 arms))
+      end
+  | TList t | TOption t -> cls_of_ty_aux ctx span visited t
+  | TMap (a, b) ->
+      cap_of_rank
+        (max
+           (cap_rank (cls_of_ty_aux ctx span visited a))
+           (cap_rank (cls_of_ty_aux ctx span visited b)))
+  | TTuple ts ->
+      cap_of_rank
+        (List.fold_left
+           (fun acc t -> max acc (cap_rank (cls_of_ty_aux ctx span visited t)))
+           0 ts)
+  | _ -> CapCopy
+
+let rec equal_ty ctx a b =
+  let a = resolve_alias ctx a and b = resolve_alias ctx b in
+  match (a, b) with
+  | TBorrow x, TBorrow y -> equal_ty ctx x y
+  | TList x, TList y -> equal_ty ctx x y
+  | TOption x, TOption y -> equal_ty ctx x y
+  | TMap (x1, y1), TMap (x2, y2) -> equal_ty ctx x1 x2 && equal_ty ctx y1 y2
+  | TTuple xs, TTuple ys ->
+      List.length xs = List.length ys && List.for_all2 (equal_ty ctx) xs ys
+  | TNamed x, TNamed y -> x = y
+  | _ -> a = b (* structural builtins compare equal *)
+
+let is_data_shaped ctx ty =
+  match resolve_alias ctx ty with
+  | TOpaque -> true
+  | TList _ | TOption _ | TMap _ | TTuple _ -> true
+  | TNamed n -> (
+      match Hashtbl.find_opt ctx.types n with
+      | Some { d_kind = DRecord _; _ } -> true
+      | Some { d_kind = DVariant _; _ } -> true
+      | Some { d_kind = DOpaque; _ } -> true
+      | _ -> false)
+  | _ -> false
+
+let rec unify ctx span expected actual =
+  if equal_ty ctx expected actual then ()
+  else begin
+    let e = resolve_alias ctx expected and a = resolve_alias ctx actual in
+    let ok =
+      match (e, a) with
+      | _, TNamed "__never" -> true
+      | TNamed "__never", _ -> true
+      | TBorrow x, TBorrow y -> (try unify ctx span x y; true with Refuse _ -> false)
+      | TBorrow x, y ->
+          cls_of_ty ctx span x = CapCopy
+          && (try unify ctx span x y; true with Refuse _ -> false)
+      | x, TBorrow y ->
+          cls_of_ty ctx span x = CapCopy
+          && (try unify ctx span x y; true with Refuse _ -> false)
+      | TOpaque, y -> is_data_shaped ctx y
+      | x, TOpaque -> is_data_shaped ctx x
+      | _ -> is_int_like e && is_int_like a
+    in
+    if not ok then
+      fail "LINA-E-TYPE01" span
+        (Printf.sprintf "type mismatch: expected %s, got %s"
+           (string_of_ty expected) (string_of_ty actual))
+  end
+
+(** Literal widening: a Bytes-valued literal may stand where any
+    bytes-like type is expected (checked at the use site). *)
+let unify_arg ctx span expected actual actual_expr =
+  let lit_bytes =
+    match actual_expr.e_kind with
+    | EHex _ | EStr _ -> true
+    | _ -> false
+  in
+  if lit_bytes && is_bytes_like (resolve_alias ctx expected) then ()
+  else unify ctx span expected actual
+
+let unwrap_borrow = function TBorrow t -> t | t -> t
+
+let unwrap_borrow_ty ctx ty = resolve_alias ctx (unwrap_borrow (resolve_alias ctx ty))
+
+(* ---------- schema validation ---------- *)
+
+let check_container_elems ctx span =
+  let rec go ty =
+    match ty with
+    | TOption t -> go t (* cls(Option<T>) = cls(T): tracked, not banned *)
+    | TList t ->
+        if cls_of_ty ctx span t <> CapCopy then
+          fail "LINA-E-LINEAR-CONTAINER" span
+            (Printf.sprintf
+               "Linear/Affine element %s inside %s is refused in v1 (LINA-E-LINEAR-CONTAINER)"
+               (string_of_ty t) (string_of_ty ty));
+        go t
+    | TMap (k, v) ->
+        List.iter
+          (fun t ->
+            if cls_of_ty ctx span t <> CapCopy then
+              fail "LINA-E-LINEAR-CONTAINER" span
+                (Printf.sprintf
+                   "Linear/Affine element %s inside %s is refused in v1 (LINA-E-LINEAR-CONTAINER)"
+                   (string_of_ty t) (string_of_ty ty)))
+          [ k; v ];
+        go k; go v
+    | TBorrow t -> go t
+    | TTuple ts -> List.iter go ts
+    | _ -> ()
+  in
+  go
+
+(** Expand a type counting nodes: depth <= 16, expanded nodes <= 1024,
+    named-type cycles refused. [root] names are pre-seeded visited. *)
+let expand_validate ctx span root_names ty =
+  let budget = ref 1024 in
+  let rec go visited depth ty =
+    decr budget;
+    if !budget < 0 then
+      fail "LINA-E-CODEC" span
+        "expanded schema exceeds 1024 nodes (exponential DAG schema refused)";
+    if depth > 16 then
+      fail "LINA-E-CODEC" span "schema nesting depth exceeds 16";
+    match ty with
+    | TNamed n ->
+        if is_capability n then ()
+        else if List.mem n visited then
+          fail "LINA-E-CODEC" span
+            (Printf.sprintf "recursive schema through type '%s' refused" n)
+        else begin
+          let d = decl_of ctx span n in
+          let visited = n :: visited in
+          (match d.d_kind with
+          | DRecord { fields; _ } ->
+              List.iter (fun f -> go visited (depth + 1) f.f_ty) fields
+          | DVariant { arms; _ } ->
+              List.iter
+                (fun a -> List.iter (fun f -> go visited (depth + 1) f.f_ty) a.a_fields)
+                arms
+          | DAlias { aliased; _ } -> go visited (depth + 1) aliased
+          | DOpaque -> ())
+        end
+    | TList t | TOption t -> go visited (depth + 1) t
+    | TMap (a, b) -> go visited (depth + 1) a; go visited (depth + 1) b
+    | TTuple ts -> List.iter (go visited (depth + 1)) ts
+    | TBorrow t -> go visited depth t
+    | _ -> ()
+  in
+  go root_names 0 ty
+
+let rec check_bls_in_data ctx span ~in_data ty =
+  match resolve_alias ctx ty with
+  | (TBlsG1 | TBlsG2 | TBlsMl) as t ->
+      if in_data then
+        fail "LINA-E-CODEC" span
+          (Printf.sprintf "BLS type %s is refused in a Data position"
+             (string_of_ty t))
+  | TList t | TOption t -> check_bls_in_data ctx span ~in_data t
+  | TMap (a, b) ->
+      check_bls_in_data ctx span ~in_data a;
+      check_bls_in_data ctx span ~in_data b
+  | TTuple ts -> List.iter (check_bls_in_data ctx span ~in_data) ts
+  | TBorrow t -> check_bls_in_data ctx span ~in_data t
+  | TNamed n -> (
+      (* resolved aliases already unfolded; records/variants are
+         validated per-declaration in data position at registration *)
+      match Hashtbl.find_opt ctx.types n with
+      | Some { d_kind = DRecord { fields; _ }; _ } when in_data ->
+          List.iter
+            (fun f -> check_bls_in_data ctx span ~in_data:true f.f_ty)
+            fields
+      | Some { d_kind = DVariant { arms; _ }; _ } when in_data ->
+          List.iter
+            (fun a ->
+              List.iter
+                (fun f -> check_bls_in_data ctx span ~in_data:true f.f_ty)
+                a.a_fields)
+            arms
+      | _ -> ())
+  | _ -> ()
+
+let wellformed_ty ctx span ~in_data ty =
+  expand_validate ctx span [] ty;
+  check_container_elems ctx span ty;
+  check_bls_in_data ctx span ~in_data ty;
+  (* unknown named types *)
+  let rec unknown = function
+    | TNamed n ->
+        if not (is_capability n) && not (Hashtbl.mem ctx.types n) then
+          fail "LINA-E-TYPE01" span ("unknown type '" ^ n ^ "'")
+    | TList t | TOption t | TBorrow t -> unknown t
+    | TMap (a, b) -> unknown a; unknown b
+    | TTuple ts -> List.iter unknown ts
+    | _ -> ()
+  in
+  unknown ty
+
+(* ---------- state ---------- *)
+
+let empty_state = { env = []; theta = []; borrows = []; for_depth = 0 }
+
+let lookup st name = List.assoc_opt name st.env
+
+let theta_names st = List.map fst st.theta
+
+let bind_var st ~name ~ty ~kind ~span =
+  check_reserved span "variable" name;
+  let entry = { v_ty = ty; v_kind = kind; v_span = span; v_depth = st.for_depth } in
+  let st = { st with env = (name, entry) :: List.remove_assoc name st.env } in
+  match kind with
+  | KMove -> { st with theta = (name, span) :: List.remove_assoc name st.theta }
+  | _ -> st
+
+let use_move _ctx st name span =
+  match lookup st name with
+  | None -> fail "LINA-E-TYPE01" span ("unknown variable '" ^ name ^ "'")
+  | Some en -> (
+      match en.v_kind with
+      | KMove ->
+          if en.v_depth < st.for_depth then
+            fail "LINA-E-LIN05" span
+              (Printf.sprintf
+                 "cannot move outer linear variable '%s' inside a for fold (LINA-E-LIN05); borrow it instead"
+                 name);
+          if List.mem name st.borrows then
+            fail "LINA-E-LIN01" span
+              (Printf.sprintf
+                 "cannot move '%s' while it is borrowed (LINA-E-LIN01)" name);
+          if not (List.mem_assoc name st.theta) then
+            fail "LINA-E-LIN01" span
+              (Printf.sprintf
+                 "'%s' was already moved or consumed (LINA-E-LIN01)" name);
+          { st with theta = List.remove_assoc name st.theta }
+      | KBorrow _ ->
+          fail "LINA-E-LIN01" span
+            (Printf.sprintf
+               "cannot move through borrow '%s' (LINA-E-LIN01)" name)
+      | KCopy | KMut -> st)
+
+let use_read _ctx st name span =
+  match lookup st name with
+  | None -> fail "LINA-E-TYPE01" span ("unknown variable '" ^ name ^ "'")
+  | Some en -> (
+      match en.v_kind with
+      | KMove ->
+          if not (List.mem_assoc name st.theta) then
+            fail "LINA-E-LIN01" span
+              (Printf.sprintf
+                 "'%s' was already moved or consumed (LINA-E-LIN01)" name);
+          st
+      | _ -> st)
+
+let is_reject_call = function
+  | { e_kind = ECall ({ e_kind = EVar "reject"; _ }, _); _ } -> true
+  | _ -> false
+
+let check_int_bits span z =
+  if Z.numbits z > 256 then
+    fail "LINA-E-LIT" span "integer literal exceeds 256 bits (LINA-E-LIT)"
+
+type mode = Mov | Read
+
+let rec check_expr ctx st e mode =
+  match e.e_kind with
+  | EInt z -> check_int_bits e.e_span z; (st, TInt)
+  | EHex s ->
+      if String.length s mod 2 = 0 then (st, TBytes)
+      else begin
+        check_int_bits e.e_span (Z.of_string_base 16 s);
+        (st, TInt)
+      end
+  | EStr _ -> (st, TBytes)
+  | EBool _ -> (st, TBool)
+  | ENone _ -> (st, TOption TOpaque)
+  | ESome x ->
+      let (s, t) = check_expr ctx st x Mov in
+      (s, TOption t)
+  | EVar n -> (
+      if n = "tx" && lookup st n = None then (st, tx_ty)
+      else
+        match lookup st n with
+        | None -> (
+            let hits =
+              Hashtbl.fold
+                (fun vn d acc ->
+                  match d.d_kind with
+                  | DVariant { arms; _ } ->
+                      List.map (fun _ -> vn)
+                        (List.filter
+                           (fun a -> a.a_name = n && a.a_fields = [])
+                           arms)
+                      @ acc
+                  | _ -> acc)
+                ctx.types []
+            in
+            (match hits with
+            | [ vn ] -> (st, TNamed vn)
+            | [] ->
+                fail "LINA-E-TYPE01" e.e_span ("unknown variable '" ^ n ^ "'")
+            | _ ->
+                fail "LINA-E-TYPE01" e.e_span
+                  ("ambiguous variant constructor '" ^ n ^ "'")))
+        | Some en -> (
+            match en.v_kind with
+            | KBorrow _ -> (st, TBorrow en.v_ty)
+            | KMove ->
+                let s =
+                  match mode with
+                  | Mov -> use_move ctx st n e.e_span
+                  | Read -> use_read ctx st n e.e_span
+                in
+                (s, en.v_ty)
+            | KCopy | KMut -> (st, en.v_ty)))
+  | EListLit xs ->
+      let (s, elem) =
+        List.fold_left
+          (fun (s, acc) x ->
+            let (s, t) = check_expr ctx s x Mov in
+            (match acc with
+            | None -> (s, Some t)
+            | Some et ->
+                unify ctx x.e_span et t;
+                (s, Some et)))
+          (st, None) xs
+      in
+      (match elem with
+      | None -> (s, TList TOpaque)
+      | Some et ->
+          if cls_of_ty ctx e.e_span et <> CapCopy then
+            fail "LINA-E-LINEAR-CONTAINER" e.e_span
+              "Linear/Affine element in list literal refused (LINA-E-LINEAR-CONTAINER)";
+          (s, TList et))
+  | ETupleLit xs ->
+      let (s, ts) =
+        List.fold_left
+          (fun (s, acc) x ->
+            let (s, t) = check_expr ctx s x Mov in
+            (s, t :: acc))
+          (st, []) xs
+      in
+      let ts = List.rev ts in
+      if ts = [] then (s, TUnit) else (s, TTuple ts)
+  | ERecordLit (name, fields) ->
+      let d = decl_of ctx e.e_span name in
+      (match d.d_kind with
+      | DRecord { fields = decl_fields; _ } ->
+          let decl_names = List.map (fun f -> f.f_name) decl_fields in
+          let given = List.map fst fields in
+          if List.sort String.compare decl_names <> List.sort String.compare given then
+            fail "LINA-E-TYPE01" e.e_span
+              (Printf.sprintf
+                 "record '%s' literal fields [%s] do not match declaration [%s]"
+                 name
+                 (String.concat ", " given)
+                 (String.concat ", " decl_names));
+          let s =
+            List.fold_left
+              (fun s (fname, fx) ->
+                let ft = (List.find (fun f -> f.f_name = fname) decl_fields).f_ty in
+                let (s, t) = check_expr ctx s fx Mov in
+                unify_arg ctx fx.e_span ft t fx;
+                s)
+              st fields
+          in
+          (s, TNamed name)
+      | _ -> fail "LINA-E-TYPE01" e.e_span ("'" ^ name ^ "' is not a record type"))
+  | EField (base, fname) -> check_field ctx st e base fname
+  | EUnop (Borrow, x) -> (
+      match x.e_kind with
+      | EVar n -> (
+          match lookup st n with
+          | Some en ->
+              ignore (use_read ctx st n x.e_span);
+              let s =
+                match en.v_kind with
+                | KMove ->
+                    { st with borrows = n :: List.filter (( <> ) n) st.borrows }
+                | _ -> st
+              in
+              (s, TBorrow (unwrap_borrow en.v_ty))
+          | None ->
+              fail "LINA-E-TYPE01" x.e_span
+                ("cannot borrow unknown variable '" ^ n ^ "'"))
+      | _ -> fail "LINA-E-TYPE01" x.e_span "borrow requires a variable")
+  | EUnop (Neg, x) ->
+      let (s, t) = check_expr ctx st x Mov in
+      let t = unwrap_borrow_ty ctx t in
+      if is_int_like (resolve_alias ctx t) then (s, t)
+      else fail "LINA-E-TYPE01" e.e_span "negation requires an integer type"
+  | EUnop (Not, x) ->
+      let (s, t) = check_expr ctx st x Mov in
+      let t = unwrap_borrow_ty ctx t in
+      if resolve_alias ctx t = TBool then (s, TBool)
+      else fail "LINA-E-TYPE01" e.e_span "'!' requires Bool"
+  | EBinop (And, l, r) -> check_andor ctx st e l r
+  | EBinop (Or, l, r) -> check_andor ctx st e l r
+  | EBinop (op, l, r) ->
+      let (s1, lt) = check_expr ctx st l Mov in
+      let (s2, rt) = check_expr ctx s1 r Mov in
+      (s2, binop_result_ty ctx e.e_span op lt rt l r)
+  | EDecode (t, x) ->
+      wellformed_ty ctx e.e_span ~in_data:true t;
+      let (s, xt) = check_expr ctx st x Mov in
+      (match resolve_alias ctx xt with
+      | TOpaque | TBytes -> ()
+      | _ -> fail "LINA-E-TYPE01" x.e_span "decode<...> expects Data or Bytes");
+      (s, t)
+  | ECall (f, args) -> check_call ctx st e f args
+  | EIf (c, t, el) -> check_if_expr ctx st e c t el
+  | ERange _ ->
+      fail "LINA-E-TYPE01" e.e_span "range expression only allowed in for"
+
+and binop_result_ty ctx span op lt rt _l r =
+  let lt = unwrap_borrow_ty ctx lt and rt = unwrap_borrow_ty ctx rt in
+  let le = resolve_alias ctx lt and re = resolve_alias ctx rt in
+  match op with
+  | Add | Sub | Mul | Div | Mod ->
+      if is_int_like le && is_int_like re then lt
+      else
+        fail "LINA-E-TYPE01" span
+          (Printf.sprintf "arithmetic requires integer operands, got %s and %s"
+             (string_of_ty lt) (string_of_ty rt))
+  | Lt | Lte | Gt | Gte ->
+      if
+        (is_int_like le && is_int_like re)
+        || (is_bytes_like le && is_bytes_like re && equal_ty ctx lt rt)
+      then TBool
+      else
+        fail "LINA-E-TYPE01" span
+          "comparison operands must both be integers (or equal bytes-like)"
+  | Eq | Neq ->
+      unify_arg ctx span lt rt r;
+      TBool
+  | And | Or -> failwith "and/or handled separately"
+
+and check_field ctx st e base fname =
+  match base.e_kind with
+  | EVar "tx" when lookup st "tx" = None -> (
+      match fname with
+      | "inputs" | "outputs" | "mint" -> (st, TList TOpaque)
+      | "signatories" -> (st, TList TBytes)
+      | _ ->
+          fail "LINA-E-TYPE01" e.e_span
+            ("unknown tx field '" ^ fname ^ "'; tx members are called as methods (tx.signed_by(...)) or are inputs/outputs/signatories/mint"))
+  | _ ->
+      let (s, bt) = check_expr ctx st base Read in
+      let bt = unwrap_borrow_ty ctx bt in
+      match resolve_alias ctx bt with
+      | TNamed rn -> (
+          let d = decl_of ctx e.e_span rn in
+          match d.d_kind with
+          | DRecord { fields; _ } -> (
+              match List.find_opt (fun f -> f.f_name = fname) fields with
+              | None ->
+                  fail "LINA-E-TYPE01" e.e_span
+                    (Printf.sprintf "record '%s' has no field '%s'" rn fname)
+              | Some f ->
+                  if cls_of_ty ctx e.e_span f.f_ty <> CapCopy then
+                    fail "LINA-E-LIN08" e.e_span
+                      (Printf.sprintf
+                         "partial move of non-Copy field '%s' is refused (LINA-E-LIN08); destructure the whole record: let %s { ... } = ...;"
+                         fname rn);
+                  (s, f.f_ty))
+          | _ ->
+              fail "LINA-E-TYPE01" e.e_span
+                (Printf.sprintf
+                   "field access on non-record type %s (capabilities use method calls)"
+                   (string_of_ty bt)))
+      | _ ->
+          fail "LINA-E-TYPE01" e.e_span
+            (Printf.sprintf "field access on non-record type %s" (string_of_ty bt))
+
+and check_andor ctx st e l r =
+  let (s1, lt) = check_expr ctx st l Mov in
+  unify ctx l.e_span TBool lt;
+  let (s2, rt) = check_expr ctx s1 r Mov in
+  unify ctx r.e_span TBool rt;
+  let theta1 = theta_names s1 in
+  let moved_in_rhs =
+    List.filter (fun n -> not (List.mem_assoc n s2.theta)) theta1
+  in
+  if moved_in_rhs <> [] then
+    fail "LINA-E-LIN04" e.e_span
+      (Printf.sprintf
+         "conditional move of %s in the RHS of &&/|| (LINA-E-LIN04); desugared if/else requires both branches to consume identically"
+         (String.concat ", " moved_in_rhs));
+  ({ s2 with theta = s1.theta; borrows = s1.borrows }, TBool)
+
+and check_call ctx st e f args =
+  let purp_req req span =
+    match req with
+    | None -> ()
+    | Some r ->
+        if ctx.purpose <> r then
+          fail "LINA-E-PURP01" span
+            (Printf.sprintf
+               "this operation requires the %s purpose, not %s (LINA-E-PURP01)"
+               r ctx.purpose)
+  in
+  let check_args st params =
+    if List.length params <> List.length args then
+      fail "LINA-E-TYPE01" e.e_span
+        (Printf.sprintf "arity mismatch: expected %d argument(s), got %d"
+           (List.length params) (List.length args));
+    let pre_borrows = st.borrows in
+    let s =
+      List.fold_left
+        (fun s ((pty, pmode), arg) ->
+          match pmode with
+          | `Borrow -> (
+              match arg.e_kind with
+              | EUnop (Borrow, _) ->
+                  let (s, t) = check_expr ctx s arg Mov in
+                  unify_arg ctx arg.e_span pty t arg;
+                  s
+              | EVar n -> (
+                  match lookup s n with
+                  | Some en -> (
+                      match en.v_kind with
+                      | KBorrow _ ->
+                          let (s, t) = check_expr ctx s arg Mov in
+                          unify_arg ctx arg.e_span pty t arg;
+                          s
+                      | KMove ->
+                          fail "LINA-E-LIN06" arg.e_span
+                            (Printf.sprintf
+                               "borrow parameter requires &%s, not a plain move of '%s' (LINA-E-LIN06)"
+                               n n)
+                      | KCopy | KMut ->
+                          let (s, t) = check_expr ctx s arg Mov in
+                          unify_arg ctx arg.e_span pty t arg;
+                          s)
+                  | None ->
+                      fail "LINA-E-TYPE01" arg.e_span
+                        ("unknown variable '" ^ n ^ "'"))
+              | _ ->
+                  fail "LINA-E-TYPE01" arg.e_span
+                    "borrow parameter requires &var or a borrow variable")
+          | `Move | `Copy ->
+              if pmode = `Move then begin
+                let borrowed =
+                  match arg.e_kind with
+                  | EUnop (Borrow, _) -> true
+                  | EVar n -> (
+                      match lookup s n with
+                      | Some en -> (match en.v_kind with KBorrow _ -> true | _ -> false)
+                      | None -> false)
+                  | _ -> false
+                in
+                if borrowed then
+                  fail "LINA-E-LIN01" arg.e_span
+                    "cannot move a borrowed value into a move parameter (LINA-E-LIN01)"
+              end;
+              let (s, t) = check_expr ctx s arg Mov in
+              unify_arg ctx arg.e_span pty t arg;
+              s)
+        st (List.combine params args)
+    in
+    { s with borrows = pre_borrows }
+  in
+  match f.e_kind with
+  | EField (base, m) -> (
+      match base.e_kind with
+      | EVar "tx" when lookup st "tx" = None -> (
+          match m with
+          | "signed_by" ->
+              purp_req None e.e_span;
+              (check_args st [ (TPkh, `Copy) ], TBool)
+          | "starts_strictly_after" | "starts_at_or_after" | "ends_before"
+          | "ends_at_or_before" ->
+              (check_args st [ (TPosix, `Copy) ], TBool)
+          | "paid_to" -> (check_args st [ (TPkh, `Copy) ], TInt)
+          | "fee" -> (check_args st [], TInt)
+          | "tx_id" -> (check_args st [], THash32)
+          | "own_policy" ->
+              purp_req (Some "minting") e.e_span;
+              (check_args st [], TPolicyId)
+          | "minted_qty" ->
+              (check_args st [ (TPolicyId, `Copy); (TAssetName, `Copy) ], TInt)
+          | _ ->
+              fail "LINA-E-TYPE01" e.e_span ("unknown tx method '" ^ m ^ "'"))
+      | _ ->
+          let (s1, bt) = check_expr ctx st base Read in
+          let s1 = { s1 with borrows = st.borrows } in
+          let bt = unwrap_borrow_ty ctx bt in
+          let bt = resolve_alias ctx bt in
+          let base_st = s1 in
+          (match bt with
+          | TNamed "OwnInput" -> (
+              match m with
+              | "lovelace" -> (check_args base_st [], TInt)
+              | "out_ref" -> (check_args base_st [], TOpaque)
+              | "datum" -> (check_args base_st [], TOpaque)
+              | "value" -> (check_args base_st [], TNamed "LinearValue")
+              | "token_qty" ->
+                  (check_args base_st [ (TPolicyId, `Copy); (TAssetName, `Copy) ], TInt)
+              | "own_script_input_count" -> (check_args base_st [], TInt)
+              | _ ->
+                  fail "LINA-E-TYPE01" e.e_span
+                    ("unknown OwnInput accessor '" ^ m ^ "'"))
+          | TNamed "LinearValue" -> (
+              match m with
+              | "lovelace" -> (check_args base_st [], TInt)
+              | "token_qty" ->
+                  (check_args base_st [ (TPolicyId, `Copy); (TAssetName, `Copy) ], TInt)
+              | _ ->
+                  fail "LINA-E-TYPE01" e.e_span
+                    ("unknown LinearValue accessor '" ^ m ^ "'"))
+          | _ ->
+              fail "LINA-E-TYPE01" e.e_span
+                (Printf.sprintf "unknown method '%s' on %s" m (string_of_ty bt))))
+  | EVar name -> (
+      match name with
+      | "reject" -> (
+          (match args with
+          | [ msg ] ->
+              let (s, mt) = check_expr ctx st msg Mov in
+              unify ctx msg.e_span TBytes mt;
+              (s, never_ty)
+          | [ handle; msg ] ->
+              let (s, _) = check_expr ctx st handle Mov in
+              let (s, mt) = check_expr ctx s msg Mov in
+              unify ctx msg.e_span TBytes mt;
+              (s, never_ty)
+          | _ ->
+              fail "LINA-E-TYPE01" e.e_span
+                "reject takes (handle, \"message\") or (\"message\")"))
+      | "Some" -> (
+          match args with
+          | [ x ] ->
+              let (s, t) = check_expr ctx st x Mov in
+              (s, TOption t)
+          | _ -> fail "LINA-E-TYPE01" e.e_span "Some takes one argument")
+      | "own_policy" ->
+          purp_req (Some "minting") e.e_span;
+          (check_args st [], TPolicyId)
+      | "continue_state" when List.length args = 3 ->
+          purp_req (Some "spending") e.e_span;
+          (check_args st
+             [ (TNamed "OwnInput", `Move); (TNamed "ThreadToken", `Move);
+               (TOpaque, `Copy) ],
+           TUnit)
+      | _ -> (
+          match prim_signature name with
+          | Some (req, params, ret) ->
+              purp_req req e.e_span;
+              (check_args st params, ret)
+          | None -> (
+              match Hashtbl.find_opt ctx.fns name with
+              | Some fd ->
+                  let params =
+                    List.map
+                      (fun prm ->
+                        if prm.p_borrow then (TBorrow prm.p_ty, `Borrow)
+                        else if cls_of_ty ctx prm.p_span prm.p_ty <> CapCopy then
+                          (prm.p_ty, `Move)
+                        else (prm.p_ty, `Copy))
+                      fd.fn_params
+                  in
+                  (check_args st params,
+                   Option.value fd.fn_return ~default:TUnit)
+              | None -> (
+                  (* variant arm constructor *)
+                  let hits =
+                    Hashtbl.fold
+                      (fun vn d acc ->
+                        match d.d_kind with
+                        | DVariant { arms; _ } ->
+                            List.filter_map
+                              (fun a ->
+                                if a.a_name = name then Some (vn, a) else None)
+                              arms
+                            @ acc
+                        | _ -> acc)
+                      ctx.types []
+                  in
+                  match hits with
+                  | [ (vn, arm) ] ->
+                      let params =
+                        List.map
+                          (fun fld ->
+                            (fld.f_ty,
+                             if cls_of_ty ctx fld.f_span fld.f_ty <> CapCopy
+                             then `Move else `Copy))
+                          arm.a_fields
+                      in
+                      (check_args st params, TNamed vn)
+                  | [] ->
+                      fail "LINA-E-TYPE01" e.e_span
+                        ("unknown function '" ^ name ^ "'")
+                  | _ ->
+                      fail "LINA-E-TYPE01" e.e_span
+                        ("ambiguous constructor '" ^ name ^ "'")))))
+  | _ ->
+      fail "LINA-E-TYPE01" e.e_span "expression is not callable"
+
+and prim_signature = function
+  | "settle_lovelace" | "settle_to" | "settle_to_tagged"
+  | "settle_to_single_input" ->
+      Some
+        ( Some "spending",
+          [ (TNamed "OwnInput", `Move); (TPkh, `Copy); (TLovelace, `Copy) ],
+          TUnit )
+  | "authorize_spend" ->
+      Some (Some "spending", [ (TNamed "OwnInput", `Move); (TPkh, `Copy) ], TUnit)
+  | "continue_state" ->
+      Some
+        ( Some "spending",
+          [ (TNamed "OwnInput", `Move); (TPolicyId, `Copy);
+            (TAssetName, `Copy); (TOpaque, `Copy) ],
+          TUnit )
+  | "thread_token" ->
+      Some
+        ( Some "spending",
+          [ (TBorrow (TNamed "OwnInput"), `Borrow); (TPolicyId, `Copy);
+            (TAssetName, `Copy) ],
+          TNamed "ThreadToken" )
+  | "mint_single_token" | "authorize_mint" ->
+      Some
+        ( Some "minting",
+          [ (TNamed "MintAuth", `Move); (TAssetName, `Copy); (TInt, `Copy) ],
+          TUnit )
+  | "burn_only" | "consume_mint" ->
+      Some (Some "minting", [ (TNamed "MintAuth", `Move) ], TUnit)
+  | _ -> None
+
+and check_if_expr ctx st e c t el =
+  let (s1, ct) = check_expr ctx st c Mov in
+  let s1 = { s1 with borrows = st.borrows } in
+  unify ctx c.e_span TBool ct;
+  let (out_t, s_t) = check_block ctx s1 t (theta_names s1) in
+  let (out_e, s_e) = check_block ctx s1 el (theta_names s1) in
+  let (out_ty, s) =
+    merge_outcomes ctx e.e_span s1 [ out_t; out_e ] [ s_t; s_e ] true
+  in
+  let ty =
+    match out_ty with
+    | Some ty -> ty
+    | None -> ctx.ret_ty
+  in
+  (s, ty)
+
+(** Merge branch outcomes. Returns [(fell_ty option, merged_state)] plus
+    terminality encoded by caller via [outcome_of_merged]: we return
+    [(terminal_outcome option, fell_ty option, state)] through a
+    3-tuple wrapper below instead. *)
+and merge_outcomes ctx span st1 outcomes states _check_tys =
+  let fell =
+    List.filter_map
+      (fun (o, s) ->
+        match o with Fell t -> Some (t, s) | _ -> None)
+      (List.combine outcomes states)
+  in
+  let outer_names = theta_names st1 in
+  let sets =
+    List.map
+      (fun (_, s) ->
+        List.sort String.compare
+          (List.filter (fun n -> List.mem n outer_names) (theta_names s)))
+      fell
+  in
+  (match sets with
+  | [] -> (None, { st1 with theta = [] })
+  | s0 :: rest ->
+      if List.exists (( <> ) s0) rest then
+        fail "LINA-E-LIN04" span
+          (Printf.sprintf
+             "branch disagreement (LINA-E-LIN04): consumed linear sets differ: [%s] vs [%s]"
+             (String.concat ", " s0)
+             (String.concat ", "
+                (List.find (( <> ) s0) rest)));
+      let (ft, fs) = List.hd fell in
+      List.iter
+        (fun (t, _) -> unify ctx span ft t)
+        (List.tl fell);
+      (Some ft, { fs with env = st1.env; borrows = st1.borrows; for_depth = st1.for_depth }))
+
+and terminal_outcome outcomes =
+  if List.for_all (fun o -> o = Returned || o = Diverged) outcomes then
+    if List.exists (fun o -> o = Returned) outcomes then Returned else Diverged
+  else Fell TUnit
+
+and check_block ctx st stmts entry_theta =
+  let rec go st stmts fell_ty =
+    match stmts with
+    | [] ->
+        (* scope-exit drop check for vars bound inside this block *)
+        List.iter
+          (fun (name, bspan) ->
+            if
+              (not (List.mem name entry_theta))
+              && (match lookup st name with
+                  | Some en -> cls_of_ty ctx bspan en.v_ty = CapLinear
+                  | None -> false)
+            then
+              fail "LINA-E-LIN02" bspan
+                (Printf.sprintf
+                   "linear variable '%s' is dropped at scope exit without being consumed (LINA-E-LIN02); discharge it with settle_*/authorize_*/continue_state/reject"
+                   name))
+          st.theta;
+        (Fell fell_ty, st)
+    | stmt :: rest -> (
+        let (out, st', stmt_ty) = check_stmt ctx st stmt in
+        match out with
+        | Returned | Diverged -> (out, st')
+        | Fell _ -> go st' rest stmt_ty)
+  in
+  go st stmts TUnit
+
+and check_stmt ctx st stmt =
+  match stmt.s_kind with
+  | SLet { name; annot; is_mut; value } -> (
+      (* borrow alias: let r = &x / let r2 = r *)
+      let borrow_src =
+        match value.e_kind with
+        | EUnop (Borrow, { e_kind = EVar n; _ }) -> Some n
+        | EVar n -> (
+            match lookup st n with
+            | Some en -> (
+                match en.v_kind with KBorrow src -> Some src | _ -> None)
+            | None -> None)
+        | _ -> None
+      in
+      let (s, vt) = check_expr ctx st value Mov in
+      let s =
+        match borrow_src with
+        | None -> { s with borrows = st.borrows }
+        | Some _ -> s
+      in
+      let ty =
+        match annot with
+        | Some at ->
+            unify ctx value.e_span at vt;
+            at
+        | None -> unwrap_borrow_ty ctx vt
+      in
+      if is_mut && cls_of_ty ctx stmt.s_span ty <> CapCopy then
+        fail "LINA-E-LIN07" stmt.s_span
+          "let mut is only allowed for Copy accumulators (LINA-E-LIN07)";
+      let (kind, ty) =
+        match borrow_src with
+        | Some src when not is_mut && Option.is_none annot ->
+            (KBorrow src, ty)
+        | _ ->
+            if is_mut then (KMut, ty)
+            else if cls_of_ty ctx stmt.s_span ty <> CapCopy then (KMove, ty)
+            else (KCopy, ty)
+      in
+      let s = bind_var s ~name ~ty ~kind ~span:stmt.s_span in
+      (Fell TUnit, s, TUnit))
+  | SDestructure { type_name; binders; value } -> (
+      let d = decl_of ctx stmt.s_span type_name in
+      match d.d_kind with
+      | DRecord { fields; _ } -> (
+          let field_names = List.map (fun f -> f.f_name) fields in
+          let binder_fields = List.map fst binders in
+          let value_cls_ref = ref CapCopy in
+          let borrowed_src =
+            match value.e_kind with
+            | EVar n -> (
+                match lookup st n with
+                | Some en -> (
+                    match en.v_kind with
+                    | KBorrow _ -> Some n
+                    | KMove ->
+                        value_cls_ref := cls_of_ty ctx stmt.s_span en.v_ty;
+                        None
+                    | _ -> None)
+                | None -> None)
+            | _ -> None
+          in
+          let (s, vt) = check_expr ctx st value Mov in
+          let s = { s with borrows = st.borrows } in
+          let vt = unwrap_borrow_ty ctx vt in
+          unify ctx value.e_span (TNamed type_name) vt;
+          let src_cls =
+            if borrowed_src <> None then CapCopy else !value_cls_ref
+          in
+          if src_cls <> CapCopy then begin
+            if List.sort String.compare field_names <> List.sort String.compare binder_fields then
+              fail "LINA-E-LIN02" stmt.s_span
+                (Printf.sprintf
+                   "destructuring a Linear/Affine record must be exhaustive (LINA-E-LIN02): missing [%s]"
+                   (String.concat ", "
+                      (List.filter
+                         (fun f -> not (List.mem f binder_fields))
+                         field_names)))
+          end;
+          if borrowed_src <> None then
+            List.iter
+              (fun (fname, _) ->
+                let f = List.find (fun f -> f.f_name = fname) fields in
+                if cls_of_ty ctx stmt.s_span f.f_ty <> CapCopy then
+                  fail "LINA-E-LIN08" stmt.s_span
+                    "cannot move a non-Copy field out of a borrowed record (LINA-E-LIN08)")
+              binders;
+          let s =
+            List.fold_left
+              (fun s (fname, binder) ->
+                let f = List.find (fun f -> f.f_name = fname) fields in
+                let kind =
+                  if borrowed_src <> None then KCopy
+                  else if cls_of_ty ctx stmt.s_span f.f_ty <> CapCopy then KMove
+                  else KCopy
+                in
+                bind_var s ~name:binder ~ty:f.f_ty ~kind ~span:stmt.s_span)
+              s binders
+          in
+          (Fell TUnit, s, TUnit))
+      | _ ->
+          fail "LINA-E-TYPE01" stmt.s_span
+            ("'" ^ type_name ^ "' is not a record type"))
+  | SRequire e ->
+      let (s, t) = check_expr ctx st e Mov in
+      unify ctx e.e_span TBool t;
+      (Fell TUnit, { s with borrows = st.borrows }, TUnit)
+  | SReturn e ->
+      if st.for_depth > 0 then
+        fail "LINA-E-TYPE01" stmt.s_span "return inside a for fold is refused";
+      let (s, t) = check_expr ctx st e Mov in
+      (match resolve_alias ctx t with
+      | TNamed "__never" -> ()
+      | _ -> unify ctx e.e_span ctx.ret_ty t);
+      List.iter
+        (fun (name, bspan) ->
+          match lookup s name with
+          | Some en when cls_of_ty ctx bspan en.v_ty = CapLinear ->
+              fail "LINA-E-LIN03" bspan
+                (Printf.sprintf
+                   "linear handle '%s' is undischarged at return (LINA-E-LIN03); discharge it on every path"
+                   name)
+          | _ -> ())
+        s.theta;
+      (Returned, s, TUnit)
+  | SExpr e ->
+      if is_reject_call e then begin
+        let (s, _) = check_expr ctx st e Mov in
+        (Diverged, s, TUnit)
+      end else begin
+        let (s, t) = check_expr ctx st e Mov in
+        let tr = resolve_alias ctx t in
+        if tr = TNamed "__never" then (Diverged, s, TUnit)
+        else if cls_of_ty ctx e.e_span t = CapLinear then
+          fail "LINA-E-LIN02" e.e_span
+            "expression statement discards a Linear value (LINA-E-LIN02); bind and discharge it"
+        else if tr <> TUnit then
+          fail "LINA-E-LIN02" e.e_span
+            (Printf.sprintf
+               "expression statement discards a non-unit %s value (LINA-E-LIN02); use require(...) or bind the result"
+               (string_of_ty t))
+        else (Fell TUnit, { s with borrows = st.borrows }, t)
+      end
+  | SAssign (name, e) -> (
+      match lookup st name with
+      | None ->
+          fail "LINA-E-TYPE01" stmt.s_span ("unknown variable '" ^ name ^ "'")
+      | Some en -> (
+          (match en.v_kind with
+          | KMut -> ()
+          | KMove ->
+              fail "LINA-E-LIN07" stmt.s_span
+                (Printf.sprintf
+                   "cannot assign (:=) to Linear/Affine variable '%s' (LINA-E-LIN07)"
+                   name)
+          | KBorrow _ ->
+              fail "LINA-E-LIN07" stmt.s_span
+                "cannot assign through a borrow (LINA-E-LIN07)"
+          | KCopy ->
+              fail "LINA-E-LIN07" stmt.s_span
+                (Printf.sprintf
+                   "'%s' is not declared let mut (LINA-E-LIN07)" name));
+          let (s, t) = check_expr ctx st e Mov in
+          unify ctx e.e_span en.v_ty t;
+          (Fell TUnit, { s with borrows = st.borrows }, TUnit)))
+  | SIf (c, t, el) ->
+      let (s1, ct) = check_expr ctx st c Mov in
+      let s1 = { s1 with borrows = st.borrows } in
+      unify ctx c.e_span TBool ct;
+      let (out_t, s_t) = check_block ctx s1 t (theta_names s1) in
+      let (out_e, s_e) =
+        match el with
+        | Some el -> check_block ctx s1 el (theta_names s1)
+        | None -> (Fell TUnit, s1)
+      in
+      let (_, s) =
+        merge_outcomes ctx stmt.s_span s1 [ out_t; out_e ] [ s_t; s_e ] false
+      in
+      let out = terminal_outcome [ out_t; out_e ] in
+      (out, s, TUnit)
+  | SMatch (scrut, arms) -> check_match_stmt ctx st stmt scrut arms
+  | SFor (var, coll, body) -> (
+      let elem_ty =
+        match coll.e_kind with
+        | ERange (lo, hi, _) ->
+            let (s1, lot) = check_expr ctx st lo Mov in
+            let (s2, hit) = check_expr ctx s1 hi Mov in
+            ignore s2;
+            if
+              not
+                (is_int_like (resolve_alias ctx lot)
+                 && is_int_like (resolve_alias ctx hit))
+            then
+              fail "LINA-E-TYPE01" coll.e_span "range bounds must be integers";
+            TInt
+        | _ ->
+            let (s1, ct) = check_expr ctx st coll Mov in
+            ignore s1;
+            (match resolve_alias ctx (unwrap_borrow_ty ctx ct) with
+            | TList et -> et
+            | _ ->
+                fail "LINA-E-TYPE01" coll.e_span
+                  "for requires a List or a range")
+      in
+      let st_in = { st with for_depth = st.for_depth + 1 } in
+      let st_in =
+        bind_var st_in ~name:var ~ty:elem_ty ~kind:KCopy ~span:stmt.s_span
+      in
+      ignore (check_block ctx st_in body (theta_names st));
+      (Fell TUnit, st, TUnit))
+
+and check_match_stmt ctx st stmt scrut arms =
+  (* scrutinee: linear variant var is consumed by matching *)
+  let (s1, st_ty, scrut_borrowed) =
+    match scrut.e_kind with
+    | EVar n -> (
+        match lookup st n with
+        | Some en -> (
+            match en.v_kind with
+            | KBorrow _ -> (st, en.v_ty, true)
+            | KMove ->
+                let s = use_move ctx st n scrut.e_span in
+                (s, en.v_ty, false)
+            | KCopy | KMut -> (st, en.v_ty, false))
+        | None ->
+            let (s, t) = check_expr ctx st scrut Mov in
+            (s, t, false))
+    | EUnop (Borrow, _) ->
+        let (s, t) = check_expr ctx st scrut Mov in
+        (s, unwrap_borrow_ty ctx t, true)
+    | _ ->
+        let (s, t) = check_expr ctx st scrut Mov in
+        (s, t, false)
+  in
+  let s1 = { s1 with borrows = st.borrows } in
+  let vty = unwrap_borrow_ty ctx st_ty in
+  (match resolve_alias ctx vty with
+  | TOption elem -> (
+      let given = List.map (fun a -> a.ma_name) arms in
+      if List.sort String.compare given <> [ "None"; "Some" ] then
+        fail "LINA-E-TYPE01" stmt.s_span
+          "Option match must have exactly Some and None arms (LINA-E-TYPE01)";
+      if scrut_borrowed && cls_of_ty ctx stmt.s_span elem <> CapCopy then
+        fail "LINA-E-LIN08" stmt.s_span
+          "cannot move a non-Copy Option payload out of a borrow (LINA-E-LIN08)";
+      let results =
+        List.map
+          (fun arm ->
+            let s_arm =
+              match (arm.ma_name, arm.ma_binders) with
+              | "Some", [ binder ] ->
+                  let kind =
+                    if scrut_borrowed then KCopy
+                    else if cls_of_ty ctx arm.ma_span elem <> CapCopy then KMove
+                    else KCopy
+                  in
+                  bind_var s1 ~name:binder ~ty:elem ~kind ~span:arm.ma_span
+              | "Some", _ ->
+                  fail "LINA-E-TYPE01" arm.ma_span "Some arm takes exactly one binder"
+              | "None", [] -> s1
+              | "None", _ ->
+                  fail "LINA-E-TYPE01" arm.ma_span "None arm takes no binders"
+              | _ -> failwith "unreachable"
+            in
+            check_block ctx s_arm arm.ma_body (theta_names s1))
+          arms
+      in
+      let outcomes = List.map fst results in
+      let states = List.map snd results in
+      let (_, s) = merge_outcomes ctx stmt.s_span s1 outcomes states false in
+      (terminal_outcome outcomes, s, TUnit))
+  | _ -> (
+      let decl = decl_of ctx scrut.e_span (match resolve_alias ctx vty with TNamed n -> n | _ ->
+          fail "LINA-E-TYPE01" scrut.e_span "match scrutinee must be a variant or Option")
+      in
+  match decl.d_kind with
+  | DVariant { arms = decl_arms; _ } -> (
+      let decl_names = List.map (fun a -> a.a_name) decl_arms in
+      let given = List.map (fun a -> a.ma_name) arms in
+      if List.sort String.compare decl_names <> List.sort String.compare given then
+        fail "LINA-E-TYPE01" stmt.s_span
+          (Printf.sprintf
+             "match is not exhaustive: arms [%s] vs variant [%s] (LINA-E-TYPE01)"
+             (String.concat ", " given) (String.concat ", " decl_names));
+      let results =
+        List.map
+          (fun arm ->
+            let decl_arm =
+              List.find (fun a -> a.a_name = arm.ma_name) decl_arms
+            in
+            if List.length arm.ma_binders <> List.length decl_arm.a_fields then
+              fail "LINA-E-TYPE01" arm.ma_span
+                (Printf.sprintf
+                   "arm '%s' binder count mismatch: expected %d, got %d"
+                   arm.ma_name
+                   (List.length decl_arm.a_fields)
+                   (List.length arm.ma_binders));
+            if scrut_borrowed then
+              List.iter
+                (fun f ->
+                  if cls_of_ty ctx arm.ma_span f.f_ty <> CapCopy then
+                    fail "LINA-E-LIN08" arm.ma_span
+                      "cannot move a non-Copy field out of a borrowed variant (LINA-E-LIN08)")
+                decl_arm.a_fields;
+            let s_arm =
+              List.fold_left2
+                (fun s binder f ->
+                  let kind =
+                    if scrut_borrowed then KCopy
+                    else if cls_of_ty ctx arm.ma_span f.f_ty <> CapCopy then KMove
+                    else KCopy
+                  in
+                  bind_var s ~name:binder ~ty:f.f_ty ~kind ~span:arm.ma_span)
+                s1 arm.ma_binders decl_arm.a_fields
+            in
+            check_block ctx s_arm arm.ma_body (theta_names s1))
+          arms
+      in
+      let outcomes = List.map fst results in
+      let states = List.map snd results in
+      let (_, s) =
+        merge_outcomes ctx stmt.s_span s1 outcomes states false
+      in
+      (terminal_outcome outcomes, s, TUnit))
+  | _ ->
+      fail "LINA-E-TYPE01" scrut.e_span "match scrutinee must be a variant"))
+
+(* ---------- program checking ---------- *)
+
+type checked = {
+  ck_program : program;
+  ck_types : (string * type_decl) list;
+  ck_fns : (string * fn_decl) list;
+  ck_consts : (string * const_decl) list;
+  ck_validators : validator_decl list;
+}
+
+let calls_in_block stmts =
+  let rec w_expr e acc =
+    match e.e_kind with
+    | ECall ({ e_kind = EVar n; _ }, args) ->
+        List.fold_left (fun a x -> w_expr x a) (n :: acc) args
+    | ECall (f, args) -> List.fold_left (fun a x -> w_expr x a) (w_expr f acc) args
+    | EField (b, _) -> w_expr b acc
+    | EBinop (_, a, b) -> w_expr b (w_expr a acc)
+    | EUnop (_, a) -> w_expr a acc
+    | EListLit xs | ETupleLit xs -> List.fold_left (fun a x -> w_expr x a) acc xs
+    | ESome x -> w_expr x acc
+    | EDecode (_, x) -> w_expr x acc
+    | ERecordLit (_, fs) -> List.fold_left (fun a (_, x) -> w_expr x a) acc fs
+    | EIf (c, t, el) ->
+        List.fold_left (fun a s -> w_stmt s a) (w_expr c acc) (t @ el)
+    | _ -> acc
+  and w_stmt s acc =
+    match s.s_kind with
+    | SLet { value; _ } -> w_expr value acc
+    | SDestructure { value; _ } -> w_expr value acc
+    | SRequire e | SReturn e | SExpr e -> w_expr e acc
+    | SAssign (_, e) -> w_expr e acc
+    | SIf (c, t, el) ->
+        let acc = w_expr c acc in
+        let acc = List.fold_left (fun a x -> w_stmt x a) acc t in
+        (match el with Some el -> List.fold_left (fun a x -> w_stmt x a) acc el | None -> acc)
+    | SMatch (scrut, arms) ->
+        let acc = w_expr scrut acc in
+        List.fold_left
+          (fun a arm -> List.fold_left (fun a2 x -> w_stmt x a2) a arm.ma_body)
+          acc arms
+    | SFor (_, coll, body) ->
+        List.fold_left (fun a x -> w_stmt x a) (w_expr coll acc) body
+  in
+  List.fold_left (fun a s -> w_stmt s a) [] stmts
+
+let check_program (prog : program) : checked =
+  let types = Hashtbl.create 32 in
+  let fns = Hashtbl.create 32 in
+  let consts = Hashtbl.create 16 in
+  let validators = ref [] in
+  let add_type d =
+    check_reserved d.d_span "type" d.d_name;
+    if Hashtbl.mem types d.d_name then
+      fail "LINA-E-TYPE01" d.d_span ("duplicate type '" ^ d.d_name ^ "'");
+    Hashtbl.replace types d.d_name d
+  in
+  let add_fn f =
+    check_reserved f.fn_span "function" f.fn_name;
+    if Hashtbl.mem fns f.fn_name then
+      fail "LINA-E-TYPE01" f.fn_span ("duplicate function '" ^ f.fn_name ^ "'");
+    Hashtbl.replace fns f.fn_name f
+  in
+  let add_const c =
+    check_reserved c.c_span "const" c.c_name;
+    if Hashtbl.mem consts c.c_name then
+      fail "LINA-E-TYPE01" c.c_span ("duplicate const '" ^ c.c_name ^ "'");
+    Hashtbl.replace consts c.c_name c
+  in
+  List.iter
+    (function
+      | TValidator v ->
+          check_reserved v.v_span "validator" v.v_name;
+          List.iter add_type v.v_types;
+          List.iter add_fn v.v_fns;
+          List.iter add_const v.v_consts;
+          validators := v :: !validators
+      | TType d -> add_type d
+      | TFn f -> add_fn f
+      | TConst c -> add_const c)
+    prog.prog_decls;
+  let validators = List.rev !validators in
+  (* base ctx for schema validation *)
+  let base_ctx =
+    { types; fns; fn_names = Hashtbl.fold (fun k _ a -> k :: a) fns [];
+      purpose = "spending"; ret_ty = TBool; in_entry = false }
+  in
+  (* per-declaration schema validation *)
+  Hashtbl.iter
+    (fun _ d ->
+      (match d.d_kind with
+      | DRecord { fields; cap; _ } ->
+          let fnames = List.map (fun f -> f.f_name) fields in
+          if List.length (List.sort_uniq String.compare fnames) <> List.length fnames then
+            fail "LINA-E-TYPE01" d.d_span
+              ("duplicate field name in record '" ^ d.d_name ^ "'");
+          List.iter
+            (fun f ->
+              check_reserved f.f_span "field" f.f_name;
+              expand_validate base_ctx f.f_span [ d.d_name ] f.f_ty;
+              check_container_elems base_ctx f.f_span f.f_ty;
+              check_bls_in_data base_ctx f.f_span ~in_data:true f.f_ty)
+            fields;
+          (match cap with
+          | Some CapCopy ->
+              List.iter
+                (fun f ->
+                  if cls_of_ty base_ctx f.f_span f.f_ty <> CapCopy then
+                    fail "LINA-E-TYPE01" f.f_span
+                      "copy record cannot contain a Linear/Affine field")
+                fields
+          | _ -> ())
+      | DVariant { arms; cap } ->
+          let anames = List.map (fun a -> a.a_name) arms in
+          let atags = List.map (fun a -> a.a_tag) arms in
+          if List.length (List.sort_uniq String.compare anames) <> List.length anames then
+            fail "LINA-E-TYPE01" d.d_span
+              ("duplicate arm name in variant '" ^ d.d_name ^ "'");
+          if List.length (List.sort_uniq compare atags) <> List.length atags then
+            fail "LINA-E-TYPE01" d.d_span
+              ("duplicate arm tag in variant '" ^ d.d_name ^ "'");
+          List.iter
+            (fun a ->
+              check_reserved a.a_span "variant arm" a.a_name;
+              let fnames = List.map (fun f -> f.f_name) a.a_fields in
+              if List.length (List.sort_uniq String.compare fnames) <> List.length fnames then
+                fail "LINA-E-TYPE01" a.a_span
+                  ("duplicate field name in arm '" ^ a.a_name ^ "'");
+              List.iter
+                (fun f ->
+                  check_reserved f.f_span "field" f.f_name;
+                  expand_validate base_ctx f.f_span [ d.d_name ] f.f_ty;
+                  check_container_elems base_ctx f.f_span f.f_ty;
+                  check_bls_in_data base_ctx f.f_span ~in_data:true f.f_ty)
+                a.a_fields)
+            arms;
+          (match cap with
+          | Some CapCopy ->
+              List.iter
+                (fun a ->
+                  List.iter
+                    (fun f ->
+                      if cls_of_ty base_ctx f.f_span f.f_ty <> CapCopy then
+                        fail "LINA-E-TYPE01" f.f_span
+                          "copy variant cannot contain a Linear/Affine field")
+                    a.a_fields)
+                arms
+          | _ -> ())
+      | DAlias { aliased; range } ->
+          expand_validate base_ctx d.d_span [ d.d_name ] aliased;
+          check_container_elems base_ctx d.d_span aliased;
+          (match range with
+          | Some (lo, hi) ->
+              if Z.compare lo hi > 0 then
+                fail "LINA-E-TYPE01" d.d_span
+                  "alias range lower bound exceeds upper bound"
+          | None -> ())
+      | DOpaque -> ()))
+    types;
+  (* params wellformed; script params Copy-only *)
+  let check_param_decl ctx ~in_data prm =
+    ignore ctx;
+    check_reserved prm.p_span "parameter" prm.p_name;
+    wellformed_ty base_ctx prm.p_span ~in_data prm.p_ty
+  in
+  List.iter
+    (fun v ->
+      List.iter
+        (fun prm ->
+          check_param_decl base_ctx ~in_data:true prm;
+          if cls_of_ty base_ctx prm.p_span prm.p_ty <> CapCopy then
+            fail "LINA-E-PARAM01" prm.p_span
+              "script params must be Copy scalars (LINA-E-PARAM01)")
+        v.v_params)
+    validators;
+  (* fn call graph acyclic (incl. self-recursion) *)
+  Hashtbl.iter
+    (fun name f ->
+      let callees =
+        List.filter (fun c -> Hashtbl.mem fns c) (calls_in_block f.fn_body)
+      in
+      let rec dfs visited n =
+        if List.mem n visited then
+          fail "LINA-E-TYPE01" f.fn_span
+            (Printf.sprintf
+               "recursive function call cycle through '%s' is refused (no recursion in LinAda v1)"
+               n);
+        match Hashtbl.find_opt fns n with
+        | Some g ->
+            List.iter
+              (fun c ->
+                if Hashtbl.mem fns c then dfs (n :: visited) c)
+              (calls_in_block g.fn_body)
+        | None -> ()
+      in
+      dfs [] name;
+      ignore callees)
+    fns;
+  (* consts *)
+  let const_ctx =
+    { base_ctx with purpose = "spending"; ret_ty = TUnit }
+  in
+  Hashtbl.iter
+    (fun _ c ->
+      (match c.c_ty with
+      | Some t -> wellformed_ty base_ctx c.c_span ~in_data:false t
+      | None -> ());
+      let st =
+        Hashtbl.fold
+          (fun n cd acc ->
+            let ty =
+              match cd.c_ty with Some t -> t | None -> TOpaque
+            in
+            bind_var acc ~name:n ~ty ~kind:KCopy ~span:cd.c_span)
+          consts empty_state
+      in
+      let (_, t) = check_expr const_ctx st c.c_value Mov in
+      (match c.c_ty with
+      | Some at -> unify const_ctx c.c_span at t
+      | None -> ()))
+    consts;
+  (* check one body (fn/invariant/entry) *)
+  let param_env ctx st params =
+    List.fold_left
+      (fun s prm ->
+        let kind =
+          if prm.p_borrow then KBorrow prm.p_name
+          else if cls_of_ty ctx prm.p_span (unwrap_borrow prm.p_ty) <> CapCopy then KMove
+          else KCopy
+        in
+        bind_var s ~name:prm.p_name ~ty:(unwrap_borrow prm.p_ty) ~kind
+          ~span:prm.p_span)
+      st params
+  in
+  let const_env =
+    Hashtbl.fold
+      (fun n cd acc ->
+        let ty = match cd.c_ty with Some t -> t | None -> TOpaque in
+        bind_var acc ~name:n ~ty ~kind:KCopy ~span:cd.c_span)
+      consts empty_state
+  in
+  let check_body ctx script_params params body ~require_terminal what span =
+    let st = param_env ctx const_env script_params in
+    let st = param_env ctx st params in
+    let (out, _) = check_block ctx st body (theta_names st) in
+    (match (out, require_terminal) with
+    | Fell _, true ->
+        fail "LINA-E-LIN03" span
+          (Printf.sprintf
+             "%s must terminate on every path (return/reject) (LINA-E-LIN03)"
+             what)
+    | _ -> ());
+    out
+  in
+  (* invariants *)
+  List.iter
+    (fun v ->
+      List.iter
+        (fun inv ->
+          check_reserved inv.i_span "invariant" inv.i_name;
+          List.iter (check_param_decl base_ctx ~in_data:true) inv.i_params;
+          let ctx =
+            { base_ctx with purpose = "spending"; ret_ty = TBool; in_entry = false }
+          in
+          ignore (check_body ctx v.v_params inv.i_params inv.i_body ~require_terminal:false "invariant" inv.i_span))
+        v.v_invariants)
+    validators;
+  (* fns *)
+  Hashtbl.iter
+    (fun _ f ->
+      List.iter (check_param_decl base_ctx ~in_data:false) f.fn_params;
+      (match f.fn_return with
+      | Some t -> wellformed_ty base_ctx f.fn_span ~in_data:false t
+      | None -> ());
+      let ret = Option.value f.fn_return ~default:TUnit in
+      let ctx = { base_ctx with purpose = "spending"; ret_ty = ret; in_entry = false } in
+      let owner_params =
+        match
+          List.find_opt
+            (fun v -> List.exists (fun g -> g.fn_name = f.fn_name) v.v_fns)
+            validators
+        with
+        | Some v -> v.v_params
+        | None -> []
+      in
+      let out =
+        check_body ctx owner_params f.fn_params f.fn_body ~require_terminal:false "function" f.fn_span
+      in
+      (match out with
+      | Fell ft ->
+          if f.fn_return = None then
+            (match resolve_alias base_ctx ft with
+            | TUnit -> ()
+            | _ ->
+                fail "LINA-E-TYPE01" f.fn_span
+                  "function without -> annotation must fall through with Unit (annotate the return type)")
+          else unify base_ctx f.fn_span ret ft
+      | _ -> ()))
+    fns;
+  (* entries *)
+  List.iter
+    (fun v ->
+      List.iter
+        (fun e ->
+          check_reserved e.e_span "entrypoint" e.e_name;
+          let ctx =
+            { base_ctx with purpose = e.e_purpose; ret_ty = TBool; in_entry = true }
+          in
+          let purpose_ty_ok prm =
+            check_param_decl ctx ~in_data:true prm
+          in
+          (match e.e_purpose with
+          | "spending" ->
+              (match e.e_params with
+              | [ own; datum; redeemer ] ->
+                  purpose_ty_ok datum;
+                  purpose_ty_ok redeemer;
+                  if not (equal_ty ctx own.p_ty (TNamed "OwnInput")) || own.p_borrow then
+                    fail "LINA-E-LIN06" own.p_span
+                      "spending entrypoint requires first parameter (own: OwnInput) (LINA-E-LIN06)";
+                  check_reserved own.p_span "parameter" own.p_name;
+                  if cls_of_ty ctx datum.p_span datum.p_ty <> CapCopy then
+                    fail "LINA-E-LIN06" datum.p_span
+                      "datum parameter must be a Copy data view (LINA-E-LIN06)";
+                  if cls_of_ty ctx redeemer.p_span redeemer.p_ty <> CapCopy then
+                    fail "LINA-E-LIN06" redeemer.p_span
+                      "redeemer parameter must be a Copy data view (LINA-E-LIN06)"
+              | _ ->
+                  fail "LINA-E-LIN06" e.e_span
+                    "spending validate(own: OwnInput, datum: D, redeemer: R) takes exactly 3 parameters (LINA-E-LIN06)")
+          | "minting" ->
+              (match e.e_params with
+              | [ auth; redeemer ] ->
+                  purpose_ty_ok redeemer;
+                  if not (equal_ty ctx auth.p_ty (TNamed "MintAuth")) || auth.p_borrow then
+                    fail "LINA-E-LIN06" auth.p_span
+                      "minting entrypoint requires first parameter (auth: MintAuth) (LINA-E-LIN06)";
+                  if cls_of_ty ctx redeemer.p_span redeemer.p_ty <> CapCopy then
+                    fail "LINA-E-LIN06" redeemer.p_span
+                      "minting redeemer must be Copy (LINA-E-LIN06)"
+              | _ ->
+                  fail "LINA-E-LIN06" e.e_span
+                    "minting policy(auth: MintAuth, redeemer: R) takes exactly 2 parameters (LINA-E-LIN06)")
+          | _ ->
+              List.iter
+                (fun prm ->
+                  purpose_ty_ok prm;
+                  if is_capability (string_of_ty prm.p_ty) then
+                    fail "LINA-E-PURP01" prm.p_span
+                      "OwnInput/MintAuth are only legal in spending/minting entrypoints (LINA-E-PURP01)";
+                  if cls_of_ty ctx prm.p_span prm.p_ty <> CapCopy then
+                    fail "LINA-E-LIN06" prm.p_span
+                      "non-spending/minting entrypoint parameters must be Copy (LINA-E-LIN06)")
+                e.e_params;
+              if e.e_params = [] then
+                fail "LINA-E-LIN06" e.e_span
+                  "entrypoint requires at least one parameter");
+          ignore (check_body ctx v.v_params e.e_params e.e_body ~require_terminal:true "entrypoint" e.e_span))
+        v.v_entries)
+    validators;
+  {
+    ck_program = prog;
+    ck_types = Hashtbl.fold (fun k v a -> (k, v) :: a) types [];
+    ck_fns = Hashtbl.fold (fun k v a -> (k, v) :: a) fns [];
+    ck_consts = Hashtbl.fold (fun k v a -> (k, v) :: a) consts [];
+    ck_validators = validators;
+  }
+

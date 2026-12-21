@@ -1,0 +1,23 @@
+// Vesting: shootout ABI exact. Datum Constr 0 [Beneficiary, Deadline];
+// any redeemer. The OwnInput must be discharged on every path:
+// signed + strictly after deadline authorizes the spend, anything
+// else explicitly rejects while consuming the handle.
+// @test vesting
+validator Vesting {
+  datum record VestingDatum @0 {
+    beneficiary: Pkh,
+    deadline: PosixTime
+  }
+  redeemer opaque OpaqueRedeemer;
+  invariant beneficiary_authorized(beneficiary: Pkh) -> Bool {
+    return tx.signed_by(beneficiary);
+  }
+  spending validate(own: OwnInput, datum: VestingDatum, redeemer: OpaqueRedeemer) -> Bool {
+    if tx.signed_by(datum.beneficiary) && tx.starts_strictly_after(datum.deadline) {
+      authorize_spend(own, datum.beneficiary);
+      return true;
+    } else {
+      reject(own, "vesting conditions not met");
+    }
+  }
+}

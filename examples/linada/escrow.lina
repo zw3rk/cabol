@@ -1,0 +1,29 @@
+// Escrow: shootout ABI exact. Datum Constr 0 [Buyer, Seller, Price];
+// Release = Constr 0 [] signed by Buyer paying Seller >= Price
+// (summed across split outputs); Refund = Constr 1 [] signed by
+// Seller paying Buyer >= Price. No deadline.
+validator Escrow {
+  datum record EscrowDatum @0 {
+    buyer: Pkh,
+    seller: Pkh,
+    price: Lovelace
+  }
+  redeemer variant Action {
+    Release @0,
+    Refund @1
+  }
+  spending validate(own: OwnInput, datum: EscrowDatum, redeemer: Action) -> Bool {
+    match redeemer {
+      Release => {
+        require(tx.signed_by(datum.buyer));
+        settle_lovelace(own, datum.seller, datum.price);
+        return true;
+      }
+      Refund => {
+        require(tx.signed_by(datum.seller));
+        settle_lovelace(own, datum.buyer, datum.price);
+        return true;
+      }
+    }
+  }
+}

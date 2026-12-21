@@ -1,0 +1,7 @@
+(tests
+ (names test_linada_parse test_linada_check test_linada_lower)
+ (modules test_linada_parse test_linada_check test_linada_lower)
+ (libraries cabol.linada cabol.backend cabol.common cabol.kernel cabol.uplc
+   ounit2 unix zarith yojson)
+ (deps ../../src/linada/linada_main.exe)
+ (action (setenv OUNIT_RUNNER sequential (run %{test}))))

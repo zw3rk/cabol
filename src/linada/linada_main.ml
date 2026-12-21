@@ -1,0 +1,268 @@
+(** Standalone [linada] CLI: check|compile|ir|parse. *)
+module D = Cabol_backend.Diagnostic
+module CE = Cabol_backend.Cli_eval
+
+exception Stop of int * string
+
+let stop code message = raise (Stop (code, message))
+
+let read_file path =
+  try In_channel.with_open_bin path In_channel.input_all
+  with Sys_error msg -> stop 1 ("cannot read " ^ path ^ ": " ^ msg)
+
+let print_diags ds = List.iter (fun d -> prerr_endline (D.to_string d)) ds
+
+type opts = {
+  file : string;
+  level : Cabol_common.Optimization_level.t;
+  output : string option;
+  params : string option;
+  json : bool;
+  emit_flat : bool;
+  debug_labels : bool;
+  source_map : bool;
+}
+
+let parse_level = function
+  | "0" -> Cabol_common.Optimization_level.O0
+  | "1" -> Cabol_common.Optimization_level.O1
+  | "2" -> Cabol_common.Optimization_level.O2
+  | "3" -> Cabol_common.Optimization_level.O3
+  | other -> stop 2 ("invalid optimization level -O" ^ other)
+
+let has_prefix s pre =
+  let n = String.length pre in
+  String.length s >= n && String.sub s 0 n = pre
+
+let parse_args args =
+  let level = ref Cabol_common.Optimization_level.O3 in
+  let output = ref None in
+  let params = ref None in
+  let json = ref false in
+  let emit_flat = ref false in
+  let debug_labels = ref false in
+  let source_map = ref false in
+  let file = ref None in
+  let rec go = function
+    | [] -> ()
+    | "--" :: rest ->
+        List.iter
+          (fun t ->
+            match !file with
+            | None -> file := Some t
+            | Some _ -> stop 2 ("unexpected argument " ^ t))
+          rest
+    | ("-O0" | "-O1" | "-O2" | "-O3") as t :: rest ->
+        level := parse_level (String.sub t 2 1);
+        go rest
+    | "-O" :: v :: rest -> level := parse_level v; go rest
+    | ("-o" | "--output") :: v :: rest -> output := Some v; go rest
+    | ("-o" | "--output") :: [] -> stop 2 "-o/--output needs a value"
+    | "--params" :: v :: rest -> params := Some v; go rest
+    | "--params" :: [] -> stop 2 "--params needs a value"
+    | "--json" :: rest -> json := true; go rest
+    | "--emit-flat" :: rest -> emit_flat := true; go rest
+    | "--emit-uplc" :: rest -> go rest
+    | "--source-map" :: rest -> source_map := true; go rest
+    | "--debug-labels" :: rest -> debug_labels := true; go rest
+    | t :: rest when has_prefix t "--params=" ->
+        params := Some (String.sub t 9 (String.length t - 9));
+        go rest
+    | t :: rest when has_prefix t "--output=" ->
+        output := Some (String.sub t 9 (String.length t - 9));
+        go rest
+    | t :: rest when has_prefix t "-o=" ->
+        output := Some (String.sub t 3 (String.length t - 3));
+        go rest
+    | t :: rest when has_prefix t "-O" ->
+        level := parse_level (String.sub t 2 (String.length t - 2));
+        go rest
+    | t :: _ when String.length t > 0 && t.[0] = '-' ->
+        stop 2 ("unknown flag " ^ t)
+    | t :: rest -> (
+        match !file with
+        | None -> file := Some t; go rest
+        | Some _ -> stop 2 ("unexpected argument " ^ t))
+  in
+  go args;
+  {
+    file = (match !file with Some f -> f | None -> stop 2 "expected FILE");
+    level = !level;
+    output = !output;
+    params = !params;
+    json = !json;
+    emit_flat = !emit_flat;
+    debug_labels = !debug_labels;
+    source_map = !source_map;
+  }
+
+let sidecar_of opts =
+  match opts.params with
+  | None -> None
+  | Some p -> Some (p, read_file p)
+
+let hex_of_bytes b =
+  let buf = Buffer.create (Bytes.length b * 2) in
+  Bytes.iter
+    (fun c ->
+      let n = Char.code c in
+      Buffer.add_char buf "0123456789abcdef".[n / 16];
+      Buffer.add_char buf "0123456789abcdef".[n mod 16])
+    b;
+  Buffer.contents buf
+
+let compile_opts opts =
+  let source = read_file opts.file in
+  match
+    Cabol_linada.Linada.compile_source ~requested_optimization:opts.level
+      ~debug_labels:opts.debug_labels
+      ?params_sidecar:(sidecar_of opts) ~path:opts.file source
+  with
+  | Ok outcome ->
+      print_diags outcome.Cabol_backend.Compile.diagnostics;
+      (match outcome.Cabol_backend.Compile.artifacts with
+      | Some a -> a
+      | None -> stop 1 "compilation produced no artifact")
+  | Error ds -> print_diags ds; stop 1 "compilation failed"
+
+let emit_text opts art =
+  if opts.json then begin
+    let fields = ref [] in
+    if opts.emit_flat then begin
+      (match CE.flat_bytes_gated ~target:Cabol_backend.Backend_config.Cardano_uplc_v3 art with
+      | Some bytes ->
+          fields := ("flat_hex", `String (hex_of_bytes bytes)) :: !fields
+      | None -> stop 1 "artifact cannot be encoded as Flat")
+    end else
+      fields :=
+        ("uplc", `String art.Cabol_backend.Backend_artifacts.uplc_text) :: !fields;
+    if opts.source_map then
+      (match art.Cabol_backend.Backend_artifacts.source_map_v3 with
+      | Some sm -> fields := ("source_map", `String sm) :: !fields
+      | None -> ())
+    else ();
+    Yojson.Safe.to_string (`Assoc (List.rev !fields)) ^ "\n"
+  end else if opts.emit_flat then begin
+    match CE.flat_bytes_gated ~target:Cabol_backend.Backend_config.Cardano_uplc_v3 art with
+    | Some bytes -> hex_of_bytes bytes ^ "\n"
+    | None -> stop 1 "artifact cannot be encoded as Flat"
+  end else art.Cabol_backend.Backend_artifacts.uplc_text
+
+let usage () =
+  prerr_endline
+    "Usage:\n\
+    \  linada check FILE [--params SIDECAR.json]\n\
+    \  linada compile FILE [-o OUT] [-O0|-O1|-O2|-O3] [--params SIDECAR.json] [--emit-flat] [--json] [--source-map] [--debug-labels]\n\
+    \  linada ir FILE [--params SIDECAR.json]\n\
+    \  linada parse FILE\n\
+    \  linada --version"
+
+let main () =
+  match Array.to_list Sys.argv with
+  | _ :: ("--version" | "-v" | "version") :: _ ->
+      print_endline "linada 0.1.0";
+      0
+  | _ :: "parse" :: rest ->
+      let opts = parse_args rest in
+      let source = read_file opts.file in
+      (match Cabol_linada.Linada.parse_source ~path:opts.file source with
+      | Error ds -> print_diags ds; 1
+      | Ok p ->
+          let text = Cabol_linada.Linada.Pp.program_to_string p in
+          if opts.json then begin
+            print_endline
+              (Yojson.Safe.to_string
+                 (`Assoc [ ("ok", `Bool true); ("pretty", `String text) ]));
+            0
+          end else begin
+            print_string text;
+            0
+          end)
+  | _ :: "check" :: rest ->
+      (* full check + lowering + sidecar binding *)
+      let opts = parse_args rest in
+      let source = read_file opts.file in
+      let result =
+        try
+          let p = Cabol_linada.Linada.Parse.parse_source ~path:opts.file source in
+          let ck = Cabol_linada.Linada.Check.check_program p in
+          (match Cabol_linada.Linada.Lower.program_of_checked ck with
+          | Error ds -> Error ds
+          | Ok prog -> (
+              match sidecar_of opts with
+              | None -> Ok prog
+              | Some sc -> (
+                  match Cabol_linada.Linada.Lower.bind_sidecar prog ~sidecar:sc with
+                  | Ok _ -> Ok prog
+                  | Error ds -> Error ds)))
+        with Cabol_linada.Linada.Ast.Refuse (code, sp, msg) ->
+          Error
+            [
+              D.error ~code ~message:msg ~primary:sp ~origin:D.Typing
+                ~language_id:"linada" ();
+            ]
+      in
+      (match result with
+      | Ok prog ->
+          Printf.printf "%s (%s) ok\n" prog.Cabol_backend.Cardano_ir.prog_name
+            (match prog.Cabol_backend.Cardano_ir.purpose with
+            | Some Cabol_kernel.Script_context.Spending -> "spending"
+            | Some Cabol_kernel.Script_context.Minting -> "minting"
+            | Some Cabol_kernel.Script_context.Certifying -> "certifying"
+            | Some Cabol_kernel.Script_context.Rewarding -> "rewarding"
+            | Some Cabol_kernel.Script_context.Voting -> "voting"
+            | Some Cabol_kernel.Script_context.Proposing -> "proposing"
+            | None -> "dispatch");
+          0
+      | Error ds -> print_diags ds; 1)
+  | _ :: "ir" :: rest ->
+      let opts = parse_args rest in
+      let source = read_file opts.file in
+      (match Cabol_linada.Linada.program_of_source ~path:opts.file source with
+      | Error ds -> print_diags ds; 1
+      | Ok prog ->
+          Printf.printf "program %s\n" prog.Cabol_backend.Cardano_ir.prog_name;
+          Printf.printf "purpose %s\n"
+            (match prog.Cabol_backend.Cardano_ir.purpose with
+            | Some Cabol_kernel.Script_context.Spending -> "spending"
+            | Some Cabol_kernel.Script_context.Minting -> "minting"
+            | Some Cabol_kernel.Script_context.Certifying -> "certifying"
+            | Some Cabol_kernel.Script_context.Rewarding -> "rewarding"
+            | Some Cabol_kernel.Script_context.Voting -> "voting"
+            | Some Cabol_kernel.Script_context.Proposing -> "proposing"
+            | None -> "dispatch");
+          List.iter
+            (fun (n, _) -> Printf.printf "param %s\n" n)
+            prog.Cabol_backend.Cardano_ir.script_params;
+          List.iter
+            (fun f -> Printf.printf "fn %s\n" f.Cabol_backend.Cardano_ir.fn_name)
+            prog.Cabol_backend.Cardano_ir.fns;
+          0)
+  | _ :: "compile" :: rest ->
+      let opts = parse_args rest in
+      let art = compile_opts opts in
+      let text = emit_text opts art in
+      (match opts.output with
+      | None -> output_string stdout text; 0
+      | Some path ->
+          (try Out_channel.with_open_bin path (fun oc -> output_string oc text)
+           with Sys_error msg -> stop 1 ("cannot write " ^ path ^ ": " ^ msg));
+          if not opts.json then
+            Printf.printf "stamp=%s ok\n"
+              (Cabol_backend.Backend_artifacts.cli_stamp_of_option
+                 art.Cabol_backend.Backend_artifacts.residual_mode);
+          0)
+  | _ :: ("help" | "--help" | "-h") :: _ -> usage (); 0
+  | _ -> usage (); 2
+
+let () =
+  let code =
+    try main ()
+    with
+    | Stop (code, message) -> prerr_endline ("linada: " ^ message); code
+    | Sys_error message -> prerr_endline ("linada: " ^ message); 1
+    | Unix.Unix_error (error, call, path) ->
+        Printf.eprintf "linada: %s %S: %s\n" call path (Unix.error_message error);
+        1
+  in
+  exit code
