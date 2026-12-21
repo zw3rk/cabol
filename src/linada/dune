@@ -9,4 +9,4 @@
  (public_name linada)
  (modules linada_main)
  (libraries cabol.linada cabol.backend cabol.common cabol.kernel cabol.uplc
-   cabol.testing cabol.blaster unix yojson))
+   cabol.testing cabol.blaster unix yojson cabol.midnight.frontend cabol.linada.midnight))

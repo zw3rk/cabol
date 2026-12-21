@@ -1,0 +1,5 @@
+(library
+ (name cabol_adatalk_midnight)
+ (public_name cabol.adatalk.midnight)
+ (modules midnight_syntax midnight_check)
+ (libraries cabol.midnight))

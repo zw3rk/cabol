@@ -9,4 +9,4 @@
  (public_name forthano)
  (modules forthano_main)
  (libraries cabol.forthano cabol.backend cabol.common cabol.kernel cabol.uplc
-   cabol.testing cabol.blaster unix yojson zarith))
+   cabol.testing cabol.blaster unix yojson zarith cabol.midnight.frontend cabol.forthano.midnight))

@@ -360,8 +360,20 @@ let batch_command args =
     files;
   if !failed then 1 else 0
 
+let run_midnight_frontend args =
+  Cabol_midnight_frontend.Frontend_cli.run
+    ~check_source:(fun ~filename ~source ->
+      Cabol_spada_midnight.Midnight_check.check_source ~filename ~source) args
+
+let midnight_selected args =
+  Cabol_midnight_frontend.Frontend_cli.selected
+    ~claims_source:(fun ~filename ~source ->
+      Cabol_spada_midnight.Midnight_syntax.claims_source ~filename ~source) args
+
 let main () =
   match Array.to_list Sys.argv with
+  | _ :: ("midnight" :: _ as args) -> run_midnight_frontend args
+  | _ :: args when midnight_selected args -> run_midnight_frontend args
   | _ :: ("parse" as sub) :: rest ->
       let opts = parse_args sub rest in
       let source = read_file opts.file in

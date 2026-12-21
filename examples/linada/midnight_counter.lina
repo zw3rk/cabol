@@ -1,0 +1,10 @@
+target midnight_zkir_v1;
+validator Counter {
+  ledger enabled: Bool := false;
+  argument flag: Bool;
+  circuit counter() -> Bool {
+    require(flag);
+    write(enabled, flag);
+    return true;
+  }
+}

@@ -347,14 +347,28 @@ let blaster o source =
               Printf.printf "wrote Blaster project %s (proofs have not been run)\n" output_dir;
               0
 
+let run_midnight_frontend args =
+  Cabol_midnight_frontend.Frontend_cli.run
+    ~check_source:(fun ~filename ~source ->
+      Cabol_uplc_c_midnight.Midnight_check.check_source ~filename ~source) args
+
+let midnight_selected args =
+  Cabol_midnight_frontend.Frontend_cli.selected
+    ~claims_source:(fun ~filename ~source ->
+      Cabol_uplc_c_midnight.Midnight_syntax.claims_source ~filename ~source) args
+
 let run () =
   match Array.to_list Sys.argv with
   | [_] | [_; "help"] | [_; "--help"] | [_; "-h"] -> usage (); 0
   | [_; "version"] | [_; "--version"] ->
       print_endline (C.version_banner ~tool:"uplcc" ~version:Uplc_c.language_version
         ~language_id:Uplc_c.language_id); 0
+  | _ :: ("midnight" :: _ as margs) -> run_midnight_frontend margs
   | _ :: command :: args ->
-      if args = ["--help"] || args = ["-h"] then (usage (); 0) else
+      if command = "midnight" then run_midnight_frontend (command :: args)
+      else if midnight_selected (command :: args) then
+        run_midnight_frontend (command :: args)
+      else if args = ["--help"] || args = ["-h"] then (usage (); 0) else
       let o = parse command args in
       let text = effective_source o in
       (match command with

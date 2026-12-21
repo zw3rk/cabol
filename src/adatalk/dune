@@ -8,4 +8,4 @@
  (name adatalk_main)
  (public_name adatalk)
  (modules adatalk_main)
- (libraries cabol.adatalk cabol.backend cabol.common cabol.kernel cabol.uplc cabol.testing cabol.blaster unix yojson))
+ (libraries cabol.adatalk cabol.backend cabol.common cabol.kernel cabol.uplc cabol.testing cabol.blaster unix yojson cabol.midnight.frontend cabol.adatalk.midnight))

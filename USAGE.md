@@ -2922,9 +2922,31 @@ C6 admits no vector ledger, witness or result, dynamic index, computed return,
 post-write guard or capture, or Boolean return. Across the map cases,
 unsupported shapes and unsafe ordering refuse before provider work.
 
-#### 5-language Midnight LSP & VS Code support
+#### 12-language Midnight LSP & VS Code support
 
-`cabol-lsp` serves live Midnight support in all five languages, not only
+CardaQL, uplC, SPADA, Forthano, LamAda, LinAda and AdaTalk also expose
+`<lang> midnight check|compile` plus source-target auto-detection on their
+ordinary `check|compile` routes, admitting the Boolean Checked subset through
+dedicated `cabol.<lang>.midnight` libraries (the browser-pure
+`cabol.{cardaql,uplc_c,spada,forthano,lamada,linada,adatalk}` libraries are
+unchanged and stay `unix`-free). Idiomatic selectors:
+CardaQL `-- TARGET MIDNIGHT-ZKIR-V1` / `TARGET MIDNIGHT_ZKIR_V1;`,
+uplC `#pragma target midnight-zkir-v1`, SPADA `pragma Target (Midnight_ZKIR_V1);`,
+Forthano `TARGET MIDNIGHT-ZKIR-V1`, LamAda `(target midnight-zkir-v1)`,
+LinAda `target midnight_zkir_v1;`, AdaTalk `target: #MidnightZkirV1.` inside
+its `Validator subclass:` declaration. Examples:
+`examples/cardaql/midnight_counter.upql`, `examples/uplc_c/midnight_counter.upc`,
+`examples/spada/midnight_counter.ada`, `examples/forthano/midnight_counter.4th`,
+`examples/lamada/midnight_counter.lama`, `examples/linada/midnight_counter.lina`,
+`examples/adatalk/midnight_counter.atalk`. The seven newest frontends implement
+the Boolean Checked route only (Privacy/Map/Bounded-vector routes remain on
+the five original frontends); claimed-but-invalid sources fail with located
+diagnostics and never fall back to UPLC admission. Verified offline through
+`Cabol_midnight.Product_service` (check, Compact/ZKIR renders, LSP preview);
+full bundle compile/proving still needs the pinned runtime environment
+(`compactc`/`zkir` profile), absent tools fail closed as `ENVIRONMENT`.
+
+`cabol-lsp` serves live Midnight support in all twelve languages, not only
 CABOL. `cabol.compileToMidnight` dispatches by language: CABOL keeps its
 `COMPILER-TARGET. MIDNIGHT-ZKIR-V1` route, and PasCard, AdaBasic, CardaLog
 and Karda sources claiming a Midnight target are admitted through their
@@ -2944,8 +2966,8 @@ and the `"$(zap) Show generated Midnight"` code lens appears for
 Midnight sources in every language alongside the UPLC lens.
 
 In VS Code, `cabol.showGeneratedMidnight` and
-`cabol.showGeneratedMidnightArtifact` are enabled for `cabol`, `pascard`,
-`adabasic`, `cardalog` and `karda` (editor title and command palette,
+`cabol.showGeneratedMidnightArtifact` are enabled for all twelve language
+ids (editor title and command palette,
 matching `cabol.showGeneratedUplc`); the Midnight side-view applies the
 shared `SOURCE_LANGUAGE_IDS` pattern for active-editor checks,
 refresh-on-save, close cleanup, reverse-hover codeblock language, and

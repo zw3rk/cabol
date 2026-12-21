@@ -10,4 +10,4 @@
  (name uplcc_main)
  (public_name uplcc)
  (modules uplcc_main)
- (libraries cabol.uplc_c cabol.backend cabol.common cabol.uplc cabol.blaster cabol.testing unix))
+ (libraries cabol.uplc_c cabol.backend cabol.common cabol.uplc cabol.blaster cabol.testing unix cabol.midnight.frontend cabol.uplc_c.midnight))

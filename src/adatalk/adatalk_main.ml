@@ -278,8 +278,20 @@ let usage () =
     \  adatalk blaster FILE [-o OUT_DIR]\n\
     \  adatalk --version"
 
+let run_midnight_frontend args =
+  Cabol_midnight_frontend.Frontend_cli.run
+    ~check_source:(fun ~filename ~source ->
+      Cabol_adatalk_midnight.Midnight_check.check_source ~filename ~source) args
+
+let midnight_selected args =
+  Cabol_midnight_frontend.Frontend_cli.selected
+    ~claims_source:(fun ~filename ~source ->
+      Cabol_adatalk_midnight.Midnight_syntax.claims_source ~filename ~source) args
+
 let main () =
   match Array.to_list Sys.argv with
+  | _ :: ("midnight" :: _ as args) -> run_midnight_frontend args
+  | _ :: args when midnight_selected args -> run_midnight_frontend args
   | _ :: ("parse" as _sub) :: rest ->
       let opts = parse_args rest in
       let source = read_file opts.file in

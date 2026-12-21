@@ -1,0 +1,5 @@
+(library
+ (name cabol_lamada_midnight)
+ (public_name cabol.lamada.midnight)
+ (modules midnight_syntax midnight_check)
+ (libraries cabol.midnight))

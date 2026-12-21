@@ -1,0 +1,7 @@
+-- TARGET MIDNIGHT-ZKIR-V1
+CREATE VALIDATOR Counter AS
+  LEDGER enabled : BOOLEAN := false;
+  ARGUMENT flag : BOOLEAN;
+  ASSERT flag;
+  WRITE enabled := flag;
+  RETURN;

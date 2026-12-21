@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-fElCtmMM4E4cibNUzOyfiICn+yzvY/Ct0mjtpqRLFYM=' 'sha256-g/azj0gTc2Yjf8ZJjD08isNln5DFFpjJ4+KNkmVZ4E0=' ; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-wnf/mInbU4XPs9MrCMEB1cCK+6R8LTZwpn9AqLGwJ7s=' 'sha256-g/azj0gTc2Yjf8ZJjD08isNln5DFFpjJ4+KNkmVZ4E0=' ; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <title>TURBO · CABOL — The Cardano Business Oriented Language Family</title>
 <meta name="description" content="CABOL (Cardano Business Oriented Language) v0.9.0 and the CABOL Language Family: CABOL, PasCard, AdaBasic, CardaLog, Karda, CardaQL, uplC, SPADA, Forthano, LamAda, LinAda and AdaTalk compile Cardano smart contracts to Untyped Plutus Core (Plutus V3). Hi-scores, a live turbo.cabol.dev preview, Midnight and Lean 4 + Blaster tracks, and the browser-to-native graduation.">
 <link rel="canonical" href="https://cabol.dev/">
@@ -666,7 +666,7 @@ a.go{text-decoration:none}
         <div class="floppies" id="floppies" role="group" aria-label="Pick an edition"></div>
         <p class="art-cap">▲ Cover disks — click one to load that edition on every page of this issue.</p>
         <div class="burst cover-burst" aria-hidden="true"><span><em>New record!</em><span class="big">56,336</span><small>auction fee · CardaLog</small><small class="flag">--unchecked · wave4e measured family record</small></span></div>
-        <a class="mn-badge" href="#bsides" aria-label="Also inside: CABOL family targets Midnight"><span>Also inside</span><b>Midnight</b><i>ZKIR target · 5 of 12</i></a>
+        <a class="mn-badge" href="#bsides" aria-label="Also inside: CABOL family targets Midnight"><span>Also inside</span><b>Midnight</b><i>ZKIR target · 12 of 12</i></a>
       </div>
     </div>
 
@@ -867,7 +867,7 @@ a.go{text-decoration:none}
       <div>
         <p class="kicker">p.28 · B-Sides · two tracks beyond the Plutus V3 single</p>
         <h2>B-Sides</h2>
-        <p class="dek">All twelve languages compile to Cardano Plutus V3 UPLC today. Two more tracks now run in the five original languages.
+        <p class="dek">All twelve languages compile to Cardano Plutus V3 UPLC today. The Midnight track now runs in all twelve languages; the Blaster track below keeps its five-language scope.
           The labels below give their exact scope.</p>
       </div>
     </header>
@@ -877,20 +877,20 @@ a.go{text-decoration:none}
           <span class="bs-side">Side B · Track 1</span>
           <h3 id="mnH">Midnight</h3>
           <p>Privacy target · native ZKIR</p>
-          <span class="scope">All five languages</span>
+          <span class="scope">All twelve languages</span>
         </div>
         <div class="bs-body">
-          <p>The <b>five original languages</b> target <b>Midnight</b> — declared directly in source via each language's target selector (such as <code>COMPILER-TARGET. MIDNIGHT-ZKIR-V1.</code>) across <code>cabol</code>, <code>pascard</code>, <code>adabasic</code>, <code>cardalog</code> and <code>karda</code> — with LSP and VS Code support across all five. Copy elimination cut generated execution-code size (across 34 measured cases) from 641,807 → 563,307 bytes (−12.2%). The <a href="./midnight-shootout.html">9-compiler Midnight shootout</a> (5 CABOL-family languages + <code>compactc</code> + 3 reference compilers) races the five family compilers against live <code>compactc 0.31.1</code>, with <code>minocrab</code>, <code>damp</code> and <code>Moriarty</code> enrolled as reference-only cells. Live generic ZK proving (<code>zkir</code> 2.1.0, <code>compactc</code> 0.31.1) runs 93/93 executed parity checks — 46 verified accepts with real proofs and 47 sound refusals.</p>
+          <p>All <b>twelve languages</b> target <b>Midnight</b> — declared directly in source via each language's target selector (such as <code>COMPILER-TARGET. MIDNIGHT-ZKIR-V1.</code> in CABOL, <code>TARGET MIDNIGHT_ZKIR_V1;</code> in CardaQL, <code>#pragma target midnight-zkir-v1</code> in uplC, <code>pragma Target (Midnight_ZKIR_V1);</code> in SPADA, <code>TARGET MIDNIGHT-ZKIR-V1</code> in Forthano, <code>(target midnight-zkir-v1)</code> in LamAda, <code>target midnight_zkir_v1;</code> in LinAda and <code>target: #MidnightZkirV1.</code> in AdaTalk) — with LSP and VS Code support across all twelve. The seven newest frontends (CardaQL, uplC, SPADA, Forthano, LamAda, LinAda, AdaTalk) admit the Boolean Checked route today; the Privacy, Map and Bounded-vector routes remain on the five original languages. On this release host <code>zkir</code> 2.1.0 is present in the Nix store but <code>compactc</code> is not installed, so the seven new frontends are verified offline through <code>Cabol_midnight.Backend</code> (source check, Compact/ZKIR renders and the LSP Midnight preview) rather than by live proving. Copy elimination cut generated execution-code size (across 34 measured cases) from 641,807 → 563,307 bytes (−12.2%). The <a href="./midnight-shootout.html">9-compiler Midnight shootout</a> (5 CABOL-family languages + <code>compactc</code> + 3 reference compilers) races the five family compilers against live <code>compactc 0.31.1</code>, with <code>minocrab</code>, <code>damp</code> and <code>Moriarty</code> enrolled as reference-only cells. Live generic ZK proving (<code>zkir</code> 2.1.0, <code>compactc</code> 0.31.1) runs 93/93 executed parity checks — 46 verified accepts with real proofs and 47 sound refusals.</p>
           <pre class="scr bs-code" aria-label="CABOL Midnight target example"><span class="tk-k">ENVIRONMENT DIVISION</span>.
 <span class="tk-k">CONFIGURATION SECTION</span>.
        <span class="tk-d">COMPILER-TARGET</span>. <span class="tk-t">MIDNIGHT-ZKIR-V1</span>.</pre>
           <ul class="bs-list">
-            <li><b>Source</b><span>target selector · <code>cabol</code> <code>pascard</code> <code>adabasic</code> <code>cardalog</code> <code>karda</code></span></li>
+            <li><b>Source</b><span>target selector · all twelve languages (Boolean Checked route in the seven newest; Privacy/Map/Bounded-vector in the five original)</span></li>
             <li><b>Output</b><span>Midnight ZKIR · <a href="./midnight-shootout.html">9-compiler shootout</a> (5 CABOL + <code>compactc</code> + 3 reference) vs live <code>compactc 0.31.1</code></span></li>
             <li><b>Proofs</b><span>live generic ZK proving · <code>zkir</code> 2.1.0 · real proofs &amp; sound refusals</span></li>
-            <li><b>Editor</b><span>LSP + VS Code live Midnight IR side view, all five languages</span></li>
+            <li><b>Editor</b><span>LSP + VS Code live Midnight IR side view, all twelve languages</span></li>
           </ul>
-          <p class="bs-fine">Scope: all five languages target Midnight (via source target selectors or the <code>midnight</code> subcommand) and Cardano Plutus V3 UPLC. In the shootout, <code>minocrab</code>, <code>damp</code> and <code>Moriarty</code> are reference-only (no runnable CLI on the benchmark host); <code>compactc 0.31.1</code> is measured live. The playable Hydra DOOM match lives at <a href="https://play.doom.uplc.dev/" target="_blank" rel="noopener noreferrer">play.doom.uplc.dev</a> (writeup: <a href="https://doom.uplc.dev/" target="_blank" rel="noopener noreferrer">doom.uplc.dev</a>).</p>
+          <p class="bs-fine">Scope: all twelve languages target Midnight (via source target selectors or the <code>midnight</code> subcommand) and Cardano Plutus V3 UPLC; the seven newest frontends implement the Boolean Checked route, while Privacy/Map/Bounded-vector routes stay on the five original languages. In the shootout, <code>minocrab</code>, <code>damp</code> and <code>Moriarty</code> are reference-only (no runnable CLI on the benchmark host); <code>compactc 0.31.1</code> is measured live. The playable Hydra DOOM match lives at <a href="https://play.doom.uplc.dev/" target="_blank" rel="noopener noreferrer">play.doom.uplc.dev</a> (writeup: <a href="https://doom.uplc.dev/" target="_blank" rel="noopener noreferrer">doom.uplc.dev</a>).</p>
         </div>
       </article>
       <!-- BLASTER_PRODUCT_CLOSED_FRACTION: update the single [data-blaster-closed] value below to match lode/BLASTER_STATUS.json (productClosedCount/corpusSize) -->
@@ -931,16 +931,16 @@ a.go{text-decoration:none}
             <tr><td>AdaBasic</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>—</td></tr>
             <tr><td>CardaLog</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>—</td></tr>
             <tr><td>Karda</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>—</td></tr>
-            <tr><td>CardaQL</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>—</td><td>✓</td><td>—</td></tr>
-            <tr><td>uplC</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>—</td><td>✓</td><td>—</td></tr>
-            <tr><td>SPADA</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>—</td><td>✓</td><td>✓</td></tr>
-            <tr><td>Forthano</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>—</td><td>✓</td><td>—</td></tr>
-            <tr><td>LamAda</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>—</td><td>✓</td><td>—</td></tr>
-            <tr><td>LinAda</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>—</td><td>✓</td><td>—</td></tr>
-            <tr><td>AdaTalk</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>—</td><td>✓</td><td>—</td></tr>
+            <tr><td>CardaQL</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>—</td></tr>
+            <tr><td>uplC</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>—</td></tr>
+            <tr><td>SPADA</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td></tr>
+            <tr><td>Forthano</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>—</td></tr>
+            <tr><td>LamAda</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>—</td></tr>
+            <tr><td>LinAda</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>—</td></tr>
+            <tr><td>AdaTalk</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>—</td></tr>
           </tbody>
         </table></div>
-        <p class="bs-fine">Scope notes: Midnight ZKIR is 5 of 12 (the five original languages). Proof erasure is SPADA-only (<code>--proof=erase-proven</code>). Inline <code>@test</code> is a CLI <code>test</code> verb (<code>&lt;lang&gt; test</code>): present in all twelve CLIs, Forthano, LamAda, LinAda and AdaTalk included. DAP (<code>cabol-dap</code>) steps compiled UPLC with <code>.uplc.map</code>, so it follows every language that emits a source map.</p>
+        <p class="bs-fine">Scope notes: Midnight ZKIR is 12 of 12 (Boolean Checked route in all twelve; Privacy/Map/Bounded-vector routes in the five original languages). Proof erasure is SPADA-only (<code>--proof=erase-proven</code>). Inline <code>@test</code> is a CLI <code>test</code> verb (<code>&lt;lang&gt; test</code>): present in all twelve CLIs, Forthano, LamAda, LinAda and AdaTalk included. DAP (<code>cabol-dap</code>) steps compiled UPLC with <code>.uplc.map</code>, so it follows every language that emits a source map.</p>
       </div>
     </article>
   </div>
@@ -2462,7 +2462,7 @@ const CABOL_SNIPPETS = {
     $('#boxGrid').innerHTML = C.LANGS.map(L => {
       const file = C.fileOf(L.id, S.workload);
       return `<button class="box" type="button" data-lang="${L.id}" aria-pressed="${L.id === S.lang}" style="--c:${L.accent}" aria-label="Select ${L.edition}">
-        ${['cabol','pascard','adabasic','cardalog','karda'].indexOf(L.id) >= 0 ? '<span class="box-mn">+ Midnight</span>' : ''}<span class="box-top"><span class="tb">TURBO</span><span class="nm">${L.name}</span><span class="ver">v${C.VERSION}</span></span>
+        ${['cabol','pascard','adabasic','cardalog','karda','cardaql','uplc','spada','forthano','lamada','linada','adatalk'].indexOf(L.id) >= 0 ? '<span class="box-mn">+ Midnight</span>' : ''}<span class="box-top"><span class="tb">TURBO</span><span class="nm">${L.name}</span><span class="ver">v${C.VERSION}</span></span>
         <span class="box-body">
           <span class="box-lin">${C.esc(L.lineage)} lineage</span>
           <span class="box-era">Root ${L.root} · Turbo era '${String(L.era).slice(2)} · ${C.esc(L.paradigm)}</span>

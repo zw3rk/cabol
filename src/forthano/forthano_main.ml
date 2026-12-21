@@ -241,8 +241,20 @@ let usage () =
   prerr_endline "       forthano blaster <file> -o OUT_DIR";
   prerr_endline "       forthano --version"
 
+let run_midnight_frontend args =
+  Cabol_midnight_frontend.Frontend_cli.run
+    ~check_source:(fun ~filename ~source ->
+      Cabol_forthano_midnight.Midnight_check.check_source ~filename ~source) args
+
+let midnight_selected args =
+  Cabol_midnight_frontend.Frontend_cli.selected
+    ~claims_source:(fun ~filename ~source ->
+      Cabol_forthano_midnight.Midnight_syntax.claims_source ~filename ~source) args
+
 let main () =
   match Array.to_list Sys.argv with
+  | _ :: ("midnight" :: _ as args) -> run_midnight_frontend args
+  | _ :: args when midnight_selected args -> run_midnight_frontend args
   | _ :: "compile" :: rest ->
       let opts = parse_args rest in
       let art = compile_opts opts in

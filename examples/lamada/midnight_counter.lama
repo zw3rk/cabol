@@ -1,0 +1,8 @@
+(target midnight-zkir-v1)
+(module counter
+  (ledger enabled boolean #f)
+  (argument flag boolean)
+  (circuit counter
+    (require flag)
+    (write enabled flag)
+    (return)))

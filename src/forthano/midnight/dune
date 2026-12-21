@@ -1,0 +1,5 @@
+(library
+ (name cabol_forthano_midnight)
+ (public_name cabol.forthano.midnight)
+ (modules midnight_syntax midnight_check)
+ (libraries cabol.midnight))

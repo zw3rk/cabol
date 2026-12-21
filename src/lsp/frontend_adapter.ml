@@ -2326,7 +2326,27 @@ let claims_midnight (f : frontend) ~filename content : bool =
              ~source:content
         || Cabol_cardalog.Midnight_syntax.claims_source ~filename
              ~source:content
-    | Cardaql | Uplc_c | Spada | Forthano | Lamada | Linada | Adatalk -> false
+    | Cardaql ->
+        Cabol_cardaql_midnight.Midnight_syntax.claims_source ~filename
+          ~source:content
+    | Uplc_c ->
+        Cabol_uplc_c_midnight.Midnight_syntax.claims_source ~filename
+          ~source:content
+    | Spada ->
+        Cabol_spada_midnight.Midnight_syntax.claims_source ~filename
+          ~source:content
+    | Forthano ->
+        Cabol_forthano_midnight.Midnight_syntax.claims_source ~filename
+          ~source:content
+    | Lamada ->
+        Cabol_lamada_midnight.Midnight_syntax.claims_source ~filename
+          ~source:content
+    | Linada ->
+        Cabol_linada_midnight.Midnight_syntax.claims_source ~filename
+          ~source:content
+    | Adatalk ->
+        Cabol_adatalk_midnight.Midnight_syntax.claims_source ~filename
+          ~source:content
     | Karda ->
         Cabol_karda.Midnight_vector_check.claims_source ~filename
           ~source:content
@@ -2583,8 +2603,90 @@ let prepare_midnight (f : frontend) ~filename content :
           | Error ds -> Error ds
           | Ok checked -> PS.prepare_checked checked)
         else Error [ midnight_not_claimed_diag f ~filename ]
-    | Cardaql | Uplc_c | Spada | Forthano | Lamada | Linada | Adatalk ->
-        Error [ midnight_not_claimed_diag f ~filename ]
+    | Cardaql ->
+        if
+          Cabol_cardaql_midnight.Midnight_syntax.claims_source ~filename
+            ~source:content
+        then
+          (match
+             Cabol_cardaql_midnight.Midnight_check.check_source ~filename
+               ~source:content
+           with
+          | Error ds -> Error ds
+          | Ok checked -> PS.prepare_checked checked)
+        else Error [ midnight_not_claimed_diag f ~filename ]
+    | Uplc_c ->
+        if
+          Cabol_uplc_c_midnight.Midnight_syntax.claims_source ~filename
+            ~source:content
+        then
+          (match
+             Cabol_uplc_c_midnight.Midnight_check.check_source ~filename
+               ~source:content
+           with
+          | Error ds -> Error ds
+          | Ok checked -> PS.prepare_checked checked)
+        else Error [ midnight_not_claimed_diag f ~filename ]
+    | Spada ->
+        if
+          Cabol_spada_midnight.Midnight_syntax.claims_source ~filename
+            ~source:content
+        then
+          (match
+             Cabol_spada_midnight.Midnight_check.check_source ~filename
+               ~source:content
+           with
+          | Error ds -> Error ds
+          | Ok checked -> PS.prepare_checked checked)
+        else Error [ midnight_not_claimed_diag f ~filename ]
+    | Forthano ->
+        if
+          Cabol_forthano_midnight.Midnight_syntax.claims_source ~filename
+            ~source:content
+        then
+          (match
+             Cabol_forthano_midnight.Midnight_check.check_source ~filename
+               ~source:content
+           with
+          | Error ds -> Error ds
+          | Ok checked -> PS.prepare_checked checked)
+        else Error [ midnight_not_claimed_diag f ~filename ]
+    | Lamada ->
+        if
+          Cabol_lamada_midnight.Midnight_syntax.claims_source ~filename
+            ~source:content
+        then
+          (match
+             Cabol_lamada_midnight.Midnight_check.check_source ~filename
+               ~source:content
+           with
+          | Error ds -> Error ds
+          | Ok checked -> PS.prepare_checked checked)
+        else Error [ midnight_not_claimed_diag f ~filename ]
+    | Linada ->
+        if
+          Cabol_linada_midnight.Midnight_syntax.claims_source ~filename
+            ~source:content
+        then
+          (match
+             Cabol_linada_midnight.Midnight_check.check_source ~filename
+               ~source:content
+           with
+          | Error ds -> Error ds
+          | Ok checked -> PS.prepare_checked checked)
+        else Error [ midnight_not_claimed_diag f ~filename ]
+    | Adatalk ->
+        if
+          Cabol_adatalk_midnight.Midnight_syntax.claims_source ~filename
+            ~source:content
+        then
+          (match
+             Cabol_adatalk_midnight.Midnight_check.check_source ~filename
+               ~source:content
+           with
+          | Error ds -> Error ds
+          | Ok checked -> PS.prepare_checked checked)
+        else Error [ midnight_not_claimed_diag f ~filename ]
   with e ->
     Error
       [

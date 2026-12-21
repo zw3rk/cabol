@@ -220,10 +220,22 @@ let usage () = print_endline
    blaster: -o OUT_DIR; test: --cases N, --seed N, --max-shrinks N.\n\
    cardaql version"
 
+let run_midnight_frontend args =
+  Cabol_midnight_frontend.Frontend_cli.run
+    ~check_source:(fun ~filename ~source ->
+      Cabol_cardaql_midnight.Midnight_check.check_source ~filename ~source) args
+
+let midnight_selected args =
+  Cabol_midnight_frontend.Frontend_cli.selected
+    ~claims_source:(fun ~filename ~source ->
+      Cabol_cardaql_midnight.Midnight_syntax.claims_source ~filename ~source) args
+
 let main () = match Array.to_list Sys.argv with
   | _ :: ("version" | "--version" | "-v") :: _ ->
       print_endline (CC.version_banner ~tool:"cardaql" ~version:C.language_version ~language_id:C.language_id); 0
   | _ :: ("help" | "--help" | "-h") :: _ -> usage (); 0
+  | _ :: ("midnight" :: _ as args) -> run_midnight_frontend args
+  | _ :: args when midnight_selected args -> run_midnight_frontend args
   | _ :: "test" :: args -> test args
   | _ :: "blaster" :: args -> Cardaql_blaster.run (normalize_checks args)
   | _ :: (("compile" | "check" | "run" | "eval" | "cost") as command) :: args -> ordinary command args

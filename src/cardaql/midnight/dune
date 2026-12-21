@@ -1,0 +1,5 @@
+(library
+ (name cabol_cardaql_midnight)
+ (public_name cabol.cardaql.midnight)
+ (modules midnight_syntax midnight_check)
+ (libraries cabol.midnight))

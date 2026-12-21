@@ -567,13 +567,13 @@ def main():
           "uplcc/cardaql/spada/forthano/lamada/linada/adatalk compile -O3" in index)
     check("12-language checked table + capability matrix rendered in index",
           'id="langTable"' in index and "Twelve-language capability matrix" in index
-          and "5 of 12" in index)
+          and "12 of 12" in index)
     stale8 = re.compile(r"\b8 languages\b|\beight languages\b|\bhas eight\b", re.IGNORECASE)
     check("zero stale 8/eight-language claims in index + midnight-shootout",
           not stale8.search(index) and not stale8.search(shootout)
           and not stale8.search((ROOT / "scripts/gen_midnight_shootout.py").read_text(encoding="utf-8")))
-    check("midnight page states twelve-language family, five targeting Midnight",
-          "has twelve languages" in shootout and "12 languages compiled to Cardano UPLC" in shootout)
+    check("midnight page states twelve-language family, twelve targeting Midnight",
+          "has twelve languages" in shootout and "12 languages compiled to Cardano UPLC" in shootout and "12 of 12" in shootout)
 
     bundle_candidates = [ROOT / "_build/browser/src/wasm/cabol_browser_worker.bc.js",
                          ROOT / "_build/default/src/wasm/cabol_browser_worker.bc.js"]

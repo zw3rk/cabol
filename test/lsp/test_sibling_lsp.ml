@@ -161,6 +161,76 @@ transition:MidnightV1.booleanTransition[
 MidnightV1.export[`transition;transition];
 |}
 
+let cardaql_midnight_src = {|TARGET MIDNIGHT_ZKIR_V1;
+CREATE VALIDATOR Counter AS
+  LEDGER enabled : BOOLEAN := false;
+  ARGUMENT flag : BOOLEAN;
+  ASSERT flag;
+  WRITE enabled := flag;
+  RETURN;
+|}
+
+let uplcc_midnight_src = {|#pragma target midnight-zkir-v1
+ledger bool enabled = false;
+parameter bool flag;
+circuit void counter(void) {
+  require(flag);
+  write(enabled, flag);
+  return;
+}
+|}
+
+let spada_midnight_src = {|pragma Target (Midnight_ZKIR_V1);
+validator Counter is
+  Ledger Enabled : Boolean := False;
+  Argument Flag : Boolean;
+begin
+  Require (Flag);
+  Write (Enabled, Flag);
+  return;
+end Counter;
+|}
+
+let forthano_midnight_src = {|TARGET MIDNIGHT-ZKIR-V1
+LEDGER enabled BOOLEAN FALSE
+ARGUMENT flag BOOLEAN
+: COUNTER ( -- ) flag REQUIRE flag enabled WRITE EXIT ;
+|}
+
+let lamada_midnight_src = {|(target midnight-zkir-v1)
+(module counter
+  (ledger enabled boolean #f)
+  (argument flag boolean)
+  (circuit counter
+    (require flag)
+    (write enabled flag)
+    (return)))
+|}
+
+let linada_midnight_src = {|target midnight_zkir_v1;
+validator Counter {
+  ledger enabled: Bool := false;
+  argument flag: Bool;
+  circuit counter() -> Bool {
+    require(flag);
+    write(enabled, flag);
+    return true;
+  }
+}
+|}
+
+let adatalk_midnight_src = {|Validator subclass: Counter [
+    target: #MidnightZkirV1.
+    ledger enabled: Boolean := false.
+    argument flag: Boolean.
+    circuit counter [
+        self require: flag.
+        self write: enabled value: flag.
+        ^ true.
+    ]
+]
+|}
+
 let pascard_broken = "program Broken; plutus v3; begin accept end\n"
 let adabasic_broken = "CONTRACT Broken\nTARGET Cardano.PlutusV3\nVALIDATOR Main\n  ACCEPT\n"
 let cardalog_broken = "spend(] :- broken.\n"
@@ -789,8 +859,36 @@ let midnight_pairs =
       ~filename:"boolean_transition.karda" ~valid:karda_midnight_src
       ~broken:(karda_midnight_src ^ "garbage: [;\n")
       ~uplc_src:karda_src
+  @ midnight_parity_tests ~name:"cardaql" ~frontend:FA.Cardaql
+      ~filename:"midnight_counter.upql" ~valid:cardaql_midnight_src
+      ~broken:(cardaql_midnight_src ^ "GARBAGE TOKEN HERE\n")
+      ~uplc_src:cardaql_src
+  @ midnight_parity_tests ~name:"uplcc" ~frontend:FA.Uplc_c
+      ~filename:"midnight_counter.upc" ~valid:uplcc_midnight_src
+      ~broken:(uplcc_midnight_src ^ "garbage;\n")
+      ~uplc_src:uplc_src
+  @ midnight_parity_tests ~name:"spada" ~frontend:FA.Spada
+      ~filename:"midnight_counter.ada" ~valid:spada_midnight_src
+      ~broken:(spada_midnight_src ^ "GARBAGE TOKEN HERE\n")
+      ~uplc_src:spada_src
+  @ midnight_parity_tests ~name:"forthano" ~frontend:FA.Forthano
+      ~filename:"midnight_counter.4th" ~valid:forthano_midnight_src
+      ~broken:(forthano_midnight_src ^ "GARBAGE TOKEN HERE\n")
+      ~uplc_src:forthano_src
+  @ midnight_parity_tests ~name:"lamada" ~frontend:FA.Lamada
+      ~filename:"midnight_counter.lama" ~valid:lamada_midnight_src
+      ~broken:(lamada_midnight_src ^ "garbage token here\n")
+      ~uplc_src:lamada_src
+  @ midnight_parity_tests ~name:"linada" ~frontend:FA.Linada
+      ~filename:"midnight_counter.lina" ~valid:linada_midnight_src
+      ~broken:(linada_midnight_src ^ "garbage token here\n")
+      ~uplc_src:linada_src
+  @ midnight_parity_tests ~name:"adatalk" ~frontend:FA.Adatalk
+      ~filename:"midnight_counter.atalk" ~valid:adatalk_midnight_src
+      ~broken:(adatalk_midnight_src ^ "garbage token here\n")
+      ~uplc_src:adatalk_src
   @ [
-    ( "vscode midnight wiring spans all five languages"
+    ( "vscode midnight wiring spans all twelve languages"
     , fun ctx ->
         let read_upwards rel =
           let prefixes = [ ""; "."; ".."; "../.."; "../../.."; "../../../.." ] in
@@ -818,7 +916,9 @@ let midnight_pairs =
           "editorLangId == cabol || editorLangId == pascard || \
            editorLangId == adabasic || editorLangId == cardalog || \
            editorLangId == karda || editorLangId == cardaql || \
-           editorLangId == uplc-c"
+           editorLangId == uplc-c || editorLangId == spada || \
+           editorLangId == forthano || editorLangId == lamada || \
+           editorLangId == linada || editorLangId == adatalk"
         in
         let count_subs haystack needle =
           let n = String.length needle and h = String.length haystack in
@@ -831,7 +931,7 @@ let midnight_pairs =
         in
         (* showGeneratedMidnight + showGeneratedMidnightArtifact, in
            both editor/title and commandPalette menus. *)
-        assert_bool ~ctxt:ctx "midnight when-clauses cover all five"
+        assert_bool ~ctxt:ctx "midnight when-clauses cover all twelve"
           (count_subs pkg all7 >= 4);
         let view = read_upwards "editors/vscode/src/midnightView.ts" in
         List.iter
@@ -840,7 +940,7 @@ let midnight_pairs =
               ~ctxt:ctx
               (Printf.sprintf "midnightView SOURCE_LANGUAGE_IDS has %s" lang)
               (contains_substring view ("'" ^ lang ^ "'")))
-          [ "cabol"; "pascard"; "adabasic"; "cardalog"; "karda" ];
+          [ "cabol"; "pascard"; "adabasic"; "cardalog"; "karda"; "cardaql"; "uplc-c"; "spada"; "forthano"; "lamada"; "linada"; "adatalk" ];
         assert_bool ~ctxt:ctx "hover uses sourceLanguage"
           (contains_substring view "sourceLanguage"))
   ]

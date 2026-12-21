@@ -1,0 +1,10 @@
+Validator subclass: Counter [
+    target: #MidnightZkirV1.
+    ledger enabled: Boolean := false.
+    argument flag: Boolean.
+    circuit counter [
+        self require: flag.
+        self write: enabled value: flag.
+        ^ true.
+    ]
+]

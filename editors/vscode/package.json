@@ -405,7 +405,7 @@
         "cabol.midnightView.sourceToMidnightSync": {
           "type": "boolean",
           "default": false,
-          "description": "When a Midnight IR side-view is open, moving the cursor in the CABOL, PasCard, AdaBasic, CardaLog, or Karda source reveals the first midnight-ir location that maps back to that source line."
+          "description": "When a Midnight IR side-view is open, moving the cursor in any of the twelve CABOL-family sources reveals the first midnight-ir location that maps back to that source line."
         },
         "cabol.inlayHints.pic": {
           "type": "boolean",
