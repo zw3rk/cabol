@@ -801,6 +801,158 @@ and guard_on_expr ctx ty expr sp rest =
         IR.ELet (tmp, wire ctx ty, expr, guard_on_var ctx ty tmp sp rest, sp)
 
 
+(** Join-prefix trimming: bottom suffix slots whose entries are
+    identical in every arm (same IR term incl. spans, same nominal
+    types) need not be packed through the join record at all; the
+    pre-branch entry already carries the value. [rewrite_packed_join]
+    drops those fields from the per-arm pack records (identified by
+    their unique fresh record type). *)
+let entry_eq a b =
+  a.e_ty = b.e_ty && a.e_wire = b.e_wire && a.e_ir = b.e_ir
+  && a.e_int = b.e_int && a.e_hex = b.e_hex
+
+let common_prefix_len entry_lists =
+  match entry_lists with
+  | [] -> 0
+  | first :: rest ->
+      let n = List.length first in
+      let rec go i =
+        if i >= n then n
+        else if
+          List.for_all
+            (fun l -> match List.nth_opt l i with Some e -> entry_eq e (List.nth first i) | None -> false)
+            rest
+        then go (i + 1)
+        else i
+      in
+      go 0
+
+let rewrite_packed_join target_ty new_ty drop_n =
+  let rec rw_proj2 p =
+    match p with
+    | IR.OutPaysPkh e -> IR.OutPaysPkh (rw e)
+    | IR.OutPaysScript e -> IR.OutPaysScript (rw e)
+    | IR.OutAsset { policy; token } ->
+        IR.OutAsset { policy = rw policy; token = rw token }
+    | q -> q
+  and rw_coll = function
+    | IR.UserList e -> IR.UserList (rw e)
+    | c -> c
+  and rw e =
+    match e with
+    | IR.EMakeRecord (t, fields, sp) when t = target_ty -> begin
+        let fields' = List.map rw (List.drop drop_n fields) in
+        match new_ty with
+        | IR.TUnit -> IR.EUnit sp
+        | IR.TRecord _ -> IR.EMakeRecord (new_ty, fields', sp)
+        | _ -> (match fields' with [ f ] -> f | _ -> IR.EMakeRecord (new_ty, fields', sp))
+      end
+    | IR.EMakeRecord (t, fields, sp) -> IR.EMakeRecord (t, List.map rw fields, sp)
+    | IR.ELet (v, t, a, b, sp) -> IR.ELet (v, t, rw a, rw b, sp)
+    | IR.ECall (f, args, sp) -> IR.ECall (f, List.map rw args, sp)
+    | IR.EUnop (op, a, sp) -> IR.EUnop (op, rw a, sp)
+    | IR.EBinop (op, a, b, sp) -> IR.EBinop (op, rw a, rw b, sp)
+    | IR.ETernop (op, a, b, c, sp) -> IR.ETernop (op, rw a, rw b, rw c, sp)
+    | IR.EIf (a, b, c, sp) -> IR.EIf (rw a, rw b, rw c, sp)
+    | IR.EDispatch (arms, sp) ->
+        IR.EDispatch
+          (List.map
+             (fun a -> { a with IR.dispatch_body = rw a.IR.dispatch_body })
+             arms,
+           sp)
+    | IR.EProject (a, i, sp) -> IR.EProject (rw a, i, sp)
+    | IR.EMakeVariant (t, tag, args, sp) -> IR.EMakeVariant (t, tag, List.map rw args, sp)
+    | IR.EMatchVariant (a, arms, sp) ->
+        IR.EMatchVariant
+          ( rw a,
+            List.map (fun a -> { a with IR.arm_body = rw a.IR.arm_body }) arms,
+            sp )
+    | IR.ETxInProj (IR.InTxOut p, a, sp) -> IR.ETxInProj (IR.InTxOut (rw_proj2 p), rw a, sp)
+    | IR.ETxInProj (p, a, sp) -> IR.ETxInProj (p, rw a, sp)
+    | IR.ETxOutProj (p, a, sp) -> IR.ETxOutProj (rw_proj2 p, rw a, sp)
+    | IR.ETxDatumLookup (a, _sp) | IR.ETxRedeemerLookup (a, _sp)
+    | IR.EListRev (a, _sp) | IR.EListLen (a, _sp) | IR.EDataKind (a, _sp)
+    | IR.EMapKeys (a, _sp) | IR.EMapEntries (a, _sp) | IR.EWithdrawOf (a, _sp)
+    | IR.EValueLovelace (a, _sp) | IR.ERequire (a, _sp) | IR.EHalt (a, _sp) ->
+        (match e with
+         | IR.ETxDatumLookup (_, s) -> IR.ETxDatumLookup (rw a, s)
+         | IR.ETxRedeemerLookup (_, s) -> IR.ETxRedeemerLookup (rw a, s)
+         | IR.EListRev (_, s) -> IR.EListRev (rw a, s)
+         | IR.EListLen (_, s) -> IR.EListLen (rw a, s)
+         | IR.EDataKind (_, s) -> IR.EDataKind (rw a, s)
+         | IR.EMapKeys (_, s) -> IR.EMapKeys (rw a, s)
+         | IR.EMapEntries (_, s) -> IR.EMapEntries (rw a, s)
+         | IR.EWithdrawOf (_, s) -> IR.EWithdrawOf (rw a, s)
+         | IR.EValueLovelace (_, s) -> IR.EValueLovelace (rw a, s)
+         | IR.ERequire (_, s) -> IR.ERequire (rw a, s)
+         | IR.EHalt (_, s) -> IR.EHalt (rw a, s)
+         | _ -> assert false)
+    | IR.EListCons (a, b, sp) -> IR.EListCons (rw a, rw b, sp)
+    | IR.EListAt (a, b, sp) -> IR.EListAt (rw a, rw b, sp)
+    | IR.EMapAt (a, b, sp) -> IR.EMapAt (rw a, rw b, sp)
+    | IR.EMintQty (a, b, sp) -> IR.EMintQty (rw a, rw b, sp)
+    | IR.EListMem (a, b, sp) -> IR.EListMem (rw a, rw b, sp)
+    | IR.EMapLookup (a, b, sp) -> IR.EMapLookup (rw a, rw b, sp)
+    | IR.EValueQty (a, b, c, sp) -> IR.EValueQty (rw a, rw b, rw c, sp)
+    | IR.EFold (s, sp) ->
+        IR.EFold
+          ( { s with
+              IR.fold_coll = rw_coll s.IR.fold_coll;
+              fold_acc_init = rw s.IR.fold_acc_init;
+              fold_pred = Option.map rw s.IR.fold_pred;
+              fold_body = rw s.IR.fold_body },
+            sp )
+    | IR.EFindUnique (s, sp) ->
+        IR.EFindUnique
+          ( { s with
+              find_coll = rw_coll s.IR.find_coll;
+              find_pred = rw s.IR.find_pred;
+              find_body = rw s.IR.find_body },
+            sp )
+    | IR.EForRange (s, sp) ->
+        IR.EForRange
+          ( { s with
+              for_lo = rw s.IR.for_lo;
+              for_hi = rw s.IR.for_hi;
+              for_acc_init = rw s.IR.for_acc_init;
+              for_stop = Option.map rw s.IR.for_stop;
+              for_body = rw s.IR.for_body },
+            sp )
+    | IR.EMapFold (s, sp) ->
+        IR.EMapFold
+          ( { s with
+              map_fold_map = rw s.IR.map_fold_map;
+              map_fold_acc_init = rw s.IR.map_fold_acc_init;
+              map_fold_body = rw s.IR.map_fold_body },
+            sp )
+    | IR.EMatchList (s, sp) ->
+        IR.EMatchList
+          ( { s with
+              ml_list = rw s.IR.ml_list;
+              ml_nil = rw s.IR.ml_nil;
+              ml_cons = rw s.IR.ml_cons },
+            sp )
+    | IR.EFoldTree (s, sp) ->
+        IR.EFoldTree
+          ( { s with
+              ft_root = rw s.IR.ft_root;
+              ft_arms =
+                List.map
+                  (fun a -> { a with IR.ta_body = rw a.IR.ta_body })
+                  s.IR.ft_arms },
+            sp )
+    | IR.EFence (f, a, sp) -> IR.EFence (f, rw a, sp)
+    | IR.EInt _ | IR.EBytes _ | IR.EBool _ | IR.EUnit _ | IR.EVar _
+    | IR.EOwnTxOutRef _ | IR.EOwnScriptHash _ | IR.EDatum _ | IR.ERedeemer _
+    | IR.EScriptContext _ | IR.EScriptInfo _ | IR.EScriptSubject _
+    | IR.EScriptInfoArg _ | IR.ETxFee _ | IR.ETxId _ | IR.ETxCerts _
+    | IR.ETxVotes _ | IR.ETxProposals _ | IR.ETxMintData _ | IR.ETxInputs _
+    | IR.ETxRefInputs _ | IR.ETxOutputs _ | IR.ETxSignatories _
+    | IR.ETxRedeemers _ | IR.ETxDatums _ | IR.ETxWithdrawals _
+    | IR.EListNil _ | IR.EValidTime _ | IR.EEndpoint _ | IR.EReject _ -> e
+  in
+  rw
+
 let rec lower_seq ctx ~rej_ty st stmts k =
   match stmts with
   | [] -> k st
@@ -885,14 +1037,36 @@ and lower_if ctx ~rej_ty st stmt then_body else_body k =
     let p = 0 in
     let suffix_ftys = List.drop p joined_combined in
     let packed_ty = pack_ty ctx suffix_ftys in
-    let pack_cont out_st =
+    let cap_t = ref None and cap_e = ref None in
+    let mk_cont cap out_st =
+      cap := Some (combined out_st);
       pack_expr ctx packed_ty (List.drop p (combined out_st)) sp
     in
-    let then_expr = lower_seq ctx ~rej_ty:packed_ty st_in then_body pack_cont in
-    let else_expr = lower_seq ctx ~rej_ty:packed_ty st_in else_body pack_cont in
-    let join_expr = IR.EIf (cond.e_ir, then_expr, else_expr, sp) in
-    finish_join ctx packed_ty join_expr suffix_ftys joined_combined p
-      joined_data st_in sp k
+    let then_expr = lower_seq ctx ~rej_ty:packed_ty st_in then_body (mk_cont cap_t) in
+    let else_expr = lower_seq ctx ~rej_ty:packed_ty st_in else_body (mk_cont cap_e) in
+    let fallback () =
+      let join_expr = IR.EIf (cond.e_ir, then_expr, else_expr, sp) in
+      finish_join ctx packed_ty join_expr suffix_ftys joined_combined p
+        joined_data st_in sp k
+    in
+    (match !cap_t, !cap_e with
+     | Some te, Some ee ->
+         let q0 =
+           common_prefix_len [ List.drop p te; List.drop p ee ]
+         in
+         let q =
+           if List.length suffix_ftys - q0 = 1 && q0 > 0 then q0 - 1 else q0
+         in
+         if q <= 0 || List.length suffix_ftys < 2 then fallback ()
+         else begin
+           let suffix' = List.drop q suffix_ftys in
+           let packed_ty' = pack_ty ctx suffix' in
+           let rw = rewrite_packed_join packed_ty packed_ty' q in
+           let join_expr = IR.EIf (cond.e_ir, rw then_expr, rw else_expr, sp) in
+           finish_join ctx packed_ty' join_expr suffix' joined_combined (p + q)
+             joined_data st_in sp k
+         end
+     | _ -> fallback ())
   end
 
 and slots_to_ftys slots =
@@ -992,9 +1166,13 @@ and lower_case ctx ~rej_ty st stmt arms default_body k =
       let suffix_ftys = List.drop p joined_combined in
       let packed_ty = pack_ty ctx suffix_ftys in
       let arm_rej_ty = if all_diverge then rej_ty else packed_ty in
+      let caps = ref [] in
       let pack_cont out_st =
         if all_diverge then IR.EReject (rej_ty, "forthano: ERROR", sp)
-        else pack_expr ctx packed_ty (List.drop p (combined out_st)) sp
+        else begin
+          caps := List.drop p (combined out_st) :: !caps;
+          pack_expr ctx packed_ty (List.drop p (combined out_st)) sp
+        end
       in
       let ir_arms =
         List.map
@@ -1030,9 +1208,34 @@ and lower_case ctx ~rej_ty st stmt arms default_body k =
       in
       let match_expr = IR.EMatchVariant (scrut.e_ir, ir_arms, sp) in
       if all_diverge then match_expr
-      else
-        finish_join ctx packed_ty match_expr suffix_ftys joined_combined p
-          joined_data st_base sp k
+      else begin
+        let caps = List.rev !caps in
+        if List.length caps <> List.length ir_arms then
+          finish_join ctx packed_ty match_expr suffix_ftys joined_combined p
+            joined_data st_base sp k
+        else begin
+          let q0 = common_prefix_len caps in
+          let q =
+            if List.length suffix_ftys - q0 = 1 && q0 > 0 then q0 - 1 else q0
+          in
+          if q <= 0 || List.length suffix_ftys < 2 then
+            finish_join ctx packed_ty match_expr suffix_ftys joined_combined p
+              joined_data st_base sp k
+          else begin
+            let suffix' = List.drop q suffix_ftys in
+            let packed_ty' = pack_ty ctx suffix' in
+            let rw = rewrite_packed_join packed_ty packed_ty' q in
+            let ir_arms' =
+              List.map
+                (fun a -> { a with IR.arm_body = rw a.IR.arm_body })
+                ir_arms
+            in
+            let match_expr' = IR.EMatchVariant (scrut.e_ir, ir_arms', sp) in
+            finish_join ctx packed_ty' match_expr' suffix' joined_combined (p + q)
+              joined_data st_base sp k
+          end
+        end
+      end
 
 and lower_do ctx ~rej_ty:_ st stmt limit body k =
   let sp = stmt.s_span in
@@ -1498,20 +1701,27 @@ and lower_prim ctx st1 ln taken outs sp k =
   match ln with
   | "signed-by?" ->
       let who = List.nth taken 0 in
-      let wv = fresh ctx "signer" in
-      let acc = fresh ctx "signacc" and el = fresh ctx "signel" and ix = fresh ctx "signix" in
-      let body =
-        IR.EBinop (IR.Or, IR.EVar (acc, sp),
-          IR.EBinop (IR.Eq, IR.EVar (el, sp), IR.EVar (wv, sp), sp), sp)
-      in
-      let fold =
-        IR.EFold ({ IR.fold_coll = IR.TxSignatories; fold_acc_ty = IR.TBool;
-                    fold_acc_init = IR.EBool (false, sp); fold_acc = acc;
-                    fold_elem = el; fold_index = ix; fold_pred = None;
-                    fold_body = body }, sp)
-      in
-      IR.ELet (wv, bind_ty_of ctx who, who.e_ir,
-        emit_op ctx ~mayfail:false fold template st1 sp k, sp)
+      if ctx.guards_on then begin
+        let elem_ir = coerce_expr who IR.TBytes sp in
+        emit (IR.EListMem (elem_ir, IR.ETxSignatories sp, sp)) false
+      end else begin
+        (* Unchecked: the direct fold measures smaller here; the
+           EListMem fixpoint expansion only wins under strict checks. *)
+        let wv = fresh ctx "signer" in
+        let acc = fresh ctx "signacc" and el = fresh ctx "signel" and ix = fresh ctx "signix" in
+        let body =
+          IR.EBinop (IR.Or, IR.EVar (acc, sp),
+            IR.EBinop (IR.Eq, IR.EVar (el, sp), IR.EVar (wv, sp), sp), sp)
+        in
+        let fold =
+          IR.EFold ({ IR.fold_coll = IR.TxSignatories; fold_acc_ty = IR.TBool;
+                      fold_acc_init = IR.EBool (false, sp); fold_acc = acc;
+                      fold_elem = el; fold_index = ix; fold_pred = None;
+                      fold_body = body }, sp)
+        in
+        IR.ELet (wv, bind_ty_of ctx who, who.e_ir,
+          emit_op ctx ~mayfail:false fold template st1 sp k, sp)
+      end
   | "paid-to" | "paid-to-script" ->
       let who = List.nth taken 0 in
       let wv = fresh ctx "paywho" in

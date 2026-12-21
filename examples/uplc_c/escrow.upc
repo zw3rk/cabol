@@ -7,22 +7,24 @@ typedef struct {
     plutus_int_t price;
 } EscrowDatum;
 
-enum EscrowAction { Release = 0, Refund = 1 };
+enum EscrowActionTag { Release = 0, Refund = 1 };
+typedef struct {
+    enum EscrowActionTag tag;
+    union {
+        struct { } release;
+        struct { } refund;
+    } as;
+} EscrowAction;
 
 [[plutus::validator(spending)]]
-bool escrow(const ScriptContext *ctx, const EscrowDatum *d, data_t redeemer) {
-    /* Empty enum payloads are decoded as ordinary Plutus Data. */
-    if (plutus_constr_fields(redeemer).len != 0) {
-        return false;
-    }
-    switch (plutus_constr_tag(redeemer)) {
+bool escrow(const ScriptContext *ctx, const EscrowDatum *d, const EscrowAction *action) {
+    switch (action->tag) {
         case Release:
             return signed_by(ctx, d->buyer)
                 && paid_lovelace(ctx, d->seller) >= d->price;
         case Refund:
             return signed_by(ctx, d->seller)
                 && paid_lovelace(ctx, d->buyer) >= d->price;
-        default:
-            return false;
     }
+    return false;
 }

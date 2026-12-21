@@ -40,6 +40,8 @@ type lctx = {
   const_visiting : string list ref;
   guards_on : bool;
   own_insp : (string * int, bool) Hashtbl.t;
+  mint_count_var : string option ref;
+  mint_allneg_var : string option ref;
 }
 
 let tuple_wire ws =
@@ -482,7 +484,12 @@ let paid_asset_expr lctx sp pkh pol tok =
 let own_policy_bytes sp =
   IR.EUnop (IR.UnBData, IR.EScriptSubject sp, sp)
 
-let mint_count_expr lctx sp =
+let rec mint_count_expr lctx sp =
+  match !(lctx.mint_count_var) with
+  | Some v -> IR.EVar (v, sp)
+  | None -> mint_count_fold lctx sp
+
+and mint_count_fold lctx sp =
   let acc = fresh lctx "mcacc" and el = fresh lctx "mcel" and ix = fresh lctx "mcix" in
   let dec = fresh lctx "mcdec" in
   IR.EFold (
@@ -511,7 +518,12 @@ let mint_count_expr lctx sp =
             sp );
     }, sp)
 
-let mint_allneg_expr lctx sp =
+let rec mint_allneg_expr lctx sp =
+  match !(lctx.mint_allneg_var) with
+  | Some v -> IR.EVar (v, sp)
+  | None -> mint_allneg_fold lctx sp
+
+and mint_allneg_fold lctx sp =
   let acc = fresh lctx "mnacc" and el = fresh lctx "mnel" and ix = fresh lctx "mnix" in
   let dec = fresh lctx "mndec" in
   IR.EFold (
@@ -544,6 +556,73 @@ let mint_allneg_expr lctx sp =
                 sp ),
             sp );
     }, sp)
+
+let mint_fused_fold lctx sp =
+  (* One fold computing (own-policy count, all-own-negative) *)
+  let acc = fresh lctx "mbacc" and el = fresh lctx "mbel" and ix = fresh lctx "mbix" in
+  let dec = fresh lctx "mbdec" in
+  let acc_wire =
+    IR.TRecord
+      {
+        name = "ln_mintacc";
+        constr_tag = 0;
+        arity = IR.Exact_arity;
+        fields = [ ("ln_count", IR.TInt); ("ln_allneg", IR.TBool) ];
+      }
+  in
+  IR.EFold (
+    {
+      IR.fold_coll = IR.TxMintFlattened;
+      fold_acc_ty = acc_wire;
+      fold_acc_init =
+        IR.EMakeRecord (acc_wire, [ IR.EInt (Z.zero, sp); IR.EBool (true, sp) ], sp);
+      fold_acc = acc;
+      fold_elem = el;
+      fold_index = ix;
+      fold_pred = None;
+      fold_body =
+        IR.ELet
+          ( dec,
+            mint_entry_wire,
+            IR.EUnop (IR.DecodeData mint_entry_wire, IR.EVar (el, sp), sp),
+            IR.EIf
+              ( IR.EBinop
+                  ( IR.Eq,
+                    IR.EProject (IR.EVar (dec, sp), 0, sp),
+                    own_policy_bytes sp,
+                    sp ),
+                IR.EMakeRecord
+                  ( acc_wire,
+                    [
+                      IR.EBinop
+                        ( IR.Add,
+                          IR.EProject (IR.EVar (acc, sp), 0, sp),
+                          IR.EInt (Z.one, sp),
+                          sp );
+                      IR.EBinop
+                        ( IR.And,
+                          IR.EProject (IR.EVar (acc, sp), 1, sp),
+                          IR.EBinop
+                            ( IR.Lt,
+                              IR.EProject (IR.EVar (dec, sp), 2, sp),
+                              IR.EInt (Z.zero, sp),
+                              sp ),
+                          sp );
+                    ],
+                    sp ),
+                IR.EVar (acc, sp),
+                sp ),
+            sp );
+    }, sp)
+
+let mint_fused_wire =
+  IR.TRecord
+    {
+      name = "ln_mintacc";
+      constr_tag = 0;
+      arity = IR.Exact_arity;
+      fields = [ ("ln_count", IR.TInt); ("ln_allneg", IR.TBool) ];
+    }
 
 let own_script_input_count_expr lctx sp =
   let acc = fresh lctx "ocacc" and el = fresh lctx "ocel" and ix = fresh lctx "ocix" in
@@ -2311,6 +2390,37 @@ and own_stmt_inspects insp fns name s =
       own_expr_inspects insp fns name coll
       || own_block_inspects insp fns name body
 
+let rec ast_expr_calls names e =
+  match e.e_kind with
+  | ECall (f, args) ->
+      (match f.e_kind with EVar n -> List.mem n names | _ -> false)
+      || ast_expr_calls names f
+      || List.exists (ast_expr_calls names) args
+  | EIf (c, t, el) ->
+      ast_expr_calls names c || ast_block_calls names t || ast_block_calls names el
+  | EBinop (_, a, b) -> ast_expr_calls names a || ast_expr_calls names b
+  | EUnop (_, a) | ESome a | EDecode (_, a) -> ast_expr_calls names a
+  | EField (a, _) -> ast_expr_calls names a
+  | EListLit xs | ETupleLit xs -> List.exists (ast_expr_calls names) xs
+  | ERecordLit (_, fs) -> List.exists (fun (_, x) -> ast_expr_calls names x) fs
+  | _ -> false
+
+and ast_block_calls names stmts = List.exists (ast_stmt_calls names) stmts
+
+and ast_stmt_calls names s =
+  match s.s_kind with
+  | SLet { value; _ } | SDestructure { value; _ } | SRequire value
+  | SReturn value | SExpr value | SAssign (_, value) ->
+      ast_expr_calls names value
+  | SIf (c, t, el) ->
+      ast_expr_calls names c || ast_block_calls names t
+      || (match el with Some el -> ast_block_calls names el | None -> false)
+  | SMatch (scrut, arms) ->
+      ast_expr_calls names scrut
+      || List.exists (fun a -> ast_block_calls names a.ma_body) arms
+  | SFor (_, coll, body) ->
+      ast_expr_calls names coll || ast_block_calls names body
+
 let compute_own_inspecting ck =
   let insp : (string * int, bool) Hashtbl.t = Hashtbl.create 16 in
   let types = Hashtbl.create 32 in
@@ -2511,7 +2621,41 @@ let lower_entry lctx v e =
                { ir_name = redeemer_var; lty = redeemer.p_ty; own_base = None; oid = fresh_oid () });
             ]
           in
+          (* Share the mint folds across arms: bind count/allneg once
+             at the entry when the body uses the mint prims, instead
+             of duplicating a TxMintFlattened fold per arm. Both folds
+             are pure and decode-fail exactly where the per-arm folds
+             did, so accept/reject parity is preserved. *)
+          let uses_count =
+            ast_block_calls
+              [ "mint_single_token"; "authorize_mint"; "burn_only";
+                "consume_mint" ]
+              e.e_body
+          in
+          let uses_allneg = ast_block_calls [ "burn_only" ] e.e_body in
+          let fused = uses_count && uses_allneg in
+          let count_fold =
+            if uses_count && not fused then Some (mint_count_fold lctx sp0) else None
+          in
+          let allneg_fold =
+            if uses_allneg && not fused then Some (mint_allneg_fold lctx sp0) else None
+          in
+          let res_var = if fused then Some (fresh lctx "mintres") else None in
+          let count_var =
+            if fused then Some (fresh lctx "mintcount")
+            else Option.map (fun _ -> fresh lctx "mintcount") count_fold
+          in
+          let allneg_var =
+            if fused then Some (fresh lctx "mintallneg")
+            else Option.map (fun _ -> fresh lctx "mintallneg") allneg_fold
+          in
+          let prev_count = !(lctx.mint_count_var) in
+          let prev_allneg = !(lctx.mint_allneg_var) in
+          lctx.mint_count_var := count_var;
+          lctx.mint_allneg_var := allneg_var;
           let core = lower_block lctx env e.e_body basef IR.TBool (fun x -> x) in
+          lctx.mint_count_var := prev_count;
+          lctx.mint_allneg_var := prev_allneg;
           let core =
             List.fold_left
               (fun acc prm ->
@@ -2529,7 +2673,30 @@ let lower_entry lctx v e =
                 core,
                 sp0 )
           in
-          IR.ELet (auth_var, IR.TUnit, IR.EUnit sp0, core, sp0)
+          let core = IR.ELet (auth_var, IR.TUnit, IR.EUnit sp0, core, sp0) in
+          if fused then begin
+            match res_var, count_var, allneg_var with
+            | Some rv, Some cv, Some av ->
+                IR.ELet
+                  ( rv, mint_fused_wire, mint_fused_fold lctx sp0,
+                    IR.ELet
+                      ( cv, IR.TInt, IR.EProject (IR.EVar (rv, sp0), 0, sp0),
+                        IR.ELet
+                          ( av, IR.TBool, IR.EProject (IR.EVar (rv, sp0), 1, sp0),
+                            core, sp0 ),
+                        sp0 ),
+                    sp0 )
+            | _ -> core
+          end else begin
+            let core =
+              match allneg_var, allneg_fold with
+              | Some av, Some af -> IR.ELet (av, IR.TBool, af, core, sp0)
+              | _ -> core
+            in
+            match count_var, count_fold with
+            | Some cv, Some cf -> IR.ELet (cv, IR.TInt, cf, core, sp0)
+            | _ -> core
+          end
       | _ -> refuse "LINA-E-LIN06" sp0 "bad minting params at lowering")
   | _ ->
       (* generic purposes: first param = decoded ScriptInfo subject,
@@ -2596,6 +2763,8 @@ let program_of_checked ?(guards_on = true) ck =
       const_visiting = ref [];
       guards_on;
       own_insp = compute_own_inspecting ck;
+      mint_count_var = ref None;
+      mint_allneg_var = ref None;
     }
   in
   List.iter (build_fn lctx) ck.Linada_check.ck_fns;
