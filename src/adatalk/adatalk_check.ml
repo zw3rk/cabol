@@ -84,7 +84,8 @@ let rec wire_ty = function
   | TyPrim "PosixTime" -> IR.TPosixTime
   | TyPrim "Boolean" -> IR.TBool
   | TyPrim "Tx" | TyPrim "TxOut" | TyPrim "TxIn" | TyPrim "ValidityRange"
-  | TyPrim "OpaqueData" | TyPrim "Value" | TyPrim "TxMint" -> IR.TOpaqueData
+  | TyPrim "OpaqueData" | TyPrim "TxMint" -> IR.TOpaqueData
+  | TyPrim "Value" -> IR.value_ty
   | TyPrim _ -> IR.TOpaqueData
   | TyList e -> IR.TList (wire_ty e)
   | TyOption e -> IR.TOption { some_tag = 0; none_tag = 1; elem = wire_ty e }
@@ -146,8 +147,7 @@ type spec_ty =
 let known_prims =
   [ "Pkh"; "ScriptHash"; "PolicyId"; "Hash32"; "AssetName"; "Bytes";
     "ByteString"; "String"; "Int"; "Integer"; "PosixTime"; "Bool";
-    "Boolean"; "Lovelace"; "Bps"; "OpaqueData"; "Symbol"; "TxOut";
-    "ValidityRange"; "Value" ]
+    "Boolean"; "Lovelace"; "Bps"; "OpaqueData"; "Symbol" ]
 
 let canon_prim = function
   | "ByteString" -> "Bytes"
@@ -160,7 +160,7 @@ let sym_arg code = function
   | e -> refuse code e.e_span "expected a #Symbol literal in spec"
 
 let int_arg code = function
-  | { e_node = EInt n; e_span = sp } ->
+  | { e_node = EInt n; e_span = sp; _ } ->
       if Z.compare n Z.zero < 0
          || Z.compare n (Z.of_string "1073741823") > 0
       then refuse code sp "spec tag out of range (0..2^30-1)";
@@ -168,6 +168,28 @@ let int_arg code = function
   | e -> refuse code e.e_span "expected an integer literal in spec"
 
 let spec01 sp msg = refuse "TALK-E-SPEC01" sp msg
+
+let is_ident_name s =
+  let n = String.length s in
+  let alpha c = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') in
+  n > 0
+  && (alpha s.[0] || s.[0] = '_')
+  && (let rec go i =
+        i >= n
+        || ((alpha s.[i]
+             || (s.[i] >= '0' && s.[i] <= '9')
+             || s.[i] = '_')
+            && go (i + 1))
+      in
+      go 1)
+
+let spec_name_check sp what name =
+  if not (is_ident_name name) then
+    spec01 sp
+      (Printf.sprintf "%s '%s' is not a plain identifier" what name);
+  if is_reserved name then
+    refuse "TALK-E-RESERVED" sp
+      (Printf.sprintf "%s '%s' uses a reserved prefix" what name)
 
 (* Evaluate a closed literal spec expression. Anything computed,
    sent to a variable, or otherwise non-literal is [TALK-E-SPEC01]. *)
@@ -264,16 +286,28 @@ and eval_record code sp msgs =
         (sym_arg code n, int_arg code t, rest)
     | _ -> spec01 sp "RecordSpec needs named: #Name tag: INT first"
   in
+  spec_name_check sp "record" name;
   let fields =
     List.filter_map
       (fun (sel, args, msp) ->
         match sel, args with
         | "field:type:", [ f; t ] ->
-            Some (sym_arg code f, eval_spec_ty code t)
+            let fn = sym_arg code f in
+            spec_name_check msp "field" fn;
+            Some (fn, eval_spec_ty code t)
         | "yourself", [] -> None
         | _ -> spec01 msp "RecordSpec accepts only field:type: and yourself")
       (pair_msgs rest0)
   in
+  let rec dup_field = function
+    | [] -> None
+    | (fn, _) :: rest ->
+        if List.exists (fun (o, _) -> o = fn) rest then Some fn
+        else dup_field rest
+  in
+  (match dup_field fields with
+  | Some fn -> spec01 sp ("duplicate field #" ^ fn ^ " in RecordSpec")
+  | None -> ());
   SRecord { sr_name = name; sr_tag = tag; sr_fields = fields }
 
 and eval_variant code sp msgs =
@@ -299,27 +333,66 @@ and eval_variant code sp msgs =
       | "tag:", _ -> ()
       | "arm:tag:field:type:", [ a; t; f; ft ] ->
           push ();
+          let an = sym_arg code a and fn = sym_arg code f in
+          spec_name_check msp "arm" an;
+          spec_name_check msp "field" fn;
           cur :=
-            Some
-              ( sym_arg code a, int_arg code t,
-                ref [ (sym_arg code f, eval_spec_ty code ft) ] )
+            Some (an, int_arg code t, ref [ (fn, eval_spec_ty code ft) ])
       | "arm:tag:", [ a; t ] ->
           push ();
-          cur := Some (sym_arg code a, int_arg code t, ref [])
+          let an = sym_arg code a in
+          spec_name_check msp "arm" an;
+          cur := Some (an, int_arg code t, ref [])
       | "arm:", [ a ] ->
           push ();
+          let an = sym_arg code a in
+          spec_name_check msp "arm" an;
           let tag = List.length !arms in
-          cur := Some (sym_arg code a, tag, ref [])
+          cur := Some (an, tag, ref [])
       | "field:type:", [ f; t ] ->
           (match !cur with
           | None -> spec01 msp "field:type: before any arm: in VariantSpec"
           | Some (_, _, fs) ->
-              fs := !fs @ [ (sym_arg code f, eval_spec_ty code t) ])
+              let fn = sym_arg code f in
+              spec_name_check msp "field" fn;
+              fs := !fs @ [ (fn, eval_spec_ty code t) ])
       | "yourself", [] -> ()
       | _ -> spec01 msp "VariantSpec accepts arm:tag:, field:type:, yourself")
     msgs;
   push ();
   if !arms = [] then spec01 sp "VariantSpec needs at least one arm:";
+  spec_name_check sp "variant" name;
+  let rec dup_named = function
+    | [] -> None
+    | (an, _, _) :: rest ->
+        if List.exists (fun (o, _, _) -> o = an) rest then Some an
+        else dup_named rest
+  in
+  (match dup_named !arms with
+  | Some an -> spec01 sp ("duplicate arm #" ^ an ^ " in VariantSpec")
+  | None -> ());
+  let rec dup_tag = function
+    | [] -> None
+    | (_, t, _) :: rest ->
+        if List.exists (fun (_, t2, _) -> t2 = t) rest then Some t
+        else dup_tag rest
+  in
+  (match dup_tag !arms with
+  | Some t -> spec01 sp ("duplicate arm tag " ^ string_of_int t)
+  | None -> ());
+  List.iter
+    (fun (an, _, fs) ->
+      let rec dupf = function
+        | [] -> None
+        | (fn, _) :: rest ->
+            if List.exists (fun (o, _) -> o = fn) rest then Some fn
+            else dupf rest
+      in
+      match dupf fs with
+      | Some fn ->
+          spec01 sp (Printf.sprintf "duplicate field #%s in arm #%s" fn an)
+      | None -> ())
+    !arms;
   SVariant { sv_name = name; sv_arms = !arms }
 
 and eval_opaque code sp msgs =
@@ -328,6 +401,7 @@ and eval_opaque code sp msgs =
     | ("named:", [ n ], _) :: _ -> sym_arg code n
     | _ -> spec01 sp "OpaqueSpec needs named: #Name"
   in
+  spec_name_check sp "opaque spec" name;
   List.iter
     (fun (sel, _, msp) ->
       if sel <> "named:" && sel <> "yourself" then
@@ -387,6 +461,8 @@ let expand_spec ~sp registry =
       refuse "TALK-E-CODEC" sp
         "schema nesting depth exceeds 16";
     match sty with
+    | SPrim ("BLS" | "BlsG1" | "BlsG2") ->
+        refuse "TALK-E-CODEC" sp "BLS types are refused in Data positions"
     | SPrim n -> prim n
     | SOpaque _ -> opaque_ty
     | SList e -> TyList (go visiting (depth + 1) e)
@@ -423,24 +499,6 @@ let expand_spec ~sp registry =
   in
   go [] 0
 
-let bls_in_spec registry =
-  let rec go visiting = function
-    | SPrim ("BlsG1" | "BlsG2" | "BLS") -> true
-    | SPrim _ | SOpaque _ -> false
-    | SList e | SOption e -> go visiting e
-    | SMap (k, v) -> go visiting k || go visiting v
-    | SRecord { sr_fields; _ } -> List.exists (fun (_, t) -> go visiting t) sr_fields
-    | SVariant { sv_arms; _ } ->
-        List.exists
-          (fun (_, _, fs) -> List.exists (fun (_, t) -> go visiting t) fs) sv_arms
-    | SRef n ->
-        if List.mem n visiting then false
-        else
-          (match List.assoc_opt n registry with
-          | None -> false
-          | Some d -> go (n :: visiting) d)
-  in
-  go []
 (* ---------------- checked program ---------------- *)
 
 type checked = {
@@ -458,6 +516,9 @@ type checked = {
   ck_entry_class : string option;
   ck_warns : D.t list ref;
   ck_phase : [ `Check | `Lower ] ref;
+  ck_registry : (string * spec_ty) list;
+  ck_purposes : (string * string, Cabol_kernel.Script_context.purpose option)
+    Hashtbl.t;
 }
 
 let find_class ck name = List.assoc_opt name ck.ck_class_tbl
@@ -498,15 +559,27 @@ let class_purpose ck cls =
   in
   match ps with [ p ] -> Some p | _ -> None
 
-type blk_kind = BTop | BIf | BColl | BAnd | BCase
-
 type ictx = {
   ic_class : string;
   ic_purpose : Cabol_kernel.Script_context.purpose option;
-  ic_block : blk_kind;
+  (* Monotone: true only for direct statement-position ifTrue:/ifFalse:/
+     ifTrue:ifFalse: blocks in an entry method. Once false (collection,
+     and:, caseOf:, expression position, inside any block), nested
+     blocks never re-enable it. *)
+  ic_can_return : bool;
+  ic_in_block : bool;
   ic_entry : bool;
   ic_sel : string;
+  (* Ephemeral: this very expr node is a direct method-body statement
+     (set by infer_stmts, consumed by the ESend/EAssign arms). *)
+  ic_stmt_if : bool;
+  ic_assign_ok : bool;
+  ic_temps : string list;
+  ic_params_ro : string list;
 }
+
+let clear_stmt_flags ctx =
+  { ctx with ic_stmt_if = false; ic_assign_ok = false }
 
 let type_error code sp msg = refuse code sp msg
 
@@ -524,48 +597,87 @@ let expect_arg_compat sp want got what =
 
 let is_block_lit e = match e.e_node with EBlockLit _ -> true | _ -> false
 
-let block_parts _sp = function
+let block_parts sp = function
   | EBlockLit blk -> blk
-  | _ -> failwith "block_parts: not a block (checker bug)"
+  | _ -> refuse "TALK-E-TYPE01" sp "expected a block [ ... ] literal"
 
-let rec infer_block ck ctx env blk binder_tys kind =
+let assign_target_ty ck ctx env sp name rhs_ty =
+  ignore ck;
+  if List.mem name ctx.ic_params_ro then
+    type_error "TALK-E-TYPE01" sp
+      (Printf.sprintf
+         "cannot assign to parameter/instance variable '%s' (read-only)" name);
+  match List.assoc_opt name env with
+  | Some cur ->
+      expect_arg_compat sp cur rhs_ty "assignment";
+      if cur = TyAny then rhs_ty else cur
+  | None ->
+      if List.mem name ctx.ic_temps then rhs_ty
+      else lookup_var env sp name
+
+let rec infer_block ck ctx env blk binder_tys can_return =
+  List.iter
+    (fun n ->
+      if is_reserved n then
+        type_error "TALK-E-RESERVED" blk.blk_span
+          (Printf.sprintf "block parameter '%s' uses a reserved prefix" n))
+    blk.blk_params;
   let param_tys =
     List.map2 (fun _ bt -> bt) blk.blk_params binder_tys
   in
   let env' =
     List.fold_left2 (fun acc n t -> (n, t) :: acc) env blk.blk_params param_tys
   in
-  let ctx' = { ctx with ic_block = kind } in
+  let ctx' =
+    { ctx with
+      ic_in_block = true;
+      ic_can_return = can_return;
+      ic_stmt_if = false;
+      ic_assign_ok = false }
+  in
   let (result, _) = infer_stmts ck ctx' env' blk.blk_body in
   result
 
 and infer_stmts ck ctx env stmts =
   let rec go env = function
     | [] -> (TyAny, env)
-    | { e_node = EAssign (name, rhs); e_span = sp } :: rest ->
-        let rhs_ty = infer_expr ck ctx env rhs in
+    | { e_node = EAssign (name, rhs); e_span = sp; _ } :: rest ->
+        let rhs_ty = infer_expr ck (clear_stmt_flags ctx) env rhs in
         (match rhs_ty with
         | TyBlock _ ->
             type_error "TALK-E-BLK01" sp
               "blocks may not be stored in temporaries (block escape)"
         | _ -> ());
-        (if ctx.ic_block <> BTop then
+        (if ctx.ic_in_block then
            type_error "TALK-E-BLK03" sp
              "':=' writes to outer bindings inside blocks are banned (TALK-E-BLK03)");
-        let cur_ty = lookup_var env sp name in
-        expect_arg_compat sp cur_ty rhs_ty "assignment";
-        let new_ty = if cur_ty = TyAny then rhs_ty else cur_ty in
+        let new_ty = assign_target_ty ck ctx env sp name rhs_ty in
         let env' = (name, new_ty) :: env in
         (match rest with
         | [] -> (new_ty, env')
         | _ -> go env' rest)
+    | ({ e_node = EReturn _; e_span = rsp; _ } as s) :: ((_ :: _) as _rest) ->
+        ignore (infer_stmt ck ctx env s);
+        type_error "TALK-E-TYPE01" rsp
+          "unreachable statement(s) after '^' (TALK-E-TYPE01)" 
     | s :: rest ->
         let sty = infer_stmt ck ctx env s in
         (match rest with [] -> (sty, env) | _ -> go env rest)
   in
   go env stmts
 
-and infer_stmt ck ctx env s = infer_expr ck ctx env s
+and infer_stmt ck ctx env s =
+  let is_if_send =
+    match s.e_node with
+    | ESend { sel = ("ifTrue:" | "ifFalse:" | "ifTrue:ifFalse:"); _ } -> true
+    | _ -> false
+  in
+  let ctx' =
+    { ctx with
+      ic_assign_ok = true;
+      ic_stmt_if = is_if_send && not ctx.ic_in_block }
+  in
+  infer_expr ck ctx' env s
 and infer_expr ck ctx env e =
   match e.e_node with
   | EInt _ -> int_ty
@@ -589,42 +701,54 @@ and infer_expr ck ctx env e =
           (fun n -> match List.assoc_opt n env with Some t -> t | None -> TyAny)
           blk.blk_params
       in
-      let result = infer_block ck ctx env blk binder_tys BColl in
+      let result = infer_block ck ctx env blk binder_tys false in
       TyBlock (binder_tys, result)
-  | EArrayLit xs -> List.iter (fun x -> ignore (infer_expr ck ctx env x)) xs; TyList TyAny
+  | EArrayLit xs ->
+      List.iter
+        (fun x -> ignore (infer_expr ck (clear_stmt_flags ctx) env x)) xs;
+      TyList TyAny
   | EAssign (name, rhs) ->
-      if ctx.ic_block <> BTop then
+      if ctx.ic_in_block then
         type_error "TALK-E-BLK03" e.e_span
           "':=' writes inside blocks are banned (TALK-E-BLK03)";
-      let rhs_ty = infer_expr ck ctx env rhs in
+      if not ctx.ic_assign_ok then
+        type_error "TALK-E-TYPE01" e.e_span
+          "assignment in expression position is refused;            use a statement assignment (TALK-E-TYPE01)";
+      let rhs_ty = infer_expr ck (clear_stmt_flags ctx) env rhs in
       (match rhs_ty with
       | TyBlock _ ->
           type_error "TALK-E-BLK01" e.e_span
             "blocks may not be stored in temporaries (block escape)"
       | _ -> ());
-      let cur = lookup_var env e.e_span name in
-      expect_arg_compat e.e_span cur rhs_ty "assignment";
-      if cur = TyAny then rhs_ty else cur
+      assign_target_ty ck ctx env e.e_span name rhs_ty
   | EReturn inner ->
-      (match ctx.ic_block with
-      | BColl | BAnd | BCase ->
-          type_error "TALK-E-BLK02" e.e_span
-            "'^' inside a collection/and/case block is banned (TALK-E-BLK02)"
-      | BIf ->
-          if not ctx.ic_entry then
-            type_error "TALK-E-BLK02" e.e_span
-              "'^' in a block is confined to validator entry methods (TALK-E-BLK02)"
-      | BTop -> ());
-      let t = infer_expr ck ctx env inner in
+      let t = infer_expr ck (clear_stmt_flags ctx) env inner in
       (match t with
       | TyBlock _ ->
           type_error "TALK-E-BLK01" e.e_span
             "blocks may not be returned from methods (block escape)"
       | _ -> ());
+      if ctx.ic_can_return then begin
+        if not ctx.ic_entry then
+          type_error "TALK-E-BLK02" e.e_span
+            "'^' in a block is confined to validator entry methods (TALK-E-BLK02)";
+        if not (compat t bool_ty) then
+          type_error "TALK-E-TYPE01" e.e_span
+            "'^' result in an entry if-block must answer Boolean              (the entry return class)"
+      end
+      else if ctx.ic_in_block then
+        type_error "TALK-E-BLK02" e.e_span
+          "'^' inside a collection/and/case or expression-position            block is banned (TALK-E-BLK02)";
       t
-  | ESend { recv; sel; args } -> infer_send ck ctx env recv sel args e.e_span
+  | ESend { recv; sel; args } ->
+      let was_stmt_if = ctx.ic_stmt_if in
+      let ctx' = clear_stmt_flags ctx in
+      let recv_ty = infer_expr ck ctx' env recv in
+      infer_send_on ck { ctx' with ic_stmt_if = was_stmt_if } env recv recv_ty
+        sel args e.e_span
   | ECascade { recv; first_sel; first_args; rest } ->
-      let recv_ty = infer_expr ck ctx env recv in
+      let ctx' = clear_stmt_flags ctx in
+      let recv_ty = infer_expr ck ctx' env recv in
       let result = ref recv_ty in
       let msgs =
         (if first_sel = "" then [] else [ (first_sel, first_args, e.e_span) ])
@@ -632,7 +756,7 @@ and infer_expr ck ctx env e =
       in
       List.iter
         (fun (sel, args, msp) ->
-          result := infer_send_on ck ctx env recv recv_ty sel args msp)
+          result := infer_send_on ck ctx' env recv recv_ty sel args msp)
         msgs;
       !result
 
@@ -640,13 +764,13 @@ and infer_send ck ctx env recv sel args sp =
   let recv_ty = infer_expr ck ctx env recv in
   infer_send_on ck ctx env recv recv_ty sel args sp
 
-and block_arg ck ctx env sp binder_tys kind arg =
-  let blk = block_parts sp arg.e_node in
+and block_arg ck ctx env _sp binder_tys can_return arg =
+  let blk = block_parts arg.e_span arg.e_node in
   if List.length blk.blk_params <> List.length binder_tys then
     type_error "TALK-E-TYPE01" arg.e_span
       (Printf.sprintf "block arity mismatch: expected %d parameter(s)"
          (List.length binder_tys));
-  infer_block ck ctx env blk binder_tys kind
+  infer_block ck ctx env blk binder_tys can_return
 
 and arg_tys ck ctx env args =
   List.map
@@ -665,6 +789,9 @@ and arity sp sel want got =
       (Printf.sprintf "selector %s takes %d argument(s), got %d" sel want got)
 
 and infer_send_on ck ctx env recv recv_ty sel args sp =
+  let stmt_if = ctx.ic_stmt_if in
+  let ctx = clear_stmt_flags ctx in
+  let can_if = stmt_if && ctx.ic_entry && not ctx.ic_in_block in
   (* banned dynamic/unbounded forms *)
   (match sel with
   | "perform:" | "perform:with:" | "become:" | "doesNotUnderstand:" ->
@@ -681,14 +808,14 @@ and infer_send_on ck ctx env recv recv_ty sel args sp =
       type_error "TALK-E-BLK04" sp
         "and:/or: take the block directly; '[ ... ] value' evaluates eagerly (TALK-E-BLK04)"
   | _ -> ());
-  let is_mult = List.mem sel [ "*"; "//"; "\\"; "/" ] in
+  let is_mult = List.mem sel [ "*"; "//"; "\\\\"; "/" ] in
   let is_add = List.mem sel [ "+"; "-" ] in
   if (is_mult || is_add) && !(ck.ck_phase) = `Check then
     (match recv.e_node with
     | ESend { sel = rsel; _ } ->
         let rcl = List.mem rsel [ "+"; "-" ] in
-        let rmu = List.mem rsel [ "*"; "//"; "\\"; "/" ] in
-        if (is_mult && rcl) || (is_add && rmu) then
+        let rmu = List.mem rsel [ "*"; "//"; "\\\\"; "/" ] in
+        if ((is_mult && rcl) || (is_add && rmu)) && not recv.e_paren then
           ck.ck_warns :=
             D.warning ~code:"TALK-W-PREC01"
               ~message:
@@ -727,7 +854,7 @@ and infer_send_on ck ctx env recv recv_ty sel args sp =
                   "caseOf: arms look like [ #Arm ] -> [ :binders | body ]"
           in
           let arm_name =
-            let blk = block_parts sp pat.e_node in
+            let blk = block_parts pat.e_span pat.e_node in
             match blk.blk_body with
             | [ { e_node = ESym s; _ } ] -> s
             | _ ->
@@ -744,8 +871,14 @@ and infer_send_on ck ctx env recv recv_ty sel args sp =
             List.find (fun (n, _, _) -> n = arm_name) varms
           in
           let binder_tys = List.map snd fields in
-          let bt = block_arg ck ctx env sp binder_tys BCase body in
-          (match acc with None -> Some bt | Some prev -> Some (join_ty prev bt)))
+          let bt = block_arg ck ctx env sp binder_tys false body in
+          (match acc with
+          | None -> Some bt
+          | Some prev ->
+              if not (compat prev bt) then
+                type_error "TALK-E-TYPE02" sp
+                  "caseOf: arms must have identical concrete class                    (TALK-E-TYPE02)";
+              Some (join_ty prev bt)))
         None elems
     in
     let missing =
@@ -769,7 +902,7 @@ and infer_send_on ck ctx env recv recv_ty sel args sp =
     arity sp sel 1 (List.length args);
     if not (is_bool_ty recv_ty) then
       type_error "TALK-E-TYPE01" sp (sel ^ " receiver must be Boolean");
-    let bt = block_arg ck ctx env sp [] BAnd (List.hd args) in
+    let bt = block_arg ck ctx env sp [] false (List.hd args) in
     if not (is_bool_ty bt) then
       type_error "TALK-E-TYPE01" sp (sel ^ " block must answer Boolean");
     bool_ty
@@ -778,8 +911,8 @@ and infer_send_on ck ctx env recv recv_ty sel args sp =
     arity sp sel 2 (List.length args);
     if not (is_bool_ty recv_ty) then
       type_error "TALK-E-TYPE01" sp "ifTrue:ifFalse: receiver must be Boolean";
-    let t1 = block_arg ck ctx env sp [] BIf (List.nth args 0) in
-    let t2 = block_arg ck ctx env sp [] BIf (List.nth args 1) in
+    let t1 = block_arg ck ctx env sp [] can_if (List.nth args 0) in
+    let t2 = block_arg ck ctx env sp [] can_if (List.nth args 1) in
     if not (compat t1 t2) then
       type_error "TALK-E-TYPE02" sp
         "ifTrue:ifFalse: branches must have identical concrete class (TALK-E-TYPE02)";
@@ -789,17 +922,31 @@ and infer_send_on ck ctx env recv recv_ty sel args sp =
     arity sp sel 1 (List.length args);
     if not (is_bool_ty recv_ty) then
       type_error "TALK-E-TYPE01" sp (sel ^ " receiver must be Boolean");
-    block_arg ck ctx env sp [] BIf (List.hd args)
+    block_arg ck ctx env sp [] can_if (List.hd args)
   end
-  else if sel = "value" then begin
+  else if sel = "yourself" then begin
+    arity sp sel 0 (List.length args);
+    recv_ty
+  end
+  else if
+    (sel = "key" || sel = "first" || sel = "value" || sel = "second")
+    && (match recv_ty with TyTuple _ -> true | _ -> false)
+  then begin
+    arity sp sel 0 (List.length args);
+    (match recv_ty, sel with
+    | TyTuple [ k; _ ], ("key" | "first") -> k
+    | TyTuple [ _; v ], ("value" | "second") -> v
+    | _ ->
+        type_error "TALK-E-SEL01" sp
+          (Printf.sprintf "unknown selector %s for Tuple" sel))
+  end
+  else if sel = "value" && (match recv_ty with TyBlock _ -> true | _ -> false) then begin
     match recv_ty with
     | TyBlock (params, result) ->
         arity sp sel (List.length params) (List.length args);
         let _ = arg_tys ck ctx env args in
         result
-    | _ ->
-        type_error "TALK-E-BLK01" sp
-          "value sent to a non-block (blocks are zero-cost syntax only)"
+    | _ -> assert false
   end
   else infer_send_general ck ctx env recv recv_ty sel args sp
 
@@ -871,17 +1018,38 @@ and infer_user_send ck ctx env cls sel args sp =
       | Some known ->
           List.iter2
             (fun w g -> expect_arg_compat sp w g ("send " ^ sel)) known ats);
-      (match Hashtbl.find_opt ck.ck_returns key with
-      | Some t -> Some t
-      | None ->
-          let t = infer_method ck m in
-          Some t)
+      let cached_params = Hashtbl.find_opt ck.ck_param_tys key in
+      let cached_return = Hashtbl.find_opt ck.ck_returns key in
+      let recorded_purpose = Hashtbl.find_opt ck.ck_purposes key in
+      let purpose_changed =
+        match recorded_purpose, ctx.ic_purpose with
+        | Some (Some p1), Some p2 -> p1 <> p2
+        | _ -> false
+      in
+      let any_refined =
+        match cached_params with
+        | None -> false
+        | Some ps ->
+            List.exists2 (fun pp a -> pp = TyAny && a <> TyAny) ps ats
+      in
+      if cached_return <> None && not (any_refined || purpose_changed) then
+        cached_return
+      else begin
+        (* Specialize per call site: never keep a TyAny (declaration
+           order) inference when concrete argument types are known. *)
+        if any_refined || purpose_changed then begin
+          Hashtbl.replace ck.ck_param_tys key ats;
+          Hashtbl.remove ck.ck_returns key
+        end;
+        let t = infer_method ck ctx.ic_purpose m in
+        Some t
+      end
 
 and infer_send_general2 ck ctx env recv recv_ty sel args sp =
   (* ----- collections ----- *)
   (match recv_ty with
   | TyList elem ->
-      let block1 () = block_arg ck ctx env sp [ elem ] BColl (List.hd args) in
+      let block1 () = block_arg ck ctx env sp [ elem ] false (List.hd args) in
       (match sel with
       | "select:" ->
           arity sp sel 1 (List.length args);
@@ -915,11 +1083,11 @@ and infer_send_general2 ck ctx env recv recv_ty sel args sp =
       | "detect:ifNone:" ->
           arity sp sel 2 (List.length args);
           let bt =
-            block_arg ck ctx env sp [ elem ] BColl (List.nth args 0)
+            block_arg ck ctx env sp [ elem ] false (List.nth args 0)
           in
           if not (is_bool_ty bt) then
             type_error "TALK-E-TYPE01" sp "detect: block must answer Boolean";
-          let nt = block_arg ck ctx env sp [] BColl (List.nth args 1) in
+          let nt = block_arg ck ctx env sp [] false (List.nth args 1) in
           if not (compat elem nt) then
             type_error "TALK-E-TYPE02" sp
               "detect:ifNone: ifNone: result must match element class";
@@ -938,7 +1106,7 @@ and infer_send_general2 ck ctx env recv recv_ty sel args sp =
               type_error "TALK-E-BLK01" sp "inject:into: init may not be a block"
           | _ -> ());
           let bt =
-            block_arg ck ctx env sp [ init_ty; elem ] BColl
+            block_arg ck ctx env sp [ init_ty; elem ] false
               (List.nth args 1)
           in
           if not (compat init_ty bt) then
@@ -978,7 +1146,7 @@ and infer_send_general2 ck ctx env recv recv_ty sel args sp =
           arity sp sel 2 (List.length args);
           let init_ty = infer_expr ck ctx env (List.nth args 0) in
           let bt =
-            block_arg ck ctx env sp [ init_ty; TyTuple [ k; v ] ] BColl
+            block_arg ck ctx env sp [ init_ty; TyTuple [ k; v ] ] false
               (List.nth args 1)
           in
           if not (compat init_ty bt) then
@@ -992,15 +1160,15 @@ and infer_send_general2 ck ctx env recv recv_ty sel args sp =
       (match sel with
       | "ifSome:ifNone:" ->
           arity sp sel 2 (List.length args);
-          let t1 = block_arg ck ctx env sp [ elem ] BColl (List.nth args 0) in
-          let t2 = block_arg ck ctx env sp [] BColl (List.nth args 1) in
+          let t1 = block_arg ck ctx env sp [ elem ] false (List.nth args 0) in
+          let t2 = block_arg ck ctx env sp [] false (List.nth args 1) in
           if not (compat t1 t2) then
             type_error "TALK-E-TYPE02" sp
               "ifSome:ifNone: branches must have identical concrete class";
           join_ty t1 t2
       | "ifNone:" ->
           arity sp sel 1 (List.length args);
-          let t = block_arg ck ctx env sp [] BColl (List.hd args) in
+          let t = block_arg ck ctx env sp [] false (List.hd args) in
           if not (compat elem t) then
             type_error "TALK-E-TYPE02" sp
               "ifNone: result must match element class";
@@ -1008,6 +1176,14 @@ and infer_send_general2 ck ctx env recv recv_ty sel args sp =
       | "isNil" -> arity sp sel 0 (List.length args); bool_ty
       | "isNotNil" -> arity sp sel 0 (List.length args); bool_ty
       | _ -> infer_record_or_prim ck ctx env recv recv_ty sel args sp)
+  | TyTuple [ k; v ] ->
+      arity sp sel 0 (List.length args);
+      (match sel with
+      | "key" | "first" -> k
+      | "second" -> v
+      | _ ->
+          type_error "TALK-E-SEL01" sp
+            (Printf.sprintf "unknown selector %s for Tuple" sel))
   | _ -> infer_record_or_prim ck ctx env recv recv_ty sel args sp)
 
 and infer_record_or_prim ck ctx env recv recv_ty sel args sp =
@@ -1017,11 +1193,9 @@ and infer_record_or_prim ck ctx env recv recv_ty sel args sp =
       (match List.assoc_opt sel tr_fields with
       | Some t -> t
       | None ->
-          if sel = "mint" || sel = "mintFlattened" then prim "Tx"
-          else
-            type_error "TALK-E-SEL01" sp
-              (Printf.sprintf "unknown selector %s for %s record" sel tr_name))
-  | TyVariant { tv_arms; tv_name } ->
+          type_error "TALK-E-SEL01" sp
+            (Printf.sprintf "unknown selector %s for %s record" sel tr_name))
+  | TyVariant { tv_arms; tv_name } when args = [] ->
       ignore tv_arms;
       type_error "TALK-E-TYPE01" sp
         (Printf.sprintf
@@ -1031,7 +1205,7 @@ and infer_record_or_prim ck ctx env recv recv_ty sel args sp =
 
 and infer_prim_or_binary ck ctx env recv recv_ty sel args sp =
   (* ----- binary operators (Smalltalk-80: one precedence, left-to-right) ----- *)
-  let arith = [ "+"; "-"; "*"; "//"; "\\"; "/" ] in
+  let arith = [ "+"; "-"; "*"; "//"; "\\\\"; "/" ] in
   let compare_ops = [ "<"; "<="; ">"; ">="; "="; "~=" ] in
   if List.mem sel arith then begin
     arity sp sel 1 (List.length args);
@@ -1060,12 +1234,6 @@ and infer_prim_or_binary ck ctx env recv recv_ty sel args sp =
     if is_bytes_like_ty recv_ty && is_bytes_like_ty at then prim "Bytes"
     else if is_bool_ty recv_ty && is_bool_ty at then bool_ty
     else type_error "TALK-E-SEL03" sp "& needs bytes-like or Boolean operands"
-  end
-  else if sel = "|" then begin
-    arity sp sel 1 (List.length args);
-    let at = infer_expr ck ctx env (List.hd args) in
-    if is_bool_ty recv_ty && is_bool_ty at then bool_ty
-    else type_error "TALK-E-SEL03" sp "| needs Boolean operands"
   end
   else infer_prelude_send ck ctx env recv recv_ty sel args sp
 
@@ -1128,6 +1296,7 @@ and infer_prelude_send ck ctx env recv recv_ty sel args sp =
       | "hasInlineDatum" -> arity sp sel 0 (List.length args); bool_ty
       | "inlineDatum" -> arity sp sel 0 (List.length args); opaque_ty
       | "paymentPkh" -> arity sp sel 0 (List.length args); pkh
+      | "value" -> arity sp sel 0 (List.length args); prim "Value"
       | "scriptHash" -> arity sp sel 0 (List.length args); scripth
       | "assetAt:token:" -> arg_expect sel [ policy; asset ]; int_ty
       | "qtyAt:token:" -> arg_expect sel [ policy; asset ]; int_ty
@@ -1163,6 +1332,21 @@ and infer_prelude_send ck ctx env recv recv_ty sel args sp =
       | _ ->
           type_error "TALK-E-SEL01" sp
             ("unknown selector " ^ sel ^ " for Value"))
+  | TyPrim "OpaqueData" ->
+      (match sel with
+      | "decodeAs:" ->
+          arity sp sel 1 (List.length args);
+          (match List.hd args with
+          | { e_node = ESym name; e_span = asp; _ } ->
+              (match List.assoc_opt name ck.ck_registry with
+              | None ->
+                  type_error "TALK-E-CODEC" asp
+                    ("decodeAs: unknown spec #" ^ name)
+              | Some sty -> expand_spec ~sp:asp ck.ck_registry sty)
+          | a ->
+              type_error "TALK-E-TYPE01" a.e_span
+                "decodeAs: needs a #SpecName symbol")
+      | _ -> infer_prim_fallback ck ctx env recv recv_ty sel args sp)
   | TyPrim p when is_int_like_ty (TyPrim p) ->
       (match sel with
       | "quo:" | "rem:" | "div:" | "mod:" | "min:" | "max:" ->
@@ -1174,6 +1358,10 @@ and infer_prelude_send ck ctx env recv recv_ty sel args sp =
       (match sel with
       | "size" -> arity sp sel 0 (List.length args); int_ty
       | "appendBytes:" -> arg_expect sel [ prim "Bytes" ]; prim "Bytes"
+      | "blake2b224" -> arity sp sel 0 (List.length args); prim "Bytes"
+      | "blake2b256" -> arity sp sel 0 (List.length args); prim "Bytes"
+      | "sha256" -> arity sp sel 0 (List.length args); prim "Bytes"
+      | "sha3_256" -> arity sp sel 0 (List.length args); prim "Bytes"
       | _ -> infer_prim_fallback ck ctx env recv recv_ty sel args sp)
   | TyPrim "Boolean" ->
       (match sel with
@@ -1221,7 +1409,7 @@ and infer_prim_fallback ck ctx env recv recv_ty sel args sp =
         (Printf.sprintf "unknown selector %s for %s (zero doesNotUnderstand:)"
            sel what))
 
-and infer_method ck m =
+and infer_method ck caller_purpose m =
   let key = (m.m_class, m.m_selector) in
   match Hashtbl.find_opt ck.ck_returns key with
   | Some t -> t
@@ -1250,33 +1438,63 @@ and infer_method ck m =
             else Some (n, ty))
           (all_ivars ck m.m_class)
       in
+      (* Temps are NOT pre-seeded: read-before-assign is an error. *)
       let env0 =
         List.fold_left2 (fun acc n t -> (n, t) :: acc) ivar_env m.m_params
           param_tys
-        |> (fun acc ->
-             List.fold_left (fun a n -> (n, TyAny) :: a) acc m.m_temps)
       in
       let entry = entry_purpose_of_selector m.m_selector <> None in
+      let eff_purpose =
+        match entry_purpose_of_selector m.m_selector with
+        | Some p -> Some p
+        | None ->
+            (match caller_purpose with
+            | Some _ as cp -> cp
+            | None -> class_purpose ck m.m_class)
+      in
+      let ivar_names = List.map fst (all_ivars ck m.m_class) in
       let ctx =
         { ic_class = m.m_class;
-          ic_purpose = class_purpose ck m.m_class;
-          ic_block = BTop; ic_entry = entry; ic_sel = m.m_selector }
+          ic_purpose = eff_purpose;
+          ic_can_return = false;
+          ic_in_block = false;
+          ic_entry = entry;
+          ic_sel = m.m_selector;
+          ic_stmt_if = false;
+          ic_assign_ok = false;
+          ic_temps = m.m_temps;
+          ic_params_ro = m.m_params @ ivar_names }
       in
       let (result, _) =
         (try infer_stmts ck ctx env0 m.m_body
          with Refuse (_, _, _) as e ->
            Hashtbl.remove ck.ck_inferring key; raise e)
       in
+      (match result with
+      | TyBlock _ ->
+          Hashtbl.remove ck.ck_inferring key;
+          type_error "TALK-E-BLK01" m.m_span
+            "blocks may not escape as a method result (TALK-E-BLK01)"
+      | _ -> ());
       Hashtbl.remove ck.ck_inferring key;
       Hashtbl.replace ck.ck_returns key result;
+      Hashtbl.replace ck.ck_purposes key eff_purpose;
       result
 
 (* Public inference used by lowering: re-derive a type under a
    caller-supplied nominal environment in [ck]'s class context. *)
 let infer_in ck ~cls ~purpose ~entry env e =
   let ctx =
-    { ic_class = cls; ic_purpose = purpose; ic_block = BTop;
-      ic_entry = entry; ic_sel = "" }
+    { ic_class = cls;
+      ic_purpose = purpose;
+      ic_can_return = false;
+      ic_in_block = false;
+      ic_entry = entry;
+      ic_sel = "";
+      ic_stmt_if = false;
+      ic_assign_ok = false;
+      ic_temps = [];
+      ic_params_ro = [] }
   in
   infer_expr ck ctx env e
 
@@ -1336,9 +1554,21 @@ let check_program prog =
   (* classes *)
   let class_tbl : (string * class_def) list ref = ref [] in
   List.iter
+    (fun proto ->
+      reserved_check diags proto.p_name proto.p_span "protocol")
+    prog.prog_protocols;
+  List.iter
     (fun c ->
       reserved_check diags c.c_name c.c_span "class";
-      List.iter (fun v -> reserved_check diags v c.c_span "instance variable")
+      if not (is_ident_name c.c_name) then
+        add "TALK-E-CLS01" c.c_span
+          ("class name '" ^ c.c_name ^ "' is not a plain identifier");
+      List.iter
+        (fun v ->
+          reserved_check diags v c.c_span "instance variable";
+          if not (is_ident_name v) then
+            add "TALK-E-CLS01" c.c_span
+              ("instance variable '" ^ v ^ "' is not a plain identifier"))
         c.c_ivars;
       if List.mem_assoc c.c_name !class_tbl then
         add "TALK-E-CLS01" c.c_span ("duplicate class #" ^ c.c_name)
@@ -1357,10 +1587,11 @@ let check_program prog =
       let rec walk seen cur =
         if List.mem cur seen then
           add "TALK-E-CLS01" c.c_span
-            ("inheritance cycle through #" ^ cur);
-        match List.assoc_opt cur !class_tbl with
-        | None -> ()
-        | Some cc -> walk (cur :: seen) cc.c_super
+            ("inheritance cycle through #" ^ cur)
+        else
+          (match List.assoc_opt cur !class_tbl with
+          | None -> ()
+          | Some cc -> walk (cur :: seen) cc.c_super)
       in
       walk [] c.c_name)
     prog.prog_classes;
@@ -1434,9 +1665,6 @@ let check_program prog =
                    | SRef n -> n
                    | _ -> m.m_selector
                  in
-                 if bls_in_spec !registry sty then
-                   add "TALK-E-CODEC" m.m_span
-                     "BLS types are refused in Data positions";
                  registry := (name, sty) :: !registry;
                  if m.m_selector = "datumSpec" then datum_spec := Some (m, sty);
                  if m.m_selector = "redeemerSpec" then
@@ -1456,56 +1684,88 @@ let check_program prog =
   let redeemer_ty =
     match !redeemer_spec with None -> None | Some ds -> expand_for ds
   in
+  let scalar_whitelist =
+    [ "Pkh"; "ScriptHash"; "PolicyId"; "Hash32"; "AssetName"; "Bytes";
+      "String"; "Integer"; "Lovelace"; "Bps"; "PosixTime"; "Boolean" ]
+  in
   let params_checked : (string * ty * span) list =
+    let seen_names = ref [] in
     List.filter_map
       (fun (n, sty, sp) ->
         reserved_check diags n sp "parameter";
-        if bls_in_spec !registry sty then begin
-          add "TALK-E-CODEC" sp "BLS types are refused in Data positions";
-          None
-        end
+        let finite =
+          if not (is_ident_name n) then begin
+            add "TALK-E-PARAM01" sp
+              (Printf.sprintf
+                 "script parameter '%s' is not a plain ASCII identifier" n);
+            false
+          end
+          else if List.mem n !seen_names then begin
+            add "TALK-E-PARAM01" sp
+              (Printf.sprintf "duplicate script parameter '%s'" n);
+            false
+          end
+          else begin
+            seen_names := n :: !seen_names;
+            true
+          end
+        in
+        if not finite then None
         else
-          (try
-             let t = expand_spec ~sp !registry sty in
-             (match t with
-             | TyPrim _ -> ()
-             | _ ->
-                 add "TALK-E-PARAM01" sp
-                   (Printf.sprintf
-                      "script parameter '%s' must be a scalar (non-scalar \
-                       SUB-PARAM-1 params are refused)" n));
-             Some (n, t, sp)
-           with Refuse (code, esp, msg) -> add code esp msg; None))
+          (match sty with
+          | SPrim pn ->
+              if List.mem pn scalar_whitelist then
+                (try Some (n, expand_spec ~sp !registry sty, sp)
+                 with Refuse (code, esp, msg) -> add code esp msg; None)
+              else begin
+                add "TALK-E-PARAM01" sp
+                  (Printf.sprintf
+                     "script parameter '%s' type #%s is not a scalar                       SUB-PARAM-1 type" n pn);
+                None
+              end
+          | SRef rn ->
+              add "TALK-E-PARAM01" sp
+                (Printf.sprintf
+                   "script parameter '%s' type #%s is not a scalar                     SUB-PARAM-1 type" n rn);
+              None
+          | _ ->
+              (try
+                 let t = expand_spec ~sp !registry sty in
+                 (match t with
+                 | TyPrim _ -> Some (n, t, sp)
+                 | _ ->
+                     add "TALK-E-PARAM01" sp
+                       (Printf.sprintf
+                          "script parameter '%s' must be a scalar (non-scalar                            SUB-PARAM-1 params are refused)" n);
+                     None)
+               with Refuse (code, esp, msg) -> add code esp msg; None)))
       !params_list
   in
-  (match entry_class with
-  | None -> ()
-  | Some cls ->
-      (match find_class_at !class_tbl cls with
-      | None -> ()
-      | Some c ->
-          List.iter
-            (fun u ->
-              (match List.find_opt (fun p -> p.p_name = u) prog.prog_protocols with
-              | None ->
-                  add "TALK-E-PRO01" c.c_span
-                    ("uses: unknown protocol #" ^ u)
-              | Some proto ->
-                  List.iter
-                    (fun sel ->
-                      let rec has_cls = function
-                        | [] -> false
-                        | cc :: rest ->
-                            Hashtbl.mem methods_tbl (cc.c_name, sel)
-                            || has_cls rest
-                      in
-                      if not (has_cls (class_chain_names !class_tbl cls)) then
-                        add "TALK-E-PRO01" c.c_span
-                          (Printf.sprintf
-                             "protocol #%s requires %s, not implemented by #%s"
-                             u sel cls))
-                    proto.p_selectors))
-            c.c_uses));
+  List.iter
+    (fun (cls, c) ->
+      List.iter
+        (fun u ->
+          (match List.find_opt (fun p -> p.p_name = u) prog.prog_protocols with
+          | None ->
+              add "TALK-E-PRO01" c.c_span
+                ("uses: unknown protocol #" ^ u)
+          | Some proto ->
+              List.iter
+                (fun sel ->
+                  let rec has_cls = function
+                    | [] -> false
+                    | cc :: rest ->
+                        Hashtbl.mem methods_tbl (cc.c_name, sel)
+                        || has_cls rest
+                  in
+                  if not (has_cls (class_chain_names !class_tbl cls)) then
+                    add "TALK-E-PRO01" c.c_span
+                      (Printf.sprintf
+                         "protocol #%s requires %s, not implemented by #%s"
+                         u sel cls))
+                proto.p_selectors))
+        c.c_uses)
+    !class_tbl;
   let ck =
     { ck_prog = prog;
       ck_class_tbl = !class_tbl;
@@ -1520,7 +1780,9 @@ let check_program prog =
       ck_entries = entries;
       ck_entry_class = entry_class;
       ck_warns = ref [];
-      ck_phase = ref `Check }
+      ck_phase = ref `Check;
+      ck_registry = !registry;
+      ck_purposes = Hashtbl.create 32 }
   in
   (* entry parameter types *)
   List.iter
@@ -1540,12 +1802,29 @@ let check_program prog =
       in
       Hashtbl.replace ck.ck_param_tys (m.m_class, m.m_selector) tys)
     entries;
-  (* infer every method (spec methods excluded: closed literals) *)
+  (* Infer entry methods first so helpers specialize per concrete
+     call-site types, then every remaining method. Spec methods are
+     closed literals and excluded. *)
+  let is_entry_key m =
+    List.exists
+      (fun (em, _) -> em.m_selector = m.m_selector && em.m_class = m.m_class)
+      entries
+  in
+  let infer_order =
+    List.map fst entries
+    @ List.filter (fun m -> not (is_entry_key m)) (all_methods prog)
+  in
   List.iter
     (fun m ->
       if not (is_spec_method m) then
         (try
-           let result = infer_method ck m in
+           let result =
+             infer_method ck
+               (match entry_purpose_of_selector m.m_selector with
+               | Some p -> Some p
+               | None -> None)
+               m
+           in
            let is_entry =
              entry_purpose_of_selector m.m_selector <> None
            in
@@ -1561,15 +1840,21 @@ let check_program prog =
         | Refuse (code, sp, msg) -> add code sp msg
         | Invalid_argument msg ->
             add "TALK-E-TYPE01" m.m_span ("arity mismatch: " ^ msg)))
-    (all_methods prog);
+    infer_order;
   let all_diags = List.rev !diags @ !(ck.ck_warns) in
-  (all_diags, Some ck)
+  (all_diags, if D.has_error all_diags then None else Some ck)
 
 let check_source ~path source =
   try
     let prog = Adatalk_parse.parse_source ~path source in
     check_program prog
   with
+  | Failure msg ->
+      ( [ D.error ~code:"TALK-E-TYPE01"
+            ~message:("internal checker failure: " ^ msg)
+            ~primary:(dummy_span ~path) ~origin:D.Typing
+            ~language_id:"adatalk" () ],
+        None )
   | Refuse (code, sp, msg) ->
       let origin =
         if code = "TALK-E-LEX" || code = "TALK-E-PARSE01" then D.Parser

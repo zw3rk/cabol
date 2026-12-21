@@ -315,6 +315,304 @@ let test_trait_conformance _ =
   assert_bool "PRO01 missing required selector"
     (has_error_code "TALK-E-PRO01" bad)
 
+
+let bs = "\\"
+
+let test_c2_return_discipline _ =
+  (* expression-position ifFalse: with ^ is refused (C2) *)
+  assert_bool "expr ifFalse ^ BLK02"
+    (has_error_code "TALK-E-BLK02"
+       (wrap "| tx |\n tx := self txInfo.\n\
+              x := (tx signedBy: datum beneficiary) ifFalse: [ ^ false ].\n\
+              ^ true")
+    );
+  (* ^ inside a select: block never re-enables (C2) *)
+  assert_bool "select inner ifTrue ^ BLK02"
+    (has_error_code "TALK-E-BLK02"
+       (wrap "| tx |\n tx := self txInfo.\n\
+              ^ (tx outputs select: [ :o | (o lovelace > 0) \
+                 ifTrue: [ ^ true ] ifFalse: [ false ] ]) size = 0"));
+  (* ^ result type must match the entry (Boolean) return class *)
+  assert_bool "ifTrue ^ 42 refused"
+    (D.has_error
+       (check_diags
+          (wrap "| tx |\n tx := self txInfo.\n\
+                 (tx signedBy: datum beneficiary) \
+                 ifTrue: [ ^ 42 ] ifFalse: [ ^ false ].\n^ true")));
+  (* unreachable statements after ^ (H9) *)
+  assert_bool "dead code after ^ refused"
+    (D.has_error (check_diags (wrap "^ 42. true")));
+  assert_bool "dead code in block after ^ refused"
+    (D.has_error
+       (check_diags
+          (wrap "^ true and: [ ^ false. true ]")));
+  (* one-sided returning ifTrue:ifFalse: is fine at statement level *)
+  ok_program
+    (wrap "| tx |\n tx := self txInfo.\n\
+           (tx signedBy: datum beneficiary) \
+           ifTrue: [ tx checkStartsStrictlyAfter: datum deadline ] \
+           ifFalse: [ ^ false ].\n^ true");
+  (* ^ in an if-block of a helper (even return-wrapped) is BLK02 *)
+  assert_bool "helper ifTrue ^ BLK02"
+    (has_error_code "TALK-E-BLK02"
+       (wrap ~extra:
+          "!T methodsFor: 'helpers'!\nbadH\n\
+           ^ true ifTrue: [ ^ false ] ifFalse: [ false ]\n! !\n"
+          "^ true"));
+  (* non-returning ifTrue: before rest is fine *)
+  ok_program
+    (wrap "| tx |\n tx := self txInfo.\n\
+           (tx signedBy: datum beneficiary) \
+           ifTrue: [ tx checkStartsStrictlyAfter: datum deadline ].\n\
+           ^ true")
+
+let test_h2_block_parts _ =
+  let ds = check_diags (wrap "^ true and: false") in
+  assert_bool "and: non-block clean TYPE01"
+    (D.has_error ds && has_code "TALK-E-TYPE01" ds);
+  let src =
+    header
+    ^ "!T methodsFor: 'validation'!\nvalidate: datum redeeming: redeemer\n\
+       ^ redeemer caseOf: { #Release -> [ true ] }\n! !\n"
+    ^ "!T methodsFor: 'datum'!\nredeemerSpec\n\
+       ^ (VariantSpec named: #Act) arm: #Release tag: 0; yourself\n! !\n"
+  in
+  let ds = check_diags src in
+  assert_bool "caseOf non-block pattern clean error"
+    (D.has_error ds && has_code "TALK-E-TYPE01" ds)
+
+let test_c3_class_cycle _ =
+  let src =
+    "B subclass: #A\n    instanceVariableNames: ''\n    \
+     classVariableNames: ''\n    poolDictionaries: ''\n    category: 'T'!\n"
+    ^ "A subclass: #B\n    instanceVariableNames: ''\n    \
+       classVariableNames: ''\n    poolDictionaries: ''\n    category: 'T'!\n"
+    ^ "!A methodsFor: 'validation'!\nvalidate: datum redeeming: redeemer\n\
+       ^ true\n! !\n"
+  in
+  assert_bool "CLS01 cycle (terminates)"
+    (has_error_code "TALK-E-CLS01" src)
+
+let test_c3_spec_dag _ =
+  let depth = 12 in
+  let rec_specs =
+    List.init (depth + 1) (fun i ->
+      if i = depth then
+        Printf.sprintf
+          "r%dSpec\n    ^ (RecordSpec named: #R%d tag: 0) field: #v type: \
+           #Integer; yourself\n" i i
+      else
+        Printf.sprintf
+          "r%dSpec\n    ^ (RecordSpec named: #R%d tag: 0) field: #a type: \
+           #R%d; field: #b type: #R%d; yourself\n" i i (i + 1) (i + 1))
+    |> String.concat "!\n"
+  in
+  let src =
+    header
+    ^ "!T methodsFor: 'validation'!\nvalidate: datum redeeming: redeemer\n\
+       ^ true\n! !\n"
+    ^ "!T methodsFor: 'datum'!\ndatumSpec\n\
+       ^ (RecordSpec named: #TDatum tag: 0) field: #x type: #R0; \
+       yourself\n!\n"
+    ^ rec_specs ^ "! !\n"
+  in
+  assert_bool "CODEC on R-DAG blowup (terminates)"
+    (has_error_code "TALK-E-CODEC" src)
+
+let test_h5_caseof_type02 _ =
+  let src =
+    header
+    ^ "!T methodsFor: 'validation'!\nvalidate: datum redeeming: redeemer\n\
+       ^ redeemer caseOf: { [ #A ] -> [ 42 ]. [ #B ] -> [ datum \
+       beneficiary ] }\n! !\n"
+    ^ "!T methodsFor: 'datum'!\nredeemerSpec\n\
+       ^ (VariantSpec named: #Act) arm: #A tag: 0; arm: #B tag: 1; \
+       yourself\n!\ndatumSpec\n\
+       ^ (RecordSpec named: #TDatum tag: 0) field: #beneficiary type: \
+       #Pkh; yourself\n! !\n"
+  in
+  assert_bool "caseOf TYPE02"
+    (has_error_code "TALK-E-TYPE02" src)
+
+let test_h5_helper_specialization _ =
+  (* helper declared BEFORE the entry, valid only at the call site *)
+  let src =
+    header
+    ^ "!T methodsFor: 'helpers'!\ngetPrice: d\n    ^ d price\n! !\n"
+    ^ "!T methodsFor: 'validation'!\nvalidate: datum redeeming: redeemer\n\
+       ^ (self getPrice: datum) >= 0\n! !\n"
+    ^ "!T methodsFor: 'datum'!\ndatumSpec\n\
+       ^ (RecordSpec named: #TDatum tag: 0) field: #price type: \
+       #Lovelace; yourself\n! !\n"
+  in
+  ok_program src;
+  (* implicit block escape without ^ *)
+  assert_bool "implicit block escape BLK01"
+    (has_error_code "TALK-E-BLK01"
+       (wrap ~extra:
+          "!T methodsFor: 'helpers'!\nblkFn\n    [ true ]\n! !\n"
+          "^ true"))
+
+let test_c4_program_of_source _ =
+  let trait =
+    "Trait SignerChecking protocol: #SignerChecking requires:      { #signerOk. } !\n"
+  in
+  let bad =
+    "Validator subclass: #T\n    instanceVariableNames: ''\n         \
+     classVariableNames: ''\n         uses: #SignerChecking\n    \
+     category: 'T'!\n"
+    ^ trait
+    ^ "!T methodsFor: 'validation'!\nvalidate: datum redeeming: redeemer\n\
+       ^ true\n! !\n"
+  in
+  (match A.program_of_source ~path:"t.atalk" bad with
+  | Ok _ -> assert_failure "C4: errors must not yield a program"
+  | Error ds ->
+      assert_bool "C4 PRO01" (D.has_error ds && has_code "TALK-E-PRO01" ds))
+
+let test_h4_params _ =
+  let with_param ty =
+    header
+    ^ "!T methodsFor: 'minting'!\npolicy: redeemer\n    ^ true\n! !\n"
+    ^ "!T methodsFor: 'datum'!\nparamsSpec\n\
+       ^ (ParamSpec named: #T) param: #p type: #" ^ ty ^ "; yourself\n\
+       ! !\n"
+  in
+  List.iter
+    (fun ty ->
+      assert_bool ("PARAM01 for #" ^ ty)
+        (has_error_code "TALK-E-PARAM01" (with_param ty)))
+    [ "TxOut"; "ValidityRange"; "Value" ];
+  ok_program (with_param "Pkh");
+  (* non-identifier param name *)
+  let bad_name =
+    header
+    ^ "!T methodsFor: 'minting'!\npolicy: redeemer\n    ^ true\n! !\n"
+    ^ "!T methodsFor: 'datum'!\nparamsSpec\n\
+       ^ (ParamSpec named: #T) param: #'bad-name' type: #Pkh; \
+       yourself\n! !\n"
+  in
+  assert_bool "PARAM01 bad param name"
+    (has_error_code "TALK-E-PARAM01" bad_name)
+
+let test_h7_multi_purpose _ =
+  let src =
+    "Validator subclass: #T\n    instanceVariableNames: ''\n    \
+     classVariableNames: ''\n    poolDictionaries: ''\n    category: 'T'!\n"
+    ^ "!T methodsFor: 'validation'!\nvalidate: datum redeeming: redeemer\n\
+       ^ self ownScriptHash = self ownScriptHash\n! !\n"
+    ^ "!T methodsFor: 'minting'!\npolicy: redeemer\n\
+       ^ self ownPolicy = self ownPolicy\n! !\n"
+  in
+  ok_program src
+
+let test_h9_temps _ =
+  assert_bool "uninitialized temp read refused"
+    (D.has_error (check_diags (wrap "| x |\n^ x")));
+  assert_bool "parameter assignment refused"
+    (D.has_error (check_diags (wrap "datum := datum.\n^ true")));
+  assert_bool "ivar assignment refused"
+    (D.has_error (check_diags (wrap "supplyCap := 1.\n^ true")));
+  ok_program (wrap "| x |\n x := 1.\n^ x = 1")
+
+let test_h6_h8_l2_l3 _ =
+  (* H1: Smalltalk-80 modulo selector *)
+  ok_program (wrap ("^ (7 " ^ bs ^ bs ^ " 2) = 1"));
+  (* H6: hash builtins check clean *)
+  ok_program
+    (wrap
+       ("^ ((datum beneficiary blake2b224) size = 28) and: \
+         [ (datum beneficiary blake2b256) size = 32 ]")
+    );
+  (* H8: tuple selectors via inject:into: *)
+  let map_src =
+    header
+    ^ "!T methodsFor: 'validation'!\nvalidate: datum redeeming: redeemer\n\
+       ^ (datum scores inject: 0 into: [ :acc :e | acc + e value ]) >= 0\n\
+       ! !\n"
+    ^ "!T methodsFor: 'datum'!\ndatumSpec\n\
+       ^ (RecordSpec named: #TDatum tag: 0) field: #scores type: \
+       (MapSpec key: #Pkh value: #Integer); yourself\n! !\n"
+  in
+  ok_program map_src;
+  (* L2: yourself *)
+  ok_program (wrap "^ (datum price) yourself >= 0");
+  (* L3: variant equality *)
+  let var_src =
+    header
+    ^ "!T methodsFor: 'validation'!\nvalidate: datum redeeming: redeemer\n\
+       ^ datum state = datum state\n! !\n"
+    ^ "!T methodsFor: 'datum'!\ndatumSpec\n\
+       ^ (RecordSpec named: #TDatum tag: 0) field: #state type: \
+       (VariantSpec named: #St arm: #A tag: 0; arm: #B tag: 1; \
+       yourself); yourself\n! !\n"
+  in
+  ok_program var_src
+
+let test_m1_prec01_paren _ =
+  let ds = check_diags (wrap "^ ((1 + 2) * 3) = 9") in
+  assert_bool "no PREC01 on parenthesised receiver"
+    (not (has_code "TALK-W-PREC01" ds))
+
+let test_m4_m5 _ =
+  (* datum mint hack gone *)
+  assert_bool "datum mint SEL01"
+    (has_error_code "TALK-E-SEL01" (wrap "^ datum mint size >= 0"));
+  (* duplicate record field *)
+  let dup_field =
+    header
+    ^ "!T methodsFor: 'validation'!\nvalidate: datum redeeming: redeemer\n\
+       ^ true\n! !\n"
+    ^ "!T methodsFor: 'datum'!\ndatumSpec\n\
+       ^ (RecordSpec named: #TDatum tag: 0) field: #x type: #Integer; \
+       field: #x type: #Integer; yourself\n! !\n"
+  in
+  assert_bool "duplicate field SPEC01"
+    (has_error_code "TALK-E-SPEC01" dup_field);
+  (* duplicate variant arm tag *)
+  let dup_tag =
+    header
+    ^ "!T methodsFor: 'validation'!\nvalidate: datum redeeming: redeemer\n\
+       ^ true\n! !\n"
+    ^ "!T methodsFor: 'datum'!\nredeemerSpec\n\
+       ^ (VariantSpec named: #Act) arm: #A tag: 0; arm: #B tag: 0; \
+       yourself\n! !\n"
+  in
+  assert_bool "duplicate arm tag SPEC01"
+    (has_error_code "TALK-E-SPEC01" dup_tag);
+  (* reserved block parameter *)
+  assert_bool "reserved block param"
+    (has_error_code "TALK-E-RESERVED"
+       (wrap "| tx |\n tx := self txInfo.\n\
+              ^ (tx outputs select: [ :at_o | o lovelace > 0 ]) size = 0"));
+  (* uses: conformance on a non-entry class *)
+  let trait =
+    "Trait SignerChecking protocol: #SignerChecking requires:      { #signerOk. } !\n"
+  in
+  let src =
+    "Validator subclass: #T\n    instanceVariableNames: ''\n         \
+     classVariableNames: ''\n    category: 'T'!\n"
+    ^ "T subclass: #U\n    instanceVariableNames: ''\n         \
+       classVariableNames: ''\n         uses: #SignerChecking\n    \
+       category: 'T'!\n"
+    ^ trait
+    ^ "!T methodsFor: 'validation'!\nvalidate: datum redeeming: redeemer\n\
+       ^ true\n! !\n"
+  in
+  assert_bool "PRO01 on non-entry class uses:"
+    (has_error_code "TALK-E-PRO01" src);
+  (* C5: dirty spec field name rejected cleanly *)
+  let bad_field =
+    header
+    ^ "!T methodsFor: 'validation'!\nvalidate: datum redeeming: redeemer\n\
+       ^ true\n! !\n"
+    ^ "!T methodsFor: 'datum'!\nredeemerSpec\n\
+       ^ (VariantSpec named: #Act) arm: #A tag: 0 field: \
+       #'bad-field)name' type: #Pkh; yourself\n! !\n"
+  in
+  assert_bool "dirty field name SPEC01"
+    (has_error_code "TALK-E-SPEC01" bad_field)
+
 let () =
   run_test_tt_main
     ("adatalk_check" >:::
@@ -333,4 +631,17 @@ let () =
        "invariants category Boolean" >:: test_invariants_category;
        "zero fallback walker" >:: test_zero_fallback_walker;
        "examples check ok" >:: test_examples_check_ok;
-       "trait conformance PRO01" >:: test_trait_conformance ])
+       "trait conformance PRO01" >:: test_trait_conformance;
+       "C2 return discipline" >:: test_c2_return_discipline;
+       "H2 block_parts clean errors" >:: test_h2_block_parts;
+       "C3 class cycle terminates" >:: test_c3_class_cycle;
+       "C3 spec DAG bounded" >:: test_c3_spec_dag;
+       "H5 caseOf TYPE02" >:: test_h5_caseof_type02;
+       "H5 helper specialization + block escape" >:: test_h5_helper_specialization;
+       "C4 program_of_source errors" >:: test_c4_program_of_source;
+       "H4 params whitelist" >:: test_h4_params;
+       "H7 multi-purpose" >:: test_h7_multi_purpose;
+       "H9 temps and read-only bindings" >:: test_h9_temps;
+       "H1/H6/H8/L2/L3 selectors" >:: test_h6_h8_l2_l3;
+       "M1 PREC01 paren suppression" >:: test_m1_prec01_paren;
+       "M4/M5/C5 spec hygiene" >:: test_m4_m5 ])

@@ -69,6 +69,17 @@ let parse_args args =
         go rest
     | ("-o" | "--output") :: v :: rest -> output := Some v; go rest
     | "-o" :: [] -> stop 2 "-o needs a value"
+    | "--output" :: [] -> stop 2 "--output needs a value"
+    | "--params" :: [] -> stop 2 "--params needs a value"
+    | "--datum" :: [] -> stop 2 "--datum needs a value"
+    | "--redeemer" :: [] -> stop 2 "--redeemer needs a value"
+    | "--context" :: [] -> stop 2 "--context needs a value"
+    | "--params=" :: _ -> stop 2 "--params= needs a value"
+    | "--datum=" :: _ -> stop 2 "--datum= needs a value"
+    | "--redeemer=" :: _ -> stop 2 "--redeemer= needs a value"
+    | "--context=" :: _ -> stop 2 "--context= needs a value"
+    | "--output=" :: _ -> stop 2 "--output= needs a value"
+    | "-o=" :: _ -> stop 2 "-o= needs a value"
     | "--datum" :: v :: rest -> datum := Some v; go rest
     | "--redeemer" :: v :: rest -> redeemer := Some v; go rest
     | "--context" :: v :: rest -> context := Some v; go rest
@@ -108,6 +119,8 @@ let parse_args args =
         | Some _ -> stop 2 ("unexpected argument " ^ t))
   in
   go args;
+  if !source_map && not !json && !output = None then
+    stop 2 "--source-map requires -o OUT or --json";
   {
     file = (match !file with Some f -> f | None -> stop 2 "expected FILE");
     level = !level;
@@ -167,7 +180,7 @@ let hex_of_bytes b =
     b;
   Buffer.contents buf
 
-let write_output opts text =
+let write_output opts ~residual text =
   match opts.output with
   | None -> output_string stdout text
   | Some path ->
@@ -176,7 +189,7 @@ let write_output opts text =
        with Sys_error msg ->
          stop 1 ("cannot write " ^ path ^ ": " ^ msg));
       Printf.printf "stamp=%s ok\n"
-        (Cabol_backend.Backend_artifacts.cli_stamp_of_option None)
+        (Cabol_backend.Backend_artifacts.cli_stamp_of_option residual)
 
 let usage () =
   prerr_endline
@@ -253,6 +266,11 @@ let main () =
       let source = read_file opts.file in
       let (ds, ck_opt) = A.check_source ~path:opts.file source in
       print_diags ds;
+      if D.has_error ds then begin
+        if opts.json then print_endline "{\"ok\":false}";
+        1
+      end
+      else
       (match ck_opt with
       | None -> 1
       | Some ck -> (
@@ -345,8 +363,19 @@ let main () =
             | None -> stop 1 "artifact cannot be encoded as Flat")
           else art.Cabol_backend.Backend_artifacts.uplc_text
         in
-        write_output opts text;
-        0
+        write_output opts ~residual:art.Cabol_backend.Backend_artifacts.residual_mode text;
+        (match opts.output, art.Cabol_backend.Backend_artifacts.source_map_v3 with
+        | Some path, Some sm when opts.source_map ->
+            let map_path = path ^ ".map" in
+            (try
+               Out_channel.with_open_bin map_path (fun oc ->
+                   output_string oc (sm ^ "\n"))
+             with Sys_error msg ->
+               stop 1 ("cannot write " ^ map_path ^ ": " ^ msg));
+            0
+        | Some _, None when opts.source_map ->
+            stop 1 "compilation produced no source map"
+        | _ -> 0)
       end
   | _ :: (("eval" | "run") as sub) :: rest ->
       let opts = parse_args rest in

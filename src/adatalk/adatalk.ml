@@ -21,7 +21,9 @@ let check_source ~path source = Check.check_source ~path source
 let program_of_source ~path source =
   match check_source ~path source with
   | (ds, None) -> Error ds
-  | (_ds, Some ck) -> Lower.program_of_checked ck
+  | (ds, Some ck) ->
+      if Cabol_backend.Diagnostic.has_error ds then Error ds
+      else Lower.program_of_checked ck
 
 let compile_source = Lower.compile_source
 

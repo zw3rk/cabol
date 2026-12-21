@@ -44,7 +44,7 @@ let is_reserved name =
 
 type block = { blk_params : string list; blk_body : expr list; blk_span : span }
 
-and expr = { e_node : expr_node; e_span : span }
+and expr = { e_node : expr_node; e_span : span; e_paren : bool }
 
 and expr_node =
   | EInt of Z.t

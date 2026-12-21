@@ -141,9 +141,9 @@ let pluc_accepts ~label program data =
 (* ---------- compile helpers ---------- *)
 
 let mint_sidecar_text =
-  "{\"params\":[{\"name\":\"at_owner\",\"data\":\"581c"
+  "{\"params\":[{\"name\":\"owner\",\"data\":\"581c"
   ^ String.concat "" (List.init 28 (fun _ -> "0a"))
-  ^ "\"},{\"name\":\"at_tokenName\",\"data\":\"43544b4e\"}]}"
+  ^ "\"},{\"name\":\"tokenName\",\"data\":\"43544b4e\"}]}"
 
 let compile_src ?params ~path src =
   match Lower.compile_source ?params_sidecar:params ~path src with
@@ -528,7 +528,7 @@ let test_div_semantics _ =
     [ ("quo/rem -7", mk_data (-7), true);
       ("quo/rem 7 not -3", mk_data 7, false) ];
   let arts2 =
-    mk_probe "^ ((datum n // 2) = (0 - 4)) and: [ (datum n \\ 2) = 1 ]"
+    mk_probe "^ ((datum n // 2) = (0 - 4)) and: [ (datum n \\\\ 2) = 1 ]"
   in
   check_cases ~arts:arts2
     [ ("div/mod floor -7", mk_data (-7), true);
@@ -694,6 +694,561 @@ let test_cli _ =
   assert_equal 0 code;
   assert_bool "cli ir purpose" (includes out "purpose Spending")
 
+
+let test_c1_hijack _ =
+  (* datum signatories must NOT become TxSignatories (C1) *)
+  let src =
+    probe_src
+      ~datum_fields:"field: #signatories type: (ListSpec of: #Pkh);"
+      ~body:
+        "| tx |\n    tx := self txInfo.\n\
+         ^ datum signatories allSatisfy: [ :s | tx signedBy: s ]"
+  in
+  let arts = compile_source_probe src in
+  let datum sigs = uC 0 [ uL (List.map (fun s -> uB s) sigs) ] in
+  let mk ~dsigs ~tsigs =
+    spending_ctx (datum dsigs) ~sigs:tsigs ~outs:[] ~range:full_range
+  in
+  check_cases ~arts
+    [ ("C1 datum sig unsigned rejects", mk ~dsigs:[ seller_b ] ~tsigs:[], false);
+      ("C1 datum sig signed accepts", mk ~dsigs:[ seller_b ] ~tsigs:[ seller_b ], true);
+      ("C1 datum sig empty accepts", mk ~dsigs:[] ~tsigs:[], true) ];
+  (* tx mintFlattened direct (C1 second half) *)
+  let src2 =
+    probe_src ~datum_fields:"field: #x type: #Integer;"
+      ~body:
+        "| tx m |\n    tx := self txInfo.\n    m := tx mintFlattened.\n\
+         ^ m size >= 0"
+  in
+  let arts2 = compile_source_probe src2 in
+  check_cases ~arts:arts2
+    [ ("C1 mintFlattened size",
+       spending_ctx (uC 0 [ uI 0 ]) ~sigs:[] ~outs:[] ~range:full_range, true) ]
+
+let test_c2_lowering _ =
+  let ben = Bytes.make 28 'V' in
+  let fields =
+    "field: #beneficiary type: #Pkh; field: #deadline type: #PosixTime;"
+  in
+  let datum = uC 0 [ uB ben; uI 1000 ] in
+  let mk ~sigs ~lower =
+    spending_ctx datum ~sigs ~outs:[]
+      ~range:(interval (bound (finite lower) true) (bound posinf true))
+  in
+  (* one-sided returning ifTrue:ifFalse: must reject unsigned (C2) *)
+  let src =
+    probe_src ~datum_fields:fields
+      ~body:
+        "| tx |\n    tx := self txInfo.\n\
+         (tx signedBy: datum beneficiary) \
+         ifTrue: [ tx checkStartsStrictlyAfter: datum deadline ] \
+         ifFalse: [ ^ false ].\n    ^ true"
+  in
+  let arts = compile_source_probe src in
+  check_cases ~arts
+    [ ("C2 one-sided signed+after", mk ~sigs:[ ben ] ~lower:1001, true);
+      ("C2 one-sided unsigned rejects", mk ~sigs:[] ~lower:1001, false);
+      ("C2 one-sided signed enabled", mk ~sigs:[ ben ] ~lower:1000, false) ];
+  (* non-returning ifTrue: before rest (C2) *)
+  let src2 =
+    probe_src ~datum_fields:fields
+      ~body:
+        "| tx |\n    tx := self txInfo.\n\
+         (tx signedBy: datum beneficiary) \
+         ifTrue: [ tx checkStartsStrictlyAfter: datum deadline ].\n    ^ true"
+  in
+  let arts2 = compile_source_probe src2 in
+  check_cases ~arts:arts2
+    [ ("C2 nonreturn signed+after", mk ~sigs:[ ben ] ~lower:1001, true);
+      ("C2 nonreturn signed early", mk ~sigs:[ ben ] ~lower:1000, false);
+      ("C2 nonreturn unsigned falls through", mk ~sigs:[] ~lower:1001, true) ]
+
+let test_c6_order _ =
+  let flatten_src =
+    probe_src
+      ~datum_fields:
+        "field: #groups type: (ListSpec of: (ListSpec of: #Integer)); \
+         field: #expected type: #Integer;"
+      ~body:
+        "^ ((datum groups flattenCollect: [ :g | g ]) inject: 0 into: \
+         [ :acc :x | (acc * 10) + x ]) = datum expected"
+  in
+  let farts = compile_source_probe flatten_src in
+  let fdatum e =
+    uC 0 [ uL [ uL [ uI 1; uI 2 ]; uL [ uI 3; uI 4 ] ]; uI e ]
+  in
+  let fmk e = spending_ctx (fdatum e) ~sigs:[] ~outs:[] ~range:full_range in
+  check_cases ~arts:farts
+    [ ("C6 flatten order 1234", fmk 1234, true);
+      ("C6 flatten not scrambled", fmk 4312, false) ];
+  let do_src =
+    probe_src
+      ~datum_fields:
+        "field: #items type: (ListSpec of: #Integer); field: #expected \
+         type: #Integer;"
+      ~body:
+        "^ ((datum items do: [ :x | x + 1 ]) inject: 0 into: \
+         [ :acc :x | (acc * 10) + x ]) = datum expected"
+  in
+  let darts = compile_source_probe do_src in
+  let ddatum e = uC 0 [ uL [ uI 1; uI 2 ]; uI e ] in
+  let dmk e = spending_ctx (ddatum e) ~sigs:[] ~outs:[] ~range:full_range in
+  check_cases ~arts:darts
+    [ ("C6 do order 12", dmk 12, true);
+      ("C6 do not reversed", dmk 21, false) ]
+
+let test_h1_sign_pairs _ =
+  let op_exprs =
+    [ (fun a b -> a ^ " // " ^ b);
+      (fun a b -> a ^ " \\\\ " ^ b);
+      (fun a b -> a ^ " div: " ^ b);
+      (fun a b -> a ^ " mod: " ^ b);
+      (fun a b -> a ^ " quo: " ^ b);
+      (fun a b -> a ^ " rem: " ^ b) ]
+  in
+  (* columns: //, \\, div:, mod:, quo:, rem: *)
+  let table =
+    [ ((-7, 2), [ -4; 1; -4; 1; -3; -1 ]);
+      ((7, -2), [ -4; -1; -4; -1; -3; 1 ]);
+      ((-7, -2), [ 3; -1; 3; -1; 3; -1 ]);
+      ((0, -2), [ 0; 0; 0; 0; 0; 0 ]) ]
+  in
+  List.iteri
+    (fun i op ->
+      let src =
+        probe_src
+          ~datum_fields:
+            "field: #a type: #Integer; field: #b type: #Integer; \
+             field: #expected type: #Integer;"
+          ~body:("^ ((" ^ op "datum a" "datum b" ^ ") = datum expected)")
+      in
+      let arts = compile_source_probe src in
+      let cases =
+        List.map
+          (fun ((a, b), expecteds) ->
+            let e = List.nth expecteds i in
+            (Printf.sprintf "H1 op%d (%d,%d)=%d" i a b e,
+             spending_ctx (uC 0 [ uI a; uI b; uI e ]) ~sigs:[] ~outs:[]
+               ~range:full_range,
+             true))
+          table
+        @ [ (Printf.sprintf "H1 op%d div-by-zero rejects" i,
+             spending_ctx (uC 0 [ uI 7; uI 0; uI 0 ]) ~sigs:[] ~outs:[]
+               ~range:full_range,
+             false) ]
+      in
+      check_cases ~arts cases)
+    op_exprs;
+  (* negative literals *)
+  let lit1 =
+    compile_source_probe
+      (probe_src ~datum_fields:"field: #x type: #Integer;"
+         ~body:"^ (-7 // 2) = -4")
+  in
+  check_cases ~arts:lit1
+    [ ("H1 literal -7 // 2",
+       spending_ctx (uC 0 [ uI 0 ]) ~sigs:[] ~outs:[] ~range:full_range, true) ];
+  let lit2 =
+    compile_source_probe
+      (probe_src ~datum_fields:"field: #x type: #Integer;"
+         ~body:"^ (-7 \\\\ 2) = 1")
+  in
+  check_cases ~arts:lit2
+    [ ("H1 literal -7 \\\\ 2",
+       spending_ctx (uC 0 [ uI 0 ]) ~sigs:[] ~outs:[] ~range:full_range, true) ]
+
+let test_h3_wire _ =
+  let plain = spending_ctx (uC 0 [ uI 0 ]) ~sigs:[] ~outs:[] ~range:full_range in
+  ignore plain;
+  (* (a) signatories assigned then sized *)
+  let a_src =
+    probe_src ~datum_fields:"field: #n type: #Integer;"
+      ~body:
+        "| tx sigs |\n    tx := self txInfo.\n    sigs := tx signatories.\n\
+         ^ sigs size = datum n"
+  in
+  let a_arts = compile_source_probe a_src in
+  let amk n sigs =
+    spending_ctx (uC 0 [ uI n ]) ~sigs ~outs:[] ~range:full_range
+  in
+  check_cases ~arts:a_arts
+    [ ("H3a sigs size 1", amk 1 [ seller_b ], true);
+      ("H3a sigs size 0", amk 1 [], false);
+      ("H3a sigs size 0 ok", amk 0 [], true) ];
+  (* (b) collect paymentPkh *)
+  let b_src =
+    probe_src ~datum_fields:"field: #n type: #Integer;"
+      ~body:
+        "| tx |\n    tx := self txInfo.\n\
+         ^ ((tx outputs collect: [ :o | o paymentPkh ]) size) = datum n"
+  in
+  let b_arts = compile_source_probe b_src in
+  let bout = txout (addr_pkh seller_b) 5 [] None in
+  check_cases ~arts:b_arts
+    [ ("H3b collect paymentPkh",
+       spending_ctx (uC 0 [ uI 1 ]) ~sigs:[] ~outs:[ bout ]
+         ~range:full_range, true) ];
+  (* (c) PosixTime/Integer if join *)
+  let c_src =
+    probe_src ~datum_fields:"field: #deadline type: #PosixTime;"
+      ~body:"^ (true ifTrue: [ datum deadline ] ifFalse: [ 0 ]) >= 0"
+  in
+  let c_arts = compile_source_probe c_src in
+  check_cases ~arts:c_arts
+    [ ("H3c posix if then",
+       spending_ctx (uC 0 [ uI 1000 ]) ~sigs:[] ~outs:[] ~range:full_range,
+       true) ];
+  let c2_src =
+    probe_src ~datum_fields:"field: #deadline type: #PosixTime;"
+      ~body:"^ (false ifTrue: [ datum deadline ] ifFalse: [ 0 ]) = 0"
+  in
+  let c2_arts = compile_source_probe c2_src in
+  check_cases ~arts:c2_arts
+    [ ("H3c posix if else",
+       spending_ctx (uC 0 [ uI 1000 ]) ~sigs:[] ~outs:[] ~range:full_range,
+       true) ];
+  (* (d) Pkh/Bytes if join *)
+  let d_src =
+    probe_src ~datum_fields:"field: #beneficiary type: #Pkh;"
+      ~body:
+        "^ (true ifTrue: [ datum beneficiary ] ifFalse: [ 'abc' ]) \
+         size >= 0"
+  in
+  let d_arts = compile_source_probe d_src in
+  check_cases ~arts:d_arts
+    [ ("H3d pkh if then",
+       spending_ctx (uC 0 [ uB seller_b ]) ~sigs:[] ~outs:[]
+         ~range:full_range,
+       true) ];
+  let d2_src =
+    probe_src ~datum_fields:"field: #beneficiary type: #Pkh;"
+      ~body:
+        "^ (false ifTrue: [ datum beneficiary ] ifFalse: [ 'abc' ]) \
+         size = 3"
+  in
+  let d2_arts = compile_source_probe d2_src in
+  check_cases ~arts:d2_arts
+    [ ("H3d pkh if else",
+       spending_ctx (uC 0 [ uB seller_b ]) ~sigs:[] ~outs:[]
+         ~range:full_range,
+       true) ];
+  (* (e) helper called with PosixTime then Integer *)
+  let e_src =
+    probe_header
+    ^ "!Probe methodsFor: 'helpers'!\nid: x\n    ^ x\n! !\n"
+    ^ "!Probe methodsFor: 'validation'!\nvalidate: datum redeeming: \
+       redeemer\n\
+       ^ ((self id: datum deadline) >= 0) and: [ (self id: 1) >= 0 ]\n\
+       ! !\n"
+    ^ "!Probe methodsFor: 'datum'!\ndatumSpec\n\
+       ^ (RecordSpec named: #ProbeDatum tag: 0) field: #deadline type: \
+       #PosixTime; yourself\n! !\n"
+  in
+  let e_arts = compile_source_probe e_src in
+  check_cases ~arts:e_arts
+    [ ("H3e helper coerce",
+       spending_ctx (uC 0 [ uI 1000 ]) ~sigs:[] ~outs:[] ~range:full_range,
+       true) ];
+  (* (f) Option of Map ifSome lazy default *)
+  let f_src =
+    probe_src
+      ~datum_fields:
+        "field: #maybe type: (OptionSpec of: (MapSpec key: #Pkh value: \
+         #Bps));"
+      ~body:"^ datum maybe ifSome: [ :m | m isEmpty ] ifNone: [ false ]"
+  in
+  let f_arts = compile_source_probe f_src in
+  let fmk maybe =
+    spending_ctx (uC 0 [ maybe ]) ~sigs:[] ~outs:[] ~range:full_range
+  in
+  check_cases ~arts:f_arts
+    [ ("H3f maybe none", fmk nothing, false);
+      ("H3f maybe empty map", fmk (just (uM [])), true);
+      ("H3f maybe nonempty", fmk (just (uM [ (uB seller_b, uI 1) ])), false) ];
+  (* (g) o value lovelace *)
+  let g_src =
+    probe_src ~datum_fields:"field: #expected type: #Integer;"
+      ~body:
+        "| tx |\n    tx := self txInfo.\n\
+         ^ ((tx outputs detectUnique: [ :o | o lovelace > 0 ]) value \
+            lovelace) = datum expected"
+  in
+  let g_arts = compile_source_probe g_src in
+  let gout = txout (addr_pkh seller_b) 5000 [] None in
+  let gmk e =
+    spending_ctx (uC 0 [ uI e ]) ~sigs:[] ~outs:[ gout ] ~range:full_range
+  in
+  check_cases ~arts:g_arts
+    [ ("H3g value lovelace", gmk 5000, true);
+      ("H3g value lovelace wrong", gmk 4999, false) ]
+
+let test_h6_hash_decode _ =
+  let h_src =
+    probe_src ~datum_fields:"field: #blob type: #Bytes;"
+      ~body:
+        "^ (((datum blob blake2b224) size = 28) and: \
+         [ ((datum blob blake2b256) size = 32) and: \
+         [ ((datum blob sha256) size = 32) and: \
+         [ (datum blob sha3_256) size = 32 ] ] ])"
+  in
+  let h_arts = compile_source_probe h_src in
+  check_cases ~arts:h_arts
+    [ ("H6 hashes sizes",
+       spending_ctx (uC 0 [ uB (Bytes.of_string "hello") ]) ~sigs:[]
+         ~outs:[] ~range:full_range,
+       true) ];
+  let d_src =
+    probe_header
+    ^ "!Probe methodsFor: 'validation'!\nvalidate: datum redeeming: \
+       redeemer\n\
+       ^ ((datum blob decodeAs: #Inner) val) = datum expected\n! !\n"
+    ^ "!Probe methodsFor: 'datum'!\ndatumSpec\n\
+       ^ (RecordSpec named: #ProbeDatum tag: 0) field: #blob type: \
+       #OpaqueData; field: #expected type: #Integer; yourself\n!\n\
+       innerSpec\n\
+       ^ (RecordSpec named: #Inner tag: 0) field: #val type: #Integer; \
+       yourself\n! !\n"
+  in
+  let d_arts = compile_source_probe d_src in
+  let dmk blob e =
+    spending_ctx (uC 0 [ blob; uI e ]) ~sigs:[] ~outs:[] ~range:full_range
+  in
+  check_cases ~arts:d_arts
+    [ ("H6 decodeAs ok", dmk (uC 0 [ uI 7 ]) 7, true);
+      ("H6 decodeAs bytes rejects", dmk (uB (Bytes.of_string "junk")) 7, false);
+      ("H6 decodeAs arity rejects", dmk (uC 0 [ uI 7; uI 8 ]) 7, false);
+      ("H6 decodeAs field type rejects", dmk (uC 0 [ uB seller_b ]) 7, false);
+      ("H6 decodeAs wrong value", dmk (uC 0 [ uI 7 ]) 8, false) ]
+
+let test_h8_tuples _ =
+  let src =
+    probe_src
+      ~datum_fields:
+        "field: #scores type: (MapSpec key: #Pkh value: #Integer); \
+         field: #expected type: #Integer;"
+      ~body:
+        "^ ((datum scores inject: 0 into: [ :acc :e | acc + e value ]) = \
+         datum expected) and: [ ((datum scores entries collect: \
+         [ :e | e key ]) size) = 2 ]"
+  in
+  let arts = compile_source_probe src in
+  let k1 = Bytes.make 28 'K' and k2 = Bytes.make 28 'L' in
+  let mk e =
+    spending_ctx
+      (uC 0 [ uM [ (uB k1, uI 5); (uB k2, uI 7) ]; uI e ])
+      ~sigs:[] ~outs:[] ~range:full_range
+  in
+  check_cases ~arts
+    [ ("H8 inject tuple value", mk 12, true);
+      ("H8 inject wrong sum", mk 11, false) ]
+
+let test_c3_bombs _ =
+  (* nested // — operand binds once *)
+  let div_body =
+    "^ datum n"
+    ^ String.concat "" (List.init 14 (fun _ -> " // 2"))
+    ^ " >= 0"
+  in
+  let div_arts =
+    compile_source_probe
+      (probe_src ~datum_fields:"field: #n type: #Integer;" ~body:div_body)
+  in
+  check_cases ~arts:div_arts
+    [ ("C3 nested // completes",
+       spending_ctx (uC 0 [ uI 100000 ]) ~sigs:[] ~outs:[] ~range:full_range,
+       true) ];
+  (* abs chain *)
+  let abs_body =
+    "^ datum n" ^ String.concat "" (List.init 10 (fun _ -> " abs"))
+    ^ " >= 0"
+  in
+  let abs_arts =
+    compile_source_probe
+      (probe_src ~datum_fields:"field: #n type: #Integer;" ~body:abs_body)
+  in
+  check_cases ~arts:abs_arts
+    [ ("C3 abs chain completes",
+       spending_ctx (uC 0 [ uI (-5) ]) ~sigs:[] ~outs:[] ~range:full_range,
+       true) ];
+  (* min: chain *)
+  let min_expr =
+    List.fold_left (fun acc _ -> "(" ^ acc ^ " min: 100)") "datum n"
+      (List.init 12 (fun _ -> ()))
+  in
+  let min_arts =
+    compile_source_probe
+      (probe_src ~datum_fields:"field: #n type: #Integer;"
+         ~body:("^ " ^ min_expr ^ " >= 0"))
+  in
+  check_cases ~arts:min_arts
+    [ ("C3 min chain completes",
+       spending_ctx (uC 0 [ uI 5000 ]) ~sigs:[] ~outs:[] ~range:full_range,
+       true) ];
+  (* flat cascade chain: receiver evaluated once *)
+  let casc_body =
+    "| r |\n    r := datum n + 1"
+    ^ String.concat "" (List.init 12 (fun _ -> "; + 1"))
+    ^ ".\n    ^ r >= 0"
+  in
+  let casc_arts =
+    compile_source_probe
+      (probe_src ~datum_fields:"field: #n type: #Integer;" ~body:casc_body)
+  in
+  check_cases ~arts:casc_arts
+    [ ("C3 cascade chain completes",
+       spending_ctx (uC 0 [ uI 1 ]) ~sigs:[] ~outs:[] ~range:full_range,
+       true) ];
+  (* deep block-bearing helper chain: strict call-by-value binds *)
+  let nhelpers = 25 in
+  let helpers =
+    String.concat "!\n"
+      (List.init (nhelpers + 1) (fun i ->
+           if i = nhelpers then
+             Printf.sprintf "h%d: x\n    ^ x >= 0\n" i
+           else
+             Printf.sprintf
+               "h%d: x\n    ^ (x >= 0) and: [ self h%d: (x + x) ]\n"
+               i (i + 1)))
+  in
+  let chain_src =
+    probe_header
+    ^ "!Probe methodsFor: 'helpers'!\n" ^ helpers ^ "! !\n"
+    ^ "!Probe methodsFor: 'validation'!\nvalidate: datum redeeming: \
+       redeemer\n    ^ self h0: datum n\n! !\n"
+    ^ "!Probe methodsFor: 'datum'!\ndatumSpec\n\
+       ^ (RecordSpec named: #ProbeDatum tag: 0) field: #n type: \
+       #Integer; yourself\n! !\n"
+  in
+  let chain_arts = compile_source_probe chain_src in
+  check_cases ~arts:chain_arts
+    [ ("C3 helper chain 25 completes",
+       spending_ctx (uC 0 [ uI 1 ]) ~sigs:[] ~outs:[] ~range:full_range,
+       true) ]
+
+let test_h7_eval_m6_l2 _ =
+  (* H7: multi-purpose compiles and evaluates *)
+  let h7_src =
+    probe_header
+    ^ "!Probe methodsFor: 'validation'!\nvalidate: datum redeeming: \
+       redeemer\n    ^ (self ownScriptHash) size >= 0\n! !\n"
+    ^ "!Probe methodsFor: 'minting'!\npolicy: redeemer\n\
+       ^ (self ownPolicy) size >= 0\n! !\n"
+    ^ "!Probe methodsFor: 'datum'!\ndatumSpec\n\
+       ^ (RecordSpec named: #ProbeDatum tag: 0) field: #x type: \
+       #Integer; yourself\n! !\n"
+  in
+  let h7_arts = compile_source_probe h7_src in
+  check_cases ~arts:h7_arts
+    [ ("H7 spending ownScriptHash",
+       spending_ctx (uC 0 [ uI 0 ]) ~sigs:[] ~outs:[] ~range:full_range,
+       true) ];
+  (* M6: fused select:+size *)
+  let m6_src =
+    probe_src
+      ~datum_fields:
+        "field: #items type: (ListSpec of: #Integer); field: #expected \
+         type: #Integer;"
+      ~body:
+        "^ ((datum items select: [ :x | x > 1 ]) size) = datum expected"
+  in
+  let m6_arts = compile_source_probe m6_src in
+  let m6mk items e =
+    spending_ctx (uC 0 [ uL (List.map (fun n -> uI n) items); uI e ])
+      ~sigs:[] ~outs:[] ~range:full_range
+  in
+  check_cases ~arts:m6_arts
+    [ ("M6 fused select size", m6mk [ 1; 2; 3 ] 2, true);
+      ("M6 fused select size wrong", m6mk [ 1; 2; 3 ] 3, false) ];
+  (* L2: yourself on a cascade *)
+  let ben = Bytes.make 28 'V' in
+  let l2_src =
+    probe_src ~datum_fields:"field: #beneficiary type: #Pkh;"
+      ~body:
+        "| tx |\n    tx := self txInfo.\n\
+         ^ (tx checkSigner: datum beneficiary; yourself) \
+         signedBy: datum beneficiary"
+  in
+  let l2_arts = compile_source_probe l2_src in
+  let l2mk sigs =
+    spending_ctx (uC 0 [ uB ben ]) ~sigs ~outs:[] ~range:full_range
+  in
+  check_cases ~arts:l2_arts
+    [ ("L2 cascade yourself signed", l2mk [ ben ], true);
+      ("L2 cascade yourself unsigned", l2mk [], false) ]
+
+let test_cli_more _ =
+  let vesting = example_path "examples/adatalk/vesting.atalk" in
+  (* parse subcommand *)
+  let (code, out) = run_cli ("parse " ^ vesting) in
+  assert_equal 0 code ~msg:"cli parse";
+  assert_bool "cli parse output" (includes out "validate:datum");
+  (* --debug-labels compile *)
+  let (code, _) = run_cli ("compile --debug-labels " ^ vesting) in
+  assert_equal 0 code ~msg:"cli --debug-labels";
+  (* -o output file *)
+  let outpluc = Filename.temp_file "adatalk_out" ".uplc" in
+  let (code, out) = run_cli ("compile -o " ^ outpluc ^ " " ^ vesting) in
+  assert_equal 0 code ~msg:"cli -o";
+  assert_bool "cli -o file exists" (Sys.file_exists outpluc);
+  assert_bool "cli -o stamp" (includes out "stamp=");
+  (* --source-map with -o writes <out>.map *)
+  let (code, _) =
+    run_cli ("compile --source-map -o " ^ outpluc ^ " " ^ vesting)
+  in
+  assert_equal 0 code ~msg:"cli --source-map -o";
+  assert_bool "cli source map file" (Sys.file_exists (outpluc ^ ".map"));
+  (try Sys.remove outpluc with _ -> ());
+  (try Sys.remove (outpluc ^ ".map") with _ -> ());
+  (* --source-map without -o/--json is refused cleanly *)
+  let (code, out) = run_cli ("compile --source-map " ^ vesting) in
+  assert_bool "cli --source-map refusal" (code <> 0);
+  assert_bool "cli --source-map message" (includes out "source-map requires");
+  (* trailing flags and empty = need values *)
+  let (code, out) = run_cli "compile --output" in
+  assert_bool "cli trailing --output" (code <> 0 && includes out "needs a value");
+  let (code, out) = run_cli ("compile --params= " ^ vesting) in
+  assert_bool "cli empty --params=" (code <> 0 && includes out "needs a value");
+  (* negative ir: checker errors exit non-zero with ok:false *)
+  let badf = Filename.temp_file "adatalk_bad" ".atalk" in
+  (try
+     let oc = open_out badf in
+     output_string oc
+       ("Validator subclass: #T\n    instanceVariableNames: ''\n    \
+         classVariableNames: ''\n         uses: #SignerChecking\n    \
+         category: 'T'!\n\
+         Trait SignerChecking protocol: #SignerChecking requires:      \
+         { #signerOk. } !\n\
+         !T methodsFor: 'validation'!\nvalidate: datum redeeming: \
+         redeemer\n    ^ true\n! !\n");
+     close_out oc
+   with _ -> ());
+  let (code, out) = run_cli ("ir --json " ^ badf) in
+  assert_bool "cli negative ir exit" (code <> 0);
+  assert_bool "cli negative ir ok:false" (includes out "\"ok\":false");
+  (try Sys.remove badf with _ -> ());
+  (* eval / run / cost against a tiny datum probe.
+     Datum CBOR: Constr0[I 5] = d8798105, Constr0[I -1] = d8798120. *)
+  let probe = Filename.temp_file "adatalk_probe" ".atalk" in
+  (try
+     let oc = open_out probe in
+     output_string oc
+       (probe_src ~datum_fields:"field: #n type: #Integer;"
+          ~body:"^ datum n >= 0");
+     close_out oc
+   with _ -> ());
+  let (code, _) = run_cli ("eval " ^ probe ^ " --datum d8798105") in
+  assert_equal 0 code ~msg:"cli eval accept";
+  let (code, _) =
+    run_cli ("eval --pluc " ^ probe ^ " --datum d8798105")
+  in
+  assert_equal 0 code ~msg:"cli eval --pluc accept";
+  let (code, _) = run_cli ("run " ^ probe ^ " --datum d8798120") in
+  assert_bool "cli run reject" (code <> 0);
+  let (code, out) = run_cli ("cost " ^ probe ^ " --datum d8798105") in
+  assert_equal 0 code ~msg:"cli cost";
+  assert_bool "cli cost cpu" (includes out "cpu=");
+  (try Sys.remove probe with _ -> ())
+
 let () =
   run_test_tt_main
     ("adatalk_lower" >:::
@@ -709,4 +1264,14 @@ let () =
        "deep ingress containers" >:: test_deep_ingress_containers;
        "deep ingress unread + ranges" >:: test_deep_ingress_unread;
        "source map v3" >:: test_source_map;
-       "CLI smoke" >:: test_cli ])
+       "CLI smoke" >:: test_cli;
+       "C1 signatories hijack" >:: test_c1_hijack;
+       "C2 structured return lowering" >:: test_c2_lowering;
+       "C6 flattenCollect/do order" >:: test_c6_order;
+       "H1 sign pairs all ops" >:: test_h1_sign_pairs;
+       "H3 wire alignment reproducers" >:: test_h3_wire;
+       "H6 hashes + decodeAs" >:: test_h6_hash_decode;
+       "H8 tuple selectors" >:: test_h8_tuples;
+       "C3 DoS bombs complete" >:: test_c3_bombs;
+       "H7/M6/L2 eval" >:: test_h7_eval_m6_l2;
+       "CLI more (parse/eval/cost/map/neg-ir)" >:: test_cli_more ])

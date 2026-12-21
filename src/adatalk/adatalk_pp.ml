@@ -25,7 +25,31 @@ and pp_node e =
   | EInt n -> Z.to_string n
   | EStr s ->
       "'" ^ (String.split_on_char '\'' s |> String.concat "''") ^ "'"
-  | ESym s -> "#" ^ s
+  | ESym s ->
+      let plain =
+        let is_id_start c = is_alpha c || c = '_'
+        and is_id_char c = is_alpha c || (c >= '0' && c <= '9') || c = '_'
+        in
+        let part_ok t =
+          let n = String.length t in
+          n > 0
+          && is_id_start t.[0]
+          && (let rec go i = i >= n || (is_id_char t.[i] && go (i + 1)) in
+              go 1)
+        in
+        (match String.split_on_char ':' s with
+        | [] -> false
+        | parts ->
+            let core =
+              match List.rev parts with
+              | "" :: rev_parts -> List.rev rev_parts
+              | _ -> parts
+            in
+            core <> [] && List.for_all part_ok core)
+        && not (String.contains s ' ')
+      in
+      if plain then "#" ^ s
+      else "#'" ^ (String.split_on_char '\'' s |> String.concat "''") ^ "'"
   | EBool b -> if b then "true" else "false"
   | ENil -> "nil"
   | EChar n -> "$" ^ String.make 1 (Char.chr n)

@@ -169,11 +169,34 @@ let test_refusals _ =
     (parse_err_code (wrap ("^ " ^ String.make 1 (Char.chr 1))))
 
 let test_comments_do_not_nest _ =
-  (* Smalltalk comments end at the next quote; no hang, parses clean *)
-  let _p =
-    parse_ok (wrap "\"outer \"inner\" still comment? \"\n^ true")
+  (* Smalltalk comments end at the next quote (no nesting): the text
+     between the second and third quotes is code again. *)
+  let p =
+    parse_ok (wrap "\"outer \"inner. \"still comment\"\n^ true")
   in
-  ()
+  let body = first_method_body p in
+  (match body with
+  | [ s1; s2 ] ->
+      (match s1.e_node with
+      | Ast.EVar "inner" -> ()
+      | _ -> assert_failure "comment must end at the next quote");
+      (match s2.e_node with
+      | Ast.EReturn { e_node = Ast.EBool true; _ } -> ()
+      | _ -> assert_failure "expected ^ true after non-nesting comment")
+  | _ -> assert_failure "expected [inner. ^ true] body");
+  (* Unterminated comment points at the opening quote. *)
+  let src = wrap "\"unterminated\n^ true" in
+  (match A.parse_source ~path:"t.atalk" src with
+  | Ok _ -> assert_failure "unterminated comment must refuse"
+  | Error ds ->
+      (match ds with
+      | d :: _ ->
+          assert_equal "TALK-E-LEX" d.Cabol_backend.Diagnostic.code;
+          assert_bool "comment span starts at opening quote"
+            (match d.Cabol_backend.Diagnostic.primary with
+            | Some loc -> loc.Cabol_backend.Diagnostic.line_start = 8
+            | None -> false)
+      | [] -> assert_failure "expected diagnostic"))
 
 let test_pp_roundtrip _ =
   List.iter
@@ -204,6 +227,85 @@ let test_binary_method_header _ =
       assert_equal [ "other" ] m.m_params
   | _ -> assert_failure "binary method header")
 
+
+let test_negative_literals _ =
+  let e = unwrap_return (first_method_body (parse_ok (wrap "^ -7"))) in
+  (match enode e with
+  | Ast.EInt n -> assert_bool "-7 value" (Z.equal n (Z.of_int (-7)))
+  | _ -> assert_failure "-7 must lex as a negative literal");
+  (* 1 - -7 : binary minus with a negative literal argument *)
+  let p = parse_ok (wrap "^ 1 - -7") in
+  let e = unwrap_return (first_method_body p) in
+  (match enode e with
+  | Ast.ESend { sel = "-"; args = [ a ]; _ } ->
+      (match enode a with
+      | Ast.EInt n -> assert_bool "rhs -7" (Z.equal n (Z.of_int (-7)))
+      | _ -> assert_failure "rhs must be literal -7")
+  | _ -> assert_failure "expected binary -");
+  (* 1 -7 : value-ending token before '-' keeps binary reading *)
+  let p = parse_ok (wrap "^ 1 -7") in
+  let e = unwrap_return (first_method_body p) in
+  (match enode e with
+  | Ast.ESend { sel = "-"; args = [ a ]; _ } ->
+      (match enode a with
+      | Ast.EInt n -> assert_bool "rhs +7" (Z.equal n (Z.of_int 7))
+      | _ -> assert_failure "rhs must be literal 7")
+  | _ -> assert_failure "expected binary -");
+  (* '- 7' with a space is not a literal *)
+  assert_equal (Some "TALK-E-PARSE01") (parse_err_code (wrap "^ - 7"))
+
+let test_strict_bar_dot _ =
+  assert_equal (Some "TALK-E-PARSE01")
+    (parse_err_code
+       (wrap "| tx |\n tx := self txInfo.\n\
+              ^ (tx outputs select: [ :o o lovelace > 0 ]) size = 0"));
+  assert_equal (Some "TALK-E-PARSE01")
+    (parse_err_code (wrap "^ true ^ false"));
+  assert_equal (Some "TALK-E-PARSE01")
+    (parse_err_code (wrap "| x |\n x := 1\n^ x = 1"))
+
+let test_paren_cascade _ =
+  (* ((tx outputs); size) must not cascade onto tx *)
+  assert_equal (Some "TALK-E-PARSE01")
+    (parse_err_code
+       (wrap "| tx |\n tx := self txInfo.\n^ ((tx outputs); size) = 0"));
+  (* bare primary cascade has no first send *)
+  assert_equal (Some "TALK-E-PARSE01")
+    (parse_err_code (wrap "| x |\n x := 1.\n^ x; size"))
+
+let test_hash_paren_symbol _ =
+  ignore (parse_ok (wrap "^ #(a(b)c) = #(a(b)c)"));
+  ignore (parse_ok (wrap "^ #('x)y') = #('x)y')"));
+  let p = parse_ok (wrap "^ #'bad-field)name' = #'bad-field)name'") in
+  let s1 = A.Pp.to_string p in
+  assert_bool "pp quotes non-identifier symbols"
+    (let n = String.length "#'bad-field)name'" in
+     let rec go i =
+       i + n > String.length s1 && false
+       || (i + n <= String.length s1
+           && (String.sub s1 i n = "#'bad-field)name'" || go (i + 1)))
+     in
+     go 0);
+  let p2 = parse_ok s1 in
+  assert_equal s1 (A.Pp.to_string p2)
+
+let test_split_words_ws _ =
+  let src =
+    "Validator subclass: #T\n    instanceVariableNames: 'a\tb\nc  d'\n    \
+     classVariableNames: ''\n    poolDictionaries: ''\n    category: 'T'!\n"
+    ^ "!T methodsFor: 'validation'!\nvalidate: datum redeeming: redeemer\n\
+       ^ true\n! !\n"
+  in
+  let p = parse_ok src in
+  (match p.prog_classes with
+  | c :: _ -> assert_equal [ "a"; "b"; "c"; "d" ] c.c_ivars
+  | [] -> assert_failure "no class")
+
+let test_literal_bits _ =
+  assert_equal (Some "TALK-E-LEX")
+    (parse_err_code (wrap ("^ 16r" ^ String.make 80 'F')));
+  ignore (parse_ok (wrap ("^ 16r" ^ String.make 63 'F' ^ " = 0")))
+
 let () =
   run_test_tt_main
     ("adatalk_parse" >:::
@@ -218,4 +320,10 @@ let () =
        "comments do not nest (no hang)" >:: test_comments_do_not_nest;
        "pp round-trip" >:: test_pp_roundtrip;
        "examples parse" >:: test_examples_parse;
-       "binary method header" >:: test_binary_method_header ])
+       "binary method header" >:: test_binary_method_header;
+       "negative literals" >:: test_negative_literals;
+       "strict bar and dot" >:: test_strict_bar_dot;
+       "paren cascade refused" >:: test_paren_cascade;
+       "hash-paren symbols and pp quoting" >:: test_hash_paren_symbol;
+       "split words on all whitespace" >:: test_split_words_ws;
+       "integer literal 256-bit bound" >:: test_literal_bits ])

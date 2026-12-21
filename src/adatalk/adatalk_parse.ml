@@ -30,13 +30,46 @@ and parse_assign_or_cascade st =
       let sp = span_of st in
       bump st; bump st;
       let rhs = parse_expr st in
-      { e_node = EAssign (name, rhs); e_span = sp }
+      { e_paren = false; e_node = EAssign (name, rhs); e_span = sp }
   | _ -> parse_cascade st
+
+and spec_builder_root e =
+  match e.e_node with
+  | EVar ("RecordSpec" | "VariantSpec" | "OpaqueSpec" | "ParamSpec") -> true
+  | ESend { recv; _ } -> spec_builder_root recv
+  | _ -> false
 
 and parse_cascade st =
   let first = parse_keyword_expr st in
   match kind_of st with
   | SemiTok ->
+      (* Cascades need a first SEND; parenthesised primaries and bare
+         primaries are refused (except spec-builder cascades). *)
+      (match first.e_node with
+      | ESend { recv; _ } ->
+          if first.e_paren && not (spec_builder_root recv) then begin
+            (* Refused unless the cascade is the `; yourself` idiom,
+               whose receiver is unambiguous. Peek the head message. *)
+            let head_is_yourself =
+              let save = !(st.pos) in
+              bump st;
+              let r =
+                match kind_of st with
+                | Ident "yourself" -> true
+                | _ -> false
+              in
+              st.pos := save;
+              r
+            in
+            if not head_is_yourself then
+              fail st "TALK-E-PARSE01"
+                "cascade on a parenthesised receiver is refused; \
+                 parenthesise the whole cascade instead"
+          end
+      | _ ->
+          if not (spec_builder_root first) then
+            fail st "TALK-E-PARSE01"
+              "cascade needs a first message send before ';'");
       let (recv, fsel, fargs) =
         match first.e_node with
         | ESend { recv; sel; args } -> (recv, sel, args)
@@ -57,10 +90,10 @@ and parse_cascade st =
       | "" ->
           (* [primary ; msg ...]: first message is among rest sends to
              the primary itself; encode with empty first selector. *)
-          { e_node = ECascade { recv; first_sel = ""; first_args = [];
+          { e_paren = false; e_node = ECascade { recv; first_sel = ""; first_args = [];
                                 rest }; e_span = sp }
       | _ ->
-          { e_node = ECascade { recv; first_sel = fsel; first_args = fargs;
+          { e_paren = false; e_node = ECascade { recv; first_sel = fsel; first_args = fargs;
                                 rest }; e_span = sp })
   | _ -> first
 
@@ -97,7 +130,7 @@ and parse_keyword_expr st =
   | KwPart _ ->
       let sp = recv.e_span in
       let (sel, args) = parse_keyword_tail st in
-      { e_node = ESend { recv; sel; args }; e_span = sp }
+      { e_paren = false; e_node = ESend { recv; sel; args }; e_span = sp }
   | _ -> recv
 
 and parse_binary_expr st =
@@ -107,7 +140,7 @@ and parse_binary_expr st =
         let sp = span_of st in
         bump st;
         let rhs = parse_unary_expr st in
-        go { e_node = ESend { recv = lhs; sel = op; args = [ rhs ] };
+        go { e_paren = false; e_node = ESend { recv = lhs; sel = op; args = [ rhs ] };
              e_span = sp }
     | _ -> lhs
   in
@@ -119,7 +152,7 @@ and parse_unary_expr st =
     | Ident name ->
         let sp = span_of st in
         bump st;
-        go { e_node = ESend { recv = base; sel = name; args = [] };
+        go { e_paren = false; e_node = ESend { recv = base; sel = name; args = [] };
              e_span = sp }
     | _ -> base
   in
@@ -128,22 +161,22 @@ and parse_unary_expr st =
 and parse_primary st =
   let sp = span_of st in
   match kind_of st with
-  | IntTok n -> bump st; { e_node = EInt n; e_span = sp }
-  | StrTok s -> bump st; { e_node = EStr s; e_span = sp }
-  | SymTok s -> bump st; { e_node = ESym s; e_span = sp }
-  | CharTok n -> bump st; { e_node = EChar n; e_span = sp }
-  | Ident "true" -> bump st; { e_node = EBool true; e_span = sp }
-  | Ident "false" -> bump st; { e_node = EBool false; e_span = sp }
-  | Ident "nil" -> bump st; { e_node = ENil; e_span = sp }
-  | Ident "self" -> bump st; { e_node = ESelf; e_span = sp }
-  | Ident "super" -> bump st; { e_node = ESuper; e_span = sp }
-  | Ident name -> bump st; { e_node = EVar name; e_span = sp }
+  | IntTok n -> bump st; { e_paren = false; e_node = EInt n; e_span = sp }
+  | StrTok s -> bump st; { e_paren = false; e_node = EStr s; e_span = sp }
+  | SymTok s -> bump st; { e_paren = false; e_node = ESym s; e_span = sp }
+  | CharTok n -> bump st; { e_paren = false; e_node = EChar n; e_span = sp }
+  | Ident "true" -> bump st; { e_paren = false; e_node = EBool true; e_span = sp }
+  | Ident "false" -> bump st; { e_paren = false; e_node = EBool false; e_span = sp }
+  | Ident "nil" -> bump st; { e_paren = false; e_node = ENil; e_span = sp }
+  | Ident "self" -> bump st; { e_paren = false; e_node = ESelf; e_span = sp }
+  | Ident "super" -> bump st; { e_paren = false; e_node = ESuper; e_span = sp }
+  | Ident name -> bump st; { e_paren = false; e_node = EVar name; e_span = sp }
   | LBrackTok -> bump st; parse_block st sp
   | LParenTok ->
       bump st;
       let e = parse_expr st in
       expect st RParenTok "')'";
-      e
+      { e with e_paren = true }
   | LBraceTok ->
       bump st;
       let rec elems acc =
@@ -156,7 +189,7 @@ and parse_primary st =
             | RBraceTok -> elems (e :: acc)
             | _ -> fail st "TALK-E-PARSE01" "expected '.' or '}' in { } literal")
       in
-      { e_node = EArrayLit (elems []); e_span = sp }
+      { e_paren = false; e_node = EArrayLit (elems []); e_span = sp }
   | _ -> fail st "TALK-E-PARSE01" "expected an expression"
 
 and parse_block st sp =
@@ -169,7 +202,9 @@ and parse_block st sp =
           | Ident n -> bump st; go (acc @ [ n ])
           | _ -> fail st "TALK-E-PARSE01" "expected block parameter name")
       | BarTok -> bump st; acc
-      | _ -> acc
+      | _ ->
+          fail st "TALK-E-PARSE01"
+            "expected '|' after block parameters"
     in
     match kind_of st with
     | ColonTok -> go []
@@ -177,7 +212,7 @@ and parse_block st sp =
   in
   let body = parse_stmt_list st RBrackTok in
   expect st RBrackTok "']'";
-  { e_node = EBlockLit { blk_params = params; blk_body = body; blk_span = sp };
+  { e_paren = false; e_node = EBlockLit { blk_params = params; blk_body = body; blk_span = sp };
     e_span = sp }
 
 and parse_stmt st =
@@ -186,7 +221,7 @@ and parse_stmt st =
       let sp = span_of st in
       bump st;
       let e = parse_expr st in
-      { e_node = EReturn e; e_span = sp }
+      { e_paren = false; e_node = EReturn e; e_span = sp }
   | _ -> parse_expr st
 
 and parse_stmt_list st terminator =
@@ -199,8 +234,12 @@ and parse_stmt_list st terminator =
     | _ ->
         let s = parse_stmt st in
         (match kind_of st with
+        | k when k = terminator -> List.rev (s :: acc)
+        | BangTok | EofTok -> List.rev (s :: acc)
         | DotTok -> bump st; go (s :: acc)
-        | _ -> go (s :: acc))
+        | _ ->
+            fail st "TALK-E-PARSE01"
+              "expected '.' between statements")
   in
   go []
 
@@ -222,8 +261,20 @@ let parse_temps st =
   | _ -> []
 
 let split_words s =
-  String.split_on_char ' ' s
-  |> List.filter (fun w -> w <> "" && w <> "\t")
+  let is_ws = function ' ' | '\t' | '\n' | '\r' -> true | _ -> false in
+  let words = ref [] and cur = Buffer.create 16 in
+  String.iter
+    (fun c ->
+      if is_ws c then begin
+        if Buffer.length cur > 0 then begin
+          words := Buffer.contents cur :: !words;
+          Buffer.clear cur
+        end
+      end
+      else Buffer.add_char cur c)
+    s;
+  if Buffer.length cur > 0 then words := Buffer.contents cur :: !words;
+  List.rev !words
 
 let parse_header_arg st what =
   match kind_of st with

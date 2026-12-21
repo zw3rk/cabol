@@ -62,10 +62,11 @@ let tokenize ~path source =
     | Some (' ' | '\t' | '\r' | '\n') -> advance (); skip_ws_comments ()
     | Some '"' ->
         (* Smalltalk comment: ends at the next quote (no nesting). *)
+        let (cl, cc) = (!line, !col) in
         advance ();
         let rec till_quote () =
           match peek 0 with
-          | None -> fail_at !line !col "TALK-E-LEX" "unterminated comment"
+          | None -> fail_at cl cc "TALK-E-LEX" "unterminated comment"
           | Some '"' -> advance ()
           | Some _ -> advance (); till_quote ()
         in
@@ -164,18 +165,28 @@ let tokenize ~path source =
             (match peek 0 with
             | Some '(' ->
                 let b = Buffer.create 16 in
-                let depth = ref 0 in
+                let depth = ref 1 in
+                let in_str = ref false in
                 let rec go () =
                   match peek 0 with
                   | None ->
                       fail_at l c "TALK-E-LEX" "unterminated #(...) symbol"
-                  | Some '(' -> incr depth; advance (); go ()
-                  | Some ')' ->
+                  | Some '\'' ->
+                      Buffer.add_char b '\''; advance ();
+                      if !in_str && peek 0 = Some '\'' then begin
+                        Buffer.add_char b '\''; advance ()
+                      end
+                      else in_str := not !in_str;
+                      go ()
+                  | Some '(' when not !in_str ->
+                      incr depth; Buffer.add_char b '('; advance (); go ()
+                  | Some ')' when not !in_str ->
                       advance (); decr depth;
-                      if !depth = 0 then () else go ()
+                      if !depth = 0 then ()
+                      else begin Buffer.add_char b ')'; go () end
                   | Some x -> Buffer.add_char b x; advance (); go ()
                 in
-                incr depth; advance (); go ();
+                advance (); go ();
                 finish (SymTok (Buffer.contents b))
             | Some x when is_ident_first x ->
                 let buf = Buffer.create 16 in
@@ -201,7 +212,24 @@ let tokenize ~path source =
             (match peek 0 with
             | Some x -> advance (); finish (CharTok (Char.code x))
             | None -> fail_at l c "TALK-E-LEX" "character literal needs a character")
-        | _ when is_digit ch -> finish (IntTok (number l c))
+        | '-' when (match peek 1 with Some d -> is_digit d | None -> false)
+            && not (match acc with
+                    | { kind = (IntTok _ | StrTok _ | SymTok _ | CharTok _
+                                  | Ident _ | RParenTok | RBrackTok
+                                  | RBraceTok); _ } :: _ -> true
+                    | _ -> false) ->
+            (* Smalltalk-80: '-' immediately before digits (and not
+               after a value-ending token) starts a negative literal. *)
+            advance ();
+            let n = number l c in
+            if Z.numbits n > 256 then
+              fail_at l c "TALK-E-LEX" "integer literal exceeds 256 bits";
+            finish (IntTok (Z.neg n))
+        | _ when is_digit ch ->
+            let n = number l c in
+            if Z.numbits n > 256 then
+              fail_at l c "TALK-E-LEX" "integer literal exceeds 256 bits";
+            finish (IntTok n)
         | _ when is_ident_first ch ->
             let buf = Buffer.create 16 in
             while (match peek 0 with
