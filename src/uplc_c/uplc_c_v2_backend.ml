@@ -2427,6 +2427,74 @@ and lower_switch ctx value cases k =
           List.fold_left (fun a -> function Some _ -> a + 1 | None -> a) 0 label_tys
         in
         if n_labels < 4 then None
+        else if n_labels >= 16 then begin
+          (* Large switch: dispatch through UPLC Case over a
+             constructor carrying the frame base.  Each arm becomes a
+             separate IR CaseTarget function instead of being inlined
+             into one mega-closure whose first-call JIT compile
+             dominates startup (SNES cpu/spc opcode dispatch).
+             Immediately-applied lambdas would be beta-reduced back
+             into the caller by the IR lowerer, so Case is the
+             outlining vehicle that survives. *)
+          let label_entries =
+            List.fold_left
+              (fun acc i ->
+                match fst (List.nth cases i) with
+                | None -> acc
+                | Some ce ->
+                    let z = canon_z_to_ty ctx.pctx (const_eval ctx.pctx ce) ct in
+                    (z, leaf_of i) :: acc)
+              [] (List.init n (fun i -> i))
+            |> List.rev
+            |> sort_dedup_entries
+          in
+          let n_entries = List.length label_entries in
+          let default_tag = n_entries in
+          let branch_of leaf =
+            let param = fresh "swfb" in
+            let ctx_sw =
+              { ctx with fb = param; break_h = Some (fun () -> k ()) }
+            in
+            let body =
+              match leaf with
+              | None -> k ()
+              | Some li -> lower_block ctx_sw (snd (List.nth cases li)) k
+            in
+            U.Lambda (param, body)
+          in
+          let branches =
+            List.map (fun (_, leaf) -> branch_of leaf) label_entries
+            @ [ branch_of
+                  (match default_idx with
+                   | None -> None
+                   | Some d -> leaf_of d) ]
+          in
+          let constr_of tag = U.Constr (tag, [ var ctx.fb ]) in
+          let rec tag_tree vc = function
+            | [] -> constr_of default_tag
+            | [ (z, tag) ] ->
+                ite (capp U.EqualsInteger [ vc; cint z ]) (constr_of tag)
+                  (constr_of default_tag)
+            | es ->
+                let len = List.length es in
+                let rec split k acc = function
+                  | [] -> (List.rev acc, [])
+                  | ys when k <= 0 -> (List.rev acc, ys)
+                  | y :: tl -> split (k - 1) (y :: acc) tl
+                in
+                let (left, right) = split (len / 2) [] es in
+                let pivot = fst (List.hd right) in
+                ite (lt_int vc (cint pivot)) (tag_tree vc left)
+                  (tag_tree vc right)
+          in
+          let tagged =
+            List.mapi (fun j (z, _) -> (z, j)) label_entries
+          in
+          Some
+            (bind vv (fun var_v ->
+               bind (convert ctx var_v vt ct) (fun vc ->
+                 U.Case (tag_tree vc tagged, branches))))
+        end
         else begin
           let leaf_term_of = function
             | None -> k ()
@@ -2458,8 +2526,14 @@ and lower_switch ctx value cases k =
         end
       end
     with
-    | V2Error _ -> None
-    | Failure _ -> None
+    | V2Error _ ->
+        if Sys.getenv_opt "UPLCC_V2_DEBUG_SWITCH" <> None then
+          Printf.eprintf "switch-fallback V2Error n=%d\n%!" n;
+        None
+    | Failure msg ->
+        if Sys.getenv_opt "UPLCC_V2_DEBUG_SWITCH" <> None then
+          Printf.eprintf "switch-fallback %s n=%d\n%!" msg n;
+        None
   in
   (match binary_t with
    | Some switch_t -> U.Apply (U.Lambda (kk, switch_t), U.Delay (k0 ()))

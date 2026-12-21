@@ -807,6 +807,39 @@ int32_t entry_fn(void){
   return (s == -1 ? 1000 : 0) + (s < 0 ? 100 : 0)
        + (s2 == -1 ? 10 : 0) + (int32_t)(u + 1u);
 }|});
+  ("big_switch_dispatch", {|
+int32_t entry_fn(void){
+  int32_t x = 137;
+  int32_t r = 0;
+  switch (x) {
+    case 0: r = 1; break;
+    case 17: r = 2; break;
+    case 42: r = 3; break;
+    case 99: r = 4; break;
+    case 128: r = 5; break;
+    case 137: r = 6; break;
+    case 200: r = 7; break;
+    case 255: r = 8; break;
+    case 3: r = 10; break;
+    case 7: r = 20; break;
+    case 23: r = 30; break;
+    case 55: r = 40; break;
+    case 71: r = 50; break;
+    case 88: r = 60; break;
+    case 111: r = 70; break;
+    case 150: r = 80; break;
+    case 180: r = 90; break;
+    case 222: r = 100; break;
+    case 240: r = 110; break;
+    case 250: r = 120; break;
+    default: r = 9; break;
+  }
+  switch (x + 100) {
+    case 237: r += 1000; break;
+    default: r += 1; break;
+  }
+  return r;
+}|});
   ("block_extern_global", {|
 int zz_cross;
 int32_t entry_fn(void){
