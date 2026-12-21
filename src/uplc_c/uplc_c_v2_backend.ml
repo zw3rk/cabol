@@ -878,6 +878,17 @@ let float_common_ty pctx a b =
 let rec convert ctx t from to_ty =
   ignore ctx;
   let from = resolve ctx.pctx from and to_ty = resolve ctx.pctx to_ty in
+  (* Identity conversions: canonical terms stay canonical.  Bool is
+     excluded: loads can produce bytes > 1, and normalization to 0/1
+     on bool conversion is observable. *)
+  if from = to_ty
+     && (match from with Int { is_bool = true; _ } -> false | _ -> true)
+  then t
+  else
+  match to_ty with
+  | Ptr _ ->
+      (match from with Ptr _ -> t | _ -> to_u32 t)
+  | _ ->
   (* Float sources: widen/narrow between float widths, or truncate to a
      mathematical integer that the integer arms below then wrap. *)
   let t, from =
@@ -1035,6 +1046,39 @@ let decay_or_load ctx addr ty =
 let call_gen_impl : (gctx -> expr -> expr list -> Loc.t -> U.term * ty) ref =
   ref (fun _ _ _ at -> fail at "internal error: call generator not initialized")
 
+(* Constant folding for literal-only integer expressions.  Division,
+   remainder and shifts are excluded: their backend semantics (traps,
+   count masking) differ from mathematical const_eval on overflow /
+   oversized counts.  Float syntax is excluded likewise. *)
+(* [const_eval] resolves names through enums/globals only, ignoring
+   locals and mutability; folding is therefore restricted to
+   expressions whose names are all enum constants. *)
+let fold_names_ok ctx e =
+  let ok = ref true in
+  walk_expr
+    (fun x ->
+      match x.node with
+      | Name n when not (Hashtbl.mem ctx.pctx.enum_consts n) -> ok := false
+      | _ -> ())
+    e;
+  !ok
+
+let try_const_fold_int ctx e =
+  if has_float_syntax e || not (fold_names_ok ctx e) then None
+  else
+    (try
+       let rty = resolve ctx.pctx (infer_ty ctx e) in
+       match rty with
+       | Int _ ->
+           let z = trunc_z_to_ty (const_eval ctx.pctx e) rty in
+           Some (cint z, rty)
+       | _ -> None
+     with V2Error _ -> None)
+
+let foldable_binary_op op =
+  List.mem op [ "+"; "-"; "*"; "&"; "|"; "^"; "=="; "!="; "<"; "<="; ">"; ">="; "&&"; "||" ]
+
+
 let rec gen_addr ctx e : U.term * ty =
   match e.node with
   | Name n ->
@@ -1124,6 +1168,10 @@ and gen_expr ctx e : U.term * ty =
   | Unary ("*", _) ->
       let addr, ty = gen_addr ctx e in decay_or_load ctx addr ty
   | Unary (op, a) ->
+      (match (if List.mem op [ "-"; "~"; "!"; "+" ]
+              then try_const_fold_int ctx e else None) with
+       | Some r -> r
+       | None ->
       let av, at = gen_expr ctx a in
       (match resolved_ty ctx at with
        | FloatTy bits when op = "-" || op = "+" || op = "!" ->
@@ -1162,11 +1210,31 @@ and gen_expr ctx e : U.term * ty =
               | Int { bits = 32; signed = false; _ } -> to_u32 (capp U.I32Xor [ v; cone_neg1 ])
               | _ -> capp U.I32Xor [ wrap32 v; cone_neg1 ]),
             ct)
-       | _ -> fail e.at ("unsupported unary operator " ^ op)))
+       | _ -> fail e.at ("unsupported unary operator " ^ op))))
   | IncDec (target, delta, is_post) -> incdec_gen ctx target delta is_post e.at
-  | Binary (op, a, b) -> binop_gen ctx op a b e.at
+  | Binary (op, a, b) ->
+      if foldable_binary_op op then
+        (match try_const_fold_int ctx e with
+         | Some r -> r
+         | None -> binop_gen ctx op a b e.at)
+      else binop_gen ctx op a b e.at
   | Assign (op, lhs, rhs) -> assign_gen ctx op lhs rhs e.at
   | Ternary (c, a, b) ->
+      (match (if has_float_syntax c || not (fold_names_ok ctx c) then None
+              else (try Some (const_eval ctx.pctx c) with V2Error _ -> None)) with
+       | Some z ->
+           let chosen = if Z.equal z Z.zero then b else a in
+           let at = infer_ty ctx a and bt = infer_ty ctx b in
+           let common =
+             match resolved_ty ctx at, resolved_ty ctx bt with
+             | (Ptr _) as t, _ -> t
+             | _, ((Ptr _) as t) -> t
+             | FloatTy _, _ | _, FloatTy _ -> float_common_ty ctx.pctx at bt
+             | _ -> common_int_ty ctx.pctx at bt
+           in
+           let vv, vt = gen_expr ctx chosen in
+           (convert ctx vv vt common, common)
+       | None ->
       let cv, _ct = gen_expr ctx c in
       let av, at = gen_expr ctx a in
       let bv, bt = gen_expr ctx b in
@@ -1178,7 +1246,7 @@ and gen_expr ctx e : U.term * ty =
         | _ -> common_int_ty ctx.pctx at bt
       in
       let av' = convert ctx av at common and bv' = convert ctx bv bt common in
-      (bind cv (fun v -> ite (is_zero_bool v) bv' av'), common)
+      (bind cv (fun v -> ite (is_zero_bool v) bv' av'), common))
   | Cast (t, inner) ->
       let t = resolved_ty ctx t in
       (match t with
@@ -1715,6 +1783,12 @@ and ctz32_gen _ctx vterm =
     U.Apply (t, czero))
 
 and builtin_call_gen ctx fname args at =
+  (* [__v2_memcpy] etc. are the optimizer's builtin-internal spellings. *)
+  let fname =
+    if String.starts_with ~prefix:"__v2_" fname
+    then String.sub fname 5 (String.length fname - 5)
+    else fname
+  in
   let need n =
     if List.length args < n then fail at ("too few arguments to " ^ fname)
   in
@@ -2011,6 +2085,78 @@ let lower_decl ctx info k =
                let converted = convert ctx vv vt ty_r in
                bind converted (fun cv -> seq (store_term ctx addr ty_r cv) (k ()))))
 
+(* ---------- switch dispatch helpers ---------- *)
+
+(* Canonical mathematical value of [z] in integer type [ty]: the exact
+   value [convert] produces at runtime for a constant term. *)
+let canon_z_to_ty ctx z ty =
+  match resolve ctx ty with
+  | Int { bits; signed; is_bool } ->
+      if is_bool then (if Z.equal z Z.zero then Z.zero else Z.one)
+      else begin
+        let m = Z.shift_left Z.one bits in
+        let v = Z.erem z m in
+        if signed && Z.compare v (Z.shift_left Z.one (bits - 1)) >= 0
+        then Z.sub v m else v
+      end
+  | Ptr _ ->
+      let m = Z.shift_left Z.one 32 in Z.erem z m
+  | _ -> z
+
+let rec stmt_always_exits (s : stmt) =
+  match s.stmt with
+  | Break | Return _ -> true
+  | Block ss ->
+      (match List.rev ss with s :: _ -> stmt_always_exits s | [] -> false)
+  | Label (_, inner) -> stmt_always_exits inner
+  | If (_, a, Some b) -> stmt_always_exits a && stmt_always_exits b
+  | _ -> false
+
+let stmts_always_exit = function
+  | [] -> false
+  | ss -> stmt_always_exits (List.nth ss (List.length ss - 1))
+
+(* Balanced binary dispatch over sorted (canonical value, leaf term)
+   entries.  The scrutinee term [v] is already converted to the common
+   integer type; leaves compare by equality, internal nodes by [<]. *)
+let binary_dispatch v entries default_term =
+  let rec go = function
+    | [] -> default_term
+    | [ (z, t) ] ->
+        ite (capp U.EqualsInteger [ v; cint z ]) t default_term
+    | es ->
+        let len = List.length es in
+        let rec split k acc = function
+          | [] -> (List.rev acc, [])
+          | ys when k <= 0 -> (List.rev acc, ys)
+          | y :: tl -> split (k - 1) (y :: acc) tl
+        in
+        let (left, right) = split (len / 2) [] es in
+        let pivot = fst (List.hd right) in
+        ite (lt_int v (cint pivot)) (go left) (go right)
+  in
+  go entries
+
+(* Sort (value, payload) pairs by value (stable) and drop duplicates
+   keeping the first payload in source order. *)
+let sort_dedup_entries entries =
+  let indexed = List.mapi (fun i (z, p) -> (z, i, p)) entries in
+  let sorted =
+    List.sort
+      (fun (z1, i1, _) (z2, i2, _) ->
+        let c = Z.compare z1 z2 in if c <> 0 then c else Int.compare i1 i2)
+      indexed
+  in
+  let rec dedup acc = function
+    | [] -> List.rev acc
+    | (z, _, p) :: tl ->
+        (match acc with
+         | (z', _) :: _ when Z.equal z z' -> dedup acc tl
+         | _ -> dedup ((z, p) :: acc) tl)
+  in
+  dedup [] sorted
+
+
 let rec lower_block ctx stmts k =
   match stmts with
   | [] -> k ()
@@ -2033,6 +2179,13 @@ and lower_stmt ctx (s : stmt) k =
   | ExprStmt (Some e) ->
       let v, _ = gen_expr ctx e in seq v (k ())
   | If (cond, yes, no) ->
+      (match (if has_float_syntax cond || not (fold_names_ok ctx cond) then None
+              else (try Some (const_eval ctx.pctx cond) with V2Error _ -> None)) with
+       | Some z ->
+           (match (if Z.equal z Z.zero then no else Some yes) with
+            | Some br -> lower_stmt ctx br k
+            | None -> k ())
+       | None ->
       (* Share the continuation: generating [k] at both branch leaves
          duplicates the whole remaining program at every nested [if]
          (exponential term growth on branchy functions). Bind a delayed
@@ -2047,7 +2200,7 @@ and lower_stmt ctx (s : stmt) k =
       let if_t =
         bind cv (fun vv -> ite (is_zero_bool vv) no_t yes_t)
       in
-      U.Apply (U.Lambda (kk, if_t), U.Delay (k ()))
+      U.Apply (U.Lambda (kk, if_t), U.Delay (k ())))
   | While (cond, body) -> lower_while ctx cond body k
   | DoWhile (body, cond) -> lower_do_while ctx body cond k
   | For (init, cond, step, body) -> lower_for ctx init cond step body k
@@ -2198,23 +2351,104 @@ and lower_switch ctx value cases k =
     let ctx_sw = { ctx with break_h = Some (fun () -> k ()) } in
     lower_block ctx_sw stmts k
   in
-  let switch_t = bind vv (fun var_v ->
-    let rec chain i =
-      if i >= n then
-        (match default_idx with Some d -> fall d | None -> k ())
-      else
-        (match fst (List.nth cases i) with
-         | None -> chain (i + 1)
-         | Some ce ->
-             let kv, kt = gen_expr ctx ce in
-             let ct = common_int_ty ctx.pctx vt kt in
-             let eq =
-               capp U.EqualsInteger [ convert ctx var_v vt ct; convert ctx kv kt ct ]
-             in
-             ite eq (fall i) (chain (i + 1)))
-    in
-    chain 0) in
-  U.Apply (U.Lambda (kk, switch_t), U.Delay (k0 ()))
+  (* Fast path: every case body exits the switch (break/return), so each
+     case is its own leaf and dispatch is a balanced binary search over
+     canonical constant values instead of a linear equality chain with
+     O(n^2) duplicated fall-through suffixes.  Falls back (None) to the
+     linear chain for fall-through bodies or non-constant labels. *)
+  let binary_t =
+    try
+      let is_int_ty t =
+        match resolve ctx.pctx t with Int _ -> true | _ -> false
+      in
+      if not (is_int_ty vt) then None
+      else begin
+        (* effective leaf of case i: own body, or (empty body) the leaf
+           of the next case, or None meaning "fall out of the switch" *)
+        let rec leaf_of i =
+          if i >= n then None
+          else
+            let ss = snd (List.nth cases i) in
+            if ss = [] then leaf_of (i + 1)
+            else if stmts_always_exit ss then Some i
+            else raise_notrace
+                   (Failure "switch case with fall-through body")
+        in
+        let label_tys =
+          List.map
+            (fun (l, _) ->
+              match l with
+              | None -> None
+              | Some ce ->
+                  let kt = infer_ty ctx ce in
+                  if is_int_ty kt then Some (ce, kt) else raise_notrace (Failure "non-int case label"))
+            cases
+        in
+        let ct =
+          List.fold_left
+            (fun acc -> function
+              | None -> acc
+              | Some (_, kt) -> common_int_ty ctx.pctx acc kt)
+            vt label_tys
+        in
+        let n_labels =
+          List.fold_left (fun a -> function Some _ -> a + 1 | None -> a) 0 label_tys
+        in
+        if n_labels < 4 then None
+        else begin
+          let leaf_term_of = function
+            | None -> k ()
+            | Some i ->
+                let ctx_sw = { ctx with break_h = Some (fun () -> k ()) } in
+                lower_block ctx_sw (snd (List.nth cases i)) k
+          in
+          let default_term =
+            match default_idx with
+            | None -> k ()
+            | Some d -> leaf_term_of (leaf_of d)
+          in
+          let entries =
+            List.fold_left
+              (fun acc i ->
+                match fst (List.nth cases i) with
+                | None -> acc
+                | Some ce ->
+                    let z = canon_z_to_ty ctx.pctx (const_eval ctx.pctx ce) ct in
+                    (z, leaf_term_of (leaf_of i)) :: acc)
+              [] (List.init n (fun i -> i))
+            |> List.rev
+          in
+          let entries = sort_dedup_entries entries in
+          Some
+            (bind vv (fun var_v ->
+               bind (convert ctx var_v vt ct) (fun vc ->
+                 binary_dispatch vc entries default_term)))
+        end
+      end
+    with
+    | V2Error _ -> None
+    | Failure _ -> None
+  in
+  (match binary_t with
+   | Some switch_t -> U.Apply (U.Lambda (kk, switch_t), U.Delay (k0 ()))
+   | None ->
+       let switch_t = bind vv (fun var_v ->
+         let rec chain i =
+           if i >= n then
+             (match default_idx with Some d -> fall d | None -> k ())
+           else
+             (match fst (List.nth cases i) with
+              | None -> chain (i + 1)
+              | Some ce ->
+                  let kv, kt = gen_expr ctx ce in
+                  let ct = common_int_ty ctx.pctx vt kt in
+                  let eq =
+                    capp U.EqualsInteger [ convert ctx var_v vt ct; convert ctx kv kt ct ]
+                  in
+                  ite eq (fall i) (chain (i + 1)))
+         in
+         chain 0) in
+       U.Apply (U.Lambda (kk, switch_t), U.Delay (k0 ())))
 
 (* ---------- pc-state-machine lowering (goto/label functions) ---------- *)
 
@@ -2409,18 +2643,57 @@ let lower_pc_mode ctx0 body =
           bind cv (fun vv -> ite (is_zero_bool vv) (rec_call t2) (rec_call t1))
       | PSwitch (v, cmp_entries, def) ->
           let vv, vt = gen_expr ctx_b v in
-          bind vv (fun var_v ->
-            let rec chain = function
-              | [] -> rec_call def
-              | (ce, target) :: rest ->
-                  let kv, kt = gen_expr ctx_b ce in
-                  let ct = common_int_ty ctx_b.pctx vt kt in
-                  let eq =
-                    capp U.EqualsInteger
-                      [ convert ctx_b var_v vt ct; convert ctx_b kv kt ct ]
+          (* Balanced binary dispatch for dense constant switches;
+             linear equality chain otherwise. *)
+          let binary_t =
+            try
+              let is_int_ty t =
+                match resolve ctx_b.pctx t with Int _ -> true | _ -> false
+              in
+              if not (is_int_ty vt) || List.length cmp_entries < 4 then None
+              else begin
+                let label_tys =
+                  List.map (fun (ce, t) -> (ce, t, infer_ty ctx_b ce)) cmp_entries
+                in
+                if not (List.for_all (fun (_, _, kt) -> is_int_ty kt) label_tys)
+                then None
+                else begin
+                  let ct =
+                    List.fold_left
+                      (fun acc (_, _, kt) -> common_int_ty ctx_b.pctx acc kt)
+                      vt label_tys
                   in
-                  ite eq (rec_call target) (chain rest)
-            in chain cmp_entries)
+                  let entries =
+                    sort_dedup_entries
+                      (List.map
+                         (fun (ce, target) ->
+                           (canon_z_to_ty ctx_b.pctx (const_eval ctx_b.pctx ce) ct,
+                            rec_call target))
+                         cmp_entries)
+                  in
+                  Some
+                    (bind vv (fun var_v ->
+                       bind (convert ctx_b var_v vt ct) (fun vc ->
+                         binary_dispatch vc entries (rec_call def))))
+                end
+              end
+            with V2Error _ -> None
+          in
+          (match binary_t with
+           | Some t -> t
+           | None ->
+               bind vv (fun var_v ->
+                 let rec chain = function
+                   | [] -> rec_call def
+                   | (ce, target) :: rest ->
+                       let kv, kt = gen_expr ctx_b ce in
+                       let ct = common_int_ty ctx_b.pctx vt kt in
+                       let eq =
+                         capp U.EqualsInteger
+                           [ convert ctx_b var_v vt ct; convert ctx_b kv kt ct ]
+                       in
+                       ite eq (rec_call target) (chain rest)
+                 in chain cmp_entries))
       | PReturn None ->
           U.Constr (0, [ default_return_value ctx_b; var lfb ])
       | PReturn (Some e) ->
@@ -3013,8 +3286,11 @@ let compile_source_with ?config ~filename ?include_dirs source =
   fresh_counter := 0;
   match parse_source ~filename ?include_dirs source with
   | Error d -> { Cabol_backend.Compile.artifacts = None; diagnostics = [ d ] }
-  | Ok prog ->
+  | Ok prog0 ->
       (try
+         let prog =
+           try Uplc_c_v2_opt.optimize_program prog0 with _ -> prog0
+         in
          let pctx = build_pctx prog in
          let program = build_program_term pctx in
          let text =
