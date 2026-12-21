@@ -1,0 +1,20 @@
+;; Escrow: shootout ABI exact. Datum Constr 0 [Buyer, Seller, Price];
+;; Release = Constr 0 [], Refund = Constr 1 [].
+(module escrow
+  (define-record escrow-datum 0
+    (buyer pkh) (seller pkh) (price lovelace))
+  (define-variant escrow-action
+    (release 0)
+    (refund 1))
+
+  (define-validator escrow spending
+    ((datum escrow-datum) (redeemer escrow-action))
+    (match redeemer
+      ((release)
+       (and (signed-by? (escrow-datum-buyer datum))
+            (>= (paid-to (escrow-datum-seller datum))
+                (escrow-datum-price datum))))
+      ((refund)
+       (and (signed-by? (escrow-datum-seller datum))
+            (>= (paid-to (escrow-datum-buyer datum))
+                (escrow-datum-price datum)))))))

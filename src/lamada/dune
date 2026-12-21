@@ -1,0 +1,12 @@
+(library
+ (name cabol_lamada)
+ (public_name cabol.lamada)
+ (modules (:standard \ lamada_main))
+ (libraries zarith cabol.backend))
+
+(executable
+ (name lamada_main)
+ (public_name lamada)
+ (modules lamada_main)
+ (libraries cabol.lamada cabol.backend cabol.common cabol.kernel cabol.uplc
+   cabol.testing unix yojson))
