@@ -1,0 +1,39 @@
+"Treasury split: SPADA ABI parity. Datum Constr 0 [Pot Lovelace, FeeTarget Pkh,
+Seller Pkh]. Redeemer Release Constr 0 [FeeBps Bps], Refund Constr 1 [Deadline
+PosixTime]. Seller signs on BOTH arms. Release pays seller >= pot - fee where
+fee = pot * feeBps // 10000 (Smalltalk left-to-right: ((pot * feeBps) // 10000)).
+Refund: feeTarget signs and validity starts strictly after deadline."
+Validator subclass: #TreasurySplit
+    instanceVariableNames: ''
+    classVariableNames: ''
+    poolDictionaries: ''
+    category: 'AdaTalk-Examples'!
+
+!TreasurySplit methodsFor: 'validation'!
+validate: datum redeeming: redeemer
+    | tx |
+    tx := self txInfo.
+    (tx signedBy: datum seller) ifFalse: [ ^ false ].
+    ^ redeemer caseOf: {
+        [ #Release ] -> [ :feeBps |
+            (tx paidLovelaceTo: datum seller) >= (datum pot - ((datum pot * feeBps) // 10000)) ].
+        [ #Refund ] -> [ :deadline |
+            ((tx signedBy: datum feeTarget)
+                and: [ tx validityRange startsStrictlyAfter: deadline ]) ] }
+! !
+
+!TreasurySplit methodsFor: 'datum'
+!
+datumSpec
+    ^ (RecordSpec named: #TreasuryDatum tag: 0)
+        field: #pot type: #Lovelace;
+        field: #feeTarget type: #Pkh;
+        field: #seller type: #Pkh;
+        yourself
+!
+redeemerSpec
+    ^ (VariantSpec named: #TreasuryAction)
+        arm: #Release tag: 0 field: #feeBps type: #Bps;
+        arm: #Refund tag: 1 field: #deadline type: #PosixTime;
+        yourself
+! !
