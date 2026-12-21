@@ -1,0 +1,26 @@
+;; Treasury split: SPADA parity. Discriminated redeemer with a
+;; basis-points fee on Release and a deadline on Refund. The seller
+;; must sign on BOTH arms; fee-bps carries a runtime 0..10000 ingress
+;; guard (see lamada_lower deep ingress).
+(module treasury-split
+  (define-record treasury-datum 0
+    (pot lovelace) (fee-target pkh) (seller pkh))
+  (define-variant treasury-action
+    (release 0 (fee-bps basis-points))
+    (refund 1 (deadline posix-time)))
+
+  (define (fee pot bps)
+    (int->lovelace
+      (quotient (* (lovelace->int pot) (bps->int bps)) 10000)))
+
+  (define-validator treasury-split spending
+    ((datum treasury-datum) (redeemer treasury-action))
+    (and (signed-by? (treasury-datum-seller datum))
+         (match redeemer
+           ((release fee-bps)
+            (>= (paid-to (treasury-datum-seller datum))
+                (- (treasury-datum-pot datum)
+                   (fee (treasury-datum-pot datum) fee-bps))))
+           ((refund deadline)
+            (and (signed-by? (treasury-datum-fee-target datum))
+                 (starts-after? deadline)))))))

@@ -1,0 +1,283 @@
+(** Standalone [lamada] CLI: parse|check|compile|eval|run|cost|params-audit. *)
+module D = Cabol_backend.Diagnostic
+module CE = Cabol_backend.Cli_eval
+module Ck = Cabol_lamada.Lamada.Check
+module A = Cabol_lamada.Lamada.Ast
+
+exception Stop of int * string
+
+let stop code message = raise (Stop (code, message))
+
+let read_file path =
+  try In_channel.with_open_bin path In_channel.input_all
+  with Sys_error msg -> stop 1 ("cannot read " ^ path ^ ": " ^ msg)
+
+let print_diags ds = List.iter (fun d -> prerr_endline (D.to_string d)) ds
+
+type opts = {
+  file : string;
+  level : Cabol_common.Optimization_level.t;
+  output : string option;
+  datum : string option;
+  redeemer : string option;
+  context : string option;
+  params : string option;
+  json : bool;
+  pluc : bool;
+  emit_flat : bool;
+  debug_labels : bool;
+}
+
+let parse_level = function
+  | "0" -> Cabol_common.Optimization_level.O0
+  | "1" -> Cabol_common.Optimization_level.O1
+  | "2" -> Cabol_common.Optimization_level.O2
+  | "3" -> Cabol_common.Optimization_level.O3
+  | other -> stop 2 ("invalid optimization level " ^ other)
+
+let parse_args args =
+  let level = ref Cabol_common.Optimization_level.O3 in
+  let output = ref None in
+  let datum = ref None in
+  let redeemer = ref None in
+  let context = ref None in
+  let params = ref None in
+  let json = ref false in
+  let pluc = ref false in
+  let emit_flat = ref false in
+  let debug_labels = ref false in
+  let file = ref None in
+  let rec go = function
+    | [] -> ()
+    | "--" :: rest ->
+        List.iter
+          (fun t ->
+            match !file with
+            | None -> file := Some t
+            | Some _ -> stop 2 ("unexpected argument " ^ t))
+          rest
+    | ("-O0" | "-O1" | "-O2" | "-O3") as t :: rest ->
+        level := parse_level (String.sub t 2 1);
+        go rest
+    | "-O" :: v :: rest -> level := parse_level v; go rest
+    | "--no-optimize" :: rest -> level := Cabol_common.Optimization_level.O0; go rest
+    | ("-o" | "--output") :: v :: rest -> output := Some v; go rest
+    | "-o" :: [] -> stop 2 "-o needs a value"
+    | "--datum" :: v :: rest -> datum := Some v; go rest
+    | "--redeemer" :: v :: rest -> redeemer := Some v; go rest
+    | "--context" :: v :: rest -> context := Some v; go rest
+    | "--params" :: v :: rest -> params := Some v; go rest
+    | "--pluc" :: rest -> pluc := true; go rest
+    | "--json" :: rest -> json := true; go rest
+    | "--emit-flat" :: rest -> emit_flat := true; go rest
+    | "--emit-uplc" :: rest -> go rest
+    | "--source-map" :: rest -> go rest
+    | "--debug-labels" :: rest -> debug_labels := true; go rest
+    | t :: rest when String.length t > 9 && String.sub t 0 9 = "--params=" ->
+        params := Some (String.sub t 9 (String.length t - 9));
+        go rest
+    | t :: rest when String.length t > 8 && String.sub t 0 8 = "--datum=" ->
+        datum := Some (String.sub t 8 (String.length t - 8));
+        go rest
+    | t :: rest when String.length t > 11 && String.sub t 0 11 = "--redeemer=" ->
+        redeemer := Some (String.sub t 11 (String.length t - 11));
+        go rest
+    | t :: rest when String.length t > 10 && String.sub t 0 10 = "--context=" ->
+        context := Some (String.sub t 10 (String.length t - 10));
+        go rest
+    | t :: rest when String.length t > 2 && String.sub t 0 2 = "-O" ->
+        level := parse_level (String.sub t 2 (String.length t - 2));
+        go rest
+    | t :: rest when String.length t > 3 && String.sub t 0 3 = "-o=" ->
+        output := Some (String.sub t 3 (String.length t - 3));
+        go rest
+    | t :: _ when String.length t > 0 && t.[0] = '-' ->
+        stop 2 ("unknown flag " ^ t)
+    | t :: rest -> (
+        match !file with
+        | None -> file := Some t; go rest
+        | Some _ -> stop 2 ("unexpected argument " ^ t))
+  in
+  go args;
+  {
+    file = (match !file with Some f -> f | None -> stop 2 "expected FILE");
+    level = !level;
+    output = !output;
+    datum = !datum;
+    redeemer = !redeemer;
+    context = !context;
+    params = !params;
+    json = !json;
+    pluc = !pluc;
+    emit_flat = !emit_flat;
+    debug_labels = !debug_labels;
+  }
+
+let sidecar_of opts =
+  match opts.params with
+  | None -> None
+  | Some p -> Some (p, read_file p)
+
+let compile_opts opts =
+  let source = read_file opts.file in
+  match
+    Cabol_lamada.Lamada.compile_source ~requested_optimization:opts.level
+      ~debug_labels:opts.debug_labels
+      ?params_sidecar:(sidecar_of opts) ~path:opts.file source
+  with
+  | Ok outcome ->
+      print_diags outcome.Cabol_backend.Compile.diagnostics;
+      (match outcome.Cabol_backend.Compile.artifacts with
+      | Some a -> a
+      | None -> stop 1 "compilation produced no artifact")
+  | Error ds -> print_diags ds; stop 1 "compilation failed"
+
+let inputs_of opts =
+  let parse_opt = function
+    | None -> None
+    | Some s -> (
+        match CE.parse_data s with
+        | Ok d -> Some d
+        | Error e -> stop 2 e)
+  in
+  {
+    CE.datum = parse_opt opts.datum;
+    redeemer = parse_opt opts.redeemer;
+    context = parse_opt opts.context;
+  }
+
+let usage () =
+  prerr_endline
+    "Usage:\n\
+    \  lamada parse|check FILE [--json]\n\
+    \  lamada compile FILE [-o OUT] [-O0|-O1|-O2|-O3] [--params SIDECAR.json] [--emit-flat]\n\
+    \  lamada eval|run|cost FILE [--datum DATA] [--redeemer DATA] [--context DATA] [--pluc] [--params SIDECAR.json]\n\
+    \  lamada params-audit FILE\n\
+    \  lamada --version"
+
+let main () =
+  match Array.to_list Sys.argv with
+  | _ :: ("parse" as _sub) :: rest ->
+      let opts = parse_args rest in
+      let source = read_file opts.file in
+      (match Cabol_lamada.Lamada.parse_source ~path:opts.file source with
+      | Error ds -> print_diags ds; 1
+      | Ok p ->
+          let text = Cabol_lamada.Lamada.Pp.program_to_string p in
+          if opts.json then begin
+            print_endline
+              (Yojson.Safe.to_string
+                 (`Assoc [ ("ok", `Bool true); ("pretty", `String text) ]));
+            0
+          end else begin
+            print_string text;
+            0
+          end)
+  | _ :: "check" :: rest ->
+      let opts = parse_args rest in
+      let source = read_file opts.file in
+      let (ds, ck) = Cabol_lamada.Lamada.check_source ~path:opts.file source in
+      print_diags ds;
+      if D.has_error ds then 1
+      else begin
+        (match ck with
+        | Some ck ->
+            Printf.printf "%s (%s) ok\n" ck.Ck.ck_name
+              (Cabol_lamada.Lamada.Check.purpose_name
+                 ck.Ck.ck_validator.Ck.v_purpose)
+        | None -> print_endline "ok");
+        0
+      end
+  | _ :: "params-audit" :: rest ->
+      let opts = parse_args rest in
+      let source = read_file opts.file in
+      let (ds, ck) = Cabol_lamada.Lamada.check_source ~path:opts.file source in
+      print_diags ds;
+      (match ck with
+      | None -> 1
+      | Some ck ->
+          List.iter
+            (fun (n, t, _) ->
+              Printf.printf "(%s : %s)\n" n (A.string_of_ty t))
+            ck.Ck.ck_params;
+          0)
+  | _ :: "compile" :: rest ->
+      let opts = parse_args rest in
+      let art = compile_opts opts in
+      let text =
+        if opts.emit_flat then
+          (match CE.flat_bytes_gated ~target:Cabol_backend.Backend_config.Cardano_uplc_v3 art with
+          | Some bytes -> Bytes.to_string bytes
+          | None -> stop 1 "artifact cannot be encoded as Flat")
+        else art.Cabol_backend.Backend_artifacts.uplc_text
+      in
+      (match opts.output with
+      | None -> output_string stdout text; 0
+      | Some path ->
+          (try Out_channel.with_open_bin path (fun oc -> output_string oc text)
+           with Sys_error msg -> stop 1 ("cannot write " ^ path ^ ": " ^ msg));
+          Printf.printf "stamp=%s ok\n"
+            (Cabol_backend.Backend_artifacts.cli_stamp_of_option
+               art.Cabol_backend.Backend_artifacts.residual_mode);
+          0)
+  | _ :: (("eval" | "run") as sub) :: rest ->
+      let opts = parse_args rest in
+      let art = compile_opts opts in
+      let inp = inputs_of opts in
+      if opts.pluc then begin
+        (match CE.pluc_evaluate art inp with
+        | Ok r ->
+            output_bytes stdout r.Cabol_backend.Pluc_process.stdout;
+            output_bytes stderr r.Cabol_backend.Pluc_process.stderr;
+            (match r.Cabol_backend.Pluc_process.status with
+            | Cabol_backend.Pluc_process.Exited 0 -> 0
+            | _ -> 1)
+        | Error e -> stop 1 e)
+      end else begin
+        let ev = CE.evaluate art inp in
+        List.iter print_endline (CE.run_outcome_lines sub ev);
+        if Cabol_backend.Eval_reference.is_unit_success ev then 0
+        else if Cabol_backend.Eval_reference.is_unsupported ev then 3
+        else 1
+      end
+  | _ :: "cost" :: rest ->
+      let opts = parse_args rest in
+      let art = compile_opts opts in
+      let inp = inputs_of opts in
+      let cpu_mem =
+        if opts.pluc || inp.CE.context <> None || inp.CE.datum <> None
+           || inp.CE.redeemer <> None then begin
+          (match CE.pluc_evaluate art inp with
+          | Ok r ->
+              (match r.Cabol_backend.Pluc_process.status with
+              | Cabol_backend.Pluc_process.Exited 0 -> ()
+              | _ -> stop 1 "evaluation failed while measuring cost");
+              let out =
+                Bytes.to_string r.Cabol_backend.Pluc_process.stdout
+                ^ Bytes.to_string r.Cabol_backend.Pluc_process.stderr
+              in
+              Option.map
+                (fun c -> (c.Cabol_backend.Pluc_process.cpu, c.Cabol_backend.Pluc_process.mem))
+                (Cabol_backend.Pluc_process.cost_line_of_output out)
+          | Error e -> stop 1 e)
+        end else None
+      in
+      List.iter print_endline (CE.cost_lines ?cpu_mem art);
+      0
+  | _ :: ("version" | "--version" | "-v") :: _ ->
+      print_endline "lamada 0.1.0 (language_id=lamada)";
+      0
+  | _ :: ("help" | "--help" | "-h") :: _ -> usage (); 0
+  | _ -> usage (); 2
+
+let () =
+  let code =
+    try main ()
+    with
+    | Stop (code, message) -> prerr_endline ("lamada: " ^ message); code
+    | Sys_error message -> prerr_endline ("lamada: " ^ message); 1
+    | Unix.Unix_error (error, call, path) ->
+        Printf.eprintf "lamada: %s %S: %s\n" call path (Unix.error_message error);
+        1
+  in
+  exit code

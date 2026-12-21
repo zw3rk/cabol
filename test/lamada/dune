@@ -1,0 +1,8 @@
+(tests
+ (names test_lamada_parse test_lamada_expand test_lamada_check
+        test_lamada_lower)
+ (modules test_lamada_parse test_lamada_expand test_lamada_check
+          test_lamada_lower)
+ (libraries cabol.lamada cabol.backend cabol.common cabol.kernel cabol.uplc
+   ounit2 unix zarith yojson)
+ (action (setenv OUNIT_RUNNER sequential (run %{test}))))

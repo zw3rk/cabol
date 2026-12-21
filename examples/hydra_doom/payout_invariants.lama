@@ -1,0 +1,35 @@
+;; Hydra DOOM payout invariants: exact hydra_doom_schema.json ABI.
+;; MatchDatum constr 0 with state : MatchState (variant arms 0-5);
+;; SettlementRedeemer StartMatch 0, SubmitCheckpoint 1,
+;; SettleWinner 2 [Winner_Pkh, Winner_Payout, Fee_Payout],
+;; AbortRefund 3 [].
+(module payout-invariants
+  (define-enum match-state
+    (lobby 0) (ready 1) (active 2) (disputed 3) (settled 4) (aborted 5))
+  (define-record match-datum 0
+    (match-id bytes) (wad-hash bytes) (player1 pkh) (player2 pkh)
+    (pot-lovelace int) (state match-state) (last-gametic int)
+    (last-mem-hash bytes))
+  (define-variant settlement-redeemer
+    (start-match 0 (wad-hash bytes))
+    (submit-checkpoint 1 (new-gametic int) (new-mem-hash bytes))
+    (settle-winner 2 (winner-pkh pkh) (winner-payout lovelace)
+                   (fee-payout lovelace))
+    (abort-refund 3))
+
+  (define-validator payout-invariants spending
+    ((datum match-datum) (redeemer settlement-redeemer))
+    (and (match (match-datum-state datum)
+           ((active) #t)
+           ((_ whole) #f))
+         (match redeemer
+           ((settle-winner winner-pkh winner-payout fee-payout)
+            (and (signed-by? winner-pkh)
+                 (>= (paid-to winner-pkh) winner-payout)
+                 (= (+ winner-payout fee-payout)
+                    (int->lovelace (match-datum-pot-lovelace datum)))))
+           ((abort-refund)
+            (or (signed-by? (match-datum-player1 datum))
+                (signed-by? (match-datum-player2 datum))))
+           ((start-match wad-hash) #f)
+           ((submit-checkpoint new-gametic new-mem-hash) #f)))))
