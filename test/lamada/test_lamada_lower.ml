@@ -657,6 +657,64 @@ let test_r2_surgical _ =
   | Error ds ->
       assert_failure (String.concat "; " (List.map D.to_string ds)))
 
+let test_r3_surgical _ =
+  (* R3-CRIT-1a: macro expanding to a ledger atom inside a value def
+     must not hang; b is tx/fee, so (>= b 0) holds. *)
+  let arts =
+    compile_src ~path:"r3a.lama"
+      {| (module r3a (define-syntax-rule (fee) tx/fee) (define b (fee))
+           (define-validator r3a spending ((datum data) (redeemer data)) (>= b 0))) |}
+  in
+  check_case ~label:"macro tx/fee value def accept" arts arts.Cabol_backend.Backend_artifacts.uplc_text
+    ~data:(simple_ctx ()) ~accept:true;
+  (* R3-CRIT-1b: macro-introduced SDefRef of a top-level value def
+     shadowed by a local binder resolves definition-site (10 + 99). *)
+  let arts2 =
+    compile_src ~path:"r3b.lama"
+      {| (module r3b (define a 10) (define-syntax-rule (use-a) a)
+           (define b (let ((a 99)) (+ a (use-a))))
+           (define-validator r3b spending ((datum data) (redeemer data)) (= b 109))) |}
+  in
+  check_case ~label:"macro SDefRef shadowed a=109 accept" arts2 arts2.Cabol_backend.Backend_artifacts.uplc_text
+    ~data:(simple_ctx ()) ~accept:true;
+  let arts2_bad =
+    compile_src ~path:"r3b2.lama"
+      {| (module r3b2 (define a 10) (define-syntax-rule (use-a) a)
+           (define b (let ((a 99)) (+ a (use-a))))
+           (define-validator r3b2 spending ((datum data) (redeemer data)) (= b 198))) |}
+  in
+  check_case ~label:"macro SDefRef shadowed a=198 reject" arts2_bad arts2_bad.Cabol_backend.Backend_artifacts.uplc_text
+    ~data:(simple_ctx ()) ~accept:false;
+  (* R3-CRIT-2a: user's signed-by? called from a value def wins over
+     the builtin even with no signatories. *)
+  let hex0_28 = "0x" ^ String.make 56 '0' in
+  let src3 =
+    "(module r3c (define (signed-by? (p pkh)) #t) (define a (signed-by? "
+    ^ hex0_28
+    ^ ")) (define-validator r3c spending ((datum data) (redeemer data)) a))"
+  in
+  let arts3 = compile_src ~path:"r3c.lama" src3 in
+  check_case ~label:"user signed-by? from value def accept unsigned" arts3 arts3.Cabol_backend.Backend_artifacts.uplc_text
+    ~data:(simple_ctx ()) ~accept:true;
+  (* R3-CRIT-2b: user's length called from a value def wins over the
+     builtin list-length (pre-fix: CIR-E-TYPE crash). *)
+  let arts4 =
+    compile_src ~path:"r3d.lama"
+      {| (module r3d (define (length (x int)) (+ x 1)) (define a (length 10))
+           (define-validator r3d spending ((datum data) (redeemer data)) (= a 11))) |}
+  in
+  check_case ~label:"user length from value def accept" arts4 arts4.Cabol_backend.Backend_artifacts.uplc_text
+    ~data:(simple_ctx ()) ~accept:true;
+  (* unify self-TVar: (= x x) inside a helper must not be a bogus
+     recursive-type error, and must evaluate. *)
+  let arts5 =
+    compile_src ~path:"r3e.lama"
+      {| (module r3e (define (g x) (if (= x x) (+ x 1) 0))
+           (define-validator r3e spending ((datum data) (redeemer data)) (= (g 41) 42))) |}
+  in
+  check_case ~label:"self-eq helper accept" arts5 arts5.Cabol_backend.Backend_artifacts.uplc_text
+    ~data:(simple_ctx ()) ~accept:true
+
 let () =
   run_test_tt_main
     ("lamada_lower" >:::
@@ -674,4 +732,5 @@ let () =
        "HIGH-1 shadowing semantics" >:: test_high1_semantics;
        "MED-3 parenthesised collections" >:: test_med3_parenthesised;
        "round-2 surgical eval==pluc" >:: test_r2_surgical;
+       "round-3 surgical eval==pluc" >:: test_r3_surgical;
      ])

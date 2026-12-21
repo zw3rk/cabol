@@ -22,6 +22,7 @@ type lctx = {
   ck : Lamada_check.checked;
   counter : int ref;
   fns : IR.fn_decl list ref;
+  top_vals : (string * env_entry) list ref;
 }
 
 let fresh lctx prefix =
@@ -114,22 +115,20 @@ and lower_ident lctx env sx n =
       IR.EReject (wire_of_sx lctx sx, "lamada: function used as value", (sp_of sx))
   | None -> lower_0ary lctx sx n
 
-and lower_defref lctx env sx n =
+and lower_defref lctx _env sx n =
   (* definition-site: resolve top-level values/params only; local
-     binders in [env] never capture a definition-site reference. *)
-  (match lookup env n with
-   | Some (LTopVal { ir; _ }) -> Some ir
-   | _ -> None)
-  |> (fun top_val ->
-       match top_val with
-       | Some ir -> ir
-       | None -> (
-           match lookup (param_env lctx) n with
-           | Some (LVar { ir; _ }) -> ir
-           | _ -> (
-               match top_value_entry lctx n with
-               | Some ir -> ir
-               | None -> lower_0ary lctx sx n)))
+     binders in [env] never capture a definition-site reference.
+     Top-level values already lowered onto [lctx.top_vals] (R3-CRIT-1)
+     win first, so a macro-introduced SDefRef of a value def shadowed
+     by a local binder still resolves to the top-level value. Never
+     re-invoke lowering of value defs here. *)
+  match List.assoc_opt n !(lctx.top_vals) with
+  | Some (LTopVal { ir; _ }) -> ir
+  | Some _ -> lower_0ary lctx sx n
+  | None -> (
+      match lookup (param_env lctx) n with
+      | Some (LVar { ir; _ }) -> ir
+      | _ -> lower_0ary lctx sx n)
 
 and lower_0ary lctx sx n =
   let sp = (sp_of sx) in
@@ -203,26 +202,37 @@ and topo_value_defs lctx =
   List.iter visit defs;
   List.rev !done_ref
 
-and top_value_entry lctx n =
-  match lookup (top_value_env lctx) n with
-  | Some (LTopVal { ir; _ }) -> Some ir
-  | _ -> None
-
-and top_value_env lctx =
-  (* Thread each lowered value def into the environment for the next
-     one (NEW-CRIT-4): [env] accumulates params plus every value def
-     lowered so far in topological order, so chained definitions
-     [(define a 10) (define b (+ a 1))] and references via [SDefRef]
-     resolve. *)
+and top_fn_env lctx =
+  (* All non-value-def top-level functions as [LTopFn], on top of
+     [param_env] (R3-CRIT-2): the same seeding [program_of_checked]
+     uses for the validator body, so calls from value-def RHSs to
+     user functions shadowing builtins/accessors dispatch to [ECall]. *)
   List.fold_left
-    (fun e (f : Lamada_check.fn_info) ->
+    (fun e (g : Lamada_check.fn_info) ->
+      if is_value_def_fn g then e
+      else (g.Lamada_check.fn_name, LTopFn (fn_ir_name g.Lamada_check.fn_name)) :: e)
+    (param_env lctx) lctx.ck.Lamada_check.ck_fns
+
+and populate_top_vals lctx =
+  (* Lower each top-level value def ONCE, in topological order, onto
+     [lctx.top_vals] (R3-CRIT-1). Each RHS is lowered in an environment
+     of the value defs already populated plus [top_fn_env], so chained
+     definitions [(define a 10) (define b (+ a 1))] resolve while a
+     macro-introduced [SDefRef] to a ledger atom or a shadowed name
+     falls through [lower_defref] to [param_env]/[lower_0ary] instead
+     of recursing back into value-def lowering. *)
+  List.iter
+    (fun (f : Lamada_check.fn_info) ->
       match f.Lamada_check.fn_value_lambda with
       | Some rhs ->
-          (f.Lamada_check.fn_name,
-           LTopVal { ty = wire lctx f.Lamada_check.fn_ret; ir = lower_expr lctx e rhs; raw = None })
-          :: e
-      | None -> e)
-    (param_env lctx) (topo_value_defs lctx)
+          let env = !(lctx.top_vals) @ top_fn_env lctx in
+          let ir = lower_expr lctx env rhs in
+          lctx.top_vals :=
+            (f.Lamada_check.fn_name,
+             LTopVal { ty = wire lctx f.Lamada_check.fn_ret; ir; raw = None })
+            :: !(lctx.top_vals)
+      | None -> ())
+    (topo_value_defs lctx)
 
 and lower_form lctx env sx h args =
   match name_of h with
@@ -1034,7 +1044,9 @@ and lower_call_named lctx env sx n h args =
         IR.EReject (wire_of_sx lctx sx, "lamada: unbound function " ^ n, sp)
 
 and is_top_fn lctx n =
-  List.exists (fun f -> f.Lamada_check.fn_name = n) lctx.ck.Lamada_check.ck_fns
+  List.exists
+    (fun f -> f.Lamada_check.fn_name = n && not (is_value_def_fn f))
+    lctx.ck.Lamada_check.ck_fns
 
 and builtin_dispatch_names_lower =
   (* Mirrors [builtin_dispatch_names] in lamada_check.ml exactly (NEW-HIGH-1):
@@ -1798,7 +1810,7 @@ let build_fns lctx =
               (pn, LVar { ty; ir = IR.EVar (v, f.Lamada_check.fn_span); raw = None }) :: e)
             env f.Lamada_check.fn_params params_ir
         in
-        let env = List.fold_left (fun e (n,entry) -> if List.mem_assoc n e then e else (n,entry)::e) env (top_value_env lctx) in
+        let env = List.fold_left (fun e (n,entry) -> if List.mem_assoc n e then e else (n,entry)::e) env !(lctx.top_vals) in
         let body_ir = lower_body lctx env f.Lamada_check.fn_body in
         {
           IR.fn_name = fn_ir_name f.Lamada_check.fn_name;
@@ -1812,9 +1824,10 @@ let build_fns lctx =
   decls
 
 let rec program_of_checked ck =
-  let lctx = { ck; counter = ref 0; fns = ref [] } in
+  let lctx = { ck; counter = ref 0; fns = ref []; top_vals = ref [] } in
   let v = ck.Lamada_check.ck_validator in
   let sp0 = ck.Lamada_check.ck_span in
+  populate_top_vals lctx;
   let fns = build_fns lctx in
   let base_env = param_env lctx in
   let env_with_top =
@@ -1825,7 +1838,7 @@ let rec program_of_checked ck =
            if is_value_def_fn g then e
            else (g.Lamada_check.fn_name, LTopFn (fn_ir_name g.Lamada_check.fn_name)) :: e)
          base_env ck.Lamada_check.ck_fns)
-      (top_value_env lctx)
+      !(lctx.top_vals)
   in
   (* Build core with explicit datum/redeemer lets so ingress guards use
      atoms. *)

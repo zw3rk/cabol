@@ -125,6 +125,7 @@ let rec occurs id t =
 let rec unify sp a b =
   let a = prune a and b = prune b in
   match (a, b) with
+  | TVar (i, _), TVar (j, _) when i = j -> ()
   | TVar (i, r), t -> if not (occurs i t) then r := t else refuse "LAMA-E-TYPE" sp "recursive type"
   | t, TVar (j, r) -> if not (occurs j t) then r := t else refuse "LAMA-E-TYPE" sp "recursive type"
   | TInt, TInt | TBool, TBool | TBytes, TBytes | THash32, THash32

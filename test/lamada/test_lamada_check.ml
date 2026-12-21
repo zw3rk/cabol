@@ -445,6 +445,21 @@ let test_r2_regressions _ =
   assert_bool "cycle error on record line (line 2)"
     (List.exists (fun d -> match d.Cabol_backend.Diagnostic.primary with Some sp -> sp.Cabol_backend.Diagnostic.line_start = 2 | None -> false) ds)
 
+let test_r3_regressions _ =
+  (* R3-CRIT-1a: macro expanding to a ledger atom inside a value def
+     (pre-fix: infinite recursion / hang in top_value_env) *)
+  ok_src ("(module t (define-syntax-rule (fee) tx/fee) (define b (fee)) (define-validator t spending ((datum data) (redeemer data)) (>= b 0)))");
+  (* R3-CRIT-1b: macro SDefRef of a shadowed top-level value def *)
+  ok_src ("(module t (define a 10) (define-syntax-rule (use-a) a) (define b (let ((a 99)) (+ a (use-a)))) (define-validator t spending ((datum data) (redeemer data)) (= b 109)))");
+  (* R3-CRIT-2: user fns shadowing builtins, called from value defs
+     (ok_src also lowers with zero fallback rejects) *)
+  ok_src ("(module t (define (signed-by? (p pkh)) #t) (define a (signed-by? " ^ hex28 '0' ^ ")) (define-validator t spending ((datum data) (redeemer data)) a))");
+  ok_src ("(module t (define (length (x int)) (+ x 1)) (define a (length 10)) (define-validator t spending ((datum data) (redeemer data)) (= a 11)))");
+  (* unify self-TVar guard: no bogus recursive-type errors *)
+  ok_src ("(module t (define (g x) (if (= x x) (+ x 1) 0)) (define-validator t spending ((datum data) (redeemer data)) (= (g 1) 2)))");
+  ok_src ("(module t (define (g x) (+ (if #t x x) 1)) (define-validator t spending ((datum data) (redeemer data)) (= (g 1) 2)))");
+  ok_src ("(module t (define a (f 1)) (define (f (x int)) (+ x 1)) (define-validator t spending ((datum data) (redeemer data)) (= a 2)))")
+
 let () =
   run_test_tt_main
     ("lamada_check" >:::
@@ -466,4 +481,5 @@ let () =
        "HIGH-6 nominal safety" >:: test_high6_nominal;
        "MED/LOW regressions" >:: test_med_low;
        "round-2 surgical regressions" >:: test_r2_regressions;
+       "round-3 surgical regressions" >:: test_r3_regressions;
      ])
