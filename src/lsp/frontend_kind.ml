@@ -55,6 +55,15 @@ let extension = function
 
 let of_language_id (id : string) : frontend option =
   let id = String.lowercase_ascii (String.trim id) in
+  (* Aliases: Turbo native sends [objuplc]/[uplc] where the canonical
+     ids are [obj-uplc]/[uplc-c]; accept both spellings so untitled
+     buffers route by languageId instead of falling back to CABOL. *)
+  let id =
+    match id with
+    | "objuplc" -> "obj-uplc"
+    | "uplc" -> "uplc-c"
+    | _ -> id
+  in
   List.find_opt (fun f -> language_id f = id) all
 
 (** Dispatch by file name/extension. Unknown extensions default to

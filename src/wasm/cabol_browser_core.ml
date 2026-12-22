@@ -1,4 +1,4 @@
-(** Unified 7-language browser engine core (v0.5.0 Lane C Part 2).
+(** Unified 13-language browser engine core (v0.5.0 Lane C Part 2).
 
     Pure dispatch logic shared by the browser bundle
     ([Cabol_browser_worker], js_of_ocaml) and the native harness
@@ -6,8 +6,9 @@
     No [Js] dependency lives here, so the JSON-RPC dispatcher is
     verified natively and in Node.js through the same code path.
 
-    One JSON API across all seven languages ([cabol], [pascard],
-    [adabasic], [cardalog], [karda], [cardaql], [uplc-c]):
+    One JSON API across all thirteen languages ([cabol], [pascard],
+    [adabasic], [cardalog], [karda], [cardaql], [uplc-c], [spada],
+    [forthano], [lamada], [linada], [adatalk], [obj-uplc]):
 
     - [compile]  -> [{ok, uplc, sourceMap, flatBytes, diagnostics}]
     - [check]    -> [{ok, diagnostics, symbols}]

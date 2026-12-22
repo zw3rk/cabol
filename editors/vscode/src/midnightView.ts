@@ -2,7 +2,7 @@
  * "Show Generated Midnight" command — opens the LSP-compiled Midnight
  * artifacts for the active document in a side-by-side view, and wires
  * selection-sync from the Midnight IR panel back to the source
- * (any of the twelve CABOL-family languages).
+ * (any of the thirteen CABOL-family languages).
  *
  * The LSP server exposes the compile via
  *   workspace/executeCommand("cabol.compileToMidnight", uri)
@@ -569,7 +569,7 @@ export function registerMidnightView(
       const sourceUri = resolveSourceUri(arg);
       if (!sourceUri) {
         vscode.window.showInformationMessage(
-          'cabol.showGeneratedMidnight: active editor must be one of the twelve CABOL-family source files',
+          'cabol.showGeneratedMidnight: active editor must be one of the thirteen CABOL-family source files',
         );
         return;
       }
@@ -598,7 +598,7 @@ export function registerMidnightView(
         const sourceUri = resolveSourceUri(arg);
         if (!sourceUri) {
           vscode.window.showInformationMessage(
-            'cabol.showGeneratedMidnightArtifact: active editor must be one of the twelve CABOL-family source files',
+            'cabol.showGeneratedMidnightArtifact: active editor must be one of the thirteen CABOL-family source files',
           );
           return;
         }

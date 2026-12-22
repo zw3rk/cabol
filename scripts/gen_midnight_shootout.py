@@ -566,8 +566,8 @@ footer code{color:#fff}
       <div>
         <span class="cl-kick">The shootout</span>
         <p class="cl-h">Nine compilers, four workloads, <mark>zero estimated metrics</mark></p>
-        <p class="cl-dek">5 CABOL-family languages + <code>compactc</code> + 3 reference compilers (9 rows) — not nine CABOL languages; the CABOL family itself has thirteen languages — all thirteen (CABOL, PasCard, AdaBasic, CardaLog, Karda, CardaQL, uplC, SPADA, Forthano, LamAda, LinAda, AdaTalk, Obj-uplC) now target Midnight ZKIR via <code>&lt;lang&gt; midnight</code> and source target selectors, the eight newest on the Boolean Checked route (Privacy/Map/Bounded-vector stay on the five originals); the eight new frontends are verified offline through <code>Cabol_midnight.Backend</code>, while live proving parity below covers the five original family compilers.</p>
-        <p class="cl-dek">The CABOL family (<b>CABOL, PasCard, AdaBasic, CardaLog, Karda</b>) is measured by real
+        <p class="cl-dek">5 CABOL-family languages + <code>compactc</code> + 3 reference compilers (9 measured rows) — not nine CABOL languages; the CABOL family itself has thirteen languages — all thirteen (CABOL, PasCard, AdaBasic, CardaLog, Karda, CardaQL, uplC, SPADA, Forthano, LamAda, LinAda, AdaTalk, Obj-uplC) now target Midnight ZKIR via <code>&lt;lang&gt; midnight</code> and source target selectors, the eight newest on the Boolean Checked route (Privacy/Map/Bounded-vector stay on the five originals); the eight new frontends are verified offline through <code>Cabol_midnight.Backend</code>, while live proving parity below covers the five original family compilers.</p>
+        <p class="cl-dek">The CABOL family (<b>CABOL, PasCard, AdaBasic, CardaLog, Karda</b> — the live-proving rows) is measured by real
           compiler and <code>zkir</code> executions in <code>comparison/midnight-bench/</code>, with live
           Compact (<code>compactc</code>) compiles per workload, live
           proof-adapter <code>prove-and-verify</code> attempts per vector, and MinoCrab / Damp / Moriarty
@@ -575,7 +575,7 @@ footer code{color:#fff}
         <p class="cl-acts"><a class="btn acc" href="#metrics">Hi-scores ▼</a><a class="btn" href="#proving">Live proving ▼</a><a class="btn ink" href="./index.html">← Back to cabol.dev</a></p>
       </div>
       <aside class="tally" aria-labelledby="tallyH">
-        <div class="mn-badge" aria-hidden="true"><i>Side B</i><b>Midnight</b><i>ZKIR target</i></div>
+        <div class="mn-badge" aria-hidden="true"><i>Side B</i><b>Midnight</b><i>ZKIR target · 13 of 13</i></div>
         <div class="tally-h"><span>This issue's numbers</span><h2 id="tallyH">Scorecard</h2></div>
         <div class="kpis" id="kpi-row"></div>
       </aside>

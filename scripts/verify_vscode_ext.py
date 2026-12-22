@@ -15,6 +15,7 @@ Exit code 0 means every checked property holds.
 import argparse
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -65,6 +66,7 @@ def load_json(path, label):
 
 
 def validate_manifest(ext_dir):
+    repo = os.path.dirname(os.path.dirname(os.path.abspath(ext_dir)))
     pkg_path = os.path.join(ext_dir, "package.json")
     pkg = load_json(pkg_path, "package.json")
     if pkg is None:
@@ -80,7 +82,27 @@ def validate_manifest(ext_dir):
         entry = langs.get(lang_id)
         check(entry is not None, f"language {lang_id!r} contributed")
         if entry:
-            check(ext in entry.get("extensions", []), f"{lang_id} registers {ext}")
+            if lang_id == "obj-uplc":
+                # .m is firstLine-only: registering the extension would
+                # hijack stock Objective-C/MATLAB .m files (VS Code ORs
+                # extensions with firstLine on collision).
+                check(ext not in entry.get("extensions", []),
+                      "obj-uplc does not register .m extension (firstLine only)")
+                first = entry.get("firstLine", "")
+                check(bool(first), "obj-uplc registers a firstLine matcher")
+                examples = sorted(
+                    os.path.join(repo, "examples", "obj_uplc", n)
+                    for n in os.listdir(os.path.join(repo, "examples", "obj_uplc"))
+                    if n.endswith(".m"))
+                examples.append(os.path.join(
+                    repo, "examples", "hydra_doom", "payout_invariants.m"))
+                for ex in examples:
+                    with open(ex, encoding="utf-8") as fh:
+                        first_line = fh.readline().rstrip("\n")
+                    check(re.search(first, first_line) is not None,
+                          f"obj-uplc firstLine matches {os.path.relpath(ex, repo)} line 1")
+            else:
+                check(ext in entry.get("extensions", []), f"{lang_id} registers {ext}")
             cfg = entry.get("configuration", "")
             cfg_path = os.path.join(ext_dir, cfg.lstrip("./"))
             check(cfg_path != ext_dir and os.path.isfile(cfg_path), f"{lang_id} language-configuration present ({cfg or 'none'})")
@@ -157,7 +179,7 @@ VSIXMANIFEST = """<?xml version="1.0" encoding="UTF-8"?>
   <Metadata>
     <Identity Language="en-US" Id="cabol-vscode" Version="{version}" Publisher="zw3rk pte ltd"/>
     <DisplayName>CABOL Language Support</DisplayName>
-    <Description xml:space="preserve">Language support for CABOL, PasCard, AdaBasic, CardaLog, Karda, CardaQL, and uplC</Description>
+    <Description xml:space="preserve">Language support for CABOL, PasCard, AdaBasic, CardaLog, Karda, CardaQL, uplC, SPADA, Forthano, LamAda, LinAda, AdaTalk, and Obj-uplC</Description>
   </Metadata>
   <Installation>
     <InstallationTarget Id="Microsoft.VisualStudio.Code"/>

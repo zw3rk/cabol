@@ -6,7 +6,8 @@
 ## Release packaging (0.9.0)
 
 Portable static release binaries (cabol, pascard, adabasic, cardalog,
-karda, cardaql, uplcc, spada, cabol-dap — nine binaries) are built hermetically from `.#cabol-static`
+karda, cardaql, uplcc, spada, forthano, lamada, linada, adatalk, objuplc,
+cabol-dap — fourteen binaries) are built hermetically from `.#cabol-static`
 (`pluc` overridden with `path:./nix/no-pluc`; Darwin binaries link only
 `/usr/lib` system libraries, Linux binaries are fully static):
 
@@ -335,8 +336,9 @@ them, including the McCormick basis-points conservation proof.)
 
 ### Unified family CLI
 
-All eight installed binaries — `cabol`, `pascard`, `adabasic`, `cardalog`,
-`karda`, `cardaql`, `uplcc`, `spada` — share one subcommand vocabulary. Flags are order-independent:
+All thirteen installed binaries — `cabol`, `pascard`, `adabasic`, `cardalog`,
+`karda`, `cardaql`, `uplcc`, `spada`, `forthano`, `lamada`, `linada`, `adatalk`,
+`objuplc` — share one subcommand vocabulary. Flags are order-independent:
 they may appear before or after the positional `FILE` on every subcommand.
 
 | Subcommand | Behaviour |
@@ -357,7 +359,7 @@ karda   cost contract.karda -O3 --datum d87980
 cabol   compile contract.cabol -O3 --unchecked ledger-context -o out.uplc --source-map
 ```
 
-`blaster` and `test` are the same kind of subcommand on all six binaries.
+`blaster` and `test` are the same kind of subcommand on all thirteen binaries.
 Flags may precede or follow `FILE`. The Blaster theorem surfaces and the
 full flag list are under
 [Blaster theorem verification](#blaster-theorem-verification).
@@ -373,7 +375,7 @@ documented there and in each frontend's test suite
 (`test/testing/test_testing.ml`).
 
 The browser engine (`src/wasm/`, `nix develop .#wasm`) compiles the same
-five frontends to a `js_of_ocaml` worker bundle with compile, check,
+thirteen frontends to a `js_of_ocaml` worker bundle with compile, check,
 eval, test, and DAP surfaces behind one `postMessage` protocol:
 
 ```bash
@@ -392,17 +394,17 @@ Legacy exception: `cabol run FILE` with no inputs (and no `--`) still shells
 out to `pluc` as before. `--datum=HEX` equals `--datum HEX`. Karda also
 accepts `--map-output MAP` as the explicit spelling of the source-map path.
 
-### Eight-language editor support (LSP + debugger)
+### Thirteen-language editor support (LSP + debugger)
 
 The VS Code extension (`editors/vscode/`, version `0.9.0`) registers all
-eight languages
-(`.cabol`, `.pascard`, `.abas`, `.clog`, `.karda`, `.upql`, `.upc`, `.ada` — SPADA) with grammars and
+thirteen languages
+(`.cabol`, `.pascard`, `.abas`, `.clog`, `.karda`, `.upql`, `.upc`, `.ada`, `.4th`, `.lama`, `.lina`, `.atalk`, `.m` — Obj-uplC, matched by first line) with grammars and
 the unified `cabol-lsp` server (diagnostics, hover, symbols,
 go-to-definition, completion, semantic tokens, folding, live UPLC
 side-view). Set `cabol.server.path` if `cabol-lsp` is not on `PATH`.
 
 `cabol-dap` is the shared Debug Adapter Protocol server: it compiles
-any of the eight languages in memory at `-O1` by default (`optLevel`
+any of the thirteen languages in memory at `-O1` by default (`optLevel`
 0–3 in the launch configuration), then runs a steppable CEK machine
 over the in-tree reference evaluator with source-mapped breakpoints
 (`verified` with the exact resolved line), `continue`/`next`/
@@ -415,7 +417,7 @@ variable name. Launch fields: `program` (source path), optional
 `datum`/`redeemer`/`context` (Plutus Data CBOR hex, folded into a
 synthetic spending ScriptContext like `run`), `optLevel`,
 `stopOnEntry`, and `unchecked` check-class names. The extension
-registers the `cabol` debugger for all eight languages; set
+registers the `cabol` debugger for all thirteen languages; set
 `cabol.dap.path` (default `cabol-dap`) if it is not on `PATH`.
 End-to-end protocol transcripts live in `test/dap/`.
 

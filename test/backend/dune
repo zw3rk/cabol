@@ -407,4 +407,4 @@
 (test
  (name test_diagnostic_p1)
  (modules test_diagnostic_p1)
- (libraries cabol.backend cabol.cardaql cabol.forthano cabol.spada cabol.linada cabol.lamada cabol.uplc_c cabol.adatalk ounit2))
+ (libraries cabol.backend cabol.cardaql cabol.forthano cabol.spada cabol.linada cabol.lamada cabol.uplc_c cabol.adatalk cabol.obj_uplc ounit2))

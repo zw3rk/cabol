@@ -590,12 +590,12 @@ def main():
     check("SHOOTOUT provenance names all measured CLIs",
           "uplcc/cardaql/spada/forthano/lamada/linada/adatalk/objuplc compile -O3" in index)
     obj_expect = {
-        "vesting": ({"fee": "13118", "cpu": "4597493", "mem": "24867", "bytes": "252"},
-                    {"fee": "9535", "cpu": "5459948", "mem": "18116", "bytes": "178"}),
+        "vesting": ({"fee": "13030", "cpu": "4597493", "mem": "24867", "bytes": "252"},
+                    {"fee": "9447", "cpu": "5459948", "mem": "18116", "bytes": "178"}),
         "escrow": ({"fee": "20089", "cpu": "7923949", "mem": "38567", "bytes": "387"},
                    {"fee": "15237", "cpu": "8036313", "mem": "29839", "bytes": "288"}),
-        "minting": ({"fee": "15095", "cpu": "5707156", "mem": "30289", "bytes": "288"},
-                    {"fee": "12425", "cpu": "7056878", "mem": "24267", "bytes": "233"}),
+        "minting": ({"fee": "14854", "cpu": "5210281", "mem": "27488", "bytes": "287"},
+                    {"fee": "12357", "cpu": "6656003", "mem": "22066", "bytes": "237"}),
         "treasury_split": ({"fee": "28637", "cpu": "9103330", "mem": "42640", "bytes": "574"},
                            {"fee": "19100", "cpu": "8194451", "mem": "29476", "bytes": "376"}),
         "auction": ({"fee": "91443", "cpu": "23187473", "mem": "88659", "bytes": "1918"},

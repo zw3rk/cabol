@@ -123,22 +123,22 @@ def main():
                tw_, th_, name, ext, accent, f_name, f_ext)
 
     # bottom copy (left of the burst)
-    d.text((50, 492), "13 LANGUAGES → UPLC (PLUTUS V3)", font=f_bottom, fill=INK, anchor="lt")
-    d.text((50, 540), "cabol.dev · turbo.cabol.dev · @angerman", font=f_small, fill=INK, anchor="lt")
-    d.text((50, 568), "COBOL · Pascal · BASIC · Prolog · APL/K · SQL-92 · C · SPARK/Ada",
+    d.text((50, 486), "13 LANGUAGES → UPLC (PLUTUS V3)", font=f_bottom, fill=INK, anchor="lt")
+    d.text((50, 534), "cabol.dev · turbo.cabol.dev · @angerman", font=f_small, fill=INK, anchor="lt")
+    d.text((50, 562), "COBOL · Pascal · BASIC · Prolog · APL/K · SQL-92 · C · SPARK/Ada",
            font=f_small, fill=INK, anchor="lt")
-    d.text((50, 592), "Forth · Scheme · linear ownership · Smalltalk-80 · Objective-C", font=f_small, fill=INK, anchor="lt")
+    d.text((50, 586), "Forth · Scheme · linear ownership · Smalltalk-80 · Objective-C", font=f_small, fill=INK, anchor="lt")
 
     # crimson starburst badge, bottom-right, clear of the floppy rows
-    cx, cy = 1042, 542
+    cx, cy = 1042, 534
     pts = []
     for k in range(28):
-        r = 74 if k % 2 == 0 else 58
+        r = 66 if k % 2 == 0 else 52
         a = k * math.pi / 14 + 0.11
         pts.append((cx + r * math.cos(a), cy + r * math.sin(a)))
     d.polygon(pts, fill=HOT, outline=INK)
     centered(d, cx, cy - 28, "13", font("black", 40), (255, 255, 255))
-    centered(d, cx, cy + 18, "LANGUAGES", font("black", 15), (255, 255, 255))
+    centered(d, cx, cy + 18, "LANGUAGES", font("black", 14), (255, 255, 255))
 
     img.save(OUT, optimize=True)
     print(f"wrote {OUT} {img.size[0]}x{img.size[1]} {OUT.stat().st_size} bytes")

@@ -1,5 +1,5 @@
 (** Wave P1 diagnostic UX regressions for CardaQL, Forthano, SPADA,
-    LinAda, LamAda, uplC and AdaTalk: expected/found rendering,
+    LinAda, LamAda, uplC, AdaTalk and Obj-uplC: expected/found rendering,
     related spans, suggestions, and banned-jargon absence. *)
 
 open OUnit2
@@ -12,6 +12,7 @@ module LM = Cabol_lamada.Lamada
 module UC = Cabol_uplc_c.Uplc_c
 module V2P = Cabol_uplc_c.Uplc_c_v2_parse
 module AT = Cabol_adatalk.Adatalk
+module OU = Cabol_obj_uplc.Obj_uplc
 
 let contains hay needle =
   let n = String.length needle and h = String.length hay in
@@ -473,6 +474,48 @@ let test_adatalk_unclosed_block _ =
   assert_bool "related opener" (d.D.related <> []);
   no_jargon ds
 
+(* ---------------- Obj-uplC ---------------- *)
+
+let ou_wrap body =
+  "@record VestingDatum { Pkh beneficiary; PosixTime deadline; }\n"
+  ^ "@opaque OpaqueRedeemer;\n"
+  ^ "@validator(spending) Vesting\n"
+  ^ "@implementation Vesting\n"
+  ^ "- (Bool)validate:(VestingDatum)datum redeeming:(OpaqueRedeemer)redeemer {\n"
+  ^ "  TxInfo tx = [self txInfo];\n"
+  ^ body
+  ^ "  return true;\n}\n@end\n"
+
+let ou_check src = fst (OU.check_source ~path:"t.m" src)
+
+let test_objuplc_selector_suggestion _ =
+  let ds =
+    ou_check (ou_wrap "  require([tx isSignedByy:datum.beneficiary]);\n")
+  in
+  let d = find_code "OU-E-SEL" ds in
+  assert_contains d.D.message "did you mean 'isSignedBy:'" "selector suggestion";
+  (match d.D.help with
+   | Some h -> assert_contains h "Available: isSignedBy:" "selectors listed"
+   | None -> assert_failure "selector help missing");
+  no_jargon ds
+
+let test_objuplc_type_expected_found _ =
+  let ds = ou_check (ou_wrap "  Int x = \"hello\";\n") in
+  let d = find_code "OU-E-TYPE" ds in
+  assert_contains d.D.message "expected Int, found Bytes" "type expected/found";
+  no_jargon ds
+
+let test_objuplc_parse_expected_found _ =
+  let ds =
+    ou_check
+      ("@record VestingDatum { Pkh beneficiary; PosixTime deadline; }\n"
+       ^ "@validator(spending) Vesting\n"
+       ^ "@implementation Vesting {\n  return true;\n@end\n")
+  in
+  let d = find_code "OU-E-PARSE" ds in
+  assert_contains d.D.message "expected '-'" "parser expected token";
+  no_jargon ds
+
 let tests =
   "diagnostic_p1" >::: [
     "cardaql where expected/found" >:: test_cardaql_where_expected_found;
@@ -505,6 +548,9 @@ let tests =
     "adatalk selector suggestion" >:: test_adatalk_selector_suggestion;
     "adatalk arg expected/found" >:: test_adatalk_arg_expected_found;
     "adatalk unclosed block" >:: test_adatalk_unclosed_block;
+    "objuplc selector suggestion" >:: test_objuplc_selector_suggestion;
+    "objuplc type expected/found" >:: test_objuplc_type_expected_found;
+    "objuplc parse expected token" >:: test_objuplc_parse_expected_found;
   ]
 
 let () = run_test_tt_main tests

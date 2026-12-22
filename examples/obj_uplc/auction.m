@@ -1,4 +1,4 @@
-// English auction (CU-005 shootout ABI): datum Constr 0 [seller,
+// Obj-uplC: English auction (CU-005 shootout ABI): datum Constr 0 [seller,
 // policy, token, minBid, deadline, top]; top = SomeBid(Bid) @0 /
 // NoBid @1; redeemer PlaceBid(bidder, amount) @0 / CloseAuction @1.
 // PlaceBid continues the state in exactly one funded script output

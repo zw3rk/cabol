@@ -22,7 +22,7 @@ type origin =
 (** Source span; mirrors [Cabol_common.Ast.loc] without forcing an AST dep
     on every diagnostic consumer.
 
-    Canonical column/line convention for the whole 12-language family
+    Canonical column/line convention for the whole 13-language family
     (Wave P0): [line_start]/[line_end] are **1-based**;
     [col_start]/[col_end] are **0-based** and half-open
     ([col_start] <= [col_end]; a zero-width span has

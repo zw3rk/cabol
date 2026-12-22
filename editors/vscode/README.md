@@ -2,9 +2,9 @@
 
 This extension provides comprehensive language support for the CABOL language family in Visual Studio Code, enabling a modern IDE experience for blockchain smart contract development.
 
-## Supported languages (12)
+## Supported languages (13)
 
-All twelve CABOL-family languages are registered with syntax highlighting, snippets and LSP/DAP wiring:
+All thirteen CABOL-family languages are registered with syntax highlighting, snippets and LSP/DAP wiring:
 
 | Language | File extension | Language id |
 | --- | --- | --- |
@@ -20,9 +20,9 @@ All twelve CABOL-family languages are registered with syntax highlighting, snipp
 | LamAda | `.lama` | `lamada` |
 | LinAda | `.lina` | `linada` |
 | AdaTalk | `.atalk` | `adatalk` |
-| Obj-uplC | `.m` (first line `@validator/@record/...`) | `obj-uplc` |
+| Obj-uplC | `.m` (first line `// Obj-uplC` or `@validator`/`@record`/...) | `obj-uplc` |
 
-The `.m` extension collides globally with stock Objective-C/MATLAB; the Obj-uplC contribution therefore also carries a `firstLine` matcher `^\s*@(validator|record|variant|opaque|params|target)\b`, so plain `.m` files without an Obj-uplC directive on the first line stay with the stock grammars. To force Obj-uplC for a file, set the language to `obj-uplc` explicitly.
+The `.m` extension collides globally with stock Objective-C/MATLAB; the Obj-uplC contribution therefore registers **no** `.m` extension and matches by `firstLine` only: `^\s*(//\s*Obj-uplC\b|@(validator|record|variant|opaque|params|target)\b)`. Plain `.m` files without an Obj-uplC marker on the first line stay with the stock grammars. To force Obj-uplC for a file, set the language to `obj-uplc` explicitly.
 
 The language server is the single `cabol-lsp` binary for all thirteen languages; the step-through debugger is `cabol-dap` over the compiled UPLC source maps.
 

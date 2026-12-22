@@ -82,7 +82,8 @@ let has_tests s = s.cases <> []
 
 let known_fields =
   [ "redeemer"; "deadline"; "beneficiary"; "signatory"; "signatories";
-    "lovelace"; "fee"; "validity-lower"; "validity-upper"; "validity"; "value" ]
+    "lovelace"; "fee"; "validity-lower"; "validity-upper"; "validity"; "value";
+    "pot"; "fee-target"; "seller"; "redeemer-tag" ]
 
 let normalize_field f =
   let f = String.lowercase_ascii (String.trim f) in
@@ -363,8 +364,8 @@ let parse_core_stmt s =
     else Some (CExpect (parse_expect_body rest)))
   else fail (Printf.sprintf "unknown test statement %S" s)
 
-let int_fields = [ "redeemer"; "deadline"; "lovelace"; "fee"; "validity-lower"; "validity-upper" ]
-let hash_fields = [ "beneficiary"; "signatory" ]
+let int_fields = [ "redeemer"; "deadline"; "lovelace"; "fee"; "validity-lower"; "validity-upper"; "pot"; "redeemer-tag" ]
+let hash_fields = [ "beneficiary"; "signatory"; "fee-target"; "seller" ]
 
 let validate_var (name, kind) =
   if not (known_field name) then fail (Printf.sprintf "unknown generated field %S" name);

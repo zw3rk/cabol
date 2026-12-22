@@ -12,7 +12,7 @@ open Lsp.Types
 
 (* ── File enumeration ────────────────────────────────────────────── *)
 
-(** Recursively enumerate every source file of the five LSP
+(** Recursively enumerate every source file of the thirteen LSP
     languages under [root]. Skips common build / vendor
     directories so we don't drown in node_modules / _build / .git. *)
 let find_source_files root =
@@ -44,7 +44,7 @@ let find_source_files root =
   !out
 
 (** Backwards-compatible name: every [.cabol] file under [root]
-    (the five-language enumeration above includes them). *)
+    (the thirteen-language enumeration above includes them). *)
 let find_cabol_files root =
   List.filter
     (fun p -> Filename.check_suffix p ".cabol")

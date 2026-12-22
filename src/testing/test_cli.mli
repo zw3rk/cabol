@@ -1,4 +1,4 @@
-(** Shared [<lang> test FILE] plumbing for all five binaries:
+(** Shared [<lang> test FILE] plumbing for all thirteen binaries:
     uniform argument parsing (flags before or after [FILE]),
     test-block extraction/stripping, one compile through the real
     frontend pipeline, and the shared [Test_runner].

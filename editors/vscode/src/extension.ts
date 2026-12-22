@@ -13,7 +13,7 @@ let client: LanguageClient;
 let statusBarItem: vscode.StatusBarItem;
 
 /** Multi-language DAP adapter (`cabol-dap`): one adapter serves all
- * five CABOL-family languages. The configured `cabol.dap.path` wins;
+ * thirteen CABOL-family languages. The configured `cabol.dap.path` wins;
  * otherwise a workspace test build is preferred when present. */
 class CabolDebugAdapterDescriptorFactory implements vscode.DebugAdapterDescriptorFactory {
     constructor(private readonly extensionPath: string) {}
@@ -158,7 +158,7 @@ export async function activate(context: vscode.ExtensionContext) {
         },
     };
 
-    // Client options — one unified cabol-lsp server serves all twelve
+    // Client options — one unified cabol-lsp server serves all thirteen
     // languages; the server dispatches by languageId/extension.
     const clientOptions: LanguageClientOptions = {
         documentSelector: [
@@ -179,7 +179,7 @@ export async function activate(context: vscode.ExtensionContext) {
         outputChannel: outputChannel,
         traceOutputChannel: outputChannel,
         synchronize: {
-            fileEvents: vscode.workspace.createFileSystemWatcher('**/*.{cabol,pascard,abas,clog,karda,upql,upc,ada,4th,lama,lina,atalk}')
+            fileEvents: vscode.workspace.createFileSystemWatcher('**/*.{cabol,pascard,abas,clog,karda,upql,upc,ada,4th,lama,lina,atalk,m}')
         },
         initializationOptions,
     };

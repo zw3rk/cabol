@@ -932,6 +932,33 @@ check-spada: spada ## spada check every examples/spada/*.ada + Hydra DOOM payout
 	done
 	@echo OK
 
+.PHONY: objuplc
+objuplc: ## Build the objuplc CLI (public_name objuplc)
+	@dune build src/obj_uplc/obj_uplc_main.exe
+	@echo "Built: _build/default/src/obj_uplc/obj_uplc_main.exe"
+
+.PHONY: test-objuplc examples-objuplc check-objuplc
+test-objuplc: ## Run Obj-uplC suites (parse/check/lower)
+	@echo "Running Obj-uplC tests (test/obj_uplc)..."
+	@OUNIT_RUNNER=sequential dune build -j 1 @test/obj_uplc/runtest --force
+
+examples-objuplc: objuplc ## Compile every examples/obj_uplc/*.m + Hydra DOOM payout via objuplc CLI
+	@echo "Compiling examples/obj_uplc/ ..."
+	@for f in examples/obj_uplc/*.m examples/hydra_doom/payout_invariants.m; do \
+		base=$$(basename "$$f"); \
+		echo "  $$f -> /tmp/objuplc_ex_$${base}.uplc"; \
+		dune exec -- objuplc compile "$$f" \
+		  -o "/tmp/objuplc_ex_$${base}.uplc" || exit 1; \
+	done
+	@echo OK
+
+check-objuplc: objuplc ## objuplc check every examples/obj_uplc/*.m + Hydra DOOM payout
+	@echo "Checking Obj-uplC examples..."
+	@for f in examples/obj_uplc/*.m examples/hydra_doom/payout_invariants.m; do \
+		dune exec -- objuplc check "$$f" || exit 1; \
+	done
+	@echo OK
+
 .PHONY: test-pascard-corpus-records
 test-pascard-corpus-records: ## Mechanically check every PasCard corpus record (B3a checker)
 	@timeout 900 python3 scripts/test/pascard/check_corpus_records.py

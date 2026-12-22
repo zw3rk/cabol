@@ -1,4 +1,4 @@
-// Vesting: shootout ABI exact. Datum Constr 0 [beneficiary, deadline];
+// Obj-uplC: Vesting: shootout ABI exact. Datum Constr 0 [beneficiary, deadline];
 // any redeemer. Strictly after deadline, the beneficiary must sign.
 @record VestingDatum { Pkh beneficiary; PosixTime deadline; }
 @opaque OpaqueRedeemer;

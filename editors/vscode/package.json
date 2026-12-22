@@ -1,7 +1,7 @@
 {
   "name": "cabol-vscode",
   "displayName": "CABOL Language Support",
-  "description": "Language support for CABOL, PasCard, AdaBasic, CardaLog, Karda, CardaQL, uplC, SPADA, Forthano, LamAda, LinAda, and AdaTalk (Cardano smart-contract languages)",
+  "description": "Language support for CABOL, PasCard, AdaBasic, CardaLog, Karda, CardaQL, uplC, SPADA, Forthano, LamAda, LinAda, AdaTalk, and Obj-uplC (Cardano smart-contract languages)",
   "version": "0.9.0",
   "publisher": "zw3rk pte ltd",
   "engines": {
@@ -91,9 +91,7 @@
         "id": "cardaql",
         "aliases": [
           "CardaQL",
-          "cardaql",
-          "uplc-c",
-          "spada"
+          "cardaql"
         ],
         "extensions": [
           ".upql"
@@ -104,8 +102,7 @@
         "id": "uplc-c",
         "aliases": [
           "uplC",
-          "uplc-c",
-          "spada"
+          "uplc-c"
         ],
         "extensions": [
           ".upc"
@@ -174,10 +171,7 @@
           "obj-uplc",
           "objuplc"
         ],
-        "extensions": [
-          ".m"
-        ],
-        "firstLine": "^\\s*@(validator|record|variant|opaque|params|target)\\b",
+        "firstLine": "^\\s*(//\\s*Obj-uplC\\b|@(validator|record|variant|opaque|params|target)\\b)",
         "configuration": "./obj-uplc-language-configuration.json"
       }
     ],
@@ -275,7 +269,7 @@
             "properties": {
               "program": {
                 "type": "string",
-                "description": "Source file (.cabol/.pascard/.abas/.clog/.karda/.upql/.upc/.ada/.4th/.lama/.lina/.atalk) to compile in memory and debug",
+                "description": "Source file (.cabol/.pascard/.abas/.clog/.karda/.upql/.upc/.ada/.4th/.lama/.lina/.atalk/.m) to compile in memory and debug",
                 "default": "${file}"
               },
               "datum": {
@@ -426,7 +420,7 @@
         "cabol.midnightView.sourceToMidnightSync": {
           "type": "boolean",
           "default": false,
-          "description": "When a Midnight IR side-view is open, moving the cursor in any of the twelve CABOL-family sources reveals the first midnight-ir location that maps back to that source line."
+          "description": "When a Midnight IR side-view is open, moving the cursor in any of the thirteen CABOL-family sources reveals the first midnight-ir location that maps back to that source line."
         },
         "cabol.inlayHints.pic": {
           "type": "boolean",

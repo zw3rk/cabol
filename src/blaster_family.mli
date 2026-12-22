@@ -8,11 +8,11 @@
     delegates to [Blaster_scaffold_internal.generate_with_prep_fuel],
     so [CabolBlaster/{Spec,Prepared,Obligations,Theorems,Diagnostics,
     Optimize}.lean], [artifacts/*], [manifest.json] and [README.md]
-    are emitted by exactly one generator for all five languages.
+    are emitted by exactly one generator for all thirteen languages.
     CABOL's own route ([Blaster_gen.generate_with_prep_fuel]) is
     untouched, keeping its outputs byte-identical. *)
 
-(** The five family languages. *)
+(** The thirteen family languages. *)
 type language =
   | Cabol
   | Pascard

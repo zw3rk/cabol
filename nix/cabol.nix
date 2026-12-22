@@ -1,5 +1,5 @@
-# The twelve compiler executables (CABOL, PasCard, AdaBasic, CardaLog,
-# Karda, CardaQL, uplC, SPADA, Forthano, LamAda, LinAda, AdaTalk) plus
+# The thirteen compiler executables (CABOL, PasCard, AdaBasic, CardaLog,
+# Karda, CardaQL, uplC, SPADA, Forthano, LamAda, LinAda, AdaTalk, Obj-uplC) plus
 # cabol-lsp and cabol-dap, and their Midnight product closure. Usable
 # outside a source checkout.
 { lib, pkgs, ocamlPackages, makeWrapper, bash, python3, midnightTools, midnightRuntime }:
@@ -27,7 +27,7 @@ ocamlPackages.buildDunePackage {
   ] ++ [ secp256k1Static ];
   # The five original public compilers share the same native Midnight runtime and tools.
   # Keep unrelated project tools outside this installed product closure.
-  # Build all twelve compiler executables (plus cabol-dap/cabol-lsp) with the release
+  # Build all thirteen compiler executables (plus cabol-dap/cabol-lsp) with the release
   # profile. Release builds ignore every CABOL_DEBUG_* diagnostic/behaviour
   # knob (see src/common/debug_env.mli), so the installed compilers are pure
   # functions of their inputs. Other project tools have separate workflows

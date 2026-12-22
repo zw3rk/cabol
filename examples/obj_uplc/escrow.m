@@ -1,4 +1,4 @@
-// Escrow: shootout ABI exact. Datum Constr 0 [buyer, seller, price];
+// Obj-uplC: Escrow: shootout ABI exact. Datum Constr 0 [buyer, seller, price];
 // Release @0 signed by buyer paying seller >= price; Refund @1 signed
 // by seller paying buyer >= price.
 @record EscrowDatum { Pkh buyer; Pkh seller; Lovelace price; }

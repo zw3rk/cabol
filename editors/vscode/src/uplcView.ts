@@ -269,7 +269,7 @@ export function registerUplcView(
       const editor = vscode.window.activeTextEditor;
       if (!editor || !SOURCE_LANGUAGE_IDS.has(editor.document.languageId)) {
         vscode.window.showInformationMessage(
-          'cabol.showGeneratedUplc: active editor must be one of the twelve CABOL-family source files',
+          'cabol.showGeneratedUplc: active editor must be one of the thirteen CABOL-family source files',
         );
         return;
       }

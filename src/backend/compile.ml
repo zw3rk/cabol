@@ -147,7 +147,7 @@ let language_id_of (input : Backend_input.t) : string option =
 let ir_sibling_language_ids =
   [
     "pascard"; "adabasic"; "cardalog"; "karda"; "cardaql"; "uplc-c";
-    "spada"; "forthano"; "lamada"; "linada"; "adatalk";
+    "spada"; "forthano"; "lamada"; "linada"; "adatalk"; "obj-uplc";
   ]
 
 let data_roundtrips_for = function

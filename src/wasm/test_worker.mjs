@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Node smoke test for the unified 12-language browser engine
+// Node smoke test for the unified 13-language browser engine
 // (v0.5.0 Lane C Part 2, src/wasm).
 //
 // Loads the js_of_ocaml bundle built by

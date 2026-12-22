@@ -1,7 +1,8 @@
 # CABOL browser engine (`src/wasm`)
 
-One engine for all five languages — `cabol`, `pascard`, `adabasic`,
-`cardalog`, `karda` — running entirely in the browser (or Node.js)
+One engine for all thirteen languages — `cabol`, `pascard`, `adabasic`,
+`cardalog`, `karda`, `cardaql`, `uplc-c`, `spada`, `forthano`, `lamada`,
+`linada`, `adatalk`, `obj-uplc` — running entirely in the browser (or Node.js)
 through the same OCaml pipeline as the native compilers:
 source → parser/AST → CPS → `compile_from_cps` → UPLC with `uplc.map`.
 
@@ -22,7 +23,7 @@ default shell never needs a JS toolchain.
 | `browser_stubs.js` | JS implementations/stubs for the C primitives the bundle cannot link, plus the `cabol_crypto.wasm` provider hooks (see “Browser crypto”). |
 | `crypto_wasm/cabol_crypto.c` + `build.sh` | Standalone zero-import Wasm crypto module over blst/libsecp256k1/HACL\*/digestif-C, built to `cabol_crypto.wasm` by a `dune` rule under `--profile=browser` (optional `wasm-opt -Os` step). |
 | `crypto_wasm/test_crypto_wasm.mjs` | Direct Node test of `cabol_crypto.wasm` (149 checks, zero imports). |
-| `test_worker.mjs` | Node smoke test over the built bundle for all five languages, plus full Plutus V3/PV11 crypto parity via `evalUplc`. |
+| `test_worker.mjs` | Node smoke test over the built bundle for all thirteen languages, plus full Plutus V3/PV11 crypto parity via `evalUplc`. |
 | `dune` | Library, browser executable (profile-gated), explicit `js_of_ocaml` / `wasm_of_ocaml` bundle rules, native harness. |
 
 ## Build
@@ -241,7 +242,7 @@ against `pluc`).
 Final built sizes (serial `-j 1` build, `wasm-opt -Os` applied):
 `cabol_crypto.wasm` is 1,725,218 bytes and `cabol_browser_worker.bc.js`
 is 4,791,129 bytes (`_build/default/src/wasm/`). Test counts at this
-revision: `test_worker.mjs` passes all 146 checks (all five languages
+revision: `test_worker.mjs` passes all 146 checks (all thirteen languages
 plus the 69-case PV11 crypto section, valid and invalid), the direct
 `crypto_wasm/test_crypto_wasm.mjs` passes 149/149 checks with zero
 imports, and natively `test_eval_crypto_parity.exe` passes 10/10 and
@@ -279,7 +280,7 @@ nix develop .#wasm -c node src/wasm/test_worker.mjs
 
 This builds nothing; build the bundle first (above). The test loads
 `_build/default/src/wasm/cabol_browser_worker.bc.js` (override with
-`CABOL_BROWSER_BUNDLE`), then for each of the five languages checks:
+`CABOL_BROWSER_BUNDLE`), then for each of the thirteen languages checks:
 `compile` (UPLC + source map + `flatBytes`), `check` (valid and
 invalid/located diagnostics), `eval` (verdict + cpu/mem), `test`
 (passing inline unit/property tests, and a buggy property that must

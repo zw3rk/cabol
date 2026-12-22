@@ -1,6 +1,7 @@
-(** Unified 7-language dispatch seam — see the [.mli]. CABOL is
+(** Unified 13-language dispatch seam — see the [.mli]. CABOL is
     delegated to its existing modules; the sibling frontends
-    (PasCard, AdaBasic, CardaLog, Karda, CardaQL, uplC) are served here
+    (PasCard, AdaBasic, CardaLog, Karda, CardaQL, uplC, SPADA, Forthano,
+    LamAda, LinAda, AdaTalk, Obj-uplC) are served here
     through their real parse/check/lower routes. *)
 
 include Frontend_kind

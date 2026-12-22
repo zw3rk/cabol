@@ -1,4 +1,4 @@
-// Hydra DOOM payout invariants: exact ABI parity with
+// Obj-uplC: Hydra DOOM payout invariants: exact ABI parity with
 // hydra_doom_schema.json (MatchDatum Constr 0, MatchState variant,
 // SettlementRedeemer StartMatch@0[wad_hash],
 // SubmitCheckpoint@1[new_gametic, new_mem_hash],

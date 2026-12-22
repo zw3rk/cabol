@@ -1,4 +1,4 @@
-(** Debug compilation pipeline for [cabol-dap]: source (any of the seven
+(** Debug compilation pipeline for [cabol-dap]: source (any of the thirteen
     CABOL-family languages, dispatched by extension) -> UPLC program +
     Source Map V3 + a span table.
 

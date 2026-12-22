@@ -1,4 +1,4 @@
-(** Inline unit/property-test blocks: normalized spec plus the five
+(** Inline unit/property-test blocks: normalized spec plus the thirteen
     authentic surface syntaxes.
 
     A test block is textually extracted before compilation (and
@@ -15,17 +15,20 @@
       [property(Name, [Vars]) :- ... .] with [set/2] and [expect/1,2,3].
     - Karda: [/test[...]] and [/prop[...]] with [set[field;v]] and
       [expect[...]] segments.
-    - Four annotation frontends share the core vocabulary in their own
-      line comments: Forthano [\ @test '...'], LamAda [; @test '...'],
-      LinAda [// @test '...'], AdaTalk [" @test '...' "] (closed by
-      [@end]).
+    - Annotation frontends share the core vocabulary in their line
+      comments: SPADA/CardaQL [-- @test '...'], Forthano [\ @test '...'],
+      LamAda [; @test '...'], LinAda [// @test '...'],
+      AdaTalk [" @test '...' "], Obj-uplC [// @test '...'] (closed by
+      [@end]); uplC uses [#pragma test] directives.
 
-    All five share one core vocabulary for assignments and
+    All thirteen share one core vocabulary for assignments and
     expectations: [SET <field> = <lit>], [EXPECT ACCEPT|REJECT],
     [EXPECT BUDGET <= cpu] / [(cpu, mem)]. Fields name the generated
     Plutus V3 context: [redeemer], [deadline], [beneficiary],
     [signatory], [signatories], [lovelace], [fee],
-    [validity-lower], [validity-upper], [validity], [value]. *)
+    [validity-lower], [validity-upper], [validity], [value]; the
+    treasury-shaped contexts add [pot], [fee-target], [seller] and
+    [redeemer-tag]. *)
 
 type lang =
   | Caboll

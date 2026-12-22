@@ -73,9 +73,36 @@ let context_of_env env =
           upper = Finite (Z.of_int hi, false);
         }
   in
-  let datum : U.data = U.Constr (Z.zero, [ U.B beneficiary; U.I (Z.of_int deadline) ]) in
+  (* Treasury-shaped contexts ([pot] set): datum Constr 0
+     [pot, feeTarget, seller], redeemer Constr(redeemer-tag)[redeemer],
+     the single output pays the seller. The vesting shape above stays
+     the default whenever [pot] is absent. *)
+  let (datum, out_address) : U.data * bytes =
+    match assoc_lit env "pot" with
+    | Some (LInt pot) ->
+        let fee_target =
+          bytes_field env "fee-target" ~default:zero28
+        in
+        let seller = bytes_field env "seller" ~default:beneficiary in
+        ( U.Constr
+            ( Z.zero,
+              [ U.I (Z.of_int pot); U.B fee_target; U.B seller ] ),
+          seller )
+    | _ ->
+        ( U.Constr
+            (Z.zero, [ U.B beneficiary; U.I (Z.of_int deadline) ]),
+          beneficiary )
+  in
+  let redeemer : U.data =
+    match assoc_lit env "pot" with
+    | Some (LInt _) ->
+        U.Constr
+          ( Z.of_int (int_field env "redeemer-tag" ~default:0),
+            [ U.I (Z.of_int (int_field env "redeemer" ~default:0)) ] )
+    | _ -> U.I (Z.of_int (int_field env "redeemer" ~default:0))
+  in
   let out =
-    { Plutus_gen.address = beneficiary; value = output_value; datum = None }
+    { Plutus_gen.address = out_address; value = output_value; datum = None }
   in
   {
     Plutus_gen.tx_id = Bytes.make 32 '\000';
@@ -86,7 +113,7 @@ let context_of_env env =
     fee = Z.of_int (int_field env "fee" ~default:0);
     mint = Plutus_gen.value_empty;
     datum = Some datum;
-    redeemer = U.I (Z.of_int (int_field env "redeemer" ~default:0));
+    redeemer;
   }
 
 (* ---------------- evaluation ---------------- *)
