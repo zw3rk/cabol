@@ -201,7 +201,83 @@ let test_doom_native _ =
         "sibling PureDOOM/doom-host assets absent (doom_guest.c / freedoom1.wad / doom-host / uplcc)";
       assert_failure "unreachable"
 
+(* Regression: an in-body function declaration ([void target(void);]
+   inside [wipe_step]) declares no variable and must not shadow the
+   function.  Before the fix it materialised as an uninitialised local
+   slot, so [target()] dispatched indirectly through garbage frame
+   contents, clamped to the last table leaf ([doom_guest_net_tick],
+   [called = 99]) instead of running [target] ([called = 42]).  In
+   PureDOOM this was the [V_MarkRect] declaration inside
+   [wipe_ScreenWipe]: every melt-wipe tic invoked the guest's last
+   export leaf, skipping the 42-tic wipe (gametic 2000 vs 1958). *)
+let mini_inbody_decl_source =
+  "int called;\n"
+  ^ "int gametic;\n"
+  ^ "int maketic;\n"
+  ^ "int is_wiping;\n"
+  ^ "int steps;\n"
+  ^ "static unsigned char fb[256000];\n"
+  ^ "void target(void) { called = 42; }\n"
+  ^ "void wipe_step(void) { void target(void); target();"
+  ^ " if (--steps <= 0) is_wiping = 0; }\n"
+  ^ "void normal_step(void) { gametic++; maketic++; }\n"
+  ^ "void force_update(void) { if (is_wiping) wipe_step();"
+  ^ " else normal_step(); }\n"
+  ^ "void doom_guest_init(const void *w, int l) { (void)w; (void)l;"
+  ^ " called = 0; gametic = 0; maketic = 0; steps = 3; is_wiping = 1; }\n"
+  ^ "void doom_guest_tick(int t) { (void)t; force_update(); }\n"
+  ^ "unsigned char *doom_guest_fb_ptr(void) { return fb; }\n"
+  ^ "int doom_guest_gametic(void) { return called; }\n"
+  ^ "int doom_guest_net_tick(int a, int b, int c) { (void)a; (void)b;"
+  ^ " (void)c; called = 99; return 0; }\n"
+
+(* The mini guest exports all 8 fields, which only the uplcrane-snes
+   doom-host accepts (the legacy uplcrane host caps at 3); prefer it
+   when present. *)
+let mini_host_bin () =
+  let snes =
+    "/Users/angerman/Projects/zw3rk/uplcrane-snes/target/release/doom-host"
+  in
+  match Sys.getenv_opt "DOOM_HOST_BIN" with
+  | Some _ -> doom_host_bin ()
+  | None -> if Sys.file_exists snes then Some snes else doom_host_bin ()
+
+let test_inbody_fn_decl _ =
+  match (doom_wad (), mini_host_bin (), uplcc_bin ()) with
+  | Some wad, Some host, Some uplcc ->
+      let dir = Filename.temp_file "uplc_c_v2_inbody_" "" in
+      Unix.unlink dir;
+      Unix.mkdir dir 0o755;
+      Fun.protect ~finally:(fun () -> remove_dir dir) (fun () ->
+          let src = Filename.concat dir "mini.c" in
+          let oc = open_out src in
+          output_string oc mini_inbody_decl_source;
+          close_out oc;
+          let flat = Filename.concat dir "mini.flat" in
+          let status, out =
+            run_capture 120.0
+              [| uplcc; "compile"; "--target"; "uplcrane-v2"; "--flat";
+                 "-o"; flat; src |]
+          in
+          if not (exit_code_ok status) then
+            assert_failure ("uplcc mini compile failed: " ^ out);
+          let status, out =
+            run_capture 120.0
+              [| host; "--tics"; "10"; "--wad"; wad; "--flat"; flat |]
+          in
+          if not (exit_code_ok status) then
+            assert_failure ("doom-host mini failed: " ^ out);
+          assert_bool
+            ("expected 'final gametic: 42' (in-body decl must not shadow "
+             ^ "target; garbage dispatch would yield 99) in: " ^ out)
+            (contains out "final gametic: 42"))
+  | _ ->
+      skip_if true
+        "sibling doom-host assets absent (freedoom1.wad / doom-host / uplcc)";
+      assert_failure "unreachable"
+
 let () =
   run_test_tt_main
     ("uplC uplcrane-v2 native PureDOOM doom-host"
-     >::: [ "doom_guest_native_2000_tics" >:: test_doom_native ])
+     >::: [ "doom_guest_native_2000_tics" >:: test_doom_native;
+            "inbody_fn_decl_no_shadow" >:: test_inbody_fn_decl ])

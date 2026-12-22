@@ -299,6 +299,14 @@ and xform_stmt ctx ienv pair_map env (s : stmt) =
   | Block bs ->
       let (bs', _) = xform_list ctx ienv env bs in
       (mk_stmt at (Block bs'), env, pair_map)
+  | Decl info
+    when Option.is_none info.dinit
+         && (match resolve_local ctx info.dty with Fn _ -> true | _ -> false) ->
+      (* In-body function declaration: declares no variable.  Renaming
+         it (or entering it in [env]) would shadow the function for
+         later calls; pass it through untouched for the backend to
+         drop. *)
+      (s, env, pair_map)
   | Decl info when info.dis_extern ->
       (* A block-scope extern binds the file-scope global of the same
          name; renaming it would sever that binding. *)
@@ -594,8 +602,13 @@ and lift_stmt lc names (s : stmt) : stmt list * stmt * string list =
       let (bs', _) = lift_list lc names bs in
       ([], mk_stmt at (Block bs'), names)
   | Decl info ->
+      let is_fn_decl =
+        Option.is_none info.dinit
+        && (match resolve_local lc.lctx info.dty with Fn _ -> true | _ -> false)
+      in
       let names' =
-        if List.mem info.dname names then names else info.dname :: names
+        if is_fn_decl || List.mem info.dname names then names
+        else info.dname :: names
       in
       (match info.dinit with
        | Some e ->

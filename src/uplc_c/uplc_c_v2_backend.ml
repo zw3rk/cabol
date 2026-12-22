@@ -655,8 +655,19 @@ let slot_addr_term ctx (slot : slot) =
   | _, Some a -> cint_i a
   | None, None -> fail_unreach "slot without address"
 
+(* An in-body function declaration with no initializer declares no
+   variable (the parser drops these; this is defence in depth for
+   decls synthesised after parsing).  It must never enter [env] as a
+   slot: calls would dispatch indirectly through uninitialised frame
+   contents instead of resolving to the named function. *)
+let is_fn_decl_noinit ctx (info : decl_info) : bool =
+  Option.is_none info.dinit
+  && (match resolve ctx.pctx info.dty with Fn _ -> true | _ -> false)
+
 let decl_slot ctx (info : decl_info) : slot =
-  if info.dis_extern then begin
+  if is_fn_decl_noinit ctx info then
+    fail info.dat "function declaration has no variable slot"
+  else if info.dis_extern then begin
     (* Block-scope extern: resolve to the file-scope global definition
        in this TU, never to a frame slot. *)
     match Hashtbl.find_opt ctx.pctx.gmap info.dname with
@@ -2249,6 +2260,8 @@ let rec lower_block ctx stmts k =
   | [] -> k ()
   | s :: rest ->
       (match s.stmt with
+       | Decl info when is_fn_decl_noinit ctx info ->
+           lower_block ctx rest k
        | Decl info ->
            let slot = decl_slot ctx info in
            let ctx' = { ctx with env = (info.dname, slot) :: ctx.env } in
@@ -2258,6 +2271,7 @@ let rec lower_block ctx stmts k =
 and lower_stmt ctx (s : stmt) k =
   match s.stmt with
   | Block ss -> lower_block ctx ss k
+  | Decl info when is_fn_decl_noinit ctx info -> k ()
   | Decl info ->
       let slot = decl_slot ctx info in
       let ctx' = { ctx with env = (info.dname, slot) :: ctx.env } in
@@ -2373,8 +2387,10 @@ and lower_for ctx init cond step body k =
         walk_all_decls (fun info -> infos := info :: !infos) s;
         List.fold_left
           (fun c info ->
-            let slot = decl_slot ctx info in
-            { c with env = (info.dname, slot) :: c.env })
+            if is_fn_decl_noinit c info then c
+            else
+              let slot = decl_slot ctx info in
+              { c with env = (info.dname, slot) :: c.env })
           ctx (List.rev !infos)
     | None -> ctx
   in
@@ -2655,8 +2671,10 @@ let lower_pc_mode ctx0 body =
   in
   let mkstmt at stmt : stmt = { stmt; at } in
   let env_push_decl env (info : decl_info) =
-    let slot = decl_slot ctx0 info in
-    (info.dname, slot) :: env
+    if is_fn_decl_noinit ctx0 info then env
+    else
+      let slot = decl_slot ctx0 info in
+      (info.dname, slot) :: env
   in
   let rec flatten_list env succ fctx ss =
     match ss with
@@ -2791,6 +2809,8 @@ let lower_pc_mode ctx0 body =
       | [] -> k ()
       | leaf :: rest ->
           (match leaf.stmt with
+           | Decl info when is_fn_decl_noinit ctx_b info ->
+               gen_leaves env rest k
            | Decl info ->
                let slot = decl_slot ctx_b info in
                let env' = (info.dname, slot) :: env in

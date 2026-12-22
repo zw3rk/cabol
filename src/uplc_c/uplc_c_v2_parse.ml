@@ -710,12 +710,29 @@ and decl_stmts s : stmt list =
       let init =
         if accept s "=" then Some (parse_assign s) else None
       in
-      let info =
-        { dty = ty; dname = name; did = fresh_decl s; dinit = init;
-          dis_static = sp.sstatic; dis_const = sp.sconst;
-          dis_extern = sp.sextern; dat = start }
+      (* An in-body function declaration (e.g. [void f(int);] inside a
+         block) declares no variable: emit no [Decl].  Materialising it
+         as an uninitialised local slot would shadow the function and
+         route calls through garbage frame contents.  Function-pointer
+         variables ([Ptr (Fn ...)]) are unaffected. *)
+      let is_fn_decl =
+        Option.is_none init
+        && (match ty with Fn _ -> true | Named tag ->
+              (match Hashtbl.find_opt s.typedefs tag with
+               | Some (Fn _) -> true
+               | _ -> false)
+            | _ -> false)
       in
-      let acc = mkstmt start (Decl info) :: acc in
+      let acc =
+        if is_fn_decl then acc
+        else
+          let info =
+            { dty = ty; dname = name; did = fresh_decl s; dinit = init;
+              dis_static = sp.sstatic; dis_const = sp.sconst;
+              dis_extern = sp.sextern; dat = start }
+          in
+          mkstmt start (Decl info) :: acc
+      in
       if accept s "," then declarators acc else acc
     in
     let decls = List.rev (declarators []) in
