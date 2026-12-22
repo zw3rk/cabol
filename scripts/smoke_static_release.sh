@@ -166,6 +166,18 @@ for src in \
   echo "ok: adatalk compile $src"
 done
 
+echo "--- 12. Obj-uplC contracts ---"
+for src in \
+  examples/obj_uplc/vesting.m \
+  examples/obj_uplc/escrow.m; do
+  base="$(basename "$src" .m)"
+  out="$TMP_DIR/objuplc_${base}.uplc"
+  "$BIN_DIR/objuplc" compile "$src" -o "$out"
+  assert_nonempty "$out"
+  compiled=$((compiled + 1))
+  echo "ok: objuplc compile $src"
+done
+
 echo "--- 12. Negative fail-closed diagnostic check ---"
 printf 'THIS IS NOT VALID CABOL.\n' > "$TMP_DIR/invalid.cabol"
 if "$BIN_DIR/cabol" compile -I copybooks -o "$TMP_DIR/invalid.uplc" "$TMP_DIR/invalid.cabol" >/dev/null 2>&1; then

@@ -515,6 +515,40 @@ let adatalk_tests =
   ^ "\" @expect reject \"\n"
   ^ "\" @end \"\n"
 
+let obj_uplc_contract =
+  {|// Vesting: shootout ABI exact. Datum Constr 0 [beneficiary, deadline];
+// any redeemer.
+@record VestingDatum { Pkh beneficiary; PosixTime deadline; }
+@opaque OpaqueRedeemer;
+@validator(spending) Vesting
+@implementation Vesting
+- (Bool)validate:(VestingDatum)datum redeeming:(OpaqueRedeemer)redeemer {
+  TxInfo tx = [self txInfo];
+  if ([tx validityStartsAfter:datum.deadline]) {
+    require([tx isSignedBy:datum.beneficiary]);
+    return true;
+  }
+  return false;
+}
+@end
+|}
+
+let obj_uplc_tests =
+  "// @test 'after deadline accepts'\n"
+  ^ "// @set beneficiary = " ^ ben_pascard_hex ^ "\n"
+  ^ "// @set signatory = " ^ ben_pascard_hex ^ "\n"
+  ^ "// @set deadline = 1000\n"
+  ^ "// @set validity-lower = 2000\n"
+  ^ "// @expect accept\n"
+  ^ "// @end\n"
+  ^ "// @test 'before deadline rejects'\n"
+  ^ "// @set beneficiary = " ^ ben_pascard_hex ^ "\n"
+  ^ "// @set signatory = " ^ ben_pascard_hex ^ "\n"
+  ^ "// @set deadline = 1000\n"
+  ^ "// @set validity-lower = 500\n"
+  ^ "// @expect reject\n"
+  ^ "// @end\n"
+
 let contains_sub s needle =
   let n = String.length s and m = String.length needle in
   let rec go i =
@@ -567,6 +601,10 @@ let spec_tests =
     ("adatalk extract"
      >:: fun _ ->
       let _, spec = extract_ok TS.Adatalk (adatalk_contract ^ adatalk_tests) in
+      assert_equal 2 (List.length spec.TS.cases));
+    ("obj-uplc extract"
+     >:: fun _ ->
+      let _, spec = extract_ok TS.Obj_uplc (obj_uplc_contract ^ obj_uplc_tests) in
       assert_equal 2 (List.length spec.TS.cases));
     ("forthano prose @test mention ignored"
      >:: fun _ ->
@@ -753,6 +791,10 @@ let adatalk_compile src =
   facade_compile ~name:"adatalk"
     (Cabol_adatalk.Adatalk.compile_source ~path:"t.atalk" src)
 
+let obj_uplc_compile src =
+  facade_compile ~name:"obj-uplc"
+    (Cabol_obj_uplc.Obj_uplc.compile_source ~path:"t.m" src)
+
 let flat_of arts =
   match
     Cabol_uplc.Flat_encode.encode_program arts.Cabol_backend.Backend_artifacts.uplc_program.version
@@ -833,6 +875,14 @@ let e2e_tests =
       in
       assert_equal 2 res.TR.cases_passed;
       assert_equal 0 res.TR.cases_failed);
+    ("obj-uplc e2e"
+     >:: fun _ ->
+      let _, res, _ =
+        run_all ~lang:TS.Obj_uplc ~compile:obj_uplc_compile
+          ~contract:obj_uplc_contract ~tests:obj_uplc_tests
+      in
+      assert_equal 2 res.TR.cases_passed;
+      assert_equal 0 res.TR.cases_failed);
     ("budget expectations"
      >:: fun _ ->
       let src =
@@ -906,6 +956,10 @@ let byte_identical_tests =
      >:: fun _ ->
       byte_identical ~compile:adatalk_compile ~contract:adatalk_contract
         ~tests:adatalk_tests ~lang:TS.Adatalk);
+    ("obj-uplc byte-identical"
+     >:: fun _ ->
+      byte_identical ~compile:obj_uplc_compile ~contract:obj_uplc_contract
+        ~tests:obj_uplc_tests ~lang:TS.Obj_uplc);
   ]
 
 (* ---------------- CABOL e2e (temp files, real parser) ---------------- *)

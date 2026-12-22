@@ -41,6 +41,7 @@
   cabol.lamada
   cabol.linada
   cabol.adatalk
+  cabol.obj_uplc
   cabol.cardaql.midnight
   cabol.uplc_c.midnight
   cabol.spada.midnight
@@ -48,6 +49,7 @@
   cabol.lamada.midnight
   cabol.linada.midnight
   cabol.adatalk.midnight
+  cabol.obj_uplc.midnight
   linol
   linol-lwt
   jsonrpc

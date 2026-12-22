@@ -15,6 +15,7 @@ type language =
   | Lamada
   | Linada
   | Adatalk
+  | Obj_uplc
 
 let language_name = function
   | Cabol -> "cabol"
@@ -29,6 +30,7 @@ let language_name = function
   | Lamada -> "lamada"
   | Linada -> "linada"
   | Adatalk -> "adatalk"
+  | Obj_uplc -> "obj-uplc"
 
 let language_of_string s =
   match String.lowercase_ascii (String.trim s) with
@@ -44,6 +46,7 @@ let language_of_string s =
   | "lamada" -> Some Lamada
   | "linada" -> Some Linada
   | "adatalk" -> Some Adatalk
+  | "obj-uplc" | "objuplc" -> Some Obj_uplc
   | _ -> None
 
 let purpose_of_string s =
@@ -2341,6 +2344,7 @@ let annotated_prefix = function
   | Lamada -> ("; @", false)
   | Linada -> ("// @", false)
   | Adatalk -> ("\" @", true)
+  | Obj_uplc -> ("// @", false)
   | _ -> ("", false)
 
 let trim_ascii s =
@@ -2439,7 +2443,7 @@ let extract_surface ~language ~filename source =
   try
     let theorems, ranges, consts, bounds =
       match language with
-      | Forthano | Lamada | Linada | Adatalk ->
+      | Forthano | Lamada | Linada | Adatalk | Obj_uplc ->
           scan_annotated language ~filename source
       | Cabol | Cardaql | Spada -> ([], [], [], [])
       | Pascard ->

@@ -11,6 +11,7 @@ type lang =
   | Lamada
   | Linada
   | Adatalk
+  | Obj_uplc
 
 let bytes_of_int_list xs =
   Bytes.init (List.length xs) (fun i -> Char.chr (List.nth xs i))
@@ -29,6 +30,7 @@ let lang_name = function
   | Lamada -> "lamada"
   | Linada -> "linada"
   | Adatalk -> "adatalk"
+  | Obj_uplc -> "obj-uplc"
 
 let lang_of_extension ext =
   match String.lowercase_ascii ext with
@@ -44,6 +46,7 @@ let lang_of_extension ext =
   | ".lama" -> Some Lamada
   | ".lina" -> Some Linada
   | ".atalk" -> Some Adatalk
+  | ".m" -> Some Obj_uplc
   | _ -> None
 
 type expectation = Accept | Reject | Budget of int option * int option
@@ -1197,6 +1200,8 @@ let extract_linada = extract_annotated ~prefix:"// @" ~label:"LinAda"
   ~trailing_quote:false
 let extract_adatalk = extract_annotated ~prefix:"\" @" ~label:"AdaTalk"
   ~trailing_quote:true
+let extract_obj_uplc =
+  extract_annotated ~prefix:"// @" ~label:"Obj-uplC" ~trailing_quote:false
 
 (* ---------- entry ---------- *)
 
@@ -1217,6 +1222,7 @@ let extract lang source =
     | Lamada -> extract_lamada source
     | Linada -> extract_linada source
     | Adatalk -> extract_adatalk source
+    | Obj_uplc -> extract_obj_uplc source
   with Parse_error e -> Error e
 
 (* ---------- pretty printing ---------- *)
@@ -1264,5 +1270,6 @@ let pp_assignments lang assigns =
       | Forthano -> Printf.sprintf "\\ @set %s = %s" f lv
       | Lamada -> Printf.sprintf "; @set %s = %s" f lv
       | Linada -> Printf.sprintf "// @set %s = %s" f lv
-      | Adatalk -> Printf.sprintf "\" @set %s = %s \"" f lv)
+      | Adatalk -> Printf.sprintf "\" @set %s = %s \"" f lv
+      | Obj_uplc -> Printf.sprintf "// @set %s = %s" f lv)
     assigns

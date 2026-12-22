@@ -1,0 +1,7 @@
+(tests
+ (names test_obj_uplc_parse test_obj_uplc_check test_obj_uplc_lower)
+ (modules test_obj_uplc_parse test_obj_uplc_check test_obj_uplc_lower)
+ (libraries cabol.obj_uplc cabol.obj_uplc.midnight cabol.backend cabol.common
+   cabol.kernel cabol.uplc ounit2 unix zarith yojson)
+ (deps ../../src/obj_uplc/obj_uplc_main.exe)
+ (action (setenv OUNIT_RUNNER sequential (run %{test}))))

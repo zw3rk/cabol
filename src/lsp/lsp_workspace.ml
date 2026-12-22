@@ -82,7 +82,8 @@ let rec parse_symbols path =
   | (Frontend_kind.Pascard | Frontend_kind.Adabasic | Frontend_kind.Cardalog
     | Frontend_kind.Karda | Frontend_kind.Cardaql
     | Frontend_kind.Uplc_c | Frontend_kind.Spada | Frontend_kind.Forthano
-    | Frontend_kind.Lamada | Frontend_kind.Linada | Frontend_kind.Adatalk) as f -> (
+    | Frontend_kind.Lamada | Frontend_kind.Linada | Frontend_kind.Adatalk
+    | Frontend_kind.Obj_uplc) as f -> (
       try
         let content =
           In_channel.with_open_text path In_channel.input_all

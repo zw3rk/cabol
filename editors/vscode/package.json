@@ -25,7 +25,8 @@
     "forthano",
     "lamada",
     "linada",
-    "adatalk"
+    "adatalk",
+    "obj-uplc"
   ],
   "main": "./out/extension.js",
   "contributes": {
@@ -165,6 +166,19 @@
           ".atalk"
         ],
         "configuration": "./adatalk-language-configuration.json"
+      },
+      {
+        "id": "obj-uplc",
+        "aliases": [
+          "Obj-uplC",
+          "obj-uplc",
+          "objuplc"
+        ],
+        "extensions": [
+          ".m"
+        ],
+        "firstLine": "^\\s*@(validator|record|variant|opaque|params|target)\\b",
+        "configuration": "./obj-uplc-language-configuration.json"
       }
     ],
     "grammars": [
@@ -227,6 +241,11 @@
         "language": "adatalk",
         "scopeName": "source.adatalk",
         "path": "./syntaxes/adatalk.tmLanguage.json"
+      },
+      {
+        "language": "obj-uplc",
+        "scopeName": "source.obj-uplc",
+        "path": "./syntaxes/obj-uplc.tmLanguage.json"
       }
     ],
     "debuggers": [
@@ -245,7 +264,8 @@
           "forthano",
           "lamada",
           "linada",
-          "adatalk"
+          "adatalk",
+          "obj-uplc"
         ],
         "configurationAttributes": {
           "launch": {
@@ -316,7 +336,8 @@
           "forthano",
           "lamada",
           "linada",
-          "adatalk"
+          "adatalk",
+          "obj-uplc"
         ]
       }
     ],
@@ -345,32 +366,32 @@
       "editor/title": [
         {
           "command": "cabol.showGeneratedUplc",
-          "when": "editorLangId == cabol || editorLangId == pascard || editorLangId == adabasic || editorLangId == cardalog || editorLangId == karda || editorLangId == cardaql || editorLangId == uplc-c || editorLangId == spada || editorLangId == forthano || editorLangId == lamada || editorLangId == linada || editorLangId == adatalk",
+          "when": "editorLangId == cabol || editorLangId == pascard || editorLangId == adabasic || editorLangId == cardalog || editorLangId == karda || editorLangId == cardaql || editorLangId == uplc-c || editorLangId == spada || editorLangId == forthano || editorLangId == lamada || editorLangId == linada || editorLangId == adatalk || editorLangId == obj-uplc",
           "group": "navigation"
         },
         {
           "command": "cabol.showGeneratedMidnight",
-          "when": "editorLangId == cabol || editorLangId == pascard || editorLangId == adabasic || editorLangId == cardalog || editorLangId == karda || editorLangId == cardaql || editorLangId == uplc-c || editorLangId == spada || editorLangId == forthano || editorLangId == lamada || editorLangId == linada || editorLangId == adatalk",
+          "when": "editorLangId == cabol || editorLangId == pascard || editorLangId == adabasic || editorLangId == cardalog || editorLangId == karda || editorLangId == cardaql || editorLangId == uplc-c || editorLangId == spada || editorLangId == forthano || editorLangId == lamada || editorLangId == linada || editorLangId == adatalk || editorLangId == obj-uplc",
           "group": "navigation"
         },
         {
           "command": "cabol.showGeneratedMidnightArtifact",
-          "when": "editorLangId == cabol || editorLangId == pascard || editorLangId == adabasic || editorLangId == cardalog || editorLangId == karda || editorLangId == cardaql || editorLangId == uplc-c || editorLangId == spada || editorLangId == forthano || editorLangId == lamada || editorLangId == linada || editorLangId == adatalk",
+          "when": "editorLangId == cabol || editorLangId == pascard || editorLangId == adabasic || editorLangId == cardalog || editorLangId == karda || editorLangId == cardaql || editorLangId == uplc-c || editorLangId == spada || editorLangId == forthano || editorLangId == lamada || editorLangId == linada || editorLangId == adatalk || editorLangId == obj-uplc",
           "group": "navigation"
         }
       ],
       "commandPalette": [
         {
           "command": "cabol.showGeneratedUplc",
-          "when": "editorLangId == cabol || editorLangId == pascard || editorLangId == adabasic || editorLangId == cardalog || editorLangId == karda || editorLangId == cardaql || editorLangId == uplc-c || editorLangId == spada || editorLangId == forthano || editorLangId == lamada || editorLangId == linada || editorLangId == adatalk"
+          "when": "editorLangId == cabol || editorLangId == pascard || editorLangId == adabasic || editorLangId == cardalog || editorLangId == karda || editorLangId == cardaql || editorLangId == uplc-c || editorLangId == spada || editorLangId == forthano || editorLangId == lamada || editorLangId == linada || editorLangId == adatalk || editorLangId == obj-uplc"
         },
         {
           "command": "cabol.showGeneratedMidnight",
-          "when": "editorLangId == cabol || editorLangId == pascard || editorLangId == adabasic || editorLangId == cardalog || editorLangId == karda || editorLangId == cardaql || editorLangId == uplc-c || editorLangId == spada || editorLangId == forthano || editorLangId == lamada || editorLangId == linada || editorLangId == adatalk"
+          "when": "editorLangId == cabol || editorLangId == pascard || editorLangId == adabasic || editorLangId == cardalog || editorLangId == karda || editorLangId == cardaql || editorLangId == uplc-c || editorLangId == spada || editorLangId == forthano || editorLangId == lamada || editorLangId == linada || editorLangId == adatalk || editorLangId == obj-uplc"
         },
         {
           "command": "cabol.showGeneratedMidnightArtifact",
-          "when": "editorLangId == cabol || editorLangId == pascard || editorLangId == adabasic || editorLangId == cardalog || editorLangId == karda || editorLangId == cardaql || editorLangId == uplc-c || editorLangId == spada || editorLangId == forthano || editorLangId == lamada || editorLangId == linada || editorLangId == adatalk"
+          "when": "editorLangId == cabol || editorLangId == pascard || editorLangId == adabasic || editorLangId == cardalog || editorLangId == karda || editorLangId == cardaql || editorLangId == uplc-c || editorLangId == spada || editorLangId == forthano || editorLangId == lamada || editorLangId == linada || editorLangId == adatalk || editorLangId == obj-uplc"
         }
       ]
     },

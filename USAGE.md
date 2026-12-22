@@ -2922,23 +2922,27 @@ C6 admits no vector ledger, witness or result, dynamic index, computed return,
 post-write guard or capture, or Boolean return. Across the map cases,
 unsupported shapes and unsafe ordering refuse before provider work.
 
-#### 12-language Midnight LSP & VS Code support
+#### 13-language Midnight LSP & VS Code support
 
-CardaQL, uplC, SPADA, Forthano, LamAda, LinAda and AdaTalk also expose
+CardaQL, uplC, SPADA, Forthano, LamAda, LinAda, AdaTalk and Obj-uplC also expose
 `<lang> midnight check|compile` plus source-target auto-detection on their
 ordinary `check|compile` routes, admitting the Boolean Checked subset through
 dedicated `cabol.<lang>.midnight` libraries (the browser-pure
-`cabol.{cardaql,uplc_c,spada,forthano,lamada,linada,adatalk}` libraries are
+`cabol.{cardaql,uplc_c,spada,forthano,lamada,linada,adatalk,obj_uplc}` libraries are
 unchanged and stay `unix`-free). Idiomatic selectors:
 CardaQL `-- TARGET MIDNIGHT-ZKIR-V1` / `TARGET MIDNIGHT_ZKIR_V1;`,
 uplC `#pragma target midnight-zkir-v1`, SPADA `pragma Target (Midnight_ZKIR_V1);`,
 Forthano `TARGET MIDNIGHT-ZKIR-V1`, LamAda `(target midnight-zkir-v1)`,
 LinAda `target midnight_zkir_v1;`, AdaTalk `target: #MidnightZkirV1.` inside
-its `Validator subclass:` declaration. Examples:
+its `Validator subclass:` declaration, Obj-uplC `@target(midnight-zkir-v1)` with
+`@ledger`/`@argument` declarations and a `- (void)name { ... }` circuit method
+writing via `[self write:cell value:expr]` (file extension `.m`; the VS Code
+contribution disambiguates `.m` from stock Objective-C/MATLAB by first line). Examples:
 `examples/cardaql/midnight_counter.upql`, `examples/uplc_c/midnight_counter.upc`,
 `examples/spada/midnight_counter.ada`, `examples/forthano/midnight_counter.4th`,
 `examples/lamada/midnight_counter.lama`, `examples/linada/midnight_counter.lina`,
-`examples/adatalk/midnight_counter.atalk`. The seven newest frontends implement
+`examples/adatalk/midnight_counter.atalk`, `examples/obj_uplc/midnight_counter.m`.
+The eight newest frontends implement
 the Boolean Checked route only (Privacy/Map/Bounded-vector routes remain on
 the five original frontends); claimed-but-invalid sources fail with located
 diagnostics and never fall back to UPLC admission. Verified offline through
@@ -2946,7 +2950,7 @@ diagnostics and never fall back to UPLC admission. Verified offline through
 full bundle compile/proving still needs the pinned runtime environment
 (`compactc`/`zkir` profile), absent tools fail closed as `ENVIRONMENT`.
 
-`cabol-lsp` serves live Midnight support in all twelve languages, not only
+`cabol-lsp` serves live Midnight support in all thirteen languages, not only
 CABOL. `cabol.compileToMidnight` dispatches by language: CABOL keeps its
 `COMPILER-TARGET. MIDNIGHT-ZKIR-V1` route, and PasCard, AdaBasic, CardaLog
 and Karda sources claiming a Midnight target are admitted through their
@@ -2966,7 +2970,7 @@ and the `"$(zap) Show generated Midnight"` code lens appears for
 Midnight sources in every language alongside the UPLC lens.
 
 In VS Code, `cabol.showGeneratedMidnight` and
-`cabol.showGeneratedMidnightArtifact` are enabled for all twelve language
+`cabol.showGeneratedMidnightArtifact` are enabled for all thirteen language
 ids (editor title and command palette,
 matching `cabol.showGeneratedUplc`); the Midnight side-view applies the
 shared `SOURCE_LANGUAGE_IDS` pattern for active-editor checks,

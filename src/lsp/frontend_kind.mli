@@ -13,6 +13,7 @@ type frontend =
   | Lamada
   | Linada
   | Adatalk
+  | Obj_uplc
 
 val all : frontend list
 

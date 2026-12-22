@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Validate the CABOL VS Code extension manifest and sources for 0.9.0.
 
-Checks editors/vscode/package.json (version 0.9.0, main entry, all twelve
+Checks editors/vscode/package.json (version 0.9.0, main entry, all thirteen
 languages, Midnight commands/views, LSP/DAP settings and contributes,
 menus, grammars and language-configuration files present and valid JSON),
 runs `tsc --noEmit`, and -- with --build-vsix -- packages a .vsix into
@@ -34,6 +34,7 @@ LANGUAGES = {
     "lamada": ".lama",
     "linada": ".lina",
     "adatalk": ".atalk",
+    "obj-uplc": ".m",
 }
 MIDNIGHT_COMMANDS = {"cabol.showGeneratedMidnight", "cabol.showGeneratedMidnightArtifact"}
 REQUIRED_COMMANDS = MIDNIGHT_COMMANDS | {"cabol.showOutput", "cabol.showGeneratedUplc"}
@@ -112,9 +113,9 @@ def validate_manifest(ext_dir):
     for d in debuggers:
         if d.get("type") == "cabol":
             langs_d = set(d.get("languages", []))
-            check(langs_d == set(LANGUAGES), f"DAP covers all twelve languages (got {sorted(langs_d)})")
+            check(langs_d == set(LANGUAGES), f"DAP covers all thirteen languages (got {sorted(langs_d)})")
     bps = contributes.get("breakpoints", [])
-    check(any(set(b.get("languages", [])) == set(LANGUAGES) for b in bps), "breakpoints cover all twelve languages")
+    check(any(set(b.get("languages", [])) == set(LANGUAGES) for b in bps), "breakpoints cover all thirteen languages")
     return pkg
 
 

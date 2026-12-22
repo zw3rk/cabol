@@ -51,6 +51,7 @@ ocamlPackages.buildDunePackage {
       src/forthano/forthano_main.exe \
       src/lamada/lamada_main.exe \
       src/linada/linada_main.exe \
+      src/obj_uplc/obj_uplc_main.exe \
       src/adatalk/adatalk_main.exe \
       src/dap/cabol_dap_main.exe \
       src/lsp/cabol_lsp_main.exe
@@ -71,6 +72,7 @@ ocamlPackages.buildDunePackage {
     install -m755 _build/default/src/forthano/forthano_main.exe "$out/bin/forthano"
     install -m755 _build/default/src/lamada/lamada_main.exe "$out/bin/lamada"
     install -m755 _build/default/src/linada/linada_main.exe "$out/bin/linada"
+    install -m755 _build/default/src/obj_uplc/obj_uplc_main.exe "$out/bin/objuplc"
     install -m755 _build/default/src/adatalk/adatalk_main.exe "$out/bin/adatalk"
     install -m755 _build/default/src/lsp/cabol_lsp_main.exe "$out/bin/cabol-lsp"
     install -m755 _build/default/src/dap/cabol_dap_main.exe "$out/bin/cabol-dap"
@@ -84,7 +86,7 @@ ocamlPackages.buildDunePackage {
     runHook postInstall
   '';
   meta = {
-    description = "Twelve CABOL-family compilers (cabol, pascard, adabasic, cardalog, karda, cardaql, uplcc, spada, forthano, lamada, linada, adatalk) plus cabol-lsp/cabol-dap, with the pinned Midnight product runtime";
+    description = "Thirteen CABOL-family compilers (cabol, pascard, adabasic, cardalog, karda, cardaql, uplcc, spada, forthano, lamada, linada, adatalk, objuplc) plus cabol-lsp/cabol-dap, with the pinned Midnight product runtime";
     license = lib.licenses.asl20;
     mainProgram = "cabol";
     platforms = lib.platforms.unix;

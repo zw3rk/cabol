@@ -3,4 +3,4 @@
  (modules test_midnight_frontier)
  (libraries cabol.cardaql.midnight cabol.uplc_c.midnight cabol.spada.midnight
    cabol.forthano.midnight cabol.lamada.midnight cabol.linada.midnight
-   cabol.adatalk.midnight cabol.midnight str))
+   cabol.adatalk.midnight cabol.obj_uplc.midnight cabol.midnight str))

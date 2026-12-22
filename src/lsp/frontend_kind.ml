@@ -15,10 +15,11 @@ type frontend =
   | Lamada
   | Linada
   | Adatalk
+  | Obj_uplc
 
 let all =
   [ Cabol; Pascard; Adabasic; Cardalog; Karda; Cardaql; Uplc_c; Spada;
-    Forthano; Lamada; Linada; Adatalk ]
+    Forthano; Lamada; Linada; Adatalk; Obj_uplc ]
 
 (** The LSP [languageId] of each frontend. *)
 let language_id = function
@@ -34,6 +35,7 @@ let language_id = function
   | Lamada -> "lamada"
   | Linada -> "linada"
   | Adatalk -> "adatalk"
+  | Obj_uplc -> "obj-uplc"
 
 (** Recognised file extension (with dot) of each frontend. *)
 let extension = function
@@ -49,6 +51,7 @@ let extension = function
   | Lamada -> ".lama"
   | Linada -> ".lina"
   | Adatalk -> ".atalk"
+  | Obj_uplc -> ".m"
 
 let of_language_id (id : string) : frontend option =
   let id = String.lowercase_ascii (String.trim id) in
@@ -70,4 +73,5 @@ let is_cabol = function Cabol -> true | _ -> false
     identifiers are case-sensitive. *)
 let case_insensitive = function
   | Pascard | Adabasic | Cardaql | Spada | Forthano -> true
-  | Cabol | Cardalog | Karda | Uplc_c | Lamada | Linada | Adatalk -> false
+  | Cabol | Cardalog | Karda | Uplc_c | Lamada | Linada | Adatalk | Obj_uplc ->
+      false

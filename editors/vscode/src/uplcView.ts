@@ -115,6 +115,7 @@ const SOURCE_LANGUAGE_IDS = new Set([
   'lamada',
   'linada',
   'adatalk',
+  'obj-uplc',
 ]);
 
 /* ── Cached artifacts ─────────────────────────────────────────────────────── */

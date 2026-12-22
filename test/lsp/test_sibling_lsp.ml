@@ -359,6 +359,38 @@ Validator subclass: Probe [
 
 let adatalk_broken = "Validator subclass: #Broken @@@\n"
 
+let obj_uplc_midnight_src = {|
+@target(midnight-zkir-v1)
+@ledger Bool enabled = false;
+@argument Bool flag;
+@validator(midnight) Counter
+@implementation Counter
+- (void)counter {
+  require(flag);
+  [self write:enabled value:flag];
+  return;
+}
+@end
+|}
+
+let obj_uplc_src = {|// Probe: strictly after deadline authorizes the spend.
+@record ProbeDatum { Pkh beneficiary; PosixTime deadline; }
+@opaque ProbeRedeemer;
+@validator(spending) Probe
+@implementation Probe
+- (Bool)validate:(ProbeDatum)datum redeeming:(ProbeRedeemer)redeemer {
+  TxInfo tx = [self txInfo];
+  if ([tx validityStartsAfter:datum.deadline]) {
+    require([tx isSignedBy:datum.beneficiary]);
+    return true;
+  }
+  return false;
+}
+@end
+|}
+
+let obj_uplc_broken = "@record Broken { @@@ }\n"
+
 
 (* ── Helpers ─────────────────────────────────────────────────────── *)
 
@@ -563,6 +595,7 @@ let pairs =
               assert_equal ~ctxt:ctx Lamada (of_filename "x.lama");
               assert_equal ~ctxt:ctx Linada (of_filename "x.lina");
               assert_equal ~ctxt:ctx Adatalk (of_filename "x.atalk");
+              assert_equal ~ctxt:ctx Obj_uplc (of_filename "x.m");
               assert_equal ~ctxt:ctx Cabol (of_filename "x.unknown");
               assert_equal ~ctxt:ctx (Some Pascard) (of_language_id "pascard");
               assert_equal ~ctxt:ctx (Some Adabasic) (of_language_id "adabasic");
@@ -575,6 +608,7 @@ let pairs =
               assert_equal ~ctxt:ctx (Some Lamada) (of_language_id "lamada");
               assert_equal ~ctxt:ctx (Some Linada) (of_language_id "linada");
               assert_equal ~ctxt:ctx (Some Adatalk) (of_language_id "adatalk");
+              assert_equal ~ctxt:ctx (Some Obj_uplc) (of_language_id "obj-uplc");
               assert_equal ~ctxt:ctx None (of_language_id "plaintext") );
           ( "semantic legend keeps CABOL indices and appends sibling types"
           , fun ctx ->
@@ -604,6 +638,7 @@ let pairs =
               write "probe.lama" lamada_src;
               write "probe.lina" linada_src;
               write "probe.atalk" adatalk_src;
+              write "probe.m" obj_uplc_src;
               Cabol_lsp.Lsp_workspace.clear_cache ();
               let names query =
                 Cabol_lsp.Lsp_workspace.workspace_symbols
@@ -626,8 +661,10 @@ let pairs =
                    (names "VALIDATE"));
               assert_bool ~ctxt:ctx "probe-validator found (lamada)"
                 (List.mem "probe-validator" (names "probe-validator"));
-              assert_bool ~ctxt:ctx "Probe found (linada+adatalk)"
-                (List.length (names "Probe") >= 2);
+              assert_bool ~ctxt:ctx "Probe found (linada+adatalk+obj-uplc)"
+                (List.length (names "Probe") >= 3);
+              assert_bool ~ctxt:ctx "validate:redeeming: found (obj-uplc)"
+                (List.mem "validate:redeeming:" (names "validate:redeeming:"));
               assert_bool ~ctxt:ctx "spend found (cardalog)"
                 (List.exists
                    (fun n -> String.starts_with ~prefix:"spend" n)
@@ -678,6 +715,10 @@ let pairs =
             ~filename:"probe.atalk" ~valid:adatalk_src
             ~broken:adatalk_broken ~symbol:"Probe" ~word:"Probe"
             ~builtin_label:"txInfo" ~keyword_label:"self"
+        @ parity_tests ~name:"obj-uplc" ~frontend:FA.Obj_uplc
+            ~filename:"probe.m" ~valid:obj_uplc_src
+            ~broken:obj_uplc_broken ~symbol:"Probe" ~word:"ProbeDatum"
+            ~builtin_label:"txInfo" ~keyword_label:"validator"
         @ [
           ( "pascard: definition, builtin hover, keyword hover, references"
           , fun ctx ->
@@ -887,8 +928,12 @@ let midnight_pairs =
       ~filename:"midnight_counter.atalk" ~valid:adatalk_midnight_src
       ~broken:(adatalk_midnight_src ^ "garbage token here\n")
       ~uplc_src:adatalk_src
+  @ midnight_parity_tests ~name:"obj-uplc" ~frontend:FA.Obj_uplc
+      ~filename:"midnight_counter.m" ~valid:obj_uplc_midnight_src
+      ~broken:(obj_uplc_midnight_src ^ "garbage token here\n")
+      ~uplc_src:obj_uplc_src
   @ [
-    ( "vscode midnight wiring spans all twelve languages"
+    ( "vscode midnight wiring spans all thirteen languages"
     , fun ctx ->
         let read_upwards rel =
           let prefixes = [ ""; "."; ".."; "../.."; "../../.."; "../../../.." ] in
@@ -918,7 +963,8 @@ let midnight_pairs =
            editorLangId == karda || editorLangId == cardaql || \
            editorLangId == uplc-c || editorLangId == spada || \
            editorLangId == forthano || editorLangId == lamada || \
-           editorLangId == linada || editorLangId == adatalk"
+           editorLangId == linada || editorLangId == adatalk || \
+           editorLangId == obj-uplc"
         in
         let count_subs haystack needle =
           let n = String.length needle and h = String.length haystack in
@@ -931,7 +977,7 @@ let midnight_pairs =
         in
         (* showGeneratedMidnight + showGeneratedMidnightArtifact, in
            both editor/title and commandPalette menus. *)
-        assert_bool ~ctxt:ctx "midnight when-clauses cover all twelve"
+        assert_bool ~ctxt:ctx "midnight when-clauses cover all thirteen"
           (count_subs pkg all7 >= 4);
         let view = read_upwards "editors/vscode/src/midnightView.ts" in
         List.iter
@@ -940,7 +986,7 @@ let midnight_pairs =
               ~ctxt:ctx
               (Printf.sprintf "midnightView SOURCE_LANGUAGE_IDS has %s" lang)
               (contains_substring view ("'" ^ lang ^ "'")))
-          [ "cabol"; "pascard"; "adabasic"; "cardalog"; "karda"; "cardaql"; "uplc-c"; "spada"; "forthano"; "lamada"; "linada"; "adatalk" ];
+          [ "cabol"; "pascard"; "adabasic"; "cardalog"; "karda"; "cardaql"; "uplc-c"; "spada"; "forthano"; "lamada"; "linada"; "adatalk"; "obj-uplc" ];
         assert_bool ~ctxt:ctx "hover uses sourceLanguage"
           (contains_substring view "sourceLanguage"))
   ]

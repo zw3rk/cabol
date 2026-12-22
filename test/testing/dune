@@ -10,6 +10,7 @@
   cabol.lamada
   cabol.linada
   cabol.adatalk
+  cabol.obj_uplc
   cabol.parser
   cabol.cir
   cabol.backend

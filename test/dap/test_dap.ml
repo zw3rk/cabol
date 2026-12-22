@@ -209,6 +209,25 @@ let linada_source =
       "}";
     ]
 
+let obj_uplc_source =
+  join_lines
+    [
+      "// Vesting probe.";
+      "@record VestingDatum { Pkh beneficiary; PosixTime deadline; }";
+      "@opaque OpaqueRedeemer;";
+      "@validator(spending) Vesting";
+      "@implementation Vesting";
+      "- (Bool)validate:(VestingDatum)datum redeeming:(OpaqueRedeemer)redeemer {";
+      "  TxInfo tx = [self txInfo];";
+      "  if ([tx validityStartsAfter:datum.deadline]) {";
+      "    require([tx isSignedBy:datum.beneficiary]);";
+      "    return true;";
+      "  }";
+      "  return false;";
+      "}";
+      "@end";
+    ]
+
 let adatalk_source =
   join_lines
     [
@@ -346,6 +365,15 @@ let langs =
       file_name = "accept.atalk";
       source = adatalk_source;
       bp_line = 12;
+      unchecked = [];
+      datum = "d87982581c82fdbc9227c26b0aa318e046ccdda132b4b9f8d0ea5e28a878b56d0b1903e8";
+      redeemer = "d87980";
+    };
+    {
+      id = "obj-uplc";
+      file_name = "accept.m";
+      source = obj_uplc_source;
+      bp_line = 8;
       unchecked = [];
       datum = "d87982581c82fdbc9227c26b0aa318e046ccdda132b4b9f8d0ea5e28a878b56d0b1903e8";
       redeemer = "d87980";

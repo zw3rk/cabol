@@ -7,7 +7,7 @@
 //     src/wasm/cabol_browser_worker.bc.js
 // and verifies, for every language (cabol, pascard, adabasic,
 // cardalog, karda, cardaql, uplc-c, spada, forthano, lamada, linada,
-// adatalk): compile, check (valid + invalid), eval,
+// adatalk, obj-uplc): compile, check (valid + invalid), eval,
 // test (passing inline tests + a buggy property shrinking to a
 // counterexample), and the dapStep (cabol-dap) hook.
 //
@@ -210,6 +210,22 @@ validator Vesting {
   }
 }
 `,
+  "obj-uplc": `// Vesting: shootout ABI exact. Datum Constr 0 [beneficiary, deadline];
+// any redeemer. Strictly after deadline, the beneficiary must sign.
+@record VestingDatum { Pkh beneficiary; PosixTime deadline; }
+@opaque OpaqueRedeemer;
+@validator(spending) Vesting
+@implementation Vesting
+- (Bool)validate:(VestingDatum)datum redeeming:(OpaqueRedeemer)redeemer {
+  TxInfo tx = [self txInfo];
+  if ([tx validityStartsAfter:datum.deadline]) {
+    require([tx isSignedBy:datum.beneficiary]);
+    return true;
+  }
+  return false;
+}
+@end
+`,
   adatalk: `"Vesting: beneficiary signed and validity starts strictly after deadline.
 Datum ABI (SPADA shootout parity): Constr 0 [Beneficiary Pkh, Deadline PosixTime].
 Any redeemer (opaque). @test vesting accept/reject vectors in test/adatalk."
@@ -368,6 +384,21 @@ property(enough_paid, [lovelace:int(40, 500)]) :- set(beneficiary, 0x${BENC}), e
 // @expect reject
 // @end
 `,
+  "obj-uplc": `// @test 'after deadline accepts'
+// @set beneficiary = 0x${BENP}
+// @set signatory = 0x${BENP}
+// @set deadline = 1000
+// @set validity-lower = 2000
+// @expect accept
+// @end
+// @test 'before deadline rejects'
+// @set beneficiary = 0x${BENP}
+// @set signatory = 0x${BENP}
+// @set deadline = 1000
+// @set validity-lower = 500
+// @expect reject
+// @end
+`,
   adatalk: `" @test 'after deadline accepts' "
 " @set beneficiary = 0x${BENP} "
 " @set signatory = 0x${BENP} "
@@ -450,6 +481,14 @@ END PROPERTY
 // @expect accept
 // @end
 `,
+  "obj-uplc": `// @test 'early validity accepts'
+// @set beneficiary = 0x${BENP}
+// @set signatory = 0x${BENP}
+// @set deadline = 1000
+// @set validity-lower = 500
+// @expect accept
+// @end
+`,
   adatalk: `" @test 'early validity accepts' "
 " @set beneficiary = 0x${BENP} "
 " @set signatory = 0x${BENP} "
@@ -461,7 +500,7 @@ END PROPERTY
 };
 
 const INVALID = "this is not valid source @@@";
-const LANGS = ["cabol", "pascard", "adabasic", "cardalog", "karda", "cardaql", "uplc-c", "spada", "forthano", "lamada", "linada", "adatalk"];
+const LANGS = ["cabol", "pascard", "adabasic", "cardalog", "karda", "cardaql", "uplc-c", "spada", "forthano", "lamada", "linada", "adatalk", "obj-uplc"];
 
 let failures = 0;
 function check(label, cond, detail = "") {
@@ -479,7 +518,7 @@ const isPosNumber = (v) => typeof v === "number" && Number.isFinite(v) && v > 0;
 const ping = JSON.parse(engine.dispatch(JSON.stringify({ method: "ping" })));
 check("ping ok", ping.ok === true && ping.engine === "cabol-browser-worker",
   JSON.stringify(ping).slice(0, 200));
-check("ping lists 12 languages",
+check("ping lists 13 languages",
   LANGS.every((l) => Array.isArray(ping.languages) && ping.languages.includes(l)),
   JSON.stringify(ping.languages));
 
@@ -551,6 +590,7 @@ for (const [lang, file] of [
   ["lamada", "examples/lamada/defmacro_escrow.lama"],
   ["linada", "examples/linada/escrow.lina"],
   ["adatalk", "examples/adatalk/escrow.atalk"],
+  ["obj-uplc", "examples/obj_uplc/escrow.m"],
 ]) {
   const src = readFileSync(join(root, file), "utf8");
   const compiled = engine.compile(lang, src, { optLevel: 3, unchecked: false });
@@ -635,7 +675,7 @@ if (spadaInit.ok === true) {
   check("dapStep spada close ok", spadaClosed.ok === true && spadaClosed.closed === true);
 }
 
-for (const lang of ["forthano", "lamada", "linada", "adatalk"]) {
+for (const lang of ["forthano", "lamada", "linada", "adatalk", "obj-uplc"]) {
   console.log(`dapStep (${lang}):`);
   const langInit = engine.dapStep({ op: "init", lang, source: CONTRACTS[lang] });
   check(`dapStep ${lang} init ok`, langInit.ok === true && Number.isInteger(langInit.session),
@@ -919,4 +959,4 @@ if (failures > 0) {
   console.log(`\nFAIL: ${failures} check(s) failed`);
   process.exit(1);
 }
-console.log("\nPASS: all 12 languages (compile/check/eval/test/dapStep) verified in the browser bundle");
+console.log("\nPASS: all 13 languages (compile/check/eval/test/dapStep) verified in the browser bundle");

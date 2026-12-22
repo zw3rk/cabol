@@ -85,6 +85,18 @@ let langs = [
     bad_target = ("#MidnightZkirV1", "#CardanoUplcV3");
     claims = Cabol_adatalk_midnight.Midnight_syntax.claims_source;
     check_source = Cabol_adatalk_midnight.Midnight_check.check_source };
+  { label = "objuplc"; filename = "counter.m"; frontend = "obj-uplc";
+    valid =
+      "@target(midnight-zkir-v1)\n@ledger Bool enabled = false;\n"
+      ^ "@argument Bool flag;\n@validator(midnight) Counter\n"
+      ^ "@implementation Counter\n- (void)counter {\n"
+      ^ "  require(flag);\n  [self write:enabled value:flag];\n"
+      ^ "  return;\n}\n@end\n";
+    bad_ref = ("require(flag);", "require(missing);");
+    bad_init = ("= false;", "= 0;");
+    bad_target = ("midnight-zkir-v1", "cardano-uplc-v3");
+    claims = Cabol_obj_uplc_midnight.Midnight_syntax.claims_source;
+    check_source = Cabol_obj_uplc_midnight.Midnight_check.check_source };
 ]
 
 let contains hay needle =
@@ -166,5 +178,5 @@ let test_language (l : lang) =
 
 let () =
   List.iter test_language langs;
-  assert_true (List.length langs = 7) "frontier language count changed";
-  print_endline "test_midnight_frontier: 7/7 languages admitted"
+  assert_true (List.length langs = 8) "frontier language count changed";
+  print_endline "test_midnight_frontier: 8/8 languages admitted"

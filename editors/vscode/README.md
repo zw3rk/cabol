@@ -20,8 +20,11 @@ All twelve CABOL-family languages are registered with syntax highlighting, snipp
 | LamAda | `.lama` | `lamada` |
 | LinAda | `.lina` | `linada` |
 | AdaTalk | `.atalk` | `adatalk` |
+| Obj-uplC | `.m` (first line `@validator/@record/...`) | `obj-uplc` |
 
-The language server is the single `cabol-lsp` binary for all twelve languages; the step-through debugger is `cabol-dap` over the compiled UPLC source maps.
+The `.m` extension collides globally with stock Objective-C/MATLAB; the Obj-uplC contribution therefore also carries a `firstLine` matcher `^\s*@(validator|record|variant|opaque|params|target)\b`, so plain `.m` files without an Obj-uplC directive on the first line stay with the stock grammars. To force Obj-uplC for a file, set the language to `obj-uplc` explicitly.
+
+The language server is the single `cabol-lsp` binary for all thirteen languages; the step-through debugger is `cabol-dap` over the compiled UPLC source maps.
 
 ## Features
 
@@ -216,7 +219,7 @@ END CONTRACT MyContract.
 ### Common Issues
 
 #### Extension Not Working
-- **Check file extension**: Must be one of the twelve supported extensions above (`.cabol`, `.pascard`, `.abas`, `.clog`, `.karda`, `.upql`, `.upc`, `.ada`, `.4th`, `.lama`, `.lina`, `.atalk`)
+- **Check file extension**: Must be one of the thirteen supported extensions above (`.cabol`, `.pascard`, `.abas`, `.clog`, `.karda`, `.upql`, `.upc`, `.ada`, `.4th`, `.lama`, `.lina`, `.atalk`, `.m`)
 - **Verify LSP server**: Run `cabol-lsp --version` in terminal
 - **Check output**: View → Output → "CABOL Language Server"
 - **Reload window**: `Ctrl+Shift+P` → "Developer: Reload Window"

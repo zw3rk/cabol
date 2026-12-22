@@ -16,7 +16,7 @@ set -euo pipefail
 VERSION="0.9.0"
 OUT_DIR="dist"
 CHECK=0
-BINARIES="cabol pascard adabasic cardalog karda cardaql uplcc spada forthano lamada linada adatalk cabol-dap"
+BINARIES="cabol pascard adabasic cardalog karda cardaql uplcc spada forthano lamada linada adatalk objuplc cabol-dap"
 
 usage() {
   cat <<'EOF'
@@ -115,7 +115,7 @@ verify_linkage() {
 }
 
 # --- version invocation ----------------------------------------------------
-# cabol/pascard/adabasic/cardalog/karda/cardaql/uplcc/spada/forthano/lamada/linada/adatalk print a banner for --version and for
+# cabol/pascard/adabasic/cardalog/karda/cardaql/uplcc/spada/forthano/lamada/linada/adatalk/objuplc print a banner for --version and for
 # the `version` subcommand; cabol-dap is a stdio DAP server whose CLI entry
 # point only implements --help (otherwise reading DAP messages from stdin).
 # Always close stdin (</dev/null) so invocations never block on an open TTY/pipe.

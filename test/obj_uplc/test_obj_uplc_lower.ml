@@ -1,0 +1,542 @@
+(** Obj-uplC Wave A lowering gates: [Eval_reference == pluc] across
+    the shared shootout vectors (vesting 9 + escrow 13 + minting 10 +
+    auction 30 from [test/spada/shootout_vectors.json], treasury 6
+    hand cases), Hydra payout, deep-ingress guards in checked mode
+    (and their absence in --unchecked mode), helper [fn_decl]
+    emission, source maps, and CLI smoke. *)
+open OUnit2
+module D = Cabol_backend.Diagnostic
+module U = Cabol_uplc.Uplc_ast
+module Pluc = Cabol_backend.Pluc_process
+module O = Cabol_obj_uplc.Obj_uplc
+module CP = Cabol_common.Check_policy
+
+let root =
+  let rec up dir n =
+    if n = 0 then Sys.getcwd ()
+    else if Sys.file_exists (Filename.concat dir "dune-project") then dir
+    else up (Filename.dirname dir) (n - 1)
+  in
+  up (Sys.getcwd ()) 8
+
+let read_file path = In_channel.with_open_bin path In_channel.input_all
+
+let example_path name =
+  let p1 = Filename.concat root ("examples/obj_uplc/" ^ name) in
+  let p2 = Filename.concat root ("examples/hydra_doom/" ^ name) in
+  if Sys.file_exists p1 then p1 else p2
+
+let uB s = U.B s
+let uI n = U.I (Z.of_int n)
+let uC tag fs = (U.Constr (Z.of_int tag, fs) : U.data)
+let uL xs = U.DataList xs
+let uM kvs = U.Map kvs
+let just d = uC 0 [ d ]
+let nothing = uC 1 []
+
+let seller_b = Bytes.make 28 'S'
+let buyer_b = Bytes.make 28 'B'
+let policy_b = Bytes.make 28 'P'
+let script_h = Bytes.make 28 'H'
+let txid_b = Bytes.make 32 'T'
+
+let addr_pkh pkh = uC 0 [ uC 0 [ uB pkh ]; uC 1 [] ]
+let addr_script h = uC 0 [ uC 1 [ uB h ]; uC 1 [] ]
+
+let value lovelace assets =
+  let ada = (uB Bytes.empty, U.Map [ (uB Bytes.empty, uI lovelace) ]) in
+  let assets_m =
+    List.map
+      (fun (pol, tok, q) -> (uB pol, U.Map [ (uB tok, uI q) ]))
+      assets
+  in
+  U.Map (if lovelace = 0 then assets_m else ada :: assets_m)
+
+let txout addr lovelace assets datum =
+  let datum_f =
+    match datum with None -> uC 0 [] | Some d -> uC 2 [ d ]
+  in
+  uC 0 [ addr; value lovelace assets; datum_f; uC 1 [] ]
+
+let txin ref_idx out = uC 0 [ uC 0 [ uB txid_b; uI ref_idx ]; out ]
+
+let bound ext closed = uC 0 [ ext; uC (if closed then 1 else 0) [] ]
+let neginf = uC 0 []
+let posinf = uC 2 []
+let finite t = uC 1 [ uI t ]
+let interval lb ub = uC 0 [ lb; ub ]
+
+let txinfo ?(mint = U.Map []) ~inputs ~outputs ~range ~sigs () =
+  uC 0
+    [
+      uL inputs; uL []; uL outputs; uI 1; mint; uL []; uM []; range;
+      uL (List.map (fun s -> uB s) sigs); uM []; uM []; uB txid_b;
+      uM []; uL []; nothing; nothing;
+    ]
+
+let spent_ref = uC 0 [ uB txid_b; uI 0 ]
+let scriptinfo_spending datum = uC 1 [ spent_ref; just datum ]
+let _scriptinfo_minting = uC 0 [ uB policy_b ]
+
+let ctx ~inputs ~outputs ~range ~sigs ~redeemer ~si ?(mint = U.Map []) () =
+  uC 0 [ txinfo ~mint ~inputs ~outputs ~range ~sigs (); redeemer; si ]
+
+let own_input lov assets =
+  txin 0 (txout (addr_script script_h) lov assets None)
+
+let full_range = interval (bound neginf true) (bound posinf true)
+let pay pkh amt = txout (addr_pkh pkh) amt [] None
+
+let includes hay needle =
+  let n = String.length needle and h = String.length hay in
+  let rec go i =
+    if i + n > h then false
+    else if String.sub hay i n = needle then true
+    else go (i + 1)
+  in
+  go 0
+
+let pluc_run ~label program datas =
+  assert_bool (label ^ ": pluc is required")
+    (Sys.command "command -v pluc >/dev/null 2>&1" = 0);
+  let arg_flags =
+    List.concat_map (fun d -> [ "--arg"; Pluc.data_constant d ]) datas
+  in
+  match
+    Pluc.with_temp_files ~prefix:"objuplc_" (fun input _output ->
+        match Pluc.try_write_text input program with
+        | Error message -> Error message
+        | Ok () -> (
+            let argv =
+              Array.of_list ([ "pluc" ] @ arg_flags @ [ input ])
+            in
+            match
+              Pluc.run_contained ~program:"pluc" ~argv
+                ~environment:(Unix.environment ()) ~cwd:(Sys.getcwd ())
+                ~stdin:Pluc.Dev_null_stdin ~wall_seconds:30.0
+                ~term_grace_seconds:0.25 ~kill_grace_seconds:0.5
+                ~output_bytes:Pluc.max_output_bytes
+            with
+            | Error failure ->
+                Error (Pluc.contained_failure_message failure)
+            | Ok result -> Ok result))
+  with
+  | Error message -> assert_failure (label ^ ": " ^ message)
+  | Ok result -> result
+
+let pluc_blob r =
+  Bytes.to_string r.Pluc.stdout ^ Bytes.to_string r.Pluc.stderr
+
+let pluc_accepts ~label program data =
+  let r = pluc_run ~label program [ data ] in
+  let out = pluc_blob r in
+  r.Pluc.status = Pluc.Exited 0 && includes out "(con unit ())"
+
+let eval_accepts arts data =
+  Cabol_backend.Eval_reference.is_unit_success
+    (Cabol_backend.Eval_reference.evaluate_validator_with_data arts data)
+
+let check_case ~label arts program ~data ~accept =
+  let ev = eval_accepts arts data in
+  assert_bool (label ^ ": Eval_reference verdict") (ev = accept);
+  let pl = pluc_accepts ~label program data in
+  assert_bool
+    (Printf.sprintf "%s: pluc verdict (Eval_reference=%b expected=%b)"
+       label ev accept)
+    (pl = accept)
+
+let compile_src ?params_sidecar ?cabol_checks ?level ~path source =
+  match
+    O.compile_source ?requested_optimization:level ?params_sidecar
+      ?cabol_checks ~path source
+  with
+  | Error ds ->
+      assert_failure
+        (Printf.sprintf "compile %s failed: %s" path
+           (String.concat "; " (List.map D.to_string ds)))
+  | Ok outcome -> (
+      match outcome.Cabol_backend.Compile.artifacts with
+      | Some a -> a
+      | None -> assert_failure ("compile " ^ path ^ " produced no artifacts"))
+
+let compile_file ?params_sidecar ?cabol_checks name =
+  let path = example_path name in
+  compile_src ?params_sidecar ?cabol_checks ~path (read_file path)
+
+let mint_sidecar_text () =
+  let owner_hex =
+    let b = Buffer.create 64 in
+    Buffer.add_string b "581c";
+    for _ = 1 to 28 do
+      Buffer.add_string b "0a"
+    done;
+    Buffer.contents b
+  in
+  Printf.sprintf {|{"params":[{"name":"owner","data":"%s"}]}|} owner_hex
+
+let unchecked_checks () =
+  let cli =
+    List.fold_left
+      (fun cli name ->
+         match CP.add_unchecked cli name with
+         | Ok cli -> cli
+         | Error msg -> failwith msg)
+      CP.empty_cli
+      (List.map CP.name CP.all)
+  in
+  CP.merge ~cli ~source:[]
+
+(* ---------- shootout JSON vectors ---------- *)
+let bytes_of_hex s =
+  let n = String.length s / 2 in
+  let b = Bytes.create n in
+  let v c =
+    match c with
+    | '0' .. '9' -> Char.code c - Char.code '0'
+    | 'a' .. 'f' -> 10 + Char.code c - Char.code 'a'
+    | 'A' .. 'F' -> 10 + Char.code c - Char.code 'A'
+    | _ -> 0
+  in
+  for i = 0 to n - 1 do
+    Bytes.set b i (Char.chr ((v s.[2 * i] * 16) + v s.[2 * i + 1]))
+  done;
+  b
+
+let rec data_of_json (j : Yojson.Safe.t) : U.data =
+  let open Yojson.Safe.Util in
+  let obj = j |> to_assoc in
+  let get k = List.assoc k obj in
+  if List.mem_assoc "constr" obj then
+    let tag = get "constr" |> to_int in
+    let fields = get "fields" |> to_list |> List.map data_of_json in
+    uC tag fields
+  else if List.mem_assoc "bytes" obj then
+    uB (bytes_of_hex (get "bytes" |> to_string))
+  else if List.mem_assoc "int" obj then
+    (match get "int" with
+     | `String s -> U.I (Z.of_string s)
+     | `Int n -> uI n
+     | `Intlit s -> U.I (Z.of_string s)
+     | other -> failwith ("bad int node: " ^ Yojson.Safe.to_string other))
+  else if List.mem_assoc "list" obj then
+    uL (get "list" |> to_list |> List.map data_of_json)
+  else if List.mem_assoc "map" obj then
+    uM
+      (get "map" |> to_list
+       |> List.map (fun pair ->
+              match pair |> to_list with
+              | [ k; v ] -> (data_of_json k, data_of_json v)
+              | _ -> failwith "bad map pair"))
+  else failwith ("bad data node: " ^ Yojson.Safe.to_string j)
+
+let shootout_vectors () =
+  Yojson.Safe.from_file
+    (Filename.concat root "test/spada/shootout_vectors.json")
+
+let test_shootout_json _ =
+  let open Yojson.Safe.Util in
+  let vectors = shootout_vectors () in
+  let workloads =
+    [
+      ("vesting.m", "vesting", 9, None);
+      ("escrow.m", "escrow", 13, None);
+      ("auction.m", "auction", 30, None);
+      ( "mint_policy.m",
+        "minting",
+        10,
+        Some ("mint.json", mint_sidecar_text ()) );
+    ]
+  in
+  List.iter
+    (fun (file, key, expected, sidecar) ->
+       let arts =
+         match sidecar with
+         | None -> compile_file file
+         | Some sc -> compile_file ~params_sidecar:sc file
+       in
+       let rows = vectors |> member key |> to_list in
+       assert_equal ~msg:(key ^ " canonical vector count") expected
+         (List.length rows);
+       List.iter
+         (fun row ->
+            let label = key ^ "/" ^ (row |> member "name" |> to_string) in
+            let accept = row |> member "accept" |> to_bool in
+            let data = row |> member "context" |> data_of_json in
+            check_case ~label arts arts.Cabol_backend.Backend_artifacts.uplc_text
+              ~data ~accept)
+         rows)
+    workloads
+
+let test_shootout_unchecked_accepts _ =
+  (* every accept vector must still accept in --unchecked mode *)
+  let open Yojson.Safe.Util in
+  let vectors = shootout_vectors () in
+  let workloads =
+    [
+      ("vesting.m", "vesting", None);
+      ("escrow.m", "escrow", None);
+      ("auction.m", "auction", None);
+      ("mint_policy.m", "minting", Some ("mint.json", mint_sidecar_text ()));
+    ]
+  in
+  List.iter
+    (fun (file, key, sidecar) ->
+       let arts =
+         match sidecar with
+         | None ->
+             compile_file ~cabol_checks:(unchecked_checks ()) file
+         | Some sc ->
+             compile_file ~params_sidecar:sc
+               ~cabol_checks:(unchecked_checks ()) file
+       in
+       let rows = vectors |> member key |> to_list in
+       List.iter
+         (fun row ->
+            let accept = row |> member "accept" |> to_bool in
+            if accept then begin
+              let label =
+                key ^ "/unchecked/" ^ (row |> member "name" |> to_string)
+              in
+              let data = row |> member "context" |> data_of_json in
+              assert_bool (label ^ ": Eval_reference accepts unchecked")
+                (eval_accepts arts data);
+              assert_bool (label ^ ": pluc accepts unchecked")
+                (pluc_accepts ~label
+                   arts.Cabol_backend.Backend_artifacts.uplc_text data)
+            end)
+         rows)
+    workloads
+
+(* ---------- treasury (6 hand cases, SPADA parity) ---------- *)
+let treasury_cases () =
+  let fee_t = Bytes.make 28 'F' in
+  let datum pot = uC 0 [ uI pot; uB fee_t; uB seller_b ] in
+  let mk ~redeemer ~sigs ~outs ~range =
+    ctx ~inputs:[ own_input 0 [] ] ~outputs:outs ~sigs ~range
+      ~redeemer ~si:(scriptinfo_spending (datum 1_000_000)) ()
+  in
+  let after t = interval (bound (finite t) true) (bound posinf true) in
+  [
+    ( "release-accept",
+      mk ~redeemer:(uC 0 [ uI 500 ]) ~sigs:[ seller_b ]
+        ~outs:[ pay seller_b 950_000 ] ~range:full_range,
+      true );
+    ( "release-underpaid",
+      mk ~redeemer:(uC 0 [ uI 500 ]) ~sigs:[ seller_b ]
+        ~outs:[ pay seller_b 900_000 ] ~range:full_range,
+      false );
+    ( "release-unsigned",
+      mk ~redeemer:(uC 0 [ uI 500 ]) ~sigs:[] ~outs:[ pay seller_b 950_000 ]
+        ~range:full_range,
+      false );
+    ( "refund-accept",
+      mk ~redeemer:(uC 1 [ uI 5000 ]) ~sigs:[ fee_t; seller_b ] ~outs:[]
+        ~range:(after 5001),
+      true );
+    ( "refund-too-early",
+      mk ~redeemer:(uC 1 [ uI 5000 ]) ~sigs:[ fee_t; seller_b ] ~outs:[]
+        ~range:(after 5000),
+      false );
+    ( "release-fee-out-of-range",
+      mk ~redeemer:(uC 0 [ uI 10001 ]) ~sigs:[ seller_b ]
+        ~outs:[ pay seller_b 0 ] ~range:full_range,
+      false );
+  ]
+
+let test_treasury _ =
+  let arts = compile_file "treasury_split.m" in
+  List.iter
+    (fun (label, data, accept) ->
+       check_case ~label:("treasury_split.m " ^ label) arts
+         arts.Cabol_backend.Backend_artifacts.uplc_text ~data ~accept)
+    (treasury_cases ())
+
+(* ---------- Hydra payout ---------- *)
+let payout_cases () =
+  let p1 = Bytes.make 28 '1' and p2 = Bytes.make 28 '2' in
+  let winner = Bytes.make 28 'W' in
+  let datum state =
+    uC 0
+      [
+        uB (Bytes.make 8 'M'); uB (Bytes.make 9 'w'); uB p1; uB p2;
+        uI 3_000_000; uC state []; uI 7; uB (Bytes.make 4 'h');
+      ]
+  in
+  let mk ~redeemer ~sigs ~outs ~state =
+    ctx ~inputs:[ own_input 0 [] ] ~outputs:outs ~sigs ~range:full_range
+      ~redeemer ~si:(scriptinfo_spending (datum state)) ()
+  in
+  [
+    ( "settle-accept",
+      mk ~redeemer:(uC 2 [ uB winner; uI 2_700_000; uI 300_000 ])
+        ~sigs:[ winner ] ~outs:[ pay winner 2_700_000 ] ~state:2,
+      true );
+    ( "settle-bad-sum",
+      mk ~redeemer:(uC 2 [ uB winner; uI 2_700_000; uI 100_000 ])
+        ~sigs:[ winner ] ~outs:[ pay winner 2_700_000 ] ~state:2,
+      false );
+    ( "settle-unsigned",
+      mk ~redeemer:(uC 2 [ uB winner; uI 2_700_000; uI 300_000 ])
+        ~sigs:[ p1 ] ~outs:[ pay winner 2_700_000 ] ~state:2,
+      false );
+    ( "abort-player1",
+      mk ~redeemer:(uC 3 []) ~sigs:[ p1 ] ~outs:[] ~state:2, true );
+    ( "abort-player2",
+      mk ~redeemer:(uC 3 []) ~sigs:[ p2 ] ~outs:[] ~state:2, true );
+    ( "not-active",
+      mk ~redeemer:(uC 3 []) ~sigs:[ p1 ] ~outs:[] ~state:0, false );
+  ]
+
+let test_payout _ =
+  let arts = compile_file "payout_invariants.m" in
+  List.iter
+    (fun (label, data, accept) ->
+       check_case ~label:("payout_invariants.m " ^ label) arts
+         arts.Cabol_backend.Backend_artifacts.uplc_text ~data ~accept)
+    (payout_cases ())
+
+(* ---------- deep ingress + unchecked ---------- *)
+let test_deep_ingress _ =
+  (* unread short fee_target on Release must still reject (checked) *)
+  let fee_tshort = Bytes.make 10 'F' in
+  let datum = uC 0 [ uI 1_000_000; uB fee_tshort; uB seller_b ] in
+  let data =
+    ctx ~inputs:[ own_input 0 [] ] ~outputs:[ pay seller_b 950_000 ]
+      ~sigs:[ seller_b ] ~range:full_range ~redeemer:(uC 0 [ uI 500 ])
+      ~si:(scriptinfo_spending datum) ()
+  in
+  let arts = compile_file "treasury_split.m" in
+  check_case ~label:"deep-ingress unread short hash (checked)" arts
+    arts.Cabol_backend.Backend_artifacts.uplc_text ~data ~accept:false;
+  (* the same context accepts in --unchecked mode (guards off) *)
+  let arts_u =
+    compile_file ~cabol_checks:(unchecked_checks ()) "treasury_split.m"
+  in
+  check_case ~label:"short hash accepted (--unchecked)" arts_u
+    arts_u.Cabol_backend.Backend_artifacts.uplc_text ~data ~accept:true;
+  (* lovelace above the 45e15 ingress cap (checked rejects) *)
+  let big_datum =
+    uC 0 [ uB buyer_b; uB seller_b; U.I (Z.of_string "45000000000000001") ]
+  in
+  let data2 =
+    ctx ~inputs:[ own_input 5 [] ] ~outputs:[ pay seller_b 2_000_000 ]
+      ~sigs:[ buyer_b ] ~range:full_range ~redeemer:(uC 0 [])
+      ~si:(scriptinfo_spending big_datum) ()
+  in
+  let arts2 = compile_file "escrow.m" in
+  check_case ~label:"deep-ingress lovelace overflow (checked)" arts2
+    arts2.Cabol_backend.Backend_artifacts.uplc_text ~data:data2 ~accept:false;
+  (* Bps ingress: fee 10001 rejects checked, accepts unchecked when paid *)
+  let cases = treasury_cases () in
+  let (_label, fee_data, _) =
+    List.find (fun (l, _, _) -> String.equal l "release-fee-out-of-range") cases
+  in
+  check_case ~label:"bps ingress (checked)" arts
+    arts.Cabol_backend.Backend_artifacts.uplc_text ~data:fee_data
+    ~accept:false;
+  check_case ~label:"bps accepted (--unchecked)" arts_u
+    arts_u.Cabol_backend.Backend_artifacts.uplc_text ~data:fee_data
+    ~accept:true
+
+let test_compile_all _ =
+  List.iter
+    (fun name -> ignore (compile_file name))
+    [ "vesting.m"; "escrow.m"; "treasury_split.m"; "auction.m";
+      "payout_invariants.m" ];
+  ignore
+    (compile_file ~params_sidecar:("mint.json", mint_sidecar_text ())
+       "mint_policy.m");
+  (* checked vs unchecked size: unchecked strictly smaller *)
+  let checked = compile_file "treasury_split.m" in
+  let unchecked =
+    compile_file ~cabol_checks:(unchecked_checks ()) "treasury_split.m"
+  in
+  assert_bool "unchecked artifact smaller than checked"
+    (String.length unchecked.Cabol_backend.Backend_artifacts.uplc_text
+     < String.length checked.Cabol_backend.Backend_artifacts.uplc_text)
+
+let test_helper_fn _ =
+  let src =
+    {|@record D { Pkh beneficiary; Lovelace pot; }
+@opaque R;
+@validator(spending) V
+@implementation V
+- (Lovelace)feeFor:(Lovelace)amount bps:(Bps)bps {
+  return (amount * bps) / 10000;
+}
+- (Bool)validate:(D)datum redeeming:(R)redeemer {
+  TxInfo tx = [self txInfo];
+  require([tx paidLovelaceTo:datum.beneficiary] >= datum.pot - [self feeFor:datum.pot bps:250]);
+  return true;
+}
+@end
+|}
+  in
+  (match O.program_of_source ~path:"helper.m" src with
+   | Error ds ->
+       assert_failure
+         (String.concat "; " (List.map D.to_string ds))
+   | Ok prog ->
+       assert_bool "helper emitted as fn_decl"
+         (List.exists
+            (fun f ->
+               includes f.Cabol_backend.Cardano_ir.fn_name "feeFor")
+            prog.Cabol_backend.Cardano_ir.fns))
+
+let test_source_map _ =
+  let arts = compile_file "escrow.m" in
+  assert_bool "source map v3 emitted"
+    (match arts.Cabol_backend.Backend_artifacts.source_map_v3 with
+     | Some sm -> includes sm "\"version\":3" || includes sm "\"version\": 3"
+     | None -> false)
+
+let objuplc_exe () =
+  let c1 =
+    Filename.concat root "_build/default/src/obj_uplc/obj_uplc_main.exe"
+  in
+  if Sys.file_exists c1 then Some c1
+  else begin
+    let c2 =
+      Filename.concat (Sys.getcwd ()) "../../src/obj_uplc/obj_uplc_main.exe"
+    in
+    if Sys.file_exists c2 then Some c2 else None
+  end
+
+let test_cli _ =
+  match objuplc_exe () with
+  | None -> assert_failure "obj_uplc_main.exe not found for CLI smoke"
+  | Some exe ->
+      let out = Filename.concat (match Sys.getenv_opt "TMPDIR" with Some d when d <> "" -> d | _ -> "/tmp") "objuplc-cli-smoke.txt" in
+      let cmd =
+        String.concat " "
+          [
+            exe; "check";
+            Filename.concat root "examples/obj_uplc/escrow.m";
+            ">"; out; "2>&1";
+          ]
+      in
+      assert_equal ~msg:"objuplc check escrow exit" 0 (Sys.command cmd);
+      let cmd2 =
+        String.concat " "
+          [
+            exe; "midnight";
+            Filename.concat root "examples/obj_uplc/midnight_counter.m";
+            ">"; out; "2>&1";
+          ]
+      in
+      assert_equal ~msg:"objuplc midnight exit" 0 (Sys.command cmd2)
+
+let suite =
+  "obj_uplc_lower" >::: [
+    "compile all" >:: test_compile_all;
+    "shootout JSON vectors Eval==pluc (9+13+10+30)" >:: test_shootout_json;
+    "shootout accepts in --unchecked" >:: test_shootout_unchecked_accepts;
+    "treasury 6 Eval==pluc" >:: test_treasury;
+    "hydra payout Eval==pluc" >:: test_payout;
+    "deep ingress + unchecked" >:: test_deep_ingress;
+    "helper fn_decl" >:: test_helper_fn;
+    "source map v3" >:: test_source_map;
+    "CLI smoke" >:: test_cli;
+  ]
+
+let () = run_test_tt_main suite

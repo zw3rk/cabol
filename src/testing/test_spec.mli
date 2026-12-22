@@ -40,6 +40,7 @@ type lang =
   | Lamada
   | Linada
   | Adatalk
+  | Obj_uplc
 
 val lang_of_extension : string -> lang option
 (** [.cabol] / [.pascard] / [.abas] / [.clog] / [.karda]. *)

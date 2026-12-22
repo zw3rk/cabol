@@ -1,0 +1,142 @@
+{
+  "name": "Obj-uplC",
+  "scopeName": "source.obj-uplc",
+  "fileTypes": [
+    "m"
+  ],
+  "firstLineMatch": "^\\s*@(validator|record|variant|opaque|params|target)\\b",
+  "patterns": [
+    {
+      "include": "#comments"
+    },
+    {
+      "include": "#strings"
+    },
+    {
+      "include": "#directives"
+    },
+    {
+      "include": "#methods"
+    },
+    {
+      "include": "#constructors"
+    },
+    {
+      "include": "#builtins"
+    },
+    {
+      "include": "#keywords"
+    },
+    {
+      "include": "#types"
+    },
+    {
+      "include": "#numbers"
+    },
+    {
+      "include": "#operators"
+    }
+  ],
+  "repository": {
+    "comments": {
+      "patterns": [
+        {
+          "name": "comment.line.double-slash.obj-uplc",
+          "match": "//.*$"
+        },
+        {
+          "name": "comment.block.obj-uplc",
+          "begin": "/\\*",
+          "end": "\\*/"
+        }
+      ]
+    },
+    "strings": {
+      "patterns": [
+        {
+          "name": "string.quoted.double.obj-uplc",
+          "begin": "\"",
+          "end": "\"",
+          "patterns": [
+            {
+              "name": "constant.character.escape.obj-uplc",
+              "match": "\\\\."
+            }
+          ]
+        }
+      ]
+    },
+    "directives": {
+      "patterns": [
+        {
+          "name": "meta.directive.obj-uplc",
+          "match": "@(record|variant|opaque|params|validator|implementation|end|target|ledger|argument)\\b"
+        },
+        {
+          "name": "support.function.encode.obj-uplc",
+          "match": "@(encode|decode)\\b"
+        }
+      ]
+    },
+    "methods": {
+      "patterns": [
+        {
+          "name": "entity.name.function.method.obj-uplc",
+          "match": "-\\s*\\((Bool|Int|Lovelace|Bps|PosixTime|Pkh|Bytes|Data|void)\\)\\s*([A-Za-z_]\\w*)"
+        }
+      ]
+    },
+    "constructors": {
+      "patterns": [
+        {
+          "name": "support.class.variant.obj-uplc",
+          "match": "@[A-Z]\\w*"
+        }
+      ]
+    },
+    "builtins": {
+      "patterns": [
+        {
+          "name": "support.function.builtin.obj-uplc",
+          "match": "\\b(txInfo|ownPolicy|ownScriptHash|ownTxOutRef|isSignedBy|paidLovelaceTo|paidAssetTo|mintedQty|uniqueOutputAtScript|validityStartsAfter|validityStartsAtOrAfter|validityEndsBefore|validityEndsAtOrBefore|outputs|inputs|mintFlattened|signatories|paysPkh|paysScript|lovelace|assetPolicy|inlineDatum|hasInlineDatum|datumHash|scriptHash|paymentPkh|outRef|txId|index|output|policy|token|qty|fee)\\b"
+        }
+      ]
+    },
+    "keywords": {
+      "patterns": [
+        {
+          "name": "keyword.control.obj-uplc",
+          "match": "\\b(if|else|switch|case|default|for|in|return|require|break|continue|self|true|false)\\b"
+        },
+        {
+          "name": "keyword.purpose.obj-uplc",
+          "match": "\\b(spending|minting|certifying|rewarding|voting|proposing)\\b"
+        }
+      ]
+    },
+    "types": {
+      "patterns": [
+        {
+          "name": "support.type.obj-uplc",
+          "match": "\\b(Int|Bool|Bytes|Data|Pkh|PolicyId|ScriptHash|Hash32|AssetName|TokenName|Lovelace|Bps|PosixTime|TxInfo|TxOut|TxIn|MintEntry|TxOutRef|TxId|void)\\b"
+        }
+      ]
+    },
+    "numbers": {
+      "patterns": [
+        {
+          "name": "constant.numeric.obj-uplc",
+          "match": "\\b(0[xX][0-9a-fA-F_]+|[0-9][0-9_]*)\\b"
+        }
+      ]
+    },
+    "operators": {
+      "patterns": [
+        {
+          "name": "keyword.operator.obj-uplc",
+          "match": "(==|!=|<=|>=|&&|\\|\\||[-+*/%<>!]=?)"
+        }
+      ]
+    }
+  }
+}

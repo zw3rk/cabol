@@ -1,0 +1,12 @@
+(library
+ (name cabol_obj_uplc)
+ (public_name cabol.obj_uplc)
+ (modules (:standard \ obj_uplc_main))
+ (libraries zarith cabol.backend))
+
+(executable
+ (name obj_uplc_main)
+ (public_name objuplc)
+ (modules obj_uplc_main)
+ (libraries cabol.obj_uplc cabol.backend cabol.common cabol.kernel cabol.uplc
+   cabol.testing cabol.blaster unix yojson cabol.midnight.frontend cabol.obj_uplc.midnight))

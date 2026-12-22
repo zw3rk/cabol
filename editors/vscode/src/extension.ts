@@ -174,6 +174,7 @@ export async function activate(context: vscode.ExtensionContext) {
             { scheme: 'file', language: 'lamada' },
             { scheme: 'file', language: 'linada' },
             { scheme: 'file', language: 'adatalk' },
+            { scheme: 'file', language: 'obj-uplc' },
         ],
         outputChannel: outputChannel,
         traceOutputChannel: outputChannel,

@@ -1,0 +1,5 @@
+(library
+ (name cabol_obj_uplc_midnight)
+ (public_name cabol.obj_uplc.midnight)
+ (modules midnight_syntax midnight_check)
+ (libraries cabol.midnight))

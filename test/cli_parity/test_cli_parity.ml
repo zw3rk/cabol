@@ -149,6 +149,20 @@ let fixtures = [
       ^ "        ^ (tx signatories includes: datum beneficiary)\n"
       ^ "            and: [ tx validityRange startsStrictlyAfter: datum deadline ]\n"
       ^ "    ]\n]\n" };
+  { lang = "objuplc"; var = "CLI_PARITY_OBJUPLC_EXE"; ext = "m";
+    prefix = "// "; suffix = "";
+    contract =
+      "@record VestingDatum { Pkh beneficiary; PosixTime deadline; }\n"
+      ^ "@opaque OpaqueRedeemer;\n"
+      ^ "@validator(spending) Vesting\n"
+      ^ "@implementation Vesting\n"
+      ^ "- (Bool)validate:(VestingDatum)datum redeeming:(OpaqueRedeemer)redeemer {\n"
+      ^ "  TxInfo tx = [self txInfo];\n"
+      ^ "  if ([tx validityStartsAfter:datum.deadline]) {\n"
+      ^ "    require([tx isSignedBy:datum.beneficiary]);\n"
+      ^ "    return true;\n"
+      ^ "  }\n  return false;\n}\n@end\n" };
+
 ]
 
 let source_for f =

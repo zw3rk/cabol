@@ -47,6 +47,7 @@ type lang =
   | Lamada
   | Linada
   | Adatalk
+  | Obj_uplc
 
 let lang_name = function
   | Caboll -> "cabol"
@@ -61,6 +62,7 @@ let lang_name = function
   | Lamada -> "lamada"
   | Linada -> "linada"
   | Adatalk -> "adatalk"
+  | Obj_uplc -> "obj-uplc"
 
 let filename_of_lang l =
   "browser." ^
@@ -77,6 +79,7 @@ let filename_of_lang l =
   | Lamada -> "lama"
   | Linada -> "lina"
   | Adatalk -> "atalk"
+  | Obj_uplc -> "m"
 
 let test_lang = function
   | Caboll -> TS.Caboll
@@ -91,6 +94,7 @@ let test_lang = function
   | Lamada -> TS.Lamada
   | Linada -> TS.Linada
   | Adatalk -> TS.Adatalk
+  | Obj_uplc -> TS.Obj_uplc
 
 let lang_of_string = function
   | "cabol" | ".cabol" | "caboll" -> Some Caboll
@@ -105,6 +109,7 @@ let lang_of_string = function
   | "lamada" | ".lama" -> Some Lamada
   | "linada" | ".lina" -> Some Linada
   | "adatalk" | ".atalk" -> Some Adatalk
+  | "obj-uplc" | "objuplc" | ".m" -> Some Obj_uplc
   | _ -> None
 
 let lang_of_extension ext = lang_of_string ext
@@ -441,6 +446,14 @@ let compile_lang lang level ~unchecked ~filename src :
   | Adatalk -> (
       match
         Cabol_adatalk.Adatalk.compile_source ?requested_optimization:req
+          ?cabol_checks:(policy_or_none unchecked)
+          ~path:filename src
+      with
+      | Error ds -> Error ds
+      | Ok outcome -> outcome_to_result outcome)
+  | Obj_uplc -> (
+      match
+        Cabol_obj_uplc.Obj_uplc.compile_source ?requested_optimization:req
           ?cabol_checks:(policy_or_none unchecked)
           ~path:filename src
       with
@@ -1131,7 +1144,7 @@ let dispatch_json (request : J.t) : J.t =
                (List.map
                   (fun l -> `String (lang_name l))
                   [ Caboll; Pascard; Adabasic; Cardalog; Karda; Cardaql; Uplc_c;
-                    Spada; Forthano; Lamada; Linada; Adatalk ]));
+                    Spada; Forthano; Lamada; Linada; Adatalk; Obj_uplc ]));
           ]
     | other -> failwith ("unknown method: " ^ other)
   in
@@ -1179,4 +1192,4 @@ let call method_ fields =
 
 let languages =
   [ "cabol"; "pascard"; "adabasic"; "cardalog"; "karda"; "cardaql"; "uplc-c";
-    "spada"; "forthano"; "lamada"; "linada"; "adatalk" ]
+    "spada"; "forthano"; "lamada"; "linada"; "adatalk"; "obj-uplc" ]

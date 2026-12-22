@@ -127,6 +127,7 @@ let is_word_char (f : frontend) (c : char) : bool =
       | Forthano -> c = '-' || c = '?'
       | Lamada -> c = '-' || c = '?' || c = '!'
       | Adatalk -> c = ':'
+      | Obj_uplc -> c = ':'
       | _ -> false)
 
 let lines_of content = String.split_on_char '\n' content
@@ -1074,6 +1075,71 @@ let adatalk_builtins =
     ("OpaqueSpec", "Opaque (uninterpreted) data specification");
   ]
 
+let obj_uplc_keywords =
+  [
+    ("record", "Record declaration (Constr datum)");
+    ("variant", "Variant declaration");
+    ("opaque", "Opaque datum/redeemer declaration");
+    ("params", "Script parameter sidecar block");
+    ("validator", "Validator purpose declaration");
+    ("implementation", "Method implementation block");
+    ("end", "Implementation terminator");
+    ("target", "Compilation target directive");
+    ("ledger", "Midnight ledger declaration");
+    ("argument", "Midnight argument declaration");
+    ("spending", "Plutus V3 spending purpose");
+    ("minting", "Plutus V3 minting purpose");
+    ("certifying", "Plutus V3 certifying purpose");
+    ("rewarding", "Plutus V3 rewarding purpose");
+    ("voting", "Plutus V3 voting purpose");
+    ("proposing", "Plutus V3 proposing purpose");
+    ("self", "The receiver (txInfo/ownPolicy/ownScriptHash)");
+    ("require", "Assertion: refuse unless the predicate holds");
+    ("return", "Method result");
+    ("if", "Conditional statement");
+    ("else", "Fallback branch");
+    ("switch", "Exhaustive variant dispatch");
+    ("case", "Variant case arm (non-fall-through)");
+    ("default", "Controlling default arm");
+    ("for", "Fast-enumeration loop over a ledger collection");
+    ("in", "Loop collection source");
+    ("break", "Optional switch-arm terminator");
+    ("continue", "Rejected in for-in loops");
+    ("encode", "Data encoding directive (@encode)");
+    ("decode", "Data decoding directive (@decode)");
+    ("true", "Boolean true literal");
+    ("false", "Boolean false literal");
+    ("void", "Void return type");
+  ]
+
+let obj_uplc_builtins =
+  [
+    ("txInfo", "Ledger atom: the transaction info");
+    ("ownPolicy", "Minting policy id (DecodeData of ScriptInfo subject)");
+    ("ownScriptHash", "Own spending script hash");
+    ("ownTxOutRef", "Own spending input reference");
+    ("isSignedBy:", "True iff the PKH is among the signatories");
+    ("paidLovelaceTo:", "Lovelace paid to a payment key hash");
+    ("paidAssetTo:policy:token:", "Asset quantity paid to a PKH");
+    ("uniqueOutputAtScript:", "The unique output at a script hash");
+    ("validityStartsAfter:", "Validity starts strictly after a time");
+    ("validityStartsAtOrAfter:", "Validity lower bound (inclusive)");
+    ("validityEndsBefore:", "Validity upper bound (strict)");
+    ("validityEndsAtOrBefore:", "Validity upper bound (inclusive)");
+    ("outputs", "Ledger collection: transaction outputs");
+    ("inputs", "Ledger collection: transaction inputs");
+    ("mintFlattened", "Ledger collection: flattened mint entries");
+    ("paysPkh:", "TxOut pays a payment key hash");
+    ("paysScript:", "TxOut pays a script hash");
+    ("lovelace", "TxOut lovelace quantity");
+    ("assetPolicy:token:", "TxOut asset quantity");
+    ("inlineDatum", "TxOut inline datum (Data)");
+    ("hasInlineDatum", "TxOut carries an inline datum");
+    ("policy", "MintEntry policy id");
+    ("token", "MintEntry token name");
+    ("qty", "MintEntry quantity");
+  ]
+
 let keywords = function
   | Cabol -> []
   | Pascard -> pascard_keywords
@@ -1087,6 +1153,7 @@ let keywords = function
   | Lamada -> lamada_keywords
   | Linada -> linada_keywords
   | Adatalk -> adatalk_keywords
+  | Obj_uplc -> obj_uplc_keywords
 
 let builtins = function
   | Cabol -> []
@@ -1101,6 +1168,7 @@ let builtins = function
   | Lamada -> lamada_builtins
   | Linada -> linada_builtins
   | Adatalk -> adatalk_builtins
+  | Obj_uplc -> obj_uplc_builtins
 
 let lookup_ci table word =
   let w = String.lowercase_ascii word in
@@ -1125,6 +1193,7 @@ module F4 = Cabol_forthano.Forthano_ast
 module LA = Cabol_lamada.Lamada_ast
 module IA = Cabol_linada.Linada_ast
 module TA = Cabol_adatalk.Adatalk_ast
+module OA = Cabol_obj_uplc.Obj_uplc_ast
 
 let mk_sym ~name ~kind ~kind_text ~detail ~range ~selection_range ?parent ()
     : symbol =
@@ -2093,6 +2162,68 @@ let adatalk_symbols ~filename content : symbol list =
         (TA.all_methods prog);
       List.rev !acc
 
+let obj_uplc_symbols ~filename content : symbol list =
+  let parse_or_empty () : OA.program option =
+    try Some (Cabol_obj_uplc.Obj_uplc_parse.parse_source ~path:filename content)
+    with _ -> None
+  in
+  match parse_or_empty () with
+  | None -> []
+  | Some prog ->
+      let acc = ref [] in
+      let add s = acc := s :: !acc in
+      let add_decl name kind kind_text detail (loc : D.loc) parent =
+        let range = range_of_loc Obj_uplc loc in
+        add
+          (mk_sym ~name ~kind ~kind_text ~detail ~range
+             ~selection_range:
+               (name_range_at_or_after Obj_uplc ~content
+                  ~from_line1:loc.D.line_start name range)
+             ?parent ())
+      in
+      let add_type (td : OA.type_decl) =
+        let kind, kind_text =
+          match td.OA.d_kind with
+          | OA.DRecord _ -> (SymbolKind.Struct, "record")
+          | OA.DVariant _ -> (SymbolKind.Enum, "variant")
+          | OA.DOpaque -> (SymbolKind.Struct, "opaque type")
+        in
+        add_decl td.OA.d_name kind kind_text
+          (kind_text ^ " " ^ td.OA.d_name) td.OA.d_span None
+      in
+      List.iter
+        (function
+          | OA.TType td -> add_type td
+          | OA.TParams (fs, _sp) ->
+              List.iter
+                (fun (f : OA.field_decl) ->
+                   add_decl f.OA.f_name SymbolKind.Variable "script parameter"
+                     ("script parameter " ^ f.OA.f_name) f.OA.f_span None)
+                fs
+          | OA.TValidator v ->
+              add_decl v.OA.v_name SymbolKind.Function "validator"
+                ("validator " ^ v.OA.v_name) v.OA.v_span None;
+              List.iter
+                (fun (m : OA.method_decl) ->
+                   let sel = OA.selector_of_method m in
+                   add_decl sel SymbolKind.Function "method"
+                     ("method " ^ sel) m.OA.m_span (Some v.OA.v_name);
+                   List.iter
+                     (fun (_pty, pname, pspan) ->
+                        add_decl pname SymbolKind.Variable "parameter"
+                          ("parameter " ^ pname) pspan (Some sel))
+                     m.OA.m_params)
+                v.OA.v_methods
+          | OA.TImpl (name, ms, _sp) ->
+              List.iter
+                (fun (m : OA.method_decl) ->
+                   let sel = OA.selector_of_method m in
+                   add_decl sel SymbolKind.Function "method"
+                     ("method " ^ sel) m.OA.m_span (Some name))
+                ms)
+        prog.OA.prog_decls;
+      List.rev !acc
+
 let extract_symbols (f : frontend) ~filename content : symbol list =
   try
     match f with
@@ -2108,6 +2239,7 @@ let extract_symbols (f : frontend) ~filename content : symbol list =
     | Lamada -> lamada_symbols ~filename content
     | Linada -> linada_symbols ~filename content
     | Adatalk -> adatalk_symbols ~filename content
+    | Obj_uplc -> obj_uplc_symbols ~filename content
   with _ -> []
 
 let document_symbols (f : frontend) ~filename content : DocumentSymbol.t list =
@@ -2209,6 +2341,7 @@ let to_ir_program (f : frontend) ~filename content :
   | Lamada -> Cabol_lamada.Lamada.program_of_source ~path:filename content
   | Linada -> Cabol_linada.Linada.program_of_source ~path:filename content
   | Adatalk -> Cabol_adatalk.Adatalk.program_of_source ~path:filename content
+  | Obj_uplc -> Cabol_obj_uplc.Obj_uplc.program_of_source ~path:filename content
 
 (** Backend diagnostics for a successfully lowered program
     (validation + the unconditional-accept warning), mirroring the
@@ -2250,6 +2383,7 @@ let frontend_diagnostics (f : frontend) ~filename content : D.t list =
     | Lamada -> Cabol_lamada.Lamada.check_diags ~path:filename content
     | Linada -> Cabol_linada.Linada.check_diags ~path:filename content
     | Adatalk -> Cabol_adatalk.Adatalk.check_diags ~path:filename content
+    | Obj_uplc -> Cabol_obj_uplc.Obj_uplc.check_diags ~path:filename content
   with e ->
     [ D.error ~code:"LSP-E-INTERNAL" ~message:(internal_error_message e)
         ~help:"internal compiler error — please report"
@@ -2346,6 +2480,9 @@ let claims_midnight (f : frontend) ~filename content : bool =
           ~source:content
     | Adatalk ->
         Cabol_adatalk_midnight.Midnight_syntax.claims_source ~filename
+          ~source:content
+    | Obj_uplc ->
+        Cabol_obj_uplc_midnight.Midnight_syntax.claims_source ~filename
           ~source:content
     | Karda ->
         Cabol_karda.Midnight_vector_check.claims_source ~filename
@@ -2682,6 +2819,18 @@ let prepare_midnight (f : frontend) ~filename content :
         then
           (match
              Cabol_adatalk_midnight.Midnight_check.check_source ~filename
+               ~source:content
+           with
+          | Error ds -> Error ds
+          | Ok checked -> PS.prepare_checked checked)
+        else Error [ midnight_not_claimed_diag f ~filename ]
+    | Obj_uplc ->
+        if
+          Cabol_obj_uplc_midnight.Midnight_syntax.claims_source ~filename
+            ~source:content
+        then
+          (match
+             Cabol_obj_uplc_midnight.Midnight_check.check_source ~filename
                ~source:content
            with
           | Error ds -> Error ds
@@ -3050,7 +3199,7 @@ let lex_spans (f : frontend) (content : string) :
         && (i + 1 >= n || content.[i + 1] = ' ' || content.[i + 1] = '\t'
             || content.[i + 1] = '\n')
     | Lamada -> content.[i] = ';'
-    | Linada ->
+    | Linada | Obj_uplc ->
         i + 1 < n && content.[i] = '/' && content.[i + 1] = '/'
     | Uplc_c -> i + 1 < n && content.[i] = '/' && content.[i + 1] = '/'
     | Karda ->
@@ -3078,7 +3227,7 @@ let lex_spans (f : frontend) (content : string) :
         if i + 1 < n && content.[i] = '/' && content.[i + 1] = '*'
         then Some "*/"
         else None
-    | Cardaql | Uplc_c | Linada ->
+    | Cardaql | Uplc_c | Linada | Obj_uplc ->
         if i + 1 < n && content.[i] = '/' && content.[i + 1] = '*'
         then Some "*/"
         else None
@@ -3090,7 +3239,7 @@ let lex_spans (f : frontend) (content : string) :
   let string_quote_at i : char option =
     match f with
     | Pascard -> if content.[i] = '\'' then Some '\'' else None
-    | Adabasic | Karda | Spada | Forthano | Lamada | Linada ->
+    | Adabasic | Karda | Spada | Forthano | Lamada | Linada | Obj_uplc ->
         if content.[i] = '"' then Some '"' else None
     | Cardaql -> if content.[i] = '\'' then Some '\'' else None
     | Uplc_c ->
@@ -3782,6 +3931,9 @@ let folding_ranges (f : frontend) ~filename content : FoldingRange.t list =
         | Adatalk ->
             bracket_folding ~opens:[ '['; '{' ] ~closes:[ ']'; '}' ]
               ~line_comment:"" ~string_quote:None content
+        | Obj_uplc ->
+            bracket_folding ~opens:[ '['; '{' ] ~closes:[ ']'; '}' ]
+              ~line_comment:"//" ~string_quote:(Some '"') content
       with _ -> []
     in
     let (_, blocks) = lex_spans f content in

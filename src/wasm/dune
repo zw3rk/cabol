@@ -34,6 +34,7 @@
   cabol.lamada
   cabol.linada
   cabol.adatalk
+  cabol.obj_uplc
   yojson
   zarith
   unix))

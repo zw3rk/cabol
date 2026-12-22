@@ -18,6 +18,7 @@ type frontend =
   | Lamada
   | Linada
   | Adatalk
+  | Obj_uplc
 
 let language_id_of = function
   | Cabol -> "cabol"
@@ -32,6 +33,7 @@ let language_id_of = function
   | Lamada -> "lamada"
   | Linada -> "linada"
   | Adatalk -> "adatalk"
+  | Obj_uplc -> "obj-uplc"
 
 let extension_of = function
   | Cabol -> ".cabol"
@@ -46,10 +48,11 @@ let extension_of = function
   | Lamada -> ".lama"
   | Linada -> ".lina"
   | Adatalk -> ".atalk"
+  | Obj_uplc -> ".m"
 
 let all_frontends =
   [ Cabol; Pascard; Adabasic; Cardalog; Karda; Cardaql; Uplc_c; Spada;
-    Forthano; Lamada; Linada; Adatalk ]
+    Forthano; Lamada; Linada; Adatalk; Obj_uplc ]
 
 let frontend_variant_of_filename filename =
   let lower = String.lowercase_ascii filename in
@@ -69,7 +72,7 @@ let dap_column frontend col =
   match frontend with
   | Pascard | Adabasic -> max 1 col
   | Cabol | Cardalog | Karda | Cardaql | Uplc_c | Spada | Forthano | Lamada
-  | Linada | Adatalk -> col + 1
+  | Linada | Adatalk | Obj_uplc -> col + 1
 
 type span = { file : string; line : int; column : int; name : string option }
 
@@ -127,6 +130,7 @@ let to_ir_program (f : frontend) ~filename content :
   | Lamada -> Cabol_lamada.Lamada.program_of_source ~path:filename content
   | Linada -> Cabol_linada.Linada.program_of_source ~path:filename content
   | Adatalk -> Cabol_adatalk.Adatalk.program_of_source ~path:filename content
+  | Obj_uplc -> Cabol_obj_uplc.Obj_uplc.program_of_source ~path:filename content
 
 (* ── Span extraction ─────────────────────────────────────────────────── *)
 

@@ -195,9 +195,9 @@
         packages.release-tarball = pkgs.callPackage ./nix/release-tarball.nix {
           cabolStatic = config.packages.cabol-static;
         };
-        # The unified twelve-compiler release package: bin/ holds cabol,
+        # The unified thirteen-compiler release package: bin/ holds cabol,
         # pascard, adabasic, cardalog, karda, cardaql, uplcc, spada,
-        # forthano, lamada, linada and adatalk plus cabol-lsp/cabol-dap
+        # forthano, lamada, linada, adatalk and objuplc plus cabol-lsp/cabol-dap
         # (all built --profile release). The five original compilers carry
         # the Midnight wrapper env (the symlink views below inherit it
         # from packages.cabol).
@@ -269,6 +269,10 @@
           mkdir -p "$out/bin"
           ln -s "${config.packages.cabol}/bin/adatalk" "$out/bin/adatalk"
         '';
+        packages.objuplc = pkgs.runCommand "objuplc-0.1.0-midnight-product" {} ''
+          mkdir -p "$out/bin"
+          ln -s "${config.packages.cabol}/bin/objuplc" "$out/bin/objuplc"
+        '';
         packages.cabol-lsp = pkgs.runCommand "cabol-lsp-0.1.0-midnight-product" {} ''
           mkdir -p "$out/bin"
           ln -s "${config.packages.cabol}/bin/cabol-lsp" "$out/bin/cabol-lsp"
@@ -305,6 +309,10 @@
         apps.adatalk = {
           type = "app";
           program = "${config.packages.adatalk}/bin/adatalk";
+        };
+        apps.objuplc = {
+          type = "app";
+          program = "${config.packages.objuplc}/bin/objuplc";
         };
         apps.cabol-lsp = {
           type = "app";
