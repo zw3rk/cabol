@@ -72,21 +72,14 @@ exemption, and the 17/17 suite still passes. This is a product-surface
 change — promote the subset, do not weaken the check. Then delete the
 explicit exemption (the corpus-dynamic path is unaffected).
 
-## 4. Language Server Protocol (LSP) across the five-language family
+## 4. Language Server Protocol (LSP) across the thirteen-language family — DONE
 
-`src/lsp` and `editors/` provide an initial CABOL-only LSP surface, but it is
-not yet promoted into the standalone static release artifacts or extended to
-the rest of the compiler family.
-
-Done means:
-- Promote and harden `src/lsp` (diagnostics, hover/type info, go-to-definition,
-  completions, copybook/import resolution, and Midnight target diagnostics)
-  with end-to-end LSP protocol tests.
-- Extend LSP coverage across all five languages (`cabol`, `pascard`, `karda`,
-  `cardalog`, `adabasic`) through the shared frontend/driver seams.
-- Ship the LSP server in the static macOS/Linux release tarballs (standalone
-  binary or `lsp` subcommand) alongside updated editor integrations under
-  `editors/`.
+`src/lsp` (`cabol-lsp`) and `editors/vscode/` now cover all thirteen languages
+(`cabol`, `pascard`, `adabasic`, `cardalog`, `karda`, `uplc-c`, `cardaql`,
+`spada`, `forthano`, `lamada`, `linada`, `adatalk`, `obj-uplc`) with
+diagnostics, hover/type info, go-to-definition, completions, copybook/import
+resolution, Midnight target diagnostics, and `cabol-dap` debugging shipped in
+the static release tarballs.
 
 ## 5. Debug Adapter Protocol (DAP) for source-level contract debugging
 
