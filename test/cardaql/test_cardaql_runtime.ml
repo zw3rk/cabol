@@ -59,6 +59,43 @@ let test_purposes _ =
     let wrong = if purpose = "MINTING" then spending (uI 0) else minting in
     parity ~label:(purpose ^ "/checked/wrong purpose") artifacts false (context wrong)) cases
 
+let test_asset_fusions _ =
+  let pol = sql_bytes policy_id and tok = sql_bytes token
+    and who = sql_bytes seller in
+  let sum_src =
+    "TARGET CARDANO_UPLC_V3; CREATE VALIDATOR V (SPENDING) AS ASSERT s: "
+    ^ "COALESCE((SELECT SUM(a.qty) FROM tx_outputs o "
+    ^ "JOIN tx_output_assets a ON a.output_idx = o.idx "
+    ^ "WHERE PAYS_PKH(o, " ^ who ^ ") AND a.policy_id = " ^ pol
+    ^ " AND a.asset_name = " ^ tok ^ "), 0) = 3;"
+  in
+  let pay n = txout ~assets:[policy_id, token, n] (addr_pkh seller) 2 in
+  let ctx outs = context ~outputs:outs (spending (uI 0)) in
+  run_source ~path:"asset_sum.upql" sum_src
+    [ "two outputs sum to 3", true, ctx [pay 1; pay 2];
+      "single output qty 3", true, ctx [pay 3];
+      "asset absent", false, ctx [txout (addr_pkh seller) 2];
+      "wrong policy ignored", false,
+        ctx [txout ~assets:[key 'Q', token, 3] (addr_pkh seller) 2];
+      "wrong token ignored", false,
+        ctx [txout ~assets:[policy_id, Bytes.of_string "OTHER", 3]
+               (addr_pkh seller) 2];
+      "paid to someone else", false,
+        ctx [txout ~assets:[policy_id, token, 3] (addr_pkh buyer) 2] ];
+  let exists_src =
+    "TARGET CARDANO_UPLC_V3; CREATE VALIDATOR V (SPENDING) AS ASSERT s: "
+    ^ "EXISTS (SELECT 1 FROM tx_outputs o "
+    ^ "JOIN tx_output_assets a ON a.output_idx = o.idx "
+    ^ "WHERE a.policy_id = " ^ pol ^ " AND a.asset_name = " ^ tok
+    ^ " AND a.qty >= 2);"
+  in
+  run_source ~path:"asset_exists.upql" exists_src
+    [ "qty 2 present", true, ctx [pay 2];
+      "qty 1 only", false, ctx [pay 1];
+      "no outputs", false, ctx [];
+      "ada only", false, ctx [txout (addr_pkh buyer) 5] ]
+
 let () = run_test_tt_main ("cardaql_runtime" >::: [
   "sell NFT payment and delivery" >:: test_sell_nft;
-  "six purpose subjects" >:: test_purposes ])
+  "six purpose subjects" >:: test_purposes;
+  "asset join fusions" >:: test_asset_fusions ])

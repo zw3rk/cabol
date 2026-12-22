@@ -385,6 +385,15 @@
  (libraries cabol.backend cabol.kernel cabol.uplc cabol.common cabol.cps
             ounit2 unix zarith))
 
+; [ERequire] tail-pushdown (-O2/-O3) accept/reject parity through pinned
+; pluc: nested And/Or/If/Let/Match under one root require, short-circuit
+; order, trivial constants, sequential requires, pushed-form validation.
+(test
+ (name reg_require_pushdown)
+ (modules cir_test_support reg_require_pushdown)
+ (libraries cabol.backend cabol.kernel cabol.uplc cabol.common cabol.cps
+            ounit2 unix zarith))
+
 (test
  (name test_uplcrane_v2_flat)
  (modules test_uplcrane_v2_flat)

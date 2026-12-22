@@ -136,3 +136,162 @@ let specialize ~mentions prog =
   in
   let body = go false prog.body in
   { prog with body; fns = List.map helper prog.fns }, unit_result body
+
+(** Tail-position [ERequire] pushdown.
+
+    Frontends that lower a validator to one Boolean expression wrapped
+    in a single root [ERequire] force the CPS lowering to materialize
+    that Boolean through continuation joins (every [And]/[Or]/[If]
+    branch returns a [Bool] to a shared join). Pushing the require to
+    the leaves turns each branch into a unit term that either traps
+    ([EReject]) or falls through, eliminating the Boolean join
+    entirely. The rewrite preserves exact evaluation order — [EIf]
+    evaluates its condition once, then exactly one branch — and the
+    [TUnit] result type, so source maps, [validate] and the effect
+    specialization above all see an ordinary well-typed program. No
+    new binder is introduced: sequencing is an [EIf] whose branches
+    are unit terms. *)
+let pushdown_requires prog =
+  let reject sp = EReject (TUnit, "cir: require failed", sp) in
+  let rec req sp e =
+    match e with
+    | EBool (true, _) -> EUnit sp
+    | EBool (false, _) -> reject sp
+    | EBinop (And, a, b, _) -> EIf (go a, req sp b, reject sp, sp)
+    | EBinop (Or, a, b, _) -> EIf (go a, EUnit sp, req sp b, sp)
+    | EUnop (Not, a, _) -> EIf (go a, reject sp, EUnit sp, sp)
+    | EIf (c, t, f, csp) -> EIf (go c, req sp t, req sp f, csp)
+    | ELet (x, ty, rhs, body, lsp) -> ELet (x, ty, go rhs, req sp body, lsp)
+    | EMatchVariant (s, arms, msp) ->
+        EMatchVariant
+          ( go s
+          , List.map (fun a -> { a with arm_body = req sp a.arm_body }) arms
+          , msp )
+    | EMatchList (s, msp) ->
+        EMatchList
+          ( { s with ml_list = go s.ml_list
+                   ; ml_nil = req sp s.ml_nil
+                   ; ml_cons = req sp s.ml_cons }
+          , msp )
+    | EDispatch (arms, dsp) ->
+        EDispatch
+          ( List.map
+              (fun a -> { a with dispatch_body = req sp a.dispatch_body })
+              arms
+          , dsp )
+    | other -> ERequire (go other, sp)
+  and go e =
+    match e with
+    | ERequire (c, sp) -> req sp c
+    | EInt _ | EBytes _ | EBool _ | EUnit _ | EVar _ | EOwnTxOutRef _
+    | EOwnScriptHash _ | EDatum _ | ERedeemer _ | EScriptContext _
+    | EScriptInfo _ | EScriptSubject _ | EScriptInfoArg _ | ETxFee _
+    | ETxId _ | ETxCerts _ | ETxVotes _ | ETxProposals _ | ETxMintData _
+    | ETxInputs _ | ETxRefInputs _ | ETxOutputs _ | ETxWithdrawals _
+    | ETxSignatories _ | ETxRedeemers _ | ETxDatums _ | EListNil _
+    | EValidTime _ | EEndpoint _ | EReject _ ->
+        e
+    | ELet (x, ty, rhs, body, sp) -> ELet (x, ty, go rhs, go body, sp)
+    | ECall (f, args, sp) -> ECall (f, List.map go args, sp)
+    | EUnop (op, a, sp) -> EUnop (op, go a, sp)
+    | EBinop (op, a, b, sp) -> EBinop (op, go a, go b, sp)
+    | ETernop (op, a, b, c, sp) -> ETernop (op, go a, go b, go c, sp)
+    | EIf (c, t, f, sp) -> EIf (go c, go t, go f, sp)
+    | EDispatch (arms, sp) ->
+        EDispatch
+          ( List.map
+              (fun a -> { a with dispatch_body = go a.dispatch_body })
+              arms
+          , sp )
+    | EMakeRecord (ty, fs, sp) -> EMakeRecord (ty, List.map go fs, sp)
+    | EProject (a, i, sp) -> EProject (go a, i, sp)
+    | EMakeVariant (ty, tag, fs, sp) -> EMakeVariant (ty, tag, List.map go fs, sp)
+    | EMatchVariant (s, arms, sp) ->
+        EMatchVariant
+          ( go s
+          , List.map (fun a -> { a with arm_body = go a.arm_body }) arms
+          , sp )
+    | ETxInProj (InTxOut p, a, sp) -> ETxInProj (InTxOut (proj p), go a, sp)
+    | ETxInProj (p, a, sp) -> ETxInProj (p, go a, sp)
+    | ETxDatumLookup (a, sp) -> ETxDatumLookup (go a, sp)
+    | ETxRedeemerLookup (a, sp) -> ETxRedeemerLookup (go a, sp)
+    | EListCons (a, b, sp) -> EListCons (go a, go b, sp)
+    | EListRev (a, sp) -> EListRev (go a, sp)
+    | EListAt (a, b, sp) -> EListAt (go a, go b, sp)
+    | EMapAt (a, b, sp) -> EMapAt (go a, go b, sp)
+    | EMatchList (s, sp) ->
+        EMatchList
+          ( { s with ml_list = go s.ml_list
+                   ; ml_nil = go s.ml_nil
+                   ; ml_cons = go s.ml_cons }
+          , sp )
+    | EFoldTree (s, sp) ->
+        EFoldTree
+          ( { s with
+              ft_root = go s.ft_root
+            ; ft_arms =
+                List.map (fun a -> { a with ta_body = go a.ta_body }) s.ft_arms
+            }
+          , sp )
+    | EMapKeys (a, sp) -> EMapKeys (go a, sp)
+    | EMapEntries (a, sp) -> EMapEntries (go a, sp)
+    | EWithdrawOf (a, sp) -> EWithdrawOf (go a, sp)
+    | EMintQty (a, b, sp) -> EMintQty (go a, go b, sp)
+    | EListLen (a, sp) -> EListLen (go a, sp)
+    | EDataKind (a, sp) -> EDataKind (go a, sp)
+    | EListMem (a, b, sp) -> EListMem (go a, go b, sp)
+    | EFence (f, a, sp) -> EFence (f, go a, sp)
+    | ETxOutProj (p, a, sp) -> ETxOutProj (proj p, go a, sp)
+    | EFold (s, sp) ->
+        EFold
+          ( { s with
+              fold_coll = coll s.fold_coll
+            ; fold_acc_init = go s.fold_acc_init
+            ; fold_pred = Option.map go s.fold_pred
+            ; fold_body = go s.fold_body
+            }
+          , sp )
+    | EFindUnique (s, sp) ->
+        EFindUnique
+          ( { s with
+              find_coll = coll s.find_coll
+            ; find_pred = go s.find_pred
+            ; find_body = go s.find_body
+            }
+          , sp )
+    | EMapLookup (a, b, sp) -> EMapLookup (go a, go b, sp)
+    | EForRange (s, sp) ->
+        EForRange
+          ( { s with
+              for_lo = go s.for_lo
+            ; for_hi = go s.for_hi
+            ; for_acc_init = go s.for_acc_init
+            ; for_stop = Option.map go s.for_stop
+            ; for_body = go s.for_body
+            }
+          , sp )
+    | EMapFold (s, sp) ->
+        EMapFold
+          ( { s with
+              map_fold_map = go s.map_fold_map
+            ; map_fold_acc_init = go s.map_fold_acc_init
+            ; map_fold_body = go s.map_fold_body
+            }
+          , sp )
+    | EValueQty (a, b, c, sp) -> EValueQty (go a, go b, go c, sp)
+    | EValueLovelace (a, sp) -> EValueLovelace (go a, sp)
+    | EHalt (a, sp) -> EHalt (go a, sp)
+  and proj p =
+    match p with
+    | OutPaysPkh x -> OutPaysPkh (go x)
+    | OutPaysScript x -> OutPaysScript (go x)
+    | OutAsset { policy; token } -> OutAsset { policy = go policy; token = go token }
+    | OutPaymentPkh | OutScriptHash | OutAddressData | OutLovelace
+    | OutInlineDatum | OutHasInlineDatum | OutDatumHash | OutValueData ->
+        p
+  and coll = function UserList e -> UserList (go e) | c -> c
+  in
+  { prog with
+    body = go prog.body
+  ; fns = List.map (fun f -> { f with fn_body = go f.fn_body }) prog.fns
+  }

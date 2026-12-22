@@ -46,6 +46,80 @@ let require_present sp (x:S.value) = match x.present with
   | None -> x.value
   | Some _ -> fail sp "nullable value requires COALESCE or an explicit null predicate"
 let nonnull x = {x with S.present=None}
+(* Asset-join fusion helpers. The auction/escrow patterns pin one
+   (policy, token) pair of a UTXO's Value map; those map entries are
+   unique per (policy, token), so a direct [OutAsset] lookup can
+   replace the nested policy/token folds exactly when the WHERE
+   clause's conjuncts pin policy and token (and, for the lookup-row
+   form, a positive qty guard). *)
+let rec conjuncts e = match e.node with
+  | Binary("and",a,b) -> conjuncts a @ conjuncts b
+  | _ -> [e]
+let rec names_in e = match e.node with
+  | Name ns -> [ns]
+  | Binary(_,a,b) -> names_in a @ names_in b
+  | Unary(_,a) -> names_in a
+  | Call(_,xs) -> List.concat_map names_in xs
+  | IsNull(x,_) -> names_in x
+  | IsArm(x,_,_) -> names_in x
+  | Case(arms,else_) ->
+      List.concat_map (fun (c,b)->names_in c @ names_in b) arms
+      @ Option.fold ~none:[] ~some:names_in else_
+  | Exists q | ScalarQuery q ->
+      List.concat_map (fun (s,_)->names_in s) q.select
+      @ Option.fold ~none:[] ~some:names_in q.where
+      @ List.concat_map (fun (j:join)->
+          Option.fold ~none:[] ~some:names_in j.on) q.joins
+  | _ -> []
+let mentions_alias alias e =
+  List.exists (function a::_ -> a=alias | [] -> false) (names_in e)
+let rec node_eq a b = match a,b with
+  | Int x,Int y -> Z.equal x y
+  | Bool x,Bool y -> x=y
+  | Bytes x,Bytes y -> Bytes.equal x y
+  | String x,String y -> x=y
+  | Null,Null -> true
+  | Name x,Name y -> x=y
+  | Star,Star -> true
+  | Call(f,xs),Call(g,ys) ->
+      f=g && List.length xs=List.length ys
+      && List.for_all2 (fun p q->node_eq p.node q.node) xs ys
+  | Unary(f,x),Unary(g,y) -> f=g && node_eq x.node y.node
+  | Binary(f,x1,y1),Binary(g,x2,y2) ->
+      f=g && node_eq x1.node x2.node && node_eq y1.node y2.node
+  | IsNull(x,f),IsNull(y,g) -> f=g && node_eq x.node y.node
+  | IsArm(x,f,xs),IsArm(y,g,ys) -> f=g && xs=ys && node_eq x.node y.node
+  | _,_ -> false
+(* The conjunct [alias.col = other] (either orientation) whose other
+   side does not mention [alias]; returns the whole conjunct and the
+   other side. *)
+let col_eq alias col cs =
+  let hit = function
+    | {node=Binary("=",{node=Name[a;c];_},other);_} when a=alias && c=col
+      && not (mentions_alias alias other) -> Some other
+    | {node=Binary("=",other,{node=Name[a;c];_});_} when a=alias && c=col
+      && not (mentions_alias alias other) -> Some other
+    | _ -> None in
+  let rec go = function
+    | [] -> None
+    | c::rest -> (match hit c with Some other -> Some (c,other) | None -> go rest) in
+  go cs
+let total_side e = match e.node with
+  | Name _ | Int _ | Bytes _ | String _ -> true
+  | _ -> false
+let qty_guard alias cs =
+  let is col e = match e.node with Name [a;c] -> a=alias && c=col | _ -> false in
+  let lit = function {node=Int k;_} -> Some k | _ -> None in
+  List.exists (function
+    | {node=Binary(">=",x,y);_} when is "qty" x ->
+        (match lit y with Some k -> Z.compare k Z.one >= 0 | None -> false)
+    | {node=Binary(">",x,y);_} when is "qty" x ->
+        (match lit y with Some k -> Z.compare k Z.zero >= 0 | None -> false)
+    | {node=Binary("<=",x,y);_} when is "qty" y ->
+        (match lit x with Some k -> Z.compare k Z.one >= 0 | None -> false)
+    | {node=Binary("<",x,y);_} when is "qty" y ->
+        (match lit x with Some k -> Z.compare k Z.zero >= 0 | None -> false)
+    | _ -> false) cs
 let combine_presence sp xs =
   let ps = List.filter_map (fun (x:S.value) -> x.present) xs in
   match ps with [] -> None | h::t -> Some (List.fold_left (both sp) h t)
@@ -298,6 +372,9 @@ let rec expr ?(aggregate_ok=false) env e : S.value =
   | ScalarQuery q -> scalar_query ~aggregate_ok env q
   | Call("coalesce",[]) -> fail sp "COALESCE requires at least two arguments"
   | Call("coalesce",xs) ->
+      (match coalesce_sum0 env xs sp with
+       | Some v -> v
+       | None ->
       if List.length xs<2 then fail sp "COALESCE requires at least two arguments";
       let vs=List.map(expr ~aggregate_ok:true {env with negating=false}) xs in
       let ty=(List.find_opt(fun (v:S.value)->v.ty<>IR.TUnit) vs |> Option.value ~default:(List.hd vs)).ty in
@@ -313,7 +390,7 @@ let rec expr ?(aggregate_ok=false) env e : S.value =
             (match v.present with None->v.value|Some p->IR.EIf(p,v.value,lower rest,sp)) in
       let all_nullable=List.for_all(fun(v:S.value)->v.present<>None) vs in
       let p=if all_nullable then Some(List.fold_left(fun a v->bin sp IR.Or a (present sp v)) (falsehood sp) vs) else None in
-      {S.ty=ty;value=lower vs;present=p}
+      {S.ty=ty;value=lower vs;present=p})
   | Call(("pays_pkh"|"pays_script"|"has_datum_hash" as fn),[r;arg]) ->
       let row=match r.node with Name[n]->(match lookup_row env n with
         |Some r->r|None when S.singleton n->S.singleton_row ~purpose:env.purpose sp n
@@ -456,6 +533,133 @@ and scalar_query ~aggregate_ok env q =
       {S.ty=ty;present=Some(IR.EMatchVariant(item,arm (truth sp) (falsehood sp),sp));
        value=IR.EMatchVariant(item,arm (IR.EVar("__cql_result",sp)) (IR.EReject(ty,"NULL scalar query",sp)),sp)}
   | _ ->fail q.query_span "a scalar SELECT requires exactly one column"
+(* [COALESCE((SELECT SUM(e) FROM ...), 0)] fuses to the plain
+   0-initialized [SUM0] fold: no seen/value record, no option
+   boxing, and the aggregate expression is evaluated once instead
+   of once per projection of its (present, value) pair. *)
+and coalesce_sum0 env xs _sp =
+  match xs with
+  | [ {node=ScalarQuery q; _}; {node=Int z; _} ] when Z.equal z Z.zero ->
+      (match q.select with
+       | [({node=Call("sum",args); _}, _)] ->
+           Some (aggregate env q "sum0" args _sp)
+       | _ -> None)
+  | _ -> None
+(* [SUM(a.qty)] over [FROM tx_outputs o JOIN tx_output_assets a]
+   with WHERE conjuncts pinning [a.policy_id]/[a.asset_name] fuses
+   to one [OutAsset] lookup per outer row: an absent map entry
+   contributes 0, exactly the SUM contribution of the nested folds. *)
+and asset_sum_fusion env q arg sp =
+  match arg.node with
+  | Name [alias; "qty"] ->
+      let joins =
+        List.filter
+          (fun (j:join) ->
+            j.relation.alias = alias
+            && (j.relation.table = "tx_output_assets"
+                || j.relation.table = "tx_input_assets")
+            && not (List.mem_assoc j.relation.table env.ctes))
+          q.joins
+      in
+      (match joins with
+       | [j] ->
+           let idxcol =
+             if j.relation.table = "tx_input_assets" then "input_idx"
+             else "output_idx"
+           in
+           let outer =
+             match j.on with
+             | Some {node=Binary("=",
+                 {node=Name[a;c];_},{node=Name[o;col];_});_}
+               when a = alias && c = idxcol && col = "idx" -> Some o
+             | Some {node=Binary("=",
+                 {node=Name[o;col];_},{node=Name[a;c];_});_}
+               when a = alias && c = idxcol && col = "idx" -> Some o
+             | _ -> None
+           in
+           (match outer with
+            | None -> None
+            | Some outer_alias ->
+                let conj =
+                  match q.where with None -> [] | Some w -> conjuncts w
+                in
+                (match col_eq alias "policy_id" conj,
+                       col_eq alias "asset_name" conj with
+                 | Some (eqp, pe), Some (eqt, te)
+                   when total_side pe && total_side te ->
+                     let rest =
+                       List.filter
+                         (fun c ->
+                           not (node_eq c.node eqp.node
+                                || node_eq c.node eqt.node))
+                         conj
+                     in
+                     if List.exists (mentions_alias alias) rest then None
+                     else if
+                       List.exists
+                         (fun (j2:join) ->
+                           j2.relation.alias <> alias
+                           && (match j2.on with
+                               | Some o -> mentions_alias alias o
+                               | None -> false))
+                         q.joins
+                     then None
+                     else
+                       let where' =
+                         match rest with
+                         | [] -> None
+                         | c :: cs ->
+                             Some
+                               (List.fold_left
+                                  (fun acc c ->
+                                    { node = Binary ("and", acc, c)
+                                    ; span = acc.span })
+                                  c cs)
+                       in
+                       let q' =
+                         { q with
+                           joins =
+                             List.filter
+                               (fun j2 -> j2.relation.alias <> alias)
+                               q.joins
+                         ; where = where' }
+                       in
+                       Some
+                         (rows_for env q' IR.TInt (int sp 0) (fun env' a ->
+                            let orow =
+                              match lookup_row env' outer_alias with
+                              | Some r -> r
+                              | None ->
+                                  fail sp
+                                    "asset sum join refers to an unknown outer row"
+                            in
+                            let out =
+                              match orow.S.output with
+                              | Some o -> o
+                              | None ->
+                                  fail sp
+                                    "asset sum join requires an output/input row"
+                            in
+                            let pv = expr env' pe and tv = expr env' te in
+                            if not (bytes_like pv.ty && bytes_like tv.ty)
+                            then
+                              fail sp
+                                "asset sum fusion requires bytes-like policy and token"
+                            else
+                              let qty =
+                                IR.ETxOutProj
+                                  ( IR.OutAsset
+                                      { policy = pv.value
+                                      ; token = tv.value }
+                                  , out, sp )
+                              in
+                              IR.EIf
+                                ( both sp (present sp pv) (present sp tv)
+                                , bin sp IR.Add a qty
+                                , a, sp )))
+                 | _ -> None))
+       | _ -> None)
+  | _ -> None
 and aggregate env q fn args sp =
   let arg=match args with [x]->x
     |_->fail ~help:(Printf.sprintf "expected 1 argument, found %d" (List.length args))
@@ -464,6 +668,17 @@ and aggregate env q fn args sp =
     scalar IR.TInt (rows_for env q IR.TInt (int sp 0) (fun env a->
       let p=match arg.node with Star->truth sp|_->present sp (expr env arg) in
       IR.EIf(p,bin sp IR.Add a (int sp 1),a,sp)))
+  else if fn="sum0" then
+    (* Plain 0-initialized fold: no seen/value record per row. *)
+    (match asset_sum_fusion env q arg sp with
+     | Some fused -> scalar IR.TInt fused
+     | None ->
+         scalar IR.TInt (rows_for env q IR.TInt (int sp 0) (fun env a->
+           let v=expr env arg in
+           if not(IR.equal_ty v.ty IR.TInt || IR.equal_ty v.ty IR.TPosixTime) then
+             fail arg.span (Printf.sprintf "expected int, found %s: numeric aggregate requires an integer" (string_of_ty v.ty));
+           let v=coerce sp IR.TInt v in
+           IR.EIf(present sp v,bin sp IR.Add a v.value,a,sp))))
   else
     let acc_ty=IR.TRecord{name="CardaQLAggregate";constr_tag=0;arity=IR.Exact_arity;
       fields=["seen",IR.TBool;"value",IR.TInt]} in
@@ -522,13 +737,36 @@ and rows_for env q acc_ty initial body =
           if outer.S.source<>Some expected then
             refuse "CQL-E3021" j.join_span "asset join must refer to its corresponding tx_inputs or tx_outputs row";
           let out=match outer.output with Some o->o|None->fail sp "asset join requires an output/input row" in
-          S.assets ~fresh:env.fresh sp ~input:(r.table="tx_input_assets") out (S.get sp outer "idx").value acc_ty a finish)
+          (match asset_lookup_fusion env q r j out (S.get sp outer "idx").value a finish with
+           | Some term -> term
+           | None -> S.assets ~fresh:env.fresh sp ~input:(r.table="tx_input_assets") out (S.get sp outer "idx").value acc_ty a finish))
         else refuse "CQL-E3021" j.join_span "unbounded N×M joins are forbidden; join a singleton or the current UTXO's asset relation"
   in
   match q.from with
   | None -> joins env q.joins initial
   | Some r -> scan_relation env r acc_ty initial (fun row a->joins
       {env with rows=(r.alias,row)::env.rows;in_scan=env.in_scan || not(relation_singleton env r.table)} q.joins a)
+(* A JOINed asset relation whose WHERE pins policy and token and
+   guards [qty] positively contributes at most one row per outer
+   UTXO (Value-map keys are unique), namely the [OutAsset] lookup
+   row. The downstream ON/WHERE chain still decides whether that
+   row exists, so EXISTS/COUNT/SUM consumers keep bag semantics. *)
+and asset_lookup_fusion env q r j out idx a finish =
+  let conj=match q.where with None->[]|Some w->conjuncts w in
+  match col_eq r.alias "policy_id" conj, col_eq r.alias "asset_name" conj with
+  | Some (_,pe),Some (_,te)
+    when total_side pe && total_side te && qty_guard r.alias conj ->
+      let pv=expr env pe and tv=expr env te in
+      if not (bytes_like pv.ty && bytes_like tv.ty) then None else
+      let qty=IR.ETxOutProj(IR.OutAsset{policy=pv.value;token=tv.value},out,j.join_span) in
+      let idxcol=if r.table="tx_input_assets" then "input_idx" else "output_idx" in
+      let row=S.row ~unordered:true [
+        idxcol,scalar IR.TInt idx;
+        "policy_id",{(scalar pv.ty pv.value) with S.present=pv.present};
+        "asset_name",{(scalar tv.ty tv.value) with S.present=tv.present};
+        "qty",scalar IR.TInt qty] in
+      Some (finish row a)
+  | _ -> None
 and scan_relation env r acc_ty initial body =
   match List.assoc_opt r.table env.ctes with
   | None ->

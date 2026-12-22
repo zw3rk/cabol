@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-+/6KrYNQrDwauE/Hv3QCwTwimUmbs+ziIEoDDHoN6wA=' 'sha256-iL00zSnASFS9a9AP9/fD1OUH/SvsWiboglwtDm/eB7o='; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-RfN2+i5A2v3Gb5xy0X//IM6kAtJmDtzLyspZlaKMYZw=' 'sha256-iL00zSnASFS9a9AP9/fD1OUH/SvsWiboglwtDm/eB7o='; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <title>TURBO · CABOL — The Cardano Business Oriented Language Family</title>
 <meta name="description" content="CABOL (Cardano Business Oriented Language) v0.9.0 and the CABOL Language Family: CABOL, PasCard, AdaBasic, CardaLog, Karda, CardaQL, uplC, SPADA, Forthano, LamAda, LinAda and AdaTalk compile Cardano smart contracts to Untyped Plutus Core (Plutus V3). Hi-scores, a live turbo.cabol.dev preview, Midnight and Lean 4 + Blaster tracks, and the browser-to-native graduation.">
 <link rel="canonical" href="https://cabol.dev/">
@@ -1131,7 +1131,7 @@ const CABOL_SNIPPETS = {
   "forthano": "\\ Minting policy: owner signed, exactly one token minted under the\n\\ own policy, quantity 1, token name \"TKN\" (Hex 544b4e). The owner is\n\\ a SUB-PARAM-1 script parameter (supply via --params sidecar).\nPARAM OWNER PKH\n\n: VALIDATE ( data -- bool )\n  DROP\n  0 0\n  FOLD-TX-MINT\n    ELEM >POLICY OWN-POLICY =\n    IF\n      SWAP 1 + SWAP\n      ELEM >TOKEN 0x544b4e =\n      IF DROP ELEM >QUANTITY THEN\n    THEN\n  ENDFOLD\n  1 = SWAP 1 = AND\n  OWNER SIGNED-BY? AND ;\nENTRY MINTING VALIDATE\n",
   "lamada": ";; Minting policy: owner signed, exactly one token minted under the\n;; own policy, quantity 1, token name \"TKN\" (Hex 544b4e). Single fused\n;; fold-mint over TxMintFlattened.\n(module mint-policy\n  (define-param owner pkh)\n  (define-record mint-acc 0 (count int) (qty int))\n\n  (define-validator mint-policy minting ((redeemer data))\n    (and (signed-by? owner)\n         (let ((res\n                 (fold-mint\n                   (lambda (m acc)\n                     (if (= (mint-entry-policy m) (own-policy))\n                         (make-mint-acc\n                           (+ (mint-acc-count acc) 1)\n                           (if (bytes=? (mint-entry-token m) 0x544b4e)\n                               (mint-entry-quantity m)\n                               (mint-acc-qty acc)))\n                         acc))\n                   (make-mint-acc 0 0))))\n           (and (= (mint-acc-count res) 1)\n                (= (mint-acc-qty res) 1))))))\n",
   "linada": "// Minting policy: the MintAuth capability must be consumed exactly\n// once. Mint: owner signed, exactly one token (\"LINA\") minted under\n// the own policy, quantity in 1..supply_cap (PARAM sidecar). Burn:\n// the exact \"LINA\" quantity is burned (negative) and every entry\n// under the own policy is negative (count >= 1).\nvalidator MintPolicy {\n  params { owner: Pkh, supply_cap: Int }\n  redeemer variant MintAction {\n    Mint @0 (qty: Int),\n    Burn @1 (qty: Int)\n  }\n  minting policy(auth: MintAuth, redeemer: MintAction) -> Bool {\n    match redeemer {\n      Mint(qty) => {\n        require(tx.signed_by(owner));\n        require(qty <= supply_cap);\n        mint_single_token(auth, \"LINA\", qty);\n        return true;\n      }\n      Burn(qty) => {\n        require(qty < 0);\n        require(tx.minted_qty(tx.own_policy(), \"LINA\") == qty);\n        burn_only(auth);\n        return true;\n      }\n    }\n  }\n}\n",
-  "adatalk": "\"Minting policy (SUB-PARAM-1 sidecar params owner/tokenName):\nMint: owner signed, exactly one entry under ownPolicy, token == tokenName,\ntotal minted quantity == 1. Burn: at least one own-policy entry and every\nown-policy entry strictly negative. Cross-policy entries are ignored\n(filtered by e policy = self ownPolicy). Redeemer ABI: Mint Constr 0 [],\nBurn Constr 1 [] (shootout Constr 0 [] parity for the mint arm).\"\nValidator subclass: MintPolicy [\n    params [\n        owner : Pkh.\n        tokenName : AssetName.\n    ]\n\n    redeemer MintAction [\n        Mint tag: 0.\n        Burn tag: 1.\n    ]\n\n    policy: redeemer [\n        | tx |\n        tx := self txInfo.\n        ^ redeemer caseOf: {\n            #Mint -> [\n                ((tx checkSigner: owner)\n                    and: [ ((tx mintFlattened select: [ :e | e policy = self ownPolicy ]) size) = 1 ])\n                    and: [ (((tx mintFlattened select: [ :e | (e policy = self ownPolicy) and: [ e token = tokenName ] ]) inject: 0 into: [ :acc :e | acc + e qty ])) = 1 ] ].\n            #Burn -> [\n                ((tx checkSigner: owner)\n                    and: [ ((tx mintFlattened select: [ :e | e policy = self ownPolicy ]) size) > 0 ])\n                    and: [ (tx mintFlattened select: [ :e | e policy = self ownPolicy ]) allSatisfy: [ :e | e qty < 0 ] ] ] }\n    ]\n]\n"
+  "adatalk": "\"Minting policy (SUB-PARAM-1 sidecar params owner/tokenName):\nMint: owner signed, exactly one entry under ownPolicy, token == tokenName,\ntotal minted quantity == 1. Burn: at least one own-policy entry and every\nown-policy entry strictly negative. Cross-policy entries are ignored\n(filtered by e policy = self ownPolicy). Redeemer ABI: Mint Constr 0 [],\nBurn Constr 1 [] (shootout Constr 0 [] parity for the mint arm).\nEach arm folds mintFlattened exactly once, carrying a small state:\nMint acc 0 = no own entry yet, 1 = exactly one own entry seen and it is\ntokenName with qty 1, 2 = spoiled; Burn acc 0 = no own entry yet,\n1 = own entries seen, all negative, 2 = spoiled.\"\nValidator subclass: MintPolicy [\n    params [\n        owner : Pkh.\n        tokenName : AssetName.\n    ]\n\n    redeemer MintAction [\n        Mint tag: 0.\n        Burn tag: 1.\n    ]\n\n    policy: redeemer [\n        | tx pol |\n        tx := self txInfo.\n        pol := self ownPolicy.\n        ^ redeemer caseOf: {\n            #Mint -> [\n                ((tx checkSigner: owner)\n                    and: [ ((tx mintFlattened inject: 0 into: [ :acc :e |\n                        (e policy = pol)\n                            ifTrue: [ ((acc = 0)\n                                ifTrue: [ ((e token = tokenName)\n                                    ifTrue: [ ((e qty = 1) ifTrue: [ 1 ] ifFalse: [ 2 ]) ]\n                                    ifFalse: [ 2 ]) ]\n                                ifFalse: [ 2 ]) ]\n                            ifFalse: [ acc ] ])) = 1 ]) ].\n            #Burn -> [\n                ((tx checkSigner: owner)\n                    and: [ ((tx mintFlattened inject: 0 into: [ :acc :e |\n                        (e policy = pol)\n                            ifTrue: [ ((e qty < 0)\n                                ifTrue: [ ((acc = 2) ifTrue: [ 2 ] ifFalse: [ 1 ]) ]\n                                ifFalse: [ 2 ]) ]\n                            ifFalse: [ acc ] ])) = 1 ]) ] }\n    ]\n]\n"
  },
  "auction": {
   "uplc": "#pragma target cardano-uplc-v3\n#include \"ledger.uph\"\n\n/* The tagged unions match the shared shootout's sum-of-products ABI.\n   Enum cases without a union member carry no Plutus Data fields. */\ntypedef struct {\n    pkh_t bidder;\n    plutus_int_t amount;\n} Bid;\n\nenum BidTag { SomeBid = 0, NoBid = 1 };\ntypedef struct {\n    enum BidTag tag;\n    union {\n        struct { Bid current; } some_bid;\n    } as;\n} OptBid;\n\ntypedef struct {\n    pkh_t seller;\n    policy_id_t policy;\n    bytes_t token;\n    plutus_int_t min_bid;\n    plutus_int_t deadline;\n    OptBid top_bid;\n} AuctionDatum;\n\nenum ActionTag { PlaceBid = 0, CloseAuction = 1 };\ntypedef struct {\n    enum ActionTag tag;\n    union {\n        struct { pkh_t bidder; plutus_int_t amount; } place_bid;\n    } as;\n} AuctionAction;\n\nstatic bool correct_next(const AuctionDatum *next, const AuctionDatum *d,\n                         pkh_t bidder, plutus_int_t amount) {\n    if (next->seller != d->seller || next->policy != d->policy\n            || next->token != d->token || next->min_bid != d->min_bid\n            || next->deadline != d->deadline) {\n        return false;\n    }\n    switch (next->top_bid.tag) {\n        case SomeBid:\n            return next->top_bid.as.some_bid.current.bidder == bidder\n                && next->top_bid.as.some_bid.current.amount == amount;\n        case NoBid:\n            return false;\n    }\n    return false;\n}\n\n[[plutus::validator(spending)]]\nbool auction(const ScriptContext *ctx, const AuctionDatum *d,\n             const AuctionAction *action) {\n    switch (action->tag) {\n        case PlaceBid: {\n            pkh_t bidder = action->as.place_bid.bidder;\n            plutus_int_t amount = action->as.place_bid.amount;\n            if (!signed_by(ctx, bidder) || !plutus_ends_before(ctx, d->deadline)) {\n                return false;\n            }\n            switch (d->top_bid.tag) {\n                case NoBid:\n                    if (amount < d->min_bid) {\n                        return false;\n                    }\n                    break;\n                case SomeBid:\n                    if (amount <= d->top_bid.as.some_bid.current.amount\n                            || paid_lovelace(ctx, d->top_bid.as.some_bid.current.bidder)\n                                < d->top_bid.as.some_bid.current.amount) {\n                        return false;\n                    }\n                    break;\n            }\n            bytes28_t own_hash = plutus_own_script_hash(ctx);\n            plutus_int_t continuing = 0;\n            bool correct = false;\n            for (size_t i = 0; i < ctx->tx.outputs.len; i++) {\n                data_t output = ctx->tx.outputs.items[i];\n                if (plutus_pays_script(output, own_hash)) {\n                    continuing += 1;\n                    AuctionDatum next = (AuctionDatum) plutus_inline_datum(output);\n                    correct = plutus_output_lovelace(output) >= amount\n                        && plutus_output_asset(output, d->policy, d->token) >= 1\n                        && correct_next(next, d, bidder, amount);\n                }\n            }\n            return continuing == 1 && correct;\n        }\n        case CloseAuction:\n            if (!plutus_starts_at_or_after(ctx, d->deadline)) {\n                return false;\n            }\n            switch (d->top_bid.tag) {\n                case SomeBid:\n                    return (signed_by(ctx, d->seller)\n                            || signed_by(ctx, d->top_bid.as.some_bid.current.bidder))\n                        && paid_lovelace(ctx, d->seller) >= d->top_bid.as.some_bid.current.amount\n                        && paid_asset(ctx, d->top_bid.as.some_bid.current.bidder,\n                                      d->policy, d->token) >= 1;\n                case NoBid:\n                    return signed_by(ctx, d->seller)\n                        && paid_asset(ctx, d->seller, d->policy, d->token) >= 1;\n            }\n            return false;\n    }\n    return false;\n}\n",
@@ -1245,25 +1245,25 @@ const CABOL_SNIPPETS = {
   //               aiken     plinth    cabol     pascard   adabasic  karda     cardalog  pebble    moist     scalus    plutarch  opshin
   const MATRIX = {
     auction: {
-      fee:   [96442, 161743, 137259, 108628, 102727, 113334, 100835, 61603, 109984, 93691, 172200, 174101],
-      cpu:   [56608385, 50625906, 57041045, 40421179, 37737049, 41949805, 40838112, 35236434, 30614725, 33055330, 67338668, 107435706],
-      mem:   [157927, 266907, 169336, 143806, 131815, 151007, 146255, 99384, 100254, 100798, 219075, 423831],
-      bytes: [1892, 3243, 2804, 2214, 2100, 2309, 2033, 1212, 2318, 1943, 3516, 3225] },
+      fee:   [96442, 161743, 79929, 69997, 68262, 70103, 66393, 61603, 109984, 93691, 172200, 174101],
+      cpu:   [56608385, 50625906, 31930669, 21704529, 21411944, 22041230, 23311507, 35236434, 30614725, 33055330, 67338668, 107435706],
+      mem:   [157927, 266907, 114573, 81807, 81076, 83975, 90542, 99384, 100254, 100798, 219075, 423831],
+      bytes: [1892, 3243, 1608, 1442, 1404, 1441, 1346, 1212, 2318, 1943, 3516, 3225] },
     vesting: {
-      fee:   [14809, 103432, 20856, 21016, 21016, 21148, 21016, 13008, 10772, 9729, 44100, 44000],
-      cpu:   [10097383, 23925653, 11839322, 8431299, 8431299, 8431299, 8431299, 8994663, 6738343, 7232219, 26997786, 23603098],
-      mem:   [28991, 134612, 42393, 37989, 37989, 37989, 37989, 28129, 23474, 18498, 99157, 106245],
-      bytes: [282, 2135, 399, 414, 414, 417, 414, 244, 203, 185, 828, 822] },
+      fee:   [14809, 103432, 13894, 13030, 13030, 13030, 13030, 13008, 10772, 9729, 44100, 44000],
+      cpu:   [10097383, 23925653, 6027446, 4597493, 4597493, 4597493, 4597493, 8994663, 6738343, 7232219, 26997786, 23603098],
+      mem:   [28991, 134612, 25856, 24867, 24867, 24867, 24867, 28129, 23474, 18498, 99157, 106245],
+      bytes: [282, 2135, 266, 252, 252, 252, 252, 244, 203, 185, 828, 822] },
     escrow: {
-      fee:   [37763, 94166, 30137, 30671, 30997, 35180, 32141, 19626, 30632, 64556, 75909, 69845],
-      cpu:   [21541071, 27153237, 18782557, 14721961, 14865961, 15234827, 15982523, 11426858, 13203144, 28287049, 31212739, 38991213],
-      mem:   [64781, 149952, 57303, 55622, 56522, 58391, 61989, 37617, 41589, 105869, 114433, 167371],
-      bytes: [738, 1899, 579, 600, 606, 698, 623, 378, 620, 1282, 1524, 1304] },
+      fee:   [37763, 94166, 19049, 18080, 18064, 18103, 19869, 19626, 30632, 64556, 75909, 69845],
+      cpu:   [21541071, 27153237, 8843476, 7276275, 7340275, 7228275, 7693532, 11426858, 13203144, 28287049, 31212739, 38991213],
+      mem:   [64781, 149952, 36176, 35065, 35465, 34765, 36568, 37617, 41589, 105869, 114433, 167371],
+      bytes: [738, 1899, 365, 347, 346, 348, 385, 378, 620, 1282, 1524, 1304] },
     minting: {
-      fee:   [17248, 77079, 22730, 29372, 26469, 32808, 32086, 18587, 19452, 12131, 25981, 41343],
-      cpu:   [10086305, 19290513, 15894722, 13838167, 11979782, 15855275, 15504336, 11343468, 8886386, 7419451, 16299757, 23306743],
-      mem:   [27813, 108424, 46170, 60151, 54094, 68362, 66961, 35721, 32425, 18715, 50156, 96399],
-      bytes: [339, 1578, 430, 566, 511, 630, 616, 357, 385, 239, 498, 775] }
+      fee:   [17248, 77079, 16068, 16483, 16761, 17624, 17777, 18587, 19452, 12131, 25981, 41343],
+      cpu:   [10086305, 19290513, 6606835, 5944087, 5976087, 6703384, 6751384, 11343468, 8886386, 7419451, 16299757, 23306743],
+      mem:   [27813, 108424, 26963, 30403, 30603, 34746, 35046, 35721, 32425, 18715, 50156, 96399],
+      bytes: [339, 1578, 313, 319, 325, 338, 341, 357, 385, 239, 498, 775] }
   };
   const MATRIX_SOURCE = 'comparison/v3-bench/RESULTS.md · pluc 0.2.0 · default -O3, all checks on · first accept scenario';
 
@@ -1279,20 +1279,20 @@ const CABOL_SNIPPETS = {
       escrow: { fee: 19049, cpu: 8843476, mem: 36176, bytes: 365, unchecked: { fee: 16122, cpu: 8206241, mem: 30472, bytes: 307 } },
       minting: { fee: 16068, cpu: 6606835, mem: 26963, bytes: 313, unchecked: { fee: 12053, cpu: 7412684, mem: 19667, bytes: 232 } },
       auction: { fee: 79929, cpu: 31930669, mem: 114573, bytes: 1608, unchecked: { fee: 68291, cpu: 29193803, mem: 95489, bytes: 1373 } },
-      treasury_split: { fee: 27841, cpu: 11195274, mem: 46067, bytes: 548, unchecked: { fee: 23628, cpu: 10458023, mem: 38027, bytes: 464 } },
+      treasury_split: { fee: 27921, cpu: 11477226, mem: 47101, bytes: 548, unchecked: { fee: 23762, cpu: 10977870, mem: 39693, bytes: 464 } },
     },
     pascard: {
       vesting: { fee: 13030, cpu: 4597493, mem: 24867, bytes: 252, unchecked: { fee: 9447, cpu: 5459948, mem: 18116, bytes: 178 } },
       escrow: { fee: 18080, cpu: 7276275, mem: 35065, bytes: 347, unchecked: { fee: 14738, cpu: 7492313, mem: 26439, bytes: 282 } },
       minting: { fee: 16483, cpu: 5944087, mem: 30403, bytes: 319, unchecked: { fee: 11613, cpu: 6426419, mem: 19370, bytes: 224 } },
-      auction: { fee: 70194, cpu: 21752529, mem: 82107, bytes: 1446, unchecked: { fee: 57500, cpu: 20547274, mem: 71036, bytes: 1174 } },
+      auction: { fee: 69997, cpu: 21704529, mem: 81807, bytes: 1442, unchecked: { fee: 58028, cpu: 20547274, mem: 71036, bytes: 1186 } },
       treasury_split: { fee: 27095, cpu: 7935982, mem: 36436, bytes: 549, unchecked: { fee: 20732, cpu: 8378125, mem: 30078, bytes: 412 } },
     },
     adabasic: {
       vesting: { fee: 13030, cpu: 4597493, mem: 24867, bytes: 252, unchecked: { fee: 9688, cpu: 4524907, mem: 18880, bytes: 184 } },
       escrow: { fee: 18064, cpu: 7340275, mem: 35465, bytes: 346, unchecked: { fee: 15240, cpu: 6653272, mem: 27803, bytes: 293 } },
       minting: { fee: 16761, cpu: 5976087, mem: 30603, bytes: 325, unchecked: { fee: 11745, cpu: 6426419, mem: 19370, bytes: 227 } },
-      auction: { fee: 68635, cpu: 21459944, mem: 81376, bytes: 1412, unchecked: { fee: 57120, cpu: 20264669, mem: 70145, bytes: 1167 } },
+      auction: { fee: 68262, cpu: 21411944, mem: 81076, bytes: 1404, unchecked: { fee: 57496, cpu: 20216669, mem: 69845, bytes: 1176 } },
       treasury_split: { fee: 26613, cpu: 7665407, mem: 35293, bytes: 540, unchecked: { fee: 21284, cpu: 7438942, mem: 30910, bytes: 425 } },
     },
     cardalog: {
@@ -1306,57 +1306,57 @@ const CABOL_SNIPPETS = {
       vesting: { fee: 13030, cpu: 4597493, mem: 24867, bytes: 252, unchecked: { fee: 9688, cpu: 4524907, mem: 18880, bytes: 184 } },
       escrow: { fee: 18103, cpu: 7228275, mem: 34765, bytes: 348, unchecked: { fee: 15175, cpu: 6909272, mem: 29403, bytes: 289 } },
       minting: { fee: 17624, cpu: 6703384, mem: 34746, bytes: 338, unchecked: { fee: 11994, cpu: 8107089, mem: 23102, bytes: 225 } },
-      auction: { fee: 70898, cpu: 23279043, mem: 90872, bytes: 1448, unchecked: { fee: 59845, cpu: 21583496, mem: 76069, bytes: 1219 } },
-      treasury_split: { fee: 28022, cpu: 8851759, mem: 42221, bytes: 561, unchecked: { fee: 21646, cpu: 8365278, mem: 34502, bytes: 427 } },
+      auction: { fee: 70103, cpu: 22041230, mem: 83975, bytes: 1441, unchecked: { fee: 58104, cpu: 20587691, mem: 71540, bytes: 1187 } },
+      treasury_split: { fee: 27144, cpu: 7569407, mem: 34693, bytes: 553, unchecked: { fee: 21286, cpu: 7342942, mem: 30310, bytes: 426 } },
     },
     uplc: {
       vesting: { fee: 13083, cpu: 5752064, mem: 24331, bytes: 252, unchecked: { fee: 10460, cpu: 6026661, mem: 20476, bytes: 197 } },
-      escrow: { fee: 19450, cpu: 8913881, mem: 37694, bytes: 372, unchecked: { fee: 16591, cpu: 8450878, mem: 31432, bytes: 316 } },
+      escrow: { fee: 19297, cpu: 8865881, mem: 37394, bytes: 369, unchecked: { fee: 16350, cpu: 8402878, mem: 31132, bytes: 311 } },
       minting: { fee: 16019, cpu: 6509397, mem: 27762, bytes: 311, unchecked: { fee: 14842, cpu: 8583985, mem: 25362, bytes: 284 } },
-      auction: { fee: 102101, cpu: 26754559, mem: 108776, bytes: 2128, unchecked: { fee: 87731, cpu: 24911561, mem: 95376, bytes: 1822 } },
-      treasury_split: { fee: 25811, cpu: 10434338, mem: 44618, bytes: 505, unchecked: { fee: 21695, cpu: 10303999, mem: 39031, bytes: 419 } },
+      auction: { fee: 101685, cpu: 26706559, mem: 108476, bytes: 2119, unchecked: { fee: 87315, cpu: 24863561, mem: 95076, bytes: 1813 } },
+      treasury_split: { fee: 25759, cpu: 10716290, mem: 45652, bytes: 502, unchecked: { fee: 21697, cpu: 10823846, mem: 40697, bytes: 416 } },
     },
     cardaql: {
       vesting: { fee: 16094, cpu: 5886451, mem: 30601, bytes: 310, unchecked: { fee: 10568, cpu: 6011845, mem: 20850, bytes: 199 } },
-      escrow: { fee: 28242, cpu: 12608133, mem: 59630, bytes: 537, unchecked: { fee: 22523, cpu: 12140677, mem: 48793, bytes: 422 } },
-      minting: { fee: 20826, cpu: 8263893, mem: 41772, bytes: 399, unchecked: { fee: 17547, cpu: 12303390, mem: 34807, bytes: 327 } },
-      auction: { fee: 153365, cpu: 35388182, mem: 145330, bytes: 3231, unchecked: { fee: 133098, cpu: 36057031, mem: 127252, bytes: 2793 } },
-      treasury_split: { fee: 37438, cpu: 14566192, mem: 68629, bytes: 731, unchecked: { fee: 28809, cpu: 13792825, mem: 55024, bytes: 554 } },
+      escrow: { fee: 21301, cpu: 8641478, mem: 41897, bytes: 409, unchecked: { fee: 16192, cpu: 8424455, mem: 32171, bytes: 306 } },
+      minting: { fee: 16395, cpu: 6373290, mem: 32160, bytes: 314, unchecked: { fee: 13786, cpu: 8674466, mem: 26770, bytes: 258 } },
+      auction: { fee: 90620, cpu: 29484190, mem: 115318, bytes: 1854, unchecked: { fee: 75807, cpu: 30358106, mem: 100001, bytes: 1536 } },
+      treasury_split: { fee: 29583, cpu: 9237185, mem: 42868, bytes: 595, unchecked: { fee: 21596, cpu: 8862267, mem: 33010, bytes: 427 } },
     },
     spada: {
       vesting: { fee: 13576, cpu: 4791527, mem: 25700, bytes: 261, unchecked: { fee: 9688, cpu: 4524907, mem: 18880, bytes: 184 } },
-      escrow: { fee: 21554, cpu: 9136503, mem: 39569, bytes: 417, unchecked: { fee: 16574, cpu: 8006053, mem: 30940, bytes: 317 } },
+      escrow: { fee: 21673, cpu: 9246735, mem: 39965, bytes: 419, unchecked: { fee: 16574, cpu: 8006053, mem: 30940, bytes: 317 } },
       minting: { fee: 17648, cpu: 5966546, mem: 31500, bytes: 344, unchecked: { fee: 14477, cpu: 7120878, mem: 24667, bytes: 279 } },
-      auction: { fee: 228133, cpu: 35549173, mem: 146106, bytes: 4929, unchecked: { fee: 118590, cpu: 32557992, mem: 124203, bytes: 2473 } },
-      treasury_split: { fee: 67625, cpu: 22512615, mem: 96119, bytes: 1368, unchecked: { fee: 27173, cpu: 9792124, mem: 37769, bytes: 546 } },
+      auction: { fee: 229012, cpu: 35787405, mem: 147302, bytes: 4947, unchecked: { fee: 118590, cpu: 32557992, mem: 124203, bytes: 2473 } },
+      treasury_split: { fee: 68425, cpu: 23085543, mem: 98581, bytes: 1382, unchecked: { fee: 27307, cpu: 10311971, mem: 39435, bytes: 546 } },
     },
     forthano: {
       vesting: { fee: 13453, cpu: 5552676, mem: 24135, bytes: 259, unchecked: { fee: 10524, cpu: 4524907, mem: 18880, bytes: 203 } },
       escrow: { fee: 20690, cpu: 9051181, mem: 38436, bytes: 399, unchecked: { fee: 16024, cpu: 7245272, mem: 31503, bytes: 305 } },
       minting: { fee: 17681, cpu: 7103345, mem: 31411, bytes: 343, unchecked: { fee: 13986, cpu: 7104878, mem: 24567, bytes: 268 } },
       auction: { fee: 109725, cpu: 34499969, mem: 144286, bytes: 2242, unchecked: { fee: 96361, cpu: 28753233, mem: 114316, bytes: 1987 } },
-      treasury_split: { fee: 30480, cpu: 11057240, mem: 47735, bytes: 606, unchecked: { fee: 23643, cpu: 8229604, mem: 34200, bytes: 473 } },
+      treasury_split: { fee: 30560, cpu: 11339192, mem: 48769, bytes: 606, unchecked: { fee: 23776, cpu: 8749451, mem: 35866, bytes: 473 } },
     },
     lamada: {
       vesting: { fee: 13030, cpu: 4597493, mem: 24867, bytes: 252, unchecked: { fee: 9688, cpu: 4524907, mem: 18880, bytes: 184 } },
-      escrow: { fee: 20133, cpu: 7923949, mem: 38567, bytes: 388, unchecked: { fee: 15783, cpu: 7197272, mem: 31203, bytes: 300 } },
+      escrow: { fee: 20234, cpu: 7981437, mem: 38731, bytes: 390, unchecked: { fee: 15783, cpu: 7197272, mem: 31203, bytes: 300 } },
       minting: { fee: 16878, cpu: 5976979, mem: 31111, bytes: 327, unchecked: { fee: 11507, cpu: 6256878, mem: 19267, bytes: 222 } },
-      auction: { fee: 97156, cpu: 32197831, mem: 145143, bytes: 1959, unchecked: { fee: 83927, cpu: 31451273, mem: 120407, bytes: 1692 } },
-      treasury_split: { fee: 29145, cpu: 10241682, mem: 49268, bytes: 575, unchecked: { fee: 21148, cpu: 8594936, mem: 36264, bytes: 413 } },
+      auction: { fee: 97000, cpu: 32180063, mem: 144739, bytes: 1956, unchecked: { fee: 83927, cpu: 31451273, mem: 120407, bytes: 1692 } },
+      treasury_split: { fee: 29344, cpu: 10633866, mem: 50698, bytes: 577, unchecked: { fee: 21282, cpu: 9114783, mem: 37930, bytes: 413 } },
     },
     linada: {
       vesting: { fee: 13030, cpu: 4597493, mem: 24867, bytes: 252, unchecked: { fee: 9447, cpu: 5459948, mem: 18116, bytes: 178 } },
       escrow: { fee: 20089, cpu: 7923949, mem: 38567, bytes: 387, unchecked: { fee: 15237, cpu: 8036313, mem: 29839, bytes: 288 } },
-      minting: { fee: 26046, cpu: 8216600, mem: 43071, bytes: 516, unchecked: { fee: 21208, cpu: 10253554, mem: 35228, bytes: 413 } },
-      auction: { fee: 93008, cpu: 28867295, mem: 108677, bytes: 1918, unchecked: { fee: 71708, cpu: 25846152, mem: 87220, bytes: 1467 } },
-      treasury_split: { fee: 29521, cpu: 9818008, mem: 47166, bytes: 587, unchecked: { fee: 20207, cpu: 9216787, mem: 33668, bytes: 394 } },
+      minting: { fee: 25761, cpu: 8168600, mem: 42771, bytes: 510, unchecked: { fee: 20923, cpu: 10205554, mem: 34928, bytes: 407 } },
+      auction: { fee: 93517, cpu: 27961531, mem: 103381, bytes: 1938, unchecked: { fee: 71559, cpu: 25134396, mem: 83992, bytes: 1469 } },
+      treasury_split: { fee: 29210, cpu: 8727656, mem: 40838, bytes: 590, unchecked: { fee: 20024, cpu: 8194451, mem: 29476, bytes: 397 } },
     },
     adatalk: {
       vesting: { fee: 13576, cpu: 4799926, mem: 25678, bytes: 261, unchecked: { fee: 10168, cpu: 5816090, mem: 20248, bytes: 191 } },
-      escrow: { fee: 20831, cpu: 8141437, mem: 39731, bytes: 402, unchecked: { fee: 15237, cpu: 8036313, mem: 29839, bytes: 288 } },
-      minting: { fee: 29098, cpu: 8322356, mem: 42455, bytes: 586, unchecked: { fee: 19710, cpu: 8952804, mem: 26899, bytes: 392 } },
-      auction: { fee: 96819, cpu: 27999444, mem: 124711, bytes: 1985, unchecked: { fee: 70425, cpu: 19487369, mem: 85886, bytes: 1450 } },
-      treasury_split: { fee: 30250, cpu: 10434682, mem: 49868, bytes: 599, unchecked: { fee: 21555, cpu: 9828717, mem: 36438, bytes: 420 } },
+      escrow: { fee: 20686, cpu: 8109437, mem: 39531, bytes: 399, unchecked: { fee: 15237, cpu: 8036313, mem: 29839, bytes: 288 } },
+      minting: { fee: 23157, cpu: 6438019, mem: 33364, bytes: 466, unchecked: { fee: 14998, cpu: 6385669, mem: 19362, bytes: 299 } },
+      auction: { fee: 88697, cpu: 24915424, mem: 109057, bytes: 1826, unchecked: { fee: 69936, cpu: 18613605, mem: 80790, bytes: 1447 } },
+      treasury_split: { fee: 30286, cpu: 10716634, mem: 50902, bytes: 598, unchecked: { fee: 21689, cpu: 10348564, mem: 38104, bytes: 420 } },
     },
   };
   const SHOOTOUT_SOURCE = 'uplcc/cardaql/spada/forthano/lamada/linada/adatalk compile -O3 checked and -O3 --unchecked (all 12 family CLIs) · pinned pluc 0.2.0 · first accept scenario · full shared-vector parity';

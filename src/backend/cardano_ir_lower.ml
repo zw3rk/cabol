@@ -8695,14 +8695,27 @@ let compile_inner ?requested_optimization ?params ?debug_labels ?cabol_checks ?c
             }
           in
           (* EHalt can escape a helper with an arbitrary value instead
-             of its declared unit. Keep such a program unchanged. *)
+             of its declared unit. Keep such a program unchanged.
+             At [-O2] and above, tail-position [ERequire]s are pushed
+             to the leaves first (unit branches trap in place), then
+             [-O3] effect specialization runs on the pushed form. *)
+          let opt_level =
+            Option.value requested_optimization ~default:config.optimization
+          in
+          let no_halt =
+            not (contains_halt prog.IR.body)
+            && not (List.exists (fun f -> contains_halt f.IR.fn_body) prog.IR.fns)
+          in
+          let pushed =
+            if no_halt
+               && Cabol_common.Optimization_level.rank opt_level >= 2
+            then Cardano_ir_effects.pushdown_requires prog
+            else prog
+          in
           let lowered, unit_result =
-            if Option.value requested_optimization ~default:config.optimization
-               = Cabol_common.Optimization_level.O3
-               && not (contains_halt prog.IR.body)
-               && not (List.exists (fun f -> contains_halt f.IR.fn_body) prog.IR.fns) then
-              Cardano_ir_effects.specialize ~mentions:expr_mentions_var prog
-            else prog, false
+            if opt_level = Cabol_common.Optimization_level.O3 && no_halt then
+              Cardano_ir_effects.specialize ~mentions:expr_mentions_var pushed
+            else pushed, false
           in
           let run policy threshold =
             (match lower_with_locs ~unit_result ?debug_labels ?cabol_layout

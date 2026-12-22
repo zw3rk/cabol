@@ -2119,11 +2119,13 @@ let test_modern_legacy_identity _ =
   assert_same_flat "probe (params + multi-field arms)" modern_probe legacy_probe
 
 let test_example_flat_sizes _ =
+  (* Sizes re-pinned after [-O2/-O3] [ERequire] tail-pushdown and the
+     single-pass [mint_policy] fold (555 -> 446). *)
   let expected =
     [ ("examples/adatalk/vesting.atalk", 261);
-      ("examples/adatalk/escrow.atalk", 402);
-      ("examples/adatalk/mint_policy.atalk", 555);
-      ("examples/adatalk/treasury_split.atalk", 599) ]
+      ("examples/adatalk/escrow.atalk", 399);
+      ("examples/adatalk/mint_policy.atalk", 435);
+      ("examples/adatalk/treasury_split.atalk", 598) ]
   in
   List.iter
     (fun (rel, size) ->

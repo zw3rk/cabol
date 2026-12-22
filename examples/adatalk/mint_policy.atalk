@@ -3,7 +3,11 @@ Mint: owner signed, exactly one entry under ownPolicy, token == tokenName,
 total minted quantity == 1. Burn: at least one own-policy entry and every
 own-policy entry strictly negative. Cross-policy entries are ignored
 (filtered by e policy = self ownPolicy). Redeemer ABI: Mint Constr 0 [],
-Burn Constr 1 [] (shootout Constr 0 [] parity for the mint arm)."
+Burn Constr 1 [] (shootout Constr 0 [] parity for the mint arm).
+Each arm folds mintFlattened exactly once, carrying a small state:
+Mint acc 0 = no own entry yet, 1 = exactly one own entry seen and it is
+tokenName with qty 1, 2 = spoiled; Burn acc 0 = no own entry yet,
+1 = own entries seen, all negative, 2 = spoiled."
 Validator subclass: MintPolicy [
     params [
         owner : Pkh.
@@ -16,16 +20,27 @@ Validator subclass: MintPolicy [
     ]
 
     policy: redeemer [
-        | tx |
+        | tx pol |
         tx := self txInfo.
+        pol := self ownPolicy.
         ^ redeemer caseOf: {
             #Mint -> [
                 ((tx checkSigner: owner)
-                    and: [ ((tx mintFlattened select: [ :e | e policy = self ownPolicy ]) size) = 1 ])
-                    and: [ (((tx mintFlattened select: [ :e | (e policy = self ownPolicy) and: [ e token = tokenName ] ]) inject: 0 into: [ :acc :e | acc + e qty ])) = 1 ] ].
+                    and: [ ((tx mintFlattened inject: 0 into: [ :acc :e |
+                        (e policy = pol)
+                            ifTrue: [ ((acc = 0)
+                                ifTrue: [ ((e token = tokenName)
+                                    ifTrue: [ ((e qty = 1) ifTrue: [ 1 ] ifFalse: [ 2 ]) ]
+                                    ifFalse: [ 2 ]) ]
+                                ifFalse: [ 2 ]) ]
+                            ifFalse: [ acc ] ])) = 1 ]) ].
             #Burn -> [
                 ((tx checkSigner: owner)
-                    and: [ ((tx mintFlattened select: [ :e | e policy = self ownPolicy ]) size) > 0 ])
-                    and: [ (tx mintFlattened select: [ :e | e policy = self ownPolicy ]) allSatisfy: [ :e | e qty < 0 ] ] ] }
+                    and: [ ((tx mintFlattened inject: 0 into: [ :acc :e |
+                        (e policy = pol)
+                            ifTrue: [ ((e qty < 0)
+                                ifTrue: [ ((acc = 2) ifTrue: [ 2 ] ifFalse: [ 1 ]) ]
+                                ifFalse: [ 2 ]) ]
+                            ifFalse: [ acc ] ])) = 1 ]) ] }
     ]
 ]
