@@ -221,9 +221,12 @@ let add_classes ~allow_all cli_of_class cli text =
         (Ok cli) tokens
 
 let add_unchecked cli text =
-  add_classes ~allow_all:false
+  (* [--unchecked=all] (and a bare [--unchecked], see [extract]) erase
+     every class, matching the newer family CLIs; explicit class lists
+     keep their established spelling. *)
+  add_classes ~allow_all:true
     (fun cli -> function
-      | None -> cli
+      | None -> { cli with unchecked = all @ cli.unchecked }
       | Some klass -> { cli with unchecked = klass :: cli.unchecked })
     cli text
 
@@ -258,12 +261,20 @@ let extract ~value_options args =
   let rec go cli acc = function
     | [] -> Ok (cli, List.rev acc)
     | "--" :: _ as rest -> Ok (cli, List.rev_append acc rest)
-    | "--unchecked" :: [] -> Error (2, "option '--unchecked' needs an argument.")
+    | "--unchecked" :: [] ->
+        Ok ({ cli with unchecked = all @ cli.unchecked }, List.rev acc)
     | "--checked" :: [] -> Error (2, "option '--checked' needs an argument.")
     | "--unchecked" :: value :: rest -> (
-        match add_unchecked cli value with
-        | Ok cli -> go cli acc rest
-        | Error message -> Error (1, message))
+        (* Bare [--unchecked] (next token is not a class list, e.g. a
+           flag or the FILE) erases every class; a valid class list
+           keeps the established [--unchecked CLASSES] spelling. *)
+        match add_unchecked empty_cli value with
+        | Ok _ -> (
+            match add_unchecked cli value with
+            | Ok cli -> go cli acc rest
+            | Error message -> Error (1, message))
+        | Error _ ->
+            go { cli with unchecked = all @ cli.unchecked } acc (value :: rest))
     | "--checked" :: value :: rest -> (
         match add_checked cli value with
         | Ok cli -> go cli acc rest

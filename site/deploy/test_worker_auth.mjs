@@ -1,6 +1,6 @@
 // Unit test for worker.js Basic Auth gate + host routing (no network).
 // Run: node site/deploy/test_worker_auth.mjs
-import { readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 
@@ -24,6 +24,7 @@ const PAGES = {
   "/main/og-image.png": "\x89PNG\r\n\x1a\n-fake-og-image",
   "/main/midnight-shootout.html": "<html><title>Midnight</title></html>",
   "/turbo/favicon.svg": "<svg>turbo</svg>",
+  "/turbo/runtime/session.js": "// runtime session",
 };
 
 const env = {
@@ -117,6 +118,35 @@ check("valid midnight-shootout.html -> 200", r.status === 200);
 r = await call("https://cabol.dev/", "turbo:cabol");
 check("valid cabol.dev HSTS", (r.headers.get("Strict-Transport-Security") || "").includes("max-age=31536000; includeSubDomains"));
 check("valid cabol.dev Referrer-Policy strict-origin", r.headers.get("Referrer-Policy") === "strict-origin-when-cross-origin");
+
+// turbo runtime modules: /runtime/* on turbo.cabol.dev maps to
+// /turbo/runtime/* (Pass #2 F1); gated like every other asset.
+r = await call("https://turbo.cabol.dev/runtime/session.js");
+check("unauthenticated /runtime/session.js -> 401", r.status === 401);
+r = await call("https://turbo.cabol.dev/runtime/session.js", "turbo:cabol");
+check("valid /runtime/session.js -> 200 via /turbo/runtime/", r.status === 200 && (await r.text()).includes("runtime session"));
+check("valid /runtime/session.js JS MIME", (r.headers.get("Content-Type") || "").startsWith("application/javascript"));
+
+// Staged-tree regression (only when build_deploy.sh has staged public/):
+// every ../runtime/*.js import in staged turbo resolves on disk.
+const stagedTurbo = join(here, "public", "turbo");
+if (existsSync(join(stagedTurbo, "index.html"))) {
+  const missing = [];
+  for (const name of readdirSync(stagedTurbo)) {
+    if (!name.endsWith(".js")) continue;
+    const text = readFileSync(join(stagedTurbo, name), "utf8");
+    for (const dep of new Set(text.match(/\.\.\/runtime\/[A-Za-z0-9_.-]+\.js/g) || [])) {
+      if (!existsSync(join(stagedTurbo, "runtime", dep.split("/").pop()))) {
+        missing.push(`${name} -> ${dep}`);
+      }
+    }
+  }
+  check(`staged turbo ../runtime imports resolve (${missing.length} missing)`, missing.length === 0);
+  if (missing.length) console.log("  missing:", missing.join(", "));
+  check("staged turbo runtime/session.js exists", existsSync(join(stagedTurbo, "runtime", "session.js")));
+} else {
+  console.log("SKIP staged turbo runtime check (public/ not staged)");
+}
 
 // workers.dev preview host routes to main
 r = await call("https://cabol-dev.example.workers.dev/", "turbo:cabol");

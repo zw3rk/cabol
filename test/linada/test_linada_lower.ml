@@ -770,6 +770,31 @@ let test_cli _ =
         | Some (`String s) -> String.length s > 0
         | _ -> false)
     | _ -> false);
+  (* Non-JSON --emit-flat writes raw Flat bytes (not hex text): its
+     length is exactly half the flat_hex length. *)
+  let out_flat = Filename.temp_file "linada_cli_flat" ".flat" in
+  let (code, _) =
+    run_cli
+      [ "compile"; example_path "escrow.lina"; "--emit-flat"; "-o"; out_flat ]
+  in
+  assert_equal ~msg:"compile raw --emit-flat exit" 0 code;
+  let raw_len = String.length (read_file out_flat) in
+  ignore (Sys.remove out_flat);
+  let hex_len =
+    match j with
+    | `Assoc fields -> (
+        match List.assoc_opt "flat_hex" fields with
+        | Some (`String s) -> String.length s
+        | _ -> 0)
+    | _ -> 0
+  in
+  assert_equal ~msg:"raw flat bytes = flat_hex/2" (hex_len / 2) raw_len;
+  assert_bool "raw flat length is even hex/2 (not 2n+1 hex text)"
+    (raw_len * 2 = hex_len);
+  (* cost verb parity with the other family CLIs. *)
+  let (code, text) = run_cli [ "cost"; example_path "vesting.lina" ] in
+  assert_equal ~msg:"cost vesting exit" 0 code;
+  assert_bool "cost prints flat_bytes" (includes text "flat_bytes");
   let (code, _) = run_cli [ "ir"; example_path "vesting.lina" ] in
   assert_equal ~msg:"ir exit" 0 code;
   (* M1: check --json emits a JSON verdict *)

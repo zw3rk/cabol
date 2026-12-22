@@ -231,25 +231,28 @@ module Atomic = Pascard_cli_support.Cli_atomic_publish
 
 let write_text = Atomic.write_text
 
-let write_uplc ~path_opt text =
+let write_uplc ?(exact = false) ~path_opt text =
   match path_opt with
   | None ->
       print_string text;
-      if text = "" || text.[String.length text - 1] <> '\n' then
-        print_newline ()
-  | Some path -> write_text ~path text
+      if
+        not exact
+        && (text = "" || text.[String.length text - 1] <> '\n')
+      then print_newline ()
+  | Some path ->
+      if exact then Atomic.write_exact ~path text else write_text ~path text
 
-let publish_uplc_map_pair ~uplc_path ~uplc_text ~map_json =
-  Atomic.publish_uplc_map_pair ~uplc_path ~uplc_text ~map_json ()
+let publish_uplc_map_pair ~exact_uplc ~uplc_path ~uplc_text ~map_json =
+  Atomic.publish_uplc_map_pair ~exact_uplc ~uplc_path ~uplc_text ~map_json ()
 
-let publish_uplc_only ~path_opt text =
+let publish_uplc_only ?(exact = false) ~path_opt text =
   match path_opt with
   | None ->
-      write_uplc ~path_opt:None text;
+      write_uplc ~exact ~path_opt:None text;
       Ok ()
   | Some path -> (
       try
-        write_uplc ~path_opt:(Some path) text;
+        write_uplc ~exact ~path_opt:(Some path) text;
         Ok ()
       with Sys_error msg -> Error msg)
 
@@ -435,7 +438,7 @@ let cmd_compile_raw ?requested_optimization ?config ?(flat = false)
             prerr_endline msg;
             1
         | Ok None -> (
-            match publish_uplc_only ~path_opt:uplc_path (Option.value uplc_text ~default:"") with
+            match publish_uplc_only ~exact:flat ~path_opt:uplc_path (Option.value uplc_text ~default:"") with
             | Error msg ->
                 prerr_endline msg;
                 1
@@ -448,7 +451,7 @@ let cmd_compile_raw ?requested_optimization ?config ?(flat = false)
                 0)
         | Ok (Some (uplc, map_json)) -> (
             match
-              publish_uplc_map_pair ~uplc_path:uplc ~uplc_text:(Option.value uplc_text ~default:"")
+              publish_uplc_map_pair ~exact_uplc:flat ~uplc_path:uplc ~uplc_text:(Option.value uplc_text ~default:"")
                 ~map_json
             with
             | Error msg ->

@@ -61,7 +61,29 @@ else
 fi
 
 test -d "$TURBO_REPO/www/turbo" || { printf 'turbo www output missing\n' >&2; exit 1; }
+test -d "$TURBO_REPO/www/runtime" || { printf 'turbo www runtime output missing (run make www-runtime)\n' >&2; exit 1; }
 cp -R "$TURBO_REPO/www/turbo/." "$TURBO_PUBLIC/"
+# The turbo shell modules import ../runtime/*.js; the worker maps
+# /runtime/* on turbo.cabol.dev to /turbo/runtime/*, so the vendored
+# runtime must be staged beside the shell (Pass #2 F1).
+mkdir -p "$TURBO_PUBLIC/runtime"
+cp -R "$TURBO_REPO/www/runtime/." "$TURBO_PUBLIC/runtime/"
+# Staging regression check: every ../runtime/*.js import referenced by
+# the staged turbo shell must resolve inside the staged tree.
+import_failures=0
+for js in "$TURBO_PUBLIC"/*.js; do
+  for dep in $(grep -oE '\.\./runtime/[A-Za-z0-9_.-]+\.js' "$js" | sort -u); do
+    if [ ! -f "$TURBO_PUBLIC/runtime/$(basename "$dep")" ]; then
+      printf 'staged turbo import unresolved: %s imports %s\n' "$js" "$dep" >&2
+      import_failures=1
+    fi
+  done
+done
+if [ "$import_failures" -ne 0 ]; then
+  printf 'staging check FAILED: unresolved ../runtime imports\n' >&2
+  exit 1
+fi
+printf 'staging check ok: all ../runtime imports in staged turbo resolve\n'
 # Canonical alias: the preview loader fetches turbo_c.wasm; expose the
 # short turbo.wasm name as well (same bytes).
 if [ -f "$TURBO_PUBLIC/turbo_c.wasm" ]; then
@@ -74,7 +96,8 @@ for required in \
   "$MAIN_PUBLIC/og-image.png" \
   "$TURBO_PUBLIC/index.html" \
   "$TURBO_PUBLIC/cabol_browser_worker.bc.js" \
-  "$TURBO_PUBLIC/turbo.wasm"; do
+  "$TURBO_PUBLIC/turbo.wasm" \
+  "$TURBO_PUBLIC/runtime/session.js"; do
   test -f "$required" || { printf 'staged output missing: %s\n' "$required" >&2; exit 1; }
   printf 'ok %s (%s bytes)\n' "$required" "$(wc -c < "$required" | tr -d ' ')"
 done

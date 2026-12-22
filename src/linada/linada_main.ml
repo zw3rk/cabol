@@ -51,6 +51,10 @@ type opts = {
   level : Cabol_common.Optimization_level.t;
   output : string option;
   params : string option;
+  datum : string option;
+  redeemer : string option;
+  context : string option;
+  pluc : bool;
   json : bool;
   emit_flat : bool;
   debug_labels : bool;
@@ -58,7 +62,8 @@ type opts = {
   cli : CP.cli;
 }
 
-let value_options = [ "-O"; "-o"; "--output"; "--params" ]
+let value_options =
+  [ "-O"; "-o"; "--output"; "--params"; "--datum"; "--redeemer"; "--context" ]
 
 (* A bare --unchecked means all classes. Explicit class lists retain the
    established family spelling, and --checked still wins. *)
@@ -98,6 +103,10 @@ let parse_args args =
   let level = ref Cabol_common.Optimization_level.O3 in
   let output = ref None in
   let params = ref None in
+  let datum = ref None in
+  let redeemer = ref None in
+  let context = ref None in
+  let pluc = ref false in
   let json = ref false in
   let emit_flat = ref false in
   let debug_labels = ref false in
@@ -120,6 +129,13 @@ let parse_args args =
     | ("-o" | "--output") :: [] -> stop 2 "-o/--output needs a value"
     | "--params" :: v :: rest -> params := Some v; go rest
     | "--params" :: [] -> stop 2 "--params needs a value"
+    | "--datum" :: v :: rest -> datum := Some v; go rest
+    | "--datum" :: [] -> stop 2 "--datum needs a value"
+    | "--redeemer" :: v :: rest -> redeemer := Some v; go rest
+    | "--redeemer" :: [] -> stop 2 "--redeemer needs a value"
+    | "--context" :: v :: rest -> context := Some v; go rest
+    | "--context" :: [] -> stop 2 "--context needs a value"
+    | "--pluc" :: rest -> pluc := true; go rest
     | "--json" :: rest -> json := true; go rest
     | "--emit-flat" :: rest -> emit_flat := true; go rest
     | "--emit-uplc" :: rest -> go rest
@@ -127,6 +143,15 @@ let parse_args args =
     | "--debug-labels" :: rest -> debug_labels := true; go rest
     | t :: rest when has_prefix t "--params=" ->
         params := Some (String.sub t 9 (String.length t - 9));
+        go rest
+    | t :: rest when has_prefix t "--datum=" ->
+        datum := Some (String.sub t 8 (String.length t - 8));
+        go rest
+    | t :: rest when has_prefix t "--redeemer=" ->
+        redeemer := Some (String.sub t 11 (String.length t - 11));
+        go rest
+    | t :: rest when has_prefix t "--context=" ->
+        context := Some (String.sub t 10 (String.length t - 10));
         go rest
     | t :: rest when has_prefix t "--output=" ->
         output := Some (String.sub t 9 (String.length t - 9));
@@ -150,6 +175,10 @@ let parse_args args =
     level = !level;
     output = !output;
     params = !params;
+    datum = !datum;
+    redeemer = !redeemer;
+    context = !context;
+    pluc = !pluc;
     json = !json;
     emit_flat = !emit_flat;
     debug_labels = !debug_labels;
@@ -216,10 +245,26 @@ let emit_text opts art =
     else ();
     Yojson.Safe.to_string (`Assoc (List.rev !fields)) ^ "\n"
   end else if opts.emit_flat then begin
+    (* Raw Flat bytes, like every other family CLI; hex text is only
+       for the --json flat_hex field above. *)
     match CE.flat_bytes_gated ~target:Cabol_backend.Backend_config.Cardano_uplc_v3 art with
-    | Some bytes -> hex_of_bytes bytes ^ "\n"
+    | Some bytes -> Bytes.to_string bytes
     | None -> stop 1 "artifact cannot be encoded as Flat"
   end else art.Cabol_backend.Backend_artifacts.uplc_text
+
+let inputs_of opts =
+  let parse_opt = function
+    | None -> None
+    | Some s -> (
+        match CE.parse_data s with
+        | Ok d -> Some d
+        | Error e -> stop 2 e)
+  in
+  {
+    CE.datum = parse_opt opts.datum;
+    redeemer = parse_opt opts.redeemer;
+    context = parse_opt opts.context;
+  }
 
 let compile_for_test level cli path source =
   let module CP = Cabol_common.Check_policy in
@@ -270,6 +315,8 @@ let usage () =
     \  linada compile FILE [-o OUT] [-O0|-O1|-O2|-O3] [--params SIDECAR.json] [--emit-flat] [--json] [--source-map] [--debug-labels] [--unchecked[=CLASSES]|--checked=all]\n\
     \  linada ir FILE [--params SIDECAR.json]\n\
     \  linada parse FILE\n\
+    \  linada run|eval FILE [--datum DATA] [--redeemer DATA] [--context DATA] [--pluc]\n\
+    \  linada cost FILE [--datum DATA] [--redeemer DATA] [--context DATA] [--pluc]\n\
     \  linada test FILE [--cases N] [--seed N] [--max-shrinks N]\n\
     \  linada blaster FILE [-o OUT_DIR]\n\
     \  linada --version"
@@ -438,6 +485,50 @@ let main () =
               (Cabol_backend.Backend_artifacts.cli_stamp_of_option
                  art.Cabol_backend.Backend_artifacts.residual_mode);
           0)
+  | _ :: (("eval" | "run") as sub) :: rest ->
+      let opts = parse_args rest in
+      let art = compile_opts opts in
+      let inp = inputs_of opts in
+      if opts.pluc then begin
+        (match CE.pluc_evaluate art inp with
+        | Ok r ->
+            output_bytes stdout r.Cabol_backend.Pluc_process.stdout;
+            output_bytes stderr r.Cabol_backend.Pluc_process.stderr;
+            (match r.Cabol_backend.Pluc_process.status with
+            | Cabol_backend.Pluc_process.Exited 0 -> 0
+            | _ -> 1)
+        | Error e -> stop 1 e)
+      end else begin
+        let ev = CE.evaluate art inp in
+        List.iter print_endline (CE.run_outcome_lines sub ev);
+        if Cabol_backend.Eval_reference.is_unit_success ev then 0
+        else if Cabol_backend.Eval_reference.is_unsupported ev then 3
+        else 1
+      end
+  | _ :: "cost" :: rest ->
+      let opts = parse_args rest in
+      let art = compile_opts opts in
+      let inp = inputs_of opts in
+      let cpu_mem =
+        if opts.pluc || inp.CE.context <> None || inp.CE.datum <> None
+           || inp.CE.redeemer <> None then begin
+          (match CE.pluc_evaluate art inp with
+          | Ok r ->
+              (match r.Cabol_backend.Pluc_process.status with
+              | Cabol_backend.Pluc_process.Exited 0 -> ()
+              | _ -> stop 1 "evaluation failed while measuring cost");
+              let out =
+                Bytes.to_string r.Cabol_backend.Pluc_process.stdout
+                ^ Bytes.to_string r.Cabol_backend.Pluc_process.stderr
+              in
+              Option.map
+                (fun c -> (c.Cabol_backend.Pluc_process.cpu, c.Cabol_backend.Pluc_process.mem))
+                (Cabol_backend.Pluc_process.cost_line_of_output out)
+          | Error e -> stop 1 e)
+        end else None
+      in
+      List.iter print_endline (CE.cost_lines ?cpu_mem art);
+      0
   | _ :: "test" :: rest -> test_command rest
   | _ :: "blaster" :: rest -> blaster_command rest
   | _ :: ("help" | "--help" | "-h") :: _ -> usage (); 0

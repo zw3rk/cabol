@@ -85,20 +85,25 @@ let test_command_line_origin _ =
     (P.warning_lines policy)
 
 let test_unknown_class_lists_known _ =
-  let code, message =
-    extract_err ~value_options:[] [ "--unchecked=all" ]
-  in
-  assert_equal 1 code;
-  assert_equal
-    "unknown check class \"all\" (known: ledger-context, fault-guards, purpose, payload-shape, purpose-tag, scriptinfo-payload, txinfo-arity, txoutref-walk, field-kinds)"
-    message;
+  (* [--unchecked=all] is valid (every class off); a bogus class on
+     [--checked] still errors and lists the known classes. *)
+  let cli, _ = extract ~value_options:[] [ "--unchecked=all" ] in
+  assert_equal ~printer:(String.concat ",")
+    (List.map P.name P.all) (names (P.merge ~cli ~source:[]));
   let code2, message2 =
     extract_err ~value_options:[] [ "--checked"; "nope" ]
   in
   assert_equal 1 code2;
   assert_equal
     "unknown check class \"nope\" (known: ledger-context, fault-guards, purpose, payload-shape, purpose-tag, scriptinfo-payload, txinfo-arity, txoutref-walk, field-kinds)"
-    message2
+    message2;
+  let code3, message3 =
+    extract_err ~value_options:[] [ "--unchecked=nope" ]
+  in
+  assert_equal 1 code3;
+  assert_equal
+    "unknown check class \"nope\" (known: ledger-context, fault-guards, purpose, payload-shape, purpose-tag, scriptinfo-payload, txinfo-arity, txoutref-walk, field-kinds)"
+    message3
 
 let test_fine_classes_parse_and_merge _ =
   let cli, _ =
@@ -135,9 +140,21 @@ let test_all_on_enables_fine_classes _ =
   assert_equal [] (P.warning_lines P.all_on)
 
 let test_missing_and_empty _ =
-  let code, message = extract_err ~value_options:[] [ "--unchecked" ] in
+  (* Bare [--unchecked] erases every class (family parity); a bare
+     [--checked] still needs its argument. *)
+  let cli, rest = extract ~value_options:[] [ "--unchecked" ] in
+  assert_equal [] rest;
+  assert_equal ~printer:(String.concat ",")
+    (List.map P.name P.all) (names (P.merge ~cli ~source:[]));
+  let cli2, rest2 =
+    extract ~value_options:[] [ "--unchecked"; "vesting.cabol"; "-o"; "out" ]
+  in
+  assert_equal [ "vesting.cabol"; "-o"; "out" ] rest2;
+  assert_equal ~printer:(String.concat ",")
+    (List.map P.name P.all) (names (P.merge ~cli:cli2 ~source:[]));
+  let code, message = extract_err ~value_options:[] [ "--checked" ] in
   assert_equal 2 code;
-  assert_equal "option '--unchecked' needs an argument." message;
+  assert_equal "option '--checked' needs an argument." message;
   let code2, message2 =
     extract_err ~value_options:[] [ "--checked=ledger-context," ]
   in

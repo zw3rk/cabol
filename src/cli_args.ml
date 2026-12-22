@@ -297,6 +297,8 @@ let parse_args ?(raise_errors=false) () =
      " compile target: cardano-uplc-v3 (default), uplcrane-v1, uplcrane-v1-ext, or uplcrane-v2");
     ("--flat", Arg.Set flat_flag,
      " emit flat-encoded program bytes (gated Flat_encode; never pluc)");
+    ("--emit-flat", Arg.Set flat_flag,
+     " Alias of --flat (family CLI parity)");
     ("--params", Arg.String (fun s -> params_sidecar := Some s),
      "FILE Compile-time script parameters sidecar (SUB-PARAM-1): JSON \
       {\"params\":[{\"name\":\"…\",\"data\":\"<cbor hex>\"}]} supplying \
@@ -463,8 +465,60 @@ let parse_args ?(raise_errors=false) () =
            pluc_args := arg :: !pluc_args),
          "ARGS Forward the remaining arguments to pluc (run only)") ]
   in
-  if raise_errors then Arg.parse_argv Sys.argv specs anon_fun usage_msg
-  else Arg.parse specs anon_fun usage_msg;
+  (* Bare [--unchecked] (next token is not a valid class list) erases
+     every class, matching the family CLIs; Arg.String would otherwise
+     swallow the FILE/flag that follows it. Tokens after [--] and
+     values of known string options are left untouched. *)
+  let argv =
+    let value_taking =
+      [ "-o"; "--output"; "--source-map-file"; "-O"; "-I"; "--copy-path";
+        "--target"; "--params"; "--cases"; "--seed"; "--max-shrinks";
+        "--datum"; "--redeemer"; "--context"; "--watch"; "--output-dir";
+        "--source-url"; "--commit-hash"; "--source-path";
+        "--compiler-version"; "--constructor-id"; "--blaster";
+        "--blaster-prep-fuel"; "--blaster-solver-timeout"; "--checked";
+        "--backend"; "--midnight-backend"; "--midnight-managed-reference-root";
+        "--midnight-serializer-pin"; "--midnight-official-serializer-pin";
+        "--profile"; "--network"; "--state-dir"; "--timeout";
+        "--zkir-version"; "--ledger-version"; "--ir-major"; "--replay-input" ]
+    in
+    let is_classes s =
+      match String.split_on_char '=' s with
+      | [ _ ] -> (
+          match Cabol_common.Check_policy.add_unchecked
+                  Cabol_common.Check_policy.empty_cli s with
+          | Ok _ -> true
+          | Error _ -> false)
+      | _ -> false
+    in
+    let rec norm prev_value after_dd acc = function
+      | [] -> List.rev acc
+      | "--" :: rest when not prev_value && not after_dd ->
+          norm false true ("--" :: acc) rest
+      | token :: rest when not after_dd && not prev_value && token = "--unchecked" ->
+          (match rest with
+           | next :: _ when is_classes next -> norm false false (token :: acc) rest
+           | _ -> norm false false ("--unchecked=all" :: acc) rest)
+      | token :: rest ->
+          let takes_value =
+            not after_dd
+            && (List.mem token value_taking
+                || (String.length token > 3 && String.sub token 0 3 = "-O"
+                    && not (List.mem token [ "-O0"; "-O1"; "-O2"; "-O3" ])))
+          in
+          norm takes_value after_dd (token :: acc) rest
+    in
+    match Array.to_list Sys.argv with
+    | [] -> Sys.argv
+    | prog :: rest -> Array.of_list (prog :: norm false false [] rest)
+  in
+  if raise_errors then Arg.parse_argv argv specs anon_fun usage_msg
+  else
+    (try Arg.parse_argv argv specs anon_fun usage_msg
+     with Arg.Bad msg ->
+       Arg.usage specs usage_msg;
+       prerr_endline msg;
+       exit 2);
   
   (* Validate arguments *)
   let cmd_raw = match !command with

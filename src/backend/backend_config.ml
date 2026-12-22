@@ -230,7 +230,7 @@ let extract_target_flags ~value_options args =
                  "unknown target %S (expected cardano-uplc-v3, \
                   uplcrane-v1, uplcrane-v1-ext, or uplcrane-v2)"
                  value))
-    | "--flat" :: rest -> go target true acc rest
+    | ("--flat" | "--emit-flat") :: rest -> go target true acc rest
     | opt :: value :: rest when List.mem opt value_options ->
         go target flat (value :: opt :: acc) rest
     | arg :: rest -> go target flat (arg :: acc) rest

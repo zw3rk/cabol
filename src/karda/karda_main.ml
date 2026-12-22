@@ -249,7 +249,8 @@ let backup_destination ~parent ~source =
     remove_file placeholder;
     raise exn
 
-let write_compile_outputs ~uplc_path ~map_path ~uplc_text ~source_map =
+let write_compile_outputs ~exact_uplc ~uplc_path ~map_path ~uplc_text
+    ~source_map =
   match
     ensure_replaceable_file ~label:"-o" uplc_path,
     ensure_replaceable_file ~label:"--map-output" map_path
@@ -331,9 +332,11 @@ let write_compile_outputs ~uplc_path ~map_path ~uplc_text ~source_map =
             (Filename.basename map_path)
         in
         map_tmp := Some map_path_tmp;
-        (* Preserve the established [-o] newline behavior for UPLC.  Source-map
-           bytes, by contrast, are an exact backend artifact. *)
-        write_text ~path:uplc_path_tmp uplc_text;
+        (* Preserve the established [-o] newline behavior for UPLC text.
+           Raw Flat bytes are exact (no trailing newline), as is the
+           source-map backend artifact. *)
+        (if exact_uplc then write_exact ~path:uplc_path_tmp uplc_text
+         else write_text ~path:uplc_path_tmp uplc_text);
         write_exact ~path:map_path_tmp source_map;
         (* Backup nested UPLC before the map destination so a map symlink
            still names the live parent. Use lstat existence so broken
@@ -939,7 +942,7 @@ let cmd_compile ?requested_optimization ?config ?(flat = false)
               1
           | Some uplc_path -> (
               match
-                write_compile_outputs ~uplc_path ~map_path
+                write_compile_outputs ~exact_uplc:flat ~uplc_path ~map_path
                   ~uplc_text
                   ~source_map:(CP.annotate_json source_map policy)
               with
@@ -950,7 +953,11 @@ let cmd_compile ?requested_optimization ?config ?(flat = false)
                   stamp ();
                   0))
       | None, _ ->
-          write_uplc ~path_opt:a.out uplc_text;
+          if flat then
+            (match a.out with
+             | Some path -> write_exact ~path uplc_text
+             | None -> print_string uplc_text)
+          else write_uplc ~path_opt:a.out uplc_text;
           stamp ();
           0)
 

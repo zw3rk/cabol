@@ -257,12 +257,11 @@ let test_cli_flags_and_annotation _ =
   let _sep_uplc, _sep_map, _ =
     compile "sep" [ "--unchecked"; "ledger-context" ]
   in
-  (* [--unchecked] with no argument at all fails closed. *)
+  (* Bare [--unchecked] erases every class (family parity). *)
   let code, _out, err =
     run_cli dir [ "compile"; source_path; "--unchecked" ]
   in
-  assert_bool "bare --unchecked exits nonzero" (code <> 0);
-  ignore err;
+  assert_equal ~msg:err ~printer:string_of_int 0 code;
   (* Unknown class fails closed. *)
   let code, _out, err =
     run_cli dir [ "compile"; source_path; "--unchecked=nope" ]

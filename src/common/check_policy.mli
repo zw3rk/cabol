@@ -154,6 +154,8 @@ val add_unchecked : cli -> string -> (cli, string) result
 val add_checked : cli -> string -> (cli, string) result
 
 (** Strip [--unchecked]/[--checked] (equals form and the following argument).
+    A bare [--unchecked] not followed by a valid class list erases every
+    class, as does [=all]; [--unchecked=CLASSES] keeps its spelling.
     [value_options] take a value; that value is never read as a flag.
     Nothing after a literal [--] is examined.
     [Error (2, _)] is a missing argument; [Error (1, _)] is a bad class. *)

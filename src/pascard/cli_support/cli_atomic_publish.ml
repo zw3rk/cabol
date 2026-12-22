@@ -40,6 +40,10 @@ let write_text ~path text =
       if text = "" || text.[String.length text - 1] <> '\n' then
         output_char oc '\n')
 
+(** Exact binary write (no trailing newline): for raw Flat bytes. *)
+let write_exact ~path text =
+  Out_channel.with_open_bin path (fun oc -> output_string oc text)
+
 let default_ops : fs_ops =
   {
     rename = Sys.rename;
@@ -66,8 +70,8 @@ type temps = {
   backup_map : string;
 }
 
-let publish_uplc_map_pair ?(ops = default_ops) ~uplc_path ~uplc_text ~map_json
-    () : (unit, string) result =
+let publish_uplc_map_pair ?(ops = default_ops) ?(exact_uplc = false)
+    ~uplc_path ~uplc_text ~map_json () : (unit, string) result =
   let map_path = uplc_path ^ ".map" in
   let dir =
     let d = Filename.dirname uplc_path in
@@ -157,7 +161,9 @@ let publish_uplc_map_pair ?(ops = default_ops) ~uplc_path ~uplc_text ~map_json
               in
               (match
                  try
-                   ops.write_text ~path:temps.stage_uplc uplc_text;
+                   (if exact_uplc then
+                      write_exact ~path:temps.stage_uplc uplc_text
+                    else ops.write_text ~path:temps.stage_uplc uplc_text);
                    ops.write_text ~path:temps.stage_map map_json;
                    Ok ()
                  with Sys_error msg -> Error msg

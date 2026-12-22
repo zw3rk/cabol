@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-4KwOpfdIiU06h9TuULqctlsCochHbRt0bv3RSLX2ygQ=' 'sha256-DN6MMKEtXrPHn9y+C/B4vyIbsse8rbCByYibE7i1i44='; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-CiXQPdIx5U2VXMt3gRk9v4bsN6cPZdksX06DtFL+Op8=' 'sha256-0IP0qo/bSFqHCVZl3qJrnKHANj9tEVLZF7e54LorRv8='; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <title>TURBO · CABOL — The Cardano Business Oriented Language Family</title>
 <meta name="description" content="CABOL (Cardano Business Oriented Language) v0.9.0 and the CABOL Language Family: CABOL, PasCard, AdaBasic, CardaLog, Karda, CardaQL, uplC, SPADA, Forthano, LamAda, LinAda, AdaTalk and Obj-uplC compile Cardano smart contracts to Untyped Plutus Core (Plutus V3). Hi-scores, a live turbo.cabol.dev preview, Midnight and Lean 4 + Blaster tracks, and the browser-to-native graduation.">
 <link rel="canonical" href="https://cabol.dev/">
@@ -116,15 +116,14 @@ button{font:inherit;color:inherit}
 
 /* ------------------------------------------------------------ deck bar */
 .deck{position:sticky;top:0;z-index:50;background:var(--ink);color:var(--paper);border-bottom:5px solid var(--acc);transition:border-color .3s}
-.deck .wrap{display:flex;align-items:center;gap:14px;padding-top:9px;padding-bottom:9px;overflow-x:auto;scrollbar-width:none}
-.deck .wrap::-webkit-scrollbar{display:none}
-.deck .brand{font:400 18px/1 var(--disp);white-space:nowrap;text-decoration:none}
+.deck .wrap{display:flex;align-items:center;gap:8px 10px;padding-top:7px;padding-bottom:7px;flex-wrap:wrap}
+.deck .brand{font:400 16px/1 var(--disp);white-space:nowrap;text-decoration:none;flex:none}
 .deck .brand i{font-style:normal;color:var(--acc)}
-.grp{display:flex;align-items:center;gap:6px;flex:none}
-.grp>span{font:700 11px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:#bdb6a5;margin-right:4px}
-.chip{all:unset;box-sizing:border-box;cursor:pointer;display:inline-flex;align-items:center;gap:7px;padding:6px 8px;border:2px solid #4a4a4a;
-  font:700 12px/1 var(--mono);text-transform:uppercase;white-space:nowrap}
-.chip::before{content:"";width:11px;height:11px;background:var(--c);border:2px solid var(--paper)}
+.grp{display:flex;align-items:center;gap:4px;flex:none;flex-wrap:wrap}
+.grp>span{font:700 10px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:#bdb6a5;margin-right:3px}
+.chip{all:unset;box-sizing:border-box;cursor:pointer;display:inline-flex;align-items:center;gap:5px;padding:5px 6px;border:2px solid #4a4a4a;
+  font:700 11px/1 var(--mono);text-transform:uppercase;white-space:nowrap}
+.chip::before{content:"";width:9px;height:9px;background:var(--c);border:2px solid var(--paper);flex:none}
 .chip:hover{border-color:var(--paper)}
 .chip:focus-visible{outline:4px dashed var(--blue);outline-offset:3px}
 .chip[aria-pressed="true"],.chip[aria-selected="true"]{background:var(--c,var(--paper));color:var(--ink);border-color:var(--c,var(--paper))}
@@ -132,7 +131,7 @@ button{font:inherit;color:inherit}
 .wchip::before{display:none}
 .wchip{--c:var(--paper)}
 .go{all:unset;box-sizing:border-box;cursor:pointer;margin-left:auto;flex:none;background:var(--acc);color:var(--ink);border:3px solid var(--paper);
-  font:400 15px/1 var(--disp);text-transform:uppercase;padding:10px 14px;white-space:nowrap;box-shadow:4px 4px 0 var(--hot);transition:transform .1s,box-shadow .1s}
+  font:400 13px/1 var(--disp);text-transform:uppercase;padding:8px 10px;white-space:nowrap;box-shadow:4px 4px 0 var(--hot);transition:transform .1s,box-shadow .1s}
 .go:hover{transform:translate(-2px,-2px);box-shadow:6px 6px 0 var(--hot)}
 .go:active{transform:translate(3px,3px);box-shadow:1px 1px 0 var(--hot)}
 .go:focus-visible{outline:4px dashed var(--blue);outline-offset:3px}
@@ -264,6 +263,8 @@ section{padding:76px 0 18px;scroll-margin-top:62px}
 .rec-burst span{background:var(--acc);color:var(--ink);font:400 19px/.95 var(--disp);text-transform:uppercase;padding:22px;transition:background .3s}
 .records h3{margin:0 0 4px 112px;font:400 26px/1 var(--disp);text-transform:uppercase}
 .records .src{margin:0 0 18px 112px;font:700 11px/1.4 var(--mono);text-transform:uppercase;letter-spacing:.06em;color:#4a463e}
+.records .src.flush{margin-left:0}
+td .winbadge{background:var(--acc);color:#111;padding:1px 5px;border-radius:2px;font-weight:700;white-space:nowrap}
 .rcard{border:3px solid var(--ink);margin-bottom:14px;background:#fff}
 .rcard h4{margin:0;display:flex;justify-content:space-between;gap:10px;background:var(--ink);color:var(--paper);font:400 15px/1 var(--disp);text-transform:uppercase;padding:9px 10px}
 .rcard h4 span{font:700 11px var(--mono);color:#bfb9ab}
@@ -792,7 +793,7 @@ a.go{text-decoration:none}
         <p class="src">Measured with each language's own CLI under pinned <code>pluc</code> 0.2.0 (first accept scenario; fee = witness·44 + mem·0.0577 + cpu·0.0000721). The five originals come from the wave4e checked rows above; uplC/CardaQL/SPADA/Forthano/LamAda/LinAda/AdaTalk/Obj-uplC from the measured SHOOTOUT rows. <span id="langTableNote">—</span> All 65 cells (13 languages × 5 contracts) are measured; nothing is hidden.</p>
         <div style="overflow-x:auto"><table class="capmx" id="langTable" style="border-collapse:collapse;width:100%;text-align:left"></table></div>
         <h3 style="margin:22px 0 6px">All thirteen languages, <code>--unchecked -O3</code></h3>
-        <p class="src">The same five contracts with runtime guards erased (all 13 family CLIs accept <code>--unchecked</code>), measured under pinned <code>pluc</code> 0.2.0, first accept scenario. Column winners are bold. <span id="langTableUncheckedNote">—</span> All 65 cells (13 languages × 5 contracts) are measured; nothing is hidden.</p>
+        <p class="src flush">Runtime guards erased — all 65 cells (13 languages × 5 contracts) measured <code>--unchecked -O3</code> under pinned <code>pluc</code> 0.2.0; column winners are accented badges.</p>
         <div style="overflow-x:auto"><table class="capmx" id="langTableUnchecked" style="border-collapse:collapse;width:100%;text-align:left"></table></div>
       </div>
     </div>
@@ -1216,7 +1217,7 @@ const CABOL_SNIPPETS = {
       blurb: '(define-validator …) with syntax-rules hygiene — macro-introduced binders never capture.',
       accent: '#1e88e5' },
     { id: 'linada', name: 'LinAda', edition: 'TurboLinAda', ext: '.lina', cli: 'linada',
-      lineage: 'Linear ownership · Austral/Move', era: 2019, root: 1987, paradigm: 'Copy ⊂ Affine ⊂ Linear capabilities',
+      lineage: 'Linear ownership · Austral/Move', shortLineage: 'Linear ownership', era: 2019, root: 1987, paradigm: 'Copy ⊂ Affine ⊂ Linear capabilities',
       blurb: 'validator … { spending validate(own: OwnInput, …) } — every capability consumed exactly once.',
       accent: '#43a047' },
     { id: 'adatalk', name: 'AdaTalk', edition: 'TurboAdaTalk', ext: '.atalk', cli: 'adatalk',
@@ -2488,7 +2489,7 @@ const CABOL_SNIPPETS = {
   $('#floppies').innerHTML = C.LANGS.map((L, i) => {
     const [x, y, r] = FL_POS[i];
     return `<button class="floppy" type="button" data-lang="${L.id}" aria-pressed="false" style="--c:${L.accent};--x:${x}px;--y:${y}px;--r:${r}deg;transform:translate(${x}px,${y}px) rotate(${r}deg);z-index:${i + 1}"
-      aria-label="${L.edition}"><span class="lab"><b>${L.edition.replace('Turbo', 'Turbo<br>')}</b><span>${L.ext} · ${L.lineage}</span></span></button>`;
+      aria-label="${L.edition}"><span class="lab"><b>${L.edition.replace('Turbo', 'Turbo<br>')}</b><span>${L.ext} · ${L.shortLineage || L.lineage}</span></span></button>`;
   }).join('');
 
   const roots = C.LANGS.slice().sort((a, b) => a.root - b.root);
@@ -2742,7 +2743,7 @@ const CABOL_SNIPPETS = {
         const m = cellOf(id, w, unc);
         if (!m) return '<td>—</td>';
         const fee = C.fmt(m.fee) + ' ℓ';
-        return `<td>${m.fee === best[w] ? `<b style="color:var(--acc)">${fee}</b>` : fee} · ${C.fmt(m.bytes != null ? m.bytes : m.flat)} B</td>`;
+        return `<td>${m.fee === best[w] ? `<span class="winbadge">${fee}</span>` : fee} · ${C.fmt(m.bytes != null ? m.bytes : m.flat)} B</td>`;
       };
       const row13 = id =>
         `<tr><td><b>${C.esc(C.LANG[id].name)}</b></td>` + WS13.map(w => cell(id, w)).join('') + '</tr>';
@@ -2751,8 +2752,8 @@ const CABOL_SNIPPETS = {
     };
     render13('#langTable', false);
     render13('#langTableUnchecked', true);
-    $('#langTableNote').textContent = 'All 65 cells measured checked -O3 under pinned pluc 0.2.0; column winners are bold (accent). LinAda minting is its LINA-token discriminated-redeemer variant (own first-accept vector).';
-    $('#langTableUncheckedNote').textContent = 'All 65 cells measured --unchecked -O3 under pinned pluc 0.2.0; column winners are bold (accent).';
+    $('#langTableNote').textContent = 'All 65 cells measured checked -O3 under pinned pluc 0.2.0; column winners are accented badges. LinAda minting is its LINA-token discriminated-redeemer variant (own first-accept vector).';
+    /* --unchecked subtitle is static copy (no JS note span): one crisp line. */
   })();
   $('#verif').textContent = C.HEADLINE.verification;
   $('#tools').innerHTML = C.TOOLS.map(t => `<li><b>${C.esc(t.name)}</b> — ${C.esc(t.detail)}</li>`).join('');

@@ -26,6 +26,9 @@ val default_ops : fs_ops
 
 val write_text : path:string -> string -> unit
 
+(** Exact binary write (no trailing newline added): raw Flat bytes. *)
+val write_exact : path:string -> string -> unit
+
 val unique_path : dir:string -> prefix:string -> string
 
 (** Publish [uplc_text] to [uplc_path] and [map_json] to [uplc_path ^ ".map"].
@@ -33,6 +36,7 @@ val unique_path : dir:string -> prefix:string -> string
     destinations whenever a destination had already been mutated. *)
 val publish_uplc_map_pair :
   ?ops:fs_ops ->
+  ?exact_uplc:bool ->
   uplc_path:string ->
   uplc_text:string ->
   map_json:string ->

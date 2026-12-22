@@ -84,7 +84,7 @@ let parse args =
     | Ok x -> x | Error (code, message) -> stop code message in
   let p = result (CC.partition ~value_options:values args) in
   let allowed = values @ [ "--source-map"; "--pluc"; "--no-optimize";
-                          "--flat"; "--verbose" ] in
+                          "--flat"; "--emit-flat"; "--verbose" ] in
   List.iter (fun (name, _) -> if not (List.mem name allowed) then
     stop 2 ("unknown option " ^ name)) p.options;
   (* CardaQL is CARDANO_UPLC_V3 only in v0.8.0: uplcrane targets are
@@ -155,7 +155,7 @@ let ordinary command args =
     | "compile" ->
         let output = match CC.last_opt "-o" p with
           | Some _ as x -> x | None -> CC.last_opt "--output" p in
-        let flat = CC.opt_present "--flat" p in
+        let flat = CC.opt_present "--flat" p || CC.opt_present "--emit-flat" p in
         let text = if flat then
             (match Cli_eval.flat_bytes_gated ~target:Backend_config.Cardano_uplc_v3 art with
              | Some bytes -> Bytes.to_string bytes
