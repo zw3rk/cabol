@@ -694,13 +694,13 @@ let compile_once ?requested_optimization ?size_rescue_threshold (config : Backen
                   ~help:"internal compiler error — please report"
                   ();
               ]
-        | Assert_failure _ ->
+        | Assert_failure _ as exn ->
             Error
               [
                 Diagnostic.error ~code:"BE-INTERNAL"
                   ~message:
-                    "internal compiler error in UPLC codegen: assertion \
-                     failure"
+                    ("internal compiler error in UPLC codegen: "
+                    ^ Printexc.to_string exn)
                   ~origin:Diagnostic.Backend ?language_id
                   ~help:"internal compiler error — please report"
                   ();
@@ -715,11 +715,13 @@ let compile_once ?requested_optimization ?size_rescue_threshold (config : Backen
                   ~help:"internal compiler error — please report"
                   ();
               ]
-        | _ ->
+        | exn ->
             Error
               [
                 Diagnostic.error ~code:"BE-INTERNAL"
-                  ~message:"internal compiler error in UPLC codegen"
+                  ~message:
+                    ("internal compiler error in UPLC codegen: "
+                    ^ Printexc.to_string exn)
                   ~origin:Diagnostic.Backend ?language_id
                   ~help:"internal compiler error — please report"
                   ();
@@ -1012,8 +1014,10 @@ let compile_from_cps_body ?requested_optimization ?size_rescue_threshold (config
 
 (** Coded internal-compiler-error outcome (Wave P0): an unexpected
     raise anywhere in the backend becomes a [BE-INTERNAL] diagnostic
-    with the report-request [help], never a raw
-    [Failure(...)]/[Printexc.to_string] leak to CLI/LSP/browser. *)
+    with the report-request [help] and the exception rendered by
+    [Printexc.to_string], so intermittent faults (e.g. a fresh-worker
+    [Stack_overflow] before JIT warmup) are diagnosable from the
+    diagnostic alone instead of a bare "unexpected exception". *)
 let internal_error_outcome ?(language_id : string option) message :
     compile_outcome =
   outcome_error
@@ -1030,18 +1034,29 @@ let compile_from_cps ?requested_optimization ?size_rescue_threshold (config : Ba
   (* Serialize concurrent in-process compiles so process-global name
      supplies are not interleaved. Unlock on every exit path (success
      or exception). Full per-call supplies remain a future redesign. *)
-  try
+  let attempt () =
     Transform_utils.with_compiler_state_lock (fun () ->
         compile_from_cps_body ?requested_optimization ?size_rescue_threshold
           config input)
+  in
+  try
+    (* Fresh-worker stack-boundary retry (M-3): deepest first
+       compiles sit right at the V8 worker stack limit before JIT
+       warmup and intermittently raised [Stack_overflow] (~1/15,
+       obj-uplC auction checked) while warm compiles passed. The
+       stack unwinds to here and the lock releases via [Fun.protect]
+       before the single retry; a second overflow falls through to
+       the [exn] handler below and is reported by name. *)
+    (try attempt () with Stack_overflow -> attempt ())
   with
   | Failure msg -> internal_error_outcome ?language_id:(language_id_of input) msg
   | Invalid_argument msg ->
       internal_error_outcome ?language_id:(language_id_of input) msg
-  | Assert_failure _ ->
-      internal_error_outcome ?language_id:(language_id_of input) "assertion failure"
+  | Assert_failure _ as exn ->
+      internal_error_outcome ?language_id:(language_id_of input)
+        (Printexc.to_string exn)
   | Purpose_gate.Purpose_gate_error msg ->
       internal_error_outcome ?language_id:(language_id_of input) msg
-  | _ ->
+  | exn ->
       internal_error_outcome ?language_id:(language_id_of input)
-        "unexpected exception during backend compile"
+        (Printexc.to_string exn)

@@ -465,7 +465,21 @@ let compile_lang lang level ~unchecked ~filename src :
     need it). Returns [Ok (artifacts, diagnostics)] on success —
     warnings ride along — or [Error diagnostics]. *)
 let compile_source lang ~opt_level ~unchecked src =
-  compile_lang lang opt_level ~unchecked ~filename:(filename_of_lang lang) src
+  (* Fresh-worker stack-boundary retry (M-3): the deepest first
+     compiles (obj-uplC [auction] checked at O3) sit right at the
+     V8 worker stack limit before the js_of_ocaml hot functions are
+     JIT-warmed, and intermittently (~1/15) raised a bare
+     [Stack_overflow] that the backend surfaced as BE-INTERNAL while
+     warm compiles always passed. The stack has fully unwound (and
+     the compiler-state lock released via [Fun.protect]) by the time
+     the exception is caught here, and the first attempt has warmed
+     the JIT, so exactly one retry is made; a second overflow
+     propagates and is surfaced by name (Printexc.to_string) as
+     BE-INTERNAL instead of being silently swallowed. *)
+  let attempt () =
+    compile_lang lang opt_level ~unchecked ~filename:(filename_of_lang lang) src
+  in
+  try attempt () with Stack_overflow -> attempt ()
 
 (* ── Request plumbing ─────────────────────────────────────────────── *)
 
@@ -501,8 +515,15 @@ let opt_level fields =
       | None -> Cabol_common.Optimization_level.O3)
 
 let unchecked_of fields =
-  let from_params = str_list_field fields "unchecked" in
-  let from_checks = str_list_field fields "checks" in
+  (* Boolean [true] is accepted as [--unchecked=all] alongside the
+     canonical string-list form: JS callers (and the CSP browser
+     harness) naturally send a mode flag, and silently dropping it
+     compiled "unchecked" requests as checked. *)
+  let bool_all name =
+    match field fields name with Some (`Bool true) -> [ "all" ] | _ -> []
+  in
+  let from_params = str_list_field fields "unchecked" @ bool_all "unchecked" in
+  let from_checks = str_list_field fields "checks" @ bool_all "checks" in
   from_params @ from_checks
 
 let err_json kind message =
@@ -1176,14 +1197,16 @@ let dispatch (request_json : string) : string =
         (err_json "error"
            ("internal error: " ^ msg
             ^ " (internal compiler error — please report)"))
-  | Assert_failure _ ->
+  | Assert_failure _ as exn ->
       J.to_string
         (err_json "error"
-           "internal error: assertion failure             (internal compiler error — please report)")
-  | _ ->
+           ("internal error: " ^ Printexc.to_string exn
+            ^ " (internal compiler error — please report)"))
+  | exn ->
       J.to_string
         (err_json "error"
-           "internal error (internal compiler error — please report)")
+           ("internal error: " ^ Printexc.to_string exn
+            ^ " (internal compiler error — please report)"))
 
 (** Typed-entry convenience used by the JS binding layer: build a
     request object for [method_] from [fields] and dispatch it. *)
