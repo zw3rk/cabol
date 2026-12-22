@@ -74,11 +74,12 @@ bool auction(const ScriptContext *ctx, const AuctionDatum *d,
                     }
                     break;
             }
+            bytes28_t own_hash = plutus_own_script_hash(ctx);
             plutus_int_t continuing = 0;
             bool correct = false;
             for (size_t i = 0; i < ctx->tx.outputs.len; i++) {
                 data_t output = ctx->tx.outputs.items[i];
-                if (plutus_pays_script(output, plutus_own_script_hash(ctx))) {
+                if (plutus_pays_script(output, own_hash)) {
                     continuing += 1;
                     AuctionDatum next = (AuctionDatum) plutus_inline_datum(output);
                     correct = plutus_output_lovelace(output) >= amount

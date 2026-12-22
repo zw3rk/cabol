@@ -13,7 +13,7 @@ validator MintPolicy {
     match redeemer {
       Mint(qty) => {
         require(tx.signed_by(owner));
-        require(qty > 0 && qty <= supply_cap);
+        require(qty <= supply_cap);
         mint_single_token(auth, "LINA", qty);
         return true;
       }

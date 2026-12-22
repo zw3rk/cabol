@@ -827,7 +827,70 @@ let common_prefix_len entry_lists =
       in
       go 0
 
-let rewrite_packed_join target_ty new_ty drop_n =
+let join_trim_segment ctx suffix_len joined_combined p st_suffix suffix_lists =
+  if suffix_len < 2 then None
+  else begin
+    (* Bottom trim keeps only slots whose arm values are still the
+       pre-branch entries at the same index; top trim additionally
+       requires stack lengths to line up exactly. *)
+    let q0_raw = common_prefix_len suffix_lists in
+    let q0 =
+      let rec go i =
+        if i >= q0_raw then q0_raw
+        else
+          match List.nth_opt st_suffix i with
+          | Some se
+            when List.for_all
+                   (fun l ->
+                     match List.nth_opt l i with
+                     | Some e -> entry_eq e se
+                     | None -> false)
+                   suffix_lists ->
+              go (i + 1)
+          | _ -> i
+      in
+      go 0
+    in
+    let first = List.hd suffix_lists in
+    let lengths_ok =
+      List.length st_suffix = suffix_len
+      && List.for_all (fun l -> List.length l = suffix_len) suffix_lists
+    in
+    let max_t = if lengths_ok then suffix_len - q0 else 0 in
+    let rec trailing t =
+      if t >= max_t then max_t
+      else if
+        List.for_all
+          (fun l ->
+            entry_eq
+              (List.nth l (List.length l - 1 - t))
+              (List.nth first (List.length first - 1 - t))
+            && entry_eq
+                 (List.nth l (List.length l - 1 - t))
+                 (List.nth st_suffix (List.length st_suffix - 1 - t)))
+          suffix_lists
+      then trailing (t + 1)
+      else t
+    in
+    let q = ref q0 and tt = ref (trailing 0) in
+    let wire_ok qi =
+      let want = scalar_wire ctx (List.nth joined_combined (p + qi)) in
+      List.for_all
+        (fun l ->
+          match List.nth_opt l qi with
+          | Some e -> e.e_wire = want
+          | None -> false)
+        suffix_lists
+    in
+    while suffix_len - !q - !tt = 1 && not (wire_ok !q) do
+      if !tt > 0 then tt := !tt - 1
+      else if !q > 0 then q := !q - 1
+      else tt := max_t + 1 (* unreachable: seg_len = suffix_len >= 2 *)
+    done;
+    if !q = 0 && !tt = 0 then None else Some (!q, suffix_len - !q - !tt)
+  end
+
+let rewrite_packed_join target_ty new_ty drop_n take_n =
   let rec rw_proj2 p =
     match p with
     | IR.OutPaysPkh e -> IR.OutPaysPkh (rw e)
@@ -841,7 +904,9 @@ let rewrite_packed_join target_ty new_ty drop_n =
   and rw e =
     match e with
     | IR.EMakeRecord (t, fields, sp) when t = target_ty -> begin
-        let fields' = List.map rw (List.drop drop_n fields) in
+        let fields' =
+          List.map rw (List.take take_n (List.drop drop_n fields))
+        in
         match new_ty with
         | IR.TUnit -> IR.EUnit sp
         | IR.TRecord _ -> IR.EMakeRecord (new_ty, fields', sp)
@@ -1002,10 +1067,19 @@ and finish_join ctx packed_ty join_expr suffix_ftys joined_combined p
       (fun i e -> with_ty e (List.nth joined_combined i))
       (List.filteri (fun i _ -> i < p) (combined st_in))
   in
+  let tail =
+    List.mapi
+      (fun i e -> with_ty e (List.nth joined_combined i))
+      (List.filteri
+         (fun i _ ->
+           i >= p + List.length suffix_ftys
+           && i < List.length joined_combined)
+         (combined st_in))
+  in
   match suffix_ftys with
   | [] ->
       let u = fresh ctx "joinu" in
-      let new_state = split_combined st_in joined_data prefix in
+      let new_state = split_combined st_in joined_data (prefix @ tail) in
       IR.ELet (u, IR.TUnit, join_expr, k new_state, sp)
   | _ ->
       let v = fresh ctx "join" in
@@ -1014,7 +1088,7 @@ and finish_join ctx packed_ty join_expr suffix_ftys joined_combined p
           packed_ty,
           join_expr,
           bind_unpacked ctx v suffix_ftys sp (fun unpacked ->
-              k (split_combined st_in joined_data (prefix @ unpacked))),
+              k (split_combined st_in joined_data (prefix @ unpacked @ tail))),
           sp )
 
 and lower_if ctx ~rej_ty st stmt then_body else_body k =
@@ -1051,21 +1125,23 @@ and lower_if ctx ~rej_ty st stmt then_body else_body k =
     in
     (match !cap_t, !cap_e with
      | Some te, Some ee ->
-         let q0 =
-           common_prefix_len [ List.drop p te; List.drop p ee ]
-         in
-         let q =
-           if List.length suffix_ftys - q0 = 1 && q0 > 0 then q0 - 1 else q0
-         in
-         if q <= 0 || List.length suffix_ftys < 2 then fallback ()
-         else begin
-           let suffix' = List.drop q suffix_ftys in
-           let packed_ty' = pack_ty ctx suffix' in
-           let rw = rewrite_packed_join packed_ty packed_ty' q in
-           let join_expr = IR.EIf (cond.e_ir, rw then_expr, rw else_expr, sp) in
-           finish_join ctx packed_ty' join_expr suffix' joined_combined (p + q)
-             joined_data st_in sp k
-         end
+         let suffixes = [ List.drop p te; List.drop p ee ] in
+         (match
+            join_trim_segment ctx (List.length suffix_ftys) joined_combined p
+              (List.drop p (combined st_in)) suffixes
+          with
+          | None -> fallback ()
+          | Some (q, seg_len) ->
+              let suffix' =
+                List.take seg_len (List.drop q suffix_ftys)
+              in
+              let packed_ty' = pack_ty ctx suffix' in
+              let rw = rewrite_packed_join packed_ty packed_ty' q seg_len in
+              let join_expr =
+                IR.EIf (cond.e_ir, rw then_expr, rw else_expr, sp)
+              in
+              finish_join ctx packed_ty' join_expr suffix' joined_combined
+                (p + q) joined_data st_in sp k)
      | _ -> fallback ())
   end
 
@@ -1214,26 +1290,31 @@ and lower_case ctx ~rej_ty st stmt arms default_body k =
           finish_join ctx packed_ty match_expr suffix_ftys joined_combined p
             joined_data st_base sp k
         else begin
-          let q0 = common_prefix_len caps in
-          let q =
-            if List.length suffix_ftys - q0 = 1 && q0 > 0 then q0 - 1 else q0
-          in
-          if q <= 0 || List.length suffix_ftys < 2 then
-            finish_join ctx packed_ty match_expr suffix_ftys joined_combined p
-              joined_data st_base sp k
-          else begin
-            let suffix' = List.drop q suffix_ftys in
-            let packed_ty' = pack_ty ctx suffix' in
-            let rw = rewrite_packed_join packed_ty packed_ty' q in
-            let ir_arms' =
-              List.map
-                (fun a -> { a with IR.arm_body = rw a.IR.arm_body })
-                ir_arms
-            in
-            let match_expr' = IR.EMatchVariant (scrut.e_ir, ir_arms', sp) in
-            finish_join ctx packed_ty' match_expr' suffix' joined_combined (p + q)
-              joined_data st_base sp k
-          end
+          (match
+             join_trim_segment ctx (List.length suffix_ftys) joined_combined p
+               (List.drop p (combined st_base)) caps
+           with
+           | None ->
+               finish_join ctx packed_ty match_expr suffix_ftys
+                 joined_combined p joined_data st_base sp k
+           | Some (q, seg_len) ->
+               let suffix' =
+                 List.take seg_len (List.drop q suffix_ftys)
+               in
+               let packed_ty' = pack_ty ctx suffix' in
+               let rw =
+                 rewrite_packed_join packed_ty packed_ty' q seg_len
+               in
+               let ir_arms' =
+                 List.map
+                   (fun a -> { a with IR.arm_body = rw a.IR.arm_body })
+                   ir_arms
+               in
+               let match_expr' =
+                 IR.EMatchVariant (scrut.e_ir, ir_arms', sp)
+               in
+               finish_join ctx packed_ty' match_expr' suffix' joined_combined
+                 (p + q) joined_data st_base sp k)
         end
       end
 
