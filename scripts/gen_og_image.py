@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Render site/og-image.png (1200x630) — the cabol.dev social card.
 
-Twelve floppy disks (one per CABOL-family language) under a Turbo·CABOL
+Thirteen floppy disks (one per CABOL-family language) under a Turbo·CABOL
 masthead, matching site/index.html (accents, names, extensions).
 Run: python3 scripts/gen_og_image.py
 """
@@ -35,6 +35,7 @@ LANGS = [
     ("LamAda", ".lama", (30, 136, 229)),
     ("LinAda", ".lina", (67, 160, 71)),
     ("AdaTalk", ".atalk", (142, 36, 170)),
+    ("Obj-uplC", ".m", (255, 77, 109)),
 ]
 
 FONT_CANDIDATES = {
@@ -91,7 +92,7 @@ def main():
     f_mast = font("black", 84)
     f_price = font("mono", 26)
     f_sub = font("bold", 29)
-    f_name = font("black", 21)
+    f_name = font("black", 20)
     f_ext = font("mono", 17)
     f_bottom = font("black", 34)
     f_small = font("mono", 21)
@@ -111,21 +112,22 @@ def main():
 
     d.text((50, 140), "THE CARDANO BUSINESS ORIENTED LANGUAGE FAMILY", font=f_sub, fill=INK, anchor="lt")
 
-    # 12 floppies, 6 x 2
-    tw_, th_, gap_x, gap_y = 168, 124, 16, 16
-    x0 = (W - (6 * tw_ + 5 * gap_x)) // 2
+    # 13 floppies, 7 + 6 in two crisp rows (second row centered)
+    tw_, th_, gap_x, gap_y = 152, 118, 14, 16
+    x0 = (W - (7 * tw_ + 6 * gap_x)) // 2
     y0 = 188
     for i, (name, ext, accent) in enumerate(LANGS):
-        row, col = divmod(i, 6)
-        floppy(d, x0 + col * (tw_ + gap_x), y0 + row * (th_ + gap_y),
+        row, col = divmod(i, 7)
+        xoff = (tw_ + gap_x) // 2 if row == 1 else 0
+        floppy(d, x0 + xoff + col * (tw_ + gap_x), y0 + row * (th_ + gap_y),
                tw_, th_, name, ext, accent, f_name, f_ext)
 
     # bottom copy (left of the burst)
-    d.text((50, 492), "12 LANGUAGES → UPLC (PLUTUS V3)", font=f_bottom, fill=INK, anchor="lt")
+    d.text((50, 492), "13 LANGUAGES → UPLC (PLUTUS V3)", font=f_bottom, fill=INK, anchor="lt")
     d.text((50, 540), "cabol.dev · turbo.cabol.dev · @angerman", font=f_small, fill=INK, anchor="lt")
     d.text((50, 568), "COBOL · Pascal · BASIC · Prolog · APL/K · SQL-92 · C · SPARK/Ada",
            font=f_small, fill=INK, anchor="lt")
-    d.text((50, 592), "Forth · Scheme · linear ownership · Smalltalk-80", font=f_small, fill=INK, anchor="lt")
+    d.text((50, 592), "Forth · Scheme · linear ownership · Smalltalk-80 · Objective-C", font=f_small, fill=INK, anchor="lt")
 
     # crimson starburst badge, bottom-right, clear of the floppy rows
     cx, cy = 1042, 542
@@ -135,7 +137,7 @@ def main():
         a = k * math.pi / 14 + 0.11
         pts.append((cx + r * math.cos(a), cy + r * math.sin(a)))
     d.polygon(pts, fill=HOT, outline=INK)
-    centered(d, cx, cy - 28, "12", font("black", 40), (255, 255, 255))
+    centered(d, cx, cy - 28, "13", font("black", 40), (255, 255, 255))
     centered(d, cx, cy + 18, "LANGUAGES", font("black", 15), (255, 255, 255))
 
     img.save(OUT, optimize=True)

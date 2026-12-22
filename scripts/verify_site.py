@@ -33,7 +33,7 @@ FORBIDDEN = ["cardano_ir", "Cardano_ir", "legacy-cps", "CBL-CIR-FALLBACK", "Exec
 DISPLAY = {"cabol": "CABOL", "pascard": "PasCard", "adabasic": "AdaBasic",
            "cardalog": "CardaLog", "karda": "Karda", "cardaql": "CardaQL",
            "uplc": "uplC", "spada": "SPADA", "forthano": "Forthano",
-           "lamada": "LamAda", "linada": "LinAda", "adatalk": "AdaTalk",
+           "lamada": "LamAda", "linada": "LinAda", "adatalk": "AdaTalk", "objuplc": "Obj-uplC",
            "pebble": "Pebble",
            "aiken": "Aiken", "scalus": "Scalus", "moist": "Moist",
            "plinth": "Plinth", "plutarch": "Plutarch", "opshin": "OpShin"}
@@ -467,37 +467,57 @@ def main():
     check("no stale v0.7.0 in index", "v0.7.0" not in index)
     check("7-Language Polyglot Hydra DOOM (native uplcc PureDOOM) in index",
           "Hydra DOOM" in index and "PureDOOM" in index and "171.86 FPS" in index and "270.45 FPS" in index)
-    check("twelve-language family (CardaQL .upql + uplC .upc + SPADA .ada + Forthano .4th "
-          "+ LamAda .lama + LinAda .lina + AdaTalk .atalk) in index",
+    check("thirteen-language family (CardaQL .upql + uplC .upc + SPADA .ada + Forthano .4th "
+          "+ LamAda .lama + LinAda .lina + AdaTalk .atalk + Obj-uplC .m) in index",
           "CardaQL" in index and ".upql" in index
           and "uplC" in index and ".upc" in index
           and "Forthano" in index and ".4th" in index
           and "LamAda" in index and ".lama" in index
           and "LinAda" in index and ".lina" in index
-          and "AdaTalk" in index and ".atalk" in index)
-    check("12 Languages meta titles (no stale 8/Eight language claims)",
-          "12 Languages Compiled" in index and "Twelve languages" in index
+          and "AdaTalk" in index and ".atalk" in index
+          and "Obj-uplC" in index and "<b>.m</b>" in index)
+    check("13 Languages meta titles (no stale 12/Twelve or 8/Eight language claims)",
+          "13 Languages Compiled" in index and "Thirteen languages" in index
+          and "12 Languages Compiled" not in index and "Twelve languages" not in index
           and "8 Languages" not in index and "Eight languages" not in index
-          and "all twelve" in index and "12 Turbo editions" in index)
-    check("all twelve are full interactive LANGS entries (12 floppies, Turbo editions, all-twelve tools)",
+          and "all thirteen" in index and "13 Turbo editions" in index
+          and "13 of 13" in index)
+    check("all thirteen are full interactive LANGS entries (13 floppies, Turbo editions, all-thirteen tools)",
           all(f"{{ id: '{lid}'" in index for lid in
               ("cabol", "pascard", "adabasic", "cardalog", "karda", "uplc", "cardaql", "spada",
-               "forthano", "lamada", "linada", "adatalk"))
+               "forthano", "lamada", "linada", "adatalk", "objuplc"))
+          and "{ id: 'objuplc', name: 'Obj-uplC', edition: 'TurboObjUplC', ext: '.m', cli: 'objuplc'" in index
+          and "accent: '#ff4d6d'" in index
           and all(e in index for e in ("'TurboUplC'", "'TurboCardaQL'", "'TurboSPADA'",
                                        "'TurboForthano'", "'TurboLamAda'",
-                                       "'TurboLinAda'", "'TurboAdaTalk'"))
-          and "same verbs in all twelve" in index
-          and "one Language Server for all twelve languages" in index
+                                       "'TurboLinAda'", "'TurboAdaTalk'", "'TurboObjUplC'"))
+          and "same verbs in all thirteen" in index
+          and "one Language Server for all thirteen languages" in index
           and "https://turbo.cabol.dev/?lang=cabol" in index)
     check("Turbo deep links built per language (?lang=<id>&contract=<workload>)",
           "const TURBO_BASE = 'https://turbo.cabol.dev/';" in index
           and "new URLSearchParams({ lang: S.lang, contract: S.workload })" in index)
     fl_line = next((ln for ln in index.splitlines() if "const FL_POS" in ln), "")
-    check("FL_POS fans out 12 floppies",
-          len(re.findall(r"\[\d+, \d+, -?\d+\]", fl_line)) == 12, fl_line.strip()[:120])
-    check("highlighters + diagnostics for Forthano/LamAda/LinAda/AdaTalk",
-          all(f"{lid}: [" in index for lid in ("forthano", "lamada", "linada", "adatalk"))
-          and all(f"lang === '{lid}'" in index for lid in ("forthano", "lamada", "linada", "adatalk")))
+    fl_pos = [[int(a) for a in m_ignored] for m_ignored in
+              re.findall(r"\[(\d+), (\d+), (-?\d+)\]", fl_line)]
+    def _floppy_overlap():
+        # 136x150px disks: pairwise AABB disjoint (7px hard shadow rides below/right, as in the 12-disk fan)
+        rects = [(x, y, x + 136, y + 150) for x, y, _r in fl_pos]
+        for i in range(len(rects)):
+            for j in range(i + 1, len(rects)):
+                a, b = rects[i], rects[j]
+                if a[0] < b[2] and b[0] < a[2] and a[1] < b[3] and b[1] < a[3]:
+                    return f"{a} overlaps {b}"
+        return ""
+    check("FL_POS fans out 13 floppies with zero overlap",
+          len(fl_pos) == 13 and not _floppy_overlap(), fl_line.strip()[:120] + _floppy_overlap())
+    check("highlighters + diagnostics for Forthano/LamAda/LinAda/AdaTalk/Obj-uplC",
+          all(f"{lid}: [" in index for lid in ("forthano", "lamada", "linada", "adatalk", "objuplc"))
+          and all(f"lang === '{lid}'" in index for lid in ("forthano", "lamada", "linada", "adatalk", "objuplc"))
+          and all(k in index for k in ("@validator", "@implementation", "@end", "@record",
+                                       "@variant", "@opaque", "@params", "@encode", "@decode",
+                                       "require", "switch", "case"))
+          and "KW.objuplc" in index and "objuplc: words(" in index)
     check("no local-machine paths or LAN addresses in index",
           "/Users/" not in index and "192.168." not in index
           and "angerman/Projects" not in index)
@@ -520,6 +540,9 @@ def main():
                    "minting": "mint_policy.lina", "treasury_split": "treasury_split.lina"},
         "adatalk": {"vesting": "vesting.atalk", "escrow": "escrow.atalk",
                     "minting": "mint_policy.atalk", "treasury_split": "treasury_split.atalk"},
+        "objuplc": {"vesting": "vesting.m", "escrow": "escrow.m",
+                    "minting": "mint_policy.m", "treasury_split": "treasury_split.m",
+                    "auction": "auction.m"},
     }
     m_snip = re.search(r"const CABOL_SNIPPETS = (\{.*?\n\});", index, re.DOTALL)
     snips = {}
@@ -532,14 +555,15 @@ def main():
     for lang, wmap in NEW_SNIPPET_FILES.items():
         for wl, fname in wmap.items():
             emb = (snips.get(wl) or {}).get(lang)
-            real = (ROOT / "examples" / lang / fname).read_text(encoding="utf-8")
+            exdir = "obj_uplc" if lang == "objuplc" else lang
+            real = (ROOT / "examples" / exdir / fname).read_text(encoding="utf-8")
             if emb != real:
                 verbatim_bad = f"{lang}/{wl}"
                 break
-    check("embedded Forthano/LamAda/LinAda/AdaTalk snippets verbatim vs examples/",
+    check("embedded Forthano/LamAda/LinAda/AdaTalk/Obj-uplC snippets verbatim vs examples/",
           bool(snips) and not verbatim_bad, verbatim_bad)
 
-    # --- 12-language measured coverage: every family language has checked
+    # --- 13-language measured coverage: every family language has checked
     # vesting+escrow+minting metrics (wave4e O3 rows for the original five,
     # measured SHOOTOUT rows for the seven later languages), and the four
     # newest plus SPADA also carry treasury_split. Zero missing languages. ---
@@ -554,26 +578,56 @@ def main():
             return None
         vals = dict(re.findall(r"(fee|cpu|mem|bytes):\s*(\d+)", rm.group(1)))
         return vals if set(vals) == {"fee", "cpu", "mem", "bytes"} else None
-    shoot_langs = ("uplc", "cardaql", "spada", "forthano", "lamada", "linada", "adatalk")
+    shoot_langs = ("uplc", "cardaql", "spada", "forthano", "lamada", "linada", "adatalk", "objuplc")
     missing = [f"{l}/{w}" for l in shoot_langs for w in ("vesting", "escrow", "minting")
                if not shoot_row(l, w)]
-    check("SHOOTOUT checked vesting+escrow+minting measured for all 7 later languages",
+    check("SHOOTOUT checked vesting+escrow+minting measured for all 8 later languages",
           bool(shoot_block) and not missing, ", ".join(missing[:6]))
-    missing_t = [f"{l}/treasury_split" for l in ("spada", "forthano", "lamada", "linada", "adatalk")
+    missing_t = [f"{l}/treasury_split" for l in ("spada", "forthano", "lamada", "linada", "adatalk", "objuplc")
                  if not shoot_row(l, "treasury_split")]
-    check("SHOOTOUT treasury_split measured for SPADA + Forthano/LamAda/LinAda/AdaTalk",
+    check("SHOOTOUT treasury_split measured for SPADA + Forthano/LamAda/LinAda/AdaTalk/Obj-uplC",
           not missing_t, ", ".join(missing_t))
     check("SHOOTOUT provenance names all measured CLIs",
-          "uplcc/cardaql/spada/forthano/lamada/linada/adatalk compile -O3" in index)
-    check("12-language checked table + capability matrix rendered in index",
-          'id="langTable"' in index and "Twelve-language capability matrix" in index
-          and "12 of 12" in index)
+          "uplcc/cardaql/spada/forthano/lamada/linada/adatalk/objuplc compile -O3" in index)
+    obj_expect = {
+        "vesting": ({"fee": "13118", "cpu": "4597493", "mem": "24867", "bytes": "252"},
+                    {"fee": "9535", "cpu": "5459948", "mem": "18116", "bytes": "178"}),
+        "escrow": ({"fee": "20089", "cpu": "7923949", "mem": "38567", "bytes": "387"},
+                   {"fee": "15237", "cpu": "8036313", "mem": "29839", "bytes": "288"}),
+        "minting": ({"fee": "15095", "cpu": "5707156", "mem": "30289", "bytes": "288"},
+                    {"fee": "12425", "cpu": "7056878", "mem": "24267", "bytes": "233"}),
+        "treasury_split": ({"fee": "28637", "cpu": "9103330", "mem": "42640", "bytes": "574"},
+                           {"fee": "19100", "cpu": "8194451", "mem": "29476", "bytes": "376"}),
+        "auction": ({"fee": "91443", "cpu": "23187473", "mem": "88659", "bytes": "1918"},
+                    {"fee": "69932", "cpu": "19404620", "mem": "65244", "bytes": "1466"}),
+    }
+    obj_bad = ""
+    lm = re.search(r"\bobjuplc: \{(.*?)\n    \}", shoot_block, re.DOTALL)
+    for wl, (want_c, want_u) in obj_expect.items():
+        rm = re.search(
+            rf"{wl}: \{{ fee: (\d+), cpu: (\d+), mem: (\d+), bytes: (\d+), "
+            rf"unchecked: \{{ fee: (\d+), cpu: (\d+), mem: (\d+), bytes: (\d+) \}} \}}",
+            lm.group(1)) if lm else None
+        if not rm:
+            obj_bad = f"objuplc/{wl}: row not parsed"
+            break
+        keys = ("fee", "cpu", "mem", "bytes")
+        got = dict(zip(keys, rm.groups()[:4]))
+        got_u = dict(zip(keys, rm.groups()[4:]))
+        if got != want_c or got_u != want_u:
+            obj_bad = f"objuplc/{wl}: checked={got} unchecked={got_u}"
+            break
+    check("SHOOTOUT Obj-uplC checked+unchecked rows match measured pluc 0.2.0 -O3 values (13x5)",
+          not obj_bad, obj_bad)
+    check("13-language checked table + capability matrix rendered in index",
+          'id="langTable"' in index and "Thirteen-language capability matrix" in index
+          and "13 of 13" in index and "All 65 cells (13 languages × 5 contracts)" in index)
     stale8 = re.compile(r"\b8 languages\b|\beight languages\b|\bhas eight\b", re.IGNORECASE)
     check("zero stale 8/eight-language claims in index + midnight-shootout",
           not stale8.search(index) and not stale8.search(shootout)
           and not stale8.search((ROOT / "scripts/gen_midnight_shootout.py").read_text(encoding="utf-8")))
-    check("midnight page states twelve-language family, twelve targeting Midnight",
-          "has twelve languages" in shootout and "12 languages compiled to Cardano UPLC" in shootout and "12 of 12" in shootout)
+    check("midnight page states thirteen-language family, thirteen targeting Midnight",
+          "has thirteen languages" in shootout and "13 languages compiled to Cardano UPLC" in shootout and "13 of 13" in shootout)
 
     bundle_candidates = [ROOT / "_build/browser/src/wasm/cabol_browser_worker.bc.js",
                          ROOT / "_build/default/src/wasm/cabol_browser_worker.bc.js"]
@@ -601,7 +655,7 @@ def main():
             snip_path.write_text(json.dumps(
                 {wl: {lang: (snips.get(wl) or {}).get(lang, "")
                       for lang in NEW_SNIPPET_FILES}
-                 for wl in ("vesting", "escrow", "minting", "treasury_split")}),
+                 for wl in ("vesting", "escrow", "minting", "treasury_split", "auction")}),
                 encoding="utf-8")
             probe_path = Path(td) / "probe.mjs"
             probe_path.write_text(probe, encoding="utf-8")
@@ -622,7 +676,7 @@ def main():
             break
     else:
         compile_bad = "browser bundle or node unavailable to verify snippet compilation"
-    check("all 16 new-language snippets compile through the browser engine",
+    check("all 21 new-language snippets compile through the browser engine",
           not compile_bad and bool(snips), compile_bad)
 
     check("uplcrane C FFI native-JIT target in index", "uplcrane" in index)

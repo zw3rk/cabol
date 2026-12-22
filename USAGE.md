@@ -131,6 +131,40 @@ are preserved by the parser for Wave 1A integration; this frontend revision
 reports unsupported native code generation. On-chain `extern` declarations
 are rejected with `FFI-E4001`. There is no C runtime shim or `--enable-rt`.
 
+## Obj-uplC frontend (`objuplc`, `.m`)
+
+`objuplc` compiles Objective-C-style message-passing validators to the
+same Plutus V3 UPLC substrate as every other frontend. Plutus `Data`
+schemas are declared with `@record Name { ... }` and
+`@variant Name { Case(Type field) = tag, ... }`; `@validator(purpose)`
+opens a validator and `@implementation Name ... @end` carries one method
+per purpose (`spending`, `minting`, `certifying`, `rewarding`, `voting`,
+`proposing`). Code inside methods is C-like (`if`, `switch`/`case`,
+bounded `for (TxOut o in [tx outputs])` folds, `return`) with
+Objective-C message sends in brackets — `[self txInfo]`,
+`[tx isSignedBy:datum.beneficiary]` — and `require(...)` guards that
+reject on failure. Deployment parameters are declared with
+`@params { ... }` (supplied from the compile-time sidecar, never source
+text), opaque datum/redeemer types with `@opaque`, and explicit
+`@encode(value)` / `@decode(data)` conversions between records and
+Plutus `Data`. The Midnight ZKIR target uses `@target(midnight-zkir-v1)`
+with `@ledger`/`@argument` declarations (see the thirteen-language
+Midnight section below).
+
+```bash
+objuplc compile -O3 examples/obj_uplc/vesting.m -o vesting.uplc
+objuplc compile --unchecked -O3 examples/obj_uplc/auction.m -o auction.uplc
+objuplc check examples/obj_uplc/escrow.m
+objuplc test examples/obj_uplc/treasury_split.m
+```
+
+Shootout ABI examples live in `examples/obj_uplc/` (`vesting.m`,
+`escrow.m`, `mint_policy.m`, `treasury_split.m`, `auction.m`). In the
+browser, Obj-uplC is the `TurboObjUplC` edition on turbo.cabol.dev
+(`?lang=objuplc&contract=vesting`); on cabol.dev it is the thirteenth
+floppy and row of the measured 13×5 HI-SCORES tables (pinned
+`pluc 0.2.0`, `-O3` checked and `--unchecked`).
+
 ## Basic Commands
 
 ### Compile to file (default)

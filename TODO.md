@@ -203,9 +203,9 @@ by Pebble, Moist and Aiken. All five and Pebble reject both noncanonical
 Escrow outputs accepted by Moist and Aiken. The probes do not isolate the
 cost of validation.
 
-## Future Work — `Obj-uplC` (`.m`)
+## Done — `Obj-uplC` (`.m`) — Waves A+B
 
-A future thirteenth frontend, inspired by Objective-C 1984 / NeXTSTEP:
+The thirteenth frontend, inspired by Objective-C 1984 / NeXTSTEP:
 Plutus UPLC validators written as message-passing object implementations.
 
 - `@record Name { field: Type; ... }` and `@variant Name { Case(tag) { ... } }`
@@ -220,6 +220,13 @@ Plutus UPLC validators written as message-passing object implementations.
 - Ownership stays in the substrate: capabilities such as the own
   input and mint authority are consumed exactly once by construction.
 
-Status: design note only. No parser, `.m` extension registration, or
-browser/WASM surface exists yet; landing it follows the same
-compositional-compiler rules as PasCard/AdaBasic/CardaLog/Karda.
+Status: DONE. Wave A landed the compositional `.m` compiler (`objuplc`:
+parser, checker, CPS lowering, Midnight ZKIR Boolean Checked route,
+`@test`/`blaster` verbs, LSP/DAP support, browser/WASM worker, VS Code
+grammar and Nix packaging) with the shootout ABI examples in
+`examples/obj_uplc/` (`vesting`, `escrow`, `mint_policy`,
+`treasury_split`, `auction`, plus `midnight_counter.m`). Wave B presents
+it as the thirteenth language on cabol.dev (13 floppies, measured
+13×5 checked/`--unchecked` -O3 HI-SCORES under pinned `pluc` 0.2.0),
+turbo.cabol.dev (`TurboObjUplC`) and uplc.dev Stage 02, all in the
+non-colliding brand accent `#ff4d6d`.
