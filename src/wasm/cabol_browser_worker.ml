@@ -165,48 +165,126 @@ let dispatch_js =
 
 let _ = Js.Unsafe.set Js.Unsafe.global "__cabol_dispatch" dispatch_js
 
-(* [eval_string], not [pure_js_expr]: the latter is marked pure and
-   js_of_ocaml dead-code-eliminates it when its value is unused, which
-   silently dropped the whole engine installation below. *)
+(* Install [globalThis.CabolWasmEngine] without any form of dynamic code
+   evaluation: production is served under a strict HTTP
+   [Content-Security-Policy] whose [script-src] allows
+   ['wasm-unsafe-eval'] but not ['unsafe-eval'], so the previous
+   eval-based installation raised an [EvalError] and killed
+   the worker on boot. The object is built with [Js.Unsafe.obj] from
+   genuine OCaml callbacks and installed with [Js.Unsafe.set] on the
+   global object; unlike [pure_js_expr] none of this is marked pure, so
+   js_of_ocaml cannot dead-code-eliminate the installation. JSON
+   encoding/decoding goes through the global [JSON] object
+   ([meth_call]), which needs no evaluation either. *)
+
+let typeof_is (v : Js.Unsafe.any) (t : string) : bool =
+  Js.to_string (Js.typeof v) = t
+
+let json_of_any (v : Js.Unsafe.any) : string =
+  if typeof_is v "undefined" then "{}"
+  else
+    let json = Js.Unsafe.get Js.Unsafe.global "JSON" in
+    let r : Js.Unsafe.any = Js.Unsafe.meth_call json "stringify" [| v |] in
+    if typeof_is r "undefined" then "{}"
+    else Js.to_string (Js.Unsafe.coerce r)
+
+let string_json (s : string) : string =
+  json_of_any (Js.Unsafe.inject (Js.string s))
+
+let parse_json (s : string) : Js.Unsafe.any =
+  let json = Js.Unsafe.get Js.Unsafe.global "JSON" in
+  Js.Unsafe.meth_call json "parse" [| Js.Unsafe.inject (Js.string s) |]
+
+let params_json (opts : Js.Unsafe.any) : string =
+  if typeof_is opts "undefined" || typeof_is opts "null" then "{}"
+  else json_of_any opts
+
+let typed_call (method_ : string) (lang : string) (source : string)
+    (opts : Js.Unsafe.any) : Js.Unsafe.any =
+  let req =
+    Printf.sprintf "{\"method\":%s,\"lang\":%s,\"source\":%s,\"params\":%s}"
+      (string_json method_) (string_json lang) (string_json source)
+      (params_json opts)
+  in
+  parse_json (Cabol_browser_core.dispatch req)
+
+let lang_source_cb (method_ : string) =
+  Js.Unsafe.callback
+    (fun (lang : Js.js_string Js.t) (source : Js.js_string Js.t)
+         (opts : Js.Unsafe.any) ->
+      typed_call method_ (Js.to_string lang) (Js.to_string source) opts)
+
+let engine_js : Js.Unsafe.any =
+  Js.Unsafe.obj
+    [| ( "dispatch"
+       , Js.Unsafe.inject
+           (Js.wrap_callback (fun (s : Js.js_string Js.t) ->
+                Js.string (Cabol_browser_core.dispatch (Js.to_string s)))) )
+     ; ("compile", Js.Unsafe.inject (lang_source_cb "compile"))
+     ; ("check", Js.Unsafe.inject (lang_source_cb "check"))
+     ; ("eval", Js.Unsafe.inject (lang_source_cb "eval"))
+     ; ("test", Js.Unsafe.inject (lang_source_cb "test"))
+     ; ( "dapStep"
+       , Js.Unsafe.inject
+           (Js.Unsafe.callback (fun (req : Js.Unsafe.any) ->
+                let r =
+                  Printf.sprintf "{\"method\":\"dapStep\",\"params\":%s}"
+                    (params_json req)
+                in
+                parse_json (Cabol_browser_core.dispatch r))) )
+     ; ( "evalUplc"
+       , Js.Unsafe.inject
+           (Js.Unsafe.callback (fun (uplc : Js.js_string Js.t) ->
+                let r =
+                  Printf.sprintf
+                    "{\"method\":\"evalUplc\",\"params\":{\"uplc\":%s}}"
+                    (string_json (Js.to_string uplc))
+                in
+                parse_json (Cabol_browser_core.dispatch r))) )
+    |]
+
+let _ = Js.Unsafe.set Js.Unsafe.global "CabolWasmEngine" engine_js
+
+(* CommonJS consumers ([require(bundle)] in Node): [module] is a
+   wrapper-local, not a global, so reach it with a compile-time
+   [js_expr] (emitted as a direct identifier test, never evaluated).
+   Browsers/workers simply skip this branch. *)
 let _ =
-  Js.Unsafe.eval_string
-    {js|
-(globalThis.CabolWasmEngine = {
-  dispatch: function (s) { return globalThis.__cabol_dispatch(String(s)); },
-  compile: function (lang, source, opts) {
-    return JSON.parse(globalThis.__cabol_dispatch(JSON.stringify(
-      {method: 'compile', lang: lang, source: source, params: opts || {}})));
-  },
-  check: function (lang, source, opts) {
-    return JSON.parse(globalThis.__cabol_dispatch(JSON.stringify(
-      {method: 'check', lang: lang, source: source, params: opts || {}})));
-  },
-  eval: function (lang, source, opts) {
-    return JSON.parse(globalThis.__cabol_dispatch(JSON.stringify(
-      {method: 'eval', lang: lang, source: source, params: opts || {}})));
-  },
-  test: function (lang, source, opts) {
-    return JSON.parse(globalThis.__cabol_dispatch(JSON.stringify(
-      {method: 'test', lang: lang, source: source, params: opts || {}})));
-  },
-  dapStep: function (req) {
-    return JSON.parse(globalThis.__cabol_dispatch(JSON.stringify(
-      {method: 'dapStep', params: req || {}})));
-  },
-  evalUplc: function (uplc) {
-    return JSON.parse(globalThis.__cabol_dispatch(JSON.stringify(
-      {method: 'evalUplc', params: {uplc: String(uplc)}})));
-  }
-});
-if (typeof module !== 'undefined' && module && module.exports) {
-  module.exports = globalThis.CabolWasmEngine;
-}
-if (typeof addEventListener === 'function' &&
-    typeof importScripts === 'function') {
-  addEventListener('message', function (e) {
-    var d = e.data;
-    var s = (typeof d === 'string') ? d : JSON.stringify(d);
-    postMessage(globalThis.__cabol_dispatch(s));
-  });
-}
-|js}
+  let m : Js.Unsafe.any =
+    Js.Unsafe.js_expr
+      "(typeof module !== 'undefined' && module && module.exports) ? module : null"
+  in
+  (* [typeof null] is "object" in JS, so test null by identity. *)
+  if not (typeof_is m "undefined"
+          || Js.Unsafe.strict_equals m (Js.Unsafe.inject Js.null))
+  then Js.Unsafe.set m "exports" engine_js
+
+(* Web Worker message pump: JSON request string (or object) in, JSON
+   response string out, exactly as the previous eval-based glue did. *)
+let _ =
+  let add_event_listener = Js.Unsafe.get Js.Unsafe.global "addEventListener" in
+  let import_scripts = Js.Unsafe.get Js.Unsafe.global "importScripts" in
+  if typeof_is add_event_listener "function"
+     && typeof_is import_scripts "function"
+  then
+    let handler =
+      Js.Unsafe.callback
+        (fun (e : Js.Unsafe.any) ->
+          let d : Js.Unsafe.any = Js.Unsafe.get e "data" in
+          let s =
+            if typeof_is d "string" then Js.to_string (Js.Unsafe.coerce d)
+            else json_of_any d
+          in
+          ignore
+            (Js.Unsafe.meth_call Js.Unsafe.global "postMessage"
+               [| Js.Unsafe.inject
+                    (Js.string (Cabol_browser_core.dispatch s)) |]
+              : Js.Unsafe.any))
+    in
+    (* [meth_call] on the global: a detached [fun_call] of
+       [addEventListener] throws "Illegal invocation" in workers. *)
+    ignore
+      (Js.Unsafe.meth_call Js.Unsafe.global "addEventListener"
+         [| Js.Unsafe.inject (Js.string "message")
+          ; Js.Unsafe.inject handler |]
+        : Js.Unsafe.any)
