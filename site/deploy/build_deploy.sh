@@ -7,16 +7,19 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 MAIN_PUBLIC="$SCRIPT_DIR/public/main"
 TURBO_PUBLIC="$SCRIPT_DIR/public/turbo"
-TURBO_REPO="/Users/angerman/Projects/zw3rk/turbo"
-MAIN_CABOL="/Users/angerman/Projects/zw3rk/cabol"
+TURBO_REPO="${TURBO_REPO:-$REPO_ROOT/../turbo}"
+MAIN_CABOL="${MAIN_CABOL:-$REPO_ROOT}"
 
+# Prune staged trees first so stale files can never linger into a deploy.
+rm -rf "$MAIN_PUBLIC" "$TURBO_PUBLIC"
 mkdir -p "$MAIN_PUBLIC" "$TURBO_PUBLIC"
 
 # --- main site (cabol.dev) -------------------------------------------------
-for f in index.html favicon.svg midnight-shootout.html og-image.png; do
+for f in index.html favicon.svg favicon-32x32.png apple-touch-icon.png midnight-shootout.html og-image.png; do
   test -f "$REPO_ROOT/site/$f" || { printf 'missing site/%s\n' "$f" >&2; exit 1; }
   cp "$REPO_ROOT/site/$f" "$MAIN_PUBLIC/$f"
 done
+printf 'User-agent: *\nDisallow: /\n' > "$MAIN_PUBLIC/robots.txt"
 if [ -d "$REPO_ROOT/site/fonts" ]; then
   mkdir -p "$MAIN_PUBLIC/fonts"
   cp -R "$REPO_ROOT/site/fonts/." "$MAIN_PUBLIC/fonts/"
@@ -84,19 +87,29 @@ if [ "$import_failures" -ne 0 ]; then
   exit 1
 fi
 printf 'staging check ok: all ../runtime imports in staged turbo resolve\n'
-# Canonical alias: the preview loader fetches turbo_c.wasm; expose the
-# short turbo.wasm name as well (same bytes).
-if [ -f "$TURBO_PUBLIC/turbo_c.wasm" ]; then
-  cp "$TURBO_PUBLIC/turbo_c.wasm" "$TURBO_PUBLIC/turbo.wasm"
-fi
+# Public brand assets for turbo.cabol.dev: PNG favicons + og-image
+# (worker.js rewrites /turbo/og-image.png to /main/og-image.png, and the
+# staged copy keeps the file present under public/turbo/ as well).
+for f in favicon-32x32.png apple-touch-icon.png og-image.png; do
+  test -f "$REPO_ROOT/site/$f" || { printf 'missing site/%s\n' "$f" >&2; exit 1; }
+  cp "$REPO_ROOT/site/$f" "$TURBO_PUBLIC/$f"
+done
+printf 'User-agent: *\nDisallow: /\n' > "$TURBO_PUBLIC/robots.txt"
 printf 'staged turbo site -> %s\n' "$TURBO_PUBLIC"
 
 for required in \
   "$MAIN_PUBLIC/index.html" \
   "$MAIN_PUBLIC/og-image.png" \
+  "$MAIN_PUBLIC/favicon-32x32.png" \
+  "$MAIN_PUBLIC/apple-touch-icon.png" \
+  "$MAIN_PUBLIC/robots.txt" \
   "$TURBO_PUBLIC/index.html" \
   "$TURBO_PUBLIC/cabol_browser_worker.bc.js" \
-  "$TURBO_PUBLIC/turbo.wasm" \
+  "$TURBO_PUBLIC/turbo_c.wasm" \
+  "$TURBO_PUBLIC/favicon-32x32.png" \
+  "$TURBO_PUBLIC/apple-touch-icon.png" \
+  "$TURBO_PUBLIC/og-image.png" \
+  "$TURBO_PUBLIC/robots.txt" \
   "$TURBO_PUBLIC/runtime/session.js"; do
   test -f "$required" || { printf 'staged output missing: %s\n' "$required" >&2; exit 1; }
   printf 'ok %s (%s bytes)\n' "$required" "$(wc -c < "$required" | tr -d ' ')"

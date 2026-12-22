@@ -3,8 +3,12 @@
 <head>
 <meta charset="utf-8">
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32x32.png">
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+<link rel="preload" as="font" type="font/woff2" crossorigin href="fonts/space-grotesk-400.woff2">
+<link rel="preload" as="font" type="font/woff2" crossorigin href="fonts/archivo-black-400.woff2">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-CiXQPdIx5U2VXMt3gRk9v4bsN6cPZdksX06DtFL+Op8=' 'sha256-0IP0qo/bSFqHCVZl3qJrnKHANj9tEVLZF7e54LorRv8='; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-CiXQPdIx5U2VXMt3gRk9v4bsN6cPZdksX06DtFL+Op8=' 'sha256-iKpXF2hktPBCcM/pdeJeRcR8VZeIrXsVYzorbYmnwLI='; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <title>TURBO · CABOL — The Cardano Business Oriented Language Family</title>
 <meta name="description" content="CABOL (Cardano Business Oriented Language) v0.9.0 and the CABOL Language Family: CABOL, PasCard, AdaBasic, CardaLog, Karda, CardaQL, uplC, SPADA, Forthano, LamAda, LinAda, AdaTalk and Obj-uplC compile Cardano smart contracts to Untyped Plutus Core (Plutus V3). Hi-scores, a live turbo.cabol.dev preview, Midnight and Lean 4 + Blaster tracks, and the browser-to-native graduation.">
 <link rel="canonical" href="https://cabol.dev/">
@@ -27,21 +31,23 @@
 <meta name="twitter:image:alt" content="TURBO CABOL v0.9.0 — Retro-Futurist Zine cover card with floppy disks for CABOL, PasCard, AdaBasic, CardaLog, Karda, uplC, CardaQL, SPADA, Forthano, LamAda, LinAda, AdaTalk and Obj-uplC: 13 languages compiled to Cardano UPLC (Plutus V3), Hydra DOOM on uplcrane, cabol.dev by @angerman">
 <style>
 @font-face{font-family:"Archivo Black";font-style:normal;font-weight:400;font-display:swap;src:url("fonts/archivo-black-400.woff2") format("woff2")}
-@font-face{font-family:"Space Grotesk";font-style:normal;font-weight:400;font-display:swap;src:url("fonts/space-grotesk-400.woff2") format("woff2")}
-@font-face{font-family:"Space Grotesk";font-style:normal;font-weight:700;font-display:swap;src:url("fonts/space-grotesk-700.woff2") format("woff2")}
+@font-face{font-family:"Space Grotesk";font-style:normal;font-weight:400 700;font-display:swap;src:url("fonts/space-grotesk-400.woff2") format("woff2")}
 @font-face{font-family:"Space Mono";font-style:normal;font-weight:400;font-display:swap;src:url("fonts/space-mono-400.woff2") format("woff2")}
 @font-face{font-family:"Space Mono";font-style:normal;font-weight:700;font-display:swap;src:url("fonts/space-mono-700.woff2") format("woff2")}
 :root{
   --ink:#0d0d0d; --paper:#f3ecdc; --card:#fffdf6; --hot:#d7261b; --blue:#1d3cff; --lcd:#a9bd8f;
-  --acc:#ffd23f;
+  --acc:#ffd23f; --acc-ink:#0d0d0d; --acc-on-dark:#ffd23f; --acc-deep:var(--acc);
+  --c-ink:#0d0d0d; --c-on-dark:var(--c); --c-deep:var(--c);
   --disp:"Archivo Black","Arial Black","Helvetica Neue",Impact,system-ui,sans-serif;
   --sans:"Space Grotesk",system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
   --mono:"Space Mono","JetBrains Mono","IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
   --b:4px solid var(--ink);
   --dots:radial-gradient(rgba(13,13,13,.13) 1px,transparent 1.4px) 0 0/7px 7px;
 }
+[data-lang="adatalk"]{--c-ink:#ffffff;--c-on-dark:#d783ff}
+[data-lang="spada"]{--c-ink:#ffffff;--c-on-dark:#ff8a7d;--c-deep:#d22f26}
 *{box-sizing:border-box}
-html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+html{scroll-behavior:smooth;-webkit-text-size-adjust:100%;overflow-x:clip}
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 body{margin:0;background:var(--paper);background-image:var(--dots);color:var(--ink);font:16px/1.5 var(--sans);
   -webkit-font-smoothing:antialiased;overflow-x:hidden}
@@ -56,7 +62,7 @@ button{font:inherit;color:inherit}
 /* ------------------------------------------------------------ masthead */
 .topline{background:var(--ink);color:var(--paper);font:700 12px/1 var(--mono);letter-spacing:.12em;text-transform:uppercase}
 .topline .wrap{display:flex;gap:18px;justify-content:space-between;align-items:center;padding-top:10px;padding-bottom:10px;flex-wrap:wrap}
-.topline b{color:var(--acc)}
+.topline b{color:var(--acc-on-dark)}
 .cover{border-bottom:var(--b);position:relative;overflow:hidden}
 .cover .wrap{position:relative;padding-top:18px;padding-bottom:34px}
 .mast{display:flex;align-items:flex-end;justify-content:space-between;gap:20px;border-bottom:8px solid var(--ink);padding-bottom:10px}
@@ -119,18 +125,18 @@ button{font:inherit;color:inherit}
 .deck .wrap{display:flex;align-items:center;gap:8px 10px;padding-top:7px;padding-bottom:7px;flex-wrap:wrap}
 .deck .brand{font:400 16px/1 var(--disp);white-space:nowrap;text-decoration:none;flex:none}
 .deck .brand i{font-style:normal;color:var(--acc)}
-.grp{display:flex;align-items:center;gap:4px;flex:none;flex-wrap:wrap}
+.grp{display:flex;align-items:center;gap:4px;flex:1 1 auto;min-width:0;flex-wrap:wrap}
 .grp>span{font:700 10px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:#bdb6a5;margin-right:3px}
 .chip{all:unset;box-sizing:border-box;cursor:pointer;display:inline-flex;align-items:center;gap:5px;padding:5px 6px;border:2px solid #4a4a4a;
   font:700 11px/1 var(--mono);text-transform:uppercase;white-space:nowrap}
 .chip::before{content:"";width:9px;height:9px;background:var(--c);border:2px solid var(--paper);flex:none}
 .chip:hover{border-color:var(--paper)}
 .chip:focus-visible{outline:4px dashed var(--blue);outline-offset:3px}
-.chip[aria-pressed="true"],.chip[aria-selected="true"]{background:var(--c,var(--paper));color:var(--ink);border-color:var(--c,var(--paper))}
+.chip[aria-pressed="true"],.chip[aria-selected="true"]{background:var(--c-deep,var(--c,var(--paper)));color:var(--c-ink,var(--ink));border-color:var(--c,var(--paper))}
 .chip[aria-pressed="true"]::before{border-color:var(--ink)}
 .wchip::before{display:none}
 .wchip{--c:var(--paper)}
-.go{all:unset;box-sizing:border-box;cursor:pointer;margin-left:auto;flex:none;background:var(--acc);color:var(--ink);border:3px solid var(--paper);
+.go{all:unset;box-sizing:border-box;cursor:pointer;margin-left:auto;flex:none;background:var(--acc-deep);color:var(--acc-ink);border:3px solid var(--paper);
   font:400 13px/1 var(--disp);text-transform:uppercase;padding:8px 10px;white-space:nowrap;box-shadow:4px 4px 0 var(--hot);transition:transform .1s,box-shadow .1s}
 .go:hover{transform:translate(-2px,-2px);box-shadow:6px 6px 0 var(--hot)}
 .go:active{transform:translate(3px,3px);box-shadow:1px 1px 0 var(--hot)}
@@ -139,7 +145,7 @@ button{font:inherit;color:inherit}
 /* ------------------------------------------------------------ sections */
 section{padding:76px 0 18px;scroll-margin-top:62px}
 .sec-h{display:grid;grid-template-columns:auto 1fr;gap:22px;align-items:end;margin-bottom:34px;border-bottom:var(--b);padding-bottom:16px}
-.sec-no{font:400 clamp(64px,8vw,112px)/.8 var(--disp);background:var(--acc);border:var(--b);box-shadow:8px 8px 0 var(--ink);padding:12px 14px 6px;transition:background .3s}
+.sec-no{font:400 clamp(64px,8vw,112px)/.8 var(--disp);background:var(--acc);color:var(--acc-ink);border:var(--b);box-shadow:8px 8px 0 var(--ink);padding:12px 14px 6px;transition:background .3s}
 .kicker{margin:0;font:700 13px var(--mono);letter-spacing:.14em;text-transform:uppercase}
 .sec-h h2{margin:4px 0 0;font:400 clamp(38px,5.6vw,80px)/.9 var(--disp);text-transform:uppercase;letter-spacing:-.025em}
 .dek{margin:10px 0 0;font-size:18px;max-width:48em}
@@ -153,10 +159,10 @@ section{padding:76px 0 18px;scroll-margin-top:62px}
 .box:hover{transform:translate(-3px,-3px);box-shadow:11px 11px 0 var(--ink)}
 .box[aria-pressed="true"]{transform:translate(-6px,-8px) rotate(-1.2deg);box-shadow:14px 16px 0 var(--ink)}
 .box:focus-visible{outline:4px dashed var(--blue);outline-offset:5px}
-.box-top{display:block;position:relative;background:var(--c);border-bottom:var(--b);padding:12px 12px 14px;overflow:hidden;
+.box-top{display:block;position:relative;background:var(--c-deep,var(--c));border-bottom:var(--b);padding:12px 12px 14px;overflow:hidden;
   background-image:repeating-linear-gradient(135deg,rgba(0,0,0,.11) 0 7px,transparent 7px 16px)}
-.box-top .tb{display:inline-block;background:var(--ink);color:var(--c);font:400 13px/1 var(--disp);padding:5px 7px 4px;letter-spacing:.06em}
-.box-top .nm{display:block;margin-top:8px;font:400 clamp(21px,1.95vw,29px)/.95 var(--disp);text-transform:uppercase;letter-spacing:-.02em;overflow-wrap:anywhere}
+.box-top .tb{display:inline-block;background:var(--ink);color:var(--c-on-dark,var(--c));font:400 13px/1 var(--disp);padding:5px 7px 4px;letter-spacing:.06em}
+.box-top .nm{display:block;color:var(--c-ink);margin-top:8px;font:400 clamp(21px,1.95vw,29px)/.95 var(--disp);text-transform:uppercase;letter-spacing:-.02em;overflow-wrap:anywhere}
 .box-top{overflow:visible}
 .box-top .ver{position:absolute;right:10px;bottom:-26px;z-index:2;width:48px;height:48px;border-radius:50%;background:var(--card);border:3px solid var(--ink);
   display:grid;place-items:center;font:700 10px/1.05 var(--mono);text-align:center;transform:rotate(14deg)}
@@ -171,7 +177,7 @@ section{padding:76px 0 18px;scroll-margin-top:62px}
 .box-specs span+span{border-left:3px solid var(--ink)}
 .box-specs em{display:block;font-style:normal;font-weight:400;color:#5a564c;font-size:10px;margin-bottom:2px}
 .box-cta{display:block;background:var(--ink);color:var(--paper);font:400 13px/1 var(--disp);text-transform:uppercase;padding:11px 12px;letter-spacing:.04em}
-.box[aria-pressed="true"] .box-cta{background:var(--c);color:var(--ink);border-top:var(--b)}
+.box[aria-pressed="true"] .box-cta{background:var(--c-deep,var(--c));color:var(--c-ink);border-top:var(--b)}
 /* code tokens outside the Turbo viewport (dark mini screens) */
 .box-code .tk-k,.scr .tk-k{color:#fff;font-weight:700}.box-code .tk-c,.scr .tk-c{color:#8d877a;font-style:italic}
 .box-code .tk-s,.scr .tk-s{color:#8fe3ff}.box-code .tk-n,.scr .tk-n{color:#8fe3ff}.box-code .tk-t,.scr .tk-t{color:#9bff8e}
@@ -182,7 +188,7 @@ section{padding:76px 0 18px;scroll-margin-top:62px}
 .paper{border:var(--b);box-shadow:10px 10px 0 var(--ink);background:var(--card);min-width:0}
 .paper-h{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between;padding:12px 14px;border-bottom:var(--b);background:var(--ink);color:var(--paper)}
 .paper-h h3{margin:0;font:400 20px/1.1 var(--disp);text-transform:uppercase}
-.paper-h h3 small{display:block;font:700 11px/1.4 var(--mono);color:var(--acc);letter-spacing:.12em}
+.paper-h h3 small{display:block;font:700 11px/1.4 var(--mono);color:var(--acc-on-dark);letter-spacing:.12em}
 .tabs{display:flex;gap:6px;flex-wrap:wrap}
 .greenbar{--lh:21px;position:relative;max-height:540px;overflow:auto;padding:0 40px;
   background:
@@ -195,7 +201,7 @@ section{padding:76px 0 18px;scroll-margin-top:62px}
 .greenbar .tk-k{color:#0d0d0d;font-weight:700}.greenbar .tk-c{color:#6f6a5b;font-style:italic}.greenbar .tk-s{color:#a3240f}
 .greenbar .tk-n{color:#1d3cff}.greenbar .tk-t{color:#6a2bb8}.greenbar .tk-f{color:#00685c}.greenbar .tk-v{color:#2c4a16}.greenbar .tk-o{color:#a04f00}.greenbar .tk-d{color:#a0127a}
 .spec{background:var(--card);border:var(--b);box-shadow:10px 10px 0 var(--ink)}
-.spec-top{background:var(--acc);border-bottom:var(--b);padding:16px;transition:background .3s;
+.spec-top{background:var(--acc);color:var(--acc-ink);border-bottom:var(--b);padding:16px;transition:background .3s;
   background-image:repeating-linear-gradient(135deg,rgba(0,0,0,.09) 0 7px,transparent 7px 16px)}
 .spec-top h3{margin:0;font:400 34px/1 var(--disp);text-transform:uppercase;letter-spacing:-.02em}
 .spec-top p{margin:6px 0 0;font:700 13px/1.35 var(--mono);text-transform:uppercase}
@@ -205,6 +211,8 @@ section{padding:76px 0 18px;scroll-margin-top:62px}
 .cmdlist li{display:flex;gap:10px;align-items:baseline;padding:7px 10px;font:13px/1.35 var(--mono);border-bottom:2px solid var(--ink);overflow-x:auto;white-space:nowrap}
 .cmdlist li:last-child{border-bottom:0}
 .cmdlist li b{font:700 10px var(--mono);text-transform:uppercase;background:var(--ink);color:var(--paper);padding:2px 5px;flex:none}
+.cmdlist li code{min-width:0;overflow-x:auto;white-space:nowrap}
+.spec{min-width:0}
 .inbox{list-style:none;margin:0;padding:0;display:grid;gap:6px}
 .inbox li{font-size:14px;line-height:1.35;padding-left:24px;position:relative}
 .inbox li::before{content:"■";position:absolute;left:2px;top:0;color:var(--ink)}
@@ -218,15 +226,16 @@ section{padding:76px 0 18px;scroll-margin-top:62px}
 .mode:focus-visible,.key:focus-visible,.cp:focus-visible,.rcard h4 button:focus-visible,.dip-close:focus-visible{outline:4px dashed var(--blue);outline-offset:3px}
 .tab{all:unset;box-sizing:border-box;cursor:pointer;border:2px solid currentColor;padding:6px 10px;font:700 12px/1 var(--mono);text-transform:uppercase;letter-spacing:.06em}
 .paper-h .tab{color:var(--paper)}
-.tab[aria-selected="true"],.paper-h .tab[aria-selected="true"]{background:var(--acc);color:var(--ink);border-color:var(--acc)}
+.tab[aria-selected="true"],.paper-h .tab[aria-selected="true"]{background:var(--acc);color:var(--acc-ink);border-color:var(--acc)}
 .tab:focus-visible{outline:3px dashed var(--acc);outline-offset:2px}
 
 /* ------------------------------------------------------------ hi-scores */
 .scores{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:34px;align-items:start}
+.lang-wide{grid-column:1 / -1;min-width:0}
 .cab{--rowh:44px;background:#0b0b14;color:#f6f2e8;border:var(--b);box-shadow:12px 12px 0 var(--ink);position:relative;overflow:hidden;min-width:0}
 .cab::after{content:"";position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(to bottom,rgba(255,255,255,.035) 0 1px,transparent 1px 3px);z-index:3}
 .cab-h{padding:20px 22px 14px;border-bottom:3px solid #2b2b3a;display:flex;flex-wrap:wrap;gap:12px 22px;align-items:end;justify-content:space-between}
-.cab-h h3{margin:0;font:400 clamp(40px,5vw,64px)/.85 var(--disp);text-transform:uppercase;color:var(--acc);text-shadow:4px 4px 0 var(--hot);letter-spacing:.02em;transition:color .3s}
+.cab-h h3{margin:0;font:400 clamp(40px,5vw,64px)/.85 var(--disp);text-transform:uppercase;color:var(--acc-on-dark);text-shadow:4px 4px 0 var(--hot);letter-spacing:.02em;transition:color .3s}
 .cab-h p{margin:0;font:700 12px/1.4 var(--mono);text-transform:uppercase;letter-spacing:.1em;color:#bfb9ab}
 .cab-ctl{display:flex;flex-wrap:wrap;gap:12px 22px;padding:14px 22px;border-bottom:3px solid #2b2b3a}
 .cab-ctl .tabs span{font:700 11px var(--mono);letter-spacing:.12em;color:#8f8a7e;align-self:center;margin-right:4px}
@@ -246,13 +255,13 @@ section{padding:76px 0 18px;scroll-margin-top:62px}
 .lb-row .bar i{position:absolute;left:0;top:0;bottom:0;background:#56566c;transition:width .7s cubic-bezier(.2,.85,.2,1)}
 .lb-row .val{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .lb-row .val s{text-decoration:none;color:#45455a}
-.lb-row.fam .nm b{background:var(--c);color:var(--ink)}
+.lb-row.fam .nm b{background:var(--c-deep,var(--c));color:var(--c-ink)}
 .lb-row.fam .bar i{background:var(--c)}
 .lb-row.fam .nm::after{content:"★";color:var(--c);font-size:12px}
 .lb-row.me{background:rgba(255,255,255,.07)}
 .lb-row.me::before{content:"▶";position:absolute;left:6px;color:var(--acc);font-size:12px}
 .lb-row.flash .nm b{animation:flash .9s steps(2,jump-none) 3}
-@keyframes flash{0%{background:var(--c);color:var(--ink)}50%{background:#fff;color:var(--ink)}100%{background:var(--c);color:var(--ink)}}
+@keyframes flash{0%{background:var(--c);color:var(--c-ink)}50%{background:#fff;color:var(--ink)}100%{background:var(--c);color:var(--c-ink)}}
 .cab-f{display:flex;flex-wrap:wrap;gap:8px 20px;justify-content:space-between;padding:14px 22px 18px;border-top:3px solid #2b2b3a;font:12px/1.45 var(--mono);color:#bfb9ab}
 .cab-f b{color:#f6f2e8}
 .p1{color:var(--acc);font-weight:700}
@@ -260,11 +269,11 @@ section{padding:76px 0 18px;scroll-margin-top:62px}
 @keyframes blink{50%{opacity:0}}
 .records{position:relative;background:var(--card);border:var(--b);box-shadow:12px 12px 0 var(--ink);padding:24px 22px 22px;margin-top:20px;min-width:0}
 .rec-burst{left:-28px;top:-46px;width:150px;height:150px;transform:rotate(-13deg)}
-.rec-burst span{background:var(--acc);color:var(--ink);font:400 19px/.95 var(--disp);text-transform:uppercase;padding:22px;transition:background .3s}
+.rec-burst span{background:var(--acc);color:var(--acc-ink);font:400 19px/.95 var(--disp);text-transform:uppercase;padding:22px;transition:background .3s}
 .records h3{margin:0 0 4px 112px;font:400 26px/1 var(--disp);text-transform:uppercase}
 .records .src{margin:0 0 18px 112px;font:700 11px/1.4 var(--mono);text-transform:uppercase;letter-spacing:.06em;color:#4a463e}
 .records .src.flush{margin-left:0}
-td .winbadge{background:var(--acc);color:#111;padding:1px 5px;border-radius:2px;font-weight:700;white-space:nowrap}
+td .winbadge{background:var(--acc-deep);color:var(--acc-ink);padding:1px 5px;border-radius:2px;font-weight:700;white-space:nowrap}
 .rcard{border:3px solid var(--ink);margin-bottom:14px;background:#fff}
 .rcard h4{margin:0;display:flex;justify-content:space-between;gap:10px;background:var(--ink);color:var(--paper);font:400 15px/1 var(--disp);text-transform:uppercase;padding:9px 10px}
 .rcard h4 span{font:700 11px var(--mono);color:#bfb9ab}
@@ -344,7 +353,7 @@ td .winbadge{background:var(--acc);color:#111;padding:1px 5px;border-radius:2px;
 /* cover acronym + Midnight sticker */
 .acro{margin:14px 0 0;font:700 15px/1.2 var(--mono);text-transform:uppercase;letter-spacing:.08em;display:inline-block;background:var(--card);border:3px solid var(--ink);padding:7px 10px;box-shadow:5px 5px 0 var(--ink)}
 .acro b{background:var(--acc);padding:0 2px;transition:background .3s}
-.mn-badge{position:absolute;left:448px;top:-78px;z-index:8;display:grid;place-items:center;text-align:center;width:132px;height:132px;border-radius:50%;
+.mn-badge{position:absolute;left:8px;top:660px;z-index:8;display:grid;place-items:center;text-align:center;width:132px;height:132px;border-radius:50%;
   background:#11104a;color:#e9e6ff;border:4px solid var(--ink);box-shadow:6px 6px 0 var(--ink);transform:rotate(9deg);text-decoration:none;padding:14px;
   background-image:radial-gradient(circle at 30% 28%,rgba(255,255,255,.22) 0 2px,transparent 3px),radial-gradient(circle at 72% 64%,rgba(255,255,255,.18) 0 1.5px,transparent 2.5px),radial-gradient(circle at 60% 22%,rgba(255,255,255,.2) 0 1px,transparent 2px)}
 .mn-badge span{font:700 9px/1 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:#a9a4ff}
@@ -602,7 +611,7 @@ footer .byline a:hover{background:var(--acc);color:var(--ink)}
   .mode{white-space:normal;font-size:19px}
   .rcards,.bs-meter{grid-template-columns:minmax(0,1fr)}
   .lb-row .nm .mt{display:inline}
-  .mn-badge{left:448px;right:auto;top:-78px;width:132px;height:132px}
+  .mn-badge{left:8px;right:auto;top:660px;width:132px;height:132px}
   .mn-badge b{font-size:20px}.mn-badge span,.mn-badge i{font-size:11px}
   .scope{position:static;display:inline-block;margin-top:12px}
   .bs-list li{grid-template-columns:minmax(0,1fr)}
@@ -789,6 +798,8 @@ a.go{text-decoration:none}
         <div id="recCards"></div>
         <div class="rtiles" id="recTiles"></div>
         <div class="legend2"><span><i style="background:var(--acc)"></i>CABOL family</span><span><i style="background:#9b9686"></i>Other compilers</span></div>
+      </div>
+      <div class="lang-wide">
         <h3 style="margin:22px 0 6px">All thirteen languages, checked <code>-O3</code></h3>
         <p class="src">Measured with each language's own CLI under pinned <code>pluc</code> 0.2.0 (first accept scenario; fee = witness·44 + mem·0.0577 + cpu·0.0000721). The five originals come from the wave4e checked rows above; uplC/CardaQL/SPADA/Forthano/LamAda/LinAda/AdaTalk/Obj-uplC from the measured SHOOTOUT rows. <span id="langTableNote">—</span> All 65 cells (13 languages × 5 contracts) are measured; nothing is hidden.</p>
         <div style="overflow-x:auto"><table class="capmx" id="langTable" style="border-collapse:collapse;width:100%;text-align:left"></table></div>
@@ -2615,7 +2626,10 @@ const CABOL_SNIPPETS = {
     const c = META[r.id], li = document.createElement('li');
     li.className = 'lb-row' + (c.family ? ' fam' : '');
     li.dataset.key = k; li.dataset.level = r.level;
-    if (c.family) li.style.setProperty('--c', C.LANG[c.id].accent);
+    if (c.family) { li.style.setProperty('--c', C.LANG[c.id].accent);
+      li.style.setProperty('--c-ink', c.id === 'adatalk' || c.id === 'spada' ? '#ffffff' : '#0d0d0d');
+      li.style.setProperty('--c-on-dark', c.id === 'adatalk' ? '#d783ff' : c.id === 'spada' ? '#ff8a7d' : C.LANG[c.id].accent);
+      li.style.setProperty('--c-deep', c.id === 'spada' ? '#d22f26' : C.LANG[c.id].accent); }
     li.innerHTML = `<span class="rk"></span><span class="nm"><b>${C.esc(c.name)}</b>${r.level === 'O3-unchecked' ? '<i class="mt">UNC</i>' : ''}</span>` +
       `<span class="vr${r.level === 'O3-unchecked' ? ' u' : ''}">${C.esc(buildOf(r))}</span><span class="bar"><i></i></span><span class="val"></span>`;
     $('#lb').appendChild(li); lbRows[k] = li;
@@ -2827,6 +2841,9 @@ const CABOL_SNIPPETS = {
     const changed = id !== S.lang;
     S.lang = id;
     document.documentElement.style.setProperty('--acc', C.LANG[id].accent);
+    document.documentElement.style.setProperty('--acc-ink', id === 'adatalk' || id === 'spada' ? '#ffffff' : '#0d0d0d');
+    document.documentElement.style.setProperty('--acc-on-dark', id === 'adatalk' ? '#d783ff' : id === 'spada' ? '#ff8a7d' : C.LANG[id].accent);
+    document.documentElement.style.setProperty('--acc-deep', id === 'spada' ? '#d22f26' : C.LANG[id].accent);
     $$('[data-lang]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.lang === id)));
     renderBoxes(); renderListing(); renderLB(changed);
     t.setLang(id); winState(); syncLaunch();
