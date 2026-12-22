@@ -440,16 +440,105 @@ let string_of_program_gated ?(allow_uplcrane_v2 = false) ~allow_uplcrane_ffi
   Format.pp_print_flush ppf ();
   Buffer.contents buf
 
+(* ── Iterative compact printer ─────────────────────────────────────────
+   [string_of_program_compact{,_gated}] used to reuse the Format printer
+   with an effectively infinite margin. Format's [%a] machinery recurses
+   once per nesting level (several JS frames per level under
+   js_of_ocaml), which overflows a Web Worker stack (~4k trivial frames
+   in Chrome) on deeply nested optimized terms even though the same
+   compile fits comfortably in Node / native. The printer below walks
+   the term with an explicit worklist and emits exactly the bytes the
+   infinite-margin Format printer would: every [@[<hv _>] box stays
+   horizontal, so [@] is a single space and the only newline is the
+   program header break. Constants/builtins still go through the
+   Format helpers above (their nesting is data depth, not term depth,
+   and reusing them guarantees byte-identical leaves). *)
+type compact_work = Emit of string | Term of term
+
+let string_of_program_compact_m ?(allow_uplcrane_v2 = false)
+    ~allow_uplcrane_ffi ~allow_uplcrane_ext mode (p : program) =
+  let buf = Buffer.create 1024 in
+  let leaf_string f x =
+    let b = Buffer.create 64 in
+    let ppf = Format.formatter_of_buffer b in
+    f ppf x;
+    Format.pp_print_flush ppf ();
+    Buffer.contents b
+  in
+  let major, minor, patch = p.version in
+  Buffer.add_string buf (Printf.sprintf "(program %d.%d.%d\n" major minor patch);
+  let stack : compact_work list ref = ref [ Term p.term ] in
+  let push_items_rev items =
+    let rec go = function
+      | [] -> ()
+      | item :: rest -> stack := item :: !stack; go rest
+    in
+    go (List.rev items)
+  in
+  let push_sep_terms terms =
+    List.concat_map (fun t -> [ Emit " "; Term t ]) terms
+  in
+  let rec run () =
+    match !stack with
+    | [] -> ()
+    | Emit s :: rest ->
+        stack := rest;
+        Buffer.add_string buf s;
+        run ()
+    | Term t :: rest -> (
+        stack := rest;
+        match view t with
+        | Var name -> Buffer.add_string buf (textual_name name)
+        | Delay t ->
+            Buffer.add_string buf "(delay ";
+            push_items_rev [ Term t; Emit ")" ]
+        | Lambda (name, body) ->
+            Buffer.add_string buf "(lam ";
+            Buffer.add_string buf (textual_name name);
+            Buffer.add_string buf " ";
+            push_items_rev [ Term body; Emit ")" ]
+        | Apply _ as app -> (
+            let f, args = collect_args [] app in
+            match args with
+            | [] -> stack := Term f :: !stack
+            | _ ->
+                Buffer.add_string buf "[";
+                push_items_rev (Term f :: push_sep_terms args @ [ Emit "]" ]))
+        | Constant c ->
+            Buffer.add_string buf (leaf_string (pp_constant_m mode) c)
+        | Force t ->
+            Buffer.add_string buf "(force ";
+            push_items_rev [ Term t; Emit ")" ]
+        | Error -> Buffer.add_string buf "(error)"
+        | Builtin b ->
+            let allowed =
+              (is_uplcrane_ffi b && allow_uplcrane_ffi)
+              || (is_uplcrane_ext_builtin b && allow_uplcrane_ext)
+              || (is_uplcrane_v2_builtin b && allow_uplcrane_v2)
+              || not (is_ffi_builtin b)
+            in
+            if allowed then (
+              Buffer.add_string buf "(builtin ";
+              Buffer.add_string buf (leaf_string pp_default_fun b);
+              Buffer.add_string buf ")")
+            else ffi_gate_error b
+        | Constr (tag, fields) ->
+            Buffer.add_string buf (Printf.sprintf "(constr %d" tag);
+            push_items_rev (push_sep_terms fields @ [ Emit ")" ])
+        | Case (scrutinee, branches) ->
+            Buffer.add_string buf "(case ";
+            push_items_rev
+              (Term scrutinee :: push_sep_terms branches @ [ Emit ")" ])
+        | TLocated _ -> assert false);
+        run ()
+  in
+  run ();
+  Buffer.contents buf
+
 let string_of_program_compact_gated ?(allow_uplcrane_v2 = false)
     ~allow_uplcrane_ffi ~allow_uplcrane_ext p =
-  let buf = Buffer.create 1024 in
-  let ppf = Format.formatter_of_buffer buf in
-  Format.pp_set_margin ppf 1_000_000_000;
-  Format.pp_set_max_indent ppf 1_000_000_000;
-  pp_program_gated ~allow_uplcrane_v2 ~allow_uplcrane_ffi ~allow_uplcrane_ext
-    ppf p;
-  Format.pp_print_flush ppf ();
-  Buffer.contents buf
+  string_of_program_compact_m ~allow_uplcrane_v2 ~allow_uplcrane_ffi
+    ~allow_uplcrane_ext Uplcrane p
 
 (** Convert program to string with the default 80-column wrap. *)
 let string_of_program p =
@@ -468,12 +557,5 @@ let string_of_program p =
     between [(program N.N.N] and the term to keep the textual
     output compatible with what {!Uplc_pp_compact} used to emit. *)
 let string_of_program_compact p =
-  let buf = Buffer.create 1024 in
-  let ppf = Format.formatter_of_buffer buf in
-  (* max-margin keeps every horizontal-or-vertical box in horizontal
-     mode regardless of nesting depth. *)
-  Format.pp_set_margin ppf 1_000_000_000;
-  Format.pp_set_max_indent ppf 1_000_000_000;
-  pp_program ppf p;
-  Format.pp_print_flush ppf ();
-  Buffer.contents buf
+  string_of_program_compact_m ~allow_uplcrane_ffi:false
+    ~allow_uplcrane_ext:false Cardano p

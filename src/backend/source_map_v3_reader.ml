@@ -382,25 +382,37 @@ let decode_line ~generated_line_lengths ~line ~source_count ~sources ~name_count
   if String.equal encoded_line "" then Ok state
   else
     let encoded_segments = String.split_on_char ',' encoded_line in
+    (* Direct-style matching (no [let*] continuation around the recursive
+       call): js_of_ocaml grows the JS stack through bind continuations,
+       so a [let*]-wrapped loop over ~500 segments in one generated line
+       overflows a Web Worker stack. Here [loop] is in tail position. *)
     let rec loop segment_number generated_column state = function
       | [] -> Ok state
-      | encoded_segment :: rest ->
-          let* line_length =
+      | encoded_segment :: rest -> (
+          match
             generated_line_length generated_line_lengths ~line
               ~segment:segment_number
-          in
-          let* values =
-            decode_segment ~line ~segment:segment_number encoded_segment
-          in
-          let* generated_column, state =
-            apply_segment ~line ~segment:segment_number ~source_count ~sources
-              ~name_count ~names generated_column state values
-          in
-          let* () =
-            validate_generated_column ~line ~segment:segment_number line_length
-              generated_column
-          in
-          loop (segment_number + 1) generated_column state rest
+          with
+          | Error _ as error -> error
+          | Ok line_length -> (
+              match
+                decode_segment ~line ~segment:segment_number encoded_segment
+              with
+              | Error _ as error -> error
+              | Ok values -> (
+                  match
+                    apply_segment ~line ~segment:segment_number ~source_count
+                      ~sources ~name_count ~names generated_column state values
+                  with
+                  | Error _ as error -> error
+                  | Ok (generated_column, state) -> (
+                      match
+                        validate_generated_column ~line
+                          ~segment:segment_number line_length generated_column
+                      with
+                      | Error _ as error -> error
+                      | Ok () ->
+                          loop (segment_number + 1) generated_column state rest))))
     in
     loop 1 Z.zero state encoded_segments
 
@@ -410,14 +422,17 @@ let decode_mappings ?generated_line_lengths ~source_count ~sources ~names
   let names = Array.of_list names in
   let name_count = Array.length names in
   let lines = String.split_on_char ';' mappings in
+  (* Direct-style tail loop; see [decode_line] for the js_of_ocaml
+     stack rationale. *)
   let rec loop line state = function
     | [] -> Ok state
-    | encoded_line :: rest ->
-        let* state =
+    | encoded_line :: rest -> (
+        match
           decode_line ~generated_line_lengths ~line ~source_count ~sources
             ~name_count ~names encoded_line state
-        in
-        loop (line + 1) state rest
+        with
+        | Error _ as error -> error
+        | Ok state -> loop (line + 1) state rest)
   in
   loop 1 initial_state lines
 

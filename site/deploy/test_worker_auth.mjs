@@ -113,6 +113,13 @@ r = await call("https://cabol.dev/favicon-32x32.png");
 check("unauthenticated favicon-32x32.png -> 200 image/png", r.status === 200 && r.headers.get("Content-Type") === "image/png");
 r = await call("https://cabol.dev/apple-touch-icon.png");
 check("unauthenticated apple-touch-icon.png -> 200 image/png", r.status === 200 && r.headers.get("Content-Type") === "image/png");
+// R2-15: browsers probe /favicon.ico by default; it must be public
+// (rewritten to the staged PNG), never a 401 auth loop.
+r = await call("https://cabol.dev/favicon.ico");
+check("unauthenticated favicon.ico -> 200 image/png", r.status === 200 && r.headers.get("Content-Type") === "image/png");
+check("unauthenticated favicon.ico public cache", r.headers.get("Cache-Control") === "public, max-age=3600");
+r = await call("https://turbo.cabol.dev/favicon.ico");
+check("unauthenticated turbo favicon.ico -> 200 image/png", r.status === 200 && r.headers.get("Content-Type") === "image/png");
 r = await call("https://turbo.cabol.dev/favicon.svg");
 check("unauthenticated turbo favicon.svg -> 200", r.status === 200 && (await r.text()).includes("turbo"));
 r = await call("https://cabol.dev/midnight-shootout.html");

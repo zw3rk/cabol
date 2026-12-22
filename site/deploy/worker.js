@@ -56,9 +56,11 @@ const PUBLIC_PATHS = new Set([
   "/og-image.png",
   "/favicon.svg",
   "/favicon-32x32.png",
+  "/favicon.ico",
   "/apple-touch-icon.png",
   "/turbo/favicon.svg",
   "/turbo/favicon-32x32.png",
+  "/turbo/favicon.ico",
   "/turbo/apple-touch-icon.png",
   "/turbo/og-image.png",
   "/robots.txt",
@@ -105,6 +107,7 @@ function mimeFor(pathname) {
     return "application/javascript; charset=utf-8";
   if (pathname.endsWith(".svg")) return "image/svg+xml";
   if (pathname.endsWith(".png")) return "image/png";
+  if (pathname.endsWith(".ico")) return "image/x-icon";
   if (pathname.endsWith(".woff2")) return "font/woff2";
   if (pathname.endsWith(".html")) return "text/html; charset=utf-8";
   if (pathname.endsWith(".css")) return "text/css; charset=utf-8";
@@ -133,6 +136,9 @@ function resolveAssetPath(url) {
   }
   // Canonical wasm name used by the preview loader.
   if (assetPath === "/turbo/turbo.wasm") assetPath = "/turbo/turbo_c.wasm";
+  // Browsers probe /favicon.ico by default; serve the staged PNG.
+  if (assetPath.endsWith("/favicon.ico"))
+    assetPath = assetPath.slice(0, -"/favicon.ico".length) + "/favicon-32x32.png";
   // turbo.cabol.dev social cards share the main og-image.
   if (assetPath === "/turbo/og-image.png") assetPath = "/main/og-image.png";
   return assetPath;
