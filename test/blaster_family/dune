@@ -64,3 +64,32 @@
      (setenv INV0_KARDA %{dep:../../src/karda/karda_main.exe}
       (setenv OUNIT_RUNNER sequential
        (run %{test}))))))))
+
+; Thirteen-language Blaster emit: the eight newer frontends (CardaQL, uplC,
+; SPADA, Forthano, LamAda, LinAda, AdaTalk, Obj-uplC) each emit a complete
+; Lean 4 + Blaster project from their authentic theorem surface.
+(test
+ (name test_blaster_thirteen)
+ (libraries unix)
+ (modules test_blaster_thirteen)
+ (deps
+  ../../src/cardaql/cardaql_main.exe
+  ../../src/uplc_c/uplcc_main.exe
+  ../../src/spada/spada_main.exe
+  ../../src/forthano/forthano_main.exe
+  ../../src/lamada/lamada_main.exe
+  ../../src/linada/linada_main.exe
+  ../../src/adatalk/adatalk_main.exe
+  ../../src/obj_uplc/obj_uplc_main.exe
+  (source_tree fixtures_thirteen))
+ (action
+  (chdir %{workspace_root}
+   (setenv BLASTER_THIRTEEN_CARDAQL %{dep:../../src/cardaql/cardaql_main.exe}
+    (setenv BLASTER_THIRTEEN_UPLCC %{dep:../../src/uplc_c/uplcc_main.exe}
+     (setenv BLASTER_THIRTEEN_SPADA %{dep:../../src/spada/spada_main.exe}
+      (setenv BLASTER_THIRTEEN_FORTHANO %{dep:../../src/forthano/forthano_main.exe}
+       (setenv BLASTER_THIRTEEN_LAMADA %{dep:../../src/lamada/lamada_main.exe}
+        (setenv BLASTER_THIRTEEN_LINADA %{dep:../../src/linada/linada_main.exe}
+         (setenv BLASTER_THIRTEEN_ADATALK %{dep:../../src/adatalk/adatalk_main.exe}
+          (setenv BLASTER_THIRTEEN_OBJUPLC %{dep:../../src/obj_uplc/obj_uplc_main.exe}
+           (run %{test}))))))))))))

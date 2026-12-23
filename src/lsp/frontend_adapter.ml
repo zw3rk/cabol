@@ -2462,29 +2462,77 @@ let claims_midnight (f : frontend) ~filename content : bool =
         || Cabol_cardalog.Midnight_syntax.claims_source ~filename
              ~source:content
     | Cardaql ->
-        Cabol_cardaql_midnight.Midnight_syntax.claims_source ~filename
+        Cabol_cardaql_midnight.Midnight_bounded_vector.claims_source ~filename
           ~source:content
+        || Cabol_cardaql_midnight.Midnight_map_check.claims_source ~filename
+             ~source:content
+        || Cabol_cardaql_midnight.Midnight_privacy_check.claims_source ~filename
+             ~source:content
+        || Cabol_cardaql_midnight.Midnight_syntax.claims_source ~filename
+             ~source:content
     | Uplc_c ->
-        Cabol_uplc_c_midnight.Midnight_syntax.claims_source ~filename
+        Cabol_uplc_c_midnight.Midnight_bounded_vector.claims_source ~filename
           ~source:content
+        || Cabol_uplc_c_midnight.Midnight_map_check.claims_source ~filename
+             ~source:content
+        || Cabol_uplc_c_midnight.Midnight_privacy_check.claims_source ~filename
+             ~source:content
+        || Cabol_uplc_c_midnight.Midnight_syntax.claims_source ~filename
+             ~source:content
     | Spada ->
-        Cabol_spada_midnight.Midnight_syntax.claims_source ~filename
+        Cabol_spada_midnight.Midnight_bounded_vector.claims_source ~filename
           ~source:content
+        || Cabol_spada_midnight.Midnight_map_check.claims_source ~filename
+             ~source:content
+        || Cabol_spada_midnight.Midnight_privacy_check.claims_source ~filename
+             ~source:content
+        || Cabol_spada_midnight.Midnight_syntax.claims_source ~filename
+             ~source:content
     | Forthano ->
-        Cabol_forthano_midnight.Midnight_syntax.claims_source ~filename
+        Cabol_forthano_midnight.Midnight_bounded_vector.claims_source ~filename
           ~source:content
+        || Cabol_forthano_midnight.Midnight_map_check.claims_source ~filename
+             ~source:content
+        || Cabol_forthano_midnight.Midnight_privacy_check.claims_source ~filename
+             ~source:content
+        || Cabol_forthano_midnight.Midnight_syntax.claims_source ~filename
+             ~source:content
     | Lamada ->
-        Cabol_lamada_midnight.Midnight_syntax.claims_source ~filename
+        Cabol_lamada_midnight.Midnight_bounded_vector.claims_source ~filename
           ~source:content
+        || Cabol_lamada_midnight.Midnight_map_check.claims_source ~filename
+             ~source:content
+        || Cabol_lamada_midnight.Midnight_privacy_check.claims_source ~filename
+             ~source:content
+        || Cabol_lamada_midnight.Midnight_syntax.claims_source ~filename
+             ~source:content
     | Linada ->
-        Cabol_linada_midnight.Midnight_syntax.claims_source ~filename
+        Cabol_linada_midnight.Midnight_bounded_vector.claims_source ~filename
           ~source:content
+        || Cabol_linada_midnight.Midnight_map_check.claims_source ~filename
+             ~source:content
+        || Cabol_linada_midnight.Midnight_privacy_check.claims_source ~filename
+             ~source:content
+        || Cabol_linada_midnight.Midnight_syntax.claims_source ~filename
+             ~source:content
     | Adatalk ->
-        Cabol_adatalk_midnight.Midnight_syntax.claims_source ~filename
+        Cabol_adatalk_midnight.Midnight_bounded_vector.claims_source ~filename
           ~source:content
+        || Cabol_adatalk_midnight.Midnight_map_check.claims_source ~filename
+             ~source:content
+        || Cabol_adatalk_midnight.Midnight_privacy_check.claims_source ~filename
+             ~source:content
+        || Cabol_adatalk_midnight.Midnight_syntax.claims_source ~filename
+             ~source:content
     | Obj_uplc ->
-        Cabol_obj_uplc_midnight.Midnight_syntax.claims_source ~filename
+        Cabol_obj_uplc_midnight.Midnight_bounded_vector.claims_source ~filename
           ~source:content
+        || Cabol_obj_uplc_midnight.Midnight_map_check.claims_source ~filename
+             ~source:content
+        || Cabol_obj_uplc_midnight.Midnight_privacy_check.claims_source ~filename
+             ~source:content
+        || Cabol_obj_uplc_midnight.Midnight_syntax.claims_source ~filename
+             ~source:content
     | Karda ->
         Cabol_karda.Midnight_vector_check.claims_source ~filename
           ~source:content
@@ -2743,6 +2791,36 @@ let prepare_midnight (f : frontend) ~filename content :
         else Error [ midnight_not_claimed_diag f ~filename ]
     | Cardaql ->
         if
+          Cabol_cardaql_midnight.Midnight_bounded_vector.claims_source ~filename
+            ~source:content
+        then
+          (match
+             Cabol_cardaql_midnight.Midnight_bounded_vector.check_source ~filename
+               ~source:content
+           with
+          | Error ds -> Error ds
+          | Ok checked -> PS.prepare_bounded_vector checked)
+        else if
+          Cabol_cardaql_midnight.Midnight_map_check.claims_source ~filename
+            ~source:content
+        then
+          (match
+             Cabol_cardaql_midnight.Midnight_map_check.check_source ~filename
+               ~source:content
+           with
+          | Error ds -> Error ds
+          | Ok checked -> PS.prepare_map checked)
+        else if
+          Cabol_cardaql_midnight.Midnight_privacy_check.claims_source ~filename
+            ~source:content
+        then
+          (match
+             Cabol_cardaql_midnight.Midnight_privacy_check.check_source ~filename
+               ~source:content
+           with
+          | Error ds -> Error ds
+          | Ok checked -> PS.prepare_privacy checked)
+        else if
           Cabol_cardaql_midnight.Midnight_syntax.claims_source ~filename
             ~source:content
         then
@@ -2755,6 +2833,36 @@ let prepare_midnight (f : frontend) ~filename content :
         else Error [ midnight_not_claimed_diag f ~filename ]
     | Uplc_c ->
         if
+          Cabol_uplc_c_midnight.Midnight_bounded_vector.claims_source ~filename
+            ~source:content
+        then
+          (match
+             Cabol_uplc_c_midnight.Midnight_bounded_vector.check_source ~filename
+               ~source:content
+           with
+          | Error ds -> Error ds
+          | Ok checked -> PS.prepare_bounded_vector checked)
+        else if
+          Cabol_uplc_c_midnight.Midnight_map_check.claims_source ~filename
+            ~source:content
+        then
+          (match
+             Cabol_uplc_c_midnight.Midnight_map_check.check_source ~filename
+               ~source:content
+           with
+          | Error ds -> Error ds
+          | Ok checked -> PS.prepare_map checked)
+        else if
+          Cabol_uplc_c_midnight.Midnight_privacy_check.claims_source ~filename
+            ~source:content
+        then
+          (match
+             Cabol_uplc_c_midnight.Midnight_privacy_check.check_source ~filename
+               ~source:content
+           with
+          | Error ds -> Error ds
+          | Ok checked -> PS.prepare_privacy checked)
+        else if
           Cabol_uplc_c_midnight.Midnight_syntax.claims_source ~filename
             ~source:content
         then
@@ -2767,6 +2875,36 @@ let prepare_midnight (f : frontend) ~filename content :
         else Error [ midnight_not_claimed_diag f ~filename ]
     | Spada ->
         if
+          Cabol_spada_midnight.Midnight_bounded_vector.claims_source ~filename
+            ~source:content
+        then
+          (match
+             Cabol_spada_midnight.Midnight_bounded_vector.check_source ~filename
+               ~source:content
+           with
+          | Error ds -> Error ds
+          | Ok checked -> PS.prepare_bounded_vector checked)
+        else if
+          Cabol_spada_midnight.Midnight_map_check.claims_source ~filename
+            ~source:content
+        then
+          (match
+             Cabol_spada_midnight.Midnight_map_check.check_source ~filename
+               ~source:content
+           with
+          | Error ds -> Error ds
+          | Ok checked -> PS.prepare_map checked)
+        else if
+          Cabol_spada_midnight.Midnight_privacy_check.claims_source ~filename
+            ~source:content
+        then
+          (match
+             Cabol_spada_midnight.Midnight_privacy_check.check_source ~filename
+               ~source:content
+           with
+          | Error ds -> Error ds
+          | Ok checked -> PS.prepare_privacy checked)
+        else if
           Cabol_spada_midnight.Midnight_syntax.claims_source ~filename
             ~source:content
         then
@@ -2779,6 +2917,36 @@ let prepare_midnight (f : frontend) ~filename content :
         else Error [ midnight_not_claimed_diag f ~filename ]
     | Forthano ->
         if
+          Cabol_forthano_midnight.Midnight_bounded_vector.claims_source ~filename
+            ~source:content
+        then
+          (match
+             Cabol_forthano_midnight.Midnight_bounded_vector.check_source ~filename
+               ~source:content
+           with
+          | Error ds -> Error ds
+          | Ok checked -> PS.prepare_bounded_vector checked)
+        else if
+          Cabol_forthano_midnight.Midnight_map_check.claims_source ~filename
+            ~source:content
+        then
+          (match
+             Cabol_forthano_midnight.Midnight_map_check.check_source ~filename
+               ~source:content
+           with
+          | Error ds -> Error ds
+          | Ok checked -> PS.prepare_map checked)
+        else if
+          Cabol_forthano_midnight.Midnight_privacy_check.claims_source ~filename
+            ~source:content
+        then
+          (match
+             Cabol_forthano_midnight.Midnight_privacy_check.check_source ~filename
+               ~source:content
+           with
+          | Error ds -> Error ds
+          | Ok checked -> PS.prepare_privacy checked)
+        else if
           Cabol_forthano_midnight.Midnight_syntax.claims_source ~filename
             ~source:content
         then
@@ -2791,6 +2959,36 @@ let prepare_midnight (f : frontend) ~filename content :
         else Error [ midnight_not_claimed_diag f ~filename ]
     | Lamada ->
         if
+          Cabol_lamada_midnight.Midnight_bounded_vector.claims_source ~filename
+            ~source:content
+        then
+          (match
+             Cabol_lamada_midnight.Midnight_bounded_vector.check_source ~filename
+               ~source:content
+           with
+          | Error ds -> Error ds
+          | Ok checked -> PS.prepare_bounded_vector checked)
+        else if
+          Cabol_lamada_midnight.Midnight_map_check.claims_source ~filename
+            ~source:content
+        then
+          (match
+             Cabol_lamada_midnight.Midnight_map_check.check_source ~filename
+               ~source:content
+           with
+          | Error ds -> Error ds
+          | Ok checked -> PS.prepare_map checked)
+        else if
+          Cabol_lamada_midnight.Midnight_privacy_check.claims_source ~filename
+            ~source:content
+        then
+          (match
+             Cabol_lamada_midnight.Midnight_privacy_check.check_source ~filename
+               ~source:content
+           with
+          | Error ds -> Error ds
+          | Ok checked -> PS.prepare_privacy checked)
+        else if
           Cabol_lamada_midnight.Midnight_syntax.claims_source ~filename
             ~source:content
         then
@@ -2803,6 +3001,36 @@ let prepare_midnight (f : frontend) ~filename content :
         else Error [ midnight_not_claimed_diag f ~filename ]
     | Linada ->
         if
+          Cabol_linada_midnight.Midnight_bounded_vector.claims_source ~filename
+            ~source:content
+        then
+          (match
+             Cabol_linada_midnight.Midnight_bounded_vector.check_source ~filename
+               ~source:content
+           with
+          | Error ds -> Error ds
+          | Ok checked -> PS.prepare_bounded_vector checked)
+        else if
+          Cabol_linada_midnight.Midnight_map_check.claims_source ~filename
+            ~source:content
+        then
+          (match
+             Cabol_linada_midnight.Midnight_map_check.check_source ~filename
+               ~source:content
+           with
+          | Error ds -> Error ds
+          | Ok checked -> PS.prepare_map checked)
+        else if
+          Cabol_linada_midnight.Midnight_privacy_check.claims_source ~filename
+            ~source:content
+        then
+          (match
+             Cabol_linada_midnight.Midnight_privacy_check.check_source ~filename
+               ~source:content
+           with
+          | Error ds -> Error ds
+          | Ok checked -> PS.prepare_privacy checked)
+        else if
           Cabol_linada_midnight.Midnight_syntax.claims_source ~filename
             ~source:content
         then
@@ -2815,6 +3043,36 @@ let prepare_midnight (f : frontend) ~filename content :
         else Error [ midnight_not_claimed_diag f ~filename ]
     | Adatalk ->
         if
+          Cabol_adatalk_midnight.Midnight_bounded_vector.claims_source ~filename
+            ~source:content
+        then
+          (match
+             Cabol_adatalk_midnight.Midnight_bounded_vector.check_source ~filename
+               ~source:content
+           with
+          | Error ds -> Error ds
+          | Ok checked -> PS.prepare_bounded_vector checked)
+        else if
+          Cabol_adatalk_midnight.Midnight_map_check.claims_source ~filename
+            ~source:content
+        then
+          (match
+             Cabol_adatalk_midnight.Midnight_map_check.check_source ~filename
+               ~source:content
+           with
+          | Error ds -> Error ds
+          | Ok checked -> PS.prepare_map checked)
+        else if
+          Cabol_adatalk_midnight.Midnight_privacy_check.claims_source ~filename
+            ~source:content
+        then
+          (match
+             Cabol_adatalk_midnight.Midnight_privacy_check.check_source ~filename
+               ~source:content
+           with
+          | Error ds -> Error ds
+          | Ok checked -> PS.prepare_privacy checked)
+        else if
           Cabol_adatalk_midnight.Midnight_syntax.claims_source ~filename
             ~source:content
         then
@@ -2827,6 +3085,36 @@ let prepare_midnight (f : frontend) ~filename content :
         else Error [ midnight_not_claimed_diag f ~filename ]
     | Obj_uplc ->
         if
+          Cabol_obj_uplc_midnight.Midnight_bounded_vector.claims_source ~filename
+            ~source:content
+        then
+          (match
+             Cabol_obj_uplc_midnight.Midnight_bounded_vector.check_source ~filename
+               ~source:content
+           with
+          | Error ds -> Error ds
+          | Ok checked -> PS.prepare_bounded_vector checked)
+        else if
+          Cabol_obj_uplc_midnight.Midnight_map_check.claims_source ~filename
+            ~source:content
+        then
+          (match
+             Cabol_obj_uplc_midnight.Midnight_map_check.check_source ~filename
+               ~source:content
+           with
+          | Error ds -> Error ds
+          | Ok checked -> PS.prepare_map checked)
+        else if
+          Cabol_obj_uplc_midnight.Midnight_privacy_check.claims_source ~filename
+            ~source:content
+        then
+          (match
+             Cabol_obj_uplc_midnight.Midnight_privacy_check.check_source ~filename
+               ~source:content
+           with
+          | Error ds -> Error ds
+          | Ok checked -> PS.prepare_privacy checked)
+        else if
           Cabol_obj_uplc_midnight.Midnight_syntax.claims_source ~filename
             ~source:content
         then

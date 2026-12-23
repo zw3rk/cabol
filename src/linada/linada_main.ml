@@ -342,13 +342,37 @@ let ir_report prog =
 
 let run_midnight_frontend args =
   Cabol_midnight_frontend.Frontend_cli.run
+    ~bounded_source:
+      { Cabol_midnight_frontend.Frontend_cli.claims_source =
+           (fun ~filename ~source ->
+             Cabol_linada_midnight.Midnight_bounded_vector.claims_source ~filename ~source);
+         check_source =
+           (fun ~filename ~source ->
+             Cabol_linada_midnight.Midnight_bounded_vector.check_source ~filename ~source) }
+    ~map_source:
+      { Cabol_midnight_frontend.Frontend_cli.claims_source =
+           (fun ~filename ~source ->
+             Cabol_linada_midnight.Midnight_map_check.claims_source ~filename ~source);
+         check_source =
+           (fun ~filename ~source ->
+             Cabol_linada_midnight.Midnight_map_check.check_source ~filename ~source) }
+    ~privacy_source:
+      { Cabol_midnight_frontend.Frontend_cli.claims_source =
+           (fun ~filename ~source ->
+             Cabol_linada_midnight.Midnight_privacy_check.claims_source ~filename ~source);
+         check_source =
+           (fun ~filename ~source ->
+             Cabol_linada_midnight.Midnight_privacy_check.check_source ~filename ~source) }
     ~check_source:(fun ~filename ~source ->
       Cabol_linada_midnight.Midnight_check.check_source ~filename ~source) args
 
 let midnight_selected args =
   Cabol_midnight_frontend.Frontend_cli.selected
     ~claims_source:(fun ~filename ~source ->
-      Cabol_linada_midnight.Midnight_syntax.claims_source ~filename ~source) args
+      Cabol_linada_midnight.Midnight_syntax.claims_source ~filename ~source
+      || Cabol_linada_midnight.Midnight_bounded_vector.claims_source ~filename ~source
+      || Cabol_linada_midnight.Midnight_map_check.claims_source ~filename ~source
+      || Cabol_linada_midnight.Midnight_privacy_check.claims_source ~filename ~source) args
 
 let main () =
   match Array.to_list Sys.argv with

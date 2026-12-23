@@ -1,0 +1,22 @@
+; @theorem 'VestingClaim'
+; @for spending
+; @assume valid context
+; @when signed by beneficiary of datum
+; @and validity start after deadline of datum
+; @accepts
+; @end
+;; Vesting: beneficiary signed and validity starts strictly after the
+;; deadline. Datum Constr 0 [Beneficiary, Deadline]; any redeemer.
+(module vesting
+  (define-record vesting-datum 0
+    (beneficiary pkh) (deadline posix-time))
+
+  ;; Hygienic helper macro: the template binder can never capture, and
+  ;; the injected require! cannot be captured by a use-site `require!`.
+  (define-syntax-rule (require-signed-by who)
+    (require! (signed-by? who) "signatory missing"))
+
+  (define-validator vesting spending
+    ((datum vesting-datum) (redeemer data))
+    (require-signed-by (vesting-datum-beneficiary datum))
+    (starts-after? (vesting-datum-deadline datum))))

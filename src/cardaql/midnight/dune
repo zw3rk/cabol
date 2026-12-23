@@ -1,5 +1,7 @@
 (library
  (name cabol_cardaql_midnight)
  (public_name cabol.cardaql.midnight)
- (modules midnight_syntax midnight_check)
+ (modules midnight_syntax midnight_check midnight_privacy_syntax
+   midnight_privacy_check midnight_map_syntax midnight_map_check
+   midnight_bounded_vector)
  (libraries cabol.midnight))
