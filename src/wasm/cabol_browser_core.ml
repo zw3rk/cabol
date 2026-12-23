@@ -536,12 +536,27 @@ let compile_json fields =
   | Error ds -> `Assoc [ ("ok", `Bool false); ("diagnostics", diags_json ds) ]
   | Ok (arts, ds) ->
       let flat = Cli_eval.flat_bytes arts in
+      let flat_hex =
+        match
+          Cabol_uplc.Flat_encode.encode_program
+            arts.Backend_artifacts.uplc_program.version
+            arts.Backend_artifacts.uplc_program.term
+        with
+        | None -> None
+        | Some bytes ->
+            Some
+              (String.init (Bytes.length bytes * 2) (fun i ->
+                   let b = Char.code (Bytes.get bytes (i / 2)) in
+                   let v = if i mod 2 = 0 then b lsr 4 else b land 0x0f in
+                   "0123456789abcdef".[v]))
+      in
       `Assoc
         [
           ("ok", `Bool (not (has_error ds)));
           ("uplc", `String arts.Backend_artifacts.uplc_text);
           ("sourceMap", match arts.Backend_artifacts.source_map_v3 with Some s -> `String s | None -> `Null);
           ("flatBytes", match flat with Some n -> `Int n | None -> `Null);
+          ("flatHex", match flat_hex with Some h -> `String h | None -> `Null);
           ("flat", match (match flat with Some _ -> Cli_eval.flat_bytes arts | None -> None) with Some _ -> `Bool true | None -> `Bool false);
           ("diagnostics", diags_json ds);
           ("optimization", `String (Cabol_common.Optimization_level.to_string arts.Backend_artifacts.effective_optimization));

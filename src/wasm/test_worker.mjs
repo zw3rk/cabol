@@ -534,6 +534,11 @@ for (const lang of LANGS) {
     isNonEmptyString(compiled.uplc) && compiled.uplc.startsWith("(program"));
   check("compile sourceMap non-empty", isNonEmptyString(compiled.sourceMap));
   check("compile flatBytes > 0", isPosNumber(compiled.flatBytes));
+  check("compile flatHex matches flatBytes*2",
+    typeof compiled.flatHex === "string"
+    && /^[0-9a-f]+$/.test(compiled.flatHex)
+    && compiled.flatHex.length === compiled.flatBytes * 2,
+    `flatBytes=${compiled.flatBytes} flatHexLen=${compiled.flatHex?.length}`);
 
   const good = engine.check(lang, src);
   check("check(valid) ok", good.ok === true,
