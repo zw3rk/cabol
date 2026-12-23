@@ -112,11 +112,13 @@ button{font:inherit;color:inherit}
 .cover-burst small{display:block;font:700 9.5px/1.2 var(--mono);letter-spacing:.02em}
 .cover-burst .flag{text-transform:none;opacity:.92}
 .ruler{margin-top:30px;border:var(--b);background:var(--card);box-shadow:8px 8px 0 var(--ink);position:relative}
-.ruler ol{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(15,1fr)}
-.ruler li{padding:12px 12px 10px;border-right:3px solid var(--ink);position:relative;min-width:0}
+.ruler ol{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr))}
+.ruler li{padding:16px 14px 12px;border-right:3px solid var(--ink);border-bottom:3px solid var(--ink);position:relative;min-width:0;overflow-wrap:break-word}
+.ruler li:nth-child(5n){border-right:0}
+.ruler li:nth-child(n+11){border-bottom:0}
 .ruler li:last-child{border-right:0;background:var(--ink);color:var(--paper)}
 .ruler .y{font:400 28px/1 var(--disp)}
-.ruler .n{font:700 12px/1.3 var(--mono);text-transform:uppercase;margin-top:6px}
+.ruler .n{font:700 12px/1.35 var(--mono);text-transform:uppercase;margin-top:6px}
 .ruler li.turbo-era{background:repeating-linear-gradient(135deg,var(--acc) 0 10px,#fff1b0 10px 20px)}
 .ruler li[data-root]::before{content:"";position:absolute;left:0;right:0;top:0;height:8px;background:var(--c)}
 
@@ -557,13 +559,15 @@ footer .byline a:hover{background:var(--acc);color:var(--ink)}
   .coverline{grid-template-columns:minmax(0,1fr)}
   .art{min-height:0}
   .floppies{height:654px;max-width:720px}
-  .ruler ol{grid-template-columns:repeat(5,1fr)}
 }
 @media (max-width:900px){
   .track{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:56px}
   .stage:nth-child(2)::after,.stage:nth-child(2)::before{display:none}
-  .ruler ol{grid-template-columns:repeat(4,1fr)}
-  .ruler li{border-bottom:3px solid var(--ink)}
+  .ruler ol{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .ruler li:nth-child(5n){border-right:3px solid var(--ink)}
+  .ruler li:nth-child(3n){border-right:0}
+  .ruler li:nth-child(n+11){border-bottom:3px solid var(--ink)}
+  .ruler li:nth-child(n+13){border-bottom:0}
   footer .cols{grid-template-columns:1fr}
   .transcript{grid-template-columns:repeat(2,minmax(0,1fr))}
   .transcript div:nth-child(4n){border-right:2px solid var(--ink)}
