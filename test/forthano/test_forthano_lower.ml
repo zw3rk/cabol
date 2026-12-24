@@ -976,12 +976,11 @@ let test_cli_smoke _ =
 
 
 
-(* Wave 4B 4: Midnight map-read must keep both stack operands: the
-   key token and the map token. Pre-fix the parser discarded the
-   key, used the map name as the key, and forced the ledger name as
-   the map — so reads targeted the wrong key and wrong-map sources
-   were admitted. Mainline VALUE-QTY regression: the map token from
-   TX-MINT is genuinely consulted. *)
+(* Wave 4B 4: Midnight map-read must keep both stack operands in
+   [<map> <key> map-read] order. Pre-fix the parser discarded the map
+   token and forced the ledger name as [map], admitting wrong-map
+   sources such as [vault key map-read]. Mainline VALUE-QTY
+   regression: the map token from TX-MINT is genuinely consulted. *)
 let test_wave4b_map_read _ =
   let module MS = Cabol_forthano_midnight.Midnight_map_syntax in
   let module MC = Cabol_forthano_midnight.Midnight_map_check in
@@ -992,9 +991,9 @@ let test_wave4b_map_read _ =
     ^ "  key value balances map-insert\n"
     ^ "  " ^ read_stmt ^ "\n;\n"
     ^ ": read_other ( other:Bytes32 )\n"
-    ^ "  other balances map-read\n;\n"
+    ^ "  balances other map-read\n;\n"
   in
-  let src = src_of "key balances map-read" in
+  let src = src_of "balances key map-read" in
   (match MS.parse ~filename:"w4b.4th" src with
    | Error ds ->
        assert_failure
@@ -1022,7 +1021,7 @@ let test_wave4b_map_read _ =
               (List.map (fun d -> (d : MC.diagnostic).message) ds))
    | Ok _ -> ());
   (match MC.check_source ~filename:"w4b.4th"
-           ~source:(src_of "key vault map-read") with
+           ~source:(src_of "vault key map-read") with
    | Ok _ ->
        assert_failure "wrong-map map-read must be rejected by check"
    | Error _ -> ());
