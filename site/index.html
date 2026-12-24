@@ -88,7 +88,7 @@ button{font:inherit;color:inherit}
 .toc .p{font:700 13px var(--mono)}
 .toc .t{font:400 22px/1.1 var(--disp);text-transform:uppercase}
 .toc .d{font-size:14px;color:#3b3b3b}
-.art{position:relative;min-height:890px}
+.art{position:relative;min-height:700px}
 .floppies{position:relative;height:654px;margin-top:8px;width:560px;max-width:100%}
 .floppy{all:unset;box-sizing:border-box;cursor:pointer;position:absolute;width:136px;height:150px;background:#191919;border:4px solid var(--ink);
   border-radius:6px 6px 6px 6px;box-shadow:7px 7px 0 var(--ink);transition:transform .25s cubic-bezier(.2,.8,.2,1)}
@@ -103,9 +103,9 @@ button{font:inherit;color:inherit}
 .floppy:hover,.floppy:focus-visible{transform:translate(var(--x),calc(var(--y) - 14px)) rotate(var(--r))!important;z-index:6}
 .floppy[aria-pressed="true"] .lab{outline:5px solid var(--c);outline-offset:-5px}
 .art-cap{margin:6px 0 0;font:700 12px/1.4 var(--mono);text-transform:uppercase;letter-spacing:.06em;max-width:340px}
-.burst{position:absolute;display:grid;place-items:center;text-align:center;background:var(--ink);z-index:7}
+.burst{position:absolute;display:grid;place-items:center;text-align:center;background:var(--ink);z-index:17}
 .burst>span{display:grid;place-items:center;width:calc(100% - 12px);height:calc(100% - 12px);background:var(--hot);color:#fff;clip-path:inherit}
-.cover-burst{left:372px;top:676px;width:186px;height:186px;transform:rotate(10deg)}
+.cover-burst{left:392px;top:356px;width:186px;height:186px;transform:rotate(10deg);pointer-events:none}
 .cover-burst>span{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font:400 12px/1.08 var(--disp);text-transform:uppercase;padding:34px 26px}
 .cover-burst em{font-style:normal;font-size:11px;letter-spacing:.04em}
 .cover-burst .big{display:block;font-size:26px;line-height:1;margin:2px 0;font-weight:400}
@@ -355,7 +355,7 @@ td .winbadge{background:var(--acc-deep);color:var(--acc-ink);padding:1px 5px;bor
 /* cover acronym + Midnight sticker */
 .acro{margin:14px 0 0;font:700 15px/1.2 var(--mono);text-transform:uppercase;letter-spacing:.08em;display:inline-block;background:var(--card);border:3px solid var(--ink);padding:7px 10px;box-shadow:5px 5px 0 var(--ink)}
 .acro b{background:var(--acc-deep);color:var(--acc-ink);padding:0 2px;transition:background .3s}
-.mn-badge{position:absolute;left:8px;top:724px;z-index:8;display:grid;place-items:center;text-align:center;width:132px;height:132px;border-radius:50%;
+.mn-badge{position:absolute;left:448px;top:-28px;z-index:18;display:grid;place-items:center;text-align:center;width:132px;height:132px;border-radius:50%;
   background:#11104a;color:#e9e6ff;border:4px solid var(--ink);box-shadow:6px 6px 0 var(--ink);transform:rotate(9deg);text-decoration:none;padding:14px;
   background-image:radial-gradient(circle at 30% 28%,rgba(255,255,255,.22) 0 2px,transparent 3px),radial-gradient(circle at 72% 64%,rgba(255,255,255,.18) 0 1.5px,transparent 2.5px),radial-gradient(circle at 60% 22%,rgba(255,255,255,.2) 0 1px,transparent 2px)}
 .mn-badge span{font:700 9px/1 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:#a9a4ff}
@@ -588,7 +588,7 @@ footer .byline a:hover{background:var(--acc);color:var(--ink)}
   .issue{text-align:left;display:flex;gap:14px;align-items:flex-end;flex-wrap:wrap}
   .boxes{grid-auto-flow:column;grid-template-columns:none;grid-auto-columns:minmax(258px,80%);overflow-x:auto;scroll-snap-type:x mandatory;padding:6px 16px 24px 4px;margin:0 -16px 0 -4px}
   .box{scroll-snap-align:start}
-  .art{transform:scale(.58);transform-origin:0 0;width:560px;height:890px;margin-bottom:-374px}
+  .art{transform:scale(.58);transform-origin:0 0;width:560px;height:700px;margin-bottom:-290px}
   .cab{--rowh:40px}
   .lb-head,.lb-row{grid-template-columns:52px minmax(0,1fr) 112px;padding:0 12px;gap:8px}
   .lb-head .h-v,.lb-head .h-b,.lb-row .vr,.lb-row .bar{display:none}
@@ -617,7 +617,7 @@ footer .byline a:hover{background:var(--acc);color:var(--ink)}
   .mode{white-space:normal;font-size:19px}
   .rcards,.bs-meter{grid-template-columns:minmax(0,1fr)}
   .lb-row .nm .mt{display:inline}
-  .mn-badge{left:8px;right:auto;top:724px;width:132px;height:132px}
+  .mn-badge{left:448px;right:auto;top:-28px;width:132px;height:132px}
   .mn-badge b{font-size:20px}.mn-badge span,.mn-badge i{font-size:11px}
   .scope{position:static;display:inline-block;margin-top:12px}
   .bs-list li{grid-template-columns:minmax(0,1fr)}
@@ -911,7 +911,7 @@ a.go{text-decoration:none}
             <li><b>Proofs</b><span>live generic ZK proving · <code>zkir</code> 2.1.0 · real proofs &amp; sound refusals</span></li>
             <li><b>Editor</b><span>LSP + VS Code live Midnight IR side view, all thirteen languages</span></li>
           </ul>
-          <p class="bs-fine">Scope: all thirteen languages target Midnight (via source target selectors or the <code>midnight</code> subcommand) and Cardano Plutus V3 UPLC; all thirteen languages implement the Boolean Checked, Privacy, Map and Bounded-vector routes. In the shootout, <code>minocrab</code>, <code>damp</code> and <code>Moriarty</code> are reference-only (no runnable CLI on the benchmark host); <code>compactc 0.31.1</code> is measured live. The playable Hydra DOOM match lives at <a href="https://play.doom.uplc.dev/" target="_blank" rel="noopener noreferrer">play.doom.uplc.dev</a> (writeup: <a href="https://doom.uplc.dev/" target="_blank" rel="noopener noreferrer">doom.uplc.dev</a>).</p>
+          <p class="bs-fine">Scope: all thirteen languages target Midnight (via source target selectors or the <code>midnight</code> subcommand) and Cardano Plutus V3 UPLC; all thirteen languages implement the Boolean Checked, Privacy, Map and Bounded-vector routes. In the shootout, <code>minocrab</code>, <code>damp</code> and <code>Moriarty</code> are reference-only (no runnable CLI on the benchmark host); <code>compactc 0.31.1</code> is measured live.<!-- Pre-launch hidden until uplc.dev goes live: The playable Hydra DOOM match lives at <a href="https://play.doom.uplc.dev/" target="_blank" rel="noopener noreferrer">play.doom.uplc.dev</a> (writeup: <a href="https://doom.uplc.dev/" target="_blank" rel="noopener noreferrer">doom.uplc.dev</a>). --></p>
         </div>
       </article>
       <!-- BLASTER_PRODUCT_CLOSED_FRACTION: update the single [data-blaster-closed] value below to match lode/BLASTER_STATUS.json (productClosedCount/corpusSize) -->
@@ -1052,7 +1052,9 @@ a.go{text-decoration:none}
       <ul id="tools"></ul>
       <p><a data-launch href="https://turbo.cabol.dev/" target="_blank" rel="noopener noreferrer">turbo.cabol.dev</a>: the Turbo IDE in your browser, workspace, bundles, CIP-30 signing.</p>
       <p>Source &amp; community: <a href="https://github.com/zw3rk/cabol" target="_blank" rel="noopener noreferrer">github.com/zw3rk/cabol</a> · <a href="https://discord.gg/DvmvvDErAA" target="_blank" rel="noopener noreferrer">UPLC Discord (#cabol)</a>.</p>
+      <!-- Pre-launch hidden until uplc.dev goes live:
       <p>Sister sites: <a href="https://uplc.dev/" target="_blank" rel="noopener noreferrer">uplc.dev</a> (the uplcrane browser-to-UPLC workbench) · <a href="https://doom.uplc.dev/" target="_blank" rel="noopener noreferrer">doom.uplc.dev</a> (Hydra DOOM writeup) · <a href="https://play.doom.uplc.dev/" target="_blank" rel="noopener noreferrer">play.doom.uplc.dev</a> (play Hydra DOOM in your browser).</p>
+      -->
     </div>
     <div>
       <h5>Fine print</h5>
