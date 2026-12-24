@@ -48,7 +48,12 @@ and type_def =
       arms : variant_arm_decl list;
     }
   | Derived_def of { base : type_name; lo : expr option; hi : expr option }
-  | Array_def of { index_ty : type_name; elem_ty : type_name }
+  | Array_def of {
+      index_ty : type_name;
+      index_lo : expr option;
+      index_hi : expr option;
+      elem_ty : type_name;
+    }
 
 and decl =
   | Type_decl of {

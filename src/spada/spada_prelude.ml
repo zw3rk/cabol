@@ -38,6 +38,8 @@ type type_info = {
   ti_enum_lits : (string * string * int) list;
   ti_disc : (string * string) option;
   ti_elem_lower : string option;
+  ti_index_lo : Z.t option;
+  ti_index_hi : Z.t option;
   ti_derived : bool;
 }
 
@@ -45,7 +47,8 @@ let mk_info ~name ~kind ~wire ~base ~lo ~hi =
   { ti_name = name; ti_lower = lower name; ti_kind = kind; ti_wire = wire;
     ti_base_lower = base; ti_lo = lo; ti_hi = hi; ti_fields = [];
     ti_common = []; ti_arms = []; ti_enum_lits = []; ti_disc = None;
-    ti_elem_lower = None; ti_derived = false }
+    ti_elem_lower = None; ti_index_lo = None; ti_index_hi = None;
+    ti_derived = false }
 
 let lovelace_max = Z.of_string "45000000000000000"
 

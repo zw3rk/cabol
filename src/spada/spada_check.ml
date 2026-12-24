@@ -32,6 +32,7 @@ type t = {
   ck_types : (string, type_info) Hashtbl.t;
   ck_subs : (string, sub_info) Hashtbl.t;
   ck_consts : (string, string) Hashtbl.t;
+  ck_const_vals : (string, Z.t) Hashtbl.t;
   mutable ck_diags : D.t list;
 }
 
@@ -124,6 +125,8 @@ let eval_int t e =
         (match go a, go b with Some x, Some y -> Some (Z.sub x y) | _ -> None)
     | { e_node = E_binary ("*", a, b); _ } ->
         (match go a, go b with Some x, Some y -> Some (Z.mul x y) | _ -> None)
+    | { e_node = E_name n; _ } ->
+        Hashtbl.find_opt t.ck_const_vals (lower n)
     | { e_node = E_attr { at_base; at_attr; _ }; _ } ->
         (match at_base.e_node, lower at_attr with
          | E_name n, "first" ->
@@ -383,12 +386,29 @@ let build_type_decl t enum_use (td : decl) =
                   ~lo:(match lo with Some e -> eval_int t e | None -> (match bi with Some i -> i.ti_lo | None -> None))
                   ~hi:(match hi with Some e -> eval_int t e | None -> (match bi with Some i -> i.ti_hi | None -> None))) with
                 ti_derived = true }
-          | Array_def { index_ty; elem_ty } ->
+          | Array_def { index_ty; index_lo; index_hi; elem_ty } ->
               let iln = lower index_ty.tn_name and eln = lower elem_ty.tn_name in
+              let (idx_base_lo, idx_base_hi) =
+                match find_type t iln with
+                | Some ii -> (ii.ti_lo, ii.ti_hi)
+                | None -> (None, None)
+              in
+              let ilo =
+                match index_lo with
+                | Some e -> eval_int t e
+                | None -> idx_base_lo
+              in
+              let ihi =
+                match index_hi with
+                | Some e -> eval_int t e
+                | None -> idx_base_hi
+              in
               { (mk_info ~name:t_name ~kind:Array_ty
                   ~wire:(IR.TList (wire_of t eln))
                   ~base:(Some iln) ~lo:None ~hi:None) with
-                ti_elem_lower = Some eln }
+                ti_elem_lower = Some eln;
+                ti_index_lo = ilo;
+                ti_index_hi = ihi }
         in
         Hashtbl.replace t.ck_types ln info)
   | Subtype_decl { s_name; s_base; s_range; s_span; s_aspects } ->
@@ -694,6 +714,33 @@ and type_apply t env ctx prefix args sp stmt_call =
     | Some i when i.ti_kind = Array_ty -> Option.value i.ti_elem_lower ~default:unknown_ty
     | _ -> prefix_ty
   in
+  let check_idx_bounds prefix_ty args =
+    match find_type t prefix_ty with
+    | Some i when i.ti_kind = Array_ty ->
+        List.iter
+          (fun a ->
+            match eval_int t a.arg_expr with
+            | Some v ->
+                (match i.ti_index_lo with
+                 | Some lo when Z.compare v lo < 0 ->
+                     diag t "SPADA-E-RANGE"
+                       (Printf.sprintf
+                          "index %s is below the array range of %s"
+                          (Z.to_string v) i.ti_name)
+                       a.arg_span
+                 | _ -> ());
+                (match i.ti_index_hi with
+                 | Some hi when Z.compare v hi > 0 ->
+                     diag t "SPADA-E-RANGE"
+                       (Printf.sprintf
+                          "index %s is above the array range of %s"
+                          (Z.to_string v) i.ti_name)
+                       a.arg_span
+                 | _ -> ())
+            | None -> ())
+          args
+    | _ -> ()
+  in
   match prefix.e_node with
   | E_name n ->
       let ln = lower n in
@@ -765,6 +812,7 @@ and type_apply t env ctx prefix args sp stmt_call =
         in
         let idx_ok = List.for_all (fun a -> ignore (type_expr t env ctx a.arg_expr); true) args in
         ignore idx_ok;
+        check_idx_bounds pty args;
         (match pty with
          | p when String.length p >= 8 && String.sub p 0 8 = "list_of_" ->
              String.sub p 8 (String.length p - 8)
@@ -780,6 +828,7 @@ and type_apply t env ctx prefix args sp stmt_call =
       (* indexed access on a compound prefix, e.g. F(X)(I) *)
       let pty = type_expr t env ctx prefix in
       List.iter (fun a -> ignore (type_expr t env ctx a.arg_expr)) args;
+      check_idx_bounds pty args;
       (match pty with
        | p when String.length p >= 8 && String.sub p 0 8 = "list_of_" ->
            String.sub p 8 (String.length p - 8)
@@ -1139,7 +1188,13 @@ let register_consts t env decls =
                          tn.tn_name want got) c_init.e_span
                 | _ -> ())
            | _ -> ());
-          List.iter (fun n -> Hashtbl.replace t.ck_consts (lower n) ty) c_names
+          List.iter (fun n -> Hashtbl.replace t.ck_consts (lower n) ty) c_names;
+          (match eval_int t c_init with
+           | Some v ->
+               List.iter
+                 (fun n -> Hashtbl.replace t.ck_const_vals (lower n) v)
+                 c_names
+           | None -> ())
       | Var_decl { v_names; v_ty; v_init; _ } ->
           let ctx0 = { c_sub = None; c_in_contract = true } in
           (match v_init with
@@ -1269,7 +1324,8 @@ let check_contracts t env si =
 let check_package pkg =
   let t =
     { ck_pkg = pkg; ck_types = Hashtbl.create 32; ck_subs = Hashtbl.create 16;
-      ck_consts = Hashtbl.create 16; ck_diags = [] }
+      ck_consts = Hashtbl.create 16; ck_const_vals = Hashtbl.create 16;
+      ck_diags = [] }
   in
   List.iter (fun i -> Hashtbl.replace t.ck_types i.ti_lower i) (all_type_infos ());
   let enum_use = Hashtbl.create 8 in
@@ -1280,6 +1336,20 @@ let check_package pkg =
       | Enum_use_decl { eu_ty; eu_map; _ } ->
           Hashtbl.replace enum_use (lower eu_ty.tn_name)
             (List.map (fun (_, ll, v, _) -> (ll, v)) eu_map)
+      | _ -> ())
+    all_decls;
+  (* Pre-register constant values (in declaration order) so range and
+     array bounds naming a constant resolve during type building. *)
+  List.iter
+    (fun d ->
+      match d with
+      | Const_decl { c_names; c_init; _ } ->
+          (match eval_int t c_init with
+           | Some v ->
+               List.iter
+                 (fun n -> Hashtbl.replace t.ck_const_vals (lower n) v)
+                 c_names
+           | None -> ())
       | _ -> ())
     all_decls;
   List.iter (build_type_decl t enum_use) all_decls;

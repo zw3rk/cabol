@@ -229,8 +229,13 @@ let rec pp_decl d =
             ^ (match lo, hi with
                | Some l, Some h -> " range " ^ pp_expr 0 l ^ " .. " ^ pp_expr 0 h
                | _ -> "")
-        | Array_def { index_ty; elem_ty } ->
-            "array (" ^ index_ty.tn_name ^ ") of " ^ elem_ty.tn_name
+        | Array_def { index_ty; index_lo; index_hi; elem_ty } ->
+            "array (" ^ index_ty.tn_name
+            ^ (match index_lo, index_hi with
+              | Some l, Some h ->
+                  " range " ^ pp_expr 0 l ^ " .. " ^ pp_expr 0 h
+              | _ -> "")
+            ^ ") of " ^ elem_ty.tn_name
       in
       "type " ^ t_name ^ disc ^ " is " ^ body ^ pp_aspects t_aspects ^ ";"
   | Subtype_decl { s_name; s_base; s_range; s_aspects; _ } ->

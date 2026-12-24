@@ -660,8 +660,16 @@ let lower_binary ctx env op l r whole =
               for_stop = None;
               for_body = IR.EBinop (IR.Mul, IR.EVar (acc, sp), IR.EVar (bv, sp), sp) }, sp)
        in
+       (* Negative exponents trap (Ada/SPARK Constraint_Error); the
+          raw loop would silently return 1.  Erase_proven erases this
+          guard only when exp >= 0 is proved for every VC at the key. *)
+       let guarded =
+         emit_if ctx (Vc.pow_key sp r)
+           (IR.EBinop (IR.Gte, IR.EVar (xv, sp), IR.EInt (Z.zero, sp), sp))
+           loop r
+       in
        binop_entry
-         (IR.ELet (bv, le.e_ty, le.e_ir, IR.ELet (xv, re.e_ty, re.e_ir, loop, sp), sp))
+         (IR.ELet (bv, le.e_ty, le.e_ir, IR.ELet (xv, re.e_ty, re.e_ir, guarded, sp), sp))
          le.e_sty
    | "<" -> binop_entry (IR.EBinop (IR.Lt, le.e_ir, re.e_ir, sp)) "boolean"
    | "<=" -> binop_entry (IR.EBinop (IR.Lte, le.e_ir, re.e_ir, sp)) "boolean"
@@ -1179,8 +1187,19 @@ and lower_index ctx env pen ie idx_expr whole =
     in
     let opt_ty = IR.TOption { some_tag = 0; none_tag = 1; elem = elem_ty } in
     let v = fresh ctx "elem" in
+    (* Backend [EListAt] is 0-based; a declared array index range
+       [lo..hi] is Ada-indexed from [lo], so offset by [lo]. *)
+    let idx_ir =
+      match type_info ctx pen.e_sty with
+      | Some i when i.ti_kind = Array_ty ->
+          (match i.ti_index_lo with
+           | Some lo ->
+               IR.EBinop (IR.Sub, ie.e_ir, IR.EInt (lo, sp), sp)
+           | None -> ie.e_ir)
+      | _ -> ie.e_ir
+    in
     let unwrapped =
-      IR.EMatchVariant (IR.EListAt (pen.e_ir, ie.e_ir, sp),
+      IR.EMatchVariant (IR.EListAt (pen.e_ir, idx_ir, sp),
         [ { IR.arm_tag = 0; binders = [ (v, elem_ty) ]; arm_body = IR.EVar (v, sp) };
           { IR.arm_tag = 1; binders = []; arm_body = IR.EReject (elem_ty, "spada: index out of bounds", sp) } ],
         sp)
@@ -1194,6 +1213,32 @@ and lower_index ctx env pen ie idx_expr whole =
       match index_ty with
       | Some ity -> wrap_boundary ctx env ity idx_expr unwrapped
       | None -> unwrapped
+    in
+    (* Declared array index bounds [array (T range lo..hi)] guard in
+       addition to the index type's own range; gated by the same
+       range key the VC used, so Erase_proven drops it only when
+       every VC for that key is proved. *)
+    let guarded =
+      match type_info ctx pen.e_sty, index_ty with
+      | (Some i, Some ity) when i.ti_kind = Array_ty
+                    && (i.ti_index_lo <> None || i.ti_index_hi <> None) ->
+          let parts = ref [] in
+          (match i.ti_index_lo with
+           | Some lo ->
+               parts := IR.EBinop (IR.Gte, ie.e_ir, IR.EInt (lo, sp), sp) :: !parts
+           | None -> ());
+          (match i.ti_index_hi with
+           | Some hi ->
+               parts := IR.EBinop (IR.Lte, ie.e_ir, IR.EInt (hi, sp), sp) :: !parts
+           | None -> ());
+          (match !parts with
+           | [] -> guarded
+           | p :: rest ->
+               let cond =
+                 List.fold_left (fun acc x -> IR.EBinop (IR.And, acc, x, sp)) p rest
+               in
+               emit_if ctx (Vc.range_key ity idx_expr) cond guarded idx_expr)
+      | _ -> guarded
     in
     ignore opt_ty;
     ent guarded elem_ty elem_sty
@@ -1269,20 +1314,75 @@ let () =
 
 (* ---------- statements ---------- *)
 
-let assigned_roots stmts =
-  let rec go s =
-    match s.s_node with
-    | S_assign { target; _ } -> root_of target
-    | S_if { branches; else_body } ->
-        List.concat_map (fun (_, b) -> List.concat_map go b) branches
-        @ (match else_body with Some b -> List.concat_map go b | None -> [])
-    | S_case { arms; _ } -> List.concat_map (fun a -> List.concat_map go a.ca_body) arms
-    | S_for_range { body; _ } | S_for_of { body; _ } -> List.concat_map go body
-    | _ -> []
-  and root_of e =
+let assigned_roots ctx stmts =
+  let rec root_of e =
     match e.e_node with
     | E_name n -> [ lower_name n ]
     | E_field (b, _, _) -> root_of b
+    | _ -> []
+  and expr_out_roots e =
+    (* [out]/[in out] actual roots of calls nested in [e]: a branch
+       that only calls a procedure with an out actual must still
+       join that variable at the merge, or the call's update is
+       silently dropped from the continuation environment. *)
+    let from_apply callee args =
+      (match callee.e_node with
+       | E_name n ->
+           (match Hashtbl.find_opt ctx.ck.Ck.ck_subs (lower_name n) with
+            | Some callee ->
+                let filled = map_args callee.Ck.si_params args in
+                List.concat_map
+                  (fun (pn, _, m) ->
+                    match m with
+                    | Out | InOut ->
+                        (match Hashtbl.find_opt filled (lower_name pn) with
+                         | Some a -> root_of a.arg_expr
+                         | None -> [])
+                    | In -> [])
+                  callee.Ck.si_params
+            | None -> [])
+       | _ -> [])
+    in
+    match e.e_node with
+    | E_binary (_, a, b) -> expr_out_roots a @ expr_out_roots b
+    | E_unary (_, x) -> expr_out_roots x
+    | E_field (b, _, _) -> expr_out_roots b
+    | E_apply (p, args) ->
+        from_apply p args @ expr_out_roots p
+        @ List.concat_map (fun a -> expr_out_roots a.arg_expr) args
+    | E_if_expr (bs, els) ->
+        List.concat_map (fun (c, v) -> expr_out_roots c @ expr_out_roots v) bs
+        @ expr_out_roots els
+    | E_quant q -> expr_out_roots q.q_body
+    | E_membership { m_expr; m_choices; _ } ->
+        expr_out_roots m_expr
+        @ List.concat_map
+            (function
+              | M_range (a, b) -> expr_out_roots a @ expr_out_roots b
+              | M_expr c -> expr_out_roots c)
+            m_choices
+    | E_attr { at_base; _ } -> expr_out_roots at_base
+    | E_case_expr { ce_scrut; ce_arms } ->
+        expr_out_roots ce_scrut
+        @ List.concat_map (fun (_, v, _) -> expr_out_roots v) ce_arms
+    | E_qualified_agg { q_args; _ } | E_aggregate q_args ->
+        List.concat_map (fun a -> expr_out_roots a.arg_expr) q_args
+    | _ -> []
+  and go s =
+    match s.s_node with
+    | S_assign { target; value } -> root_of target @ expr_out_roots value
+    | S_call e -> expr_out_roots e
+    | S_return (Some e) -> expr_out_roots e
+    | S_if { branches; else_body } ->
+        List.concat_map (fun (c, b) -> expr_out_roots c @ List.concat_map go b) branches
+        @ (match else_body with Some b -> List.concat_map go b | None -> [])
+    | S_case { scrut; arms } ->
+        expr_out_roots scrut
+        @ List.concat_map (fun a -> List.concat_map go a.ca_body) arms
+    | S_for_range { lo; hi; body; _ } ->
+        expr_out_roots lo @ expr_out_roots hi @ List.concat_map go body
+    | S_for_of { coll; body; _ } ->
+        expr_out_roots coll @ List.concat_map go body
     | _ -> []
   in
   let all = List.concat_map go stmts in
@@ -1519,9 +1619,11 @@ and lower_stmt ctx si ~ret_ty env s k =
                     (wire_ty_of ctx.ck (Option.value si.Ck.si_return ~default:"boolean"))
                     (Option.value si.Ck.si_return ~default:"boolean") in
       let rexpr =
+        (* A bare return yields the default result [den], bound as
+           [Result] in [make_return_ir]'s env -- not [True]. *)
         match si.Ck.si_kind with
-        | `Function -> Some { e_node = E_name "True"; e_span = sp }
-        | `Procedure -> None
+        | `Function -> Some { e_node = E_name "Result"; e_span = sp }
+        | `Procedure -> Some { e_node = E_name "True"; e_span = sp }
       in
       make_return_ir ctx si env ~result_en:den ~post_result_expr:rexpr ~stmt_span:sp
   | S_return (Some e) ->
@@ -1584,7 +1686,7 @@ and lower_stmt ctx si ~ret_ty env s k =
         @ (match else_body with Some b -> [ b ] | None -> [])
       in
       let mods =
-        List.sort_uniq String.compare (List.concat_map assigned_roots bodies)
+        List.sort_uniq String.compare (List.concat_map (assigned_roots ctx) bodies)
       in
       let join_ty = join_ty_of ctx env mods in
       let build env' = build_join_of ctx sp env' mods join_ty in
@@ -1629,7 +1731,7 @@ and lower_stmt ctx si ~ret_ty env s k =
       in
       let mods =
         List.sort_uniq String.compare
-          (List.concat_map (fun a -> assigned_roots a.ca_body) arms)
+          (List.concat_map (fun a -> assigned_roots ctx a.ca_body) arms)
       in
       let join_ty = join_ty_of ctx env mods in
       let build env' = build_join_of ctx sp env' mods join_ty in
@@ -1705,16 +1807,16 @@ and lower_stmt ctx si ~ret_ty env s k =
           IR.EIf (cond, lower_stmts ctx si ~ret_ty senv a.ca_body k, rest, sp)) real_arms default_ir
       in
       IR.ELet (sv, se.e_ty, se.e_ir, folded, sp)
-  | S_for_range { var; lo; hi; body; _ } ->
-      lower_for_range ctx si ~ret_ty env var lo hi body sp k
+  | S_for_range { var; var_span = _; lo; hi; body; reverse } ->
+      lower_for_range ctx si ~ret_ty env var lo hi body reverse sp k
   | S_for_of { var; coll; body; _ } ->
       lower_for_of ctx si ~ret_ty env var coll body sp k
   | S_call e -> lower_call_stmt ctx si ~ret_ty env e sp k
 
-and lower_for_range ctx si ~ret_ty env var lo hi body sp k =
+and lower_for_range ctx si ~ret_ty env var lo hi body reverse sp k =
   ignore ret_ty;
   let loe = lower_expr ctx env lo and hie = lower_expr ctx env hi in
-  let mods = List.filter (fun m -> m <> lower_name var) (assigned_roots body) in
+  let mods = List.filter (fun m -> m <> lower_name var) (assigned_roots ctx body) in
   let env1 =
     List.fold_left (fun acc m ->
       if env_find acc m <> None then acc
@@ -1742,7 +1844,16 @@ and lower_for_range ctx si ~ret_ty env var lo hi body sp k =
   let acc = fresh ctx "acc" and ix = fresh ctx "ix" in
   let var_ty = loe.e_sty in
   let body_env =
-    let e0 = env_add env1 (lower_name var) (ent (IR.EVar (ix, sp)) IR.TInt var_ty) in
+    (* [reverse] iterates Hi down to Lo: the ascending EForRange
+       counter [ix] runs 0..(Hi-Lo) and the loop variable seen by
+       the body is [Hi - ix] (forward loops see [ix] directly,
+       where the range itself starts at Lo via for_lo). *)
+    let var_ir =
+      if reverse then
+        IR.EBinop (IR.Sub, hie.e_ir, IR.EVar (ix, sp), sp)
+      else IR.EVar (ix, sp)
+    in
+    let e0 = env_add env1 (lower_name var) (ent var_ir IR.TInt var_ty) in
     if mods = [] then e0
     else
       List.fold_left (fun acc_env (idx, m) ->
@@ -1765,12 +1876,22 @@ and lower_for_range ctx si ~ret_ty env var lo hi body sp k =
       end else rest) body_ir0 invs
   in
   let loop_ir =
-    IR.EForRange
-      ({ IR.for_lo = loe.e_ir;
-         for_hi = IR.EBinop (IR.Add, hie.e_ir, IR.EInt (Z.one, sp), sp);
-         for_bound = for_bound_of ctx lo hi sp;
-         for_acc_ty = join_ty; for_acc_init = build_join env1;
-         for_acc = acc; for_index = ix; for_stop = None; for_body = body_ir }, sp)
+    if reverse then
+      IR.EForRange
+        ({ IR.for_lo = IR.EInt (Z.zero, sp);
+           for_hi = IR.EBinop (IR.Add,
+             IR.EBinop (IR.Sub, hie.e_ir, loe.e_ir, sp),
+             IR.EInt (Z.one, sp), sp);
+           for_bound = for_bound_of ctx lo hi sp;
+           for_acc_ty = join_ty; for_acc_init = build_join env1;
+           for_acc = acc; for_index = ix; for_stop = None; for_body = body_ir }, sp)
+    else
+      IR.EForRange
+        ({ IR.for_lo = loe.e_ir;
+           for_hi = IR.EBinop (IR.Add, hie.e_ir, IR.EInt (Z.one, sp), sp);
+           for_bound = for_bound_of ctx lo hi sp;
+           for_acc_ty = join_ty; for_acc_init = build_join env1;
+           for_acc = acc; for_index = ix; for_stop = None; for_body = body_ir }, sp)
   in
   let loop_ir =
     List.fold_left (fun rest (a, sspan) ->
@@ -1811,7 +1932,7 @@ and lower_for_of ctx si ~ret_ty env var coll body sp k =
         let ce = lower_expr ctx env coll in
         (IR.UserList ce.e_ir, elem_sty_of_entry ce, elem_ty_of_entry ce)
   in
-  let mods = List.filter (fun m -> m <> lower_name var) (assigned_roots body) in
+  let mods = List.filter (fun m -> m <> lower_name var) (assigned_roots ctx body) in
   let env1 =
     List.fold_left (fun acc m ->
       if env_find acc m <> None then acc
@@ -2084,8 +2205,22 @@ let build_fn ctx si =
                               | None ->
                                   ent (IR.EUnit sp) IR.TUnit "unknown"
                             in
+                            (* Fallthrough returns the default
+                               result: check Post there too, modelling
+                               Fn'Result by the [Result] binding (the
+                               default just computed) for functions
+                               and by [True] for procedures.  The
+                               span is the spec span, matching the
+                               VC fallthrough post_key. *)
+                            let rexpr =
+                              match si.Ck.si_kind with
+                              | `Function ->
+                                  Some { e_node = E_name "Result"; e_span = sp }
+                              | `Procedure ->
+                                  Some { e_node = E_name "True"; e_span = sp }
+                            in
                             make_return_ir ctx si env2 ~result_en:den
-                              ~post_result_expr:None ~stmt_span:sp)
+                              ~post_result_expr:rexpr ~stmt_span:sp)
                    | None -> IR.EReject (ret_ty, "spada: missing body", sp))
                in
                pre_wrapped core))

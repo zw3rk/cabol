@@ -458,14 +458,18 @@ let parse_type_def t (disc : (string * type_name * span) option) =
   else if eat_kw t "array" then (
     expect_sym t "(";
     let ity = type_name t in
-    if eat_kw t "range" then (
-      ignore (parse_logical t);
-      expect_sym t "..";
-      ignore (parse_logical t));
+    let (ilo, ihi) =
+      if eat_kw t "range" then (
+        let lo = parse_logical t in
+        expect_sym t "..";
+        let hi = parse_logical t in
+        (Some lo, Some hi))
+      else (None, None)
+    in
     expect_sym t ")";
     expect_kw t "of";
     let ety = type_name t in
-    Array_def { index_ty = ity; elem_ty = ety })
+    Array_def { index_ty = ity; index_lo = ilo; index_hi = ihi; elem_ty = ety })
   else if eat_kw t "null" then (
     expect_kw t "record";
     Record_def { fields = []; is_null = true })

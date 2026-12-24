@@ -13,6 +13,7 @@ open Spada_ast
 type klass =
   | Range
   | Div0
+  | Pow
   | Discriminant
   | Static_Pred
   | Dynamic_Pred
@@ -42,6 +43,7 @@ type vc = {
   vc_budget_exceeded : bool;
   vc_counterexample : (string * Z.t) list option;
   vc_goal : string;
+  vc_dedup_key : string;
 }
 
 type mode = Erase_proven | Audit | Strict
@@ -87,6 +89,9 @@ val range_key : string -> expr -> string
 
 val div0_key : span -> expr -> string
 (** [div0_key binary_expr_span divisor_expr] *)
+
+val pow_key : span -> expr -> string
+(** [pow_key binary_expr_span exponent_expr] *)
 
 val discrim_key : expr -> string * string -> string
 (** [discrim_key record_expr (field_lower, arm_lower)] *)

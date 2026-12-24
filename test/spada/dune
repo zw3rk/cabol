@@ -1,8 +1,8 @@
 (tests
  (names test_spada_parse test_spada_check test_spada_flow test_spada_vc
-        test_spada_lower)
+        test_spada_lower test_spada_wave2_soundness)
  (modules test_spada_parse test_spada_check test_spada_flow test_spada_vc
-          test_spada_lower)
+          test_spada_lower test_spada_wave2_soundness)
  (libraries cabol.spada cabol.backend cabol.common cabol.kernel cabol.uplc
    ounit2 unix zarith yojson)
  (deps
