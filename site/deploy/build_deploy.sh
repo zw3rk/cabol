@@ -20,6 +20,8 @@ for f in index.html favicon.svg favicon-32x32.png apple-touch-icon.png midnight-
   cp "$REPO_ROOT/site/$f" "$MAIN_PUBLIC/$f"
 done
 printf 'User-agent: *\nAllow: /\n' > "$MAIN_PUBLIC/robots.txt"
+cp "$SCRIPT_DIR/_headers.shared" "$MAIN_PUBLIC/_headers"
+printf '/favicon.ico /favicon-32x32.png 200\n' > "$MAIN_PUBLIC/_redirects"
 if [ -d "$REPO_ROOT/site/fonts" ]; then
   mkdir -p "$MAIN_PUBLIC/fonts"
   cp -R "$REPO_ROOT/site/fonts/." "$MAIN_PUBLIC/fonts/"
@@ -95,6 +97,8 @@ for f in favicon-32x32.png apple-touch-icon.png og-image.png; do
   cp "$REPO_ROOT/site/$f" "$TURBO_PUBLIC/$f"
 done
 printf 'User-agent: *\nAllow: /\n' > "$TURBO_PUBLIC/robots.txt"
+cp "$SCRIPT_DIR/_headers.shared" "$TURBO_PUBLIC/_headers"
+printf '/favicon.ico /favicon-32x32.png 200\n/turbo.wasm /turbo_c.wasm 200\n' > "$TURBO_PUBLIC/_redirects"
 printf 'staged turbo site -> %s\n' "$TURBO_PUBLIC"
 
 for required in \
