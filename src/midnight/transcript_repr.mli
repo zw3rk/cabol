@@ -51,10 +51,9 @@ type op =
   | Size
   | Eq
   | Noop of int
-      (** Counted no-op padding in gathered transcripts. Counts must be
-          positive; [of_json] and [validate_transcript_for_ledger_v9]
-          reject [n <= 0] as non-normalized in ledger-v9. Noops carry no
-          field payload in [encode]. *)
+      (** Counted no-op padding in gathered transcripts. Real ledger-v9:
+          [encode] emits exactly [n] zero fields; [n = 0] is accepted and
+          encodes to nothing. Only [n < 0] is rejected. *)
 
 (** [value_fields v] starts with the atom count, then all byte-width tags,
     then all payload fields. Each payload is split into 31-byte chunks
@@ -114,7 +113,7 @@ val member_program :
     [dup/idx/push/popeq/ins/noop] objects plus the bare string ops
     [member/size/eq]. Rejects (as [Error] with the op named): the
     unsupported [ckpt] op, unknown bare strings, malformed shapes, and a
-    non-positive [noop] count. With [ledger_v9:true], the parsed program
+    negative [noop] count. With [ledger_v9:true], the parsed program
     must additionally satisfy [validate_transcript_for_ledger_v9]. *)
 val of_json : ?ledger_v9:bool -> Yojson.Safe.t -> (op list, string) result
 
@@ -132,8 +131,8 @@ val public_inputs_len : op list -> int
     Raises [Invalid_argument] on excess. *)
 val check_public_inputs_limit : op list -> unit
 
-(** A zero (or negative) [Noop] count is rejected as non-normalized in
-    ledger-v9. Raises [Invalid_argument] on [count <= 0]. *)
+(** A negative [Noop] count is out of range (upstream [n] is [u32]).
+    Raises [Invalid_argument] on [count < 0]; zero is accepted. *)
 val check_noop_count : int -> unit
 
 (** Array type bound: lengths over 16 are rejected per onchain-runtime

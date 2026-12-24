@@ -5861,7 +5861,12 @@ type constant_wire_mode = Bind_constant | Bind_seed | Bind_skip
 
 let constant_wire_mode circuit (wire : wire) =
   match wire.role with
-  | Some Constant -> Bind_constant
+  (* Wave 1B D3: a Constant-role wire with a producer must never be
+     bound to its VALUE initializer — the producer's value wins.
+     Producer-less constants bind as before. *)
+  | Some Constant ->
+      if wire_producers circuit wire.wire_id = [] then Bind_constant
+      else Bind_skip
   | Some Working -> (
       match wire.constant_value with
       | None -> Bind_skip
@@ -6334,7 +6339,8 @@ let lower_conditional_instruction ctx circuit instruction =
                           match wire_by_id_tables (dependency_tables circuit) wire_id with
                           | Some wire
                             when wire.role = Some Constant
-                                 && wire.typ = Some typ ->
+                                 && wire.typ = Some typ
+                                 && wire_producers circuit wire.wire_id = [] ->
                               parse_byte_constant ~expected_width:width
                                 wire.constant_value
                           | _ -> (
@@ -7346,7 +7352,8 @@ let emit_constant_fixed_bytes_slice_from_decl ctx circuit instruction
   | Some source_type -> (
       match wire_by_id_tables (dependency_tables circuit) source_wire_id with
       | Some wire
-        when wire.role = Some Constant && wire.typ = Some source_type -> (
+        when wire.role = Some Constant && wire.typ = Some source_type
+             && wire_producers circuit wire.wire_id = [] -> (
           match parse_byte_constant ~expected_width:source_width wire.constant_value with
           | Error _ -> false
           | Ok bytes ->
@@ -7559,7 +7566,8 @@ let compile_time_fixed_bytes_for_wire ctx circuit wire_id typ =
           | None -> (
               match wire_by_id_tables (dependency_tables circuit) wire_id with
               | Some wire
-                when wire.role = Some Constant && wire.typ = Some typ ->
+                when wire.role = Some Constant && wire.typ = Some typ
+                     && wire_producers circuit wire.wire_id = [] ->
                   parse_byte_constant ~expected_width:width wire.constant_value
               | _ -> (
                   match literal_instruction_for_output circuit wire_id with

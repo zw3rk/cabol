@@ -2106,7 +2106,7 @@ let expression_context ir ~circuit_name ~circuit_source_name
 (* Names written more than once in a circuit body (R7: unrolled loop state).
    Write inventory mirrors the valueWrites conventions of operation_json:
    Assign targets, MapInsert map names, HostCall returning names. *)
-let multi_assigned_names body =
+let assigned_name_counts body =
   let counts = Hashtbl.create 16 in
   let bump name =
     Hashtbl.replace counts name
@@ -2123,11 +2123,43 @@ let multi_assigned_names body =
     | Display _ | Return _ | Reject _ | ExitCircuit _ -> ()
   in
   List.iter walk body;
+  counts
+
+let multi_assigned_names body =
   let multi = Hashtbl.create 16 in
   Hashtbl.iter
     (fun name count -> if count > 1 then Hashtbl.add multi name ())
-    counts;
+    (assigned_name_counts body);
   multi
+
+(* Any write at all (Wave 1B D3): a VALUE-seeded name with even one
+   producer — conditional or not — reads the producer's value after
+   the write, never the stale VALUE initializer. *)
+let assigned_names body =
+  let assigned = Hashtbl.create 16 in
+  Hashtbl.iter (fun name _ -> Hashtbl.add assigned name ())
+    (assigned_name_counts body);
+  assigned
+
+(* Names that need generation stamps / version threading (Wave 1B D3):
+   multi-assigned names, plus VALUE-seeded Working names with at
+   least one write. The VALUE initializer is version 0 (the seed);
+   the single producer mints version 1, so reads before the write
+   observe the seed and reads after observe the produced value —
+   exactly the FU1 seed split, extended from >=2 writes to
+   seed+1 write. *)
+let versioned_names ir body =
+  let names = multi_assigned_names body in
+  let seeded =
+    ir.declarations
+    |> List.filter (fun (d : declaration) ->
+           d.storage = Working && d.value <> None)
+  in
+  seeded
+  |> List.iter (fun (d : declaration) ->
+         if Hashtbl.mem (assigned_names body) d.compact_name then
+           Hashtbl.replace names d.compact_name ());
+  names
 
 let target_typed_data_constr_bytes expr =
   match parse_data_constr_call expr.compact with
@@ -3555,27 +3587,26 @@ let public_arg_names (circuit : circuit) =
          Hashtbl.replace names decl.compact_name ());
   names
 
-(* R7-FOLLOWUP: a Working name carrying an initial value is "constant"
-   only while never reassigned. Multi-assigned names (the D1 inventory:
-   two or more writes under valueWrites conventions) are "working" —
-   the initial value seeds version 0, it is not the value. Public args
-   keep "public-input" (checked first; the exec line matches them
-   singleton by name+role). Single-assigned names keep "constant":
-   one producer plus the initial seed is sound, and it keeps circuits
-   without reassignment byte-identical. *)
-let role_for_value public_names multi_names constant_value
+(* R7-FOLLOWUP + Wave 1B D3: a Working name carrying an initial value
+   is "constant" only while NEVER written. Any producer — single or
+   multi, conditional or not — makes it "working": reads after the
+   write observe the produced value, and the VALUE initializer is
+   only a version-0 seed (see the emitter's Bind_seed path), never a
+   substitute for the wire's value. Public args keep "public-input"
+   (checked first; the exec line matches them singleton by name+role). *)
+let role_for_value public_names assigned_names constant_value
     (decl : declaration) =
   if Hashtbl.mem public_names decl.compact_name then "public-input"
   else
     match decl.storage with
     | Working -> (
         match constant_value with
-        | Some _ when not (Hashtbl.mem multi_names decl.compact_name) ->
+        | Some _ when not (Hashtbl.mem assigned_names decl.compact_name) ->
             "constant"
         | _ -> "working")
     | Ledger | Witness | Linkage -> storage_to_string decl.storage
 
-let value_json ir public_names multi_names (decl : declaration) =
+let value_json ir public_names assigned_names (decl : declaration) =
   let constant_value = Compact_gen.compact_value_for_decl ir decl in
   let vector_element_type =
     vector_element_type decl.value_type.compact_type
@@ -3599,7 +3630,7 @@ let value_json ir public_names multi_names (decl : declaration) =
         | None -> `Null );
       ("storage", `String (storage_to_string decl.storage));
       ( "role",
-        `String (role_for_value public_names multi_names constant_value decl)
+        `String (role_for_value public_names assigned_names constant_value decl)
       );
       ( "constantValue",
         match constant_value with None -> `Null | Some value -> `String value
@@ -3621,7 +3652,7 @@ let synthetic_value_entry_json entry =
 
 let value_table_json ir (circuit : circuit) =
   let public_names = public_arg_names circuit in
-  let multi_names = multi_assigned_names circuit.body in
+  let assigned_names = assigned_names circuit.body in
   let declarations =
     unique_declarations_by_compact (circuit.public_args @ ir.declarations)
   in
@@ -3649,7 +3680,7 @@ let value_table_json ir (circuit : circuit) =
              true))
     |> List.map synthetic_value_entry_json
   in
-  List.map (value_json ir public_names multi_names) declarations
+  List.map (value_json ir public_names assigned_names) declarations
   @ synthetic_values
 
 let build_value_lookup values =
@@ -3830,7 +3861,7 @@ let circuit_plan_json ir (circuit : circuit) =
   in
   Hashtbl.iter
     (fun name () -> Hashtbl.add ctx.multi_names name ())
-    (multi_assigned_names circuit.body);
+    (versioned_names ir circuit.body);
   let rec collect_rmw_maps = function
     | MapInsert { map_name; operation; _ }
       when map_write_operation_is_read_modify operation ->

@@ -20,9 +20,9 @@ type op =
   | Ins of { cached : bool; n : int }
   | Size
   | Eq
-  (* A counted no-op padding entry in gathered transcripts. Counts must be
-     positive: a zero (or negative) count is rejected as non-normalized in
-     ledger-v9. Noops carry no field payload (see encode_op). *)
+  (* A counted no-op padding entry in gathered transcripts. Its field
+     representation is exactly n zero fields; n = 0 encodes to nothing
+     (see encode_op). *)
   | Noop of int
 
 (* ------------------------------------------------------------------ *)
@@ -98,12 +98,14 @@ let check_range what low high v =
   if v < low || v > high then
     invalid "transcript: %s %d out of range [%d, %d]" what v low high
 
-(* A zero-count Noop is rejected as non-normalized in ledger-v9
-   (onchain-vm 4.0.1 Security section). *)
+(* Real ledger-v9 (onchain-vm 4.0.1 ops.rs): Op::Noop { n: u32 } has
+   FieldRepr = exactly n zero fields and field_size = n; n = 0 is
+   accepted (upstream test noop_field_repr_is_n_zeros_across_chunk_boundaries
+   covers 0, 1, 255, 256, 257, 513). Only a negative count — impossible
+   for the u32 upstream — is rejected here. (Wave 1B D5, Owner 3A.) *)
 let check_noop_count count =
-  if count <= 0 then
-    invalid
-      "transcript: noop %d is rejected as non-normalized in ledger-v9" count
+  if count < 0 then
+    invalid "transcript: noop %d is out of range (negative count)" count
 
 (* Key::Stack is -1 in the selected scalar field (upstream ops.rs). *)
 let path_entry_fields = function
@@ -133,12 +135,11 @@ let encode_op = function
       [ Z.of_int ((if cached then 0xa0 else 0x90) + n) ]
   | Size -> [ Z.of_int 0x04 ]
   | Eq -> [ Z.of_int 0x02 ]
-  (* Noops are validation-only padding: the count must be positive (a zero
-     count is non-normalized in ledger-v9) and a noop contributes no
-     public-input fields. *)
+  (* Noop { n } contributes exactly n zero fields (upstream FieldRepr
+     writes n zeros in chunks; field_size = n). *)
   | Noop n ->
       check_noop_count n;
-      []
+      List.init n (fun _ -> Z.zero)
 
 let encode ops = List.concat_map encode_op ops
 
@@ -405,7 +406,7 @@ let json_op json =
    variants, and the 4.0.0/4.0.1 bounds on dup/swap/ins and idx path
    length are the ones enforced by encode_op. What v9 adds on top is
    collected here: canonical-field enforcement (InvalidBuiltinDecode),
-   noop-0 rejection, the 65536 public-input backstop (TooManyPublicInputs),
+   the 65536 public-input backstop (TooManyPublicInputs),
    the array type bound, v9 tag helpers, and the value-only commitment
    digest mode. *)
 
@@ -456,9 +457,14 @@ let validate_canonical_op = function
 
 (* Raw canonical check (InvalidBuiltinDecode) over an aligned value's
    full-width leaf magnitudes, before any chunking or modular reduction.
-   The 31-byte chunk fields checked by validate_canonical_op are always
-   below the modulus; a multi-byte leaf (e.g. a 32-byte key) is only
-   caught here, on its whole magnitude. *)
+   Wave 1B D4 (Owner Decision 2A): only a leaf that IS a single field
+   element (width <= 31 bytes, so its whole magnitude is the field
+   element) is checked < r here. Wider atoms (e.g. Bytes<32>) are
+   byte strings, not scalars: real ledger-v9 / compactc splits them
+   into 1+31-byte chunks, each chunk field is checked < r by
+   validate_canonical_op, and ~55% of random 32-byte values (whole
+   magnitude >= r) are perfectly valid. Checking the whole 32-byte
+   magnitude against r falsely rejected them. *)
 let validate_canonical_aligned_value_raw (v : aligned_value) =
   if List.length v.leaves <> List.length v.atoms then
     invalid "transcript: aligned value has %d leaves but %d atoms"
@@ -466,13 +472,14 @@ let validate_canonical_aligned_value_raw (v : aligned_value) =
   else
     List.iter
       (fun (leaf, Bytes width) ->
-        let magnitude = z_le leaf in
-        (try validate_canonical_field_z magnitude
-         with Invalid_argument _ ->
-           invalid
-             "transcript: non-canonical %d-byte leaf magnitude rejected \
-              (InvalidBuiltinDecode)"
-             width))
+        if width <= chunk_bytes then
+          let magnitude = z_le leaf in
+          (try validate_canonical_field_z magnitude
+           with Invalid_argument _ ->
+             invalid
+               "transcript: non-canonical %d-byte leaf magnitude rejected \
+                (InvalidBuiltinDecode)"
+               width))
       (List.combine v.leaves v.atoms)
 
 let validate_canonical_op_raw = function

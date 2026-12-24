@@ -2173,17 +2173,20 @@ let test_v9_map_key_gate _ =
 (* ------------------------------------------------------------------ *)
 
 let test_noop_rejection _ =
+  (* Wave 1B D5 (Owner 3A): real ledger-v9 accepts Noop 0 (n zeros);
+     only negative counts are out of range. *)
   let module T = Cabol_midnight.Transcript_repr in
+  T.check_noop_count 0;
+  T.check_noop_count 1;
+  T.check_noop_count 16;
   (match
     (try
-       T.check_noop_count 0;
+       T.check_noop_count (-1);
        None
      with Invalid_argument detail -> Some detail)
    with
-  | None -> assert_failure "noop 0 must be rejected as non-normalized"
-  | Some _ -> ());
-  T.check_noop_count 1;
-  T.check_noop_count 16
+  | None -> assert_failure "noop -1 must be rejected"
+  | Some _ -> ())
 
 let test_canonical_field _ =
   let module T = Cabol_midnight.Transcript_repr in
@@ -2315,14 +2318,17 @@ let test_transcript_v9_of_json _ =
     | Ok ops -> `Ok ops
     | Error detail -> `Error detail
   in
-  (* {"noop": 0} is rejected at parse time in both modes. *)
+  (* {"noop": 0} is accepted in both modes (real ledger-v9: 0 zeros). *)
   let noop n = `List [ `Assoc [ ("noop", `Int n) ] ] in
   (match T.of_json (noop 0) with
-  | Ok _ -> assert_failure "noop 0 parses in default mode"
-  | Error _ -> ());
+  | Ok [ T.Noop 0 ] -> ()
+  | _ -> assert_failure "noop 0 parses in default mode");
   (match parse_v9 (noop 0) with
-  | `Ok _ -> assert_failure "noop 0 parses in v9 mode"
-  | `Error _ -> ());
+  | `Ok [ T.Noop 0 ] -> ()
+  | _ -> assert_failure "noop 0 accepted in v9 mode");
+  (match T.of_json (noop (-1)) with
+  | Error _ -> ()
+  | Ok _ -> assert_failure "noop -1 parses");
   (* A positive count parses, and v9 accepts it. *)
   (match T.of_json (noop 5) with
   | Ok [ T.Noop 5 ] -> ()
@@ -2334,8 +2340,10 @@ let test_transcript_v9_of_json _ =
   (match T.of_json (`List [ `Assoc [ ("noop", `String "x") ] ]) with
   | Ok _ -> assert_failure "non-int noop parses"
   | Error _ -> ());
-  (* A 32-byte 0xff leaf (>= modulus) parses by default but is rejected
-     in v9 as non-canonical (InvalidBuiltinDecode). *)
+  (* Wave 1B D4 (Owner 2A): a 32-byte 0xff leaf is a valid Bytes<32>
+     byte string (<= 31-byte chunks are the field elements), so v9
+     accepts it; a 33-byte leaf in a Bytes<32> atom does not fit and
+     is rejected. *)
   let atom length =
     `Assoc
       [
@@ -2361,7 +2369,11 @@ let test_transcript_v9_of_json _ =
   | Ok _ -> ()
   | Error detail -> assert_failure ("default accepts raw magnitudes: " ^ detail));
   (match parse_v9 big_push with
-  | `Ok _ -> assert_failure "non-canonical leaf accepted in v9 mode"
+  | `Ok _ -> ()
+  | `Error detail -> assert_failure ("Bytes<32> 0xff passes v9: " ^ detail));
+  let overwide_push = push [ leaf (List.init 33 (fun _ -> 255)) ] [ atom 32 ] in
+  (match parse_v9 overwide_push with
+  | `Ok _ -> assert_failure "33-byte leaf in Bytes<32> accepted in v9 mode"
   | `Error _ -> ());
   (* A canonical small leaf passes in both modes. *)
   let small_push = push [ leaf [ 7 ] ] [ atom 1 ] in
@@ -2412,7 +2424,9 @@ let test_backend_v9_replay _ =
   let aligned leaves atoms =
     `Assoc [ ("value", `List leaves); ("alignment", `List atoms) ]
   in
-  let big_key = aligned [ leaf (List.init 32 (fun _ -> 255)) ] [ atom 32 ] in
+  (* 32-byte magnitude in a Bytes<31> atom: the whole-magnitude field
+     element is >= r, genuinely non-canonical (Wave 1B D4). *)
+  let big_key = aligned [ leaf (List.init 32 (fun _ -> 255)) ] [ atom 31 ] in
   let stack_entry = `Assoc [ ("tag", `String "stack") ] in
   let value_entry v = `Assoc [ ("tag", `String "value"); ("value", v) ] in
   let program =
@@ -2479,12 +2493,25 @@ let test_backend_v9_replay _ =
   assert_bool "v9 parse fails the row"
     (has_code "official-proof-runner-replay-transcript-ops-malformed"
        failures_v9);
-  (* Row level: the parsed program fails v9 conformance with its own code,
-     while the default line reports no conformance failure. *)
+  (* Row level: a parsed program that still encodes but violates the
+     v9 array bound (17 atoms > 16) fails v9 conformance with its own
+     code, while the default line reports no conformance failure.
+     (Wave 1B D4: the overwide key above now fails encodability at parse
+     level instead, so the row-level conformance seam uses the array
+     bound, which encodability does not check.) *)
+  let module T = Cabol_midnight.Transcript_repr in
   let ops =
-    match parsed_v2 with
-    | Some [ Ok ops ] -> ops
-    | _ -> assert_failure "unreachable"
+    [
+      T.Push
+        {
+          storage = false;
+          value =
+            {
+              T.leaves = List.init 17 (fun _ -> [ 0 ]);
+              atoms = List.init 17 (fun _ -> T.Bytes 1);
+            };
+        };
+    ]
   in
   let fail_row name code = name ^ ":" ^ code in
   let _, failures_default =
@@ -3071,6 +3098,286 @@ let test_v3_lifecycle_3x_keygen _ =
                   '\x00' bytes.[String.length tag]))
             result.L.artifacts))
 
+(* ------------------------------------------------------------------ *)
+(* Wave 1B: conditional static-state leak, 63-bit fold wrap, ZKIR     *)
+(* single-write VALUE staleness, Bytes<32> canonicalization, Noop.    *)
+(* ------------------------------------------------------------------ *)
+
+let wave1b_program stmts =
+  Printf.sprintf
+    {|IDENTIFICATION DIVISION.
+CONTRACT-ID. WAVE1B-PROBE.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 EX PIC 9(4) VALUE 7.
+01 WHY PIC 9(4) VALUE 0.
+01 VEE PIC 9(4) VALUE 5.
+
+LINKAGE SECTION.
+01 RUN-INPUTS.
+   05 COND-FLAG PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING COND-FLAG.
+    %s
+    GOBACK RETURNING WHY.
+
+END CONTRACT WAVE1B-PROBE.
+|} stmts
+
+let wave1b_contains haystack needle =
+  try
+    ignore (Str.search_forward (Str.regexp_string needle) haystack 0);
+    true
+  with Not_found -> false
+
+let wave1b_ir stmts =
+  let program =
+    parse_source ~filename:"wave1b.cabol" (wave1b_program stmts)
+  in
+  Cabol_midnight.Midnight_ir.lower_program program
+
+let wave1b_assign_source_compact ir target_compact =
+  let module M = Cabol_midnight.Midnight_ir in
+  let rec find_in stmts =
+    match stmts with
+    | [] -> None
+    | M.Assign { target; source; _ } :: rest ->
+        if String.equal target.compact target_compact then
+          Some source.compact
+        else find_in rest
+    | M.If { then_body; else_body; _ } :: rest -> (
+        match find_in then_body with
+        | Some _ as hit -> hit
+        | None -> (
+            match find_in else_body with Some _ as hit -> hit | None -> find_in rest))
+    | _ :: rest -> find_in rest
+  in
+  match ir.M.circuits with
+  | circuit :: _ -> (
+      match find_in circuit.M.body with
+      | Some compact -> compact
+      | None -> assert_failure ("no assign to " ^ target_compact))
+  | [] -> assert_failure "no circuits"
+
+let test_wave1b_conditional_static_leak _ =
+  (* -: conditional MOVE must not fold into the post-IF COMPUTE. *)
+  let ir =
+    wave1b_ir
+      {|    IF COND-FLAG = 1
+        MOVE 99 TO EX
+    END-IF
+    COMPUTE WHY = EX + 1|}
+  in
+  let compact = wave1b_assign_source_compact ir "why" in
+  assert_bool
+    (Printf.sprintf "conditional MOVE 99 must not fold to 100 (got %s)" compact)
+    (not (String.equal compact "100"));
+  assert_bool ("post-IF COMPUTE must read ex at runtime (got " ^ compact ^ ")")
+    (wave1b_contains compact "ex");
+  (* +: straight-line MOVE still folds cleanly. *)
+  let ir =
+    wave1b_ir {|    MOVE 99 TO EX
+    COMPUTE WHY = EX + 1|}
+  in
+  assert_equal ~msg:"straight-line MOVE folds" "100"
+    (wave1b_assign_source_compact ir "why");
+  (* reg: identical values in both branches may stay folded. *)
+  let ir =
+    wave1b_ir
+      {|    IF COND-FLAG = 1
+        MOVE 99 TO EX
+    ELSE
+        MOVE 99 TO EX
+    END-IF
+    COMPUTE WHY = EX + 1|}
+  in
+  assert_equal ~msg:"both branches agree: fold stays sound" "100"
+    (wave1b_assign_source_compact ir "why");
+  (* reg: THEN value must not leak into ELSE or past differing branches. *)
+  let ir =
+    wave1b_ir
+      {|    IF COND-FLAG = 1
+        MOVE 99 TO EX
+    ELSE
+        MOVE 5 TO EX
+    END-IF
+    COMPUTE WHY = EX + 1|}
+  in
+  let compact = wave1b_assign_source_compact ir "why" in
+  assert_bool ("differing branches must not fold (got " ^ compact ^ ")")
+    (not (String.equal compact "100") && not (String.equal compact "6"))
+
+let test_wave1b_fold_overflow _ =
+  (* +: in-range arithmetic still folds identically. *)
+  let ir = wave1b_ir {|    MOVE 41 TO EX
+    COMPUTE WHY = EX + 1|} in
+  assert_equal ~msg:"in-range folds" "42"
+    (wave1b_assign_source_compact ir "why");
+  (* -: 2^62-1 + 1 must not wrap to a negative OCaml int. *)
+  let ir =
+    wave1b_ir {|    MOVE 4611686018427387903 TO EX
+    COMPUTE WHY = EX + 1|}
+  in
+  let compact = wave1b_assign_source_compact ir "why" in
+  assert_bool
+    (Printf.sprintf "max_int+1 must not wrap (got %s)" compact)
+    (not (String.equal compact (string_of_int (-4611686018427387904))));
+  assert_bool ("overflow folds deferred to checked runtime op (got " ^ compact ^ ")")
+    (wave1b_contains compact "ex"
+    || wave1b_contains compact "4611686018427387903");
+  (* reg: overflowing multiply must not fold to a wrapped negative. *)
+  let ir =
+    wave1b_ir {|    MOVE 3037000500 TO EX
+    COMPUTE WHY = EX * EX|}
+  in
+  let compact = wave1b_assign_source_compact ir "why" in
+  assert_bool
+    (Printf.sprintf "overflow multiply must not wrap-fold (got %s)" compact)
+    (wave1b_contains compact "*"
+     || wave1b_contains compact "ex")
+
+let test_wave1b_value_clause_staleness _ =
+  let role_of ir compact =
+    let plan =
+      Yojson.Safe.from_string (Cabol_midnight.Direct_zkir_plan.render ir)
+    in
+    let circuits = json_list (json_field "circuits" plan) in
+    let values =
+      match circuits with
+      | circuit :: _ -> json_list (json_field "values" circuit)
+      | [] -> assert_failure "no plan circuits"
+    in
+    match
+      List.find_opt
+        (fun v -> String.equal (json_string (json_field "compactName" v)) compact)
+        values
+    with
+    | Some v -> json_string (json_field "role" v)
+    | None -> assert_failure ("no value row " ^ compact)
+  in
+  (* +: a never-written VALUE variable stays a constant. *)
+  let ir =
+    wave1b_ir {|    COMPUTE WHY = VEE + 1|}
+  in
+  assert_equal ~msg:"read-only VALUE stays constant" "constant" (role_of ir "vee");
+  (* -: a VALUE variable written before read is working, not constant. *)
+  let ir =
+    wave1b_ir {|    MOVE 7 TO VEE
+    COMPUTE WHY = VEE + 1|}
+  in
+  assert_equal ~msg:"written VALUE is working" "working" (role_of ir "vee");
+  (* -: a conditionally written VALUE variable is working, not constant. *)
+  let ir =
+    wave1b_ir
+      {|    IF COND-FLAG = 1
+        MOVE 7 TO VEE
+    END-IF
+    COMPUTE WHY = VEE + 1|}
+  in
+  assert_equal ~msg:"conditionally written VALUE is working" "working"
+    (role_of ir "vee")
+
+let test_wave1b_bytes32_canonical _ =
+  let module T = Cabol_midnight.Transcript_repr in
+  let atom length =
+    `Assoc
+      [
+        ("tag", `String "atom");
+        ("value", `Assoc [ ("tag", `String "bytes"); ("length", `Int length) ]);
+      ]
+  in
+  let leaf bytes = `List (List.map (fun b -> `Int b) bytes) in
+  let push leaves atoms =
+    `List
+      [
+        `Assoc
+          [
+            ( "push",
+              `Assoc
+                [
+                  ("storage", `Bool false);
+                  ( "value",
+                    `Assoc
+                      [
+                        ("tag", `String "cell");
+                        ( "content",
+                          `Assoc
+                            [
+                              ("value", `List leaves);
+                              ("alignment", `List atoms);
+                            ] );
+                      ] );
+                ] );
+          ];
+      ]
+  in
+  (* +: 0xff..ff Bytes<32> (>= modulus as a whole) is a valid byte value:
+     only its 1+31-byte chunks are field elements, and they are < r. *)
+  let big_push = push [ leaf (List.init 32 (fun _ -> 255)) ] [ atom 32 ] in
+  (match T.of_json ~ledger_v9:true big_push with
+  | Ok _ -> ()
+  | Error detail ->
+      assert_failure ("Bytes<32> 0xff must pass v9: " ^ detail));
+  (* +: a high-MSB hash-like Bytes<32> also passes. *)
+  let hash_push =
+    push
+      [ leaf (List.init 32 (fun i -> if i = 31 then 0xff else i * 3 mod 256)) ]
+      [ atom 32 ]
+  in
+  (match T.of_json ~ledger_v9:true hash_push with
+  | Ok _ -> ()
+  | Error detail -> assert_failure ("high-MSB Bytes<32> must pass v9: " ^ detail));
+  (* -: a true field element >= r is still rejected. *)
+  let modulus = Z.of_string Cabol_midnight.Field_policy.modulus in
+  assert_invalid_arg ~msg:"field element == modulus rejected"
+    (fun () -> T.validate_canonical_field_z modulus);
+  (* -: a leaf that does not fit its atom width is still rejected. *)
+  let overwide_push = push [ leaf (List.init 33 (fun _ -> 255)) ] [ atom 32 ] in
+  (match T.of_json ~ledger_v9:true overwide_push with
+  | Ok _ -> assert_failure "33-byte leaf in Bytes<32> must be rejected in v9"
+  | Error _ -> ());
+  (* reg: chunked encoding round-trips the 0xff Bytes<32> magnitude. *)
+  let value : T.aligned_value =
+    { leaves = [ List.init 32 (fun _ -> 255) ]; atoms = [ T.Bytes 32 ] }
+  in
+  let fields = T.value_fields value in
+  assert_equal ~msg:"Bytes<32> chunks to two fields" 4 (List.length fields);
+  List.iter T.validate_canonical_field_z fields
+
+let test_wave1b_noop_encoding _ =
+  let module T = Cabol_midnight.Transcript_repr in
+  (* Real ledger-v9 (onchain-vm 4.0.1 ops.rs FieldRepr): Noop{n} is
+     exactly n zero fields; n=0 encodes to nothing and is accepted. *)
+  assert_equal ~msg:"noop 0 encodes empty" [] (T.encode [ T.Noop 0 ]);
+  assert_equal ~msg:"noop 1" [ Z.zero ] (T.encode [ T.Noop 1 ]);
+  assert_equal ~msg:"noop 3" [ Z.zero; Z.zero; Z.zero ] (T.encode [ T.Noop 3 ]);
+  let big = T.encode [ T.Noop 257 ] in
+  assert_equal ~msg:"noop 257 length" 257 (List.length big);
+  assert_bool "noop 257 all zero" (List.for_all (Z.equal Z.zero) big);
+  assert_equal ~msg:"public_inputs_len counts noop zeros" 5
+    (T.public_inputs_len [ T.Noop 5 ]);
+  T.check_noop_count 0;
+  assert_invalid_arg ~msg:"negative noop rejected"
+    (fun () -> T.check_noop_count (-1));
+  assert_invalid_arg ~msg:"negative noop encode rejected"
+    (fun () -> ignore (T.encode [ T.Noop (-2) ]));
+  let noop_json n = `List [ `Assoc [ ("noop", `Int n) ] ] in
+  (match T.of_json (noop_json 0) with
+  | Ok [ T.Noop 0 ] -> ()
+  | _ -> assert_failure "noop 0 parses by default");
+  (match T.of_json ~ledger_v9:true (noop_json 0) with
+  | Ok [ T.Noop 0 ] -> ()
+  | _ -> assert_failure "noop 0 accepted in v9");
+  (match T.of_json ~ledger_v9:true (noop_json (-1)) with
+  | Error _ -> ()
+  | Ok _ -> assert_failure "noop -1 rejected")
+
 let suite =
   "midnight-zkir-v3-ledger-v9"
   >::: [
@@ -3120,6 +3427,11 @@ let suite =
         "v3-binary-authentic" >:: test_v3_binary_authentic;
         "v3-lifecycle-2x-fail-closed" >:: test_v3_lifecycle_2x_fail_closed;
         "v3-lifecycle-3x-keygen" >:: test_v3_lifecycle_3x_keygen;
+        "wave1b-conditional-static-leak" >:: test_wave1b_conditional_static_leak;
+        "wave1b-fold-overflow" >:: test_wave1b_fold_overflow;
+        "wave1b-value-clause-staleness" >:: test_wave1b_value_clause_staleness;
+        "wave1b-bytes32-canonical" >:: test_wave1b_bytes32_canonical;
+        "wave1b-noop-encoding" >:: test_wave1b_noop_encoding;
       ]
 
 let () = run_test_tt_main suite

@@ -283,6 +283,17 @@ let version_inventory_of_circuit circuit values =
     map_handles;
   Hashtbl.iter
     (fun name () ->
+      (* Wave 1B D3: a "constant"-role row with any writer is stale by
+         construction — the VALUE initializer must never stand in for
+         the produced value. The plan now emits "working" for written
+         VALUE names; block the inconsistent shape fail-closed. *)
+      (match Hashtbl.find_opt base_rows name with
+      | Some row
+        when String.equal
+               (Option.value (assoc_string "role" row) ~default:"")
+               "constant" ->
+          block name "constant-with-writer"
+      | _ -> ());
       let top = Hashtbl.find_opt top_writes name |> Option.value ~default:0 in
       let nested =
         Hashtbl.find_opt nested_writes name |> Option.value ~default:0
@@ -290,7 +301,23 @@ let version_inventory_of_circuit circuit values =
       let map_count =
         Hashtbl.find_opt map_handles name |> Option.value ~default:0
       in
-      if top + nested + map_count >= 2 then
+      (* Wave 1B D3: a VALUE seed is version 0. A Working name with a
+         constantValue seed and one top-level write therefore has two
+         versions (seed + produced) and versions exactly like a
+         twice-assigned name; a branch-nested seeded write stays
+         blocked fail-closed below. Map handles are excluded (their
+         ledger seed follows the M2b path). *)
+      let seeded =
+        map_count = 0
+        && (match Hashtbl.find_opt base_rows name with
+            | Some row -> (
+                match assoc "constantValue" row with
+                | Some (`String _) -> true
+                | _ -> false)
+            | None -> false)
+      in
+      let seeded_count = if seeded then 1 else 0 in
+      if top + nested + map_count + seeded_count >= 2 then
         if map_count > 0 then (
           (* M2b BUG-1 (official-duplicate-output-wire): a map-insert
              target written only by top-level inserts versions like an

@@ -70720,13 +70720,15 @@ let test_midnight_exec_stale_dup_fires _ =
     | Some (`String wire) -> wire
     | _ -> assert_failure "replacing return lacks a wire"
   in
-  let fresh_suffix = "_dup_" in
-  assert_bool ("return reads a stale-value duplicate, got " ^ wire)
-    (count_occurrences fresh_suffix wire = 1);
-  let base = String.sub wire 0 (String.index wire '_') in
-  assert_bool "the original base wire remains declared" (List.mem base ids);
-  assert_bool "fresh duplicate is distinct from its original wire" (wire <> base);
-  assert_equal ~msg:"fresh duplicate wire has one declaration" 1
+  (* Wave 1B D3: TARGET-TEXT (VALUE seed + one INSPECT write) now
+     versions in the wire program (seed v0, produced v1), so the
+     return reads the produced wire directly instead of a stale-dup
+     re-emission. The freshness property is unchanged: the return
+     wire is the post-assign wire, distinct from every seed wire. *)
+  assert_bool ("return reads the produced (non-dup) wire, got " ^ wire)
+    (count_occurrences "_dup_" wire = 0);
+  assert_bool "return wire is declared" (List.mem wire ids);
+  assert_equal ~msg:"return wire has one declaration" 1
     (List.length (List.filter ((=) wire) ids));
   (match Sys.command "command -v node >/dev/null 2>&1" with
   | 0 -> ()
@@ -70798,14 +70800,14 @@ export { evalExpr, mapInitProgram, mapReadProgram, mapInsertProgram, readProgram
             assert_equal ~msg:"R7 replacing result matches its post-assign value"
               (exec_json_string "expected" row) (exec_json_string "actual" row)) results))
 
-(* Executor-template validation accepts the pinned stale-dup wire shape:
-   the replacing return reads "wire-0028_dup_1" (the emitter's dup form,
-   dup_emitted_row renders "<wire>_dup_<n>"). The validator additionally
-   hardens the "<base>#<n>" shape: a numeric suffix validates, while
-   anything outside "<base>#<n>" still refuses, so a non-numeric suffix
-   fails here. Both replacements anchor on the actually-emitted dup wire;
-   replacing a literal that never occurs would be a silent no-op and make
-   the negative check vacuous. *)
+(* Executor-template validation accepts the pinned wire shapes.
+   Wave 1B D3: the replacing return now reads the versioned produced
+   wire "wire-0015" directly (seed+write versioning supersedes the
+   old stale-dup re-emission "wire-0028_dup_1"). The validator's dup
+   ("<wire>_dup_<n>") and "<base>#<n>" shapes are exercised by
+   anchored renames of that emitted wire; replacing a literal that
+   never occurs would be a silent no-op and make the negative check
+   vacuous, so the anchor is asserted present first. *)
 let test_midnight_template_accepts_stale_dup_wire _ =
   let program =
     parse_midnight_golden "r7_inspect_replacing" "r7_inspect_replacing.cabol"
@@ -70821,17 +70823,29 @@ let test_midnight_template_accepts_stale_dup_wire _ =
    | Ok _ -> ()
    | Error e ->
        assert_failure
-         ("template rejected the pinned stale-dup wire: "
+         ("template rejected the emitted exec text: "
          ^ e.Cabol_midnight.Direct_executor_template.detail));
+  assert_bool "exec text contains the anchor wire"
+    (count_occurrences "wire-0015" exec_text > 0);
+  (* The dup shape itself still validates. *)
   let renamed new_suffix =
     Yojson.Safe.from_string
-      (Str.global_replace (Str.regexp_string "wire-0028_dup_1") new_suffix
+      (Str.global_replace (Str.regexp_string "wire-0015") new_suffix
          exec_text)
   in
+  (match
+     Cabol_midnight.Direct_executor_template.validate ~abi
+       ~exec:(renamed "wire-0015_dup_1")
+   with
+   | Ok _ -> ()
+   | Error e ->
+       assert_failure
+         ("template rejected a dup suffix: "
+         ^ e.Cabol_midnight.Direct_executor_template.detail));
   (* Numeric '#' suffix validates (validator's "<base>#<n>" shape). *)
   (match
      Cabol_midnight.Direct_executor_template.validate ~abi
-       ~exec:(renamed "wire-0028#1")
+       ~exec:(renamed "wire-0015#1")
    with
    | Ok _ -> ()
    | Error e ->
@@ -70841,7 +70855,7 @@ let test_midnight_template_accepts_stale_dup_wire _ =
   (* Non-numeric '#' suffix must refuse. *)
   (match
      Cabol_midnight.Direct_executor_template.validate ~abi
-       ~exec:(renamed "wire-0028#x")
+       ~exec:(renamed "wire-0015#x")
    with
    | Ok _ -> assert_failure "template accepted a non-numeric dup suffix"
    | Error _ -> ())
@@ -71745,25 +71759,49 @@ let test_fu1_roles _ =
           zc_values
       with
       | Some value ->
-          assert_equal ~msg:("fu1_zero_churn " ^ compact ^ " role") "constant"
+          (* Wave 1B D3: FOO/BAR carry VALUE seeds but each has one
+             producer, so the stale "constant" pin is now "working"
+             (seed = version 0, producer mints version 1). *)
+          assert_equal ~msg:("fu1_zero_churn " ^ compact ^ " role") "working"
             (fu1_jstr "role" value)
       | None -> assert_failure ("fu1_zero_churn lacks value " ^ compact))
     [ "foo"; "bar" ]
 
-(* Circuits without reassignment: no marker, no versions, no stamps. *)
+(* Circuits without reassignment: no marker, no versions, no stamps.
+   Wave 1B D3: r7_inspect_replacing's TARGET-TEXT carries a VALUE seed
+   plus one INSPECT write, so it now versions (seed v0 + produced v1)
+   with generation stamps — asserted positively below. The tally
+   fixture (unseeded single write) keeps the no-churn shape. *)
 let test_fu1_zero_churn_structural _ =
-  List.iter
-    (fun name ->
-      let _ir, plan_string = r7_plan_of_golden name in
-      assert_not_contains (name ^ " plan has no generation stamps")
-        "\"generation\":" plan_string;
-      let ir = fu1_ir_of_golden name in
-      let draft_string = Cabol_midnight.Direct_zkir_draft.render ir in
-      assert_not_contains (name ^ " draft has no version marker")
-        "valueVersioning" draft_string;
-      assert_not_contains (name ^ " draft has no versioned names") "@v"
-        draft_string)
-    [ "r7_inspect_tally"; "r7_inspect_replacing" ]
+  let assert_no_churn name =
+    let _ir, plan_string = r7_plan_of_golden name in
+    assert_not_contains (name ^ " plan has no generation stamps")
+      "\"generation\":" plan_string;
+    let ir = fu1_ir_of_golden name in
+    let draft_string = Cabol_midnight.Direct_zkir_draft.render ir in
+    assert_not_contains (name ^ " draft has no version marker")
+      "valueVersioning" draft_string;
+    assert_not_contains (name ^ " draft has no versioned names") "@v"
+      draft_string
+  in
+  assert_no_churn "r7_inspect_tally";
+  let name = "r7_inspect_replacing" in
+  let _ir, plan_string = r7_plan_of_golden name in
+  assert_contains (name ^ " plan has generation stamps")
+    "\"generation\":" plan_string;
+  let ir = fu1_ir_of_golden name in
+  let draft_string = Cabol_midnight.Direct_zkir_draft.render ir in
+  let circuit = fu1_single_draft_circuit name draft_string in
+  let marker = fu1_version_marker name circuit in
+  let versioned =
+    fu1_jlist "versioned" marker
+    |> List.map (fun entry ->
+           (fu1_jstr "name" entry, fu1_jint "versions" entry))
+  in
+  assert_equal ~msg:(name ^ " seeded versioning") [ ("target_text", 1) ]
+    versioned;
+  assert_contains (name ^ " draft has versioned wire") "target_text@v1"
+    draft_string
 
 let fu1_zero_churn_golden_file = function
   | "plan" -> "contract.direct-zkir-plan.json.golden"
@@ -75014,8 +75052,11 @@ let midnight_bzkir_pinned_digests =
     );
     ( "r7_inspect_replacing",
       "run",
-      "249e69b83a9039d4d580b4ebbe86bc08280db8df5467edcfce476f264616c9e5",
-      "4d673c6ef62a2109dbf1d193ab233a6ce4d9209ceb881acaf137ef1985d968ad"
+      (* Wave 1B D3: seeded versioning (seed v0 + produced v1) changes
+         the candidate text; bytes/digests re-pinned from regenerated
+         goldens for both minors. *)
+      "28e8b4cf8a4182bd721147d8f3c335390a8292f0a86fc400c64dc2bcca2c28a0",
+      "cf9bd3f214bd2ff5deed216be4eedacdea7a0efa25ebff293b3898ef57333567"
     );
     ( "map_insert_abi",
       "update_balance",
@@ -75385,6 +75426,10 @@ let test_midnight_zkir_binary_serializer_matches_golden _ =
                  (midnight_golden_dir family)
                  ("zkir." ^ circuit ^ golden_suffix))
           in
+          (* Bless convention mirrors the other goldens:
+             CABOL_MIDNIGHT_BZKIR_GOLDEN_WRITE=1 to refresh. *)
+          if Sys.getenv_opt "CABOL_MIDNIGHT_BZKIR_GOLDEN_WRITE" = Some "1" then
+            write_text_file golden_path bytes;
           assert_equal ~msg:(family ^ "/" ^ circuit ^ ": bzkir bytes")
             (read_file golden_path) bytes;
           let expected_digest =

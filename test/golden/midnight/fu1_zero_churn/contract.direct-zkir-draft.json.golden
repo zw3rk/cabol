@@ -35,7 +35,7 @@
           "occursCount": null,
           "vectorElementType": null,
           "storage": "working",
-          "role": "constant",
+          "role": "working",
           "constantValue": "1"
         },
         {
@@ -46,22 +46,48 @@
           "occursCount": null,
           "vectorElementType": null,
           "storage": "working",
-          "role": "constant",
+          "role": "working",
           "constantValue": "2"
+        },
+        {
+          "sourceName": "FOO",
+          "compactName": "foo@v1",
+          "type": "Uint<64>",
+          "usage": null,
+          "occursCount": null,
+          "vectorElementType": null,
+          "storage": "working",
+          "role": "working",
+          "constantValue": null,
+          "versionOf": "foo",
+          "ssaVersion": 1
+        },
+        {
+          "sourceName": "BAR",
+          "compactName": "bar@v1",
+          "type": "Uint<64>",
+          "usage": null,
+          "occursCount": null,
+          "vectorElementType": null,
+          "storage": "working",
+          "role": "working",
+          "constantValue": null,
+          "versionOf": "bar",
+          "ssaVersion": 1
         }
       ],
       "expressionOrder": [
-        "expr-0001", "expr-0002", "expr-0003", "expr-0004"
+        "expr-0001", "expr-0002", "expr-0003", "expr-0004", "expr-0005"
       ],
       "expressionEvaluationOrder": [
-        "expr-0002", "expr-0004", "expr-0001", "expr-0003"
+        "expr-0005", "expr-0004", "expr-0001", "expr-0002", "expr-0003"
       ],
       "expressions": [
         {
           "expressionId": "expr-0001",
           "type": "Uint<64>",
           "dependencies": [ "foo", "in_x" ],
-          "childExpressionIds": [ "expr-0002", "expr-0004" ],
+          "childExpressionIds": [ "expr-0005", "expr-0004" ],
           "emitterKind": "binary-op",
           "emitterSupport": {
             "supported": true,
@@ -76,12 +102,12 @@
             "operator": "+",
             "operatorKind": "add",
             "resultType": "Uint<64>",
-            "leftExpressionId": "expr-0002",
+            "leftExpressionId": "expr-0005",
             "leftType": "Uint<64>",
             "rightExpressionId": "expr-0004",
             "rightType": "Uint<64>",
             "left": {
-              "id": "expr-0002",
+              "id": "expr-0005",
               "source": "foo",
               "compact": "foo",
               "type": "Uint<64>"
@@ -159,16 +185,38 @@
             "type": "Uint<64>",
             "storage": "linkage"
           }
+        },
+        {
+          "expressionId": "expr-0005",
+          "type": "Uint<64>",
+          "dependencies": [ "foo" ],
+          "childExpressionIds": [],
+          "emitterKind": "reference",
+          "emitterSupport": {
+            "supported": true,
+            "emitterKind": "reference",
+            "unsupportedReasons": [],
+            "failurePhase": null,
+            "diagnosticCodes": [],
+            "diagnostics": []
+          },
+          "node": {
+            "kind": "reference",
+            "name": "foo",
+            "sourceName": "FOO",
+            "type": "Uint<64>",
+            "storage": "working"
+          }
         }
       ],
       "expressionInstructionOrder": [
         "expr-instr-0001", "expr-instr-0002", "expr-instr-0003",
-        "expr-instr-0004"
+        "expr-instr-0004", "expr-instr-0005"
       ],
       "expressionInstructions": [
         {
           "instructionId": "expr-instr-0001",
-          "expressionId": "expr-0002",
+          "expressionId": "expr-0005",
           "opcode": "draft.expr.reference",
           "expressionKind": "reference",
           "expressionType": "Uint<64>",
@@ -183,14 +231,14 @@
               "occursCount": null,
               "vectorElementType": null,
               "storage": "working",
-              "role": "constant",
+              "role": "working",
               "constantValue": "1"
             }
           ],
           "valueDependencyWireIds": [ "wire-0002" ],
           "inputWireIds": [ "wire-0002" ],
-          "outputWireIds": [ "wire-0005" ],
-          "outputExpressionWireId": "wire-0005",
+          "outputWireIds": [ "wire-0010" ],
+          "outputExpressionWireId": "wire-0010",
           "emitterSupport": {
             "supported": true,
             "emitterKind": "reference",
@@ -207,7 +255,7 @@
             "occursCount": null,
             "vectorElementType": null,
             "storage": "working",
-            "role": "constant",
+            "role": "working",
             "constantValue": "1"
           },
           "sourceValueWireId": "wire-0002"
@@ -235,8 +283,8 @@
           ],
           "valueDependencyWireIds": [ "wire-0001" ],
           "inputWireIds": [ "wire-0001" ],
-          "outputWireIds": [ "wire-0007" ],
-          "outputExpressionWireId": "wire-0007",
+          "outputWireIds": [ "wire-0009" ],
+          "outputExpressionWireId": "wire-0009",
           "emitterSupport": {
             "supported": true,
             "emitterKind": "reference",
@@ -264,8 +312,8 @@
           "opcode": "draft.expr.binary-op",
           "expressionKind": "binary-op",
           "expressionType": "Uint<64>",
-          "childExpressionIds": [ "expr-0002", "expr-0004" ],
-          "childExpressionInputWireIds": [ "wire-0005", "wire-0007" ],
+          "childExpressionIds": [ "expr-0005", "expr-0004" ],
+          "childExpressionInputWireIds": [ "wire-0010", "wire-0009" ],
           "valueReads": [
             {
               "sourceName": "FOO",
@@ -275,7 +323,7 @@
               "occursCount": null,
               "vectorElementType": null,
               "storage": "working",
-              "role": "constant",
+              "role": "working",
               "constantValue": "1"
             },
             {
@@ -291,9 +339,9 @@
             }
           ],
           "valueDependencyWireIds": [ "wire-0002", "wire-0001" ],
-          "inputWireIds": [ "wire-0005", "wire-0007" ],
-          "outputWireIds": [ "wire-0004" ],
-          "outputExpressionWireId": "wire-0004",
+          "inputWireIds": [ "wire-0010", "wire-0009" ],
+          "outputWireIds": [ "wire-0006" ],
+          "outputExpressionWireId": "wire-0006",
           "emitterSupport": {
             "supported": true,
             "emitterKind": "binary-op",
@@ -304,15 +352,65 @@
           },
           "operator": "+",
           "operatorKind": "add",
-          "leftExpressionId": "expr-0002",
+          "leftExpressionId": "expr-0005",
           "leftType": "Uint<64>",
-          "leftInputWireId": "wire-0005",
+          "leftInputWireId": "wire-0010",
           "rightExpressionId": "expr-0004",
           "rightType": "Uint<64>",
-          "rightInputWireId": "wire-0007"
+          "rightInputWireId": "wire-0009"
         },
         {
           "instructionId": "expr-instr-0004",
+          "expressionId": "expr-0002",
+          "opcode": "draft.expr.reference",
+          "expressionKind": "reference",
+          "expressionType": "Uint<64>",
+          "childExpressionIds": [],
+          "childExpressionInputWireIds": [],
+          "valueReads": [
+            {
+              "sourceName": "FOO",
+              "compactName": "foo@v1",
+              "type": "Uint<64>",
+              "usage": null,
+              "occursCount": null,
+              "vectorElementType": null,
+              "storage": "working",
+              "role": "working",
+              "constantValue": null,
+              "versionOf": "foo",
+              "ssaVersion": 1
+            }
+          ],
+          "valueDependencyWireIds": [ "wire-0004" ],
+          "inputWireIds": [ "wire-0004" ],
+          "outputWireIds": [ "wire-0007" ],
+          "outputExpressionWireId": "wire-0007",
+          "emitterSupport": {
+            "supported": true,
+            "emitterKind": "reference",
+            "unsupportedReasons": [],
+            "failurePhase": null,
+            "diagnosticCodes": [],
+            "diagnostics": []
+          },
+          "sourceValue": {
+            "sourceName": "FOO",
+            "compactName": "foo@v1",
+            "type": "Uint<64>",
+            "usage": null,
+            "occursCount": null,
+            "vectorElementType": null,
+            "storage": "working",
+            "role": "working",
+            "constantValue": null,
+            "versionOf": "foo",
+            "ssaVersion": 1
+          },
+          "sourceValueWireId": "wire-0004"
+        },
+        {
+          "instructionId": "expr-instr-0005",
           "expressionId": "expr-0003",
           "opcode": "draft.expr.reference",
           "expressionKind": "reference",
@@ -322,20 +420,22 @@
           "valueReads": [
             {
               "sourceName": "BAR",
-              "compactName": "bar",
+              "compactName": "bar@v1",
               "type": "Uint<64>",
               "usage": null,
               "occursCount": null,
               "vectorElementType": null,
               "storage": "working",
-              "role": "constant",
-              "constantValue": "2"
+              "role": "working",
+              "constantValue": null,
+              "versionOf": "bar",
+              "ssaVersion": 1
             }
           ],
-          "valueDependencyWireIds": [ "wire-0003" ],
-          "inputWireIds": [ "wire-0003" ],
-          "outputWireIds": [ "wire-0006" ],
-          "outputExpressionWireId": "wire-0006",
+          "valueDependencyWireIds": [ "wire-0005" ],
+          "inputWireIds": [ "wire-0005" ],
+          "outputWireIds": [ "wire-0008" ],
+          "outputExpressionWireId": "wire-0008",
           "emitterSupport": {
             "supported": true,
             "emitterKind": "reference",
@@ -346,16 +446,18 @@
           },
           "sourceValue": {
             "sourceName": "BAR",
-            "compactName": "bar",
+            "compactName": "bar@v1",
             "type": "Uint<64>",
             "usage": null,
             "occursCount": null,
             "vectorElementType": null,
             "storage": "working",
-            "role": "constant",
-            "constantValue": "2"
+            "role": "working",
+            "constantValue": null,
+            "versionOf": "bar",
+            "ssaVersion": 1
           },
-          "sourceValueWireId": "wire-0003"
+          "sourceValueWireId": "wire-0005"
         }
       ],
       "operationOrder": [ "op-0001", "op-0002", "op-0003" ],
@@ -377,7 +479,7 @@
           "sourceName": "FOO",
           "type": "Uint<64>",
           "storage": "working",
-          "role": "constant",
+          "role": "working",
           "constantValue": "1"
         },
         {
@@ -387,34 +489,65 @@
           "sourceName": "BAR",
           "type": "Uint<64>",
           "storage": "working",
-          "role": "constant",
+          "role": "working",
           "constantValue": "2"
         },
         {
           "wireId": "wire-0004",
+          "sourceKind": "value",
+          "valueName": "foo@v1",
+          "sourceName": "FOO",
+          "type": "Uint<64>",
+          "storage": "working",
+          "role": "working",
+          "constantValue": null,
+          "versionOf": "foo",
+          "ssaVersion": 1
+        },
+        {
+          "wireId": "wire-0005",
+          "sourceKind": "value",
+          "valueName": "bar@v1",
+          "sourceName": "BAR",
+          "type": "Uint<64>",
+          "storage": "working",
+          "role": "working",
+          "constantValue": null,
+          "versionOf": "bar",
+          "ssaVersion": 1
+        },
+        {
+          "wireId": "wire-0006",
           "sourceKind": "expression",
           "expressionId": "expr-0001",
           "type": "Uint<64>",
           "emitterKind": "binary-op"
         },
         {
-          "wireId": "wire-0005",
+          "wireId": "wire-0007",
           "sourceKind": "expression",
           "expressionId": "expr-0002",
           "type": "Uint<64>",
           "emitterKind": "reference"
         },
         {
-          "wireId": "wire-0006",
+          "wireId": "wire-0008",
           "sourceKind": "expression",
           "expressionId": "expr-0003",
           "type": "Uint<64>",
           "emitterKind": "reference"
         },
         {
-          "wireId": "wire-0007",
+          "wireId": "wire-0009",
           "sourceKind": "expression",
           "expressionId": "expr-0004",
+          "type": "Uint<64>",
+          "emitterKind": "reference"
+        },
+        {
+          "wireId": "wire-0010",
+          "sourceKind": "expression",
+          "expressionId": "expr-0005",
           "type": "Uint<64>",
           "emitterKind": "reference"
         }
@@ -427,7 +560,7 @@
           "opcode": "draft.assign-expression",
           "operationKind": "assign",
           "expressionReadIds": [ "expr-0001" ],
-          "expressionInputWireIds": [ "wire-0004" ],
+          "expressionInputWireIds": [ "wire-0006" ],
           "valueReads": [
             {
               "sourceName": "FOO",
@@ -437,7 +570,7 @@
               "occursCount": null,
               "vectorElementType": null,
               "storage": "working",
-              "role": "constant",
+              "role": "working",
               "constantValue": "1"
             },
             {
@@ -456,19 +589,21 @@
           "valueWrites": [
             {
               "sourceName": "FOO",
-              "compactName": "foo",
+              "compactName": "foo@v1",
               "type": "Uint<64>",
               "usage": null,
               "occursCount": null,
               "vectorElementType": null,
               "storage": "working",
-              "role": "constant",
-              "constantValue": "1"
+              "role": "working",
+              "constantValue": null,
+              "versionOf": "foo",
+              "ssaVersion": 1
             }
           ],
-          "valueOutputWireIds": [ "wire-0002" ],
-          "inputWireIds": [ "wire-0004", "wire-0002", "wire-0001" ],
-          "outputWireIds": [ "wire-0002" ],
+          "valueOutputWireIds": [ "wire-0004" ],
+          "inputWireIds": [ "wire-0006", "wire-0002", "wire-0001" ],
+          "outputWireIds": [ "wire-0004" ],
           "emitterSupport": {
             "supported": true,
             "emitterKind": "assign",
@@ -480,19 +615,21 @@
           "target": "foo",
           "targetValue": {
             "sourceName": "FOO",
-            "compactName": "foo",
+            "compactName": "foo@v1",
             "type": "Uint<64>",
             "usage": null,
             "occursCount": null,
             "vectorElementType": null,
             "storage": "working",
-            "role": "constant",
-            "constantValue": "1"
+            "role": "working",
+            "constantValue": null,
+            "versionOf": "foo",
+            "ssaVersion": 1
           },
           "targetType": "Uint<64>",
           "expressionId": "expr-0001",
-          "sourceExpressionInputWireId": "wire-0004",
-          "targetValueOutputWireId": "wire-0002",
+          "sourceExpressionInputWireId": "wire-0006",
+          "targetValueOutputWireId": "wire-0004",
           "disclosure": false
         },
         {
@@ -501,37 +638,41 @@
           "opcode": "draft.assign-expression",
           "operationKind": "assign",
           "expressionReadIds": [ "expr-0002" ],
-          "expressionInputWireIds": [ "wire-0005" ],
+          "expressionInputWireIds": [ "wire-0007" ],
           "valueReads": [
             {
               "sourceName": "FOO",
-              "compactName": "foo",
+              "compactName": "foo@v1",
               "type": "Uint<64>",
               "usage": null,
               "occursCount": null,
               "vectorElementType": null,
               "storage": "working",
-              "role": "constant",
-              "constantValue": "1"
+              "role": "working",
+              "constantValue": null,
+              "versionOf": "foo",
+              "ssaVersion": 1
             }
           ],
-          "valueInputWireIds": [ "wire-0002" ],
+          "valueInputWireIds": [ "wire-0004" ],
           "valueWrites": [
             {
               "sourceName": "BAR",
-              "compactName": "bar",
+              "compactName": "bar@v1",
               "type": "Uint<64>",
               "usage": null,
               "occursCount": null,
               "vectorElementType": null,
               "storage": "working",
-              "role": "constant",
-              "constantValue": "2"
+              "role": "working",
+              "constantValue": null,
+              "versionOf": "bar",
+              "ssaVersion": 1
             }
           ],
-          "valueOutputWireIds": [ "wire-0003" ],
-          "inputWireIds": [ "wire-0005", "wire-0002" ],
-          "outputWireIds": [ "wire-0003" ],
+          "valueOutputWireIds": [ "wire-0005" ],
+          "inputWireIds": [ "wire-0007", "wire-0004" ],
+          "outputWireIds": [ "wire-0005" ],
           "emitterSupport": {
             "supported": true,
             "emitterKind": "assign",
@@ -543,19 +684,21 @@
           "target": "bar",
           "targetValue": {
             "sourceName": "BAR",
-            "compactName": "bar",
+            "compactName": "bar@v1",
             "type": "Uint<64>",
             "usage": null,
             "occursCount": null,
             "vectorElementType": null,
             "storage": "working",
-            "role": "constant",
-            "constantValue": "2"
+            "role": "working",
+            "constantValue": null,
+            "versionOf": "bar",
+            "ssaVersion": 1
           },
           "targetType": "Uint<64>",
           "expressionId": "expr-0002",
-          "sourceExpressionInputWireId": "wire-0005",
-          "targetValueOutputWireId": "wire-0003",
+          "sourceExpressionInputWireId": "wire-0007",
+          "targetValueOutputWireId": "wire-0005",
           "disclosure": false
         },
         {
@@ -564,24 +707,26 @@
           "opcode": "draft.return-expression",
           "operationKind": "return",
           "expressionReadIds": [ "expr-0003" ],
-          "expressionInputWireIds": [ "wire-0006" ],
+          "expressionInputWireIds": [ "wire-0008" ],
           "valueReads": [
             {
               "sourceName": "BAR",
-              "compactName": "bar",
+              "compactName": "bar@v1",
               "type": "Uint<64>",
               "usage": null,
               "occursCount": null,
               "vectorElementType": null,
               "storage": "working",
-              "role": "constant",
-              "constantValue": "2"
+              "role": "working",
+              "constantValue": null,
+              "versionOf": "bar",
+              "ssaVersion": 1
             }
           ],
-          "valueInputWireIds": [ "wire-0003" ],
+          "valueInputWireIds": [ "wire-0005" ],
           "valueWrites": [],
           "valueOutputWireIds": [],
-          "inputWireIds": [ "wire-0006", "wire-0003" ],
+          "inputWireIds": [ "wire-0008", "wire-0005" ],
           "outputWireIds": [],
           "emitterSupport": {
             "supported": true,
@@ -592,7 +737,7 @@
             "diagnostics": []
           },
           "expressionId": "expr-0003",
-          "returnExpressionInputWireId": "wire-0006",
+          "returnExpressionInputWireId": "wire-0008",
           "returnType": "Uint<64>"
         }
       ],
@@ -606,13 +751,19 @@
         "supportedOperationIds": [ "op-0001", "op-0002", "op-0003" ],
         "unsupportedOperations": [],
         "supportedExpressionIds": [
-          "expr-0001", "expr-0002", "expr-0003", "expr-0004"
+          "expr-0001", "expr-0002", "expr-0003", "expr-0004", "expr-0005"
         ],
         "unsupportedExpressions": [],
         "unsupportedReasons": [],
         "failurePhases": [],
         "diagnosticCodes": [],
         "unsupportedDiagnostics": []
+      },
+      "valueVersioning": {
+        "versioned": [
+          { "name": "bar", "versions": 1 }, { "name": "foo", "versions": 1 }
+        ],
+        "blocked": []
       }
     }
   ]

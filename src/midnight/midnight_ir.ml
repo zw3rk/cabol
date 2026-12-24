@@ -2217,6 +2217,90 @@ let create_privacy_env declarations occurs_bindings =
 let clear_static_array_values env compact_name =
   Hashtbl.remove env.static_array_values compact_name
 
+(* Branch snapshot/merge for static state (Wave 1B D1): a MOVE inside
+   one conditional branch must never leak its static constant into the
+   sibling branch or the post-branch continuation. Branches lower on
+   independent copies of the static/privacy tables; at the join a
+   binding survives only when both sides agree on the exact value.
+   Privacy/assignment marks merge by union (conservative). The
+   snapshot counter and loop temps stay monotonic/shared. *)
+type env_snapshot = {
+  snap_private : string list;
+  snap_static : (string * string) list;
+  snap_int : (string * int) list;
+  snap_array : (string * (int * operand) list) list;
+  snap_assigned : string list;
+}
+
+let snapshot_env env =
+  {
+    snap_private = Hashtbl.fold (fun k _ acc -> k :: acc) env.private_values [];
+    snap_static = Hashtbl.fold (fun k v acc -> (k, v) :: acc) env.static_values [];
+    snap_int =
+      Hashtbl.fold (fun k v acc -> (k, v) :: acc) env.static_int_values [];
+    snap_array =
+      Hashtbl.fold
+        (fun k values acc ->
+          (k, Hashtbl.fold (fun i v acc -> (i, v) :: acc) values []) :: acc)
+        env.static_array_values [];
+    snap_assigned =
+      Hashtbl.fold (fun k _ acc -> k :: acc) env.assigned_values [];
+  }
+
+let restore_env_snapshot env snap =
+  Hashtbl.clear env.private_values;
+  List.iter (fun k -> Hashtbl.replace env.private_values k ()) snap.snap_private;
+  Hashtbl.clear env.static_values;
+  List.iter (fun (k, v) -> Hashtbl.replace env.static_values k v) snap.snap_static;
+  Hashtbl.clear env.static_int_values;
+  List.iter (fun (k, v) -> Hashtbl.replace env.static_int_values k v) snap.snap_int;
+  Hashtbl.clear env.static_array_values;
+  List.iter
+    (fun (k, entries) ->
+      let values = Hashtbl.create 8 in
+      List.iter (fun (i, v) -> Hashtbl.replace values i v) entries;
+      Hashtbl.replace env.static_array_values k values)
+    snap.snap_array;
+  Hashtbl.clear env.assigned_values;
+  List.iter (fun k -> Hashtbl.replace env.assigned_values k ()) snap.snap_assigned
+
+let merge_env_snapshots env a b =
+  let agree_list eqv xs ys =
+    List.filter_map
+      (fun (k, v) ->
+        match List.assoc_opt k ys with
+        | Some v' when eqv v v' -> Some (k, v)
+        | _ -> None)
+      xs
+  in
+  let merge_array =
+    List.filter_map
+      (fun (name, entries) ->
+        match List.assoc_opt name b.snap_array with
+        | None -> None
+        | Some other_entries ->
+            let kept =
+              List.filter
+                (fun (i, v) ->
+                  match List.assoc_opt i other_entries with
+                  | Some v' -> v = v'
+                  | None -> false)
+                entries
+            in
+            if kept = [] then None else Some (name, kept))
+      a.snap_array
+  in
+  restore_env_snapshot env
+    {
+      snap_private =
+        List.sort_uniq String.compare (a.snap_private @ b.snap_private);
+      snap_static = agree_list String.equal a.snap_static b.snap_static;
+      snap_int = agree_list Int.equal a.snap_int b.snap_int;
+      snap_array = merge_array;
+      snap_assigned =
+        List.sort_uniq String.compare (a.snap_assigned @ b.snap_assigned);
+    }
+
 let mark_private env declarations name =
   match find_decl declarations name with
   | Some d ->
@@ -2676,6 +2760,26 @@ let int_of_operand declarations bindings = function
   | OpArrayAccess _ | OpQualifiedArray _ | OpBool _ | OpFunctionCall _ ->
       None
 
+(* Exact folding for host ints (Wave 1B D2): compute in Zarith and
+   refuse (None) results outside the OCaml int range instead of
+   silently wrapping. Callers then take the checked runtime path. *)
+let fold_int_arithmetic op l r =
+  let lz = Z.of_int l and rz = Z.of_int r in
+  let folded =
+    match op with
+    | Add -> Some (Z.add lz rz)
+    | Subtract -> Some (Z.sub lz rz)
+    | Multiply -> Some (Z.mul lz rz)
+    | Divide when r <> 0 -> Some (Z.div lz rz)
+    | Divide -> None
+  in
+  Option.bind folded (fun value ->
+      if
+        Z.compare value (Z.of_int max_int) > 0
+        || Z.compare value (Z.of_int min_int) < 0
+      then None
+      else Some (Z.to_int value))
+
 let rec int_of_arithmetic declarations bindings = function
   | AEOperand op -> int_of_operand declarations bindings op
   | AEBinary (left, op, right) -> (
@@ -2683,13 +2787,7 @@ let rec int_of_arithmetic declarations bindings = function
         ( int_of_arithmetic declarations bindings left.node,
           int_of_arithmetic declarations bindings right.node )
       with
-      | Some l, Some r -> (
-          match op with
-          | Add -> Some (l + r)
-          | Subtract -> Some (l - r)
-          | Multiply -> Some (l * r)
-          | Divide when r <> 0 -> Some (l / r)
-          | Divide -> None)
+      | Some l, Some r -> fold_int_arithmetic op l r
       | _ -> None)
   | AELengthOf _ -> None
 
@@ -3565,7 +3663,12 @@ let dynamic_loop_repeated_value_of_decl (decl : declaration) =
   | None -> (
       match kind_of_compact_type decl.value_type.compact_type with
       | KindUint -> Some (OpInteger 0)
-      | KindBytes _ -> Some (OpLiteral "")
+      | KindBytes _ ->
+          Some
+            (OpLiteral
+               (match bytes_width decl.value_type.compact_type with
+                | Some width -> String.make width '\000'
+                | None -> ""))
       | KindBool -> Some (OpBool false)
       | KindField -> Some (OpInteger 0)
       | KindUnknown -> None)
@@ -6687,7 +6790,12 @@ let lower_dynamic_loop_inspect_tallying loop_diagnostic env declarations loc
     | None -> (
         match kind_of_compact_type decl.value_type.compact_type with
         | KindUint -> Some (OpInteger 0)
-        | KindBytes _ -> Some (OpLiteral "")
+        | KindBytes _ ->
+          Some
+            (OpLiteral
+               (match bytes_width decl.value_type.compact_type with
+                | Some width -> String.make width '\000'
+                | None -> ""))
         | KindBool -> Some (OpBool false)
         | KindField -> Some (OpInteger 0)
         | KindUnknown -> None)
@@ -7935,10 +8043,13 @@ let rec lower_dynamic_loop_statement loop_diagnostic loop_name env declarations
         in
         let then_active = dynamic_loop_and active condition_snapshot in
         let else_active = dynamic_loop_and_not active condition_snapshot in
+        let pre_branch = snapshot_env env in
         let then_result =
           lower_dynamic_loop_body loop_diagnostic loop_name env declarations
             conditions then_active then_stmts
         in
+        let then_snapshot = snapshot_env env in
+        restore_env_snapshot env pre_branch;
         let else_result =
           match else_stmts with
           | None -> dynamic_loop_body_result [] [] else_active
@@ -7946,6 +8057,8 @@ let rec lower_dynamic_loop_statement loop_diagnostic loop_name env declarations
               lower_dynamic_loop_body loop_diagnostic loop_name env declarations
                 conditions else_active stmts
         in
+        merge_env_snapshots env then_snapshot
+          (match else_stmts with None -> pre_branch | Some _ -> snapshot_env env);
         let active_merge_stmts, active_after =
           dynamic_loop_merge_active env stmt.loc condition_snapshot
             then_result.active_after else_result.active_after
@@ -8019,11 +8132,15 @@ let rec lower_dynamic_loop_statement loop_diagnostic loop_name env declarations
               in
               let then_active = dynamic_loop_and pending condition_snapshot in
               let else_pending = dynamic_loop_and_not pending condition_snapshot in
+              let pre_branch = snapshot_env env in
               let then_result =
                 lower_dynamic_loop_body loop_diagnostic loop_name env
                   declarations conditions then_active body
               in
+              let then_snapshot = snapshot_env env in
+              restore_env_snapshot env pre_branch;
               let rest_result = lower_clauses else_pending rest in
+              merge_env_snapshots env then_snapshot (snapshot_env env);
               let active_merge_stmts, active_after =
                 dynamic_loop_merge_active env stmt.loc condition_snapshot
                   then_result.active_after rest_result.active_after
@@ -8081,6 +8198,7 @@ let rec lower_dynamic_loop_statement loop_diagnostic loop_name env declarations
               in
               let then_active = dynamic_loop_and pending condition_snapshot in
               let else_pending = dynamic_loop_and_not pending condition_snapshot in
+              let pre_branch = snapshot_env env in
               let bind_stmts, bind_diags =
                 dynamic_loop_evaluate_matching_binds loop_diagnostic env
                   declarations stmt.loc then_active scrutinee arm.arm_binds
@@ -8089,7 +8207,10 @@ let rec lower_dynamic_loop_statement loop_diagnostic loop_name env declarations
                 lower_dynamic_loop_body loop_diagnostic loop_name env
                   declarations conditions then_active arm.arm_stmts
               in
+              let then_snapshot = snapshot_env env in
+              restore_env_snapshot env pre_branch;
               let rest_result = lower_arms else_pending rest in
+              merge_env_snapshots env then_snapshot (snapshot_env env);
               let active_merge_stmts, active_after =
                 dynamic_loop_merge_active env stmt.loc condition_snapshot
                   then_result.active_after rest_result.active_after
@@ -8656,7 +8777,12 @@ let static_repeated_value_of_decl (decl : declaration) =
   | None -> (
       match kind_of_compact_type decl.value_type.compact_type with
       | KindUint -> Some (OpInteger 0)
-      | KindBytes _ -> Some (OpLiteral "")
+      | KindBytes _ ->
+          Some
+            (OpLiteral
+               (match bytes_width decl.value_type.compact_type with
+                | Some width -> String.make width '\000'
+                | None -> ""))
       | KindBool -> Some (OpBool false)
       | KindField -> Some (OpInteger 0)
       | KindUnknown -> None)
@@ -8748,13 +8874,7 @@ let rec static_integer_of_arithmetic_now env declarations expr =
         ( static_integer_of_arithmetic_now env declarations left,
           static_integer_of_arithmetic_now env declarations right )
       with
-      | Some l, Some r -> (
-          match op with
-          | Add -> Some (l + r)
-          | Subtract -> Some (l - r)
-          | Multiply -> Some (l * r)
-          | Divide when r <> 0 -> Some (l / r)
-          | Divide -> None)
+      | Some l, Some r -> fold_int_arithmetic op l r
       | _ -> None)
   | AELengthOf _ -> None
 
@@ -13397,15 +13517,22 @@ let rec lower_statement env declarations conditions paragraphs active stmt =
           (statements_assigned_identifiers conditions then_stmts
           @ statements_assigned_identifiers conditions
               (Option.value else_stmts ~default:[]));
+      let pre_branch = snapshot_env env in
       let then_body, then_diags =
         lower_statements env declarations conditions paragraphs active then_stmts
       in
+      let then_snapshot = snapshot_env env in
+      restore_env_snapshot env pre_branch;
       let else_body, else_diags =
         match else_stmts with
         | None -> ([], [])
         | Some stmts ->
             lower_statements env declarations conditions paragraphs active stmts
       in
+      let else_snapshot =
+        match else_stmts with None -> pre_branch | Some _ -> snapshot_env env
+      in
+      merge_env_snapshots env then_snapshot else_snapshot;
       let lowered =
         [
           If
@@ -13757,13 +13884,17 @@ and lower_evaluate env declarations conditions paragraphs active loc subject cla
       let condition_diags =
         condition_diags @ condition_expr.diagnostics
       in
+      let pre_branch = snapshot_env env in
       let then_body, then_diags =
         lower_statements env declarations conditions paragraphs active body
       in
+      let then_snapshot = snapshot_env env in
+      restore_env_snapshot env pre_branch;
       let else_body, else_diags =
         lower_evaluate env declarations conditions paragraphs active loc subject
           rest when_other
       in
+      merge_env_snapshots env then_snapshot (snapshot_env env);
       let lowered =
         [
           If
@@ -13822,16 +13953,20 @@ and lower_evaluate_matching env declarations conditions paragraphs active loc sc
         mark_private_assigned_by_private_control env declarations
           (evaluate_matching_assigned_identifiers conditions (arm :: rest)
              when_other);
+      let pre_branch = snapshot_env env in
       let bind_stmts, bind_diags =
         lower_evaluate_matching_binds env declarations loc scrutinee arm.arm_binds
       in
       let body_stmts, body_diags =
         lower_statements env declarations conditions paragraphs active arm.arm_stmts
       in
+      let then_snapshot = snapshot_env env in
+      restore_env_snapshot env pre_branch;
       let else_body, else_diags =
         lower_evaluate_matching env declarations conditions paragraphs active loc
           scrutinee rest when_other
       in
+      merge_env_snapshots env then_snapshot (snapshot_env env);
       let condition =
         expression
           (Printf.sprintf "EVALUATE MATCHING %s WHEN CONSTR %d" scrutinee

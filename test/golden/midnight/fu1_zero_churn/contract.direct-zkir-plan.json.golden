@@ -39,7 +39,7 @@
           "occursCount": null,
           "vectorElementType": null,
           "storage": "working",
-          "role": "constant",
+          "role": "working",
           "constantValue": "1"
         },
         {
@@ -50,7 +50,7 @@
           "occursCount": null,
           "vectorElementType": null,
           "storage": "working",
-          "role": "constant",
+          "role": "working",
           "constantValue": "2"
         }
       ],
@@ -78,11 +78,12 @@
         }
       ],
       "expressionOrder": [
-        "expr-0001", "expr-0002", "expr-0003", "expr-0004"
+        "expr-0001", "expr-0002", "expr-0003", "expr-0004", "expr-0005"
       ],
       "expressions": [
         {
           "id": "expr-0001",
+          "generation": 1,
           "source": "FOO + IN-X",
           "compact": "(foo + in_x)",
           "sourceLocation": {
@@ -93,7 +94,7 @@
             "col_end": 19
           },
           "type": "Uint<64>",
-          "childExpressionIds": [ "expr-0002", "expr-0004" ],
+          "childExpressionIds": [ "expr-0005", "expr-0004" ],
           "dependencies": [ "foo", "in_x" ],
           "emitterSupport": {
             "supported": true,
@@ -108,12 +109,12 @@
             "operator": "+",
             "operatorKind": "add",
             "resultType": "Uint<64>",
-            "leftExpressionId": "expr-0002",
+            "leftExpressionId": "expr-0005",
             "leftType": "Uint<64>",
             "rightExpressionId": "expr-0004",
             "rightType": "Uint<64>",
             "left": {
-              "id": "expr-0002",
+              "id": "expr-0005",
               "source": "foo",
               "compact": "foo",
               "type": "Uint<64>"
@@ -128,12 +129,13 @@
         },
         {
           "id": "expr-0002",
+          "generation": 2,
           "source": "FOO",
           "compact": "foo",
           "sourceLocation": {
             "filename": "test/golden/midnight/fu1_zero_churn/circuit.cabol",
-            "line_start": 18,
-            "line_end": 18,
+            "line_start": 19,
+            "line_end": 19,
             "col_start": 4,
             "col_end": 19
           },
@@ -158,6 +160,7 @@
         },
         {
           "id": "expr-0003",
+          "generation": 3,
           "source": "BAR",
           "compact": "bar",
           "sourceLocation": {
@@ -188,6 +191,7 @@
         },
         {
           "id": "expr-0004",
+          "generation": 1,
           "source": "in_x",
           "compact": "in_x",
           "sourceLocation": {
@@ -215,12 +219,44 @@
             "type": "Uint<64>",
             "storage": "linkage"
           }
+        },
+        {
+          "id": "expr-0005",
+          "generation": 1,
+          "source": "foo",
+          "compact": "foo",
+          "sourceLocation": {
+            "filename": "test/golden/midnight/fu1_zero_churn/circuit.cabol",
+            "line_start": 18,
+            "line_end": 18,
+            "col_start": 4,
+            "col_end": 19
+          },
+          "type": "Uint<64>",
+          "childExpressionIds": [],
+          "dependencies": [ "foo" ],
+          "emitterSupport": {
+            "supported": true,
+            "emitterKind": "reference",
+            "unsupportedReasons": [],
+            "failurePhase": null,
+            "diagnosticCodes": [],
+            "diagnostics": []
+          },
+          "node": {
+            "kind": "reference",
+            "name": "foo",
+            "sourceName": "FOO",
+            "type": "Uint<64>",
+            "storage": "working"
+          }
         }
       ],
       "operationOrder": [ "op-0001", "op-0002", "op-0003" ],
       "operationTable": [
         {
           "id": "op-0001",
+          "generation": 1,
           "reads": [ "expr-0001" ],
           "writes": [ "foo" ],
           "expressionReads": [ "expr-0001" ],
@@ -256,6 +292,7 @@
         },
         {
           "id": "op-0002",
+          "generation": 2,
           "reads": [ "expr-0002" ],
           "writes": [ "bar" ],
           "expressionReads": [ "expr-0002" ],
@@ -291,6 +328,7 @@
         },
         {
           "id": "op-0003",
+          "generation": 3,
           "reads": [ "expr-0003" ],
           "writes": [],
           "expressionReads": [ "expr-0003" ],
@@ -334,7 +372,7 @@
               "occursCount": null,
               "vectorElementType": null,
               "storage": "working",
-              "role": "constant",
+              "role": "working",
               "constantValue": "1"
             },
             {
@@ -358,7 +396,7 @@
               "occursCount": null,
               "vectorElementType": null,
               "storage": "working",
-              "role": "constant",
+              "role": "working",
               "constantValue": "1"
             }
           ]
@@ -374,7 +412,7 @@
               "occursCount": null,
               "vectorElementType": null,
               "storage": "working",
-              "role": "constant",
+              "role": "working",
               "constantValue": "1"
             }
           ],
@@ -387,7 +425,7 @@
               "occursCount": null,
               "vectorElementType": null,
               "storage": "working",
-              "role": "constant",
+              "role": "working",
               "constantValue": "2"
             }
           ]
@@ -403,7 +441,7 @@
               "occursCount": null,
               "vectorElementType": null,
               "storage": "working",
-              "role": "constant",
+              "role": "working",
               "constantValue": "2"
             }
           ],
@@ -420,7 +458,7 @@
         "supportedOperationIds": [ "op-0001", "op-0002", "op-0003" ],
         "unsupportedOperations": [],
         "supportedExpressionIds": [
-          "expr-0001", "expr-0002", "expr-0003", "expr-0004"
+          "expr-0001", "expr-0002", "expr-0003", "expr-0004", "expr-0005"
         ],
         "unsupportedExpressions": [],
         "unsupportedReasons": [],
@@ -431,6 +469,7 @@
       "operations": [
         {
           "id": "op-0001",
+          "generation": 1,
           "reads": [ "expr-0001" ],
           "writes": [ "foo" ],
           "expressionReads": [ "expr-0001" ],
@@ -466,6 +505,7 @@
         },
         {
           "id": "op-0002",
+          "generation": 2,
           "reads": [ "expr-0002" ],
           "writes": [ "bar" ],
           "expressionReads": [ "expr-0002" ],
@@ -501,6 +541,7 @@
         },
         {
           "id": "op-0003",
+          "generation": 3,
           "reads": [ "expr-0003" ],
           "writes": [],
           "expressionReads": [ "expr-0003" ],
