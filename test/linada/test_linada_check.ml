@@ -627,6 +627,22 @@ let test_n11_payout_trim _ =
     (includes_str text "settle_lovelace(own, winner_pkh, winner_payout);")
 
 
+(* Wave 4B 1b: a script parameter sharing a name with an entry
+   (or fn/invariant) parameter must be rejected at typecheck. The
+   checker bound entry params over script params while lowering
+   resolved the script param first — an audit-fake shadowing gap. *)
+let test_wave4b_script_param_shadow _ =
+  expect_err "script param shadows datum" "LINA-E-TYPE01"
+    {|validator V { params { datum: Int } datum record D @0 { beneficiary: Pkh } redeemer opaque R; spending validate(own: OwnInput, datum: D, redeemer: R) -> Bool { settle_lovelace(own, datum.beneficiary, 0); return true; } }|};
+  expect_err "script param shadows redeemer" "LINA-E-TYPE01"
+    {|validator V { params { redeemer: Int } datum record D @0 { beneficiary: Pkh } redeemer opaque R; spending validate(own: OwnInput, datum: D, redeemer: R) -> Bool { settle_lovelace(own, datum.beneficiary, 0); return true; } }|};
+  expect_err "script param shadows own" "LINA-E-TYPE01"
+    {|validator V { params { own: Int } datum record D @0 { beneficiary: Pkh } redeemer opaque R; spending validate(own: OwnInput, datum: D, redeemer: R) -> Bool { settle_lovelace(own, datum.beneficiary, 0); return true; } }|};
+  expect_err "script param shadows fn param" "LINA-E-TYPE01"
+    {|validator V { params { amount: Int } datum record D @0 { beneficiary: Pkh } redeemer opaque R; fn probe(amount: Int) -> Bool { return amount >= 0; } spending validate(own: OwnInput, datum: D, redeemer: R) -> Bool { require(probe(0)); settle_lovelace(own, datum.beneficiary, 0); return true; } }|};
+  expect_ok "distinct script param names accepted"
+    {|validator V { params { min_amount: Int } datum record D @0 { beneficiary: Pkh } redeemer opaque R; spending validate(own: OwnInput, datum: D, redeemer: R) -> Bool { require(min_amount >= 0); settle_lovelace(own, datum.beneficiary, 0); return true; } }|}
+
 let suite =
   "linada_check" >::: [
     "accepts" >:: test_accepts;
@@ -656,6 +672,7 @@ let suite =
     "N8 partial-return linear" >:: test_n8_partial_return_linear;
     "N9 empty record/origin" >:: test_n9_empty_and_origin;
     "N11 payout trim" >:: test_n11_payout_trim;
+    "W4B script-param shadow" >:: test_wave4b_script_param_shadow;
   ]
 
 let () = run_test_tt_main suite

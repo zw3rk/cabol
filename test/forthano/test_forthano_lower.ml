@@ -975,6 +975,81 @@ let test_cli_smoke _ =
       (run [ "check"; bomb ] <> 0))
 
 
+
+(* Wave 4B 4: Midnight map-read must keep both stack operands: the
+   key token and the map token. Pre-fix the parser discarded the
+   key, used the map name as the key, and forced the ledger name as
+   the map — so reads targeted the wrong key and wrong-map sources
+   were admitted. Mainline VALUE-QTY regression: the map token from
+   TX-MINT is genuinely consulted. *)
+let test_wave4b_map_read _ =
+  let module MS = Cabol_forthano_midnight.Midnight_map_syntax in
+  let module MC = Cabol_forthano_midnight.Midnight_map_check in
+  let src_of read_stmt =
+    "target midnight-zkir-v1\n"
+    ^ "ledger balances Map<Bytes32, Uint64>\n"
+    ^ ": insert_and_read ( key:Bytes32 value:Uint64 )\n"
+    ^ "  key value balances map-insert\n"
+    ^ "  " ^ read_stmt ^ "\n;\n"
+    ^ ": read_other ( other:Bytes32 )\n"
+    ^ "  other balances map-read\n;\n"
+  in
+  let src = src_of "key balances map-read" in
+  (match MS.parse ~filename:"w4b.4th" src with
+   | Error ds ->
+       assert_failure
+         ("map-read source parse failed: "
+          ^ String.concat "; "
+              (List.map (fun d -> (d : MS.diagnostic).message) ds))
+   | Ok prog ->
+       assert_equal ~msg:"two circuits parsed" 2 (List.length prog.MS.circuits);
+       let read_of c =
+         match List.rev c.MS.body with
+         | MS.Return_read r :: _ -> Some (r.MS.map, r.MS.key)
+         | _ -> None
+       in
+       assert_equal ~msg:"insert_and_read returns its key from balances"
+         (Some ("balances", "key"))
+         (read_of (List.nth prog.MS.circuits 0));
+       assert_equal ~msg:"read_other returns its key from balances"
+         (Some ("balances", "other"))
+         (read_of (List.nth prog.MS.circuits 1)));
+  (match MC.check_source ~filename:"w4b.4th" ~source:src with
+   | Error ds ->
+       assert_failure
+         ("map-read source check failed: "
+          ^ String.concat "; "
+              (List.map (fun d -> (d : MC.diagnostic).message) ds))
+   | Ok _ -> ());
+  (match MC.check_source ~filename:"w4b.4th"
+           ~source:(src_of "key vault map-read") with
+   | Ok _ ->
+       assert_failure "wrong-map map-read must be rejected by check"
+   | Error _ -> ());
+  (* Mainline regression: VALUE-QTY reads the TX-MINT map token. *)
+  let src_vq =
+    {|PARAM TOK ASSET
+: VALIDATE ( data -- bool )
+  DROP
+  TX-MINT OWN-POLICY TOK VALUE-QTY 7 = ;
+ENTRY MINTING VALIDATE
+|}
+  in
+  let sidecar =
+    ("params.json", {|{"params":[{"name":"tok","data":"43544b4e"}]}|})
+  in
+  let arts = compile_source ~params_sidecar:sidecar ~path:"w4b-vq.4th" src_vq in
+  let tkn = Bytes.of_string "TKN" in
+  let mk qty =
+    ctx ~inputs:[ own_input 0 [] ] ~outputs:[] ~sigs:[] ~range:full_range
+      ~redeemer:(uC 0 []) ~si:scriptinfo_minting
+      ~mint:(U.Map [ (uB policy_b, U.Map [ (uB tkn, uI qty) ]) ]) ()
+  in
+  check_case ~label:"w4b value-qty reads mint map" arts arts.uplc_text
+    ~data:(mk 7) ~accept:true;
+  check_case ~label:"w4b value-qty wrong qty rejects" arts arts.uplc_text
+    ~data:(mk 8) ~accept:false
+
 let () =
   run_test_tt_main
     ("forthano_lower" >:::
@@ -1004,4 +1079,5 @@ let () =
        "NEW-H1 sim_case bottom" >:: test_new_h1_sim_case;
        "NEW-M3 -O normalization" >:: test_new_m3_opt;
        "L1 fold RECORD elem" >:: test_l1_fold_record_elem;
-       "CLI smoke" >:: test_cli_smoke ])
+       "CLI smoke" >:: test_cli_smoke;
+       "W4B map-read token" >:: test_wave4b_map_read ])

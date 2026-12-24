@@ -1828,6 +1828,102 @@ let test_own_erasure _ =
    | Error ds ->
        assert_failure (String.concat "; " (List.map D.to_string ds)))
 
+(* Wave 4B 1a: a short-circuit &&/|| RHS that rejects must not make
+   the enclosing block "definitely exit" in lowering: the RHS runs
+   only when the LHS selects it. Pre-fix, [expr_definitely_exits]
+   treated [EBinop (_, a, b)] as exiting when either side exited, so
+   the partial-return SIf join was skipped and the fallthrough path
+   hit the unreachable-reject placeholder. *)
+let test_wave4b_andor _ =
+  let ben = Bytes.make 28 'V' in
+  let datumd flag = uC 0 [ uB ben; uC flag [] ] in
+  let mk flag =
+    ctx ~inputs:[ own_input 2_000_000 [] ] ~outputs:[] ~sigs:[] ~range:full_range
+      ~redeemer:(uC 0 []) ~si:(scriptinfo_spending (datumd flag)) ()
+  in
+  let or_src =
+    {|validator V {
+  datum record D @0 { beneficiary: Pkh, flag: Bool }
+  redeemer opaque R;
+  fn probe(flag: Bool) -> Bool {
+    if flag {
+      let b = flag || reject("no");
+      require(b);
+    } else {
+      return false;
+    }
+    return true;
+  }
+  spending validate(own: OwnInput, datum: D, redeemer: R) -> Bool {
+    let ok = probe(datum.flag);
+    settle_lovelace(own, datum.beneficiary, 0);
+    return ok;
+  }
+}|}
+  in
+  let arts = compile_src ~path:"w4b-or.lina" or_src in
+  check_case ~label:"w4b Or short-circuit accept" arts arts.uplc_text
+    ~data:(mk 1) ~accept:true;
+  check_case ~label:"w4b Or false reject" arts arts.uplc_text
+    ~data:(mk 0) ~accept:false;
+  let and_src =
+    {|validator V {
+  datum record D @0 { beneficiary: Pkh, flag: Bool }
+  redeemer opaque R;
+  fn probe(flag: Bool) -> Bool {
+    if flag {
+      let b = !flag && reject("no");
+      require(b == false);
+    } else {
+      return false;
+    }
+    return true;
+  }
+  spending validate(own: OwnInput, datum: D, redeemer: R) -> Bool {
+    let ok = probe(datum.flag);
+    settle_lovelace(own, datum.beneficiary, 0);
+    return ok;
+  }
+}|}
+  in
+  let arts = compile_src ~path:"w4b-and.lina" and_src in
+  check_case ~label:"w4b And short-circuit accept" arts arts.uplc_text
+    ~data:(mk 1) ~accept:true;
+  check_case ~label:"w4b And false reject" arts arts.uplc_text
+    ~data:(mk 0) ~accept:false
+
+(* Wave 4B 1b positive: distinct script-param and entry-param names
+   compile and both values are read distinctly at runtime. *)
+let test_wave4b_script_params _ =
+  let ben = Bytes.make 28 'V' in
+  let src =
+    {|validator V {
+  params { min_amount: Int }
+  datum record D @0 { beneficiary: Pkh }
+  redeemer opaque R;
+  spending validate(own: OwnInput, datum: D, redeemer: R) -> Bool {
+    require(tx.paid_to(datum.beneficiary) >= min_amount);
+    settle_lovelace(own, datum.beneficiary, 0);
+    return true;
+  }
+}|}
+  in
+  let sidecar =
+    ("w4b.json", {|{"params":[{"name":"min_amount","data":"1864"}]}|})
+  in
+  let arts =
+    compile_src ~params_sidecar:sidecar ~path:"w4b-params.lina" src
+  in
+  let mk amt =
+    ctx ~inputs:[ own_input 2_000_000 [] ] ~outputs:[ pay ben amt ]
+      ~sigs:[] ~range:full_range ~redeemer:(uC 0 [])
+      ~si:(scriptinfo_spending (uC 0 [ uB ben ])) ()
+  in
+  check_case ~label:"w4b script-param distinct accept" arts arts.uplc_text
+    ~data:(mk 100) ~accept:true;
+  check_case ~label:"w4b script-param distinct reject" arts arts.uplc_text
+    ~data:(mk 99) ~accept:false
+
 let suite =
   "linada_lower" >::: [
     "compile all" >:: test_compile_all;
@@ -1851,6 +1947,8 @@ let suite =
     "N CLI rejects" >:: test_n_cli;
     "R1/R2 EIf + low notes Eval==pluc" >:: test_r2_eif;
     "OwnInput erasure vs runtime-inspected" >:: test_own_erasure;
+    "W4B &&/|| definite exits" >:: test_wave4b_andor;
+    "W4B script params distinct" >:: test_wave4b_script_params;
   ]
 
 let () = run_test_tt_main suite

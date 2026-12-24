@@ -36,11 +36,18 @@ type lctx = {
   counter : int ref;
   guards_on : bool;
   helpers : (string, method_decl * validator_decl) Hashtbl.t;
+  (* W4B 3c: user script-parameter names the backend binds directly;
+     generated binders must never reuse them. *)
+  reserved : (string, unit) Hashtbl.t;
 }
 
 let fresh lctx prefix =
-  incr lctx.counter;
-  "ou_" ^ sanitize prefix ^ "_" ^ string_of_int !(lctx.counter)
+  let rec go () =
+    incr lctx.counter;
+    let n = "ou_" ^ sanitize prefix ^ "_" ^ string_of_int !(lctx.counter) in
+    if Hashtbl.mem lctx.reserved n then go () else n
+  in
+  go ()
 
 type entry = { ir_name : string; ety : ty }
 type env = (string * entry) list
@@ -392,7 +399,11 @@ let rec typeof_lower lctx env e =
         | _ -> (
             match Hashtbl.find_opt lctx.helpers sel with
             | Some (m, _) -> m.m_ret
-            | None -> TNamed "Int")
+            (* W4B 3g: unknown sends are refused here too, never
+               silently typed as Int. *)
+            | None ->
+                refuse "OU-E-SEL" e.e_span
+                  (Printf.sprintf "unknown self selector '%s'" sel))
       else
         let rt = typeof_lower lctx env recv in
         (match (rt, sel) with
@@ -415,7 +426,11 @@ let rec typeof_lower lctx env e =
          | TNamed "TxIn", "inlineDatum" -> TNamed "Data"
          | TNamed "MintEntry", "policy" -> TNamed "PolicyId"
          | TNamed "MintEntry", "token" -> TNamed "AssetName"
-         | _ -> TNamed "Int")
+         | TNamed "MintEntry", "qty" -> TNamed "Int"
+         (* W4B 3g: unknown receiver sends refuse, never default to Int. *)
+         | _ ->
+             refuse "OU-E-SEL" e.e_span
+               (Printf.sprintf "unknown selector '%s'" sel))
 
 let signed_by_expr lctx sp h =
   let acc = fresh lctx "sgacc" and el = fresh lctx "sgel" and ix = fresh lctx "sgix" in
@@ -569,7 +584,14 @@ and lower_msg_send lctx env sp recv parts args =
         IR.EUnop (IR.DecodeData IR.THash28, IR.EScriptSubject sp, sp)
     | "ownScriptHash" -> IR.EOwnScriptHash sp
     | "ownTxOutRef" -> IR.EOwnTxOutRef sp
-    | _ -> IR.ECall (fn_ir_name sel, List.map (lower_expr lctx env) args, sp)
+    | _ ->
+        (* W4B 3g: an unknown self-send is a located refusal, never
+           a call to a nonexistent helper fn. *)
+        if Hashtbl.mem lctx.helpers sel then
+          IR.ECall (fn_ir_name sel, List.map (lower_expr lctx env) args, sp)
+        else
+          refuse "OU-E-SEL" sp
+            (Printf.sprintf "unknown self selector '%s'" sel)
   else begin
     let rt = typeof_lower lctx env recv in
     let rir = lower_expr lctx env recv in
@@ -687,12 +709,35 @@ let join_ty_of lctx env vars =
   | [ v ] -> wire_ty lctx (lookup env v).ety
   | _ -> join_wire (List.map (fun v -> wire_ty lctx (lookup env v).ety) vars)
 
-let rec lower_stmts lctx rk env ss kont =
+(* W4B 3a: names declared by [SDecl] anywhere inside a branch/arm/
+   loop body. When a branch finishes, its continuation must see the
+   *outer* bindings for those names (the checker scopes branch
+   declarations to the branch), never the branch-local shadow. *)
+let rec declared_names_stmts ss =
+  List.concat_map declared_name_stmt ss
+
+and declared_name_stmt s =
+  match s.s_kind with
+  | SDecl (_, n, _) -> [ n ]
+  | SIf (_, t, e) ->
+      declared_names_stmts t
+      @ (match e with Some e -> declared_names_stmts e | None -> [])
+  | SSwitch (_, arms, def) ->
+      List.concat_map (fun a -> declared_names_stmts a.sa_body) arms
+      @ (match def with Some d -> declared_names_stmts d | None -> [])
+  | SForIn (_, _, _, body) -> declared_names_stmts body
+  | _ -> []
+
+let strip_declared outer_env env' declared =
+  List.filter (fun (n, _) -> not (List.mem n declared)) env'
+  @ List.filter (fun (n, _) -> List.mem n declared) outer_env
+
+let rec lower_stmts lctx rk brk env ss kont =
   match ss with
   | [] -> kont env
   | s :: rest ->
       let sp = s.s_span in
-      let kont_rest env' = lower_stmts lctx rk env' rest kont in
+      let kont_rest env' = lower_stmts lctx rk brk env' rest kont in
       (match s.s_kind with
        | SDecl (ty, name, e) ->
            let v = fresh lctx name in
@@ -757,7 +802,7 @@ let rec lower_stmts lctx rk env ss kont =
            let w = wire_ty lctx (typeof_lower lctx env e) in
            let w = if w = IR.TUnit then IR.TUnit else w in
            IR.ELet (seq, w, lower_expr lctx env e, kont_rest env, sp)
-       | SBreak -> kont_rest env
+       | SBreak -> brk env
        | SContinue -> refuse "OU-E-INTERNAL" sp "continue at lowering"
        | SIf (cond, t, els) ->
            let else_ss = match els with Some x -> x | None -> [] in
@@ -774,12 +819,23 @@ let rec lower_stmts lctx rk env ss kont =
                [] m
            in
            if (not has_ret) && modified <> [] then begin
-             let pack env' = pack_join lctx env' modified sp in
+             (* W4B 3a: branch-declared shadows are stripped before
+                packing so the join only carries outer bindings. *)
+             let pack_t env' =
+               pack_join lctx
+                 (strip_declared env env' (declared_names_stmts t))
+                 modified sp
+             in
+             let pack_e env' =
+               pack_join lctx
+                 (strip_declared env env' (declared_names_stmts else_ss))
+                 modified sp
+             in
              let join_expr =
                IR.EIf
                  ( cond_ir,
-                   lower_stmts lctx rk env t pack,
-                   lower_stmts lctx rk env else_ss pack,
+                   lower_stmts lctx rk brk env t pack_t,
+                   lower_stmts lctx rk brk env else_ss pack_e,
                    sp )
              in
              let jty = join_ty_of lctx env modified in
@@ -805,18 +861,28 @@ let rec lower_stmts lctx rk env ss kont =
                  unpack_lets (kont_rest env'')
              in
              IR.ELet (jv, jty, join_expr, body, sp)
-           end else
+           end else begin
+             (* W4B 3a: the duplicated continuation in each branch must
+                resolve branch-declared names to the outer bindings. *)
+             let kont_t env' =
+               kont_rest (strip_declared env env' (declared_names_stmts t))
+             in
+             let kont_e env' =
+               kont_rest
+                 (strip_declared env env' (declared_names_stmts else_ss))
+             in
              IR.EIf
                ( cond_ir,
-                 lower_stmts lctx rk env t kont_rest,
-                 lower_stmts lctx rk env else_ss kont_rest,
+                 lower_stmts lctx rk brk env t kont_t,
+                 lower_stmts lctx rk brk env else_ss kont_e,
                  sp )
+           end
        | SSwitch (scrut, arms, def) ->
-           lower_switch lctx rk env sp scrut arms def kont_rest
+           lower_switch lctx rk brk env sp scrut arms def kont_rest
        | SForIn (ty, name, coll, body) ->
-           lower_for_in lctx rk env sp ty name coll body kont_rest)
+           lower_for_in lctx rk brk env sp ty name coll body kont_rest)
 
-and lower_switch lctx rk env sp scrut arms def kont_rest =
+and lower_switch lctx rk _brk env sp scrut arms def kont_rest =
   let st = typeof_lower lctx env scrut in
   let (vname, varms) =
     match st with
@@ -883,10 +949,16 @@ and lower_switch lctx rk env sp scrut arms def kont_rest =
         (fun env (fv, bt, orig) -> (orig, { ir_name = fv; ety = bt }) :: env)
         env binder_specs
     in
+    (* W4B 3a/3b: arm-declared shadows are stripped at the arm
+       continuation, and [break] jumps to that same continuation
+       (the post-switch join/rest) instead of falling through. *)
     let kont_arm env'' =
+      let env'' =
+        strip_declared env' env'' (declared_names_stmts a.sa_body)
+      in
       if use_join then pack_join lctx env'' modified sp else kont_rest env''
     in
-    let body = lower_stmts lctx rk env' a.sa_body kont_arm in
+    let body = lower_stmts lctx rk kont_arm env' a.sa_body kont_arm in
     {
       IR.arm_tag = decl.a_tag;
       IR.binders =
@@ -924,7 +996,7 @@ and lower_switch lctx rk env sp scrut arms def kont_rest =
     IR.EMatchVariant (scrut_ir, ir_arms, sp)
   end
 
-and lower_for_in lctx rk env sp ty name coll body kont_rest =
+and lower_for_in lctx rk brk env sp ty name coll body kont_rest =
   let (coll_ir, _elem_wire, decode_mint) =
     match coll.e_kind with
     | EMsgSend (_, parts, args, _) ->
@@ -979,6 +1051,12 @@ and lower_for_in lctx rk env sp ty name coll body kont_rest =
               sp ),
           fun env' -> pack_join lctx env' modified sp )
   in
+  (* W4B 3a: loop-body-declared shadows never pack into the
+     accumulator-out environment. *)
+  let pack_of_env =
+    let pack0 = pack_of_env in
+    fun env' -> pack0 (strip_declared env env' (declared_names_stmts body))
+  in
   (* body-entry environment: element (+ one-time MintEntry decode)
      and unpacked accumulators for the multi-scalar case *)
   let body_with_entrylets (env0 : env) (kont_body : env -> IR.expr) =
@@ -1027,7 +1105,7 @@ and lower_for_in lctx rk env sp ty name coll body kont_rest =
   in
   let fold_body =
     body_with_entrylets env (fun env_body ->
-        lower_stmts lctx rk env_body body_ss pack_of_env)
+        lower_stmts lctx rk brk env_body body_ss pack_of_env)
   in
   let fold_expr =
     IR.EFold
@@ -1120,9 +1198,24 @@ let build_helpers lctx script_env =
                 param_specs
           in
           let sp = m.m_span in
+          (* W4B 3e: void helpers lower in unit mode (bare [return;]
+             and fallthrough produce unit, never a reject). W4B 3f:
+             helper parameters carry the same ingress guards as
+             entry parameters, applied before the body runs. *)
+          let is_unit = wire_ty lctx m.m_ret = IR.TUnit in
+          let missing =
+            if is_unit then IR.EUnit sp
+            else IR.EReject (wire_ty lctx m.m_ret, "ou_missing_return", sp)
+          in
           let body =
-            lower_stmts lctx RValue env m.m_body (fun _env ->
-                IR.EReject (wire_ty lctx m.m_ret, "ou_missing_return", sp))
+            lower_stmts lctx (if is_unit then RUnit else RValue)
+              (fun _env -> missing) env m.m_body (fun _env -> missing)
+          in
+          let body =
+            List.fold_left
+              (fun acc (fv, pty, _) ->
+                guard_value lctx pty (IR.EVar (fv, sp)) acc sp 0)
+              body param_specs
           in
           built :=
             {
@@ -1157,7 +1250,10 @@ let lower_entry lctx script_env (_v : validator_decl) (m : method_decl) pur =
                 (IR.DecodeData (wire_ty lctx pty), IR.EScriptSubject sp, sp)
             else IR.ERedeemer (wire_ty lctx pty, sp)
         | _ ->
-            if List.length param_list >= 2 && i = 1 then
+            (* W4B 3d: a one-argument non-minting entry takes the
+               redeemer alone (checker convention); only the
+               two-argument form reads the script-info subject. *)
+            if List.length param_list = 1 || i = 1 then
               IR.ERedeemer (wire_ty lctx pty, sp)
             else
               IR.EUnop
@@ -1175,7 +1271,10 @@ let lower_entry lctx script_env (_v : validator_decl) (m : method_decl) pur =
         (fun (fv, pty, pname, _) -> (pname, { ir_name = fv; ety = pty }))
         specs
   in
-  let core = lower_stmts lctx RUnit env m.m_body (fun _ -> IR.EUnit sp) in
+  let core =
+    lower_stmts lctx RUnit (fun _ -> IR.EUnit sp) env m.m_body
+      (fun _ -> IR.EUnit sp)
+  in
   let guarded =
     List.fold_left
       (fun acc (fv, pty, _pname, _src) ->
@@ -1207,6 +1306,8 @@ let program_of_checked ?(guards_on = true) (ck : Ck.checked) =
             | Some _ -> ())
          v.v_methods)
     ck.Ck.ck_validators;
+  let reserved = Hashtbl.create 16 in
+  List.iter (fun f -> Hashtbl.replace reserved f.f_name ()) ck.Ck.ck_params;
   let lctx =
     {
       ck;
@@ -1214,11 +1315,17 @@ let program_of_checked ?(guards_on = true) (ck : Ck.checked) =
       counter = ref 0;
       guards_on;
       helpers;
+      reserved;
     }
   in
   let script_params =
     List.map (fun f -> (f.f_name, wire_ty lctx f.f_ty)) ck.Ck.ck_params
   in
+  (* W4B 3c: the backend binds script parameters by their declared
+     name, so [ir_name] stays [f.f_name]; the reserved-name fresh
+     generator above guarantees no generated binder ever reuses one
+     (a user parameter literally named [ou_d_1] can no longer be
+     captured by the generated datum binder). *)
   let script_env =
     List.map
       (fun f -> (f.f_name, { ir_name = f.f_name; ety = f.f_ty }))

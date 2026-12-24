@@ -2224,6 +2224,36 @@ let check_program (prog : program) : checked =
       consts empty_state
   in
   let check_body ctx script_params params body ~require_terminal what span =
+    (* W4B 1b: a script parameter must never share a name with an
+       entry/fn/invariant parameter. The checker bound entry params
+       over script params while lowering resolved the script param
+       first, so the compiled contract could read the deployer
+       supplied script parameter where the checker (and an auditor)
+       saw the datum/redeemer. Reject every collision here, at the
+       colliding parameter's own span. *)
+    let script_names = List.map (fun p -> p.p_name) script_params in
+    List.iter
+      (fun p ->
+        if List.mem p.p_name script_names then
+          fail_ex "LINA-E-TYPE01" p.p_span
+            (Printf.sprintf
+               "parameter '%s' shadows a script parameter of the same \
+                name (LINA-E-TYPE01); rename the script parameter or \
+                this parameter so checker and lowering cannot diverge"
+               p.p_name)
+            ~related:
+              (List.filter_map
+                 (fun sp ->
+                   if String.equal sp.p_name p.p_name then
+                     Some
+                       { Cabol_backend.Diagnostic.loc = sp.p_span;
+                         message =
+                           Printf.sprintf
+                             "script parameter '%s' is declared here"
+                             sp.p_name }
+                   else None)
+                 script_params))
+      params;
     let st = param_env ctx const_env script_params in
     let st = param_env ctx st params in
     (* C3(1): entry_ids = [] so an unused Linear *parameter* is

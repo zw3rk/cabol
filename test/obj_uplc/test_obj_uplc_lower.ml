@@ -526,6 +526,246 @@ let test_cli _ =
       in
       assert_equal ~msg:"objuplc midnight exit" 0 (Sys.command cmd2)
 
+(* Wave 4B 3a: a branch-local declaration shadowing an outer variable
+   must not leak into the post-branch continuation (the has-return
+   SIf path duplicated the continuation per branch with the branch
+   env). 3b: [break] in a switch arm must exit the switch, not fall
+   through to the next statement in the arm. *)
+let test_wave4b_branch_scope_break _ =
+  let src3a =
+    {|@record D { Int flag; }
+@opaque R;
+@validator(spending) V
+@implementation V
+- (Bool)validate:(D)datum redeeming:(R)redeemer {
+  Int x = 1;
+  if (datum.flag == 1) {
+    Int x = 2;
+    require(x == 2);
+  } else {
+    return false;
+  }
+  return x == 1;
+}
+@end
+|}
+  in
+  let arts = compile_src ~path:"w4b3a.m" src3a in
+  let mk flag =
+    ctx ~inputs:[ own_input 0 [] ] ~outputs:[] ~sigs:[] ~range:full_range
+      ~redeemer:(uC 0 [])
+      ~si:(scriptinfo_spending (uC 0 [ uI flag ])) ()
+  in
+  check_case ~label:"w4b3a outer x survives branch shadow" arts
+    arts.Cabol_backend.Backend_artifacts.uplc_text ~data:(mk 1)
+    ~accept:true;
+  check_case ~label:"w4b3a else returns false" arts
+    arts.Cabol_backend.Backend_artifacts.uplc_text ~data:(mk 0)
+    ~accept:false;
+  let src3b =
+    {|@record D { Int v; }
+@variant Act { Go(Int n) = 0, Stop = 1 }
+@validator(spending) V
+@implementation V
+- (Bool)validate:(D)datum redeeming:(Act)redeemer {
+  Int x = 0;
+  switch (redeemer) {
+    case @Go(Int n):
+      x = n;
+      break;
+      x = 99;
+    case @Stop:
+      x = 7;
+  }
+  return x == 5;
+}
+@end
+|}
+  in
+  let arts = compile_src ~path:"w4b3b.m" src3b in
+  let mk3b red =
+    ctx ~inputs:[ own_input 0 [] ] ~outputs:[] ~sigs:[] ~range:full_range
+      ~redeemer:red ~si:(scriptinfo_spending (uC 0 [ uI 0 ])) ()
+  in
+  check_case ~label:"w4b3b break exits switch" arts
+    arts.Cabol_backend.Backend_artifacts.uplc_text
+    ~data:(mk3b (uC 0 [ uI 5 ])) ~accept:true;
+  check_case ~label:"w4b3b break skips x=99" arts
+    arts.Cabol_backend.Backend_artifacts.uplc_text
+    ~data:(mk3b (uC 0 [ uI 99 ])) ~accept:false;
+  check_case ~label:"w4b3b stop arm" arts
+    arts.Cabol_backend.Backend_artifacts.uplc_text ~data:(mk3b (uC 1 []))
+    ~accept:false
+
+(* Wave 4B 3c: a script parameter literally named [ou_d_1] must not
+   capture (or be captured by) the generated datum binder [ou_d_1].
+   3d: a one-argument non-minting entry takes the redeemer, not the
+   script-info subject. 3e: void helpers return unit on fallthrough
+   and on bare [return;]. 3f: helper parameters carry the same
+   ingress guards as entry parameters. 3g: [uniqueOutputAtScript:]
+   is a true singleton (0 or 2+ matches reject). *)
+let test_wave4b_params_purposes_helpers _ =
+  let src3c =
+    {|@params { Int ou_d_1; }
+@record D { Int v; }
+@opaque R;
+@validator(spending) V
+@implementation V
+- (Bool)validate:(D)d redeeming:(R)redeemer {
+  require(ou_d_1 == 5);
+  require(d.v == 99);
+  return true;
+}
+@end
+|}
+  in
+  let sidecar =
+    ("w4b3c.json", {|{"params":[{"name":"ou_d_1","data":"05"}]}|})
+  in
+  let arts =
+    compile_src ~params_sidecar:sidecar ~path:"w4b3c.m" src3c
+  in
+  let mk3c v =
+    ctx ~inputs:[ own_input 0 [] ] ~outputs:[] ~sigs:[] ~range:full_range
+      ~redeemer:(uC 0 [])
+      ~si:(scriptinfo_spending (uC 0 [ uI v ])) ()
+  in
+  check_case ~label:"w4b3c script param not captured by datum binder"
+    arts arts.Cabol_backend.Backend_artifacts.uplc_text ~data:(mk3c 99)
+    ~accept:true;
+  check_case ~label:"w4b3c datum still read distinctly" arts
+    arts.Cabol_backend.Backend_artifacts.uplc_text ~data:(mk3c 1)
+    ~accept:false;
+  let src3d =
+    {|@record Red { Int tag; }
+@validator(certifying) V
+@implementation V
+- (Bool)validate:(Red)redeemer {
+  return redeemer.tag == 7;
+}
+@end
+|}
+  in
+  let arts = compile_src ~path:"w4b3d.m" src3d in
+  let mk3d tag =
+    ctx ~inputs:[ own_input 0 [] ] ~outputs:[] ~sigs:[] ~range:full_range
+      ~redeemer:(uC 0 [ uI tag ]) ~si:(uC 3 [ uI 0; uC 0 [] ]) ()
+  in
+  check_case ~label:"w4b3d one-arg certifying reads redeemer" arts
+    arts.Cabol_backend.Backend_artifacts.uplc_text ~data:(mk3d 7)
+    ~accept:true;
+  check_case ~label:"w4b3d one-arg certifying wrong tag" arts
+    arts.Cabol_backend.Backend_artifacts.uplc_text ~data:(mk3d 8)
+    ~accept:false;
+  let src3e =
+    {|@record D { Int v; }
+@opaque R;
+@validator(spending) V
+@implementation V
+- (void)check:(Int)x {
+  if (x > 0) { return; }
+  require(x == 0);
+}
+- (Bool)validate:(D)datum redeeming:(R)redeemer {
+  [self check:datum.v];
+  return true;
+}
+@end
+|}
+  in
+  let arts = compile_src ~path:"w4b3e.m" src3e in
+  let mk3e v =
+    ctx ~inputs:[ own_input 0 [] ] ~outputs:[] ~sigs:[] ~range:full_range
+      ~redeemer:(uC 0 [])
+      ~si:(scriptinfo_spending (uC 0 [ uI v ])) ()
+  in
+  check_case ~label:"w4b3e void helper bare return" arts
+    arts.Cabol_backend.Backend_artifacts.uplc_text ~data:(mk3e 5)
+    ~accept:true;
+  check_case ~label:"w4b3e void helper fallthrough" arts
+    arts.Cabol_backend.Backend_artifacts.uplc_text ~data:(mk3e 0)
+    ~accept:true;
+  check_case ~label:"w4b3e void helper require fails" arts
+    arts.Cabol_backend.Backend_artifacts.uplc_text ~data:(mk3e (-1))
+    ~accept:false;
+  let src3f =
+    {|@record D { Pkh who; }
+@opaque R;
+@validator(spending) V
+@implementation V
+- (Bool)isOwner:(Pkh)who { return true; }
+- (Bool)validate:(D)datum redeeming:(R)redeemer {
+  return [self isOwner:datum.who];
+}
+@end
+|}
+  in
+  let arts = compile_src ~path:"w4b3f.m" src3f in
+  let mk3f who =
+    ctx ~inputs:[ own_input 0 [] ] ~outputs:[] ~sigs:[] ~range:full_range
+      ~redeemer:(uC 0 [])
+      ~si:(scriptinfo_spending (uC 0 [ uB who ])) ()
+  in
+  check_case ~label:"w4b3f helper guard accepts 28-byte pkh" arts
+    arts.Cabol_backend.Backend_artifacts.uplc_text
+    ~data:(mk3f (Bytes.make 28 'W')) ~accept:true;
+  (* The datum field is Int-typed (no ingress cap), so only the
+     helper's own Lovelace guard can reject the out-of-range value:
+     pre-fix helpers ran unguarded and accepted. *)
+  let src3f_short =
+    {|@record D { Int amount; }
+@opaque R;
+@validator(spending) V
+@implementation V
+- (Bool)takeFee:(Lovelace)amt { return true; }
+- (Bool)validate:(D)datum redeeming:(R)redeemer {
+  return [self takeFee:datum.amount];
+}
+@end
+|}
+  in
+  let arts = compile_src ~path:"w4b3f2.m" src3f_short in
+  let mk3f2 amt =
+    ctx ~inputs:[ own_input 0 [] ] ~outputs:[] ~sigs:[] ~range:full_range
+      ~redeemer:(uC 0 [])
+      ~si:(scriptinfo_spending (uC 0 [ U.I amt ])) ()
+  in
+  check_case ~label:"w4b3f helper guard rejects over-cap lovelace" arts
+    arts.Cabol_backend.Backend_artifacts.uplc_text
+    ~data:(mk3f2 (Z.of_string "45000000000000001")) ~accept:false;
+  check_case ~label:"w4b3f helper guard accepts in-cap lovelace" arts
+    arts.Cabol_backend.Backend_artifacts.uplc_text
+    ~data:(mk3f2 (Z.of_int 100)) ~accept:true;
+  let src3g =
+    {|@record D { Data expected; }
+@opaque R;
+@validator(spending) V
+@implementation V
+- (Bool)validate:(D)datum redeeming:(R)redeemer {
+  TxInfo tx = [self txInfo];
+  Data o = [tx uniqueOutputAtScript:[self ownScriptHash]];
+  return o == datum.expected;
+}
+@end
+|}
+  in
+  let arts = compile_src ~path:"w4b3g.m" src3g in
+  let out1 = txout (addr_script script_h) 1_000_000 [] None in
+  let mk3g expected outs =
+    ctx ~inputs:[ own_input 0 [] ] ~outputs:outs ~sigs:[] ~range:full_range
+      ~redeemer:(uC 0 [])
+      ~si:(scriptinfo_spending (uC 0 [ expected ])) ()
+  in
+  check_case ~label:"w4b3g singleton exactly one match" arts
+    arts.Cabol_backend.Backend_artifacts.uplc_text
+    ~data:(mk3g out1 [ out1 ]) ~accept:true;
+  check_case ~label:"w4b3g singleton two matches reject" arts
+    arts.Cabol_backend.Backend_artifacts.uplc_text
+    ~data:(mk3g out1 [ out1; out1 ]) ~accept:false;
+  check_case ~label:"w4b3g singleton zero matches reject" arts
+    arts.Cabol_backend.Backend_artifacts.uplc_text
+    ~data:(mk3g out1 []) ~accept:false
+
 let suite =
   "obj_uplc_lower" >::: [
     "compile all" >:: test_compile_all;
@@ -537,6 +777,8 @@ let suite =
     "helper fn_decl" >:: test_helper_fn;
     "source map v3" >:: test_source_map;
     "CLI smoke" >:: test_cli;
+    "W4B branch scope + break" >:: test_wave4b_branch_scope_break;
+    "W4B params/purposes/helpers/singleton" >:: test_wave4b_params_purposes_helpers;
   ]
 
 let () = run_test_tt_main suite

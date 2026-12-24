@@ -437,10 +437,14 @@ let rec circuits acc =
           ignore (take ());
           body (Insert_disc { map = m; key = k; value = v; span = kspan } :: acc)
         end else if is_ident_tok (peek_at 1) "map-read" then begin
+          (* W4B 4: stack order is [key map map-read]; both operands
+             are real. Pre-fix the key token [k] was discarded, the
+             map token [m] was used as the key, and the map was
+             forced to the ledger name — reads hit the wrong key
+             and wrong-map sources were admitted downstream. *)
           let (m, _) = ident_tok () in
           ignore (take ());
-          ignore m;
-          body (Return_read { map = lname; key = m; span = kspan } :: acc)
+          body (Return_read { map = m; key = k; span = kspan } :: acc)
         end else fail (current ()) "Unsupported statement in Forthano Midnight map circuit"
       end
     in

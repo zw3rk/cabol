@@ -1513,6 +1513,11 @@ and expr_definitely_exits e =
   | EIf (c, t, el) ->
       expr_definitely_exits c
       || (block_definitely_exits t && block_definitely_exits el)
+  | EBinop ((And | Or), a, _) ->
+      (* W4B 1a: short-circuit operators evaluate the RHS only when
+         the LHS selects it, so a diverging RHS does not make the
+         whole expression definitely exit. The LHS always runs. *)
+      expr_definitely_exits a
   | EBinop (_, a, b) -> expr_definitely_exits a || expr_definitely_exits b
   | EUnop (_, a) | EField (a, _) | ESome a | EDecode (_, a) ->
       expr_definitely_exits a

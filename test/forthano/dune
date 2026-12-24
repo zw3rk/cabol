@@ -1,7 +1,7 @@
 (tests
  (names test_forthano_parse test_forthano_check test_forthano_lower)
  (modules test_forthano_parse test_forthano_check test_forthano_lower)
- (libraries cabol.forthano cabol.backend cabol.common cabol.kernel cabol.uplc
+ (libraries cabol.forthano cabol.forthano.midnight cabol.backend cabol.common cabol.kernel cabol.uplc
    ounit2 unix zarith yojson)
  (deps
   ../../src/forthano/forthano_main.exe

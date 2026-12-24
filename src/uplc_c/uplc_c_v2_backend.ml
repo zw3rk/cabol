@@ -549,24 +549,38 @@ and const_eval ctx e =
                      (match g.gi_init with
                       | Some init when (match init.node with InitList _ -> true | _ -> false) ->
                           let items = (match init.node with InitList items -> items | _ -> []) in
-                          let target_pos =
+                          let layout_fields =
                             match struct_layout_of ctx (resolve ctx (const_infer_ty ctx base)) with
-                            | Some (fields, _, _) ->
-                                let rec go i = function
-                                  | [] -> -1
-                                  | (n, _, _) :: _ when n = field -> i
-                                  | _ :: tl -> go (i + 1) tl
-                                in
-                                go 0 fields
-                            | None -> -1
+                            | Some (fields, _, _) -> fields
+                            | None -> []
+                          in
+                          let target_pos =
+                            let rec go i = function
+                              | [] -> -1
+                              | (n, _, _) :: _ when n = field -> i
+                              | _ :: tl -> go (i + 1) tl
+                            in
+                            go 0 layout_fields
                           in
                           let rec find pos = function
                             | [] -> Z.zero
-                            | (Some fn, v) :: _ when fn = field -> const_eval ctx v
+                            | (Some fn, v) :: _tl when fn = field -> const_eval ctx v
+                            | (Some fn, _) :: tl ->
+                                (* W4B 2b: implicit initializers after a
+                                   designator continue at the next field. *)
+                                let next =
+                                  match
+                                    List.find_opt
+                                      (fun (_, (n, _, _)) -> n = fn)
+                                      (List.mapi (fun i x -> (i, x)) layout_fields)
+                                  with
+                                  | Some (fi, _) -> fi + 1
+                                  | None -> pos
+                                in
+                                find next tl
                             | (None, v) :: tl ->
                                 if pos = target_pos then const_eval ctx v
                                 else find (pos + 1) tl
-                            | _ :: tl -> find (pos + 1) tl
                           in
                           find 0 items
                       | _ -> Z.zero)
@@ -2119,8 +2133,16 @@ let rec write_init_term ctx addr_term ty e =
               let field =
                 match designated with
                 | Some fname ->
-                    (match List.find_opt (fun (n, _, _) -> n = fname) fields with
-                     | Some (n, t, o) -> (n, t, o, idx)
+                    (* W4B 2b: a designated initializer resumes the
+                       implicit sequence at the field *after* the
+                       designated one (C99 6.7.9), not at the running
+                       counter position. *)
+                    (match
+                       List.find_opt
+                         (fun (_, (n, _, _)) -> n = fname)
+                         (List.mapi (fun i x -> (i, x)) fields)
+                     with
+                     | Some (fi, (n, t, o)) -> (n, t, o, fi + 1)
                      | None -> fail v.at ("no field " ^ fname))
                 | None ->
                     if idx >= List.length fields then fail v.at "too many struct initializers";
@@ -3011,8 +3033,15 @@ let rec write_image_init ctx bytes addr ty e =
             let (fty, off, next) =
               match designated with
               | Some fname ->
-                  (match List.find_opt (fun (n, _, _) -> n = fname) fields with
-                   | Some (_, t, o) -> (t, o, idx)
+                  (* W4B 2b (global image twin of the local fix): the
+                     implicit sequence resumes after the designated
+                     field (C99 6.7.9). *)
+                  (match
+                     List.find_opt
+                       (fun (_, (n, _, _)) -> n = fname)
+                       (List.mapi (fun i x -> (i, x)) fields)
+                   with
+                   | Some (fi, (_, t, o)) -> (t, o, fi + 1)
                    | None -> fail v.at ("no field " ^ fname))
               | None ->
                   if idx >= List.length fields then fail v.at "too many struct initializers";

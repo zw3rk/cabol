@@ -191,6 +191,30 @@ let test_params_sidecar_check _ =
   let ds = O.check_diags ~path:"t.m" src in
   assert_bool "params source checks" (not (D.has_error ds))
 
+(* Wave 4B 3g: unknown message sends are rejected with OU-E-SEL on
+   every receiver kind, never silently dropped. *)
+let test_wave4b_unknown_sends _ =
+  ignore
+    (expect_code "OU-E-SEL"
+       (skeleton spending_head
+          "  TxInfo tx = [self txInfo];\n  Int x = [tx bogusSel];\n  return x == 0;"));
+  ignore
+    (expect_code "OU-E-SEL"
+       (skeleton spending_head
+          "  Int x = [self bogusMsg];\n  return x == 0;"));
+  ignore
+    (expect_code "OU-E-SEL"
+       (skeleton spending_head
+          (String.concat "\n"
+             [
+               "  TxInfo tx = [self txInfo];";
+               "  Int c = 0;";
+               "  for (TxOut o in [tx outputs]) {";
+               "    c = [o bogusSel];";
+               "  }";
+               "  return c == 0;";
+             ])))
+
 let suite =
   "obj_uplc_check" >::: [
     "examples check" >:: test_examples_check;
@@ -202,6 +226,7 @@ let suite =
     "helper DAG" >:: test_helper_dag;
     "definite return" >:: test_definite_return;
     "params sidecar scope" >:: test_params_sidecar_check;
+    "W4B unknown sends" >:: test_wave4b_unknown_sends;
   ]
 
 let () = run_test_tt_main suite

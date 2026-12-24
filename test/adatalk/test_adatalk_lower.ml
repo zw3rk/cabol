@@ -2135,6 +2135,63 @@ let test_example_flat_sizes _ =
         (String.length (flat_of arts)))
     expected
 
+(* Wave 4B 5: fold search arguments are evaluated exactly once
+   before the fold. A faulting decode argument must fault even on
+   an empty collection (pre-fix it was evaluated 0x there and Nx
+   per element otherwise, inside the fold body). *)
+let test_wave4b_fold_args_once _ =
+  let ben = Bytes.make 28 'V' in
+  let short = Bytes.of_string "\001\002" in
+  let mk_src expr fields =
+    probe_header
+    ^ "!Probe methodsFor: 'validation'!\nvalidate: datum redeeming: redeemer\n    | tx |\n    tx := self txInfo.\n    ^ (("
+    ^ expr
+    ^ ") ifTrue: [ false ] ifFalse: [ true ])\n! !\n!Probe methodsFor: 'datum'!\ndatumSpec\n    ^ (RecordSpec named: #ProbeDatum tag: 0) "
+    ^ fields
+    ^ " yourself\n!\ninnerSpec\n    ^ (RecordSpec named: #Inner tag: 0) field: #who type: #Pkh; yourself\n! !\n"
+  in
+  let arg = "((datum blob decodeAs: #Inner) who)" in
+  let fields2 = "field: #blob type: #OpaqueData; field: #exp type: #Pkh;" in
+  let mk2 blob sigs =
+    spending_ctx (uC 0 [ blob; uB ben ]) ~sigs ~outs:[] ~range:full_range
+  in
+  let good = uC 0 [ uB ben ] in
+  let arts =
+    compile_source_probe
+      (mk_src ("tx signatories includes: " ^ arg) fields2)
+  in
+  check_cases ~arts
+    [ ("w4b includes arg faults on empty signatories",
+       mk2 (uB short) [], false);
+      ("w4b includes valid arg empty signatories", mk2 good [], true);
+      ("w4b includes found signer", mk2 good [ ben ], false) ];
+  let arts =
+    compile_source_probe (mk_src ("tx signedBy: " ^ arg) fields2)
+  in
+  check_cases ~arts
+    [ ("w4b signedBy arg faults on empty signatories",
+       mk2 (uB short) [], false);
+      ("w4b signedBy valid arg empty signatories", mk2 good [], true);
+      ("w4b signedBy present signer", mk2 good [ ben ], false) ];
+  (* Dictionary includesKey: over an empty datum map. *)
+  let fields3 =
+    "field: #blob type: #OpaqueData; field: #scores type: (MapSpec key: #Pkh value: #Integer);"
+  in
+  let arts =
+    compile_source_probe
+      (mk_src ("datum scores includesKey: " ^ arg) fields3)
+  in
+  let mk3 blob scores =
+    spending_ctx (uC 0 [ blob; scores ]) ~sigs:[] ~outs:[]
+      ~range:full_range
+  in
+  check_cases ~arts
+    [ ("w4b includesKey arg faults on empty map",
+       mk3 (uB short) (U.Map []), false);
+      ("w4b includesKey valid arg empty map", mk3 good (U.Map []), true);
+      ("w4b includesKey found key",
+       mk3 good (U.Map [ (uB ben, uI 1) ]), false) ]
+
 let () =
   run_test_tt_main
     ("adatalk_lower" >:::
@@ -2169,4 +2226,5 @@ let () =
        "R1 ivar isolation under shadowing" >:: test_r1_ivar_isolation;
        "R2 multi-purpose helper gating" >:: test_r2_multipurpose_helpers;
        "modern vs legacy flat identity" >:: test_modern_legacy_identity;
-       "example flat sizes (no regression)" >:: test_example_flat_sizes ])
+       "example flat sizes (no regression)" >:: test_example_flat_sizes;
+       "W4B fold args evaluated once" >:: test_wave4b_fold_args_once ])

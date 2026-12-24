@@ -1426,13 +1426,19 @@ and lower_list_send lctx env _recv recv_ty coll elem_nom sel args sp =
       in
       IR.EListRev (folded, sp)
   | "includes:" ->
-      let arg_ir = lower_expr lctx env (List.hd args) in
-      fold_with ~acc_wire:IR.TBool ~init:(IR.EBool (false, sp))
-        (fun acc elem_expr _el _idx ->
-          IR.EBinop
-            ( IR.Or, acc_var_ir acc,
-              IR.EBinop (IR.Eq, elem_expr, arg_ir, sp),
-              sp ))
+      (* W4B 5: the search argument is hoisted into a let before the
+         fold, so it is evaluated exactly once — never 0x on an
+         empty collection and never Nx per element. *)
+      let av = fresh lctx "arg" in
+      IR.ELet
+        ( av, wire_of_ty elem_nom, lower_expr lctx env (List.hd args),
+          fold_with ~acc_wire:IR.TBool ~init:(IR.EBool (false, sp))
+            (fun acc elem_expr _el _idx ->
+              IR.EBinop
+                ( IR.Or, acc_var_ir acc,
+                  IR.EBinop (IR.Eq, elem_expr, IR.EVar (av, sp), sp),
+                  sp )),
+          sp )
   | "size" ->
       fold_with ~acc_wire:IR.TInt ~init:(IR.EInt (Z.zero, sp))
         (fun acc _ _ _ ->
@@ -1721,28 +1727,33 @@ and lower_general2 lctx env recv recv_ty sel args sp =
           in
           IR.EListRev (folded, sp)
       | "includesKey:" ->
-          let arg_ir = lower_expr lctx env (List.hd args) in
+          (* W4B 5: hoist the key argument before the fold (exactly
+             once, even on an empty dictionary). *)
+          let av = fresh lctx "arg" in
           let coll = IR.UserList (IR.EMapEntries (recv_ir, sp)) in
           let acc = fresh lctx "acc" and el = fresh lctx "elem"
           and idx = fresh lctx "idx" in
           ignore idx;
-          IR.EFold
-            ({ fold_coll = coll;
-               fold_acc_ty = IR.TBool;
-               fold_acc_init = IR.EBool (false, sp);
-               fold_acc = acc;
-               fold_elem = el;
-               fold_index = idx;
-               fold_pred = None;
-               fold_body =
-                 IR.EBinop
-                   ( IR.Or, IR.EVar (acc, sp),
+          IR.ELet
+            ( av, wire_of_ty k, lower_expr lctx env (List.hd args),
+              IR.EFold
+                ({ fold_coll = coll;
+                   fold_acc_ty = IR.TBool;
+                   fold_acc_init = IR.EBool (false, sp);
+                   fold_acc = acc;
+                   fold_elem = el;
+                   fold_index = idx;
+                   fold_pred = None;
+                   fold_body =
                      IR.EBinop
-                       ( IR.Eq, IR.EProject (IR.EVar (el, sp), 0, sp),
-                         arg_ir,
-                         sp ),
-                     sp ) },
-             sp)
+                       ( IR.Or, IR.EVar (acc, sp),
+                         IR.EBinop
+                           ( IR.Eq, IR.EProject (IR.EVar (el, sp), 0, sp),
+                             IR.EVar (av, sp),
+                             sp ),
+                         sp ) },
+                 sp),
+              sp )
       | "size" | "isEmpty" | "inject:into:" ->
           let coll = IR.UserList (IR.EMapEntries (recv_ir, sp)) in
           lower_list_send lctx env recv recv_ty coll (Ck.TyTuple [ k; v ])
@@ -1863,46 +1874,61 @@ and lower_prim_send lctx env recv recv_ty sel args sp =
       | `Outputs -> IR.TxOutputs
     in
     ignore idx;
-    IR.EFold
-      ({ fold_coll = coll;
-        fold_acc_ty = IR.TBool;
-        fold_acc_init = IR.EBool (false, sp);
-        fold_acc = acc;
-        fold_elem = el;
-        fold_index = idx;
-        fold_pred = None;
-        fold_body =
-          IR.EBinop
-            ( IR.Or, IR.EVar (acc, sp),
-              IR.EBinop (IR.Eq, IR.EVar (el, sp), argv 0, sp),
-              sp ) },       sp)
+    (* W4B 5: the signer argument is evaluated exactly once before
+       the fold — an empty signatory list must not skip it (and a
+       non-empty one must not re-evaluate it per element). *)
+    let av = fresh lctx "signer" in
+    let aw = wire_of_ty (ty_of lctx env (List.hd args)) in
+    IR.ELet
+      ( av, aw, argv 0,
+        IR.EFold
+          ({ fold_coll = coll;
+            fold_acc_ty = IR.TBool;
+            fold_acc_init = IR.EBool (false, sp);
+            fold_acc = acc;
+            fold_elem = el;
+            fold_index = idx;
+            fold_pred = None;
+            fold_body =
+              IR.EBinop
+                ( IR.Or, IR.EVar (acc, sp),
+                  IR.EBinop (IR.Eq, IR.EVar (el, sp), IR.EVar (av, sp), sp),
+                  sp ) },
+           sp),
+        sp )
   in
   let paid_lovelace pays =
     let el = fresh lctx "out" and acc = fresh lctx "acc"
     and idx = fresh lctx "idx" in
     ignore idx;
+    (* W4B 5: hoist the payee argument before the outputs fold. *)
+    let av = fresh lctx "payee" in
     let proj =
       match pays with
-      | `Pkh -> IR.OutPaysPkh (argv 0)
-      | `Script -> IR.OutPaysScript (argv 0)
+      | `Pkh -> IR.OutPaysPkh (IR.EVar (av, sp))
+      | `Script -> IR.OutPaysScript (IR.EVar (av, sp))
     in
-    IR.EFold
-      ({ fold_coll = IR.TxOutputs;
-        fold_acc_ty = IR.TInt;
-        fold_acc_init = IR.EInt (Z.zero, sp);
-        fold_acc = acc;
-        fold_elem = el;
-        fold_index = idx;
-        fold_pred = None;
-        fold_body =
-          IR.EIf
-            ( IR.ETxOutProj (proj, IR.EVar (el, sp), sp),
-              IR.EBinop
-                ( IR.Add, IR.EVar (acc, sp),
-                  IR.ETxOutProj (IR.OutLovelace, IR.EVar (el, sp), sp),
-                  sp ),
-              IR.EVar (acc, sp),
-              sp ) },       sp)
+    IR.ELet
+      ( av, wire_of_ty (ty_of lctx env (List.hd args)), argv 0,
+        IR.EFold
+          ({ fold_coll = IR.TxOutputs;
+            fold_acc_ty = IR.TInt;
+            fold_acc_init = IR.EInt (Z.zero, sp);
+            fold_acc = acc;
+            fold_elem = el;
+            fold_index = idx;
+            fold_pred = None;
+            fold_body =
+              IR.EIf
+                ( IR.ETxOutProj (proj, IR.EVar (el, sp), sp),
+                  IR.EBinop
+                    ( IR.Add, IR.EVar (acc, sp),
+                      IR.ETxOutProj (IR.OutLovelace, IR.EVar (el, sp), sp),
+                      sp ),
+                  IR.EVar (acc, sp),
+                  sp ) },
+           sp),
+        sp )
   in
   let fence_of = function
     | "startsAtOrAfter:" | "checkStartsAtOrAfter:" -> IR.StartsAtOrAfter

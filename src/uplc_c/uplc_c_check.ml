@@ -157,6 +157,24 @@ let width_guard c at width e =
   let n=fresh c "unsigned" in let v=I.EVar(n,at) in
   I.ELet(n,I.TInt,e,I.EIf(I.EBinop(I.And,I.EBinop(I.Gte,v,int 0 at,at),I.EBinop(I.Lt,v,I.EInt(Z.shift_left Z.one width,at),at),at),v,I.EReject(I.TInt,"unsigned value outside declared width",at),at),at)
 let wrap_uint at width e = I.EBinop(I.Mod,e,I.EInt(Z.shift_left Z.one width,at),at)
+(* W4B 2a: C99 6.3.1.1 integer promotions + 6.3.1.8 usual arithmetic
+   conversions over {int, uint8, uint32, uint64}: uint8 promotes to
+   int; uint32/uint64 keep their unsigned type and an int operand
+   converts into it. Narrowing to a declared width happens only on
+   assignment/cast ([coerce]), never in promoted arithmetic. *)
+let promote_ty t = match base t with UInt w when w < 32 -> Int | _ -> t
+let common_int_ty a b =
+  match promote_ty a, promote_ty b with
+  | UInt w, Int | Int, UInt w -> UInt w
+  | UInt w, UInt x -> UInt (max w x)
+  | _ -> Int
+let int_operand at target (v : value) =
+  match base target, base v.ty with
+  | UInt w, Int -> value target (wrap_uint at w v.ir)
+  | _ -> value target v.ir
+let int_pair at (a : value) (b : value) =
+  let t = common_int_ty a.ty b.ty in
+  (t, int_operand at t a, int_operand at t b)
 let coerce _c at dest (v:value) =
   if same dest v.ty then v.ir else
   match base dest,base v.ty with
@@ -239,11 +257,16 @@ let rec expr c env (e:expr) : value =
       let v=expr c env x in
       (match op with
        | "!" -> value Bool (I.EUnop(I.Not,bool c at v,at))
-       | "+" when integer v.ty -> v
-       | "-" when integer v.ty -> value v.ty (match base v.ty with UInt w->wrap_uint at w (I.EUnop(I.Neg,v.ir,at))|_->I.EUnop(I.Neg,v.ir,at))
+       | "+" when integer v.ty -> value (promote_ty v.ty) v.ir
+       | "-" when integer v.ty ->
+           (match base v.ty with
+            | UInt w when w < 32 -> value Int (I.EUnop(I.Neg,v.ir,at))
+            | UInt w -> value v.ty (wrap_uint at w (I.EUnop(I.Neg,v.ir,at)))
+            | _ -> value v.ty (I.EUnop(I.Neg,v.ir,at)))
        | "~" ->
            (match base v.ty with
             | Bytes _ -> value v.ty (I.EUnop(I.ComplementBytes,v.ir,at))
+            | UInt w when w < 32 -> value Int (I.EBinop(I.Sub,int (-1) at,v.ir,at))
             | UInt w -> value v.ty (I.EBinop(I.Sub,I.EInt(Z.pred(Z.shift_left Z.one w),at),v.ir,at))
             | _ -> fail_code "UPLC-E3019" at "bitwise integer operators require an explicit unsigned fixed-width type")
        | "&" | "*" -> fail_code "UPLC-E3012" at "address-of and raw dereference are unavailable on-chain"
@@ -251,7 +274,10 @@ let rec expr c env (e:expr) : value =
   | Binary(op,a,b) -> binary c env at op a b
   | Conditional(test,a,b) ->
       let test=expr c env test and a=expr c env a and b=expr c env b in
-      value a.ty (I.EIf(bool c at test,a.ir,coerce c at a.ty b,at))
+      if integer a.ty && integer b.ty then
+        let (t,x,y)=int_pair at a b in
+        value t (I.EIf(bool c at test,x.ir,y.ir,at))
+      else value a.ty (I.EIf(bool c at test,a.ir,coerce c at a.ty b,at))
   | Call(n,args) -> call c env at n args
 and member c _env (e:expr) (v:value) n =
   let at=e.at in
@@ -325,11 +351,15 @@ and binary c env at op a b =
       let same=I.EBinop(I.EqualsString,I.EUnop(I.DecodeUtf8,a.ir,at),I.EUnop(I.DecodeUtf8,b.ir,at),at) in
       value Bool (if op="==" then same else I.EUnop(I.Not,same,at))
   | "==" | "!=" ->
-      let b=if integer a.ty && integer b.ty then b.ir else coerce c at a.ty b in
-      bin (if op="==" then I.Eq else I.Neq) Bool a.ir b
+      let (a,b) =
+        if integer a.ty && integer b.ty then
+          let (_t,x,y)=int_pair at a b in (x,y)
+        else (a, value a.ty (coerce c at a.ty b)) in
+      bin (if op="==" then I.Eq else I.Neq) Bool a.ir b.ir
   | "<" | "<=" | ">" | ">=" ->
       if not(integer a.ty && integer b.ty) then fail at "ordered comparison requires integers";
-      bin (match op with "<"->I.Lt|"<="->I.Lte|">"->I.Gt|_->I.Gte) Bool a.ir b.ir
+      let (_t,x,y)=int_pair at a b in
+      bin (match op with "<"->I.Lt|"<="->I.Lte|">"->I.Gt|_->I.Gte) Bool x.ir y.ir
   | "&" | "|" | "^" | "<<" | ">>" ->
       let bop=match op with "&"->I.BitAnd|"|"->I.BitOr|"^"->I.BitXor|_->I.ShiftBytes in
       let shift=op="<<" || op=">>" in
@@ -337,17 +367,18 @@ and binary c env at op a b =
         bin bop (Bytes None) a.ir (if op=">>" then I.EUnop(I.Neg,b.ir,at) else b.ir)
       else (match base a.ty,base b.ty with
        | UInt w,(UInt _|Int) when shift || (match base b.ty with UInt _->true|_->false) ->
-           let w=if shift then w else (match base b.ty with UInt w2->max w w2|_->w) in
+           let w=if shift then (if w<32 then 32 else w) else (match common_int_ty a.ty b.ty with UInt w2->w2|Int->32|_->w) in
+           let rty=if shift then (match base a.ty with UInt x when x<32->Int|_->UInt w) else common_int_ty a.ty b.ty in
            let to_bs v=I.ETernop(I.IntegerToByteString,I.EBool(true,at),int (w/8) at,wrap_uint at w v,at) in
            let x=to_bs a.ir in let y=if shift then (if op=">>" then I.EUnop(I.Neg,b.ir,at) else b.ir) else to_bs b.ir in
            let ir=I.EBinop(I.ByteStringToInteger,I.EBool(true,at),I.EBinop(bop,x,y,at),at) in
            let ir=if shift then I.EIf(I.EBinop(I.And,I.EBinop(I.Gte,b.ir,int 0 at,at),I.EBinop(I.Lt,b.ir,int w at,at),at),ir,I.EReject(I.TInt,"shift count outside unsigned width",at),at) else ir in
-           value (UInt w) ir
+           value rty ir
        | _ -> fail_code "UPLC-E3019" at "bitwise operators require bytes or explicit unsigned fixed-width integers")
   | "+" | "-" | "*" | "/" | "%" ->
       if not(integer a.ty && integer b.ty) then fail at "arithmetic requires integer operands";
-      let t=match a.ty,b.ty with UInt w,UInt x->UInt(max w x)|UInt w,Int|Int,UInt w->UInt w|_->Int in
-      let ir=I.EBinop((match op with "+"->I.Add|"-"->I.Sub|"*"->I.Mul|"/"->I.Quot|_->I.Rem),a.ir,b.ir,at) in
+      let (t,x,y)=int_pair at a b in
+      let ir=I.EBinop((match op with "+"->I.Add|"-"->I.Sub|"*"->I.Mul|"/"->I.Quot|_->I.Rem),x.ir,y.ir,at) in
       value t (match t with UInt w->wrap_uint at w ir|_->ir)
   | _ -> fail at ("unsupported binary operator '"^op^"'")
 and call c env at n args =

@@ -779,6 +779,27 @@ int32_t entry_fn(void){
    count above: i64 truncating div/mod, sizeof-with-declarator, nested
    subscript, leading-dot float constants and double arithmetic. *)
 let extra_cases = [
+  (* Wave 4B 2b: designated initializer followed by an implicit one.
+     C99: the implicit initializer continues at the field after the
+     designated one (.b=20, then 30 lands in .c, .a stays 0). *)
+  ("struct_designated_then_implicit", {|
+struct DT { int32_t a; int32_t b; int32_t c; };
+int32_t entry_fn(void){
+  struct DT t = {.b = 20, 30};
+  return t.a * 10000 + t.b * 100 + t.c;
+}|});
+  ("struct_designated_only_tail", {|
+struct DT2 { int32_t a; int32_t b; int32_t c; };
+int32_t entry_fn(void){
+  struct DT2 t = {.c = 3};
+  return t.a * 10000 + t.b * 100 + t.c;
+}|});
+  ("struct_global_designated", {|
+struct DG { int32_t a; int32_t b; int32_t c; };
+static struct DG g = {.b = 7, 8};
+int32_t entry_fn(void){
+  return g.a * 10000 + g.b * 100 + g.c;
+}|});
   ("narrow_promote_wrap", {|
 int32_t entry_fn(void){
   uint8_t a = 200;

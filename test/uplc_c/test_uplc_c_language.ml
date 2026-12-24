@@ -107,8 +107,53 @@ let unsigned_bits _ =
     uint8_t one = 1;
     uint32_t wide = 65536;
     return (a | b) == 255 && (a & b) == 0 && (a ^ b) == 255
-        && ~a == 240 && (one << 7) == 128 && (b >> 4) == 15
+        && (uint8_t)(~a) == 240 && (one << 7) == 128 && (b >> 4) == 15
         && (wide << 1) == 131072;
+  |}))
+
+(* Wave 4B 2a: C99 integer promotions (6.3.1.1) and usual arithmetic
+   conversions (6.3.1.8). uint8 operands promote to int (no 8-bit
+   wrap in arithmetic/unary/comparison); uint32 vs int converts the
+   int operand to uint32. Narrowing happens only on assignment or
+   explicit cast (the [coerce] path), per C99. *)
+let promotions _ =
+  ignore (verify (entry {|
+    uint8_t a = 200;
+    uint8_t b = 100;
+    int neg = -1;
+    return (a + b) == 300 && (a * b) == 20000 && (a + neg) == 199
+        && (uint8_t)(a + b) == 44;
+  |}));
+  ignore (verify (entry {|
+    uint8_t a = 200;
+    return (a << 1) == 400 && (a >> 1) == 100 && ~a == -201
+        && -a == -200 && +a == 200;
+  |}));
+  ignore (verify (entry {|
+    uint8_t a = 200;
+    uint32_t wide_max = 4294967295;
+    int neg = -1;
+    return (wide_max == neg) && !(wide_max > neg) && (neg < a) && (a > neg);
+  |}));
+  ignore (verify (entry {|
+    uint8_t a = 200;
+    uint8_t b = 100;
+    return (a | b) == 236 && (a & b) == 64 && (a ^ b) == 172;
+  |}));
+  (* conditional usual conversions: common type is int, so the
+     untaken-branch conversion must not wrap -1 to 255 *)
+  let arts = compile (entry {|
+    uint8_t a = 200;
+    return (r == 7 ? a : -1) == -1;
+  |}) in
+  check_both ~label:"promotions/cond-false-arm" ~accept:true arts (context 8);
+  check_both ~label:"promotions/cond-true-arm" ~accept:false arts (context 7);
+  (* assignment still narrows: uint8_t dest wraps mod 256 *)
+  ignore (verify (entry {|
+    uint8_t a = 200;
+    uint8_t b = 100;
+    uint8_t s = a + b;
+    return s == 44;
   |}))
 
 let helpers_and_preprocessor _ =
@@ -235,6 +280,7 @@ let () = run_test_tt_main ("uplC language" >::: [
   "records helpers static bounds definite assignment" >:: compositional_records;
   "PV11 bytes bitwise" >:: bytes_bitwise;
   "unsigned bitwise" >:: unsigned_bits;
+  "C99 integer promotions" >:: promotions;
   "Plutus strings and UTF8" >:: strings;
   "macros splice helpers" >:: helpers_and_preprocessor;
   "source map" >:: source_map;
