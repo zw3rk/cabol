@@ -175,12 +175,13 @@ let check_source ~filename ~source =
       let count_exact ds count span label = if List.length ds<>count then bad span "CARDALOG-MIDNIGHT-VECTOR-EFFECT" (Printf.sprintf "%s has %d effect(s), expected %d" label (List.length ds) count) in
       let entries=List.map (fun ((name,arity) as key) ->
         let entry_directive=List.find (fun d->directive_indicator d=key) (by "entry") in
-        let operation,span = if arity=0 then begin
+        let operation,write_target,return_name,vector_operand,vector_length,span = if arity=0 then begin
           let rs=by_entry reads key in count_exact rs 1 entry_directive.span "Read-only entry";
           count_exact (by_entry writes key) 0 entry_directive.span "Read-only entry";
           count_exact (by_entry returns key) 0 entry_directive.span "Read-only entry";
           match (List.hd rs).arguments with
-           | [_;cell;once] when atom cell=ledger_name && atom once="once" -> B.Read_ledger,(List.hd rs).span
+           | [_;cell;once] when atom cell=ledger_name && atom once="once" ->
+               B.Read_ledger,None,ledger_name,None,None,(List.hd rs).span
            | _ -> bad (List.hd rs).span "CARDALOG-MIDNIGHT-VECTOR-READ" "Read-only entry reads the scalar ledger"
         end else begin
           if not (List.mem key vector_predicates) then bad entry_directive.span "CARDALOG-MIDNIGHT-VECTOR-INPUT" "Unary entry declares its vector input";
@@ -196,14 +197,14 @@ let check_source ~filename ~source =
            | [read],[] ->
                (match read.arguments with [_;cell;once] when atom cell=ledger_name && atom once="once" -> () | _ -> bad read.span "CARDALOG-MIDNIGHT-VECTOR-READ" "Scalar read names the declared ledger");
                if not (before write.span read.span) then bad write.span "CARDALOG-MIDNIGHT-VECTOR-ORDER" "Write precedes the scalar ledger read";
-               B.Set_from_vector {index=selected;result=B.Ledger_read},read.span
+               B.Set_from_vector {index=selected;result=B.Ledger_read},Some ledger_name,ledger_name,Some vector_name,Some 2,read.span
            | [],[ret] ->
                (match ret.arguments with [_;value;once] when index_of_selector value=selected && atom once="once" -> () | _ -> bad ret.span "CARDALOG-MIDNIGHT-VECTOR-RETURN" "Entry returns the same selected scalar element that it writes");
                if not (before write.span ret.span) then bad write.span "CARDALOG-MIDNIGHT-VECTOR-ORDER" "Write precedes its scalar result";
-               B.Set_from_vector {index=selected;result=B.Selected_element},ret.span
+               B.Set_from_vector {index=selected;result=B.Selected_element},Some ledger_name,vector_name,Some vector_name,Some 2,ret.span
            | _ -> bad entry_directive.span "CARDALOG-MIDNIGHT-VECTOR-RETURN" "Vector setter has either one direct result or one scalar ledger read")
         end in
-        {B.name=name;operation;span=to_bspan span}) predicates in
+        {B.name=name;operation;write_target;return_name;vector_operand;vector_length;span=to_bspan span}) predicates in
       let contract:B.contract={frontend="cardalog";name=module_name;
         target=B.Midnight_zkir_v1;ledger_name;ledger_span=to_bspan ledger.span;vector_name;vector_span=to_bspan ledger.span;
         entries;span=to_bspan fallback} in

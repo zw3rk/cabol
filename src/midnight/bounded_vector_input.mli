@@ -15,7 +15,26 @@ type operation =
   | Read_ledger
   | Set_from_vector of { index : index; result : set_result }
 
-type entry = { name : string; operation : operation; span : span }
+type entry = {
+  name : string;
+  operation : operation;
+  (** The ledger name the entry writes, [None] for a read-only entry.
+      Frontends must carry the actual source write target so the shared
+      seam can reject a target that is not the declared ledger. *)
+  write_target : string option;
+  (** The name the entry returns: the ledger name for a ledger return,
+      the vector name for a direct element return, or the selected local
+      binder name for [Selected_local]. *)
+  return_name : string;
+  (** The vector operand the entry indexes, [None] for a read-only
+      entry. Must be the declared vector parameter. *)
+  vector_operand : string option;
+  (** The declared vector length on this entry's vector parameter,
+      [None] for a read-only entry. Every entry must declare the same
+      length, exactly 2 on this boundary. *)
+  vector_length : int option;
+  span : span;
+}
 type contract = {
   frontend : string;
   name : string;

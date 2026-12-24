@@ -251,15 +251,29 @@ let test_shared_frontend_vector_lowering () =
     target = B.Midnight_zkir_v1; ledger_name = "Counter"; ledger_span = span;
     vector_name = "Values"; vector_span = span;
     entries = [
-      { name = "Set-First"; operation = B.Set_from_vector { index = B.First; result = B.Selected_local }; span };
-      { name = "Set-Second"; operation = B.Set_from_vector { index = B.Second; result = B.Selected_local }; span };
-      { name = "Direct-First"; operation = B.Set_from_vector { index = B.First; result = B.Selected_element }; span };
-      { name = "Read-After-Write"; operation = B.Set_from_vector { index = B.First; result = B.Ledger_read }; span };
-      { name = "Read-Counter"; operation = B.Read_ledger; span };
+      { name = "Set-First"; operation = B.Set_from_vector { index = B.First; result = B.Selected_local };
+        write_target = Some "Counter"; return_name = "SelectedValue";
+        vector_operand = Some "Values"; vector_length = Some 2; span };
+      { name = "Set-Second"; operation = B.Set_from_vector { index = B.Second; result = B.Selected_local };
+        write_target = Some "Counter"; return_name = "SelectedValue";
+        vector_operand = Some "Values"; vector_length = Some 2; span };
+      { name = "Direct-First"; operation = B.Set_from_vector { index = B.First; result = B.Selected_element };
+        write_target = Some "Counter"; return_name = "Values";
+        vector_operand = Some "Values"; vector_length = Some 2; span };
+      { name = "Read-After-Write"; operation = B.Set_from_vector { index = B.First; result = B.Ledger_read };
+        write_target = Some "Counter"; return_name = "Counter";
+        vector_operand = Some "Values"; vector_length = Some 2; span };
+      { name = "Read-Counter"; operation = B.Read_ledger;
+        write_target = None; return_name = "Counter";
+        vector_operand = None; vector_length = None; span };
     ]; span } in
   let rendered_collision = { source with entries = [
-    { name = "set-first"; operation = B.Read_ledger; span };
-    { name = "set_first"; operation = B.Read_ledger; span };
+    { name = "set-first"; operation = B.Read_ledger;
+      write_target = None; return_name = "Counter";
+      vector_operand = None; vector_length = None; span };
+    { name = "set_first"; operation = B.Read_ledger;
+      write_target = None; return_name = "Counter";
+      vector_operand = None; vector_length = None; span };
   ] } in
   (match B.check rendered_collision with
    | Error _ -> ()
@@ -270,10 +284,48 @@ let test_shared_frontend_vector_lowering () =
    | Error _ -> ()
    | Ok _ -> fail "shared seam admitted declaration names that collide after Compact rendering");
   let blank_entry = { source with entries = [
-    { name = " "; operation = B.Read_ledger; span } ] } in
+    { name = " "; operation = B.Read_ledger;
+      write_target = None; return_name = "Counter";
+      vector_operand = None; vector_length = None; span } ] } in
   (match B.check blank_entry with
    | Error _ -> ()
    | Ok _ -> fail "shared seam admitted a blank source entry name");
+  (* Referenced-name seam negatives: a frontend that discards the write
+     target, return name, vector operand, or per-entry vector length
+     must be rejected here even if its local parser forgot to check. *)
+  let set_entry write_target return_name vector_operand vector_length : B.entry =
+    { name = "Set-First"; operation = B.Set_from_vector { index = B.First; result = B.Selected_local };
+      write_target; return_name; vector_operand; vector_length; span } in
+  let seam_negatives = [
+    ("wrong write target", set_entry (Some "MissingCounter") "SelectedValue" (Some "Values") (Some 2));
+    ("missing write target", set_entry None "SelectedValue" (Some "Values") (Some 2));
+    ("undeclared vector operand", set_entry (Some "Counter") "SelectedValue" (Some "Missing") (Some 2));
+    ("missing vector operand", set_entry (Some "Counter") "SelectedValue" None (Some 2));
+    ("wrong vector length", set_entry (Some "Counter") "SelectedValue" (Some "Values") (Some 3));
+    ("missing vector length", set_entry (Some "Counter") "SelectedValue" (Some "Values") None);
+    ("return names whole vector", set_entry (Some "Counter") "Values" (Some "Values") (Some 2));
+    ("blank return name", set_entry (Some "Counter") "" (Some "Values") (Some 2));
+  ] in
+  List.iter (fun (label, entry) ->
+    match B.check { source with entries = [entry] } with
+    | Error _ -> ()
+    | Ok _ -> fail ("shared seam admitted " ^ label)) seam_negatives;
+  let direct_entry return_name : B.entry =
+    { name = "Direct-First"; operation = B.Set_from_vector { index = B.First; result = B.Selected_element };
+      write_target = Some "Counter"; return_name;
+      vector_operand = Some "Values"; vector_length = Some 2; span } in
+  (match B.check { source with entries = [direct_entry "Missing"] } with
+   | Error _ -> ()
+   | Ok _ -> fail "shared seam admitted an undeclared direct return name");
+  let read_entry write_target return_name : B.entry =
+    { name = "Read-Counter"; operation = B.Read_ledger;
+      write_target; return_name; vector_operand = None; vector_length = None; span } in
+  (match B.check { source with entries = [read_entry None "Missing"] } with
+   | Error _ -> ()
+   | Ok _ -> fail "shared seam admitted an undeclared read return name");
+  (match B.check { source with entries = [read_entry (Some "Counter") "Counter"] } with
+   | Error _ -> ()
+   | Ok _ -> fail "shared seam admitted a read-only entry carrying a write target");
   let checked = match B.check source with
     | Ok checked -> checked
     | Error diagnostics -> fail (String.concat "; " (List.map (fun (d : B.diagnostic) -> d.message) diagnostics)) in

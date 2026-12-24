@@ -75,12 +75,18 @@ let check (program : S.program) =
   List.iter (fun (c : S.decl) ->
     match c.S.init with
     | S.IStr (text, _) ->
-        let id = fresh () in
-        let width = String.length text in
-        push { P.id; name = c.S.name;
-               value_type = P.Bytes { width; policy = P.Exact };
-               storage = P.Local; initial_value = P.Bytes_lit text; span = ps c.S.span };
-        add_global c.S.span c.S.name id (RBytes width)
+        (match bytes_width c.S.typ with
+         | Some width when width > 0 ->
+             if String.length text <> width then
+               fail (prefix ^ "-CONST-WIDTH")
+                 (Printf.sprintf "Constant %s declares Bytes%d but its literal has %d bytes"
+                    c.S.name width (String.length text)) c.S.span;
+             let id = fresh () in
+             push { P.id; name = c.S.name;
+                    value_type = P.Bytes { width; policy = P.Exact };
+                    storage = P.Local; initial_value = P.Bytes_lit text; span = ps c.S.span };
+             add_global c.S.span c.S.name id (RBytes width)
+         | _ -> fail (prefix ^ "-CONST") "Constants declare a fixed-bytes type Bytes<N> with a string initializer" c.S.span)
     | _ -> fail (prefix ^ "-CONST") "Constants carry a string initializer" c.S.span) program.S.consts;
   List.iter (fun (d : S.decl) ->
     (match resolve d.S.typ with

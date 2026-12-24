@@ -133,16 +133,22 @@ let tokenize ~filename source =
 
 module B = Cabol_midnight.Bounded_vector_input
 
+let norm_type_name typ =
+  let b = Buffer.create (String.length typ) in
+  String.iter (fun c ->
+    if c <> ' ' && c <> '\t' && c <> '\n' && c <> '\r' then Buffer.add_char b c) typ;
+  String.lowercase_ascii (Buffer.contents b)
+
 let frontend = "spada"
 let prefix = "SPADA-MIDNIGHT-VECTOR"
 let index_base = 1
 
 type operation =
-  | Read_ledger
-  | Set_local of string
-  | Set_direct of string
+  | Read_ledger of string
+  | Set_local of { write_target : string; operand : string; index_text : string; return_name : string }
+  | Set_direct of { write_target : string; operand : string; index_text : string; return_name : string }
 
-type entry = { name : string; operation : operation; span : span }
+type entry = { name : string; operation : operation; vector_typ : string; span : span }
 
 type program = {
   name : string;
@@ -432,7 +438,7 @@ let rec circuits acc =
     ignore (expect_word "circuit");
     let (cname, cspan_tok) = ident_tok () in
     ignore (expect_word "is");
-    let has_param =
+    let has_param, circuit_vector_typ =
       if at_word "argument" then begin
         ignore (take ());
         let (pn, pspan) = ident_tok () in
@@ -443,9 +449,9 @@ let rec circuits acc =
          | "" -> vector_name := pn; vector_span := pspan; vector_typ := pty
          | existing when String.lowercase_ascii existing <> String.lowercase_ascii pn ->
              fail_at pspan "Vector parameter name must be consistent across circuits"
-         | _ -> ());
-        true
-      end else false
+         | _ -> (if norm_type_name pty <> norm_type_name !vector_typ then fail_at pspan "Vector parameter type must be consistent across circuits"));
+        (true, pty)
+      end else (false, "")
     in
     ignore (expect_word "begin");
     let rec body acc =
@@ -455,11 +461,10 @@ let rec circuits acc =
         ignore (expect_punct "(");
         let (tgt, _) = ident_tok () in
         ignore (expect_punct ",");
-        let (_, idx) = parse_elem () in
+        let (vn, idx) = parse_elem () in
         ignore (expect_punct ")");
         ignore (expect_punct ";");
-        ignore tgt;
-        body (Set_local idx :: acc)
+        body (Set_local { write_target = tgt; operand = vn; index_text = idx; return_name = "" } :: acc)
       end else if at_word "return" then begin
         ignore (take ());
         let (rn, _) = ident_tok () in
@@ -472,27 +477,41 @@ let rec circuits acc =
           in
           ignore (expect_punct ")");
           ignore (_accept_punct ";");
-          ignore rn;
-          body (Set_direct idx :: acc)
+          body (Set_direct { write_target = ""; operand = rn; index_text = idx; return_name = rn } :: acc)
         end else begin
           ignore (_accept_punct ";");
-          ignore rn;
-          body (Read_ledger :: acc)
+          body (Read_ledger rn :: acc)
         end
       end else fail (current ()) "Unsupported statement in SPADA Midnight bounded-vector circuit"
     in
     let ops = body [] in
     let operation =
       match has_param, ops with
-      | false, [Read_ledger] -> Read_ledger
-      | true, [Set_local idx; Read_ledger] -> Set_local idx
-      | true, [Set_local idx; Set_direct idx2] -> if idx = idx2 then Set_direct idx else fail_at cspan_tok "Direct return must select the written vector element"
+      | false, [Read_ledger rn] -> Read_ledger rn
+      | true, [Set_local w; Read_ledger rn] ->
+          if String.lowercase_ascii w.write_target <> String.lowercase_ascii lname then
+            fail_at cspan_tok "Write target must be the declared scalar ledger";
+          if String.lowercase_ascii w.operand <> String.lowercase_ascii !vector_name then
+            fail_at cspan_tok "Vector operand must be the declared vector parameter";
+          if String.lowercase_ascii rn <> String.lowercase_ascii lname then
+            fail_at cspan_tok "Return after a vector write must name the declared scalar ledger";
+          Set_local { w with return_name = rn }
+      | true, [Set_local w; Set_direct d] ->
+          if String.lowercase_ascii w.write_target <> String.lowercase_ascii lname then
+            fail_at cspan_tok "Write target must be the declared scalar ledger";
+          if String.lowercase_ascii w.operand <> String.lowercase_ascii !vector_name then
+            fail_at cspan_tok "Vector operand must be the declared vector parameter";
+          if String.lowercase_ascii d.return_name <> String.lowercase_ascii !vector_name then
+            fail_at cspan_tok "Direct return operand must be the declared vector parameter";
+          if w.index_text = d.index_text then
+            Set_direct { d with write_target = w.write_target; operand = w.operand }
+          else fail_at cspan_tok "Direct return must select the written vector element"
       | _ -> fail_at cspan_tok "Circuit body must be one disclosed vector write and a matching return, or a ledger read"
     in
     ignore (expect_word "end");
     ignore (_accept_word (String.lowercase_ascii cname));
     ignore (_accept_punct ";");
-    circuits ({ name = cname; operation; span = cspan_tok } :: acc)
+    circuits ({ name = cname; operation; vector_typ = circuit_vector_typ; span = cspan_tok } :: acc)
   end
 in
 let entries = circuits [] in
@@ -539,23 +558,48 @@ let check (program : program) =
         fail (prefix ^ "-INDEX") "Only the two static vector elements may be selected" span;
         None
   in
+  let vector_length_of typ =
+    let t = compact typ in
+    let n = String.length t in
+    let rec scan i =
+      if i >= n then None
+      else if t.[i] = ',' then begin
+        let j = ref (i + 1) in
+        while !j < n && t.[!j] >= '0' && t.[!j] <= '9' do incr j done;
+        if !j > i + 1 then
+          (try Some (int_of_string (String.sub t (i + 1) (!j - i - 1)))
+           with Failure _ -> None)
+        else scan (i + 1)
+      end else scan (i + 1)
+    in
+    scan 0
+  in
   let entries =
     List.filter_map (fun (e : entry) ->
       match e.operation with
-      | Read_ledger ->
-          Some { B.name = e.name; operation = B.Read_ledger; span = to_bounded_span e.span }
-      | Set_local text ->
-          (match index_of text e.span with
+      | Read_ledger rn ->
+          Some { B.name = e.name; operation = B.Read_ledger;
+                 write_target = None; return_name = rn;
+                 vector_operand = None; vector_length = None;
+                 span = to_bounded_span e.span }
+      | Set_local { write_target; operand; index_text; return_name } ->
+          (match index_of index_text e.span with
            | Some index ->
                Some { B.name = e.name;
                       operation = B.Set_from_vector { index; result = B.Selected_local };
+                      write_target = Some write_target; return_name;
+                      vector_operand = Some operand;
+                      vector_length = vector_length_of e.vector_typ;
                       span = to_bounded_span e.span }
            | None -> None)
-      | Set_direct text ->
-          (match index_of text e.span with
+      | Set_direct { write_target; operand; index_text; return_name } ->
+          (match index_of index_text e.span with
            | Some index ->
                Some { B.name = e.name;
                       operation = B.Set_from_vector { index; result = B.Selected_element };
+                      write_target = Some write_target; return_name;
+                      vector_operand = Some operand;
+                      vector_length = vector_length_of e.vector_typ;
                       span = to_bounded_span e.span }
            | None -> None)) program.entries
   in

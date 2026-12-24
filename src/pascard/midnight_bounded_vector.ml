@@ -191,7 +191,21 @@ let check_source ~filename ~source =
                   Set_from_vector { index; result = Selected_element }
               | _ -> fail entry_token "Circuit body must be one disclosed vector write followed by a matching supported return"
             in
-            circuits next_vector next_vector_span ({ name = entry_name; operation; span = entry_span } :: entries)
+            let return_name = match returned with
+              | (`Ledger, _) -> ledger_name
+              | (`Element _, _) -> Option.value current_vector ~default:"<missing>"
+            in
+            let write_target, vector_operand, vector_length =
+              match operation with
+              | Read_ledger -> None, None, None
+              | Set_from_vector _ ->
+                  (Some ledger_name,
+                   Some (Option.value current_vector ~default:"<missing>"),
+                   Some 2)
+            in
+            circuits next_vector next_vector_span
+              ({ name = entry_name; operation; write_target; return_name;
+                 vector_operand; vector_length; span = entry_span } :: entries)
         | Pascard_lex.K_ident word when String.lowercase_ascii word = "endprogram" ->
             ignore (take ());
             ignore (expect Pascard_lex.K_dot);

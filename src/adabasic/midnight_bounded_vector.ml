@@ -167,8 +167,16 @@ let parse_source ~filename source =
                         | _ -> None in
                       (match result with
                        | None -> fail (at (i + 3)) "Expected RETURN of the scalar ledger or a static vector element"
-                       | Some result -> validators (i + 5) (Some vector) (Some vector_span)
-                           ({ name = entry_name; operation = Set_from_vector { index = write_index; result }; span = entry_span } :: entries))
+                       | Some result ->
+                           let return_name = match result with
+                             | Ledger_read -> ledger_name
+                             | Selected_element -> vector
+                             | Selected_local -> ledger_name in
+                           validators (i + 5) (Some vector) (Some vector_span)
+                           ({ name = entry_name; operation = Set_from_vector { index = write_index; result };
+                              write_target = Some ledger_name; return_name;
+                              vector_operand = Some vector; vector_length = Some 2;
+                              span = entry_span } :: entries))
                   | _ -> fail entry_span "Expected one disclosed scalar write followed by a supported return")
              | None ->
                  (match line (i + 1), line (i + 2) with
@@ -177,7 +185,10 @@ let parse_source ~filename source =
                       && is_word ledger_name value
                       && is_word "END" end_kw && is_word "VALIDATOR" validator_kw ->
                       validators (i + 3) vector_name vector_span
-                        ({ name = entry_name; operation = Read_ledger; span = entry_span } :: entries)
+                        ({ name = entry_name; operation = Read_ledger;
+                           write_target = None; return_name = ledger_name;
+                           vector_operand = None; vector_length = None;
+                           span = entry_span } :: entries)
                   | _ -> fail entry_span "Expected a fixed vector argument or scalar-ledger return"))
         | _ -> fail (at i) "Expected VALIDATOR or END CONTRACT"
       in

@@ -74,7 +74,8 @@ let check_source ~filename ~source =
       if duplicate all_bindings then fail program.span "KARDA-MIDNIGHT-VECTOR-DUPLICATE" "Ledger, entry declarations and lambdas share one unique top-level namespace";
       let vector_name = ref None in
       let operations = ref [] in
-      let add name operation span = operations := (name,operation,span)::!operations in
+      let add name operation write_target return_name vector_operand vector_length span =
+        operations := (name,operation,write_target,return_name,vector_operand,vector_length,span)::!operations in
       let registered = ref [] in
       List.iter (fun (export : S.export_decl) ->
         let entry_decl = match List.find_opt (fun (d:S.top_declaration)->d.name=export.entry_name) entries with
@@ -112,7 +113,8 @@ let check_source ~filename ~source =
           | Some _, _ -> fail lambda.span "KARDA-MIDNIGHT-VECTOR-ARITY" "Vector entries take exactly one vector argument"
           | None, [] -> ""
           | None, _ -> fail lambda.span "KARDA-MIDNIGHT-VECTOR-ARITY" "Scalar read entry takes no arguments" in
-        let operation = match lambda.statements, lambda.tail, vector with
+        let operation, write_target, return_name, vector_operand, vector_length =
+          match lambda.statements, lambda.tail, vector with
           | [S.Bind local; S.Bind action], S.Name (returned,_), Some _ ->
               if local.name=action.name || local.name=vector_param || action.name=vector_param then
                 fail action.span "KARDA-MIDNIGHT-VECTOR-SHADOW" "Parameter, selected value and write action have distinct names";
@@ -120,31 +122,31 @@ let check_source ~filename ~source =
               let value = write_value action.name action.value in
               (match value with S.Name (n,_) when n=local.name -> () | _ -> fail action.span "KARDA-MIDNIGHT-VECTOR-WRITE" "Write uses the selected Uint64 local");
               if returned<>local.name then fail lambda.span "KARDA-MIDNIGHT-VECTOR-RETURN" "Return the selected Uint64 local";
-              B.Set_from_vector {index;result=B.Selected_local}
+              (B.Set_from_vector {index;result=B.Selected_local}, Some ledger_name, returned, Some vector_param, Some 2)
           | [S.Bind action], S.Index _, Some _ ->
               if action.name=vector_param then fail action.span "KARDA-MIDNIGHT-VECTOR-SHADOW" "Write action and vector parameter have distinct names";
               let value = write_value action.name action.value in
               let index = index_of vector_param action.span value in
               let returned = index_of vector_param (expression_span lambda.tail) lambda.tail in
               if index<>returned then fail lambda.span "KARDA-MIDNIGHT-VECTOR-RETURN" "Return the same selected element that was written";
-              B.Set_from_vector {index;result=B.Selected_element}
+              (B.Set_from_vector {index;result=B.Selected_element}, Some ledger_name, vector_param, Some vector_param, Some 2)
           | [S.Bind action], tail, Some _ ->
               if action.name=vector_param then fail action.span "KARDA-MIDNIGHT-VECTOR-SHADOW" "Write action and vector parameter have distinct names";
               let value = write_value action.name action.value in
               let index = index_of vector_param action.span value in
               ledger_read tail;
-              B.Set_from_vector {index;result=B.Ledger_read}
-          | [], tail, None -> ledger_read tail; B.Read_ledger
+              (B.Set_from_vector {index;result=B.Ledger_read}, Some ledger_name, ledger_name, Some vector_param, Some 2)
+          | [], tail, None -> ledger_read tail; (B.Read_ledger, None, ledger_name, None, None)
           | _ -> fail lambda.span "KARDA-MIDNIGHT-VECTOR-SHAPE" "Entry must perform one static vector write and a supported scalar return" in
-        add export.symbol operation lambda.span) program.exports;
+        add export.symbol operation write_target return_name vector_operand vector_length lambda.span) program.exports;
       if List.length !registered<>List.length program.lambdas then fail program.span "KARDA-MIDNIGHT-VECTOR-LAMBDA" "Every lambda belongs to exactly one exported entry";
       let vector_name = match !vector_name with Some name -> name | None -> fail program.span "KARDA-MIDNIGHT-VECTOR-INPUT" "Vector input is missing" in
       let contract : B.contract = { frontend="karda";
         name=(try Filename.chop_extension(Filename.basename filename) with _->Filename.basename filename);
         target=B.Midnight_zkir_v1; ledger_name; ledger_span=convert_span ledger.span;
         vector_name; vector_span=convert_span program.span;
-        entries=List.rev_map (fun (name,operation,span)->
-          {B.name=name;operation;span=convert_span span}) !operations;
+        entries=List.rev_map (fun (name,operation,write_target,return_name,vector_operand,vector_length,span)->
+          {B.name=name;operation;write_target;return_name;vector_operand;vector_length;span=convert_span span}) !operations;
         span=convert_span program.span } in
       (match B.check contract with Ok checked -> Ok checked | Error diagnostics -> Error(List.map to_checked diagnostics))
     with Refusal (span,code,message) -> diagnostic span code message

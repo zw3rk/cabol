@@ -6,19 +6,35 @@
 
 let assert_true cond msg = if not cond then failwith msg
 
-let replace_once text old replacement =
+let find_from text old start =
   let old_length = String.length old in
   let rec find index =
     if index + old_length > String.length text then None
     else if String.sub text index old_length = old then Some index
     else find (index + 1)
   in
-  match find 0 with
+  find start
+
+let replace_once text old replacement =
+  let old_length = String.length old in
+  match find_from text old 0 with
   | None -> failwith ("fixture fragment not found: " ^ old)
   | Some index ->
       String.sub text 0 index ^ replacement
       ^ String.sub text (index + old_length)
           (String.length text - index - old_length)
+
+let replace_second text old replacement =
+  let old_length = String.length old in
+  match find_from text old 0 with
+  | None -> failwith ("fixture fragment not found: " ^ old)
+  | Some first ->
+      (match find_from text old (first + old_length) with
+       | None -> failwith ("second fixture fragment not found: " ^ old)
+       | Some index ->
+           String.sub text 0 index ^ replacement
+           ^ String.sub text (index + old_length)
+               (String.length text - index - old_length))
 
 let contains hay needle =
   let n = String.length hay and m = String.length needle in
@@ -40,6 +56,10 @@ type lang = {
   bad_privacy : string * string;
   bad_map : string * string;
   bad_bounded : string * string;
+  bad_write : string * string;
+  bad_return : string * string;
+  bad_operand : string * string;
+  bad_length : string * string;
   claims_boolean : filename:string -> source:string -> bool;
   claims_privacy : filename:string -> source:string -> bool;
   claims_map : filename:string -> source:string -> bool;
@@ -129,6 +149,10 @@ CREATE VALIDATOR BoundedVector AS
     bad_privacy = ({|WRITE authorKey := derivedKey|}, {|WRITE missingKey := derivedKey|});
     bad_map = ({|INSERT balances(accountKey, newBalance)|}, {|INSERT balances(newBalance, accountKey)|});
     bad_bounded = ({|values[1]|}, {|values[3]|});
+    bad_write = ({|WRITE counter := values[1]|}, {|WRITE missingCounter := values[1]|});
+    bad_return = ({|RETURN counter;|}, {|RETURN missingCounter;|});
+    bad_operand = ({|values[1]|}, {|missing[1]|});
+    bad_length = ({|Vector<Uint64, 2>|}, {|Vector<Uint64, 3>|});
     claims_boolean = Cabol_cardaql_midnight.Midnight_syntax.claims_source;
     claims_privacy = Cabol_cardaql_midnight.Midnight_privacy_check.claims_source;
     claims_map = Cabol_cardaql_midnight.Midnight_map_check.claims_source;
@@ -206,6 +230,10 @@ circuit Uint64 readCounter(void) {
     bad_privacy = ({|midnight_write_disclosed(authorKey, derivedKey)|}, {|midnight_write_disclosed(missingKey, derivedKey)|});
     bad_map = ({|midnight_insert_disclosed(balances, accountKey, newBalance)|}, {|midnight_insert_disclosed(balances, newBalance, accountKey)|});
     bad_bounded = ({|values[0]|}, {|values[2]|});
+    bad_write = ({|midnight_write_disclosed(counter, values[0])|}, {|midnight_write_disclosed(missingCounter, values[0])|});
+    bad_return = ({|return counter;|}, {|return missingCounter;|});
+    bad_operand = ({|values[0]|}, {|missing[0]|});
+    bad_length = ({|Vector<Uint64, 2>|}, {|Vector<Uint64, 3>|});
     claims_boolean = Cabol_uplc_c_midnight.Midnight_syntax.claims_source;
     claims_privacy = Cabol_uplc_c_midnight.Midnight_privacy_check.claims_source;
     claims_map = Cabol_uplc_c_midnight.Midnight_map_check.claims_source;
@@ -305,6 +333,10 @@ end BoundedVector;
     bad_privacy = ({|WriteDisclosed (AuthorKey, DerivedKey)|}, {|WriteDisclosed (MissingKey, DerivedKey)|});
     bad_map = ({|InsertDisclosed (Balances, AccountKey, NewBalance)|}, {|InsertDisclosed (Balances, NewBalance, AccountKey)|});
     bad_bounded = ({|Values(1)|}, {|Values(3)|});
+    bad_write = ({|WriteDisclosed (Counter, Values(1))|}, {|WriteDisclosed (MissingCounter, Values(1))|});
+    bad_return = ({|return Counter;|}, {|return MissingCounter;|});
+    bad_operand = ({|Values(1)|}, {|Missing(1)|});
+    bad_length = ({|Vector<Uint64, 2>|}, {|Vector<Uint64, 3>|});
     claims_boolean = Cabol_spada_midnight.Midnight_syntax.claims_source;
     claims_privacy = Cabol_spada_midnight.Midnight_privacy_check.claims_source;
     claims_map = Cabol_spada_midnight.Midnight_map_check.claims_source;
@@ -367,6 +399,10 @@ LEDGER counter Uint64 0
     bad_privacy = ({|derivedKey authorKey WRITE|}, {|derivedKey missingKey WRITE|});
     bad_map = ({|accountKey newBalance balances MAP-INSERT|}, {|newBalance accountKey balances MAP-INSERT|});
     bad_bounded = ({|values 1 VECTOR-GET|}, {|values 3 VECTOR-GET|});
+    bad_write = ({|values 1 VECTOR-GET counter WRITE|}, {|values 1 VECTOR-GET missingCounter WRITE|});
+    bad_return = ({|counter WRITE counter ;|}, {|counter WRITE missingCounter ;|});
+    bad_operand = ({|values 1 VECTOR-GET|}, {|missing 1 VECTOR-GET|});
+    bad_length = ({|Vector<Uint64,2>|}, {|Vector<Uint64,3>|});
     claims_boolean = Cabol_forthano_midnight.Midnight_syntax.claims_source;
     claims_privacy = Cabol_forthano_midnight.Midnight_privacy_check.claims_source;
     claims_map = Cabol_forthano_midnight.Midnight_map_check.claims_source;
@@ -446,6 +482,10 @@ LEDGER counter Uint64 0
     bad_privacy = ({|(write authorKey derivedKey disclosed)|}, {|(write missingKey derivedKey disclosed)|});
     bad_map = ({|(insert balances accountKey newBalance disclosed)|}, {|(insert balances newBalance accountKey disclosed)|});
     bad_bounded = ({|(vector-get values 1)|}, {|(vector-get values 3)|});
+    bad_write = ({|(write counter (vector-get values 1) disclosed)|}, {| (write missingCounter (vector-get values 1) disclosed)|});
+    bad_return = ({|(return counter)|}, {| (return missingCounter)|});
+    bad_operand = ({|(vector-get values 1)|}, {| (vector-get missing 1)|});
+    bad_length = ({|(vector uint64 2)|}, {| (vector uint64 3)|});
     claims_boolean = Cabol_lamada_midnight.Midnight_syntax.claims_source;
     claims_privacy = Cabol_lamada_midnight.Midnight_privacy_check.claims_source;
     claims_map = Cabol_lamada_midnight.Midnight_map_check.claims_source;
@@ -531,6 +571,10 @@ validator BoundedVector {
     bad_privacy = ({|write_disclosed(authorKey, derivedKey)|}, {|write_disclosed(missingKey, derivedKey)|});
     bad_map = ({|midnight_insert_disclosed(balances, accountKey, newBalance)|}, {|midnight_insert_disclosed(balances, newBalance, accountKey)|});
     bad_bounded = ({|values[0]|}, {|values[2]|});
+    bad_write = ({|write_disclosed(counter, values[0])|}, {|write_disclosed(missingCounter, values[0])|});
+    bad_return = ({|return counter;|}, {|return missingCounter;|});
+    bad_operand = ({|values[0]|}, {|missing[0]|});
+    bad_length = ({|Vector<Uint64, 2>|}, {|Vector<Uint64, 3>|});
     claims_boolean = Cabol_linada_midnight.Midnight_syntax.claims_source;
     claims_privacy = Cabol_linada_midnight.Midnight_privacy_check.claims_source;
     claims_map = Cabol_linada_midnight.Midnight_map_check.claims_source;
@@ -623,6 +667,10 @@ validator BoundedVector {
     bad_privacy = ({|self write: authorKey value: derivedKey.|}, {|self write: missingKey value: derivedKey.|});
     bad_map = ({|self insert: balances key: accountKey value: newBalance.|}, {|self insert: balances key: newBalance value: accountKey.|});
     bad_bounded = ({|(values at: 1)|}, {|(values at: 3)|});
+    bad_write = ({|self write: counter value: (values at: 1).|}, {|self write: missingCounter value: (values at: 1).|});
+    bad_return = ({|^ counter.|}, {| ^ missingCounter.|});
+    bad_operand = ({|(values at: 1)|}, {| (missing at: 1)|});
+    bad_length = ({|Vector<Uint64, 2>|}, {|Vector<Uint64, 3>|});
     claims_boolean = Cabol_adatalk_midnight.Midnight_syntax.claims_source;
     claims_privacy = Cabol_adatalk_midnight.Midnight_privacy_check.claims_source;
     claims_map = Cabol_adatalk_midnight.Midnight_map_check.claims_source;
@@ -712,6 +760,10 @@ validator BoundedVector {
     bad_privacy = ({|[self write:authorKey value:derivedKey];|}, {|[self write:missingKey value:derivedKey];|});
     bad_map = ({|[self insert:balances key:accountKey value:newBalance];|}, {|[self insert:balances key:newBalance value:accountKey];|});
     bad_bounded = ({|values[0]|}, {|values[2]|});
+    bad_write = ({|[self write:counter value:values[0]];|}, {| [self write:missingCounter value:values[0]];|});
+    bad_return = ({|return counter;|}, {|return missingCounter;|});
+    bad_operand = ({|values[0]|}, {|missing[0]|});
+    bad_length = ({|Vector<Uint64, 2>|}, {|Vector<Uint64, 3>|});
     claims_boolean = Cabol_obj_uplc_midnight.Midnight_syntax.claims_source;
     claims_privacy = Cabol_obj_uplc_midnight.Midnight_privacy_check.claims_source;
     claims_map = Cabol_obj_uplc_midnight.Midnight_map_check.claims_source;
@@ -779,6 +831,12 @@ let test_language (l : lang) =
            ~source:(replace_once l.privacy (fst l.bad_privacy) (snd l.bad_privacy)) with
    | Ok _ -> failwith (l.label ^ " privacy bad reference accepted")
    | Error _ -> ());
+  (* Privacy const declared width: BoardDomain is Bytes10, so a shorter
+     literal must be rejected instead of silently redeclaring its width. *)
+  (match l.check_privacy ~filename:fn
+           ~source:(replace_once l.privacy {|"bboard:pk:"|} {|"short"|}) with
+   | Ok _ -> failwith (l.label ^ " privacy const wrong-width literal accepted")
+   | Error _ -> ());
   (* Map route. *)
   (match l.check_map ~filename:fn ~source:l.mapsrc with
    | Error ds -> failwith (l.label ^ " map rejected: " ^ codes ds)
@@ -808,6 +866,14 @@ let test_language (l : lang) =
            ~source:(replace_once l.bounded (fst l.bad_bounded) (snd l.bad_bounded)) with
    | Ok _ -> failwith (l.label ^ " bounded bad index accepted")
    | Error _ -> ());
+  List.iter (fun (label, source) ->
+    match l.check_bounded ~filename:fn ~source with
+    | Ok _ -> failwith (l.label ^ " bounded " ^ label ^ " accepted")
+    | Error _ -> ())
+    [ ("bad write target", replace_once l.bounded (fst l.bad_write) (snd l.bad_write));
+      ("bad return name", replace_once l.bounded (fst l.bad_return) (snd l.bad_return));
+      ("bad vector operand", replace_once l.bounded (fst l.bad_operand) (snd l.bad_operand));
+      ("mixed vector length", replace_second l.bounded (fst l.bad_length) (snd l.bad_length)) ];
   Printf.printf "%s: boolean+privacy+map+bounded ok\n%!" l.label
 
 let () =
