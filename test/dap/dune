@@ -2,6 +2,11 @@
 ; cabol-dap executable over stdio pipes (Content-Length framed JSON)
 ; for all seven languages. Deps keep the executable fresh under runtest.
 (test
+ (name test_dap_framing)
+ (libraries ounit2 unix yojson cabol.dap)
+ (modules test_dap_framing))
+
+(test
  (name test_dap)
  (libraries ounit2 unix yojson)
  (modules test_dap)

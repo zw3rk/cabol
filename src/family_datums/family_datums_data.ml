@@ -855,8 +855,8 @@ let schemas : schema list = [
     alternates = [  ] };
   { module_name = "PoolDatumV1";
     snake_name = "pool_datum_v1";
-    constructors = [ { cname = "PoolDatum"; ctag = 0; cfields = [ { fname = "identifier"; ftype = T_bytes }; { fname = "assets"; ftype = T_pair (T_bytes, T_bytes) }; { fname = "circulatingLp"; ftype = T_int }; { fname = "bidFeesPer10Thousand"; ftype = T_int }; { fname = "askFeesPer10Thousand"; ftype = T_int }; { fname = "feeManager"; ftype = T_option (T_unrecorded) } ] } ];
-    shape_source = "CU-043 karda banner — eight source fields in order (types/pool.ak 6-34): identifier (ByteArray), assets (ordered (policy,name) pair), circulatingLp, bid/askFeesPer10Thousand (integer basis points), feeManager (Option of the seven-leaf MultisigScript tree, module-owned); seventh/eighth positions per source, not separately named in the record";
+    constructors = [ { cname = "PoolDatum"; ctag = 0; cfields = [ { fname = "identifier"; ftype = T_bytes }; { fname = "assets"; ftype = T_pair (T_bytes, T_bytes) }; { fname = "circulatingLp"; ftype = T_int }; { fname = "bidFeesPer10Thousand"; ftype = T_int }; { fname = "askFeesPer10Thousand"; ftype = T_int }; { fname = "feeManager"; ftype = T_option (T_unrecorded) }; { fname = "marketOpen"; ftype = T_int }; { fname = "protocolFees"; ftype = T_int } ] } ];
+    shape_source = "CU-043 karda banner — eight source fields in order (types/pool.ak 6-34): identifier (ByteArray), assets (ordered (policy,name) pair), circulatingLp, bid/askFeesPer10Thousand (integer basis points), feeManager (Option of the seven-leaf MultisigScript tree, module-owned), marketOpen (unix-ms int), protocolFees (int; CU-043 cabol banner fields 6/7, cabol :88-90)";
     note = None;
     alternates = [ "CU-044: ten fields (poolBatchingStakeCredential, assetA, assetB, totalLiquidity, reserveA, reserveB, baseFeeANumerator, baseFeeBNumerator, feeSharingNumeratorOpt, allowDynamicFee; karda :350)"; "CU-045: four fields (balances List<Int>, total_liquidity, amp, order_hash ValidatorHash; karda banner :352)"; "CU-110/CU-128 (opshin/muesliswap pool USES): sibling pool shapes, no separate field list pinned in their records" ] };
   { module_name = "PoolStateDatumV1";
@@ -1071,7 +1071,7 @@ let schemas : schema list = [
     alternates = [  ] };
   { module_name = "UadaDatumV1";
     snake_name = "uada_datum_v1";
-    constructors = [ { cname = "UAdaStakingPosition"; ctag = 0; cfields = [ { fname = "policy_id"; ftype = T_bytes }; { fname = "token_name"; ftype = T_bytes } ] } ];
+    constructors = [ { cname = "UAdaStakingPosition"; ctag = 1; cfields = [ { fname = "policy_id"; ftype = T_bytes }; { fname = "token_name"; ftype = T_bytes } ] } ];
     shape_source = "CU-115 clog:161 — the spending datum UAdaStakingPosition in source field order (util.py:36-45, blueprint constructor index 1); both positions byte-typed";
     note = None;
     alternates = [  ] };

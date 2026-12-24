@@ -278,7 +278,7 @@ test-cabol-38-44-pins: ## Run the CBL38/CBL44 red-pin suites uncached (r31 re-pi
 test-cabol-corpus-records: ## CABOL three-class corpus ledger (ADDENDUM 16): fetch + batteries + check
 	@echo "CABOL corpus ledger: sha-verified originals, wire-shape batteries"
 	@echo "(default + -O1, approved pluc), self-verifying records check."
-	@DUNE_CACHE=disabled dune build -j 1 --profile release src/cabol.exe; \
+	@DUNE_CACHE=disabled dune build -j 1 --profile release src/cabol.exe || { echo "release build FAILED"; exit 1; }; \
 	timeout 1200 python3 scripts/fetch_cabol_corpus_originals.py; rc=$$?; \
 	if [ $$rc -ne 0 ]; then echo "fetch FAILED"; exit $$rc; fi; \
 	rm -f $$(pwd)/_build/cabol-corpus-batteries/battery_results.jsonl; \
@@ -297,9 +297,9 @@ test-cabol-corpus-records: ## CABOL three-class corpus ledger (ADDENDUM 16): fet
 test-cabol-purpose-evidence: ## CABOL per-purpose evidence (ADDENDUM 12(4)): release CLI + approved pluc
 	@echo "CABOL per-purpose evidence: release CLI from this tree, approved pluc,"
 	@echo "authentic contexts (scripts/cost/contexts.py), default + -O1, mutants."
-	@DUNE_CACHE=disabled dune build -j 1 --profile release src/cabol.exe; \
+	@DUNE_CACHE=disabled dune build -j 1 --profile release src/cabol.exe || { echo "release build FAILED"; exit 1; }; \
 	CABOL_RELEASE_CLI=$$(pwd)/_build/default/src/cabol.exe timeout 1800 python3 scripts/test_cabol_purpose_evidence.py --cabol $$(pwd)/_build/default/src/cabol.exe; rc=$$?; \
-	DUNE_CACHE=disabled dune build -j 1 @install; exit $$rc
+	DUNE_CACHE=disabled dune build -j 1 @install || { echo "install build FAILED"; exit 1; }; exit $$rc
 
 build: ## Build the CABOL compiler
 	@echo "Building CABOL compiler..."

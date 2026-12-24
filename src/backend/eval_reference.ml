@@ -80,6 +80,10 @@ type t =
   | Success of value
   | Failure of string
   | Unsupported of string
+  (* Step budget exhaustion surfaces as [Unsupported] with the exact
+     message "step budget exhausted" (see [is_step_exhausted]): it is
+     NOT a genuine contract rejection (no Error term was reached), so
+     EXPECT REJECT can never pass on exhaustion. *)
 
 let empty_env : env = { named = []; stack = [] }
 
@@ -333,6 +337,7 @@ let as_const_list = function
 type step_err =
   | Step_fail of string
   | Step_unsup of string
+  | Step_limit
 
 (* -------------------------------------------------------------------------- *)
 (* Wave 2 Part B: established-library crypto reductions                       *)
@@ -1624,7 +1629,7 @@ let reduce_builtin (b : Uplc_ast.default_fun) (args : value list) :
 
 let rec eval (obs : observer option) (steps : int) (env : env)
     (term : Uplc_ast.term) : (value, step_err) result =
-  if steps <= 0 then Error (Step_fail "step budget exhausted")
+  if steps <= 0 then Error Step_limit
   else
     let steps = steps - 1 in
     (* Apply an evaluated function to an evaluated argument: the
@@ -1924,6 +1929,7 @@ let of_step = function
   | Ok v -> Success v
   | Error (Step_fail msg) -> Failure msg
   | Error (Step_unsup msg) -> Unsupported msg
+  | Error Step_limit -> Unsupported "step budget exhausted"
 
 let run (program : Uplc_ast.program) : t =
   of_step (eval None max_steps empty_env program.term)
@@ -1966,7 +1972,8 @@ let saturate_builtin b args =
       match reduce_builtin b args with
       | Ok v -> Success v
       | Error (Step_fail msg) -> Failure msg
-      | Error (Step_unsup msg) -> Unsupported msg)
+      | Error (Step_unsup msg) -> Unsupported msg
+      | Error Step_limit -> Unsupported "step budget exhausted")
 
 let evaluate_artifacts (arts : Backend_artifacts.t) : t =
   run arts.uplc_program
@@ -1990,6 +1997,10 @@ let is_unit_success = function
 let is_failure = function Failure _ -> true | _ -> false
 
 let is_unsupported = function Unsupported _ -> true | _ -> false
+
+let is_step_exhausted = function
+  | Unsupported msg -> String.starts_with ~prefix:"step budget exhausted" msg
+  | _ -> false
 
 let pp_value ppf = function
   | VConst Uplc_ast.Unit -> Format.fprintf ppf "unit"

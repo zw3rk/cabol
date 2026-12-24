@@ -426,7 +426,10 @@ let validate_inner ~map_audit ~map_rmw ~field_map_audit ~abi ~exec = try
         (match get "disclosure" s with `Bool _->()|_->fail "Invalid disclosure flag")
       | "return" ->(match get "wire" s with `Null->same return_type "[]"|`String w->same(wt w)return_type|_->fail "Invalid return wire");
         (match opt "descriptor" s with None|Some `Null->()|Some id->same(descriptor(str id))return_type)
-      | "fail" ->ignore(ss "code" s);ignore(ss "reason" s)
+      | "fail" ->ignore(ss "code" s);
+        (* [reason] is optional on a fail step: absent or null is valid,
+           a string is valid, any other shape is rejected. *)
+        (match opt "reason" s with None|Some `Null|Some (`String _)->()|Some _->fail "Invalid fail reason")
       | _->fail "Unsupported execution step") body in
     steps(ls "body" c);
     (* Definite assignment is independent of wire-table membership: a declared

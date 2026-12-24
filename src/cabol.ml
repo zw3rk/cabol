@@ -1626,13 +1626,34 @@ let test_compile_artifacts ~(path : string) ~(level : Cabol_common.Optimization_
     (stripped : string) : Cabol_backend.Backend_artifacts.t option =
   let dir = Filename.dirname path in
   let base = Filename.basename path in
-  let tmp =
-    Filename.concat dir (Printf.sprintf ".teststrip-%d-%s" (Unix.getpid ()) base)
+  (* O_EXCL create: a pre-planted symlink at the predictable temp name
+     must never be followed (that would clobber its target). Retry with a
+     numeric suffix; fail closed if every candidate exists. *)
+  let rec create_tmp attempt =
+    let suffix =
+      if attempt = 0 then "" else Printf.sprintf "-%d" attempt
+    in
+    let candidate =
+      Filename.concat dir
+        (Printf.sprintf ".teststrip-%d%s-%s" (Unix.getpid ()) suffix base)
+    in
+    match
+      (try
+         Some
+           (Unix.openfile candidate [ Unix.O_WRONLY; Unix.O_CREAT; Unix.O_EXCL ]
+              0o600)
+       with Unix.Unix_error (Unix.EEXIST, _, _) -> None)
+    with
+    | Some fd -> (candidate, fd)
+    | None ->
+        if attempt >= 100 then failwith "cabol test: cannot create temp file"
+        else create_tmp (attempt + 1)
   in
+  let tmp, tmp_fd = create_tmp 0 in
   Fun.protect
     ~finally:(fun () -> if Sys.file_exists tmp then Sys.remove tmp)
     (fun () ->
-      let oc = open_out_bin tmp in
+      let oc = Unix.out_channel_of_descr tmp_fd in
       output_string oc stripped;
       close_out oc;
       match Parse.parse_file ~copy_dirs tmp with

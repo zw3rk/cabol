@@ -150,13 +150,25 @@ let test_pool_datum_v1_shape_and_alternates _ =
   let s = must_find "PoolDatumV1" in
   let p = Option.get (primary s) in
   assert_equal "PoolDatum" p.cname;
+  (* Wave 5B 5d: the CU-043 PoolDatum has eight source fields
+     (types/pool.ak 6-34; cabol banner: fields 5 fee_manager,
+     6 market_open, 7 protocol_fees). The former six-field list pinned
+     the defect. *)
   assert_equal
     [ "identifier"; "assets"; "circulatingLp"; "bidFeesPer10Thousand";
-      "askFeesPer10Thousand"; "feeManager" ]
+      "askFeesPer10Thousand"; "feeManager"; "marketOpen"; "protocolFees" ]
     (List.map (fun f -> f.fname) p.cfields);
   (* The corpus records three different PoolDatumV1 shapes across units. *)
   assert_bool "PoolDatumV1 alternates record the sibling shapes"
-    (List.length s.alternates >= 2)
+    (List.length s.alternates >= 2);
+  (* Wave 5B 5d: UAdaStakingPosition's blueprint constructor index is 1
+     (util.py:36-45, blueprint constructor index 1), not 0. *)
+  let u = must_find "UadaDatumV1" in
+  let up = Option.get (primary u) in
+  assert_equal "UAdaStakingPosition" up.cname;
+  assert_equal ~msg:"UAdaStakingPosition ctag" 1 up.ctag;
+  assert_equal [ "policy_id"; "token_name" ]
+    (List.map (fun f -> f.fname) up.cfields)
 
 let test_multi_constructor_modules _ =
   (* CardaLog lane-declared state modules: nullary constructor ladders. *)

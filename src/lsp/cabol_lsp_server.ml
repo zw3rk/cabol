@@ -308,13 +308,166 @@ class cabol_lsp_server =
 
       | _ ->
           super#on_unknown_request ~notify_back ~server_request ~id method_ params
-    
-    (* Helper to get word at position *)
+
+    (* Wave 5B 2a: six advertised methods (references, formatting,
+       foldingRange, workspace/symbol, semanticTokens/full, rename) are
+       KNOWN to the LSP library, so Linol routes them here -- typed --
+       and never to [on_unknown_request] above. The superclass default
+       fails with "TODO: handle this request", so without this override
+       every advertised capability in this group was dead. Dispatch to
+       the same backing logic the (unreachable) JSON branches use. *)
+    method! on_request_unhandled :
+        type r.
+          notify_back:_ ->
+          id:_ ->
+          r Lsp.Client_request.t ->
+          r Linol_lwt.t
+      = fun ~notify_back ~id request ->
+      match request with
+      | Lsp.Client_request.TextDocumentReferences params ->
+          Linol_lwt.return
+            (Some
+               (try
+                  let uri = params.ReferenceParams.textDocument.uri in
+                  match Lsp_state.get_document state uri with
+                  | None -> []
+                  | Some doc when not (Frontend_kind.is_cabol doc.frontend) ->
+                      Frontend_adapter.references_at doc.frontend
+                        ~filename:(DocumentUri.to_path uri)
+                        ~content:doc.content
+                        ~line:params.position.Position.line
+                        ~character:params.position.Position.character
+                  | Some doc ->
+                      (match self#get_word_at_position doc.content params.position with
+                       | None -> []
+                       | Some word ->
+                           let locations =
+                             Lsp_state.find_references state uri word
+                           in
+                           if params.context.ReferenceContext.includeDeclaration
+                           then
+                             (match Lsp_state.find_definition state uri word with
+                              | None -> locations
+                              | Some def_loc -> def_loc :: locations)
+                           else locations)
+                with _ -> []))
+      | Lsp.Client_request.TextDocumentFormatting params ->
+          Linol_lwt.return
+            (Some
+               (try
+                  match
+                    Lsp_state.get_document state params.textDocument.uri
+                  with
+                  | None -> []
+                  | Some doc ->
+                      let formatted =
+                        Lsp_utils.format_document doc.content
+                      in
+                      if formatted = doc.content then []
+                      else
+                        let lines =
+                          String.split_on_char '\n' doc.content
+                        in
+                        let line_count = List.length lines in
+                        let last_line =
+                          if line_count > 0 then line_count - 1 else 0
+                        in
+                        let last_char =
+                          if line_count > 0 then
+                            String.length (List.nth lines (line_count - 1))
+                          else 0
+                        in
+                        let full_range =
+                          Range.create
+                            ~start:(Position.create ~line:0 ~character:0)
+                            ~end_:(
+                              Position.create ~line:last_line
+                                ~character:last_char)
+                        in
+                        [ TextEdit.create ~range:full_range
+                            ~newText:formatted ]
+                with _ -> []))
+      | Lsp.Client_request.TextDocumentFoldingRange params ->
+          Linol_lwt.return
+            (Some
+               (try
+                  let uri = params.textDocument.uri in
+                  match Lsp_state.get_document state uri with
+                  | None -> []
+                  | Some doc ->
+                      if Frontend_kind.is_cabol doc.frontend then
+                        (match doc.ast with
+                         | Some ast ->
+                             Lsp_folding.get_folding_ranges_ast ast
+                         | None ->
+                             Lsp_folding.get_folding_ranges doc.content)
+                      else
+                        Frontend_adapter.folding_ranges doc.frontend
+                          ~filename:(DocumentUri.to_path uri) doc.content
+                with _ -> []))
+      | Lsp.Client_request.WorkspaceSymbol params ->
+          Linol_lwt.return
+            (Some
+               (try
+                  Lsp_workspace.workspace_symbols
+                    ~root:(Lsp_state.workspace_root state) params.query
+                with _ -> []))
+      | Lsp.Client_request.SemanticTokensFull params ->
+          Linol_lwt.return
+            (try
+               let uri = params.textDocument.uri in
+               match Lsp_state.get_document state uri with
+               | None -> None
+               | Some doc ->
+                   (match doc.ast with
+                    | None ->
+                        if Frontend_kind.is_cabol doc.frontend then None
+                        else
+                          Some
+                            (Frontend_adapter.semantic_tokens doc.frontend
+                               ~filename:(DocumentUri.to_path uri)
+                               doc.content)
+                    | Some prog ->
+                        Some
+                          (Lsp_semantic_tokens.tokens_for_document
+                             prog doc.content))
+             with _ -> None)
+      | Lsp.Client_request.TextDocumentRename params ->
+          Linol_lwt.return
+            (try
+               let uri = params.textDocument.uri in
+               match Lsp_state.get_document state uri with
+               | None -> WorkspaceEdit.create ()
+               | Some doc ->
+                   (match
+                      self#get_word_at_position doc.content params.position
+                    with
+                    | None -> WorkspaceEdit.create ()
+                    | Some old_name ->
+                        (match
+                           Lsp_rename.workspace_edit ~uri
+                             ~text:doc.content ~old_name
+                             ~new_name:params.newName
+                         with
+                         | None -> WorkspaceEdit.create ()
+                         | Some edit -> edit))
+             with _ -> WorkspaceEdit.create ())
+      | _ -> super#on_request_unhandled ~notify_back ~id request
+
+    (* Helper to get word at position. LSP [character] counts UTF-16
+       code units; the document is UTF-8 bytes -- convert first. *)
     method private get_word_at_position content pos =
       let lines = String.split_on_char '\n' content in
       if pos.Position.line >= 0 && pos.line < List.length lines then
         let line = List.nth lines pos.line in
-        let col = pos.character in
+        let raw_line =
+          let len = String.length line in
+          if len > 0 && line.[len - 1] = '\r' then String.sub line 0 (len - 1)
+          else line
+        in
+        let col =
+          Lsp_protocol.utf8_byte_col_of_utf16_col raw_line pos.character
+        in
         Lsp_logger.log (Printf.sprintf "get_word_at_position: line=%d, col=%d, line_content='%s'" 
           pos.line col (String.escaped line));
         if col >= 0 && col < String.length line then
@@ -464,37 +617,57 @@ class cabol_lsp_server =
           Linol_lwt.return ()
       | _ -> super#on_notification_unhandled ~notify_back n
     
-    (* Text document synchronization *)
+    (* Text document synchronization. Malformed notifications (missing
+       fields, bad URIs, undecodable content) must never kill the server
+       process: log and drop them. *)
     method on_notification_doc_did_open params =
       Lsp_logger.log "on_notification_doc_did_open called";
-      match Document_manager.on_document_open state params with
-      | Some (uri, diagnostics) ->
-          let _params = PublishDiagnosticsParams.create ()
-            ~uri
-            ~diagnostics
-          in
-          self#send_diagnostics uri diagnostics
-      | None -> Linol_lwt.return ()
-    
+      (try
+         match Document_manager.on_document_open state params with
+         | Some (uri, diagnostics) ->
+             let _params = PublishDiagnosticsParams.create ()
+               ~uri
+               ~diagnostics
+             in
+             self#send_diagnostics uri diagnostics
+         | None -> Linol_lwt.return ()
+       with e ->
+         Lsp_logger.log
+           (Printf.sprintf "didOpen dropped (malformed?): %s"
+              (Printexc.to_string e));
+         Linol_lwt.return ())
+
     method on_notification_doc_did_change params =
-      match Document_manager.on_document_change state params with
-      | Some (uri, diagnostics) ->
-          let _params = PublishDiagnosticsParams.create ()
-            ~uri
-            ~diagnostics
-          in
-          self#send_diagnostics uri diagnostics
-      | None -> Linol_lwt.return ()
-    
+      (try
+         match Document_manager.on_document_change state params with
+         | Some (uri, diagnostics) ->
+             let _params = PublishDiagnosticsParams.create ()
+               ~uri
+               ~diagnostics
+             in
+             self#send_diagnostics uri diagnostics
+         | None -> Linol_lwt.return ()
+       with e ->
+         Lsp_logger.log
+           (Printf.sprintf "didChange dropped (malformed?): %s"
+              (Printexc.to_string e));
+         Linol_lwt.return ())
+
     method on_notification_doc_did_close params =
-      match Document_manager.on_document_close state params with
-      | Some (uri, diagnostics) ->
-          let _params = PublishDiagnosticsParams.create ()
-            ~uri
-            ~diagnostics
-          in
-          self#send_diagnostics uri diagnostics
-      | None -> Linol_lwt.return ()
+      (try
+         match Document_manager.on_document_close state params with
+         | Some (uri, diagnostics) ->
+             let _params = PublishDiagnosticsParams.create ()
+               ~uri
+               ~diagnostics
+             in
+             self#send_diagnostics uri diagnostics
+         | None -> Linol_lwt.return ()
+       with e ->
+         Lsp_logger.log
+           (Printf.sprintf "didClose dropped (malformed?): %s"
+              (Printexc.to_string e));
+         Linol_lwt.return ())
     
     (* Hover request - using Linol's interface *)
     method! on_req_hover ~notify_back:_ ~id:_ ~uri ~pos ~workDoneToken:_ doc_state =

@@ -31,6 +31,8 @@ type t =
   | Success of value
   | Failure of string
   | Unsupported of string
+  (* Step budget exhaustion is [Unsupported] "step budget exhausted";
+     see [is_step_exhausted]. *)
 
 val empty_env : env
 
@@ -103,6 +105,7 @@ val evaluate_validator_with_data : Backend_artifacts.t -> Uplc_ast.data -> t
 val is_unit_success : t -> bool
 val is_failure : t -> bool
 val is_unsupported : t -> bool
+val is_step_exhausted : t -> bool
 
 val pp_outcome : Format.formatter -> t -> unit
 val string_of_outcome : t -> string

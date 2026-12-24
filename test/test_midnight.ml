@@ -70860,6 +70860,280 @@ let test_midnight_template_accepts_stale_dup_wire _ =
    | Ok _ -> assert_failure "template accepted a non-numeric dup suffix"
    | Error _ -> ())
 
+(* Wave 5B 1a: a fail step's [reason] is optional -- absent and null are
+   valid (the producer omits it when there is no reason), a string is
+   valid, any other shape refuses, and [code] stays required. *)
+let test_wave5b_exec_fail_reason_optional _ =
+  let program =
+    parse_midnight_golden "r7_inspect_replacing" "r7_inspect_replacing.cabol"
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_equal [] ir.Cabol_midnight.Midnight_ir.diagnostics;
+  let abi =
+    Yojson.Safe.from_string (Cabol_midnight.Backend.product_abi ir)
+  in
+  let exec = Yojson.Safe.from_string (Cabol_midnight.Exec_ir_emit.render ir) in
+  let validates json =
+    match Cabol_midnight.Direct_executor_template.validate ~abi ~exec:json with
+    | Ok _ -> true
+    | Error _ -> false
+  in
+  assert_bool "baseline exec validates" (validates exec);
+  let with_fail_step failstep =
+    let body_list = function `List xs -> xs | _ -> [] in
+    let with_body = function
+      | `Assoc fields ->
+          `Assoc
+            (List.map
+               (fun (k, v) ->
+                 if k = "body" then (k, `List (body_list v @ [ failstep ]))
+                 else (k, v))
+               fields)
+      | other -> other
+    in
+    let map_list = function
+      | `List (c :: rest) -> `List (with_body c :: rest)
+      | other -> other
+    in
+    (match exec with
+     | `Assoc fields ->
+         `Assoc
+           (List.map
+              (fun (k, v) -> if k = "circuits" then (k, map_list v) else (k, v))
+              fields)
+     | other -> other)
+  in
+  let fail_step fields = `Assoc fields in
+  assert_bool "fail without reason validates"
+    (validates
+       (with_fail_step
+          (fail_step [ ("step", `String "fail"); ("code", `String "X") ])));
+  assert_bool "fail with null reason validates"
+    (validates
+       (with_fail_step
+          (fail_step
+             [
+               ("step", `String "fail");
+               ("code", `String "X");
+               ("reason", `Null);
+             ])));
+  assert_bool "fail with string reason validates"
+    (validates
+       (with_fail_step
+          (fail_step
+             [
+               ("step", `String "fail");
+               ("code", `String "X");
+               ("reason", `String "because");
+             ])));
+  assert_bool "fail with int reason refuses"
+    (not
+       (validates
+          (with_fail_step
+             (fail_step
+                [
+                  ("step", `String "fail");
+                  ("code", `String "X");
+                  ("reason", `Int 3);
+                ]))));
+  assert_bool "fail without code refuses"
+    (not
+       (validates
+          (with_fail_step
+             (fail_step
+                [ ("step", `String "fail"); ("reason", `String "because") ]))))
+
+(* Wave 5B 1a: an expression emitted in one IF branch must not be assumed
+   to dominate the sibling branch. The same pure expression in both
+   branches must emit (and validate) on both paths. *)
+let test_wave5b_exec_if_branch_shared_expr _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. WAVE5B-IF.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 ACCUM PIC 9 VALUE 0.
+01 OTHER-VALUE PIC 9 VALUE 0.
+LINKAGE SECTION.
+01 RUN-INPUTS.
+   05 LIMIT-VALUE PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING LIMIT-VALUE.
+    IF LIMIT-VALUE > 0
+        COMPUTE ACCUM = LIMIT-VALUE + 1
+    ELSE
+        COMPUTE OTHER-VALUE = LIMIT-VALUE + 1
+    END-IF.
+    COMPUTE ACCUM = ACCUM + OTHER-VALUE.
+    GOBACK RETURNING ACCUM.
+
+END CONTRACT WAVE5B-IF.
+|}
+  in
+  let program = parse_source ~filename:"wave5b_if.cabol" source in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_equal [] ir.Cabol_midnight.Midnight_ir.diagnostics;
+  let abi =
+    Yojson.Safe.from_string (Cabol_midnight.Backend.product_abi ir)
+  in
+  let exec = Yojson.Safe.from_string (Cabol_midnight.Exec_ir_emit.render ir) in
+  (match Cabol_midnight.Direct_executor_template.validate ~abi ~exec with
+   | Ok _ -> ()
+   | Error e ->
+       assert_failure
+         ("shared-expression IF did not validate: "
+          ^ e.Cabol_midnight.Direct_executor_template.detail));
+  (* The else branch must contain its own eval step for the shared
+     expression, not rely on the then branch's emission. *)
+  let rec contains_eval_else = function
+    | `Assoc fields ->
+        let is_if =
+          List.exists
+            (fun (k, v) -> k = "step" && v = `String "if")
+            fields
+        in
+        let else_has_eval =
+          List.exists
+            (fun (k, v) ->
+              k = "else"
+              && (match v with
+                  | `List steps ->
+                      List.exists
+                        (function
+                          | `Assoc sf ->
+                              List.exists
+                                (fun (sk, sv) ->
+                                  sk = "step" && sv = `String "eval")
+                                sf
+                          | _ -> false)
+                        steps
+                  | _ -> false))
+            fields
+        in
+        (is_if && else_has_eval)
+        || List.exists (fun (_, v) -> contains_eval_else v) fields
+    | `List xs -> List.exists contains_eval_else xs
+    | _ -> false
+  in
+  assert_bool "else branch emits its own eval" (contains_eval_else exec)
+
+(* Wave 5B 1b: exact_replay must agree with the actual digest values --
+   a null proofOutputDigest under missing=[]/complete=true is not exact. *)
+let test_wave5b_replay_digest_values _ =
+  let hex64 c = String.make 64 c in
+  let raw ~proof_digest ~missing ~complete =
+    let status = "proof-runner-prove-and-verify-succeeded-untrusted" in
+    let gate = "blocked-unverified-proof-runner-contract" in
+    `Assoc
+      [
+        ("format", `String "cabol-official-proof-runner-replay-artifact");
+        ("version", `Int 1);
+        ("target", `String "MIDNIGHT-ZKIR-V1");
+        ("backendMode", `String "official-direct-zkir");
+        ("contract", `String "DISCLOSED-LEDGER-WRITE-OFFICIAL");
+        ("status", `String status);
+        ("officialZkir", `Bool false);
+        ("rawZkirEmitted", `Bool false);
+        ("proofRunnerSuccessTrusted", `Bool false);
+        ("officialSuccessGateStatus", `String gate);
+        ("officialSuccessPromotionStatus", `String gate);
+        ("replayInputValidationStatus", `String "replay-input-valid");
+        ("machineDiagnostics", `List []);
+        ("machineDiagnosticCount", `Int 0);
+        ( "schemaContract",
+          `Assoc
+            [
+              ("digestAlgorithm", `String "sha256");
+              ("stability", `String "stable-for-property-replay-v1");
+            ] );
+        ( "machineStatus",
+          `Assoc
+            [
+              ("status", `String status);
+              ("phase", `String "verification");
+              ("code", `String status);
+              ("outcome", `String "success-untrusted");
+              ("officialSuccessAllowed", `Bool false);
+              ("proofRunnerSuccessTrusted", `Bool false);
+              ("proofRunnerSucceeded", `Bool true);
+              ("officialSuccessGateStatus", `String gate);
+              ("officialSuccessPromotionStatus", `String gate);
+            ] );
+        ( "propertyReplay",
+          `Assoc
+            [
+              ("requiresRandomGenerator", `Bool false);
+              ("privatePayloadsRedacted", `Bool true);
+              ("assertStatus", `String status);
+              ("assertPhase", `String "verification");
+              ("assertCode", `String status);
+              ("assertOutcome", `String "success-untrusted");
+              ("scenario", `String "successful-replay");
+              ("stableFields", `List [ `String "propertyReplay.scenario" ]);
+            ] );
+        ( "digestBinding",
+          `Assoc
+            [
+              ("digestAlgorithm", `String "sha256");
+              ("complete", `Bool complete);
+              ( "missingDigestFields",
+                `List (List.map (fun s -> `String s) missing) );
+              ("replayInputDigest", `String (hex64 'a'));
+              ("proofArtifactIndexDigest", `String (hex64 'b'));
+              ( "trustedOfficialProofArtifacts",
+                `List [ `Assoc [ ("contentDigest", `String (hex64 'c')) ] ] );
+              ("proofOutputDigest", proof_digest);
+              ("verificationOutputDigest", `String (hex64 'e'));
+            ] );
+      ]
+  in
+  let holds_digest_error errors =
+    let has_sub hay needle =
+      let hl = String.length hay and nl = String.length needle in
+      let rec go i =
+        i + nl <= hl
+        && (String.sub hay i nl = needle || go (i + 1))
+      in
+      hl >= nl && go 0
+    in
+    List.exists
+      (fun e -> String.contains e 'd' && has_sub e "digestBinding")
+      errors
+  in
+  (* Positive: every digest present, missing=[], complete=true. *)
+  let _kind, exact, errors =
+    Cabol_midnight.Replay_file.validate_json
+      (raw ~proof_digest:(`String (hex64 'd')) ~missing:[] ~complete:true)
+  in
+  assert_bool
+    (Printf.sprintf "consistent digests are exact (errors: %s)"
+       (String.concat "|" errors))
+    exact;
+  (* Negative: proofOutputDigest null but listed present. *)
+  let _kind, exact, errors =
+    Cabol_midnight.Replay_file.validate_json
+      (raw ~proof_digest:`Null ~missing:[] ~complete:true)
+  in
+  assert_bool "null digest under missing=[] is not exact" (not exact);
+  assert_bool "null digest reports the digest mismatch"
+    (holds_digest_error errors);
+  (* Negative: digest present but listed missing. *)
+  let _kind, exact, errors =
+    Cabol_midnight.Replay_file.validate_json
+      (raw ~proof_digest:(`String (hex64 'd'))
+         ~missing:[ "proofOutputDigest" ] ~complete:false)
+  in
+  assert_bool "present digest listed missing is not exact" (not exact);
+  assert_bool "present-but-listed-missing reports the mismatch"
+    (holds_digest_error errors)
+
 (* Fresh-wire dups fire only where staleness demands: no family gains dup
    wires beyond what its golden pins (ledger dups predate this fix). *)
 let test_midnight_exec_stable_sharing_unsplit _ =
@@ -71097,6 +71371,11 @@ let midnight_mzk_o_r7_tests =
     >:: test_midnight_r7_inspect_replacing_projection;
     "R7 template accepts stale-dup wire"
     >:: test_midnight_template_accepts_stale_dup_wire;
+    "Wave5B exec fail reason optional"
+    >:: test_wave5b_exec_fail_reason_optional;
+    "Wave5B exec IF branch shared expression"
+    >:: test_wave5b_exec_if_branch_shared_expr;
+    "Wave5B replay digest values" >:: test_wave5b_replay_digest_values;
     "R7 perform temps lower without deferral"
     >:: test_midnight_r7_perform_temps_lower_no_deferral;
     "R7 inspect probes lower without deferral"

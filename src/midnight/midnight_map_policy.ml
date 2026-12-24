@@ -676,7 +676,7 @@ let classify_transfer_circuit ~exec_table ~map_desc_id ~uint64_desc ~circuit =
       | Some (comparison, false) when root condition = comparison && !queries = [] ->
         (match ls "then" step, ls "else" step with
         | [rejection], [] when ss "step" rejection = "fail" ->
-          ignore (ss "code" rejection); ignore (ss "reason" rejection);
+          ignore (ss "code" rejection); (match opt "reason" rejection with None|Some `Null|Some (`String _)->()|Some _->fail "Invalid fail reason");
           guard := Some (comparison, true)
         | _ -> fail "Transfer equal-key guard must reject")
       | _ -> fail "Transfer key guard must precede map reads")
@@ -981,7 +981,7 @@ let classify_guarded_rmw_circuit ?(transfer = false) ?(cross_cell = false)
           fail "Guarded RMW branch is not the hash/key mismatch";
         (match ls "then" step, ls "else" step with
         | [rejection], [] when ss "step" rejection = "fail" ->
-            ignore (ss "code" rejection); ignore (ss "reason" rejection)
+            ignore (ss "code" rejection); (match opt "reason" rejection with None|Some `Null|Some (`String _)->()|Some _->fail "Invalid fail reason")
         | _ -> fail "Guarded RMW guard must reject only the mismatched key");
         guard := true
     | _ -> fail "Guarded RMW has an unsupported step before its map read") prefix;
@@ -1343,7 +1343,7 @@ let classify_guarded_field_circuit ~exec_table ~map_desc_id ~field_desc ~circuit
           fail "Guarded field map branch is not the hash/key mismatch";
         (match ls "then" step, ls "else" step with
         | [rejection], [] when ss "step" rejection = "fail" ->
-            ignore (ss "code" rejection); ignore (ss "reason" rejection)
+            ignore (ss "code" rejection); (match opt "reason" rejection with None|Some `Null|Some (`String _)->()|Some _->fail "Invalid fail reason")
         | _ -> fail "Guarded field map guard must reject only the mismatched key");
         guard := true
     | _ -> fail "Guarded field map has an unsupported step before its map query") prefix;

@@ -855,5 +855,45 @@ class StatusV3ClassificationTests(unittest.TestCase):
                 self.assertFalse(legacy.eligible)
 
 
+class LiftConclusionTrueImpostorTests(unittest.TestCase):
+    """Wave 5B 4b: the UL classifier must inspect the theorem conclusion.
+
+    A lift-shaped theorem concluding in `True` (binds a real pin Success
+    hyp, mentions it in the body, uses a constructive tactic) must NOT
+    classify as a universal lift. The same body with a real Success
+    conclusion must.
+    """
+
+    IMPOSTOR = (
+        "import CabolBlaster.Obligations\n"
+        "theorem bank01_universal_lift (hPin : isSuccessful (DeepPinnedCtx)) : True := by\n"
+        "  have hUsed := hPin\n"
+        "  exact trivial\n"
+    )
+    GENUINE = (
+        "import CabolBlaster.Obligations\n"
+        "theorem bank01_universal_lift (hPin : isSuccessful (DeepPinnedCtx)) : isSuccessful ctx := by\n"
+        "  exact product_success_congr hPin\n"
+    )
+
+    def test_true_impostor_rejected(self):
+        self.assertFalse(blaster_status.analyze_lift_source(self.IMPOSTOR))
+
+    def test_genuine_success_conclusion_accepted(self):
+        self.assertTrue(blaster_status.analyze_lift_source(self.GENUINE))
+
+    def test_implication_to_true_rejected(self):
+        src = self.IMPOSTOR.replace(": True :=", ": isSuccessful ctx -> True :=")
+        self.assertFalse(blaster_status.analyze_lift_source(src))
+
+    def test_conclusion_extraction_units(self):
+        f = blaster_status._lift_conclusion_is_trivial
+        self.assertTrue(f(" (hPin : isSuccessful x) : True"))
+        self.assertFalse(f(" (hPin : isSuccessful x) : isSuccessful ctx"))
+        self.assertTrue(f(" (hPin : isSuccessful x) : P -> True"))
+        self.assertFalse(f(" : Prop"))
+        self.assertTrue(f(" (hPin : isSuccessful x)"))
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

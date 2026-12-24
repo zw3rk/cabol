@@ -627,6 +627,45 @@ def lift_is_isolation_a_hyps_reexport(body: str) -> bool:
     return False
 
 
+def _lift_conclusion_is_trivial(binder_region: str) -> bool:
+    """True iff the theorem's conclusion type is trivially `True`.
+
+    The conclusion follows the last paren-depth-0 `:` in the binder
+    region (after binder groups like `(hPin : ...)`); for an
+    implication conclusion `A -> True` the final conclusion is still
+    `True`. Also trivial: a bare `True` conclusion. Non-True
+    conclusions (e.g. a Success proposition) return False.
+    """
+    depth = 0
+    last_colon = -1
+    for i, ch in enumerate(binder_region):
+        if ch in "([{":
+            depth += 1
+        elif ch in ")]}":
+            depth = max(0, depth - 1)
+        elif ch == ":" and depth == 0:
+            last_colon = i
+    if last_colon < 0:
+        return True
+    conclusion = binder_region[last_colon + 1 :].strip()
+    # Final target of any top-level implication chain.
+    depth = 0
+    target_start = 0
+    i = 0
+    while i < len(conclusion) - 1:
+        ch = conclusion[i]
+        if ch in "([{":
+            depth += 1
+        elif ch in ")]}":
+            depth = max(0, depth - 1)
+        elif depth == 0 and conclusion[i : i + 2] == "->":
+            target_start = i + 2
+            i += 1
+        i += 1
+    target = conclusion[target_start:].strip().strip("()").strip()
+    return target == "True"
+
+
 def analyze_lift_source(raw: str) -> bool:
     """Return True iff source text contains a non-theatrical universal lift.
 
@@ -669,6 +708,14 @@ def analyze_lift_source(raw: str) -> bool:
         if re.match(r"(sorry|admit)\b", body_snip):
             continue
         if lift_theorem_discards_pin(binder_region):
+            continue
+        # (h) the theorem conclusion itself must be the lifted Success
+        # proposition, not a trivial `True` (or an implication whose final
+        # conclusion is `True`): a `True` impostor that binds and mentions
+        # a pin hyp must never pass as a universal lift. The conclusion is
+        # the binder-region text after the last depth-0 `:` (the colon
+        # introducing the return type, after any binder groups).
+        if _lift_conclusion_is_trivial(binder_region):
             continue
         if not lift_body_uses_pin(binder_region, body):
             continue

@@ -4,7 +4,7 @@ open Lsp.Types
 open Cabol_common
 
 (* Convert parser error to diagnostics *)
-let diagnostics_from_parse_error (error : Cabol_parser.Parse.parse_error) : Diagnostic.t =
+let diagnostics_from_parse_error ?content (error : Cabol_parser.Parse.parse_error) : Diagnostic.t =
   let loc = {
     Ast.filename = error.filename;
     line_start = error.line;
@@ -12,7 +12,11 @@ let diagnostics_from_parse_error (error : Cabol_parser.Parse.parse_error) : Diag
     col_start = error.column;
     col_end = error.column + 1;  (* Assume single character for now *)
   } in
-  let range = Lsp_protocol.ast_loc_to_range loc in
+  let range =
+    match content with
+    | Some content -> Lsp_protocol.range_of_loc_in_content content loc
+    | None -> Lsp_protocol.ast_loc_to_range loc
+  in
   let severity = DiagnosticSeverity.Error in
   let code =
     Option.map (fun diagnostic_code -> `String diagnostic_code)
@@ -34,10 +38,10 @@ let parse_with_diagnostics ~filename content
   try
     match Cabol_parser.Parse.parse_string ~filename content with
     | Ok prog -> (Some prog, [])
-    | Error err -> (None, [diagnostics_from_parse_error err])
+    | Error err -> (None, [diagnostics_from_parse_error ~content err])
   with
   | Cabol_parser.Parse.ParseError err ->
-      (None, [diagnostics_from_parse_error err])
+      (None, [diagnostics_from_parse_error ~content err])
   | e ->
       let loc = {
         Ast.filename = filename;
@@ -76,11 +80,15 @@ let create_diagnostics ~filename content =
    on identifiers the LSP's [extract_symbols] doesn't reach into
    (88-level condition names, sub-fields of OCCURS groups), and the
    real Validator now runs and covers the same cases more accurately. *)
-let validate_semantics (prog : Ast.program) : Diagnostic.t list =
+let validate_semantics ?content (prog : Ast.program) : Diagnostic.t list =
   let diagnostics = ref [] in
 
   let add_diagnostic severity loc message =
-    let range = Lsp_protocol.ast_loc_to_range loc in
+    let range =
+      match content with
+      | Some content -> Lsp_protocol.range_of_loc_in_content content loc
+      | None -> Lsp_protocol.ast_loc_to_range loc
+    in
     let diag = Diagnostic.create ()
       ~range
       ~severity
@@ -118,7 +126,7 @@ let validate_semantics (prog : Ast.program) : Diagnostic.t list =
   List.rev !diagnostics
 
 (* Translate Cabol_validation.Validator diagnostics into LSP. *)
-let diagnostic_of_validation_error
+let diagnostic_of_validation_error ?content
     (err : Cabol_validation.Validator.validation_error) =
   let severity = match err.severity with
     | Cabol_validation.Validator.Error -> DiagnosticSeverity.Error
@@ -126,7 +134,11 @@ let diagnostic_of_validation_error
     | Cabol_validation.Validator.Info -> DiagnosticSeverity.Information
   in
   Diagnostic.create ()
-    ~range:(Lsp_protocol.ast_loc_to_range err.location)
+    ~range:
+      (match content with
+       | Some content ->
+           Lsp_protocol.range_of_loc_in_content content err.location
+       | None -> Lsp_protocol.ast_loc_to_range err.location)
     ~severity
     ~source:"cabol"
     ~code:(`String err.code)
@@ -135,9 +147,12 @@ let diagnostic_of_validation_error
 (* Map Cabol_validation.Type_checker warnings to LSP errors
    Unsafe issues stop compilation and use Error severity in the LSP.
    Keep the legacy API. *)
-let diagnostic_of_type_warning (w : Cabol_validation.Type_checker.warning) =
+let diagnostic_of_type_warning ?content (w : Cabol_validation.Type_checker.warning) =
   Diagnostic.create ()
-    ~range:(Lsp_protocol.ast_loc_to_range w.w_loc)
+    ~range:
+      (match content with
+       | Some content -> Lsp_protocol.range_of_loc_in_content content w.w_loc
+       | None -> Lsp_protocol.ast_loc_to_range w.w_loc)
     ~severity:(DiagnosticSeverity.Error)
     ~source:"cabol-types"
     ~code:(`String w.w_code)
@@ -161,7 +176,7 @@ let document_diagnostic ~severity ~source message =
 
 (* Translate a backend [Diagnostic.t] (Cardano-IR lowering/validation)
    into an LSP diagnostic at its primary location, keeping the code. *)
-let diagnostic_of_backend_diag (d : Cabol_backend.Diagnostic.t) =
+let diagnostic_of_backend_diag ?content (d : Cabol_backend.Diagnostic.t) =
   let severity =
     match d.Cabol_backend.Diagnostic.severity with
     | Cabol_backend.Diagnostic.Error -> DiagnosticSeverity.Error
@@ -172,7 +187,7 @@ let diagnostic_of_backend_diag (d : Cabol_backend.Diagnostic.t) =
   let range =
     match d.Cabol_backend.Diagnostic.primary with
     | Some (loc : Cabol_backend.Diagnostic.loc) ->
-        Lsp_protocol.ast_loc_to_range
+        let bloc =
           {
             Ast.filename = loc.filename;
             line_start = loc.line_start;
@@ -180,6 +195,11 @@ let diagnostic_of_backend_diag (d : Cabol_backend.Diagnostic.t) =
             col_start = loc.col_start;
             col_end = loc.col_end;
           }
+        in
+        (match content with
+         | Some content ->
+             Lsp_protocol.range_of_loc_in_content content bloc
+         | None -> Lsp_protocol.ast_loc_to_range bloc)
     | None -> document_range ()
   in
   let module BD = Cabol_backend.Diagnostic in
@@ -201,14 +221,19 @@ let diagnostic_of_backend_diag (d : Cabol_backend.Diagnostic.t) =
             (Location.create
                ~uri:(DocumentUri.of_path r.BD.loc.BD.filename)
                ~range:
-                 (Lsp_protocol.ast_loc_to_range
-                    {
-                      Ast.filename = r.BD.loc.BD.filename;
-                      line_start = r.BD.loc.BD.line_start;
-                      line_end = r.BD.loc.BD.line_end;
-                      col_start = r.BD.loc.BD.col_start;
-                      col_end = r.BD.loc.BD.col_end;
-                    }))
+                 (let rloc =
+                   {
+                     Ast.filename = r.BD.loc.BD.filename;
+                     line_start = r.BD.loc.BD.line_start;
+                     line_end = r.BD.loc.BD.line_end;
+                     col_start = r.BD.loc.BD.col_start;
+                     col_end = r.BD.loc.BD.col_end;
+                   }
+                 in
+                 match content with
+                 | Some content ->
+                     Lsp_protocol.range_of_loc_in_content content rloc
+                 | None -> Lsp_protocol.ast_loc_to_range rloc))
           ~message:r.BD.message)
       d.BD.related
   in
@@ -262,7 +287,7 @@ let analyze_document ~filename content =
             (Printf.sprintf "Internal %s error: %s" stage detail)
       in
       (try
-          let basic = validate_semantics prog in
+          let basic = validate_semantics ~content prog in
           diags := basic;
           (* Semantic validation (same call cabol.ml makes). *)
           (try
@@ -270,7 +295,7 @@ let analyze_document ~filename content =
              | Cabol_validation.Validator.Valid -> ()
              | Cabol_validation.Validator.Invalid errors ->
                  diags :=
-                   !diags @ List.map diagnostic_of_validation_error errors
+                   !diags @ List.map (diagnostic_of_validation_error ~content) errors
            with e ->
              stage_failed := true;
              diags := !diags @ [ internal "validation" e ]);
@@ -279,7 +304,7 @@ let analyze_document ~filename content =
             (try
                diags :=
                  !diags
-                 @ List.map diagnostic_of_type_warning
+                 @ List.map (diagnostic_of_type_warning ~content)
                      (Cabol_validation.Type_checker.check_program prog)
              with e ->
                stage_failed := true;
@@ -304,7 +329,7 @@ let analyze_document ~filename content =
                 | Error diags' ->
                     diags :=
                       !diags
-                      @ List.map diagnostic_of_backend_diag diags')
+                      @ List.map (diagnostic_of_backend_diag ~content) diags')
               with e ->
                 diags := !diags @ [ internal "CIR lowering" e ]);
           (Some prog, !diags)

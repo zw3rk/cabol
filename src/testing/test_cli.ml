@@ -165,11 +165,32 @@ let with_stripped_file lang ~path ~f =
           else begin
             let dir = Filename.dirname path in
             let base = Filename.basename path in
-            let tmp =
-              Filename.concat dir
-                (Printf.sprintf ".teststrip-%d-%s" (Unix.getpid ()) base)
+            (* O_EXCL create: never follow a pre-planted symlink at the
+               predictable temp name (would clobber its target). *)
+            let rec create_tmp attempt =
+              let suffix =
+                if attempt = 0 then "" else Printf.sprintf "-%d" attempt
+              in
+              let candidate =
+                Filename.concat dir
+                  (Printf.sprintf ".teststrip-%d%s-%s" (Unix.getpid ()) suffix base)
+              in
+              match
+                (try
+                   Some
+                     (Unix.openfile candidate
+                        [ Unix.O_WRONLY; Unix.O_CREAT; Unix.O_EXCL ]
+                        0o600)
+                 with Unix.Unix_error (Unix.EEXIST, _, _) -> None)
+              with
+              | Some fd -> (candidate, fd)
+              | None ->
+                  if attempt >= 100 then
+                    failwith "cabol test: cannot create temp file"
+                  else create_tmp (attempt + 1)
             in
-            let oc = open_out_bin tmp in
+            let tmp, tmp_fd = create_tmp 0 in
+            let oc = Unix.out_channel_of_descr tmp_fd in
             output_string oc stripped;
             close_out oc;
             Fun.protect

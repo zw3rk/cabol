@@ -683,6 +683,31 @@ def main():
     check("turbo.cabol.dev launch links in index", "https://turbo.cabol.dev/" in index)
     check("kalxas.rest (official endpoint) in index, no kalxas.dev typo",
           "kalxas.rest" in index and "kalxas.dev" not in index)
+    # Active deployment is static Workers Assets: wrangler configs carry no
+    # Worker script entry, so site/deploy/_headers.shared (staged to
+    # _headers by build_deploy.sh) is the live security-headers surface.
+    deploy_dir = ROOT / "site" / "deploy"
+    headers_shared = (deploy_dir / "_headers.shared").read_text(encoding="utf-8")
+    headers_global = headers_shared.split("\n/")[0]
+    check("deploy _headers: CSP + nosniff + HSTS + DENY present",
+          all(s in headers_global for s in (
+              "Content-Security-Policy:", "default-src 'self'",
+              "object-src 'none'", "frame-ancestors 'none'",
+              "X-Content-Type-Options: nosniff",
+              "Strict-Transport-Security: max-age=31536000",
+              "X-Frame-Options: DENY")))
+    wranglers_ok = True
+    for wname in ("wrangler.jsonc", "wrangler.turbo.jsonc"):
+        wtext = (deploy_dir / wname).read_text(encoding="utf-8")
+        wcfg = json.loads(re.sub(r"//.*$", "", wtext, flags=re.M))
+        wranglers_ok &= ("main" not in wcfg
+                         and bool(wcfg.get("assets", {}).get("directory"))
+                         and "BASIC_AUTH" not in wtext
+                         and "WWW-Authenticate" not in wtext)
+    check("deploy wrangler configs are static-only (no worker, no Basic Auth)",
+          wranglers_ok)
+    check("deploy build stages _headers.shared as _headers",
+          "_headers.shared" in (deploy_dir / "build_deploy.sh").read_text(encoding="utf-8"))
     check("no working-command claim for non-existent cabol.dev/install.sh",
           "curl -fsSL https://cabol.dev/install.sh | sh" not in index)
     check("cross-nav links to uplc.dev / doom.uplc.dev / play.doom.uplc.dev in index",

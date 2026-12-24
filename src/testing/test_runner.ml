@@ -123,6 +123,9 @@ let eval_reference arts ctx =
     Eval_reference.evaluate_validator_with_data arts (Plutus_gen.context_to_data ctx)
   in
   let accepted = Eval_reference.is_unit_success outcome in
+  (* Step exhaustion is infrastructure failure, never a genuine
+     rejection: EXPECT REJECT must fail loudly on it. *)
+  let step_exhausted = Eval_reference.is_step_exhausted outcome in
   let unsupported =
     match outcome with
     | Eval_reference.Unsupported msg -> Some msg
@@ -136,7 +139,7 @@ let eval_reference arts ctx =
   let steps =
     List.fold_left (fun s (_, n) -> s + n) 0 trace.Eval_cost.steps
   in
-  { accepted; unsupported; infra_failed = false; cpu = Some steps; mem = Some steps; budget_source = "reference-steps" }
+  { accepted; unsupported; infra_failed = step_exhausted; cpu = Some steps; mem = Some steps; budget_source = "reference-steps" }
 
 let eval_pluc arts ctx =
   match
@@ -158,10 +161,17 @@ let eval_pluc arts ctx =
         match res.status with Pluc_process.Exited 0 -> true | _ -> false
       in
       let cost = Pluc_process.cost_line_of_output text in
+      (* A clean non-zero pluc exit WITH a cost line is a genuine contract
+         rejection (unsupported = None, so EXPECT REJECT passes). A
+         non-zero exit with NO cost line never proved a rejection (e.g.
+         budget exhaustion): infrastructure failure, never a pass. *)
+      let infra_failed = (not accepted) && cost = None in
       {
         accepted;
-        infra_failed = false;
-        unsupported = (if accepted then None else Some "pluc rejected");
+        infra_failed;
+        unsupported =
+          (if accepted || cost <> None then None
+           else Some "pluc failed without cost line (not a proven rejection)");
         cpu = Option.map (fun c -> c.Pluc_process.cpu) cost;
         mem = Option.map (fun c -> c.Pluc_process.mem) cost;
         budget_source = "pluc";

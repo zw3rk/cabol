@@ -704,6 +704,103 @@ let spec_tests =
         (contains_sub (TR.pp_verdict reject) "pluc rejected");
       assert_bool "reject not infra-labelled"
         (not (contains_sub (TR.pp_verdict reject) "infrastructure")));
+    ("step exhaustion is infra failure, never EXPECT REJECT (Wave 5B)"
+     >:: fun _ ->
+      let open Cabol_uplc.Uplc_ast in
+      let open Cabol_backend.Eval_reference in
+      (* A term needing many steps, run with budget 1: must come back
+         Step_exhausted -- distinct from a genuine Failure (Error term). *)
+      let rec nest n =
+        if n <= 0 then Constant Unit
+        else Apply (Lambda (Name ("x", 0), nest (n - 1)), Constant Unit)
+      in
+      let obs =
+        { on_step = (fun _ -> ()); on_push = (fun _ -> ())
+        ; on_pop = (fun () -> ()); on_saturate = (fun _ _ -> ()) }
+      in
+      let outcome =
+        run_observed obs ~budget:1 { version = (1, 0, 0); term = nest 50 }
+      in
+      assert_bool "step exhausted"
+        (is_step_exhausted outcome);
+      assert_bool "not a failure" (not (is_failure outcome));
+      assert_bool "surfaced as unsupported-step-exhausted"
+        (is_unsupported outcome);
+      (* Genuine Error term under a sufficient budget IS a failure. *)
+      let err_outcome =
+        run_observed obs ~budget:100000
+          { version = (1, 0, 0); term = Error }
+      in
+      assert_bool "genuine error is failure" (is_failure err_outcome);
+      (* Verdict level: infra-failed verdicts fail EXPECT REJECT, a clean
+         rejection passes it. *)
+      let exhausted : TR.verdict =
+        { accepted = false; unsupported = Some "step budget exhausted"
+        ; infra_failed = true; cpu = Some 1; mem = Some 1
+        ; budget_source = "reference-steps" }
+      in
+      let genuine_reject : TR.verdict =
+        { accepted = false; unsupported = None
+        ; infra_failed = false; cpu = Some 1; mem = Some 1
+        ; budget_source = "reference-steps" }
+      in
+      assert_bool "exhaustion fails EXPECT REJECT"
+        (not (TR.expect_met TS.Reject exhausted));
+      assert_bool "genuine rejection passes EXPECT REJECT"
+        (TR.expect_met TS.Reject genuine_reject));
+    ("teststrip temp never follows a pre-planted symlink (Wave 5B)"
+     >:: fun _ ->
+      let dir = Filename.temp_file "w5b_symlink_" "" in
+      Unix.unlink dir;
+      Unix.mkdir dir 0o755;
+      let cleanup p = try Sys.remove p with _ -> () in
+      let victim = Filename.concat dir "victim.txt" in
+      let src_path = Filename.concat dir "prog.cabol" in
+      let plant =
+        Filename.concat dir
+          (Printf.sprintf ".teststrip-%d-prog.cabol" (Unix.getpid ()))
+      in
+      let write path contents =
+        let oc = open_out path in
+        output_string oc contents;
+        close_out oc
+      in
+      let read_all path =
+        let ic = open_in path in
+        let n = in_channel_length ic in
+        let s = really_input_string ic n in
+        close_in ic;
+        s
+      in
+      (try
+         write victim "VICTIM-ORIGINAL";
+         write src_path (cabol_contract ^ cabol_tests);
+         Unix.symlink victim plant;
+         let result =
+           Cabol_testing.Test_cli.with_stripped_file TS.Caboll
+             ~path:src_path
+             ~f:(fun eff_path ->
+               assert_bool "stripped file is not the symlink"
+                 (eff_path <> plant);
+               read_all eff_path)
+         in
+         (match result with
+          | Ok stripped ->
+              assert_bool "stripped content differs from source"
+                (stripped <> read_all src_path)
+          | Error e -> assert_failure ("with_stripped_file failed: " ^ e));
+         assert_equal ~msg:"victim untouched" "VICTIM-ORIGINAL"
+           (read_all victim)
+       with e ->
+         cleanup plant;
+         cleanup victim;
+         cleanup src_path;
+         (try Unix.rmdir dir with _ -> ());
+         raise e);
+      cleanup plant;
+      cleanup victim;
+      cleanup src_path;
+      Unix.rmdir dir);
   ]
 
 (* ---------------- end-to-end per language ---------------- *)

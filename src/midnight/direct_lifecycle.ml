@@ -145,7 +145,10 @@ let publish_prepared ?(on_diagnostic=fun _->()) ~abi_text ~exec_ir_text ~ir_sour
    (* The sole publication point. Existing generation remains usable on every
       failure before rename, including interrupts and missing tool output. *)
    with_publication_signals_blocked(fun()->Unix.rename link dest;published:=true);
-   sync_dir parent;
+   (* Post-commit: the bundle is already published, so a parent-dir fsync
+      failure must not be reported as an uncommitted Error. Best-effort
+      sync only; durability of the rename itself is the caller's OS. *)
+   (try sync_dir parent with Unix.Unix_error _ -> ());
    {descriptor;compile_succeeded=true;artifact_ready=true;deployment_ready=provable<>[];proof_verified="not-requested";artifacts= !artifacts})))
 let compile ?on_diagnostic ~ir ~abi_text ~toolchain ~source_digest ~output_dir ()=
  guard(fun()->

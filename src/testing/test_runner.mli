@@ -61,6 +61,11 @@ val context_of_env : (string * literal) list -> Plutus_gen.script_context
 
 val run : lang -> Backend_artifacts.t -> spec -> config -> result
 
+val expect_met : expectation -> verdict -> bool
+(** Whether a verdict satisfies an EXPECT. [Reject] passes only on a
+    genuine rejection: step exhaustion / infrastructure failure never
+    passes. *)
+
 val pp_verdict : verdict -> string
 
 val summary_lines : lang -> config -> result -> string list

@@ -5221,6 +5221,73 @@ let validate_proof_runner_raw json =
         add_error errors
           "digestBinding.missingDigestFields expected string array"
   in
+  (* The digest *values* must agree with the missing-field list: a field
+     listed as present (not in missingDigestFields) whose value is null /
+     empty / absent makes the binding a lie (complete would even claim
+     true), and a field listed missing whose value is present contradicts
+     the list. Mirror the producer predicate
+     (Backend.official_proof_runner_digest_json_present): a nonblank
+     string, or a nonempty list whose elements are all present. *)
+  let errors =
+    let rec present = function
+      | `String value -> String.trim value <> ""
+      | `List values ->
+          values <> [] && List.for_all present values
+      | _ -> false
+    in
+    match string_list_path json [ "digestBinding"; "missingDigestFields" ] with
+    | None -> errors
+    | Some listed_missing ->
+        let known_fields =
+          [
+            "replayInputDigest";
+            "proofArtifactIndexDigest";
+            "trustedOfficialProofArtifacts";
+            "proofOutputDigest";
+            "verificationOutputDigest";
+          ]
+        in
+        let derived_missing =
+          List.filter
+            (fun field ->
+              not
+                (match value_path json [ "digestBinding"; field ] with
+                 | Some (`List entries) when field = "trustedOfficialProofArtifacts" ->
+                     entries <> []
+                 | Some value -> present value
+                 | None -> false))
+            known_fields
+        in
+        (* Producer variant: a nonempty trusted list whose entries lack a
+           present contentDigest is reported as
+           "trustedOfficialProofArtifacts.contentDigest" missing. *)
+        let derived_missing =
+          match
+            value_path json [
+              "digestBinding"; "trustedOfficialProofArtifacts" ]
+          with
+          | Some (`List entries) when entries <> [] ->
+              let all_have_digest =
+                List.for_all
+                  (fun entry ->
+                    match value_path entry [ "contentDigest" ] with
+                    | Some value -> present value
+                    | None -> false)
+                  entries
+              in
+              if all_have_digest then derived_missing
+              else derived_missing @ [ "trustedOfficialProofArtifacts.contentDigest" ]
+          | _ -> derived_missing
+        in
+        let sort = List.sort String.compare in
+        if sort derived_missing = sort listed_missing then errors
+        else
+          add_error errors
+            (Printf.sprintf
+               "digestBinding.missingDigestFields %s does not match digest values (derived missing: %s)"
+               (Yojson.Safe.to_string (`List (List.map (fun s -> `String s) listed_missing)))
+               (String.concat "," derived_missing))
+  in
   if private_values_redacted json then errors
   else add_error errors "private payload bytesHex was not redacted"
 

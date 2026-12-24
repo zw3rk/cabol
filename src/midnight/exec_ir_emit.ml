@@ -1478,6 +1478,66 @@ let emit_eval_closure ctx roots =
   | Result.Error problem -> Result.Error problem
   | Ok () -> Ok (!steps, subst)
 
+(* Branch scoping for the emitted-expression cache: an expression emitted
+   inside one IF branch must not be assumed to dominate the sibling branch
+   or post-IF code. Snapshot before the IF, restore between branches, and
+   merge afterwards to (pre-IF ∪ (then ∩ else)) so branch-local emissions
+   re-emit on the paths where they were never computed.
+   Ledger reads are the exception: compactc re-queries per use site, so a
+   ledger row emitted in the then branch must stay "emitted" for the else
+   branch (which then duplicates it into a fresh wire, as before) and for
+   post-IF code. Pure/impure non-ledger rows are branch-scoped. *)
+let snapshot_emitted ctx =
+  (Hashtbl.copy ctx.emitted_exprs, Hashtbl.copy ctx.emitted_at)
+
+let restore_emitted ctx (exprs, ats) =
+  Hashtbl.clear ctx.emitted_exprs;
+  Hashtbl.iter (fun k v -> Hashtbl.replace ctx.emitted_exprs k v) exprs;
+  Hashtbl.clear ctx.emitted_at;
+  Hashtbl.iter (fun k v -> Hashtbl.replace ctx.emitted_at k v) ats
+
+let is_ledger_instr ctx instr_id =
+  match Hashtbl.find_opt ctx.expr_by_instr instr_id with
+  | Some row -> is_ledger_ref_row ctx row
+  | None -> false
+
+let merge_emitted ctx base then_snap else_snap =
+  restore_emitted ctx base;
+  let (then_exprs, then_ats) = then_snap in
+  let (else_exprs, else_ats) = else_snap in
+  Hashtbl.iter
+    (fun k v ->
+      if Hashtbl.mem else_exprs k || is_ledger_instr ctx k then
+        Hashtbl.replace ctx.emitted_exprs k v)
+    then_exprs;
+  Hashtbl.iter
+    (fun k v ->
+      if Hashtbl.mem else_ats k || is_ledger_instr ctx k then
+        Hashtbl.replace ctx.emitted_at k v)
+    then_ats;
+  (* Ledger rows first emitted in the else branch also remain emitted
+     for post-IF encounters (they duplicate per use site). *)
+  Hashtbl.iter
+    (fun k v ->
+      if is_ledger_instr ctx k then Hashtbl.replace ctx.emitted_exprs k v)
+    else_exprs;
+  Hashtbl.iter
+    (fun k v ->
+      if is_ledger_instr ctx k then Hashtbl.replace ctx.emitted_at k v)
+    else_ats
+
+let restore_between_branches ctx base then_snap =
+  restore_emitted ctx base;
+  let (then_exprs, then_ats) = then_snap in
+  Hashtbl.iter
+    (fun k v ->
+      if is_ledger_instr ctx k then Hashtbl.replace ctx.emitted_exprs k v)
+    then_exprs;
+  Hashtbl.iter
+    (fun k v ->
+      if is_ledger_instr ctx k then Hashtbl.replace ctx.emitted_at k v)
+    then_ats
+
 (* ---------- statement lockstep (ir statements × wire op rows) ---------- *)
 
 let expect_row ctx rows what =
@@ -1716,8 +1776,14 @@ let rec emit_stmts ctx ir_return_type stmts rows =
                 | None -> error ("exec-ir-unknown-expr", root))
             | _ -> error ("exec-ir-branch-roots", row.op_instr_id)
           in
+          let emitted_before_if = snapshot_emitted ctx in
           let* then_steps, rows = emit_stmts ctx ir_return_type then_body rows in
+          let emitted_after_then = snapshot_emitted ctx in
+          restore_between_branches ctx emitted_before_if emitted_after_then;
           let* else_steps, rows = emit_stmts ctx ir_return_type else_body rows in
+          let emitted_after_else = snapshot_emitted ctx in
+          merge_emitted ctx emitted_before_if emitted_after_then
+            emitted_after_else;
           let if_step =
             `Assoc
               [

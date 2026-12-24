@@ -617,35 +617,63 @@ let handle_request st (msg : Yojson.Safe.t) : unit =
       send_error st ~request_seq ~command
         (Printf.sprintf "unsupported DAP request %S" command))
 
-let read_message ic : Yojson.Safe.t option =
+(** Framing outcome: clean EOF at a message boundary is distinct from
+    malformed framing (bad/oversized/negative Content-Length, truncated
+    headers or body, invalid JSON), which is a structured error -- never
+    an uncaught exception (negative/huge lengths previously crashed in
+    [Bytes.create]) and never a silent zero-filled body. *)
+type read_result =
+  | Message of Yojson.Safe.t
+  | Clean_eof
+  | Framing_error of string
+
+let max_body_bytes = 16 * 1024 * 1024
+
+let read_message_result ic : read_result =
   let content_length = ref None in
+  let framing_error = ref None in
+  let saw_any_header = ref false in
   let rec read_headers () =
     match (try Some (input_line ic) with End_of_file -> None) with
-    | None -> None
+    | None ->
+        if !saw_any_header then framing_error := Some "truncated headers"
     | Some line ->
         let line =
           if String.length line > 0 && line.[String.length line - 1] = '\r' then
             String.sub line 0 (String.length line - 1)
           else line
         in
-        if line = "" then !content_length
+        if line = "" then ()
         else begin
+          saw_any_header := true;
           (match String.split_on_char ':' line with
           | k :: v :: _ ->
               if String.lowercase_ascii (String.trim k) = "content-length" then
                 content_length :=
                   (try Some (int_of_string (String.trim (String.concat ":" (v :: [])))) with _ -> None)
-          | _ -> ());
-          read_headers ()
+          | _ -> framing_error := Some ("malformed header line: " ^ line));
+          if !framing_error = None then read_headers ()
         end
   in
-  match read_headers () with
-  | None -> None
-  | Some len ->
-      let buf = Bytes.create len in
-      (try really_input ic buf 0 len with End_of_file -> ());
-      let text = Bytes.to_string buf in
-      (try Some (Yojson.Safe.from_string text) with _ -> None)
+  read_headers ();
+  match !framing_error with
+  | Some msg -> Framing_error msg
+  | None ->
+      (match !content_length with
+       | None ->
+           if !saw_any_header then Framing_error "missing Content-Length"
+           else Clean_eof
+       | Some len when len < 0 || len > max_body_bytes ->
+           Framing_error
+             (Printf.sprintf "invalid Content-Length %d" len)
+       | Some len ->
+           let buf = Bytes.create len in
+           (try really_input ic buf 0 len;
+                Message (Yojson.Safe.from_string (Bytes.to_string buf))
+            with
+            | End_of_file -> Framing_error "truncated body"
+            | Yojson.Json_error msg -> Framing_error ("invalid JSON: " ^ msg)
+            | Failure msg -> Framing_error ("invalid JSON: " ^ msg)))
 
 let run ~stdin ~stdout =
   let st =
@@ -660,8 +688,25 @@ let run ~stdin ~stdout =
   in
   let keep_going = ref true in
   while !keep_going && not st.should_exit do
-    match read_message stdin with
-    | None -> keep_going := false
-    | Some msg -> handle_request st msg
+    match read_message_result stdin with
+    | Clean_eof -> keep_going := false
+    | Framing_error msg ->
+        (* Structured DAP error, then deterministic clean termination:
+           malformed framing must not crash or silently loop. *)
+        keep_going := false;
+        (try
+           send_error st ~request_seq:0 ~command:""
+             ("malformed DAP framing: " ^ msg)
+         with _ -> ())
+    | Message msg ->
+        (try handle_request st msg with e ->
+           (* A handler exception becomes a structured error response for
+              this request; the server keeps serving. *)
+           let request_seq = Option.value (jint "seq" msg) ~default:0 in
+           let command = Option.value (jstring "command" msg) ~default:"" in
+           (try
+              send_error st ~request_seq ~command
+                ("internal error: " ^ Printexc.to_string e)
+            with _ -> ()))
   done;
-  flush stdout
+  (try flush stdout with _ -> ())

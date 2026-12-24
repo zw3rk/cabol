@@ -54,7 +54,8 @@
   test_workspace_cache
   test_document_sync
   test_symbol_locations
-  test_sibling_lsp)
+  test_sibling_lsp
+  test_utf16_columns)
  (modules
   test_diagnostics_parity
   test_compile_helper
@@ -68,7 +69,8 @@
   test_workspace_cache
   test_document_sync
   test_symbol_locations
-  test_sibling_lsp)
+  test_sibling_lsp
+  test_utf16_columns)
  (libraries
   cabol.lsp
   cabol.parser
@@ -83,3 +85,13 @@
   (source_tree ../contracts))
  (preprocess
   (pps ppx_yojson_conv)))
+
+(test
+ (name test_lsp_stdio)
+ (libraries ounit2 unix yojson)
+ (modules test_lsp_stdio)
+ (deps ../../src/lsp/cabol_lsp_main.exe)
+ (action
+  (setenv CABOL_LSP_EXE %{dep:../../src/lsp/cabol_lsp_main.exe}
+   (setenv OUNIT_RUNNER sequential
+    (run %{test})))))
