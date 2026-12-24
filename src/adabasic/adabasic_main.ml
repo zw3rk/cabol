@@ -707,7 +707,7 @@ let main () =
       usage ();
       0
   | _ :: ("version" | "--version" | "-v") :: _ ->
-      Printf.printf "adabasic %s (language_id=%s)\n" Adabasic.language_version
+      Printf.printf "adabasic %s (language_id=%s)\n" "0.9.1"
         Adabasic.language_id;
       0
   | _ :: "compile" :: rest -> cmd_compile rest

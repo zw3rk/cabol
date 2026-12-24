@@ -462,7 +462,7 @@ def main():
     state = (ROOT / "lode/STATE.md").read_text(encoding="utf-8")
     check("Top-30 30/30 + 300/300 in index and STATE.md",
           "30/30" in index and "300/300" in index and "30/30" in state and "300/300" in state)
-    check("v0.9.0 in index", "v0.9.0" in index)
+    check("v0.9.1 in index", "v0.9.1" in index)
     check("no stale v0.8.0 in index", "v0.8.0" not in index)
     check("no stale v0.7.0 in index", "v0.7.0" not in index)
     check("7-Language Polyglot Hydra DOOM (native uplcc PureDOOM) in index",

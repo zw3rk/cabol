@@ -196,7 +196,7 @@ let emit_machine_diagnostic diags =
   else print_diagnostics diags
 
 let version_string =
-  Printf.sprintf "pascard %s (language_id=%s)" Pascard.language_version
+  Printf.sprintf "pascard %s (language_id=%s)" "0.9.1"
     Pascard.language_id
 
 let usage () =

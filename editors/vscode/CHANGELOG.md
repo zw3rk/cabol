@@ -1,5 +1,10 @@
 # CABOL VSCode Extension Changelog
 
+## [0.9.1] - 2026-12-25
+
+### Fixed
+- Correctness-release fixes from the Waves 1A–5B review (`df80e26f9` → `5aaa4f610`): shared UPLC/Cardano IR/PIC P0s; Midnight IR/ZKIR/transcript P0s plus 2A/3A; SPADA `Erase_proven` soundness P0s; the eight duplicated Midnight bounded-vector routes and privacy const widths; core-six and frontier frontend P0s with owner decisions 1A/4A/5A; browser/WASM `unchecked` handling and scratch/worker guards; and LSP/DAP/Blaster/Makefile/corpus P1s.
+
 ## [0.9.0] - 2026-12-19
 
 ### Added

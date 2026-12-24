@@ -10,6 +10,30 @@
 > `lode/GAPS.md` / `lode/DEBT.md` track open items; family readiness lives
 > in `lode/language-family/LANGUAGE-READINESS.md`.
 
+## v0.9.1 — correctness release: Waves 1A–5B review fixes (2026-12-25)
+
+- **Shared UPLC/Cardano IR/PIC P0s (Wave 1A, `df80e26f9`):** compact-printer
+  paren, case-case fusion, `EMapFold` order, `MkNilPairData` map, and PIC
+  widths fixed in the single `compile_from_cps` lowering path.
+- **Midnight IR/ZKIR/transcript P0s + 2A/3A (Waves 1B–2A/3A):** branch
+  snapshot/merge, exact folding, VALUE versioning, `Bytes<32>`
+  canonicalization, Noop encoding, and the eight duplicated Midnight
+  bounded-vector routes with privacy const widths; SPADA `Erase_proven`
+  soundness closed (nine Wave 2 P0s).
+- **Core & frontier frontend P0s + 1A/4A/5A (Waves 4A/4B):** core-six P0s
+  with owner decisions 1A/4A/5A, then frontier P0s across LinAda, uplC,
+  Obj-uplC, Forthano (incl. the Midnight map-read operand-order restore,
+  `5aaa4f610`), and AdaTalk.
+- **Browser/WASM + tooling P1s (Waves 5A/5B):** WASM `unchecked` handling
+  with scratch/worker guards; ZKIR replay/executor, LSP/DAP, Blaster,
+  Makefile, and corpus gate fixes.
+- **Tooling/packaging at `0.9.1`:** VS Code extension `0.9.1`, Homebrew
+  formula `0.9.1`, release tarball `cabol-0.9.1-<os>-<arch>.tar.gz`,
+  browser WASM bundle rebuilt, and every CLI `--version` banner bumped to
+  `0.9.1` (per-language `language_version` spec strings unchanged).
+  Blaster generator identity stays `24/24` byte-for-byte; shipped safety
+  status remains `15/24` closed.
+
 ## v0.9.0 — 7-Language Polyglot Hydra DOOM + native `uplcc` PureDOOM (2026-12-19)
 
 - **Merged M3 Hydra DOOM suite** (`examples/hydra_doom/`, `test/hydra_doom/`):

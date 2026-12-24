@@ -426,7 +426,7 @@ let version_tests (l : lang) =
       fun _ ->
         let out =
           assert_run l ~expected_code:0 [ "version" ]
-            ~must_contain:[ l.id; "language_id=" ^ l.id ]
+            ~must_contain:[ l.id; "language_id=" ^ l.id; "0.9.1" ]
         in
         let code, out_flag = run_cli l.exe [ "--version" ] in
         assert_equal ~msg:(l.id ^ " --version exit") 0 code;

@@ -499,7 +499,7 @@ let main () =
   | _ :: "blaster" :: rest -> Spada_blaster.run rest
   | _ :: "batch" :: rest -> batch_command rest
   | _ :: ("version" | "--version" | "-v") :: _ ->
-      print_endline "spada 0.8.0 (language_id=spada)";
+      print_endline "spada 0.9.1 (language_id=spada)";
       0
   | _ :: ("help" | "--help" | "-h") :: _ -> usage (); 0
   | _ -> usage (); 2

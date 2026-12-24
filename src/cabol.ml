@@ -15,7 +15,7 @@ let require_type_safe ?(on_error=fun () -> exit 1) program =
       on_error ()
 
 let version_string =
-  Cabol_common.Cli_common.version_banner ~tool:"cabol" ~version:"0.4.0"
+  Cabol_common.Cli_common.version_banner ~tool:"cabol" ~version:"0.9.1"
     ~language_id:"cabol"
 
 let version_command () =
