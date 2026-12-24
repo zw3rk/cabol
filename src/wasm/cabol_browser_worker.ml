@@ -270,16 +270,28 @@ let _ =
     let handler =
       Js.Unsafe.callback
         (fun (e : Js.Unsafe.any) ->
-          let d : Js.Unsafe.any = Js.Unsafe.get e "data" in
-          let s =
-            if typeof_is d "string" then Js.to_string (Js.Unsafe.coerce d)
-            else json_of_any d
+          let post s =
+            ignore
+              (Js.Unsafe.meth_call Js.Unsafe.global "postMessage"
+                 [| Js.Unsafe.inject (Js.string s) |] : Js.Unsafe.any)
           in
-          ignore
-            (Js.Unsafe.meth_call Js.Unsafe.global "postMessage"
-               [| Js.Unsafe.inject
-                    (Js.string (Cabol_browser_core.dispatch s)) |]
-              : Js.Unsafe.any))
+          (* Wave-5A 1b: pre-dispatch decoding (e.g. [JSON.stringify]
+             on a circular/BigInt payload) must not throw out of the
+             handler and kill the worker silently; reply with a
+             structured error instead. *)
+          try
+            let d : Js.Unsafe.any = Js.Unsafe.get e "data" in
+            let s =
+              if typeof_is d "string" then Js.to_string (Js.Unsafe.coerce d)
+              else json_of_any d
+            in
+            post (Cabol_browser_core.dispatch s)
+          with exn ->
+            post
+              (Printf.sprintf
+                 "{\"ok\":false,\"error\":{\"kind\":\"internal\",\
+                  \"message\":%s},\"diagnostics\":[]}"
+                 (string_json (Printexc.to_string exn))))
     in
     (* [meth_call] on the global: a detached [fun_call] of
        [addEventListener] throws "Illegal invocation" in workers. *)

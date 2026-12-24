@@ -1195,41 +1195,34 @@ let pic_display_width name pic loc =
      the lexer accepts (X/x/9/A/a); omitting A made every non-empty
      VALUE on PIC A(n) a spurious width refusal reporting "(1
      bytes)"). *)
-  let re = Str.regexp "^\\([Xx9Aa]\\)(\\([0-9]+\\))$" in
-  if Str.string_match re pic 0 then
-    (* CU-130 same-class guard (residual-closure R1, 2026-10-07): the
-       picture repetition count is an integer spelled in the source,
-       and a run beyond the 63-bit bound used to die in an uncaught
-       [int_of_string] Failure — the same defect class as the CU-130
-       literal crash. Located refusal instead, on the same symmetric
-       +/- (2^62-1) bound the lexer enforces for integer literals
-       (src/parser/lexer.mll). *)
-    match int_of_string_opt (Str.matched_group 2 pic) with
-    | Some w -> w
-    | None ->
-        Error.raise_located (Some loc)
-          (Printf.sprintf
-             "%s declared as PIC %s: picture repetition count is out \
-              of range (integer literals are bounded by \
-              +/- (2^62-1) = 4611686018427387903 on the 63-bit \
-              integer path); use a count inside that range"
-             name pic)
-  else
-    (* Lane 45: an alphabetic position counts whether it is spelled X
-       or A (either case); omitting A made every non-empty VALUE on
-       PIC A(n) a spurious width refusal reporting "(1 bytes)"). *)
-    (* Expand repeats first (pinned count-includes-symbol rule:
-       [99(3)] = [9999]); counting the raw spelling measured it
-       as 2. Mirrors the [Source_strings] copy. *)
-    let n =
-      String.fold_left
-        (fun acc c ->
-          if c = 'X' || c = 'x' || c = '9' || c = 'A' || c = 'a' then
-            acc + 1
-          else acc)
-        0 (pic_expand_repeats pic)
-    in
-    max 1 n
+  (* Canonical width: delegate to [Redefines_utils.pic_length], which
+     counts every display position (9/X/A/Z/B/0/*/$/-/+/slash/comma/dot,
+     skipping S/V/P) with the count-includes-symbol repeat rule. The
+     former local copy counted only X/9/A, so PIC Z(3)/**(3)/$$9 VALUEs
+     were spuriously refused (and under-wide checks miscounted). *)
+  let n = String.length pic in
+  let rec check_repeats i =
+    if i >= n then ()
+    else if pic.[i] = '(' then
+      match String.index_from_opt pic (i + 1) ')' with
+      | None -> check_repeats (i + 1)
+      | Some close ->
+          let digits = String.sub pic (i + 1) (close - i - 1) in
+          if digits <> "" && int_of_string_opt digits = None then
+            (* CU-130 guard: a repetition count beyond the 63-bit bound
+               gets a located refusal, never an uncaught Failure. *)
+            Error.raise_located (Some loc)
+              (Printf.sprintf
+                 "%s declared as PIC %s: picture repetition count is out \
+                  of range (integer literals are bounded by \
+                  +/- (2^62-1) = 4611686018427387903 on the 63-bit \
+                  integer path); use a count inside that range"
+                 name pic)
+          else check_repeats (close + 1)
+    else check_repeats (i + 1)
+  in
+  check_repeats 0;
+  Redefines_utils.pic_length pic
 
 
 (** PIC width vs VALUE length (#151/#158, strict): same rule and

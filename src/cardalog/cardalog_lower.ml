@@ -996,8 +996,11 @@ and inline_pred cx env (p : C.pred) args loc =
           ~clause_final:(fun _ c _ -> IR.EUnit c.A.cloc)
     | i :: rest ->
         let a = List.nth args i in
-        let ty = term_ty cx env a in
-        let e = build cx env a in
+        (* Wave-5A 5d: bind at the declared parameter type, coercing
+           the argument term (like [call_args]); binding at [term_ty]
+           fed e.g. a TBytes pkh literal where THash28 was expected. *)
+        let ty = pred_ty cx p i in
+        let e = coerce (build cx env a) (term_ty cx env a) ty a.A.tloc in
         with_var cx.st e ty (fun n -> bind_args ((i, n, ty) :: acc) rest)
   in
   bind_args [] slots

@@ -1463,13 +1463,26 @@ function __cabolAllocWrite(u8) {
   __cabolMem().set(u8, p);
   return p;
 }
+// Checked output allocation (wave-5A 1b): scratch_alloc returns -1 on
+// overflow; passing -1 to C as an out-pointer traps in WASM and kills
+// the worker. Hash hooks throw (the __cabolAllocWrite convention);
+// point hooks use __cabolAllocOutOrNeg, which returns -1 so the caller
+// maps it to its empty-result failure value.
+function __cabolAllocOut(n) {
+  var p = __cabolCrypto.cabol_crypto_scratch_alloc(n);
+  if (p < 0) throw new Error("Unsupported_in_browser: cabol_crypto scratch exhausted");
+  return p;
+}
+function __cabolAllocOutOrNeg(n) {
+  return __cabolCrypto.cabol_crypto_scratch_alloc(n);
+}
 function __cabolRead(ptr, len) { return __cabolMem().slice(ptr, ptr + len); }
 function __cabolHash1(fn, outlen, dataOcaml) {
   var ex = __cabolCryptoOrThrow();
   ex.cabol_crypto_scratch_reset();
   var data = __cabolOcamlBytes(dataOcaml);
   var m = __cabolAllocWrite(data);
-  var o = ex.cabol_crypto_scratch_alloc(outlen);
+  var o = __cabolAllocOut(outlen);
   ex[fn](m, data.length, o);
   return __cabolToOcamlBytes(__cabolRead(o, outlen));
 }
@@ -1506,7 +1519,8 @@ function __cabolG1Bin(fn, aO, bO) {
   if (a.length !== 48 || b.length !== 48) return "";
   ex.cabol_crypto_scratch_reset();
   var pa = __cabolAllocWrite(a), pb = __cabolAllocWrite(b);
-  var o = ex.cabol_crypto_scratch_alloc(48);
+  var o = __cabolAllocOutOrNeg(48);
+  if (o < 0) return "";
   return ex[fn](pa, pb, o) === 0 ? __cabolToOcamlBytes(__cabolRead(o, 48)) : "";
 }
 function __cabolG2Bin(fn, aO, bO) {
@@ -1515,7 +1529,8 @@ function __cabolG2Bin(fn, aO, bO) {
   if (a.length !== 96 || b.length !== 96) return "";
   ex.cabol_crypto_scratch_reset();
   var pa = __cabolAllocWrite(a), pb = __cabolAllocWrite(b);
-  var o = ex.cabol_crypto_scratch_alloc(96);
+  var o = __cabolAllocOutOrNeg(96);
+  if (o < 0) return "";
   return ex[fn](pa, pb, o) === 0 ? __cabolToOcamlBytes(__cabolRead(o, 96)) : "";
 }
 function __cabolGUnary(fn, ptO, ptlen) {
@@ -1524,7 +1539,8 @@ function __cabolGUnary(fn, ptO, ptlen) {
   if (a.length !== ptlen) return "";
   ex.cabol_crypto_scratch_reset();
   var pa = __cabolAllocWrite(a);
-  var o = ex.cabol_crypto_scratch_alloc(ptlen);
+  var o = __cabolAllocOutOrNeg(ptlen);
+  if (o < 0) return "";
   return ex[fn](pa, o) === 0 ? __cabolToOcamlBytes(__cabolRead(o, ptlen)) : "";
 }
 function __cabolGScalarMul(fn, scalarO, ptO, ptlen) {
@@ -1533,7 +1549,8 @@ function __cabolGScalarMul(fn, scalarO, ptO, ptlen) {
   if (s.length !== 32 || a.length !== ptlen) return "";
   ex.cabol_crypto_scratch_reset();
   var ps = __cabolAllocWrite(s), pa = __cabolAllocWrite(a);
-  var o = ex.cabol_crypto_scratch_alloc(ptlen);
+  var o = __cabolAllocOutOrNeg(ptlen);
+  if (o < 0) return "";
   return ex[fn](ps, pa, o) === 0 ? __cabolToOcamlBytes(__cabolRead(o, ptlen)) : "";
 }
 function __cabolGHash(fn, msgO, dstO, ptlen) {
@@ -1542,7 +1559,8 @@ function __cabolGHash(fn, msgO, dstO, ptlen) {
   if (dst.length > 255) return "";
   ex.cabol_crypto_scratch_reset();
   var pm = __cabolAllocWrite(msg), pd = __cabolAllocWrite(dst);
-  var o = ex.cabol_crypto_scratch_alloc(ptlen);
+  var o = __cabolAllocOutOrNeg(ptlen);
+  if (o < 0) return "";
   return ex[fn](pm, msg.length, pd, dst.length, o) === 0
     ? __cabolToOcamlBytes(__cabolRead(o, ptlen)) : "";
 }
@@ -1586,7 +1604,8 @@ function cabol_wasm_crypto_bls_miller_loop(g1O, g2O) {
   ex.cabol_crypto_scratch_reset();
   var p1 = __cabolAllocWrite(g1), p2 = __cabolAllocWrite(g2);
   var n = ex.cabol_bls_fp12_size();
-  var o = ex.cabol_crypto_scratch_alloc(n);
+  var o = __cabolAllocOutOrNeg(n);
+  if (o < 0) return "";
   return ex.cabol_bls_miller_loop(p1, p2, o) === 0
     ? __cabolToOcamlBytes(__cabolRead(o, n)) : "";
 }
@@ -1598,7 +1617,8 @@ function cabol_wasm_crypto_bls_mul_ml_result(aO, bO) {
   if (a.length !== n || b.length !== n) return "";
   ex.cabol_crypto_scratch_reset();
   var pa = __cabolAllocWrite(a), pb = __cabolAllocWrite(b);
-  var o = ex.cabol_crypto_scratch_alloc(n);
+  var o = __cabolAllocOutOrNeg(n);
+  if (o < 0) return "";
   return ex.cabol_bls_mul_ml_result(pa, pb, o) === 0
     ? __cabolToOcamlBytes(__cabolRead(o, n)) : "";
 }

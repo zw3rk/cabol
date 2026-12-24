@@ -700,6 +700,32 @@ let test_length_pics9_4 _ =
 |}
     ~arg:unused_datum_arg ~expect:"(con integer 4)"
 
+(* Wave-5A 2c: LENGTH OF pure edited numeric PICs (no [9]) is the
+   display width, not a list-count fault. *)
+let test_length_picz_3 _ =
+  check_value_both ~label:"length-picz-3"
+    ~ws:
+      ("       01 WS-Z PIC Z(3) VALUE 7.\n"
+     ^ "       01 WS-LEN PIC 9(2) VALUE 0.\n")
+    ~linkage:no_linkage
+    ~stmts:
+      {|           COMPUTE WS-LEN = LENGTH OF WS-Z.
+           GOBACK RETURNING WS-LEN.
+|}
+    ~arg:unused_datum_arg ~expect:"(con integer 3)"
+
+let test_length_picstar_3 _ =
+  check_value_both ~label:"length-picstar-3"
+    ~ws:
+      ("       01 WS-Z PIC *** VALUE 7.\n"
+     ^ "       01 WS-LEN PIC 9(2) VALUE 0.\n")
+    ~linkage:no_linkage
+    ~stmts:
+      {|           COMPUTE WS-LEN = LENGTH OF WS-Z.
+           GOBACK RETURNING WS-LEN.
+|}
+    ~arg:unused_datum_arg ~expect:"(con integer 3)"
+
 (* Round 3 Q2/CBL-71: LENGTH OF a group item is a located compile
    error naming the first members. Anchored at the LENGTH OF
    operand (15:23-style); compiles cleanly at the base (r3probes
@@ -2518,6 +2544,8 @@ let suite =
          "length-pic9-3" >:: test_length_pic9_3;
          "length-pic9-1" >:: test_length_pic9_1;
          "length-pics9-4" >:: test_length_pics9_4;
+         "length-picz-3" >:: test_length_picz_3;
+         "length-picstar-3" >:: test_length_picstar_3;
          "cbl71-group" >:: test_cbl71_group;
          "r7-88-numeric-string" >:: test_r7_88_numeric_string;
          "r7-88-numeric-length" >:: test_r7_88_numeric_length;

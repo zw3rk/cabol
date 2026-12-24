@@ -54,7 +54,7 @@ let check_decl ~language_id ~filename ~line target (d : decl) =
 type ctx = {
   decls : decl list;
   sym_names : (string, name) Hashtbl.t; (* decl name (lowercased) -> sym var *)
-  used_symbols : string list ref;
+  used_symbols : (string * string) list ref; (* (lib, symbol) keys *)
 }
 
 let lower (s : string) =
@@ -88,8 +88,11 @@ let sym_name ctx (d : decl) =
       in
       let n = fresh_name ("ffi_sym_" ^ sym) in
       Hashtbl.replace ctx.sym_names key n;
-      if not (List.mem d.d_symbol !(ctx.used_symbols)) then
-        ctx.used_symbols := !(ctx.used_symbols) @ [ d.d_symbol ];
+      (* Key reachability by (lib, symbol): the same C symbol name in
+         two libraries must hoist both declarations (wave-5A 3a). *)
+      if not (List.mem (d.d_lib, d.d_symbol) !(ctx.used_symbols)) then
+        ctx.used_symbols :=
+          !(ctx.used_symbols) @ [ (d.d_lib, d.d_symbol) ];
       n
 
 let int_term z = Constant (Integer z)
@@ -143,7 +146,7 @@ let finish ?config ~target ~language_id ctx body =
     List.filter_map
       (fun d ->
         match Hashtbl.find_opt ctx.sym_names (lower d.d_name) with
-        | Some n -> Some (d.d_symbol, n)
+        | Some n -> Some ((d.d_lib, d.d_symbol), n)
         | None -> None)
       ctx.decls
   in

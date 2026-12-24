@@ -442,6 +442,30 @@ let test_karda_cif _ =
        (Karda.compile_source ~config:ext_config ~path:"ffi.karda"
           "CAbs: \"\" 2: (\"abs\"; \"i|i->i\")\nCAbs[-7; 0]\n"))
 
+(* Wave-5A 5a/5b/5c: foreign-main head-unify, unbound is/2 operand,
+   and bound-variable overwrite all refuse with CLOG-EFFI1. *)
+let test_clog_foreign_main_guards _ =
+  let src main =
+    ":- target(uplcrane_v1).\n"
+    ^ ":- foreign(c_abs(+i32,-i32), library(''), symbol('abs')).\n"
+    ^ main ^ "\n"
+  in
+  let refuses _label main =
+    assert_contains
+      (result_diags_text (compile_clog (src main)))
+      "CLOG-EFFI1"
+  in
+  refuses "5a multi-arg head" "main(X, Y) :- c_abs(-7, X).";
+  refuses "5a compound head" "main(f(X)) :- c_abs(-7, X).";
+  refuses "5b unbound is operand" "main(X) :- c_abs(-7, Y), X is Y + Z.";
+  refuses "5c = overwrite" "main(X) :- X = 1, X = 2.";
+  (* +/reg: bound arithmetic and equal re-unification still compile. *)
+  ignore
+    (result_text
+       (compile_clog (src "main(X) :- c_abs(-7, Y), X is Y + 1.")));
+  ignore
+    (result_text (compile_clog (src "main(X) :- X = 1, X = 1.")))
+
 let suite =
   "cross-family-ffi" >::: [
     "guardrail-FFI-E4001" >:: test_guardrail;
@@ -457,6 +481,8 @@ let suite =
     "unused-cabol" >:: test_unused_cabol;
     "cardalog-bans" >:: test_clog_bans;
     "karda-cif-validation" >:: test_karda_cif;
+    "cardalog foreign-main guards (5a/5b/5c)"
+    >:: test_clog_foreign_main_guards;
   ]
 
 let () = run_test_tt_main suite

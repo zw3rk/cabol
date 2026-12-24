@@ -673,7 +673,10 @@ let test_equivalent_array_updates _ =
          IF line on the read conversion; the remaining subtracts (one
          walker decrement, plus the SUBTRACT arithmetic itself) also
          keep the update statement. None is owned by the variable's
-         declaration or the paragraph. *)
+         declaration or the paragraph.
+         Wave-5A 2b: NUMS is unsigned, so the bare store carries one
+         additional abs subtractInteger (0 - value) at the same
+         statement span — the totals below include it (+1 each). *)
       let occurrences = subtract_occurrences text mappings in
       assert_equal ~msg:"all subtractInteger applications" expected_total
         (List.length occurrences);
@@ -693,7 +696,7 @@ let test_equivalent_array_updates _ =
       let others = List.filter (fun (op1, _) -> op1 <> idx_var) occurrences in
       List.iter (fun (_, actual) ->
         assert_owner "non-conversion subtract use" use actual "subtractInteger") others)
-      [false;true]) ["ADD 7 TO NUMS(WS-IDX)", 5; "SUBTRACT 7 FROM NUMS(WS-IDX)", 6]
+      [false;true]) ["ADD 7 TO NUMS(WS-IDX)", 6; "SUBTRACT 7 FROM NUMS(WS-IDX)", 7]
 
 let test_bytes_datum_replacement_use _ =
   let filename = "../../examples/complex/hydra_channel.cabol" in

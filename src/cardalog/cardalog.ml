@@ -260,6 +260,16 @@ let balanced_from s i =
   in
   go (i + 1) 1 None []
 
+let is_var_text t =
+  let t = String.trim t in
+  t <> ""
+  && ((t.[0] >= 'A' && t.[0] <= 'Z') || t.[0] = '_')
+  && String.for_all
+       (fun c ->
+         (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')
+         || (c >= '0' && c <= '9') || c = '_')
+       t
+
 let scan_clog ~filename src : clog_scan option =
   let text = strip_comments src in
   let pieces =
@@ -294,10 +304,35 @@ let scan_clog ~filename src : clog_scan option =
                     let head, _hend = balanced_from piece i in
                     let head = String.trim head in
                     let hv =
-                      match FP.split_top_level ',' head with
-                      | h :: _ when String.trim h <> "" ->
-                          Some (String.trim h)
-                      | _ -> None
+                      let args =
+                        List.filter_map
+                          (fun s ->
+                            let s = String.trim s in
+                            if s = "" then None else Some s)
+                          (FP.split_top_level ',' head)
+                      in
+                      (* Wave-5A 5a: only the first head argument was
+                         kept, so extra/non-variable head positions
+                         were silently ignored instead of unified or
+                         refused. The foreign-main evaluator returns a
+                         single head variable; anything else refuses. *)
+                      let line =
+                        FP.line_at piece
+                          (match String.index_opt piece '(' with
+                          | Some i -> i
+                          | None -> 0)
+                      in
+                      match args with
+                      | [] -> None
+                      | [ h ] when is_var_text h && h <> "_" -> Some h
+                      | [ _ ] ->
+                          ffi_refuse ~filename ~line ~code:"CLOG-EFFI1"
+                            "foreign main head must be a single named variable"
+                      | _ ->
+                          ffi_refuse ~filename ~line ~code:"CLOG-EFFI1"
+                            "foreign main head must be a single named \
+                             variable (multiple head arguments are not \
+                             supported in the foreign route)"
                     in
                     let arrow = FP.find_ci_from piece i ":-" in
                     let g =
@@ -397,20 +432,52 @@ let ep_name p =
   if p.ei = start then ep_fail p "expected a name";
   String.sub p.es start (p.ei - start)
 
-let is_var_text t =
-  let t = String.trim t in
-  t <> ""
-  && ((t.[0] >= 'A' && t.[0] <= 'Z') || t.[0] = '_')
-  && String.for_all
-       (fun c ->
-         (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')
-         || (c >= '0' && c <= '9') || c = '_')
-       t
+(* Location-insensitive term equality for the foreign-main
+   unification guard (wave-5A 5c): rebinding a bound variable to an
+   equal term is a no-op unify; rebinding to a different term refuses
+   instead of silently overwriting. *)
+let rec const_eq a b =
+  match (a, b) with
+  | U.Integer x, U.Integer y -> Z.equal x y
+  | U.Bool x, U.Bool y -> x = y
+  | U.Unit, U.Unit -> true
+  | U.String x, U.String y -> String.equal x y
+  | U.ByteString x, U.ByteString y -> Bytes.equal x y
+  | U.List (_, xs), U.List (_, ys) ->
+      List.length xs = List.length ys
+      && List.for_all2 const_eq xs ys
+  | U.Pair (_, _, x1, y1), U.Pair (_, _, x2, y2) ->
+      const_eq x1 x2 && const_eq y1 y2
+  | _ -> false
+
+let rec term_eq a b =
+  let strip = function U.TLocated (_, t) -> t | t -> t in
+  match (strip a, strip b) with
+  | U.Var x, U.Var y -> x = y
+  | U.Constant x, U.Constant y -> const_eq x y
+  | U.Builtin x, U.Builtin y -> x = y
+  | U.Error, U.Error -> true
+  | U.Force x, U.Force y -> term_eq x y
+  | U.Delay x, U.Delay y -> term_eq x y
+  | U.Apply (x1, y1), U.Apply (x2, y2) -> term_eq x1 x2 && term_eq y1 y2
+  | U.Constr (n, xs), U.Constr (m, ys) ->
+      n = m && List.length xs = List.length ys && List.for_all2 term_eq xs ys
+  | _ -> false
 
 let eval_clog_main ~filename ~ctx ~decls (head_var : string option)
     (goals_s : string) : U.term =
   let env : (string, U.term) Hashtbl.t = Hashtbl.create 8 in
   let line = 1 in
+  let bind_unify name v =
+    match Hashtbl.find_opt env name with
+    | Some existing when not (term_eq existing v) ->
+        ffi_refuse ~filename ~line ~code:"CLOG-EFFI1"
+          (Printf.sprintf
+             "variable %s is already bound to a different value \
+              (unification mismatch in foreign main)"
+             name)
+    | _ -> Hashtbl.replace env name v
+  in
   let rec expr p =
     let t = term p in
     let rec loop acc =
@@ -489,11 +556,11 @@ let eval_clog_main ~filename ~ctx ~decls (head_var : string option)
         (match Hashtbl.find_opt env name with
         | Some t -> t
         | None ->
-            if is_var_text name || name = "_"
-            then FP.int_term Z.zero
-            else
-              ep_fail p
-                (Printf.sprintf "unbound variable %s in foreign main" name))
+            (* Wave-5A 5b: an unbound variable in a foreign-main
+               arithmetic operand silently defaulted to 0, so
+               [X is Y+Z] with Z unbound computed X=Y. Unbound fails. *)
+            ep_fail p
+              (Printf.sprintf "unbound variable %s in foreign main" name))
   in
   let last = ref None in
   let goals = FP.split_top_level ',' goals_s in
@@ -534,7 +601,9 @@ let eval_clog_main ~filename ~ctx ~decls (head_var : string option)
         match assigned with
         | Some (name, v) ->
             ep_ws p;
-            Hashtbl.replace env name v;
+            (* Wave-5A 5c: [=]/[is] on a bound variable unifies, it
+               does not overwrite. *)
+            bind_unify name v;
             last := Some v
         | None ->
             p.ei <- saved;
@@ -581,7 +650,7 @@ let eval_clog_main ~filename ~ctx ~decls (head_var : string option)
                   FP.call ctx fd.fd_decl !data_args
                 in
                 (match !out_var with
-                | Some v -> Hashtbl.replace env v result
+                | Some v -> bind_unify v result
                 | None -> ());
                 last := Some result)
       end)
@@ -602,9 +671,10 @@ let eval_clog_main ~filename ~ctx ~decls (head_var : string option)
 
 let try_compile_ffi ?config ~filename source :
     [ `Not_ffi | `Failed of D.t list | `Outcome of Cabol_backend.Compile.compile_outcome ] =
-  match scan_clog ~filename source with
-  | None -> `Not_ffi
-  | Some scan -> (
+  match (try Ok (scan_clog ~filename source) with Ffi_refuse d -> Error d) with
+  | Error d -> `Failed [ d ]
+  | Ok None -> `Not_ffi
+  | Ok (Some scan) -> (
       let cfg =
         Option.value config ~default:(BC.default ())
       in

@@ -528,11 +528,21 @@ let rec check_statement (ctx : check_context) (tbl : sym_table)
 
   | PerformStmt (PerformVarying { body; _ })
   | PerformStmt (PerformUntil { body; _ })
-  | PerformStmt (PerformVaryingMap { body; _ }) ->
+  | PerformStmt (PerformVaryingMap { body; _ })
+  | PerformStmt (PerformTimes { body; _ }) ->
       (* DEF-C-05: the PERFORM VARYING (map) body was skipped, so type
          mismatches inside FOR EACH loops never surfaced on the
-         require_type_safe routes. *)
+         require_type_safe routes. PERFORM TIMES bodies were likewise
+         skipped (wave-5A 2e): check them like every other loop body. *)
       List.iter (check_statement ctx tbl) body
+
+  | PerformStmt (PerformTestAfter inner) ->
+      (* WITH TEST AFTER wraps an inline loop; recurse into the inner
+         perform so its body is type-checked (wave-5A 2e). *)
+      let inner_stmt : statement node =
+        { stmt with node = PerformStmt inner }
+      in
+      check_statement ctx tbl inner_stmt
 
   | EvaluateMatchingStmt { arms; when_other; _ } ->
       (* DEF-C-05: EVALUATE MATCHING arms were skipped. *)

@@ -291,12 +291,17 @@ let target_rejection target term =
 type extern_decl = { lib : string; symbol : string; cif : cif }
 
 let hoisted_symbols reachable decls =
+  (* Reachability and dedup key on [(lib, symbol)]: two libraries may
+     export the same C symbol name, and keying on the symbol alone
+     dropped the second library's declaration, leaving its call-site
+     variable free in the emitted UPLC (wave-5A 3a). *)
   let seen = Hashtbl.create 16 in
   List.filter
     (fun d ->
-      List.mem d.symbol reachable
-      && not (Hashtbl.mem seen d.symbol)
-      && (Hashtbl.replace seen d.symbol (); true))
+      let key = (d.lib, d.symbol) in
+      List.mem key reachable
+      && not (Hashtbl.mem seen key)
+      && (Hashtbl.replace seen key (); true))
     decls
 
 let sanitize s =
@@ -349,14 +354,25 @@ let prologue_bindings_named named decls =
       if List.for_all (fun (n, _) -> n <> h) !bindings then
         bindings :=
           (h, apply_builtin FfiOpen [ mk_string d.lib ]) :: !bindings;
-      let sym =
-        match List.assoc_opt d.symbol named with
-        | Some n -> n
-        | None -> fresh_name ("ffi_sym_" ^ sanitize d.symbol)
+      (* Keyed by [(lib, symbol)]; every distinct caller name for the
+         same key gets its own binding so no call-site alias is left
+         free (wave-5A 3a). The handle is bound once per library. *)
+      let syms =
+        let names =
+          List.filter_map
+            (fun (k, n) -> if k = (d.lib, d.symbol) then Some n else None)
+            named
+        in
+        match names with
+        | [] -> [ fresh_name ("ffi_sym_" ^ sanitize d.symbol) ]
+        | _ -> names
       in
-      bindings :=
-        (sym, apply_builtin FfiSym [ Var h; mk_string d.symbol ])
-        :: !bindings)
+      List.iter
+        (fun sym ->
+          bindings :=
+            (sym, apply_builtin FfiSym [ Var h; mk_string d.symbol ])
+            :: !bindings)
+        syms)
     decls;
   List.rev !bindings
 

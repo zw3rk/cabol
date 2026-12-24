@@ -117,30 +117,31 @@ let has_data_children (desc : data_description) =
 (** Declared PIC width in bytes (CBL-68; shared with the VALUE-width
     rule in [Source_checks]). *)
 let pic_display_width name pic loc =
-  let re = Str.regexp "^\\([Xx9Aa]\\)(\\([0-9]+\\))$" in
-  if Str.string_match re pic 0 then
-    match int_of_string_opt (Str.matched_group 2 pic) with
-    | Some w -> w
-    | None ->
-        Error.raise_located (Some loc)
-          (Printf.sprintf
-             "%s declared as PIC %s: picture repetition count is out \
-              of range (integer literals are bounded by \
-              +/- (2^62-1) = 4611686018427387903 on the 63-bit \
-              integer path); use a count inside that range"
-             name pic)
-  else
-    (* Expand repeats first ([pic_expand_repeats] is the pinned
-       count-includes-symbol rule: [99(3)] = [9999]), then count
-       positions. Counting the raw spelling measured [99(3)] as 2. *)
-    let n =
-      String.fold_left
-        (fun acc c ->
-          if c = 'X' || c = 'x' || c = '9' || c = 'A' || c = 'a' then acc + 1
-          else acc)
-        0 (pic_expand_repeats pic)
-    in
-    max 1 n
+  (* Canonical width via [Redefines_utils.pic_length] (all display
+     positions, count-includes-symbol repeats); the former X/9/A-only
+     count miscounted edited PICs (Z/*/$/B/0/-/+). The CU-130
+     out-of-range repetition guard is preserved above the delegate. *)
+  let n = String.length pic in
+  let rec check_repeats i =
+    if i >= n then ()
+    else if pic.[i] = '(' then
+      match String.index_from_opt pic (i + 1) ')' with
+      | None -> check_repeats (i + 1)
+      | Some close ->
+          let digits = String.sub pic (i + 1) (close - i - 1) in
+          if digits <> "" && int_of_string_opt digits = None then
+            Error.raise_located (Some loc)
+              (Printf.sprintf
+                 "%s declared as PIC %s: picture repetition count is out \
+                  of range (integer literals are bounded by \
+                  +/- (2^62-1) = 4611686018427387903 on the 63-bit \
+                  integer path); use a count inside that range"
+                 name pic)
+          else check_repeats (close + 1)
+    else check_repeats (i + 1)
+  in
+  check_repeats 0;
+  Redefines_utils.pic_length pic
 
 type env = {
   prog : program;

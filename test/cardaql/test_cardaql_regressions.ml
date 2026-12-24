@@ -126,7 +126,7 @@ let test_discarded_projection_typing _ =
       "empty relation stays false", false, ctx [] ]
 
 let test_invariant_typechecking _ =
-  let text = "CREATE VALIDATOR V (SPENDING) AS ASSERT ok: TRUE; BLASTER INVARIANT bad: 1 + TRUE = 3;" in
+  let text = "CREATE VALIDATOR V (SPENDING) ASSERT ok: TRUE; BLASTER INVARIANT bad: 1 + TRUE = 3;" in
   match Cabol_cardaql.Cardaql.program_of_source ~path:"bad_invariant.upql" text with
   | Ok _ -> assert_failure "ill-typed invariant was ignored"
   | Error ds ->
@@ -196,6 +196,53 @@ let test_sum_parent_identity _ =
     [ "correct parent sums both outputs", true, ctx [ o1; o2 ];
       "missing one output shortens the sum", false, ctx [ o3 ] ]
 
+(** Wave-5A 4a: CASE-wrapped aggregates take the aggregate scalar
+    route (both [CASE WHEN .. THEN SUM ..] and
+    [SUM(CASE WHEN .. END)] shapes under COALESCE). *)
+let test_case_wrapped_aggregate _ =
+  run "case_wrapped_sum"
+    "COALESCE((SELECT CASE WHEN TRUE THEN SUM(o.lovelace) ELSE 0 END FROM tx_outputs o), 0) = 5"
+    [ "CASE-wrapped SUM folds rows", true,
+      ctx [ txout (addr_pkh buyer) 2; txout (addr_pkh buyer) 3 ];
+      "empty folds to fallback", false, ctx [] ];
+  run "agg_of_case"
+    "COALESCE((SELECT SUM(CASE WHEN o.lovelace > 2 THEN o.lovelace ELSE 0 END) FROM tx_outputs o), 0) = 3"
+    [ "SUM over CASE sums only matching rows", true,
+      ctx [ txout (addr_pkh buyer) 2; txout (addr_pkh buyer) 3 ];
+      "wrong total rejects", false,
+      ctx [ txout (addr_pkh buyer) 2; txout (addr_pkh buyer) 2 ] ];
+  (* -: a bare nullable aggregate without COALESCE still refuses. *)
+  reject
+    "(SELECT CASE WHEN TRUE THEN SUM(o.lovelace) ELSE 0 END FROM tx_outputs o) = 5"
+
+(** Wave-5A 4b: mixed aggregate CTEs — closed-constant columns
+    evaluate once; bare row-dependent columns refuse statically. *)
+let test_mixed_cte_scalarize _ =
+  run "mixed_cte_constant"
+    "EXISTS (WITH t AS (SELECT 7 AS seven, COUNT(*) AS n FROM tx_outputs o) SELECT 1 FROM t WHERE t.seven = 7 AND t.n >= 1)"
+    [ "constant column present with rows", true,
+      ctx [ txout (addr_pkh buyer) 2; txout (addr_pkh buyer) 3 ];
+      "count column is zero with no rows", false, ctx [] ];
+  reject ~code:"CQL-E3025"
+    "EXISTS (WITH t AS (SELECT o.lovelace AS amount, COUNT(*) AS n FROM tx_outputs o) SELECT 1 FROM t WHERE t.n >= 1)"
+
+(** Wave-5A 4c: duplicate validator-level CTE names refuse. *)
+let test_validator_cte_dups _ =
+  let dup =
+    "TARGET CARDANO_UPLC_V3; CREATE VALIDATOR V (SPENDING) AS WITH t AS (SELECT o.lovelace AS amount FROM tx_outputs o), t AS (SELECT o.lovelace AS amount FROM tx_outputs o WHERE o.lovelace > 100) ASSERT ok: EXISTS (SELECT 1 FROM t WHERE t.amount = 5);"
+  in
+  (match Cabol_cardaql.Cardaql.program_of_source ~path:"dup-cte.upql" dup with
+   | Ok _ -> assert_failure "duplicate validator CTE accepted"
+   | Error ds ->
+       assert_bool "duplicate CTE diagnostic"
+         (List.exists (fun d -> d.D.severity = D.Error) ds));
+  run_source ~path:"uniq-cte.upql"
+    "TARGET CARDANO_UPLC_V3; CREATE VALIDATOR V (SPENDING) AS WITH t AS (SELECT o.lovelace AS amount FROM tx_outputs o) ASSERT ok: EXISTS (SELECT 1 FROM t WHERE t.amount = 5);"
+    [ "unique validator CTE compiles and runs", true,
+      ctx [ txout (addr_pkh buyer) 5 ];
+      "unique validator CTE mismatch rejects", false,
+      ctx [ txout (addr_pkh buyer) 4 ] ]
+
 let () = run_test_tt_main ("cardaql_regressions" >::: [
   "discarded projections still typecheck" >:: test_discarded_projection_typing;
   "nested unbounded scans" >:: test_nested_unbounded_scans;
@@ -209,4 +256,7 @@ let () = run_test_tt_main ("cardaql_regressions" >::: [
   "nullable negation through CASE" >:: test_negation_through_case;
   "nullable pin lookup fusion" >:: test_nullable_pin_fusion;
   "qualified alias vs datum var" >:: test_alias_shadow;
-  "SUM fusion parent identity" >:: test_sum_parent_identity ])
+  "SUM fusion parent identity" >:: test_sum_parent_identity;
+  "CASE-wrapped aggregates" >:: test_case_wrapped_aggregate;
+  "mixed-CTE scalarize" >:: test_mixed_cte_scalarize;
+  "validator CTE duplicates" >:: test_validator_cte_dups ])

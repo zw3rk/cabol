@@ -713,6 +713,38 @@ let test_tree_fold_index _ =
   check_reject ~label:"helper fold index plain sum 5 <> 6" p4
     (ctx ~datum:(node [ leaf 2; leaf 2 ]) ())
 
+(* Wave-5A 5d: inline (exclusive, Req) predicate calls bind arguments
+   at the declared parameter type with coercion — a [pkh(...)] literal
+   (term type bytes) for a THash28 parameter must round-trip, not feed
+   a bytes value at the hash type. *)
+let test_inline_coercion _ =
+  let src =
+    prelude "inlco"
+    ^ ":- data mode/0 = [strict -> constr(0), lax -> constr(1)].\n"
+    ^ spend_head_r ^ " :-\n"
+    ^ "    gate(strict, Tx, pkh('" ^ hexrep 0x53 28 ^ "')).\n"
+    ^ "gate(strict, Tx, Who) :- tx_signed_by(Tx, Who).\n"
+    ^ "gate(lax, Tx, _) :- tx_output(Tx, _, _).\n"
+  in
+  let p = progs ~filename:"inlco.clog" src in
+  check_accept ~label:"inline pkh coerced to THash28 signed"
+    p (ctx ~sigs:[ owner_b ] ());
+  check_reject ~label:"inline pkh coerced unsigned rejects"
+    p (ctx ~sigs:[] ());
+  (* -: a wrong-length pkh literal still refuses at compile time. *)
+  let bad =
+    prelude "inlco-bad"
+    ^ ":- data mode/0 = [strict -> constr(0), lax -> constr(1)].\n"
+    ^ spend_head_r ^ " :-\n"
+    ^ "    gate(strict, Tx, pkh('abcd')).\n"
+    ^ "gate(strict, Tx, Who) :- tx_signed_by(Tx, Who).\n"
+    ^ "gate(lax, Tx, _) :- tx_output(Tx, _, _).\n"
+  in
+  let ds = compile_errors ~filename:"inlco-bad.clog" bad in
+  assert_bool
+    (Printf.sprintf "short pkh literal must refuse, got %s" (diag_text ds))
+    (ds <> [])
+
 let suite =
   "clog_wave4b"
   >::: [
@@ -728,6 +760,7 @@ let suite =
          "tree-field-unification" >:: test_tree_field_unification;
          "tree-fold-index" >:: test_tree_fold_index;
          "meta-specialization" >:: test_meta;
+         "inline-predicate coercion" >:: test_inline_coercion;
        ]
 
 let () = run_test_tt_main suite

@@ -1469,13 +1469,13 @@ let build_ctx (prog : program) (source_path : string) : ctx =
   in
   (* Display width of an elementary item (digits or bytes). *)
   let pic_len_of_desc (d : data_description) : int =
+    (* Canonical display length ([Redefines_utils.pic_length]): the
+       local [parse_pic] copy ignored B/0/comma/slash/-/+ positions
+       and treated [$] as a digit, so REDEFINES offsets for edited
+       PICs drifted by one per ignored symbol. *)
     match d.picture with
     | None -> 1
-    | Some p ->
-        let pi = parse_pic p in
-        (match pi.pic_alpha with
-         | Some w -> w
-         | None -> (match pi.pic_num with Some (i, f) -> i + f | None -> 1))
+    | Some p -> Cabol_cps.Redefines_utils.pic_length p
   in
   let rec find_ws_desc (name : string) (entries : data_entry node list) :
       data_description option =
@@ -3059,13 +3059,18 @@ let convert_overlay (sp : IR.span) (e : IR.expr) (from_ty : IR.ty) (to_ty : IR.t
     | None -> e
   else if IR.is_int_like from_ty && IR.is_int_like to_ty then e
   else if IR.is_bytes_like from_ty && IR.is_int_like to_ty then
-    IR.EBinop (IR.ByteStringToInteger, IR.EBool (true, sp), e, sp)
+    (* Mixed-kind whole-base REDEFINES: the former big-endian
+       ByteStringToInteger read the alphanumeric view as a binary
+       integer (and the reverse padded to 32 bytes), neither of
+       which is the DISPLAY-digit storage COBOL overlays. Refuse
+       located instead of silently converting across kinds. *)
+    fallback loc
+      "REDEFINES overlay between alphanumeric and numeric views is \
+       not supported; redeclare with matching kind or convert explicitly"
   else if IR.is_int_like from_ty && IR.is_bytes_like to_ty then
-    let w =
-      match to_ty with
-      | IR.THash28 -> 28 | IR.THash32 -> 32 | IR.TAssetName -> 32 | _ -> 32
-    in
-    IR.ETernop (IR.IntegerToByteString, IR.EBool (true, sp), IR.EInt (Z.of_int w, sp), e, sp)
+    fallback loc
+      "REDEFINES overlay between numeric and alphanumeric views is \
+       not supported; redeclare with matching kind or convert explicitly"
   else
     fallback loc "REDEFINES overlay between incompatible views"
 
@@ -6971,9 +6976,108 @@ let move_source_is_data (env : env) (src : operand) (v : oval) : bool =
        | _ -> opaque || (vals_lookup env n = None && select_literal env.ctx n <> None))
   | _ -> opaque || v.oty = IR.TList IR.TOpaqueData
 
+let pic_has_substr sub s =
+  let ls = String.length s and ln = String.length sub in
+  let rec go i =
+    if i + ln > ls then false
+    else if String.sub s i ln = sub then true
+    else go (i + 1)
+  in
+  ln > 0 && go 0
+
+(* COBOL-85 unsigned receiver rule: storing into a numeric item whose
+   PIC carries no sign (no S, no floating -/+, no CR/DB) takes the
+   absolute value. Signedness mirrors [size_bound_of_pic]'s rule. *)
+let pic_is_unsigned_numeric (pic : string) : bool =
+  let up = upper pic in
+  not (String.contains up 'X' || String.contains up 'A')
+  && pic_has_digit_positions up
+  && not
+       (String.contains up 'S' || String.contains up '-'
+        || String.contains up '+' || pic_has_substr "CR" up
+        || pic_has_substr "DB" up)
+
+let abs_int_expr (ty : IR.ty) (sp : IR.span) (e : IR.expr) : IR.expr =
+  (* Bind once: duplicating [e] three ways re-lowered its subterms and
+     churned fresh-name counters across whole programs. *)
+  let v = fresh "uabs" in
+  let ev = IR.EVar (v, sp) in
+  let zero = IR.EInt (Z.zero, sp) in
+  IR.ELet
+    ( v,
+      ty,
+      e,
+      IR.EIf
+        ( IR.EBinop (IR.Lt, ev, zero, sp),
+          IR.EBinop (IR.Sub, zero, ev, sp),
+          ev,
+          sp ),
+      sp )
+
+(* Conservative static non-negativity: constants >= 0 and compositions
+   that preserve it. Anything unknown (variables, calls, subtractions)
+   may be negative and takes the runtime abs. *)
+let rec expr_nonneg (e : IR.expr) : bool =
+  match e with
+  | IR.EInt (z, _) -> Z.sign z >= 0
+  | IR.EBinop (IR.Add, a, b, _) -> expr_nonneg a && expr_nonneg b
+  | IR.EBinop (IR.Mul, a, b, _) ->
+      (expr_nonneg a && expr_nonneg b)
+      || (expr_nonpos a && expr_nonpos b)
+  | IR.EIf (_, a, b, _) -> expr_nonneg a && expr_nonneg b
+  | IR.ELet (_, _, _v, body, _) -> expr_nonneg body
+  | _ -> false
+
+and expr_nonpos (e : IR.expr) : bool =
+  match e with
+  | IR.EInt (z, _) -> Z.sign z <= 0
+  | IR.EBinop (IR.Add, a, b, _) -> expr_nonpos a && expr_nonpos b
+  | IR.EBinop (IR.Mul, a, b, _) ->
+      (expr_nonneg a && expr_nonpos b) || (expr_nonpos a && expr_nonneg b)
+  | IR.EIf (_, a, b, _) -> expr_nonpos a && expr_nonpos b
+  | IR.ELet (_, _, _v, body, _) -> expr_nonpos body
+  | _ -> false
+
+(* Absolute-value wrap for an integer store whose destination PIC is
+   unsigned numeric; identity otherwise (signed, alphanumeric,
+   PIC-less, undeclared, or statically non-negative destinations). *)
+let unsigned_abs_for_dest (ctx : ctx) (dest : operand) (sp : IR.span)
+    (v : oval) : oval =
+  if not (IR.is_int_like v.oty) || expr_nonneg v.oexpr then v
+  else
+    let name =
+      match dest with
+      | OpIdentifier n -> Some n
+      | OpArrayAccess (n, _) -> Some n
+      | OpQualified (f, _) -> Some f
+      | OpQualifiedMulti (f, _) -> Some f
+      | OpQualifiedArray (f, _, _) -> Some f
+      | _ -> None
+    in
+    match name with
+    | None -> v
+    | Some raw ->
+        let bare =
+          match String.index_opt raw '.' with
+          | Some i -> String.sub raw 0 i
+          | None -> raw
+        in
+        (match corr_find_desc ctx.prog.data.node.working_storage bare with
+        | Some d -> (
+            match d.picture with
+            | Some pic when pic_is_unsigned_numeric pic ->
+                { v with oexpr = abs_int_expr v.oty sp v.oexpr }
+            | _ -> v)
+        | None -> v)
+
 let rec assign_ss (env : env) (dest : operand) (v : oval) (loc : Ast.loc)
     (cont : env -> IR.expr) : IR.expr =
   let sp = sp_of loc in
+  (* Unsigned-receiver abs is applied at the MOVE / bare ADD/SUBTRACT
+     statement sites (wave-5A 2b), not here: internal stores (COMPUTE
+     results, loop counters, ON SIZE ERROR arms) keep their existing
+     signedness handling (exact-round/trunc paths already abs where
+     the legacy rules require it). *)
   (match dest with
    | OpIdentifier n -> arr_cache_invalidate env n
    | OpQualified (f, _) -> arr_cache_invalidate env f
@@ -8133,18 +8237,19 @@ let arith_assign_ss (env : env) (op : [ `Add | `Sub ]) (src : operand)
               let sv = operand_value env src loc in
               let stmt_name = if op = `Add then "ADD" else "SUBTRACT" in
               assign_ss env dest
-                { oexpr =
-                    (if rounded then
-                       rounded_result stmt_name name leaf.wscale cur
-                         leaf.wscale sv
-                     else
-                       let result =
-                         if sv.oscale = 0 && leaf.wscale = 0 then
-                           IR.EBinop (bop, cur, as_int_value sv leaf.wscale loc, sp)
-                         else trunc_result stmt_name name leaf.wscale cur leaf.wscale sv
-                       in
-                       size_bare_store_expr sp env name leaf.wscale result);
-                  oty = IR.TInt; oscale = leaf.wscale }
+                (unsigned_abs_for_dest env.ctx dest sp
+                   { oexpr =
+                       (if rounded then
+                          rounded_result stmt_name name leaf.wscale cur
+                            leaf.wscale sv
+                        else
+                          let result =
+                            if sv.oscale = 0 && leaf.wscale = 0 then
+                              IR.EBinop (bop, cur, as_int_value sv leaf.wscale loc, sp)
+                            else trunc_result stmt_name name leaf.wscale cur leaf.wscale sv
+                          in
+                          size_bare_store_expr sp env name leaf.wscale result);
+                     oty = IR.TInt; oscale = leaf.wscale })
                 loc cont
           | None -> fallback loc (Printf.sprintf "ADD/SUBTRACT target %s has no current value" name))
       | None -> (
@@ -8156,13 +8261,14 @@ let arith_assign_ss (env : env) (op : [ `Add | `Sub ]) (src : operand)
               let bop = if op = `Add then IR.Add else IR.Sub in
               let stmt_name = if op = `Add then "ADD" else "SUBTRACT" in
               assign_ss env dest
-                { oexpr =
-                    (if rounded then
-                       rounded_result stmt_name name asc cur_v.oexpr asc sv
-                     else
-                       IR.EBinop
-                         (bop, cur_v.oexpr, as_int_value sv asc loc, sp));
-                  oty = IR.TInt; oscale = asc }
+                (unsigned_abs_for_dest env.ctx dest sp
+                   { oexpr =
+                       (if rounded then
+                          rounded_result stmt_name name asc cur_v.oexpr asc sv
+                        else
+                          IR.EBinop
+                            (bop, cur_v.oexpr, as_int_value sv asc loc, sp));
+                     oty = IR.TInt; oscale = asc })
                 loc cont
           | _ -> (
           (* An implicit local introduced by an earlier write carries
@@ -8173,12 +8279,13 @@ let arith_assign_ss (env : env) (op : [ `Add | `Sub ]) (src : operand)
               let sv = operand_value env src loc in
               let stmt_name = if op = `Add then "ADD" else "SUBTRACT" in
               assign_ss env dest
-                { oexpr =
-                    (if rounded then
-                       rounded_result stmt_name name sc cur sc sv
-                     else if sv.oscale <= sc then IR.EBinop (bop, cur, as_int_value sv sc loc, sp)
-                     else trunc_result stmt_name name sc cur sc sv);
-                  oty = IR.TInt; oscale = sc }
+                (unsigned_abs_for_dest env.ctx dest sp
+                   { oexpr =
+                       (if rounded then
+                          rounded_result stmt_name name sc cur sc sv
+                        else if sv.oscale <= sc then IR.EBinop (bop, cur, as_int_value sv sc loc, sp)
+                        else trunc_result stmt_name name sc cur sc sv);
+                     oty = IR.TInt; oscale = sc })
                 loc cont
           | _ ->
               fallback loc
@@ -8191,6 +8298,7 @@ let arith_assign_ss (env : env) (op : [ `Add | `Sub ]) (src : operand)
         let sv = operand_value env src loc in
         let bop = if op = `Add then IR.Add else IR.Sub in
         assign_ss env dest
+          (unsigned_abs_for_dest env.ctx dest sp
           { oexpr =
               (if rounded then
                  (* Non-identifier element receivers carry no PIC
@@ -8211,7 +8319,7 @@ let arith_assign_ss (env : env) (op : [ `Add | `Sub ]) (src : operand)
                   | OpArrayAccess (n, _) | OpQualifiedArray (n, _, _) ->
                       size_bare_store_expr sp env n cur.oscale raw
                   | _ -> raw));
-            oty = IR.TInt; oscale = cur.oscale }
+            oty = IR.TInt; oscale = cur.oscale })
           loc cont)
 
 
@@ -8231,7 +8339,11 @@ let pic_is_alpha_str (pic : string) : bool =
 let pic_is_signed_str (pic : string) : bool = String.contains (upper pic) 'S'
 
 let pic_is_numeric_str (pic : string) : bool =
-  String.contains pic '9' && not (pic_is_alpha_str pic)
+  (* Edited numeric pictures (Z/*/$/-/+ floating) carry digit
+     positions without any [9]; the former [contains '9'] test sent
+     pure-Z/** LENGTH OF / STRING receivers down the list-count path
+     and faulted. Canonical digit-position test, upper-cased. *)
+  pic_has_digit_positions (upper pic) && not (pic_is_alpha_str pic)
 
 (* Canonical PIC display width: delegate to the shared
    count-includes-symbol helper ([c(n)] is [n] copies of the single
@@ -10516,7 +10628,9 @@ and stmt_ss (env : env) (result_ty : IR.ty) (s : statement node)
                  else {v with oexpr=first; oty=ty}
              | _ -> v
            in
-           assign_ss env dest v loc cont)
+           assign_ss env dest
+             (unsigned_abs_for_dest env.ctx dest sp v)
+             loc cont)
   | MoveCorresponding (srcg, dstg, disclosure) ->
       if disclosure then
         fallback loc "MOVE CORRESPONDING WITH DISCLOSURE"
@@ -10537,8 +10651,13 @@ and stmt_ss (env : env) (result_ty : IR.ty) (s : statement node)
               (match find_ws_qualified env.ctx name quals with
                | Some ({woccurs = Some _; _} as leaf)
                  when not (IR.equal_ty leaf.wty v.oty) ->
-                   array_assign_ss env (leaf_key env.ctx leaf) [OpInteger 1] v loc next
-               | _ -> assign_ss env dst_leaf v loc next)
+                   array_assign_ss env (leaf_key env.ctx leaf) [OpInteger 1]
+                     (unsigned_abs_for_dest env.ctx dst_leaf sp v)
+                     loc next
+               | _ ->
+                   assign_ss env dst_leaf
+                     (unsigned_abs_for_dest env.ctx dst_leaf sp v)
+                     loc next)
           | _ -> assert false
         in
         go env assigns cont

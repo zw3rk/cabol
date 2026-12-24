@@ -39,6 +39,13 @@ if (!bundle) {
 console.log(`bundle: ${bundle}`);
 
 const require = createRequire(import.meta.url);
+// Wave-5A 1b: install fake Worker globals BEFORE requiring the bundle
+// so its message handler registers and can be exercised below.
+let workerHandler = null;
+const workerReplies = [];
+globalThis.addEventListener = (type, fn) => { if (type === "message") workerHandler = fn; };
+globalThis.importScripts = () => {};
+globalThis.postMessage = (s) => { workerReplies.push(String(s)); };
 require(bundle);
 const engine = globalThis.CabolWasmEngine;
 if (!engine) {
@@ -584,6 +591,56 @@ for (const lang of LANGS) {
   if (cex) {
     console.log(`    counterexample shrunkSteps=${cex.shrunkSteps} ` +
       cex.assignments.map((a) => `${a.field}=${a.value}`).join(" "));
+  }
+}
+
+// --- unchecked plumbing (wave-5A 1a) ---------------------------------------
+console.log("unchecked plumbing (adabasic/cardalog/karda):");
+for (const lang of ["adabasic", "cardalog", "karda", "cabol"]) {
+  const src = CONTRACTS[lang];
+  const checked = engine.compile(lang, src, { optLevel: 1, unchecked: false });
+  const off = engine.compile(lang, src, { optLevel: 1, unchecked: ["ledger-context"] });
+  check(`${lang} unchecked compile ok`, off.ok === true,
+    JSON.stringify(off.diagnostics ?? off.error ?? "").slice(0, 300));
+  // The browser sourceMap v3 payload does not carry the CLI's
+  // `"unchecked":[...]` annotation field (even for cabol, the control
+  // that always forwarded the policy); the plumbing proof here is
+  // the differing artifact plus the valid v3 map. The annotation
+  // itself is pinned natively (test_*_check_policy).
+  let mapOk = false;
+  try { mapOk = JSON.parse(off.sourceMap).version === 3; } catch (e) { /* false */ }
+  check(`${lang} unchecked sourceMap valid v3`, mapOk);
+  check(`${lang} unchecked artifact differs`,
+    checked.ok === true && off.ok === true && off.uplc !== checked.uplc);
+  const all = engine.compile(lang, src, { optLevel: 1, unchecked: true });
+  check(`${lang} unchecked:true compile ok`, all.ok === true,
+    JSON.stringify(all.diagnostics ?? all.error ?? "").slice(0, 300));
+}
+
+// --- worker pre-dispatch guard (wave-5A 1b) --------------------------------
+console.log("worker message handler:");
+check("worker handler registered", typeof workerHandler === "function");
+if (typeof workerHandler === "function") {
+  workerReplies.length = 0;
+  workerHandler({ data: JSON.stringify({ method: "ping" }) });
+  const okReply = workerReplies.length === 1
+    ? JSON.parse(workerReplies[0]) : null;
+  check("worker valid message replies ok",
+    !!okReply && okReply.ok === true && okReply.engine === "cabol-browser-worker",
+    JSON.stringify(workerReplies).slice(0, 200));
+  // Malformed pre-dispatch payloads must reply structured errors, not throw.
+  for (const [label, payload] of [
+    ["circular", (() => { const o = {}; o.self = o; return o; })()],
+    ["bigint", 10n],
+  ]) {
+    workerReplies.length = 0;
+    let threw = false;
+    try { workerHandler({ data: payload }); } catch (e) { threw = true; }
+    let reply = null;
+    try { reply = workerReplies.length === 1 ? JSON.parse(workerReplies[0]) : null; } catch (e) { /* leave null */ }
+    check(`worker ${label} pre-dispatch structured error reply`,
+      !threw && !!reply && reply.ok === false && !!reply.error,
+      `threw=${threw} replies=${JSON.stringify(workerReplies).slice(0, 200)}`);
   }
 }
 

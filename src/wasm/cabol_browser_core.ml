@@ -340,7 +340,7 @@ let compile_cabol lang level ~unchecked ~filename src :
         | Error ds -> Error ds
         | Ok outcome -> outcome_to_result outcome)
 
-let compile_adabasic lang level ~filename src :
+let compile_adabasic lang level ~unchecked ~filename src :
     (Backend_artifacts.t * D.t list, D.t list) result =
   let to_ir g =
     match Cabol_adabasic.Adabasic.validators g with
@@ -353,11 +353,25 @@ let compile_adabasic lang level ~filename src :
   | Ok g -> (
       match to_ir g with
       | Error ds -> Error ds
-      | Ok prog -> (
-          match
-            Cardano_ir_lower.compile ~requested_optimization:level
-              (backend_config lang level) prog
-          with
+      | Ok prog ->
+          (* Wave-5A 1a: merge browser [unchecked] with source
+             [PRAGMA SUPPRESS] and forward the check policy (the
+             direct [Cardano_ir_lower] call previously dropped
+             [unchecked:true] entirely for AdaBasic). *)
+          let cli = unchecked_cli unchecked in
+          let policy, cabol_checks =
+            Cabol_adabasic.Adabasic.resolve_check_policy ~cli
+              ~source:(Cabol_adabasic.Adabasic.checks_of_genv g)
+          in
+          Cabol_common.Check_policy.report policy;
+          let cabol_checks =
+            Cabol_adabasic.Adabasic.cabol_checks_for_level (Some level)
+              cabol_checks
+          in
+          (match
+             Cardano_ir_lower.compile ~requested_optimization:level
+               ?cabol_checks (backend_config lang level) prog
+           with
           | Error ds -> Error ds
           | Ok outcome -> outcome_to_result outcome))
 
@@ -377,16 +391,20 @@ let compile_lang lang level ~unchecked ~filename src :
       outcome_to_result
         (Cabol_pascard.Pascard.compile_source_with ?requested_optimization:req
            ?check_policy:policy ~filename src)
-  | Adabasic -> compile_adabasic lang level ~filename src
+  | Adabasic -> compile_adabasic lang level ~unchecked ~filename src
   | Cardalog -> (
+      (* Wave-5A 1a: forward [unchecked] like CABOL/PasCard/CardaQL. *)
       match
         Cabol_cardalog.Cardalog.compile_source ?requested_optimization:req
-          ~filename src
+          ?cabol_checks:(policy_or_none unchecked) ~filename src
       with
       | Error ds -> Error ds
       | Ok outcome -> outcome_to_result outcome)
   | Karda -> (
-      match Cabol_karda.Karda.compile_source ?requested_optimization:req ~path:filename src with
+      match
+        Cabol_karda.Karda.compile_source ?requested_optimization:req
+          ?cabol_checks:(policy_or_none unchecked) ~path:filename src
+      with
       | Error ds -> Error ds
       | Ok outcome -> outcome_to_result outcome)
   | Cardaql -> (

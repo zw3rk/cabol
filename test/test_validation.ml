@@ -594,6 +594,33 @@ END CONTRACT midnight-decimal-literal.
   let errors = validation_error_codes code in
   assert_has_error "TARGET020" errors
 
+(* Wave-5A 3b: SET index TO <decimal> escaped TARGET020 (no SetStmt arm
+   in the whitelist match). -: decimal SET refuses; +: integer SET and
+   SET .. TO TRUE (condition) stay clean (reg). *)
+let test_midnight_rejects_set_decimal_literal _ =
+  let mk body =
+    Printf.sprintf
+      {|IDENTIFICATION DIVISION.
+CONTRACT-ID. midnight-set-decimal.
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 ACCUM PIC 9 VALUE 0.
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    %s
+    EXIT-CIRCUIT.
+END CONTRACT midnight-set-decimal.
+|}
+      body
+  in
+  assert_has_error "TARGET020"
+    (validation_error_codes (mk "SET ACCUM TO 1.5."));
+  assert_lacks_error "TARGET020"
+    (validation_error_codes (mk "SET ACCUM TO 1."))
+
 (* Lane 86 r29 (ADDENDUM 17(1)): the Cardano route implements
    alignment, so scaled pictures and decimal literals validate
    without TARGET020 there. *)
@@ -740,6 +767,8 @@ let suite =
     "midnight rejects rounded" >:: test_midnight_rejects_rounded;
     "midnight rejects scaled picture" >:: test_midnight_rejects_scaled_picture;
     "midnight rejects decimal literal" >:: test_midnight_rejects_decimal_literal;
+    "midnight rejects SET decimal literal"
+    >:: test_midnight_rejects_set_decimal_literal;
     "cardano accepts decimal alignment" >:: test_cardano_accepts_decimal_alignment;
     "flat three 01s are refused" >:: test_flat_three_01s_refused;
     "nested ScriptContext 05s are Constr fields"

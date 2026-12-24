@@ -662,6 +662,12 @@ let validate_target_compatibility collector program =
                  when_clauses ->
             ErrorCollector.add_error collector stmt.loc "TARGET020"
               "Decimal literals (ADDENDUM 17(1)) need decimal-point alignment, which MIDNIGHT-ZKIR-V1 does not implement. Use integer operands or target CARDANO-UPLC-V3."
+        | SetStmt (SetIndex (_, value)) when operand_has_decimal value ->
+            (* Wave-5A 3b: SET index TO <decimal> escaped the TARGET020
+               whitelist (no arm matched SetStmt, wildcard silenced it)
+               and reached Midnight lowering unchecked. *)
+            ErrorCollector.add_error collector stmt.loc "TARGET020"
+              "Decimal literals (ADDENDUM 17(1)) need decimal-point alignment, which MIDNIGHT-ZKIR-V1 does not implement. Use integer operands or target CARDANO-UPLC-V3."
         | _ -> ());
         match cardano_only_statement_message stmt with
         | Some message ->

@@ -41,6 +41,10 @@ val generate_complete :
   term ->
   string * enhanced_mapping list
 
+(** Serialize a UPLC constant to text format (list/pair elements are
+    bare payloads, mirroring [Uplc_pp]). *)
+val string_of_constant : constant -> string
+
 (** Convert enhanced mappings to source map format *)
 val enhanced_to_source_map : 
   enhanced_mapping list -> 

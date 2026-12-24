@@ -633,6 +633,35 @@ let midnight_occurs_scalarized_still_compiles _ =
       assert_bool ("scalarized compact leaks table name: " ^ compact)
         (not (contains compact "nums")))
 
+(* Wave-5A 2e: PERFORM TIMES / WITH TEST AFTER bodies are type-checked
+   (they previously fell through the wildcard arm silently). *)
+let test_perform_times_test_after _ =
+  let check statement =
+    let text =
+      source ~contract:"PERFORM-BODIES" statement
+    in
+    let program = parse ~filename:"perform-bodies.cabol" text in
+    Type_checker.check_program program
+  in
+  let has_type005 issues =
+    List.exists (fun (i : Type_checker.warning) -> i.w_code = "TYPE005") issues
+  in
+  (* -: unsafe COMPUTE inside TIMES / TEST AFTER is reported. *)
+  assert_bool
+    "PERFORM TIMES body unchecked"
+    (has_type005
+       (check
+          "PERFORM 2 TIMES\n        COMPUTE WS-ALPHA = WS-NUM + 1\n        END-PERFORM."));
+  assert_bool
+    "PERFORM TEST AFTER body unchecked"
+    (has_type005
+       (check
+          "PERFORM WITH TEST AFTER UNTIL WS-NUM > 3\n        COMPUTE WS-ALPHA = WS-NUM + 1\n        END-PERFORM."));
+  (* +: safe bodies stay clean (reg). *)
+  assert_equal ~printer:string_of_int 0
+    (List.length
+       (check
+          "PERFORM 2 TIMES\n        COMPUTE WS-NUM = WS-NUM + 1\n        END-PERFORM."))
 let suite =
   "OX-D03 fail-closed type boundary"
   >::: [
@@ -653,6 +682,8 @@ let suite =
          "midnight working-occurs refuses loudly" >:: midnight_occurs_refuses;
          "midnight scalarized occurs still compiles"
          >:: midnight_occurs_scalarized_still_compiles;
+         "PERFORM TIMES/TEST AFTER bodies checked"
+         >:: test_perform_times_test_after;
        ]
 
 let () = run_test_tt_main suite

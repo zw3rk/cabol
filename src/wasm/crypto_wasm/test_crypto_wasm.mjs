@@ -52,13 +52,20 @@ function allocWrite(data) {
   return p;
 }
 function readHex(ptr, len) { return toHex(mem().slice(ptr, ptr + len)); }
+// Checked output allocation (wave-5A 1b): scratch_alloc returns -1 on
+// overflow; -1 must never reach C as an out-pointer.
+function allocOut(n) {
+  const p = exports.cabol_crypto_scratch_alloc(n);
+  if (p < 0) throw new Error("scratch_alloc(out) failed");
+  return p;
+}
 function op(fn) {
   exports.cabol_crypto_scratch_reset();
   return fn();
 }
 function hash1(fn, data, outlen) {
   return op(() => {
-    const m = allocWrite(data), o = exports.cabol_crypto_scratch_alloc(outlen);
+    const m = allocWrite(data), o = allocOut(outlen);
     exports[fn](m, data.length, o);
     return readHex(o, outlen);
   });
@@ -77,7 +84,7 @@ function g1(fn, a, b) {
   return op(() => {
     const pa = allocWrite(a);
     const pb = b === undefined ? 0 : allocWrite(b);
-    const out = exports.cabol_crypto_scratch_alloc(48);
+    const out = allocOut(48);
     const rc = b === undefined ? exports[fn](pa, out) : exports[fn](pa, pb, out);
     return rc === 0 ? readHex(out, 48) : rc;
   });
@@ -88,7 +95,7 @@ function g2(fn, a, b) {
   return op(() => {
     const pa = allocWrite(a);
     const pb = b === undefined ? 0 : allocWrite(b);
-    const out = exports.cabol_crypto_scratch_alloc(96);
+    const out = allocOut(96);
     const rc = b === undefined ? exports[fn](pa, out) : exports[fn](pa, pb, out);
     return rc === 0 ? readHex(out, 96) : rc;
   });
@@ -104,7 +111,7 @@ function scalarMul(fn, scalar, point, plen) {
   if (point.length !== plen) return -1;
   return op(() => {
     const ps = allocWrite(s), pp = allocWrite(point);
-    const out = exports.cabol_crypto_scratch_alloc(plen);
+    const out = allocOut(plen);
     const rc = exports[fn](ps, pp, out);
     return rc === 0 ? readHex(out, plen) : rc;
   });
@@ -112,7 +119,7 @@ function scalarMul(fn, scalar, point, plen) {
 function hashToGroup(fn, msg, dst, plen) {
   return op(() => {
     const m = allocWrite(msg), d = allocWrite(dst);
-    const out = exports.cabol_crypto_scratch_alloc(plen);
+    const out = allocOut(plen);
     const rc = exports[fn](m, msg.length, d, dst.length, out);
     return rc === 0 ? readHex(out, plen) : rc;
   });
@@ -121,7 +128,7 @@ const FP12 = exports.cabol_bls_fp12_size();
 function miller(g1c, g2c) {
   return op(() => {
     const a = allocWrite(g1c), b = allocWrite(g2c);
-    const out = exports.cabol_crypto_scratch_alloc(FP12);
+    const out = allocOut(FP12);
     const rc = exports.cabol_bls_miller_loop(a, b, out);
     return rc === 0 ? mem().slice(out, out + FP12) : rc;
   });
@@ -129,7 +136,7 @@ function miller(g1c, g2c) {
 function mulMl(a, b) {
   return op(() => {
     const pa = allocWrite(a), pb = allocWrite(b);
-    const out = exports.cabol_crypto_scratch_alloc(FP12);
+    const out = allocOut(FP12);
     const rc = exports.cabol_bls_mul_ml_result(pa, pb, out);
     return rc === 0 ? mem().slice(out, out + FP12) : rc;
   });
@@ -364,6 +371,22 @@ check("finalVerify(zero MlResult, ml) -> -1", finalVerify(new Uint8Array(FP12), 
 check("finalVerify(ml, zero MlResult) -> -1", finalVerify(ml, new Uint8Array(FP12)), -1);
 check("millerLoop invalid g1", miller(hex(zz(48)), hex(g2Hash)), -1);
 check("millerLoop invalid g2", miller(gen, hex(zz(96))), -1);
+
+// Wave-5A 1b: an input that fits the 1MiB scratch but leaves no room
+// for the output allocation must fail checked (throw), never pass -1
+// to C as the out-pointer.
+{
+  const scratch = exports.cabol_crypto_scratch_size();
+  let threw = false;
+  try {
+    hash1("cabol_sha2_256", new Uint8Array(scratch - 16), 32);
+  } catch (e) { threw = true; }
+  check("oversized hash out-alloc fails checked", threw, true);
+  // reg: a normal small hash still works after the failure above.
+  check("small hash after oversized failure",
+    hash1("cabol_sha2_256", utf8("abc"), 32),
+    "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
+}
 
 console.log(`cabol_crypto.wasm: ${passed} passed, ${failed} failed (${bytes.length} bytes, ${imports.length} imports)`);
 if (failed > 0) process.exit(1);

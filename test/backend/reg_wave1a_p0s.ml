@@ -622,7 +622,201 @@ let test_pic_value_width _ =
   compile_refused "D5- XX(2) VALUE ab" (pic_value_program "XX(2)" "ab");
   (* MOVE literal width (source_strings site) agrees. *)
   compile_ok "D5+ MOVE abc to XX(2)" (move_program "XX(2)" "abc");
-  compile_refused "D5- MOVE ab to XX(2)" (move_program "XX(2)" "ab")
+  compile_refused "D5- MOVE ab to XX(2)" (move_program "XX(2)" "ab");
+  (* Wave-5A 2a: edited PIC widths count every display position.
+     +: PIC XBX (width 3: B is a blank-insertion position) takes a
+     3-byte VALUE (old X/9/A-only count said 2 and refused); the
+     repeat form X(2)B(2) is width 4 likewise.
+     -: 2-byte and 4-byte VALUEs on width-3 XBX refuse. (Numeric
+     edited PICs like Z(3) are covered by the shared canonical
+     [pic_length] agreement asserts above; a quoted VALUE there is
+     CBL-76's alphanumeric refusal, a separate rule.) *)
+  compile_ok "W5A2a+ PIC XBX VALUE 3 bytes"
+    (pic_value_program "XBX" "a b");
+  compile_ok "W5A2a+ PIC X(2)B(2) VALUE 4 bytes"
+    (pic_value_program "X(2)B(2)" "ab  ");
+  compile_refused "W5A2a- PIC XBX VALUE 2 bytes"
+    (pic_value_program "XBX" "ab");
+  compile_refused "W5A2a- PIC XBX VALUE 4 bytes"
+    (pic_value_program "XBX" "abcd")
+
+(* Wave-5A 2b/2d: unsigned stores take abs; REDEFINES edited offsets;
+   mixed-kind whole-base REDEFINES refuses. Value-level ACCEPT. *)
+
+let unsigned_program stmt expect =
+  Printf.sprintf
+    {|IDENTIFICATION DIVISION.
+CONTRACT-ID. WAVE5A-UNSIGNED.
+SCRIPT-PURPOSE. SPENDING.
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-U PIC 9(3) VALUE 5.
+77 WS-S PIC S9(3) VALUE 0.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 C.
+   10 FILLER PIC X(1).
+05 R.
+   10 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 D.
+   15 FILLER PIC X(1).
+PROCEDURE DIVISION.
+    MAIN.
+        %s
+        IF %s
+           ACCEPT
+        ELSE
+           REJECT
+        END-IF.
+END CONTRACT WAVE5A-UNSIGNED.
+|}
+    stmt expect
+
+let eval_accepts label code =
+  let arts = cabol_compile_eval label code in
+  let cabol_ctx =
+    ctx_of ~inputs:[] ~outputs:[]
+      ~range:(interval (bound neginf true) (bound posinf true))
+      ~sigs:[] ~redeemer:(uC 1 [])
+      ~scriptinfo:(scriptinfo_spending spent_ref (uC 0 []))
+      ()
+  in
+  match ER.evaluate_validator_with_data arts cabol_ctx with
+  | ER.Success _ -> ()
+  | other ->
+      assert_failure
+        (Printf.sprintf "%s: expected accept, got %s" label
+           (ER.string_of_outcome other))
+
+let eval_rejects label code =
+  let arts = cabol_compile_eval label code in
+  let cabol_ctx =
+    ctx_of ~inputs:[] ~outputs:[]
+      ~range:(interval (bound neginf true) (bound posinf true))
+      ~sigs:[] ~redeemer:(uC 1 [])
+      ~scriptinfo:(scriptinfo_spending spent_ref (uC 0 []))
+      ()
+  in
+  match ER.evaluate_validator_with_data arts cabol_ctx with
+  | ER.Success _ ->
+      assert_failure (label ^ ": expected reject, got accept")
+  | _ -> ()
+
+let test_unsigned_abs _ =
+  (* +: MOVE/ADD/SUBTRACT into unsigned PIC 9(3) store abs. *)
+  eval_accepts "W5A2b+ MOVE -7 unsigned"
+    (unsigned_program "MOVE -7 TO WS-U." "WS-U = 7");
+  eval_accepts "W5A2b+ SUBTRACT 12 FROM unsigned 5"
+    (unsigned_program "SUBTRACT 12 FROM WS-U." "WS-U = 7");
+  eval_accepts "W5A2b+ ADD -12 TO unsigned 5"
+    (unsigned_program "ADD -12 TO WS-U." "WS-U = 7");
+  (* reg: signed PIC S9(3) keeps the negative sign. *)
+  eval_accepts "W5A2b reg signed MOVE -7"
+    (unsigned_program "MOVE -7 TO WS-S." "WS-S = -7");
+  (* -: an unsigned store is never negative afterwards. *)
+  eval_rejects "W5A2b- unsigned MOVE -7 equals -7"
+    (unsigned_program "MOVE -7 TO WS-U." "WS-U = -7")
+
+let test_redefines_edited_offset _ =
+  (* +/reg: edited PIC lengths are canonical in REDEFINES windows:
+     the alias leaf after PIC XBX sits at display offset 3 (the old
+     local pic length counted only the two X positions), so WS-R2
+     reads "de", not "cd". *)
+  eval_accepts "W5A2d1+ edited offset WS-R2"
+    {|IDENTIFICATION DIVISION.
+CONTRACT-ID. WAVE5A-REDEF.
+SCRIPT-PURPOSE. SPENDING.
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 WS-BASE PIC XBXBX VALUE "abcde".
+01 WS-REC REDEFINES WS-BASE.
+   05 WS-R1 PIC XBX.
+   05 WS-R2 PIC XX.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 C.
+   10 FILLER PIC X(1).
+05 R.
+   10 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 D.
+   15 FILLER PIC X(1).
+PROCEDURE DIVISION.
+    MAIN.
+        IF WS-R2 = "de"
+           ACCEPT
+        ELSE
+           REJECT
+        END-IF.
+END CONTRACT WAVE5A-REDEF.
+|}
+
+let test_redefines_mixed_refused _ =
+  (* -: mixed-kind whole-base REDEFINES (numeric base, alphanumeric
+     alias read) refuses at compile instead of big-endian converting. *)
+  compile_refused "W5A2d2- mixed-kind whole-base REDEFINES"
+    {|IDENTIFICATION DIVISION.
+CONTRACT-ID. WAVE5A-REDEF-MIX.
+SCRIPT-PURPOSE. SPENDING.
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-N PIC 9(4) VALUE 1234.
+77 WS-A REDEFINES WS-N PIC X(4).
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 C.
+   10 FILLER PIC X(1).
+05 R.
+   10 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 D.
+   15 FILLER PIC X(1).
+PROCEDURE DIVISION.
+    MAIN.
+        DISPLAY WS-A.
+        ACCEPT.
+END CONTRACT WAVE5A-REDEF-MIX.
+|};
+  (* reg: same-kind REDEFINES still compiles and evaluates. *)
+  eval_accepts "W5A2d2 reg same-kind REDEFINES"
+    {|IDENTIFICATION DIVISION.
+CONTRACT-ID. WAVE5A-REDEF-OK.
+SCRIPT-PURPOSE. SPENDING.
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 WS-DATE PIC 9(8) VALUE 20241231.
+01 WS-YEAR REDEFINES WS-DATE PIC 9(4).
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 C.
+   10 FILLER PIC X(1).
+05 R.
+   10 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 D.
+   15 FILLER PIC X(1).
+PROCEDURE DIVISION.
+    MAIN.
+        IF WS-YEAR = 2024
+           ACCEPT
+        ELSE
+           REJECT
+        END-IF.
+END CONTRACT WAVE5A-REDEF-OK.
+|}
 
 let () =
   run_test_tt_main
@@ -636,4 +830,8 @@ let () =
             "D4 MK-NIL-PAIR-DATA CABOL" >:: test_mknil_pair_data_cabol;
             "D5 PIC agreement" >:: test_pic_agreement;
             "D5 PIC VALUE/MOVE width" >:: test_pic_value_width;
+            "W5A unsigned abs MOVE/ADD/SUBTRACT" >:: test_unsigned_abs;
+            "W5A REDEFINES edited offset" >:: test_redefines_edited_offset;
+            "W5A REDEFINES mixed-kind refused"
+            >:: test_redefines_mixed_refused;
           ])

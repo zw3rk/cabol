@@ -196,6 +196,60 @@ let test_unlocated_identity_keeps_argument_origin _ =
   assert_equal ["ctx", Some origin]
     (variable_origins (O.optimize_identity_applications generated))
 
+(* Wave-5A 3c: span-final constant printing matches [Uplc_pp]:
+   list/pair elements are bare payloads and pairs are balanced. *)
+let test_span_constant_list_pair _ =
+  let pp c =
+    let buf = Buffer.create 64 in
+    let fmt = Format.formatter_of_buffer buf in
+    Cabol_uplc.Uplc_pp.pp_constant fmt c;
+    Format.pp_print_flush fmt ();
+    Buffer.contents buf
+  in
+  let cases =
+    [
+      U.List (U.TyInteger, [ U.Integer (Z.of_int 1); U.Integer (Z.of_int 2) ]);
+      U.List (U.TyInteger, []);
+      U.Pair (U.TyInteger, U.TyInteger, U.Integer (Z.of_int 3), U.Integer (Z.of_int 4));
+      U.List
+        ( U.TyPair (U.TyInteger, U.TyBool),
+          [
+            U.Pair (U.TyInteger, U.TyBool, U.Integer (Z.of_int 1), U.Bool true);
+            U.Pair (U.TyInteger, U.TyBool, U.Integer (Z.of_int 2), U.Bool false);
+          ] );
+      U.Pair
+        ( U.TyList U.TyInteger,
+          U.TyString,
+          U.List (U.TyInteger, [ U.Integer (Z.of_int 9) ]),
+          U.String "hi" );
+    ]
+  in
+  List.iter
+    (fun c ->
+      let text, _ = render (U.Constant c) in
+      assert_equal
+        ~msg:(Printf.sprintf "span==pp expected=%s got=%s" (pp c) text)
+        ("(program 1.1.0 " ^ pp c ^ ")")
+        text)
+    cases;
+  (* -: the exact pre-fix malformed spellings are gone. *)
+  assert_equal "(program 1.1.0 (con (list integer) [1, 2]))"
+    (fst
+       (render
+          (U.Constant
+             (U.List
+                ( U.TyInteger,
+                  [ U.Integer (Z.of_int 1); U.Integer (Z.of_int 2) ] )))));
+  assert_equal "(program 1.1.0 (con (pair integer integer) (3, 4)))"
+    (fst
+       (render
+          (U.Constant
+             (U.Pair
+                ( U.TyInteger,
+                  U.TyInteger,
+                  U.Integer (Z.of_int 3),
+                  U.Integer (Z.of_int 4) )))))
+
 let suite =
   "uplc provenance"
   >::: [
@@ -216,6 +270,7 @@ let suite =
          >:: test_recursive_shipped_route_stays_semantically_transparent;
          "identity keeps retained use O1..O3" >:: test_identity_preserves_retained_use;
          "unlocated identity keeps argument origin" >:: test_unlocated_identity_keeps_argument_origin;
+         "span-final list/pair constants" >:: test_span_constant_list_pair;
        ]
 
 let () = run_test_tt_main suite

@@ -52,8 +52,28 @@ let rec string_of_data (d : Uplc_ast.data) =
   | I n -> Printf.sprintf "(I %s)" (Z.to_string n)
   | B bytes -> Printf.sprintf "(B #%s)" (hex_of_bytes bytes)
 
+(** Bare payload form for elements inside list/pair literals,
+    mirroring [Uplc_pp.pp_constant_payload_m]: elements print as
+    payloads, not nested [(con ...)] forms, so the textual emission
+    parses. The former code recursed [string_of_constant] (full
+    [(con ...)] per element) and left [Pair] unclosed. *)
+let rec string_of_constant_payload = function
+  | Integer n -> Z.to_string n
+  | String s -> Printf.sprintf "\"%s\"" (Uplc_pp.string_literal s)
+  | Unit -> "()"
+  | Bool b -> if b then "True" else "False"
+  | ByteString bytes -> "#" ^ hex_of_bytes bytes
+  | Data d -> string_of_data d
+  | List (_, cs) ->
+      Printf.sprintf "[%s]"
+        (String.concat ", " (List.map string_of_constant_payload cs))
+  | Pair (_, _, c1, c2) ->
+      Printf.sprintf "(%s, %s)"
+        (string_of_constant_payload c1)
+        (string_of_constant_payload c2)
+
 (** Serialize a UPLC constant to text format *)
-let rec string_of_constant = function
+let string_of_constant = function
   | Integer n -> Printf.sprintf "(con integer %s)" (Z.to_string n)
   | String s -> Printf.sprintf "(con string \"%s\")" (Uplc_pp.string_literal s)
   | Unit -> "(con unit ())"
@@ -64,13 +84,13 @@ let rec string_of_constant = function
   | List (ty, cs) ->
       Printf.sprintf "(con (list %s) [%s])"
         (string_of_builtin_type ty)
-        (String.concat ", " (List.map string_of_constant cs))
+        (String.concat ", " (List.map string_of_constant_payload cs))
   | Pair (ty1, ty2, c1, c2) ->
       Printf.sprintf "(con (pair %s %s) (%s, %s))"
         (string_of_builtin_type ty1)
         (string_of_builtin_type ty2)
-        (string_of_constant c1)
-        (string_of_constant c2)
+        (string_of_constant_payload c1)
+        (string_of_constant_payload c2)
 
 (* Re-export types from Span_flatten_stack *)
 type enhanced_mapping = mapping_entry
@@ -431,7 +451,9 @@ let rec pp_term ctx term =
            emit ctx "(con (list ";
            emit ctx (string_of_builtin_type ty);
            emit ctx ") [";
-           emit ctx (String.concat ", " (List.map string_of_constant lst));
+           emit ctx
+             (String.concat ", "
+                (List.map string_of_constant_payload lst));
            emit ctx "])"
        | Pair (ty1, ty2, v1, v2) ->
            emit ctx "(con (pair ";
@@ -439,10 +461,10 @@ let rec pp_term ctx term =
            emit ctx " ";
            emit ctx (string_of_builtin_type ty2);
            emit ctx ") (";
-           emit ctx (string_of_constant v1);
+           emit ctx (string_of_constant_payload v1);
            emit ctx ", ";
-           emit ctx (string_of_constant v2);
-           emit ctx ")"
+           emit ctx (string_of_constant_payload v2);
+           emit ctx "))"
       );
       
       end_span ctx span;

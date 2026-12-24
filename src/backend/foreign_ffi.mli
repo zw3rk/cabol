@@ -82,9 +82,12 @@ val target_rejection : Backend_config.target -> term -> string option
 
 type extern_decl = { lib : string; symbol : string; cif : cif }
 
-val hoisted_symbols : string list -> extern_decl list -> extern_decl list
-(** Reachability filter: keep only declarations whose symbol is in the
-    reachable set (order preserved, duplicates dropped). *)
+val hoisted_symbols :
+  (string * string) list -> extern_decl list -> extern_decl list
+(** Reachability filter: keep only declarations whose [(lib, symbol)]
+    key is in the reachable set (order preserved, duplicates dropped).
+    Keying on the symbol alone dropped a same-named symbol from a
+    second library and left its call variable free (wave-5A 3a). *)
 
 val prologue_bindings : extern_decl list -> (name * term) list
 (** [(handle, ffiOpen lib)] / [(sym, ffiSym handle sym)] bindings for
@@ -94,10 +97,11 @@ val prologue_bindings : extern_decl list -> (name * term) list
     optional libraries never [dlopen]. *)
 
 val prologue_bindings_named :
-  (string * name) list -> extern_decl list -> (name * term) list
+  ((string * string) * name) list -> extern_decl list -> (name * term) list
 (** Like [prologue_bindings], but each symbol binding uses the
-    caller-supplied name keyed by symbol ([(symbol, name) list]). A
-    declaration whose symbol has no entry keeps a fresh name. Lets a
+    caller-supplied name keyed by [(lib, symbol)]. Every distinct
+    caller name registered for a key is bound (wave-5A 3a). A
+    declaration whose key has no entry keeps a fresh name. Lets a
     caller build its call terms first (recording reachability) and
     hoist only the used declarations afterwards, under the very names
     the call terms already reference. *)

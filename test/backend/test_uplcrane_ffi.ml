@@ -556,7 +556,11 @@ let test_foreign_ffi _ =
       mk_decl "raylib" "CloseWindow" "->v";
     ]
   in
-  let hoisted = FF.hoisted_symbols [ "InitWindow"; "CloseWindow" ] decls in
+  let hoisted =
+    FF.hoisted_symbols
+      [ ("raylib", "InitWindow"); ("raylib", "CloseWindow") ]
+      decls
+  in
   assert_equal 2 (List.length hoisted);
   let () = U.reset_names () in
   let bindings = FF.prologue_bindings hoisted in
@@ -693,6 +697,48 @@ let test_effect_classes_mirror _ =
   assert_equal Cabol_backend.Cardano_ir.Pure_total
     (Cabol_backend.Cardano_ir.effect_of_binop Cabol_backend.Cardano_ir.Add)
 
+(* Wave-5A 3a: same C symbol in two libraries must hoist both
+   declarations, and every caller alias name must be bound. *)
+let test_ffi_same_symbol _ =
+  let mk_decl lib symbol =
+    {
+      FF.lib;
+      symbol;
+      cif =
+        (match FF.parse_cif "->i" with
+        | Ok c -> c
+        | Error e -> assert_failure e.FF.message);
+    }
+  in
+  let decls = [ mk_decl "libA" "foo"; mk_decl "libB" "foo" ] in
+  (* -/+: reachability keyed by (lib, symbol) keeps both. *)
+  let hoisted =
+    FF.hoisted_symbols [ ("libA", "foo"); ("libB", "foo") ] decls
+  in
+  assert_equal 2 (List.length hoisted);
+  let () = U.reset_names () in
+  let na = U.fresh_name "ffi_sym_foo" in
+  let nb = U.fresh_name "ffi_sym_foo" in
+  let bindings =
+    FF.prologue_bindings_named
+      [ (("libA", "foo"), na); (("libB", "foo"), nb) ]
+      hoisted
+  in
+  let bound_names = List.map fst bindings in
+  assert_bool "libA alias bound" (List.mem na bound_names);
+  assert_bool "libB alias bound" (List.mem nb bound_names);
+  (* reg: two aliases for the same (lib, symbol) both bind. *)
+  let named = [ (("libA", "foo"), na); (("libA", "foo"), nb) ] in
+  let bindings2 =
+    FF.prologue_bindings_named named [ mk_decl "libA" "foo" ]
+  in
+  let bound2 = List.map fst bindings2 in
+  assert_bool "same-lib alias 1 bound" (List.mem na bound2);
+  assert_bool "same-lib alias 2 bound" (List.mem nb bound2);
+  (* -: an unrelated lib's symbol is not hoisted. *)
+  assert_equal 0
+    (List.length (FF.hoisted_symbols [ ("libC", "foo") ] decls))
+
 let () =
   run_test_tt_main
     ("uplcrane-ffi-substrate"
@@ -715,4 +761,5 @@ let () =
            "uplcrane eval output parser" >:: test_eval_parser;
            "Backend_config targets/entry/flags" >:: test_backend_config;
            "effect mirrors (CPS + Cardano_ir)" >:: test_effect_classes_mirror;
+           "FFI same-symbol different-lib" >:: test_ffi_same_symbol;
          ])

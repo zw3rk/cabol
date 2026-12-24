@@ -273,7 +273,23 @@ let rec contains_aggregate e = match e.node with
   | Call(("sum"|"sum0"|"count"|"min"|"max"),_) -> true
   | Binary(_,a,b) -> contains_aggregate a || contains_aggregate b
   | Unary(_,a) -> contains_aggregate a
+  | IsNull(x,_) -> contains_aggregate x
+  | Case(arms,otherwise) ->
+      (* Wave-5A 4a: CASE-wrapped aggregates must be detected so the
+         scalar-query aggregate route (not per-row) lowers them. *)
+      List.exists (fun (c,b) -> contains_aggregate c || contains_aggregate b) arms
+      || Option.fold ~none:false ~some:contains_aggregate otherwise
   | Call(_,xs) -> List.exists contains_aggregate xs
+  | _ -> false
+let rec is_closed_expr e = match e.node with
+  | Int _ | Bool _ | Bytes _ | String _ | Null -> true
+  | Unary(_,a) -> is_closed_expr a
+  | Binary(_,a,b) -> is_closed_expr a && is_closed_expr b
+  | IsNull(x,_) -> is_closed_expr x
+  | Case(arms,otherwise) ->
+      List.for_all (fun (c,b) -> is_closed_expr c && is_closed_expr b) arms
+      && Option.fold ~none:true ~some:is_closed_expr otherwise
+  | Call(_,xs) -> List.for_all is_closed_expr xs
   | _ -> false
 let name_of_select sp (e,alias) = match alias,e.node with
   | Some n,_ -> n | None,Name ns -> List.hd(List.rev ns)
@@ -342,20 +358,20 @@ let rec expr ?(aggregate_ok=false) env e : S.value =
   | Name ns -> lookup env sp ns
   | Star -> fail sp "'*' is only valid in COUNT(*) or a CTE projection"
   | Unary("not",x) ->
-      let v=expr {env with negating=not env.negating} x in
+      let v=expr ~aggregate_ok {env with negating=not env.negating} x in
       scalar IR.TBool (IR.EUnop(IR.Not,expect sp IR.TBool v,sp))
   | Unary(("-"|"+" as op),x) ->
-      let v=expr env x in
+      let v=expr ~aggregate_ok env x in
       let a=require_present sp v in
       if not(int_like v.ty) then fail sp "unary arithmetic requires an integer";
       scalar (if op="+" then v.ty else IR.TInt) (if op="+" then a else IR.EUnop(IR.Neg,a,sp))
   | Unary(op,_) -> fail sp ("unknown unary operator "^op)
   | Binary("and",a,b) ->
       let env={env with guards=guards e @ env.guards} in
-      let a=expr env a and b=expr env b in
+      let a=expr ~aggregate_ok env a and b=expr ~aggregate_ok env b in
       scalar IR.TBool (bin sp IR.And (expect sp IR.TBool a) (expect sp IR.TBool b))
   | Binary(op,a,b) ->
-      let va=expr env a and vb=expr env b in
+      let va=expr ~aggregate_ok env a and vb=expr ~aggregate_ok env b in
       let va=if va.ty=IR.TUnit then coerce sp vb.ty va else va in
       let vb=if vb.ty=IR.TUnit then coerce sp va.ty vb else vb in
       let cmp=comparison op in
@@ -374,7 +390,7 @@ let rec expr ?(aggregate_ok=false) env e : S.value =
       let p=present sp v in
       scalar IR.TBool (if not_null then p else IR.EUnop(IR.Not,p,sp))
   | IsArm _ -> fail sp "typed variant patterns are only valid as CASE WHEN arms"
-  | Case(arms,otherwise) -> case_expr env sp arms otherwise
+  | Case(arms,otherwise) -> case_expr ~aggregate_ok env sp arms otherwise
   | Exists q ->
       let env={env with negating=false} in
       if List.exists(fun(e,_)->contains_aggregate e) q.select then (
@@ -470,7 +486,7 @@ let rec expr ?(aggregate_ok=false) env e : S.value =
               let msg, help = suggest ~kind:"function" ~name:fn
                 (List.map fst env.types @ arms @ builtins) in
               fail ?help sp msg)
-and case_expr env sp arms otherwise =
+and case_expr ?(aggregate_ok=false) env sp arms otherwise =
   match arms with
   | ({node=IsArm(scrut,_,_);_},_)::_ ->
       let value=expr env scrut in
@@ -492,7 +508,7 @@ and case_expr env sp arms otherwise =
             unique cond.span "pattern binding" names;
             let binds=List.map2(fun n (_,t)->n,t) names arm.arm_fields in
             let env={env with vars=List.map(fun(n,t)->n,option_value sp t (IR.EVar(n,sp))) binds @ env.vars} in
-            let result=expr env body in
+            let result=expr ~aggregate_ok env body in
             ({IR.arm_tag=arm.arm_tag;binders=binds;arm_body=require_present body.span result},result.ty)
         | _ ->fail cond.span "typed CASE cannot mix pattern arms and Boolean arms") arms in
       if otherwise<>None then fail sp "typed CASE must enumerate every variant arm instead of ELSE";
@@ -502,9 +518,9 @@ and case_expr env sp arms otherwise =
       let ty=match lowered with (_,t)::_->t|[]->IR.TUnit in
       scalar ty (IR.EMatchVariant(require_present sp value,List.map fst lowered,sp))
   | _ ->
-      let fallback=Option.map(expr env) otherwise in
-      let lowered=List.map(fun(c,b)->expect c.span IR.TBool (expr env c),
-        expr {env with guards=guards c @ env.guards} b) arms in
+      let fallback=Option.map(expr ~aggregate_ok env) otherwise in
+      let lowered=List.map(fun(c,b)->expect c.span IR.TBool (expr ~aggregate_ok env c),
+        expr ~aggregate_ok {env with guards=guards c @ env.guards} b) arms in
       let vs=List.map snd lowered @ Option.to_list fallback in
       let candidate=List.find_opt(fun(v:S.value)->v.ty<>IR.TUnit) vs in
       let ty=match candidate with Some v->v.ty|None->IR.TUnit in
@@ -834,9 +850,19 @@ and scan_relation env r acc_ty initial body =
         unique q.query_span "projected column" (List.map fst columns);
         S.row ~unordered:(query_unordered env q) columns in
       if List.exists(fun(e,_)->contains_aggregate e) q.select then
+        (* Mixed aggregate CTE (wave-5A 4b): scalarize only aggregate
+           columns that way. A closed-constant column evaluates once
+           (it must not vanish on zero rows or reject on many); a
+           bare row-dependent column has no single value and is
+           refused at compile time instead of rejected at runtime. *)
         let columns=List.map(fun ((e,_) as select)->
-          let scalar={q with select=[e,None]} in
-          name_of_select e.span select, scalar_query ~aggregate_ok:true env scalar) q.select in
+          name_of_select e.span select,
+          if contains_aggregate e then
+            let scalar={q with select=[e,None]} in
+            scalar_query ~aggregate_ok:true env scalar
+          else if is_closed_expr e then expr env e
+          else refuse "CQL-E3025" e.span
+            "a non-aggregate column in an aggregate CTE must be a closed constant; group or aggregate the row-dependent column") q.select in
         body (S.row ~unordered:(query_unordered env q) columns) initial
       else rows_for env q acc_ty initial (fun env a->body (make_row env) a)
 
@@ -844,7 +870,10 @@ let build_program ?(check_policy=IR.Strict_lengths) (m:module_) =
   let types=resolve_types m.types in
   let v=m.validator in
   let serial=ref 0 in let fresh stem=incr serial;"CQL_INTERNAL_"^stem^"_"^string_of_int !serial in
-  let env={types;vars=[];rows=[];outer_rows=[];ctes=v.ctes;expanding=[];guards=[];purpose=v.purpose;fresh;aggregate_query=None;negating=false;in_scan=false} in
+  let env={types;vars=[];rows=[];outer_rows=[];ctes=[];expanding=[];guards=[];purpose=v.purpose;fresh;aggregate_query=None;negating=false;in_scan=false} in
+  (* Wave-5A 4c: validator-level CTEs go through [add_ctes] so duplicate
+     names are rejected instead of silently first-wins shadowed. *)
+  let env=add_ctes env v.ctes in
   let bindings=List.filter_map(fun(kind,decl)->Option.map(fun(name,ty)->
     if kind="datum" && v.purpose<>SC.Spending then fail v.validator_span "DATUM is only available for SPENDING";
     let ty=type_of types v.validator_span ty in
