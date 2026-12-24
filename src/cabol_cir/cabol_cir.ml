@@ -11408,7 +11408,7 @@ and search_ss (env : env) (result_ty : IR.ty) (s : search_stmt) ~varying_loc
   let join_names = ws_mods @ extra_mods in
   let all_term =
     List.for_all terminating_stmts (List.map snd when_clauses)
-    && (at_end = [] || terminating_stmts at_end)
+    && terminating_stmts at_end
   in
   let arm_outcomes =
     List.map (fun (_, ss) -> seq_outcome_of env.ctx [] ss) when_clauses
@@ -11420,6 +11420,17 @@ and search_ss (env : env) (result_ty : IR.ty) (s : search_stmt) ~varying_loc
   let tail_mode =
     (not env.in_fn) && result_ty = IR.TUnit
     && (env.tail_ok || (env.at_top && all_term) || (env.exit_ok && all_exit))
+  in
+  (* Restructuring for always-exiting arms beside falling arms (see
+     the EVALUATE case in [evaluate_ss]): a missing [AT END] is a
+     falling arm ([[]] has outcome [OFall]), so exiting WHEN arms
+     lower in exit position while the exhaustion fallthrough runs
+     the real continuation. *)
+  let restructure_s =
+    (not env.in_fn) && result_ty = IR.TUnit && not tail_mode
+    && (List.exists (fun o -> o = OAccept || o = OExit) arm_outcomes
+        || at_end_outcome = OAccept || at_end_outcome = OExit)
+    && (List.exists (fun o -> o = OFall) arm_outcomes || at_end_outcome = OFall)
   in
   let field_ty m =
     match find_ws ctx m with Some l -> l.wty | None -> IR.TInt
@@ -11514,6 +11525,12 @@ and search_ss (env : env) (result_ty : IR.ty) (s : search_stmt) ~varying_loc
   let lower_arm env_pos ss =
     if tail_mode then
       with_arr_cache_saved env (fun () -> stmts_ss env_pos IR.TUnit ss (fun _ -> IR.EUnit sp))
+    else if restructure_s && seq_outcome_of env.ctx [] ss <> OFall then
+      with_arr_cache_saved env
+        (fun () ->
+          stmts_ss
+            { env_pos with at_top = false; tail_ok = true; exit_ok = true }
+            IR.TUnit ss (fun _ -> IR.EUnit sp))
     else
       rebind_join (restore_flags env_pos)
         (with_arr_cache_saved env (fun () -> stmts_ss env_pos jty ss cont_join))
@@ -11528,6 +11545,12 @@ and search_ss (env : env) (result_ty : IR.ty) (s : search_stmt) ~varying_loc
   let lower_at_end_with env_e =
     if tail_mode then
       with_arr_cache_saved env (fun () -> stmts_ss env_e IR.TUnit at_end (fun _ -> IR.EUnit sp))
+    else if restructure_s && at_end_outcome <> OFall then
+      with_arr_cache_saved env
+        (fun () ->
+          stmts_ss
+            { env_e with at_top = false; tail_ok = true; exit_ok = true }
+            IR.TUnit at_end (fun _ -> IR.EUnit sp))
     else
       rebind_join (restore_flags env_e)
         (with_arr_cache_saved env (fun () -> stmts_ss env_e jty at_end cont_join))
@@ -11643,7 +11666,7 @@ and evaluate_ss (env : env) (result_ty : IR.ty) (expr_id : identifier)
   let mods = branch_mods env all_stmts in
   let all_term =
     List.for_all (fun (_, ss) -> terminating_stmts ss) when_clauses
-    && (match when_other with Some o -> terminating_stmts o | None -> true)
+    && (match when_other with Some o -> terminating_stmts o | None -> false)
   in
   let arm_outcomes =
     List.map (fun (_, ss) -> seq_outcome_of env.ctx [] ss) when_clauses
@@ -11761,7 +11784,7 @@ and evaluate_matching_ss (env : env) (result_ty : IR.ty) (scrutinee : identifier
   in
   let all_term_m =
     List.for_all (fun a -> terminating_stmts a.arm_stmts) arms
-    && (match when_other with Some o -> terminating_stmts o | None -> true)
+    && (match when_other with Some o -> terminating_stmts o | None -> false)
   in
   let arm_outcomes_m =
     List.map (fun a -> seq_outcome_of env.ctx [] a.arm_stmts) arms

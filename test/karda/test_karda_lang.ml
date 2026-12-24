@@ -337,6 +337,57 @@ let test_whole_outputs _ =
   check_accept ~label:"whole outputs serialise" p
     (ctx ~datum:(uC 0 [ uB (b "a"); uB (b "b") ]) ~outputs:[ pay ben 3 ] ())
 
+(** Wave 4A defect 6a: a bare Boolean statement is a guard and must
+    be enforced; a bare non-Boolean statement is refused instead of
+    being silently discarded. *)
+let test_bare_guard _ =
+  let p = progs (bytes_src "(2 < #d.a); ((2 # d.a) = d.b)") in
+  check_accept ~label:"bare guard holds" p
+    (ctx ~datum:(ab (b "abcdef") (b "ab")) ());
+  (* Guard false (length 1) but take/equality true: must reject. *)
+  check_reject ~label:"bare guard enforced" p
+    (ctx ~datum:(ab (b "a") (b "a")) ());
+  let d = compile_error (blob_src "d.xs; TRUE") in
+  assert_equal ~msg:"bare non-boolean code" ~printer:Fun.id "KARD-E1061" d.D.code
+
+(** Wave 4A defect 6b (owner decision 5A): byte-string take/drop
+    clamp to the length and accept negative counts (from the end).
+    5B (authentic-K cyclic take) was prototyped and measured:
+    +256% FLAT bytes / +169% CPU on the common dynamic-count case
+    at -O3, which the optimizer cannot remove, so 5A ships. *)
+let test_take_drop_bytes _ =
+  let cell label body ~accepts ~rejects =
+    let p = progs (bytes_src body) in
+    List.iter
+      (fun (a, bb) ->
+        check_accept ~label:(label ^ " accept") p (ctx ~datum:(ab (b a) (b bb)) ()))
+      accepts;
+    List.iter
+      (fun (a, bb) ->
+        check_reject ~label:(label ^ " reject") p (ctx ~datum:(ab (b a) (b bb)) ()))
+      rejects
+  in
+  cell "take-positive" "(2 # d.a) = d.b"
+    ~accepts:[ ("abcdef", "ab") ] ~rejects:[ ("abcdef", "abc") ];
+  cell "take-overtake-clamps" "(9 # d.a) = d.b"
+    ~accepts:[ ("abcdef", "abcdef") ] ~rejects:[ ("abcdef", "abcd") ];
+  cell "take-zero" "(0 # d.a) = d.b"
+    ~accepts:[ ("abcdef", "") ] ~rejects:[ ("abcdef", "a") ];
+  cell "take-negative" "((0 - 2) # d.a) = d.b"
+    ~accepts:[ ("abcdef", "ef") ] ~rejects:[ ("abcdef", "ab") ];
+  cell "take-negative-overtake" "((0 - 9) # d.a) = d.b"
+    ~accepts:[ ("abcdef", "abcdef") ] ~rejects:[ ("abcdef", "bcdef") ];
+  cell "drop-positive" "(2 _ d.a) = d.b"
+    ~accepts:[ ("abcdef", "cdef") ] ~rejects:[ ("abcdef", "ab") ];
+  cell "drop-overtake-clamps" "(9 _ d.a) = d.b"
+    ~accepts:[ ("abcdef", "") ] ~rejects:[ ("abcdef", "f") ];
+  cell "drop-zero" "(0 _ d.a) = d.b"
+    ~accepts:[ ("abcdef", "abcdef") ] ~rejects:[ ("abcdef", "bcdef") ];
+  cell "drop-negative" "((0 - 2) _ d.a) = d.b"
+    ~accepts:[ ("abcdef", "abcd") ] ~rejects:[ ("abcdef", "cdef") ];
+  cell "drop-negative-overtake" "((0 - 9) _ d.a) = d.b"
+    ~accepts:[ ("abcdef", "") ] ~rejects:[ ("abcdef", "a") ]
+
 let suite =
   "karda_lang"
   >::: [ "masked-vector" >:: test_masked_vector; "masked-sum" >:: test_masked_sum;
@@ -352,7 +403,9 @@ let suite =
          "take-concat" >:: test_take_concat;
          "sorted-concat" >:: test_sorted_concat;
          "whole-outputs" >:: test_whole_outputs;
-         "refusals" >:: test_refusals; "precedence" >:: test_precedence ]
+         "refusals" >:: test_refusals; "precedence" >:: test_precedence;
+         "bare-guard" >:: test_bare_guard;
+         "take-drop-bytes" >:: test_take_drop_bytes ]
 
 
 let () = run_test_tt_main suite

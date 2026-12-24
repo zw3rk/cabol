@@ -407,7 +407,7 @@ var
   K: Integer;
 begin
   R := 1;
-  for K := 0 to I do
+  for K := 0 to I - 1 do
     R := R * 2;
   Pow2 := R
 end;

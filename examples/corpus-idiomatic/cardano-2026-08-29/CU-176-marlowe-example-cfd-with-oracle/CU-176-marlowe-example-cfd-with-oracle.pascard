@@ -484,7 +484,7 @@ begin
   PayC := 0;
   C1 := D.C1;
   C2 := 0;
-  for I := 0 to NIn + 1 do
+  for I := 0 to NIn do
   begin
     { reduceContractUntilQuiescent (Semantics.hs:620-630): a When whose timeout
       has passed continues to Close and the accounts are refunded (the creator's
@@ -501,7 +501,7 @@ begin
       (timeouts 1645590825000 and 1645590885000) continue to the next When,
       the others close and refund the accounts (the creator's 2000000, the
       Party account, the Counterparty account). At most two steps chain. }
-    for J := 0 to 2 do
+    for J := 0 to 1 do
     begin
       Tmo := 0;
       if Stage = 1 then Tmo := 1929587625000;

@@ -270,7 +270,7 @@ begin
             In0 := -1;
             Out0 := -1;
             RdOk := false;
-            for KK := 0 to NPairs do
+            for KK := 0 to NPairs - 1 do
             begin
               { The KK-th pair: MapEntries lists reverse map order, so it
                 sits at position NPairs - 1 - KK (as in mode 0). }

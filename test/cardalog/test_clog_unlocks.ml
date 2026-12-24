@@ -281,6 +281,49 @@ let test_foldl_list _ =
   check_accept ~label:"foldl_list weighted sum" p (mk [ uI 1; uI 2 ]);
   check_reject ~label:"foldl_list other list" p (mk [ uI 2; uI 1 ])
 
+(** Wave 4A defect 5: a [Req]-mode helper whose result is produced by
+    a generator ([between/3], [tx_signer/3]) must RUN its final
+    continuation with the satisfying element's bindings. The lowering
+    used to require the boolean fold and then return [final_unit],
+    discarding [final], so such helpers always rejected. *)
+let test_req_generator _ =
+  let ok_ctx sigs =
+    ctx_of ~inputs:[] ~outputs:[] ~range:any_range ~sigs
+      ~redeemer:(uC 0 []) ~scriptinfo:(scriptinfo_spending spent_ref (uC 0 [])) ()
+  in
+  (* Det one-output helper whose result is produced by [between/3]:
+     [Req] mode must run [final] (the old code returned [final_unit],
+     discarding it, so this always rejected). *)
+  let src =
+    prelude "reqgen"
+    ^ spend_head ^ " :-\n"
+    ^ "    pick(V), V =:= 1,\n"
+    ^ "    tx_signer(Tx, _, K), byte_length(K, L), L =:= 28.\n"
+    ^ "pick(K) :- between(1, 5, K).\n"
+  in
+  let p = progs ~filename:"reqgen.clog" src in
+  check_accept ~label:"req generator helpers accept" p
+    (ok_ctx [ Bytes.make 28 'A' ]);
+  check_reject ~label:"missing signer still rejects" p (ok_ctx []);
+  let wrong_src =
+    prelude "reqgenwrong"
+    ^ spend_head ^ " :-\n"
+    ^ "    pick(V), V =:= 2.\n"
+    ^ "pick(K) :- between(1, 5, K).\n"
+  in
+  check_reject ~label:"first satisfying element is returned"
+    (progs ~filename:"reqgenwrong.clog" wrong_src)
+    (ok_ctx [ Bytes.make 28 'A' ]);
+  let none_src =
+    prelude "reqgennone"
+    ^ spend_head ^ " :-\n"
+    ^ "    pick_none(V), V =:= 1.\n"
+    ^ "pick_none(K) :- between(5, 3, K).\n"
+  in
+  check_reject ~label:"no satisfying element rejects"
+    (progs ~filename:"reqgennone.clog" none_src)
+    (ok_ctx [ Bytes.make 28 'A' ])
+
 let suite =
   "cardalog_unlocks"
   >::: [
@@ -295,6 +338,7 @@ let suite =
          "value-projections" >:: test_value_projs;
          "foldl-between" >:: test_foldl_between;
          "foldl-list" >:: test_foldl_list;
+         "req-generator-final" >:: test_req_generator;
        ]
 
 let _ = run_test_tt_main suite

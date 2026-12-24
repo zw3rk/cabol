@@ -150,7 +150,7 @@ begin
     A := (UnIData(Q) mod ScalarOrder + ScalarOrder) mod ScalarOrder;
     M := Length(Poly) div 32;
     Next := '';
-    for K := 0 to M + 1 do
+    for K := 0 to M do
     begin
       if K = 0 then
         Prev := 0
@@ -183,7 +183,7 @@ begin
   if SL < M then
     Lim := SL;
   Commit := BlsG2Uncompress(G2Zero);
-  for K := 0 to Lim do
+  for K := 0 to Lim - 1 do
     Commit := BlsG2Add(Commit, BlsG2ScalarMul(ByteStringToInteger(True, Slice(K * 32, 32, Poly)), BlsG2Uncompress(UnBData(ListAt(UnListData(Setup), K)))));
   G2Commitment := Commit
 end;

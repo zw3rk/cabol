@@ -1094,11 +1094,33 @@ and elab_block ?(mt = false) cx xs sp : kv =
                 cx.frame := lets @ !(cx.frame);
                 go cx' rest)
         | s :: rest ->
-            (* A bare statement: evaluate for effect only if it is a scalar. *)
+            (* A bare statement is a guard: it must be Boolean and is
+               sequenced as a require before the rest of the block.
+               Silently discarding it (the old behaviour) accepted
+               past failed guards. Non-Boolean bare statements have
+               no effect in a pure language and are refused. *)
             let kv, lets = collect cx (fun () -> elab cx s) in
-            ignore lets;
-            ignore kv;
-            go cx rest
+            let sp = span_of s in
+            (match kv with
+            | KS (x, ty) when ty = IR.TBool ->
+                let g = fresh cx "guard" in
+                let guard =
+                  IR.ERequire (wrap_lets lets x, sp)
+                in
+                let cx2, r = go cx rest in
+                (match r with
+                | KS (rx, rt) ->
+                    ( cx2,
+                      KS
+                        ( IR.ELet (g, IR.TUnit, guard, rx, sp),
+                          rt ) )
+                | other ->
+                    cx.frame := (g, IR.TUnit, guard) :: !(cx.frame);
+                    (cx2, other))
+            | _ ->
+                err "KARD-E1061" sp
+                  "a bare statement must be Boolean (a guard); bind a \
+                   non-Boolean value with `name: value` instead")
         | [] -> assert false
       in
       snd (go cx xs)
@@ -2175,22 +2197,49 @@ and elab_dyad ?(mt = false) cx v a b sp : kv =
               lf_name = name }
       | _ -> err "KARD-E1024" sp "`xs ? y` needs a ledger vector and a scalar, a map and a key, or a list and an element")
   | "_" -> (
-      (* [n _ bs]: drop the first [n] bytes. *)
+      (* [n _ bs]: drop bytes. [n >= 0] drops the first [n] (clamped
+         to the length); [n < 0] drops the last [|n|] (clamped). *)
       match (elab cx a, elab cx b) with
       | KS (n, t), KS (bs, bt) when is_int t && IR.is_bytes_like bt ->
           let bs = atomize cx sp bs bt and n = atomize cx sp n t in
+          let bin op x y = IR.EBinop (op, x, y, sp) in
+          let len_e = IR.EUnop (IR.ByteLength, bs, sp) in
+          let zero = mk_int sp 0 in
+          let drop_hi = bin IR.Add len_e n in
+          let slice s e = IR.ETernop (IR.SliceBytes, s, e, bs, sp) in
           KS
-            ( IR.ETernop
-                ( IR.SliceBytes, n,
-                  IR.EBinop (IR.Sub, IR.EUnop (IR.ByteLength, bs, sp), n, sp),
-                  bs, sp ),
+            ( IR.EIf
+                ( bin IR.Gte n zero,
+                  slice (IR.EIf (bin IR.Gte n len_e, len_e, n, sp)) len_e,
+                  slice zero
+                    (IR.EIf (bin IR.Gte drop_hi zero, drop_hi, zero, sp)),
+                  sp ),
               IR.TBytes )
       | _ -> err "KARD-E1020" sp "`n _ bs` drops bytes: an integer and a byte string")
   | "#" -> (
-      (* [n # bs]: take the first [n] bytes. *)
+      (* [n # bs]: take bytes. [n >= 0] takes the first [n] (clamped
+         to the length); [n < 0] takes the last [|n|] (clamped).
+         Owner decision 5A (measured against authentic-K cyclic 5B:
+         5B inflated the common dynamic-count case from 95 to 338
+         FLAT bytes and 1.78M to 4.79M CPU at -O3, which the
+         optimizer cannot remove, so clamping wins). *)
       match (elab cx a, elab cx b) with
       | KS (n, t), KS (bs, bt) when is_int t && IR.is_bytes_like bt ->
-          KS (IR.ETernop (IR.SliceBytes, mk_int sp 0, n, bs, sp), IR.TBytes)
+          let bs = atomize cx sp bs bt and n = atomize cx sp n t in
+          let bin op x y = IR.EBinop (op, x, y, sp) in
+          let len_e = IR.EUnop (IR.ByteLength, bs, sp) in
+          let zero = mk_int sp 0 in
+          let end_e = bin IR.Add len_e n in
+          let slice s e = IR.ETernop (IR.SliceBytes, s, e, bs, sp) in
+          KS
+            ( IR.EIf
+                ( bin IR.Gte n zero,
+                  slice zero (IR.EIf (bin IR.Gte n len_e, len_e, n, sp)),
+                  slice
+                    (IR.EIf (bin IR.Gte end_e zero, end_e, zero, sp))
+                    len_e,
+                  sp ),
+              IR.TBytes )
       | _ -> err "KARD-E1020" sp "`n # bs` takes bytes: an integer and a byte string")
   | "~" | "=" | "<" | ">" | "<=" | ">=" | "<>" | "+" | "-" | "*" | "%" | "^" ->
       elab_arith ~mt cx v a b sp

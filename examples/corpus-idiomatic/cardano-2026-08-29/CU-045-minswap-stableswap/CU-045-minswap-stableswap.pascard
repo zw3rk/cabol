@@ -283,7 +283,7 @@ var
 begin
   Ok := (Length(A) = Length(B));
   I := 0;
-  for I := 0 to Length(A) do
+  for I := 0 to Length(A) - 1 do
     if I < Length(A) then
       if I >= Length(B) then
         Ok := false
@@ -314,8 +314,8 @@ var
   Ok: Boolean;
 begin
   Ok := true;
-  for I := 0 to Length(L) do
-    for J := 0 to Length(L) do
+  for I := 0 to Length(L) - 1 do
+    for J := 0 to Length(L) - 1 do
       if (J > I) and (J < Length(L)) then
         if AtInt(L, I) = AtInt(L, J) then
           Ok := false;
@@ -380,7 +380,7 @@ var
 begin
   Acc := 0;
   Neg := false;
-  for I := 0 to Length(Bs) do
+  for I := 0 to Length(Bs) - 1 do
   begin
     B := ByteAt(Bs, I);
     if (I = 0) and (B = 45) then
@@ -446,11 +446,11 @@ begin
     GetD := 0
   else
   begin
-    for R := 0 to 255 do
+    for R := 0 to 254 do
       if Done = 0 then
       begin
         Dp := Cur;
-        for J := 0 to N do
+        for J := 0 to N - 1 do
           Dp := Dp * Cur div (AtInt(Mul, J) * N);
         NewD := (Ann * Sum + Dp * N) * Cur
           div ((Ann - 1) * Cur + (N + 1) * Dp);
@@ -479,7 +479,7 @@ begin
   Av := 0;
   Vv := 0;
   Diff := 0;
-  for J := 0 to Length(A) do
+  for J := 0 to Length(A) - 1 do
   begin
     Av := AtInt(A, J);
     Vv := Av;
@@ -530,7 +530,7 @@ var
 begin
   Cur := Cur0;
   Done := 0;
-  for R := 0 to 255 do
+  for R := 0 to 254 do
     if Done = 0 then
     begin
       Next := (Cur * Cur + C) div (2 * Cur + B - Dd);
@@ -716,7 +716,7 @@ begin
   Diff := 0;
   Trad := 0;
   AdmF := 0;
-  for J := 0 to Length(DB) do
+  for J := 0 to Length(DB) - 1 do
   begin
     Ideal := D1 * AtInt(DB, J) div D0;
     Diff := AbsI(AtInt(NewDBNF, J) - Ideal);
@@ -744,7 +744,7 @@ begin
   J := 0;
   Pos := 0;
   Q := 0;
-  for J := 0 to Length(Assets) do
+  for J := 0 to Length(Assets) - 1 do
   begin
     Q := QtyOf(V, AtAsset(Assets, J).Pol, AtAsset(Assets, J).Name);
     if Mode = 0 then
@@ -1528,7 +1528,7 @@ begin
               POutDatum := CtxA.POutDatum;
               POutV := (CtxA.POut as TTxOut).ValueData;
               M := Length(AIdxs);
-              for K := 0 to M do
+              for K := 0 to M - 1 do
               begin
                 Pick := NextOrder(ctx.TxInfo, D.Oh, PoolAddr,
                   CtxA.BatcherAddr, AIdxs, K, M);

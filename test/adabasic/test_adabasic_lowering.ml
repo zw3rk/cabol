@@ -119,6 +119,45 @@ VALIDATOR Main SPENDING CONTEXT Ctx
   END SELECT
 END VALIDATOR|}
 
+let binder_shadow =
+  wrap
+    {|CHOICE Shape
+  CASE Dot                          CONSTR 0
+  CASE Line(Len AS Integer)         CONSTR 1
+  CASE Box(W AS Integer, H AS Integer) CONSTR 2
+END CHOICE
+
+TYPE Req CONSTR 0
+  Outline AS Shape
+END TYPE
+
+VALIDATOR Main SPENDING CONTEXT Ctx
+  DIM R AS Req = Ctx.Redeemer
+  DIM L AS Integer = 7
+  DIM Area AS Integer = 0
+  SELECT CASE R.Outline
+    CASE Dot
+      Area = 0
+    CASE Line(L)
+      Area = L
+    CASE Box(W, H)
+      Area = W * H
+  END SELECT
+  REQUIRE L = 7
+  REQUIRE Area = 6
+  ACCEPT
+END VALIDATOR|}
+
+let test_binder_shadow _ =
+  (* Pattern binder [L] shadows the outer [L] inside its arm only:
+     the arm reads the bound value (6), but the outer [L] keeps its
+     pre-[SELECT] value (7) afterwards and in sibling arms. *)
+  let req shape = ctx ~redeemer:(uC 0 [ shape ]) () in
+  let dot = uC 0 [] and line n = uC 1 [ uI n ] and box w h = uC 2 [ uI w; uI h ] in
+  battery "binder_shadow" binder_shadow
+    [ ("line6", req (line 6)); ("box23", req (box 2 3)) ]
+    [ ("line5", req (line 5)); ("dot", req dot) ]
+
 let test_enum_choice _ =
   let req tint shape = ctx ~redeemer:(uC 0 [ uC tint []; shape ]) () in
   let dot = uC 0 [] and line n = uC 1 [ uI n ] and box w h = uC 2 [ uI w; uI h ] in
@@ -459,6 +498,7 @@ let suite =
         "if-elseif-else-ssa" >:: test_if_chain;
         "select-case-integer" >:: test_select_int;
         "select-case-enum-choice" >:: test_enum_choice;
+        "select-case-binder-shadow" >:: test_binder_shadow;
         "for-unrolled-step" >:: test_for_unrolled;
         "for-each-tuple-accumulator" >:: test_multi_acc;
         "for-each-exits-and-index" >:: test_loop_exits;

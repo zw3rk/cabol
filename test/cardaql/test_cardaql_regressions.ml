@@ -133,6 +133,69 @@ let test_invariant_typechecking _ =
       assert_bool "invariant receives full IR type validation"
         (List.exists (fun d -> d.D.severity = D.Error) ds)
 
+(** Wave 4A defect 4a: a nullable pin must not fuse the asset lookup.
+    [o.address_pkh] is NULL for script-address outputs; fusing would
+    evaluate the raw pin projection on those rows (trapping) instead
+    of the total unfused comparison. The script row is skipped and
+    the later payment-key row still matches. *)
+let test_nullable_pin_fusion _ =
+  let pol = bytes_literal policy_id in
+  let expression =
+    "EXISTS (SELECT 1 FROM tx_outputs o JOIN tx_output_assets a ON a.output_idx = o.idx WHERE a.policy_id = "
+    ^ pol ^ " AND a.asset_name = o.address_pkh AND a.qty >= 1)"
+  in
+  let script_out =
+    txout ~assets:[ policy_id, seller, 1 ] (addr_script script_hash) 5
+  in
+  let pkh_out = txout ~assets:[ policy_id, seller, 1 ] (addr_pkh seller) 5 in
+  let wrong_name =
+    txout ~assets:[ policy_id, token, 1 ] (addr_pkh seller) 5
+  in
+  run "nullable_pin_no_trap" expression
+    [ "null pin row skipped, present row matches", true, ctx [ script_out; pkh_out ];
+      "only null pin rows", false, ctx [ script_out ];
+      "present pin, wrong asset name", false, ctx [ wrong_name ] ]
+
+(** Wave 4A defect 4b: a qualified [alias.col] resolves against the
+    row alias even when the [DATUM] variable shares the alias name;
+    the datum stays reachable through its kind name. *)
+let test_alias_shadow _ =
+  let src =
+    "TARGET CARDANO_UPLC_V3;\n"
+    ^ "CREATE TYPE SaleDatum AS (seller BYTES(28), price INT);\n"
+    ^ "CREATE VALIDATOR V (SPENDING) DATUM d SaleDatum AS ASSERT ok: "
+    ^ "EXISTS (SELECT 1 FROM tx_outputs d WHERE d.lovelace >= datum.price);"
+  in
+  let datum = uC 0 [ uB seller; uI 50 ] in
+  let c lovelace =
+    context ~outputs:[ txout (addr_pkh seller) lovelace ] (spending datum)
+  in
+  run_source ~path:"alias_shadow.upql" src
+    [ "qualified aliascol reads the row", true, c 100;
+      "qualified aliascol compares lovelace", false, c 10 ]
+
+(** Wave 4A defect 4c: [SUM] asset fusion must keep the parent
+    identity gate: an [tx_output_assets] join correlated to a
+    [tx_inputs] row is refused (CQL-E3021), not fused into an
+    [OutAsset] lookup on the wrong UTXO. The correctly-parented
+    sum still fuses and totals. *)
+let test_sum_parent_identity _ =
+  let pol = bytes_literal policy_id in
+  let tok = bytes_literal token in
+  reject ~code:"CQL-E3021"
+    ("COALESCE((SELECT SUM(a.qty) FROM tx_inputs i JOIN tx_output_assets a ON a.output_idx = i.idx WHERE a.policy_id = "
+     ^ pol ^ " AND a.asset_name = " ^ tok ^ "), 0) = 3");
+  let expression =
+    "COALESCE((SELECT SUM(a.qty) FROM tx_outputs o JOIN tx_output_assets a ON a.output_idx = o.idx WHERE a.policy_id = "
+    ^ pol ^ " AND a.asset_name = " ^ tok ^ "), 0) = 7"
+  in
+  let o1 = txout ~assets:[ policy_id, token, 3 ] (addr_pkh seller) 5 in
+  let o2 = txout ~assets:[ policy_id, token, 4 ] (addr_pkh buyer) 5 in
+  let o3 = txout ~assets:[ policy_id, token, 3 ] (addr_pkh seller) 5 in
+  run "asset_sum_parent" expression
+    [ "correct parent sums both outputs", true, ctx [ o1; o2 ];
+      "missing one output shortens the sum", false, ctx [ o3 ] ]
+
 let () = run_test_tt_main ("cardaql_regressions" >::: [
   "discarded projections still typecheck" >:: test_discarded_projection_typing;
   "nested unbounded scans" >:: test_nested_unbounded_scans;
@@ -143,4 +206,7 @@ let () = run_test_tt_main ("cardaql_regressions" >::: [
   "scalar row cardinality counts NULL" >:: test_scalar_cardinality;
   "COALESCE resolves literal and hash types" >:: test_coalesce_types;
   "COALESCE inside aggregate projection" >:: test_projected_aggregate_coalesce;
-  "nullable negation through CASE" >:: test_negation_through_case ])
+  "nullable negation through CASE" >:: test_negation_through_case;
+  "nullable pin lookup fusion" >:: test_nullable_pin_fusion;
+  "qualified alias vs datum var" >:: test_alias_shadow;
+  "SUM fusion parent identity" >:: test_sum_parent_identity ])

@@ -192,6 +192,21 @@ let lookup env sp names =
   match names with
   | [] -> fail sp "empty name"
   | n::rest ->
+      (* A qualified [alias.col] resolves against the row alias when
+         one exists, even if a datum/redeemer variable shares the
+         alias name (the variable wins only for unqualified or
+         non-row dotted paths). *)
+      let row_hit =
+        match rest with
+        | _ :: _ -> lookup_row env n
+        | [] -> None
+      in
+      (match row_hit with
+       | Some row -> (
+           match rest with
+           | field :: tail -> project_name sp (S.get sp row field) tail
+           | [] -> assert false)
+       | None -> (
       (match List.assoc_opt n env.vars with
        | Some v -> project_name sp v rest
        | None -> match rest with
@@ -217,7 +232,7 @@ let lookup env sp names =
                    let found=List.filter_map(fun(_,r)->List.assoc_opt n r.S.columns) rows in
                    match found with [v]->v | []->search rest
                      | _->fail sp ("ambiguous column '"^n^"'") in
-             search (env.rows::env.outer_rows))
+             search (env.rows::env.outer_rows))))
 
 let key e = match e.node with Name ns -> Some(String.concat "." ns) | _ -> None
 let rec guards e = match e.node with
@@ -594,7 +609,31 @@ and asset_sum_fusion env q arg sp =
                                 || node_eq c.node eqt.node))
                          conj
                      in
-                     if List.exists (mentions_alias alias) rest then None
+                     let expected =
+                       if j.relation.table = "tx_input_assets"
+                       then "tx_inputs"
+                       else "tx_outputs"
+                     in
+                     let outer_ok =
+                       let rel_of_alias a =
+                         match q.from with
+                         | Some r when r.alias = a -> Some r
+                         | _ ->
+                             Option.map
+                               (fun (j2 : join) -> j2.relation)
+                               (List.find_opt
+                                  (fun (j2 : join) ->
+                                    j2.relation.alias = a)
+                                  q.joins)
+                       in
+                       (match rel_of_alias outer_alias with
+                        | Some r ->
+                            r.table = expected
+                            && not (List.mem_assoc r.table env.ctes)
+                        | None -> false)
+                     in
+                     if not outer_ok then None
+                     else if List.exists (mentions_alias alias) rest then None
                      else if
                        List.exists
                          (fun (j2:join) ->
@@ -757,7 +796,12 @@ and asset_lookup_fusion env q r j out idx a finish =
   | Some (_,pe),Some (_,te)
     when total_side pe && total_side te && qty_guard r.alias conj ->
       let pv=expr env pe and tv=expr env te in
-      if not (bytes_like pv.ty && bytes_like tv.ty) then None else
+      (* A nullable pin ([present = Some _]) must not fuse: the
+         manufactured row's [qty] lookup would evaluate the pin's
+         raw value on NULL rows (trapping) instead of taking the
+         guarded unfused scan, whose comparisons are total. *)
+      if pv.S.present <> None || tv.S.present <> None then None
+      else if not (bytes_like pv.ty && bytes_like tv.ty) then None else
       let qty=IR.ETxOutProj(IR.OutAsset{policy=pv.value;token=tv.value},out,j.join_span) in
       let idxcol=if r.table="tx_input_assets" then "input_idx" else "output_idx" in
       let row=S.row ~unordered:true [

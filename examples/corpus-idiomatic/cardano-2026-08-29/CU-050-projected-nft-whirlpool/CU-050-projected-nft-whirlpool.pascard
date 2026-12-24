@@ -55,7 +55,7 @@
    expected name and have an output carrying State{Receipt(name), Locked}
    inline at Script(policy) (:364-398), tokens of -1 are skipped (:400-411),
    any other quantity is False (:412-414). The loop over the counters is the
-   statically bounded `for C := 1 to Total + 1`; counting the good counters
+   statically bounded `for C := 1 to Total`; counting the good counters
    against the tokens minted once is the same condition as checking each token.
 
    FAITHFUL (lane w3f, value-proven, r37-batteries/CU-050.json): every battery
@@ -233,7 +233,7 @@ begin
   Ok := true;
   X := A;
   Y := B;
-  for Side := 0 to 2 do
+  for Side := 0 to 1 do
   begin
     if Side = 0 then
     begin
@@ -267,7 +267,7 @@ var
 begin
   Ok := true;
   X := InV;
-  for Side := 0 to 3 do
+  for Side := 0 to 2 do
   begin
     if Side = 0 then
       X := InV
@@ -514,7 +514,7 @@ begin
                     else if F.Value <> -1 then
                       reject;
               Good := 0;
-              for C := 1 to Total + 1 do
+              for C := 1 to Total do
               begin
                 Name := Blake2b_256(Cons(C, Base));
                 if ValueQtyOf(ctx.TxInfo.MintData, Mnt.Policy, Name) = 1 then

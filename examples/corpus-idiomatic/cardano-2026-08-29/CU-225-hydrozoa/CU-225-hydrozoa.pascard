@@ -513,7 +513,7 @@ begin
               Msg := Serialise(VR.Sec);
               require(Length(RDatum.HeadPeers) = Length(VR.HeadMultisig));
               N := Length(RDatum.HeadPeers);
-              for I := 0 to N do
+              for I := 0 to N - 1 do
                 case ListAt(RDatum.HeadPeers, I) of
                   Some(P0):
                     case ListAt(VR.HeadMultisig, I) of
@@ -525,7 +525,7 @@ begin
               { coil sparse quorum (:301-333) }
               CoilCnt := 0;
               N := Length(RDatum.CoilPeers);
-              for I := 0 to N do
+              for I := 0 to N - 1 do
                 if CoilCnt < RDatum.CoilQuorum then
                   case ListAt(RDatum.CoilPeers, I) of
                     Some(K0):

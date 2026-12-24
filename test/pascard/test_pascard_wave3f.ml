@@ -4,7 +4,8 @@
     runs value-level accepts/rejects under pinned pluc. Covers the new
     Wirthian surface wired for the Stage A corpus sweep:
 
-    - [for i := lo to hi do body]: bounded index loops over [EForRange]
+    - [for i := lo to hi do body]: bounded INCLUSIVE index loops
+      (Wirthian Pascal [lo .. hi]) over [EForRange]
       (triangular sums, byte walks, multi-accumulator joins, empty
       ranges, read-only index, integer-bound checks);
     - [ListAt(coll, i)]: positional reads over ledger collections and
@@ -59,7 +60,7 @@ let key28 c = Bytes.make 28 c
 let range_sum_src =
   spend_program "RangeSum" ~vars:"  I, Total : Integer;\n"
     {|  Total := 0;
-  for I := 0 to 5 do
+  for I := 0 to 4 do
     Total := Total + I;
   require(Total = 10);|}
 
@@ -69,7 +70,7 @@ let test_range_sum _ =
 let range_empty_src =
   spend_program "RangeEmpty" ~vars:"  I, Total : Integer;\n"
     {|  Total := 0;
-  for I := 5 to 5 do
+  for I := 5 to 4 do
     Total := Total + 1;
   require(Total = 0);|}
 
@@ -81,7 +82,7 @@ let range_multi_src =
   spend_program "RangeMulti" ~vars:"  I, A, B : Integer;\n"
     {|  A := 0;
   B := 0;
-  for I := 0 to 3 do
+  for I := 0 to 2 do
   begin
     A := A + I;
     B := B + 1
@@ -97,7 +98,7 @@ let range_bytes_src =
   spend_program "RangeBytes" ~vars:"  I, Total : Integer;\n  H : Bytes;\n"
     {|  H := Ctx.Redeemer as Bytes;
   Total := 0;
-  for I := 0 to Length(H) do
+  for I := 0 to Length(H) - 1 do
     Total := Total + ByteAt(H, I);
   require(Total = 294);|}
 
@@ -109,7 +110,7 @@ let test_range_bytes _ =
 let test_range_negative _ =
   assert_refused ~label:"rangeassign"
     (spend_program "RangeAssign" ~vars:"  I : Integer;\n"
-       {|  for I := 0 to 3 do
+       {|  for I := 0 to 2 do
     I := I + 1;|})
     ~sub:"cannot be assigned inside the loop";
   assert_refused ~label:"rangebound"
@@ -120,7 +121,7 @@ let test_range_negative _ =
     ~sub:"must be Integer";
   assert_refused ~label:"rangevar"
     (spend_program "RangeVar" {|
-  for Q := 0 to 3 do
+  for Q := 0 to 2 do
     require(true);|})
     ~sub:"unknown variable"
 
@@ -245,6 +246,57 @@ let test_conserve _ =
 
 (* ------------------------------------------------------------------ *)
 
+let range_inclusive_src =
+  spend_program "RangeInclusive" ~vars:"  I, Total : Integer;\n"
+    {|  Total := 0;
+  for I := 1 to 3 do
+    Total := Total + I;
+  require(Total = 6);|}
+
+let test_range_inclusive _ =
+  (* Inclusive upper bound: 1 + 2 + 3 = 6 (half-open would give 3). *)
+  cell "rangeinclusive" range_inclusive_src
+    ~accepts:[ ctx ~redeemer:(uI 0) () ] ~rejects:[]
+
+let range_halfopen_would_src =
+  spend_program "RangeHalfOpenWould" ~vars:"  I, Total : Integer;\n"
+    {|  Total := 0;
+  for I := 1 to 3 do
+    Total := Total + I;
+  require(Total = 3);|}
+
+let test_range_not_halfopen _ =
+  (* The same loop must NOT stop before the upper bound. *)
+  cell "rangenothalfopen" range_halfopen_would_src
+    ~accepts:[] ~rejects:[ ctx ~redeemer:(uI 0) () ]
+
+let range_single_src =
+  spend_program "RangeSingle" ~vars:"  I, Total : Integer;\n"
+    {|  Total := 0;
+  for I := 5 to 5 do
+    Total := Total + 1;
+  require(Total = 1);|}
+
+let test_range_single _ =
+  (* [lo = hi] runs exactly once under inclusive semantics. *)
+  cell "rangesingle" range_single_src
+    ~accepts:[ ctx ~redeemer:(uI 0) () ] ~rejects:[]
+
+let posixtime_case_src =
+  spend_program "PosixCase" ~vars:"  T : PosixTime;\n  R : Integer;\n"
+    {|  R := 0;
+  T := Ctx.Redeemer as PosixTime;
+  case T of
+    100: R := 1;
+    200: R := 2
+  end;
+  require(R = 1);|}
+
+let test_posixtime_case _ =
+  cell "posixtimecase" posixtime_case_src
+    ~accepts:[ ctx ~redeemer:(uI 100) () ]
+    ~rejects:[ ctx ~redeemer:(uI 200) (); ctx ~redeemer:(uI 300) () ]
+
 let suite =
   "wave3f" >::: [
     "range-sum" >:: test_range_sum;
@@ -252,6 +304,10 @@ let suite =
     "range-multi" >:: test_range_multi;
     "range-bytes" >:: test_range_bytes;
     "range-negative" >:: test_range_negative;
+    "range-inclusive" >:: test_range_inclusive;
+    "range-not-halfopen" >:: test_range_not_halfopen;
+    "range-single" >:: test_range_single;
+    "posixtime-case" >:: test_posixtime_case;
     "listat" >:: test_listat;
     "listat-inputs" >:: test_listat_in;
     "listat-signatories" >:: test_listat_sig;

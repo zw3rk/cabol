@@ -769,6 +769,41 @@ let eval_uplcrane_live ~label text expected =
   | Error e ->
       assert_failure (Printf.sprintf "%s: cannot parse uplcrane output %S: %s" label out e)
 
+(** Wave 4A defect 2b: the AdaBasic foreign route lowers real
+    structured control flow. Each program would give a different
+    answer under the old flattening interpreter (all arms/bodies
+    executed sequentially): [IF] taken-arm only, [FOR] exact
+    iteration count with loop-variable updates, and symbolic
+    [SELECT CASE] merging (untaken arm never executes). *)
+let ffi_compile ~label src =
+  (result_artifacts_of ~label
+     (Cabol_adabasic.Adabasic.compile ~filename:(label ^ ".abas") src))
+    .uplc_text
+
+let test_ffi_control_flow _ =
+  let hdr =
+    "OPTION TARGET UPLCRANE_V1_EXT\n\
+     DECLARE FUNCTION CAbs LIB \"\" ALIAS \"abs\" (BYVAL x AS LONG) AS LONG\n"
+  in
+  let if_src =
+    hdr
+    ^ "DIM Score AS LONG\nScore = 0\nIF 3 > 2 THEN\n  Score = 10\nELSE\n  Score = 99\nEND IF\nScore = Score + CAbs(-1)\n"
+  in
+  eval_uplcrane_live ~label:"ffi-if" (ffi_compile ~label:"ffi-if" if_src)
+    "Constant(Integer(11))";
+  let for_src =
+    hdr
+    ^ "DIM Score AS LONG\nDIM I AS LONG\nScore = 0\nFOR I = 1 TO 4\n  Score = Score + I\nNEXT I\nScore\n"
+  in
+  eval_uplcrane_live ~label:"ffi-for" (ffi_compile ~label:"ffi-for" for_src)
+    "Constant(Integer(10))";
+  let sel_src =
+    hdr
+    ^ "DIM Score AS LONG\nDIM V AS LONG\nV = CAbs(-5)\nSELECT CASE V\n  CASE 5\n    Score = 1\n  CASE ELSE\n    Score = 2\nEND SELECT\nScore\n"
+  in
+  eval_uplcrane_live ~label:"ffi-select"
+    (ffi_compile ~label:"ffi-select" sel_src) "Constant(Integer(1))"
+
 let test_uplcrane_live _ =
   let karda_src = read_file (example "telemetry_forensics.karda") in
   let karda_text =
@@ -987,6 +1022,7 @@ let suite =
     "scriptinfo-purposes" >:: test_purposes;
     "spada-payout" >:: test_spada_payout;
     "uplcrane-live" >:: test_uplcrane_live;
+    "ffi-control-flow" >:: test_ffi_control_flow;
     "blaster-generation" >:: test_blaster;
   ]
 

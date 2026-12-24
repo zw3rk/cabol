@@ -188,7 +188,7 @@ var
   G, B : Integer;
 begin
   Out := Hex('62');
-  for G := 0 to 7 do
+  for G := 0 to 6 do
     Out := Append(Out, B32Group(Cid, G * 5));
   B := ByteAt(Cid, 35);
   CidToIpfsUri :=
@@ -214,7 +214,7 @@ begin
   { The all-white genesis chunk (:67-72): 12096 bytes of 0xff, and its
     CIDv1 raw (ipfs.pebble cidV1Raw: 01551220 ++ sha2_256). }
   Acc := Hex('ff');
-  for I := 0 to 13 do
+  for I := 0 to 12 do
     Acc := Append(Acc, Acc);
   Chunk := Append(Acc, Slice(0, ChunkSize - 8192, Acc));
   InitCid := Append(Hex('01551220'), Sha2_256(Chunk));

@@ -720,6 +720,18 @@
   (setenv OUNIT_RUNNER sequential
    (run %{test}))))
 
+; Wave 4A defect 1: EVALUATE/MATCHING/SEARCH without a default arm must
+; run the post-statement continuation on fallthrough (never accept past
+; a REJECT). Value-level via compile_from_cps + real pluc, at -O1/-O3.
+(test
+ (name reg_wave4a_cabol_eval_default)
+ (libraries cir_fixture cabol.cir cabol_parser cabol_common cabol_cps cabol.backend cabol.uplc
+   cabol.kernel cabol.validation ounit2 unix)
+ (modules reg_wave4a_cabol_eval_default)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
 ; Lane 69 (CBL-84, user decision 2026-11-11): user-defined names are
 ; case-sensitive — a reference spelled differently from its
 ; declaration only in letter case is a located CBL-84 naming the

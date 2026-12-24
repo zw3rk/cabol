@@ -630,7 +630,7 @@ begin
           end;
   require(Found);
   { The quantities of the input (pass 0) and of that output (pass 1). }
-  for Pass := 0 to 2 do
+  for Pass := 0 to 1 do
   begin
     if Pass = 0 then
       XV := InVal

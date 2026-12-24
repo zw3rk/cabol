@@ -4583,6 +4583,15 @@ Other knobs: `BLASTER_LAKE_TIMEOUT_SECONDS` (per Lake command; default 1200),
 
 ## Notes
 
+- Karda byte-string take/drop (`n # bs`, `n _ bs`) clamp to the length
+  and accept negative counts from the end (owner decision 5A):
+  `n >= 0` takes/drops from the front clamped to the byte length;
+  `n < 0` takes/drops the last `|n|` bytes, also clamped. Authentic-K
+  cyclic/padded overtake (5B) was measured and rejected: at `-O3` it
+  inflated the common dynamic-count case from 95 to 338 FLAT bytes
+  (CPU 1.78M to 4.79M), which the optimizer cannot remove. The v3-bench
+  Karda shootout contracts do not use dyadic take/drop and are
+  unchanged (vesting: 252 FLAT bytes before and after).
 - The compiler writes to files by default (like gcc, rustc, etc.)
 - Use `--stdout` or `-o -` for stdout output
 - Parent directories are created automatically if needed

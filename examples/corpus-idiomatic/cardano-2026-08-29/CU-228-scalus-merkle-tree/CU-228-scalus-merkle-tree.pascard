@@ -41,7 +41,7 @@
     Blake2b_256(Element) (:31, rows acc-depth-1-left, acc-depth-0-empty);
     the malformed-proof fence is ProofLen mod 33 = 0 (:33, rows
     rej-malformed-length-34, rej-malformed-length-1); the walk is the
-    bounded for I := 0 to Depth do loop (Depth = ProofLen div 33,
+    bounded for I := 0 to Depth - 1 do loop (Depth = ProofLen div 33,
     statically terminating, widths beyond 4096 fail closed) reading
     ByteAt(Proof, I * 33) for the direction (:50, rows acc-depth-1-left
     with direction 0 and acc-depth-1-right with direction 7) and
@@ -110,7 +110,7 @@ begin
         { merkleUp walk (:42-55) as a bounded index loop; depth 0
           falls through with the leaf hash (:48). }
         Depth := ProofLen div 33;
-        for I := 0 to Depth do
+        for I := 0 to Depth - 1 do
         begin
           Dir := ByteAt(MP.Proof, I * 33);
           Sibling := Slice(I * 33 + 1, 32, MP.Proof);

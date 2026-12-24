@@ -411,7 +411,7 @@ begin
   PayL := 0;
   PayB := 0;
   PayC := 0;
-  for I := 0 to NIn + 1 do
+  for I := 0 to NIn do
   begin
     { reduceContractUntilQuiescent (Semantics.hs:620-630): a When whose timeout
       has passed continues to Close and the creator's account is refunded;

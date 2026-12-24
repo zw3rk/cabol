@@ -573,7 +573,7 @@ and lower_case ctx (m : mode) env scrut arms def at cont : IR.expr =
           | C.Ir (e, _) -> IR.EUnop (IR.DecodeData IR.TInt, e, C.sp at)
           | _ -> C.fail at "internal"
         in
-        lower_int_case ctx m env scrut_e arms def at inline run
+        lower_int_case ctx m env scrut_e IR.TInt arms def at inline run
       else if
         arms <> []
         && List.for_all (fun (a : case_arm) -> match a.pat with P_constr _ -> true | _ -> false) arms
@@ -605,7 +605,10 @@ and lower_case ctx (m : mode) env scrut arms def at cont : IR.expr =
         C.fail at
           "cast the scrutinee first ('as T'), or use 'constr N' / integer arms \\
            to dispatch on raw Data")
-  | C.Ir (e, (IR.TInt | IR.TPosixTime)) -> lower_int_case ctx m env e arms def at inline run
+  | C.Ir (e, IR.TInt) ->
+      lower_int_case ctx m env e IR.TInt arms def at inline run
+  | C.Ir (e, IR.TPosixTime) ->
+      lower_int_case ctx m env e IR.TPosixTime arms def at inline run
   | C.Ir (e, IR.TList elem) ->
       (* List case: [Nil] / [Cons(head, tail)] arms -> [IR.EMatchList]. *)
       let find_named nm =
@@ -664,7 +667,7 @@ and lower_case ctx (m : mode) env scrut arms def at cont : IR.expr =
               C.sp at ))
   | _ -> C.fail at (Printf.sprintf "cannot dispatch on %s" (C.v_name sv))
 
-and lower_int_case ctx _m env scrut_e arms def at inline run =
+and lower_int_case ctx _m env scrut_e sty arms def at inline run =
   ignore inline;
   let n = C.fresh ctx "scrut" in
   let sv = IR.EVar (n, C.sp at) in
@@ -686,7 +689,10 @@ and lower_int_case ctx _m env scrut_e arms def at inline run =
         | _ -> C.fail a.arm_at "mixed integer and constructor case arms")
       arms (default ())
   in
-  IR.ELet (n, IR.TInt, scrut_e, run build, C.sp at)
+  (* Bind at the scrutinee's own type: a [PosixTime] scrutinee bound
+     as [TInt] fails the backend let check ([CIR-E-TYPE]). Integer
+     literals compare freely against int-like scrutinees. *)
+  IR.ELet (n, sty, scrut_e, run build, C.sp at)
 
 (* -------------------------------- for -------------------------------- *)
 
@@ -800,11 +806,14 @@ and lower_for ctx env (v : ident) coll body at cont : IR.expr =
 
 (* ---------------------------- range-for ---------------------------- *)
 
-(** [for i := lo to hi do body]: bounded index loop. The index [i] is
-    read-only; the variables assigned in [body] form the accumulator.
-    Lowers to [IR.EForRange] with the static bound
+(** [for i := lo to hi do body]: bounded index loop, INCLUSIVE of both
+    bounds (Wirthian Pascal: [lo .. hi], [hi - lo + 1] iterations when
+    [lo <= hi], none when [lo > hi]). The index [i] is read-only; the
+    variables assigned in [body] form the accumulator. Lowers to
+    [IR.EForRange] (half-open [lo, hi)) with static bound
     [IR.max_for_range_bound] (an empty range yields the initial
-    accumulator; a wider range fails closed at run time). *)
+    accumulator; a wider range fails closed at run time), shifting the
+    upper bound by one to give the inclusive range. *)
 and lower_for_range ctx env (v : ident) lo hi body at cont : IR.expr =
   let loopb = lookup env v in
   (match loopb.C.sty with
@@ -866,7 +875,10 @@ and lower_for_range ctx env (v : ident) lo hi body at cont : IR.expr =
     IR.EForRange
       ( {
           for_lo = lov;
-          for_hi = hiv;
+          (* Inclusive upper bound: [EForRange] iterates [lo, hi), so
+             shift [hi] by one. UPLC integers are unbounded, so
+             [hi + 1] cannot overflow. *)
+          for_hi = IR.EBinop (IR.Add, hiv, IR.EInt (Z.one, C.sp at), C.sp at);
           for_bound = IR.max_for_range_bound;
           for_acc_ty = jty;
           for_acc_init = init;

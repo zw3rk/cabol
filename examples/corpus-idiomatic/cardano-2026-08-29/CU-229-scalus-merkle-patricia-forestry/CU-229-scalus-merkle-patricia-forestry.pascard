@@ -114,7 +114,7 @@ var
 begin
   Acc := '';
   Cnt := EndIx - Start;
-  for I := 0 to Cnt do
+  for I := 0 to Cnt - 1 do
     Acc := Append(Acc, Cons(NibbleAt(Path, Start + I), ''));
   NibblesRange := Acc
 end;
@@ -144,7 +144,7 @@ var
   S : TProofStep;
 begin
   Acc := 0;
-  for I := 0 to Idx do
+  for I := 0 to Idx - 1 do
     case ListAt(Proof, I) of
       Some(St): Acc := Acc + 1 + StepSkip(St);
       None: Acc := Acc
@@ -244,7 +244,7 @@ begin
         HValue := Blake2b_256(MP.Value);
         N := Length(MP.Proof);
         Acc := Combine(SuffixOf(PathB, CursorAt(MP.Proof, N)), HValue);
-        for I := 0 to N do
+        for I := 0 to N - 1 do
         begin
           J := N - 1 - I;
           Cur := CursorAt(MP.Proof, J);

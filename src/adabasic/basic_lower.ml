@@ -1579,19 +1579,38 @@ and elab_dim cx (want : vty) init : IR.expr =
     [branches] are [(scope extension, body)] pairs. *)
 and lower_branches cx loc branches (mk : IR.expr list -> IR.expr) rest k =
   let bodies = List.map snd branches in
+  (* Names bound by a branch pattern ([ext]) are arm-local: they must
+     never join onto (or restore over) an outer variable of the same
+     name after the branch. *)
+  let binder_names =
+    List.sort_uniq compare
+      (List.concat_map (fun (ext, _) -> List.map fst ext) branches)
+  in
   let exits = List.exists has_exit bodies in
   let direct = exits || (rest = [] && cx.cheap_k) in
   if direct then (
     (* Each falling-through branch runs the rest of the block itself. *)
     let cheap = cx.cheap_k && rest = [] in
-    let cont sc = lower_stmts { cx with scope = restrict cx.scope sc; cheap_k = cheap } rest k in
+    let cont sc =
+      let scope =
+        List.map
+          (fun ((n, _) as e) ->
+            if List.mem n binder_names then e else (n, List.assoc n sc))
+          cx.scope
+      in
+      lower_stmts { cx with scope; cheap_k = cheap } rest k
+    in
     mk
       (List.map
          (fun (ext, body) ->
            lower_stmts { cx with scope = ext @ cx.scope; cheap_k = cheap } body cont)
          branches))
   else
-    let names = List.concat_map assigned_vars bodies in
+    let names =
+      List.filter
+        (fun n -> not (List.mem n binder_names))
+        (List.concat_map assigned_vars bodies)
+    in
     let names = List.sort_uniq compare names in
     let names =
       (* keep declaration order of the scope *)
@@ -1695,22 +1714,25 @@ and lower_select cx s scrut arms rest k =
                   ( List.map (fun _ -> "_") arm.arm_fields,
                     match else_body with Some a -> a.body | None -> [] )
             in
-            let ext =
+            (* Pattern binders get FRESH IR names: reusing the
+               source name would capture an outer variable of the
+               same name (the join pack reads the binder instead of
+               the outer binding after [END SELECT]). *)
+            let ext_ir =
               List.map2
                 (fun b (_, fty) ->
-                  if b = "_" then ("_", CtxB)
+                  if b = "_" then (None, (fresh cx.st "w", fty))
                   else (
                     check_name loc b;
-                    ( norm b,
-                      Local { ir = norm b; vty = plain fty; mut_ = false } )))
+                    let ir = fresh cx.st ("bind_" ^ norm b) in
+                    ( Some
+                        ( norm b,
+                          Local { ir; vty = plain fty; mut_ = false } ),
+                      (ir, fty) )))
                 binders arm.arm_fields
             in
-            let ext = List.filter (fun (n, _) -> n <> "_") ext in
-            let irb =
-              List.map2
-                (fun b (_, fty) -> ((if b = "_" then fresh cx.st "w" else norm b), fty))
-                binders arm.arm_fields
-            in
+            let ext = List.filter_map fst ext_ir in
+            let irb = List.map snd ext_ir in
             (arm.arm_tag, irb, (ext, body)))
           tag_arms
       in
@@ -1911,18 +1933,15 @@ and lower_matchlist cx s scrut arms rest k =
        check_name a.la_loc head_name;
        check_name a.la_loc tail_name
    | _ -> ());
+  let hd_ir = fresh cx.st ("bind_" ^ norm head_name) in
+  let tl_ir = fresh cx.st ("bind_" ^ norm tail_name) in
   let ext =
     if (match cons_arm with Some a -> a.la_kind = `Cons | None -> false) then
       [
         ( norm head_name,
-          Local { ir = norm head_name; vty = plain elem_ty; mut_ = false } );
+          Local { ir = hd_ir; vty = plain elem_ty; mut_ = false } );
         ( norm tail_name,
-          Local
-            {
-              ir = norm tail_name;
-              vty = plain (IR.TList elem_ty);
-              mut_ = false;
-            } );
+          Local { ir = tl_ir; vty = plain (IR.TList elem_ty); mut_ = false } );
       ]
     else []
   in
@@ -1934,10 +1953,8 @@ and lower_matchlist cx s scrut arms rest k =
             ( {
                 IR.ml_list = list_e;
                 ml_nil = nb;
-                ml_head =
-                  (if ext = [] then head_name else norm head_name);
-                ml_tail =
-                  (if ext = [] then tail_name else norm tail_name);
+                ml_head = (if ext = [] then head_name else hd_ir);
+                ml_tail = (if ext = [] then tail_name else tl_ir);
                 ml_cons = cb;
               },
               loc )

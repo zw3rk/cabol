@@ -2028,7 +2028,7 @@ and lower_foldl_list cx env mode (goal : A.goal) args k =
 (* [between/3]: bounded integer range (EForRange) in existential
    position. [I] ranges over [Lo..Hi]; the static backend cap
    [max_for_range_bound] fails closed at run time on wider ranges. *)
-and lower_between_range cx env mode loc lo hi i rest =
+and lower_between_range cx env mode loc lo hi i rest final =
   (match mode with
   | Fold _ -> lerr loc "a generator cannot be nested inside an aggregate goal"
   | _ -> ());
@@ -2054,16 +2054,67 @@ and lower_between_range cx env mode loc lo hi i rest =
   match mode with
   | Bool -> fold
   | Req rty ->
-      IR.ELet (fresh cx.st "k", ty_unit, IR.ERequire (fold, loc), final_unit rty loc, loc)
+      (* [Req] mode must RUN [final] with the satisfying element's
+         bindings (the old code required the boolean fold and then
+         returned [final_unit], ignoring [final] entirely, so every
+         helper whose result came from a generator always rejected).
+         Thread an [Option rty] accumulator: the first element whose
+         [rest] goals hold (checked in Bool mode) contributes
+         [final env']; no element fails like any other [Req]. *)
+      let opt_ty =
+        IR.TVariant
+          { name = "ClogReqGen";
+            arms =
+              [ { IR.arm_tag = 0; arm_name = "Some";
+                  arm_fields = [ ("value", rty) ] };
+                { IR.arm_tag = 1; arm_name = "None"; arm_fields = [] } ] }
+      in
+      let accv = evar acc loc in
+      let inner_req =
+        chain_pats cx env
+          ~fail:(fun () -> accv)
+          [ (evar idx loc, IR.TInt, i) ]
+          (fun env' ->
+            IR.EIf
+              ( bool_conj cx env' rest,
+                IR.EMatchVariant
+                  ( accv,
+                    [ { IR.arm_tag = 0;
+                        binders = [ (fresh cx.st "seen", rty) ];
+                        arm_body = accv };
+                      { IR.arm_tag = 1;
+                        binders = [];
+                        arm_body =
+                          IR.EMakeVariant
+                            ( opt_ty, 0,
+                              [ lower_goals cx env' (Req rty) rest final ],
+                              loc ) } ],
+                    loc ),
+                accv, loc ))
+      in
+      let fold_req =
+        IR.EForRange
+          ( { IR.for_lo = lo_e; for_hi = hi_e;
+              for_bound = IR.max_for_range_bound;
+              for_acc_ty = opt_ty;
+              for_acc_init = IR.EMakeVariant (opt_ty, 1, [], loc);
+              for_acc = acc; for_index = idx; for_stop = None;
+              for_body = inner_req },
+            loc )
+      in
+      let rv = fresh cx.st "reqv" in
+      IR.EMatchVariant
+        ( fold_req,
+          [ { IR.arm_tag = 0; binders = [ (rv, rty) ]; arm_body = evar rv loc };
+            { IR.arm_tag = 1; binders = []; arm_body = fail_expr (Req rty) loc } ],
+          loc )
   | Fold _ -> lerr loc "a generator cannot be nested inside an aggregate goal"
 
 and lower_existential cx env mode (goal : A.goal) rest final =
   let loc = goal.A.gloc in
   (match goal.A.g with
   | A.Call ("between", [ lo; hi; i ]) ->
-      let e = lower_between_range cx env mode loc lo hi i rest in
-      ignore final;
-      e
+      lower_between_range cx env mode loc lo hi i rest final
   | _ -> (
       match gen_items cx env goal with
       | None -> lerr loc "not a generator"
@@ -2085,11 +2136,56 @@ and lower_existential cx env mode (goal : A.goal) rest final =
       match mode with
       | Bool -> fold
       | Req rty ->
-          IR.ELet (fresh cx.st "k", ty_unit, IR.ERequire (fold, loc), final_unit rty loc, loc)
+          (* See [lower_between_range]: run [final] for the first
+             element satisfying [rest]; never discard it. *)
+          let opt_ty =
+            IR.TVariant
+              { name = "ClogReqGen";
+                arms =
+                  [ { IR.arm_tag = 0; arm_name = "Some";
+                      arm_fields = [ ("value", rty) ] };
+                    { IR.arm_tag = 1; arm_name = "None"; arm_fields = [] } ] }
+          in
+          let accv = evar acc loc in
+          let inner_req =
+            chain_pats cx env
+              ~fail:(fun () -> accv)
+              (items (evar ix loc) (evar el loc))
+              (fun env' ->
+                IR.EIf
+                  ( bool_conj cx env' rest,
+                    IR.EMatchVariant
+                      ( accv,
+                        [ { IR.arm_tag = 0;
+                            binders = [ (fresh cx.st "seen", rty) ];
+                            arm_body = accv };
+                          { IR.arm_tag = 1;
+                            binders = [];
+                            arm_body =
+                              IR.EMakeVariant
+                                ( opt_ty, 0,
+                                  [ lower_goals cx env' (Req rty) rest final ],
+                                  loc ) } ],
+                        loc ),
+                    accv, loc ))
+          in
+          let fold_req =
+            IR.EFold
+              ( { IR.fold_coll = coll; fold_acc_ty = opt_ty;
+                  fold_acc_init = IR.EMakeVariant (opt_ty, 1, [], loc);
+                  fold_acc = acc; fold_elem = el; fold_index = ix;
+                  fold_pred = None; fold_body = inner_req },
+                loc )
+          in
+          let rv = fresh cx.st "reqv" in
+          IR.EMatchVariant
+            ( fold_req,
+              [ { IR.arm_tag = 0; binders = [ (rv, rty) ];
+                  arm_body = evar rv loc };
+                { IR.arm_tag = 1; binders = [];
+                  arm_body = fail_expr (Req rty) loc } ],
+              loc )
       | Fold _ -> lerr loc "a generator cannot be nested inside an aggregate goal")))
-  |> fun e ->
-  ignore final;
-  e
 
 
 (* ------------------------------------------------------------------ *)
