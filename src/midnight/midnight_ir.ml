@@ -437,30 +437,43 @@ let compact_name_of_identifier id =
   in
   if List.mem raw compact_keywords then raw ^ "_" else raw
 
+(* PIC display width under the pinned count-includes-symbol rule
+   ([c(n)] is [n] copies of the single preceding symbol), mirroring
+   [Cabol_cps.Redefines_utils.pic_length] — this library does not
+   depend on [cabol.cps], so the scan is local. The former impl
+   returned only the first parenthesised count ([X(3)X] = 3) or the
+   leading run ([9X9] = 1). [None] when no position is counted. *)
 let pic_width pic =
-  let len = String.length pic in
-  let find_paren start =
-    try Some (String.index_from pic start '(') with Not_found -> None
+  let up = String.uppercase_ascii pic in
+  let n = String.length up in
+  let is_position = function
+    | '9' | 'X' | 'A' | 'Z' | 'B' | '0' | '*' | '$' | '-' | '+' | '/'
+    | ',' | '.' -> true
+    | _ -> false
   in
-  match find_paren 0 with
-  | Some open_idx -> (
-      try
-        let close_idx = String.index_from pic open_idx ')' in
-        let n =
-          String.sub pic (open_idx + 1) (close_idx - open_idx - 1)
-          |> int_of_string
-        in
-        Some n
-      with _ -> None)
-  | None ->
-      (* DEF-E-04: a repeat run without parens ("PIC XXX", "PIC 999") counts
-         every repetition of the leading picture character, not just one. *)
-      if len > 0 && (pic.[0] = 'X' || pic.[0] = 'x' || pic.[0] = '9') then
-        let rec count idx =
-          if idx < len && pic.[idx] = pic.[0] then count (idx + 1) else idx
-        in
-        Some (count 0)
-      else None
+  let rec scan i prev_counted acc =
+    if i >= n then acc
+    else
+      let c = up.[i] in
+      if c = '(' then begin
+        match String.index_from_opt up (i + 1) ')' with
+        | None -> scan (i + 1) false acc
+        | Some close ->
+            let reps =
+              match
+                int_of_string_opt (String.sub up (i + 1) (close - i - 1))
+              with
+              | Some k when k > 0 -> k
+              | _ -> 1
+            in
+            let acc = if prev_counted then acc + (reps - 1) else acc in
+            scan (min n (close + 1)) false acc
+      end
+      else if is_position c then scan (i + 1) true (acc + 1)
+      else scan (i + 1) false acc
+  in
+  let count = scan 0 false 0 in
+  if count = 0 then None else Some count
 
 let compact_type_of_map_type = function
   | MapBytestring -> "Bytes<32>"

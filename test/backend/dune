@@ -214,6 +214,15 @@
  (modules reg_case_scrutinee_fusion)
  (libraries cabol.backend cabol.uplc cabol.common zarith unix ounit2))
 
+; Wave 1A shared-pipeline P0s: compact printer paren, case-case
+; fusion field application, EMapFold order, MapData(MkNilPairData),
+; PIC-width unification (count-includes-symbol at all four sites).
+(test
+ (name reg_wave1a_p0s)
+ (modules cir_test_support reg_wave1a_p0s)
+ (libraries cabol.backend cabol.cir cabol.cps cabol.midnight
+            cabol.parser cabol.uplc cabol.common ounit2 unix zarith))
+
 ; O3 choosedata: kind-test rewrite — R1 (k = 0, 2, 4, both argument
 ; orders), R2 (integer and Bool branches), each over all five Data
 ; kinds with identical values and no cost rise; refused shapes (delay

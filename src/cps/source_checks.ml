@@ -1218,13 +1218,16 @@ let pic_display_width name pic loc =
     (* Lane 45: an alphabetic position counts whether it is spelled X
        or A (either case); omitting A made every non-empty VALUE on
        PIC A(n) a spurious width refusal reporting "(1 bytes)"). *)
+    (* Expand repeats first (pinned count-includes-symbol rule:
+       [99(3)] = [9999]); counting the raw spelling measured it
+       as 2. Mirrors the [Source_strings] copy. *)
     let n =
       String.fold_left
         (fun acc c ->
           if c = 'X' || c = 'x' || c = '9' || c = 'A' || c = 'a' then
             acc + 1
           else acc)
-        0 pic
+        0 (pic_expand_repeats pic)
     in
     max 1 n
 

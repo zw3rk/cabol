@@ -130,12 +130,15 @@ let pic_display_width name pic loc =
               integer path); use a count inside that range"
              name pic)
   else
+    (* Expand repeats first ([pic_expand_repeats] is the pinned
+       count-includes-symbol rule: [99(3)] = [9999]), then count
+       positions. Counting the raw spelling measured [99(3)] as 2. *)
     let n =
       String.fold_left
         (fun acc c ->
           if c = 'X' || c = 'x' || c = '9' || c = 'A' || c = 'a' then acc + 1
           else acc)
-        0 pic
+        0 (pic_expand_repeats pic)
     in
     max 1 n
 

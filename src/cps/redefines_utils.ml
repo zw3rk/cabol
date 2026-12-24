@@ -21,9 +21,14 @@ type field_info = {
     DEF-B-13: the previous single anchored regex matched only an
     uppercase [9X](n) prefix — "9(8)X" reported 8 (trailing category
     ignored) and lowercase pictures fell through to the length-1 floor.
-    Uppercase first, then scan the whole picture: runs of category
-    characters contribute one position each, and a parenthesised repeat
-    multiplies the run that precedes it. *)
+    Uppercase first, then scan the whole picture: category characters
+    contribute one position each, and a parenthesised repeat binds to
+    the SINGLE preceding symbol (count-includes-symbol: [c(n)] is [n]
+    copies of [c], the pinned rule [pic_expand_repeats] implements by
+    expansion) — never to the whole preceding run ([99(3)] is 4, not
+    6). This is the canonical PIC-width helper: the CIR display
+    length delegates here, and the midnight/VALUE-width sites mirror
+    the same rule. *)
 let pic_length pic_str =
   let pic = String.uppercase_ascii pic_str in
   let n = String.length pic in
@@ -35,30 +40,31 @@ let pic_length pic_str =
     | ',' | '.' -> true
     | _ -> false
   in
-  let rec scan i run acc =
-    if i >= n then acc + run
+  let rec scan i prev_counted acc =
+    if i >= n then acc
     else
       let c = pic.[i] in
       if c = '(' then begin
-        let close =
-          match String.index_from_opt pic (i + 1) ')' with
-          | Some j -> j
-          | None -> n
-        in
-        let reps =
-          match
-            int_of_string_opt (String.sub pic (i + 1) (close - i - 1))
-          with
-          | Some k when k > 0 -> k
-          | _ -> 1
-        in
-        let run = if run = 0 then 1 else run in
-        scan (min n (close + 1)) 0 (acc + run * reps)
+        match String.index_from_opt pic (i + 1) ')' with
+        | None -> scan (i + 1) false acc
+        | Some close ->
+            let reps =
+              match
+                int_of_string_opt (String.sub pic (i + 1) (close - i - 1))
+              with
+              | Some k when k > 0 -> k
+              | _ -> 1
+            in
+            (* The symbol before [(] was already counted once; a
+               repeat to [reps] copies adds [reps - 1] more — and
+               only that symbol, not the preceding run. *)
+            let acc = if prev_counted then acc + (reps - 1) else acc in
+            scan (min n (close + 1)) false acc
       end
-      else if is_position c then scan (i + 1) (run + 1) acc
-      else scan (i + 1) run acc
+      else if is_position c then scan (i + 1) true (acc + 1)
+      else scan (i + 1) false acc
   in
-  max 1 (scan 0 0 0)
+  max 1 (scan 0 false 0)
 
 (** Get numeric level from level_number type *)
 (* L11: single definition lives in Field_analysis; aliased here. *)

@@ -8233,36 +8233,12 @@ let pic_is_signed_str (pic : string) : bool = String.contains (upper pic) 'S'
 let pic_is_numeric_str (pic : string) : bool =
   String.contains pic '9' && not (pic_is_alpha_str pic)
 
+(* Canonical PIC display width: delegate to the shared
+   count-includes-symbol helper ([c(n)] is [n] copies of the single
+   preceding symbol). The former local run*reps scan measured
+   [99(3)] as 6. *)
 let pic_display_length (pic : string) : int =
-  let up = upper pic in
-  let n = String.length up in
-  let is_pos c =
-    match c with
-    | '9' | 'X' | 'A' | 'Z' | 'B' | '0' | '*' | '$' | '-' | '+' | '/' | ','
-    | '.' -> true
-    | _ -> false
-  in
-  let rec scan i run acc =
-    if i >= n then acc + run
-    else
-      let c = up.[i] in
-      if c = '(' then begin
-        let close =
-          match String.index_from_opt up (i + 1) ')' with
-          | Some j -> j
-          | None -> n
-        in
-        let reps =
-          match int_of_string_opt (String.sub up (i + 1) (close - i - 1)) with
-          | Some k when k > 0 -> k
-          | _ -> 1
-        in
-        let run = if run = 0 then 1 else run in
-        scan (min n (close + 1)) 0 (acc + (run * reps))
-      end else if is_pos c then scan (i + 1) (run + 1) acc
-      else scan (i + 1) run acc
-  in
-  scan 0 0 0
+  Cabol_cps.Redefines_utils.pic_length pic
 
 let lane37_display_name (op : operand) : string =
   match op with

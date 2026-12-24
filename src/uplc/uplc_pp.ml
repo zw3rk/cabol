@@ -533,6 +533,7 @@ let string_of_program_compact_m ?(allow_uplcrane_v2 = false)
         run ()
   in
   run ();
+  Buffer.add_string buf ")";
   Buffer.contents buf
 
 let string_of_program_compact_gated ?(allow_uplcrane_v2 = false)

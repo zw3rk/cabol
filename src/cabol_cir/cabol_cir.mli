@@ -4,6 +4,12 @@
 (** Diagnostic code emitted for every unmapped construct. *)
 val fallback_code : string
 
+(** Display width of a PIC picture string under the pinned
+    count-includes-symbol repeat rule ([c(n)] is [n] copies of the
+    single preceding symbol), shared with
+    [Cabol_cps.Redefines_utils.pic_length]. *)
+val pic_display_length : string -> int
+
 (** Lower a validated CABOL program to a [Cardano_ir.program].
     Unmapped constructs carry a located [CBL-CIR-FALLBACK]. Validation
     errors retain their original Cardano_ir diagnostics. *)
