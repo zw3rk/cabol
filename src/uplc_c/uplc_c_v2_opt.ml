@@ -67,7 +67,7 @@ let fresh_did ctx =
 let mk_expr at node = { node; at }
 let mk_stmt at stmt = { stmt; at }
 let name_expr at n = mk_expr at (Name n)
-let int_expr at i = mk_expr at (IntLit (Z.of_int i))
+let int_expr at i = mk_expr at (IntLit (Z.of_int i, Dec, No_suffix))
 
 let rec count_expr e =
   let sub = count_expr in
@@ -769,13 +769,13 @@ let single_stmt = function
 let is_inc_i step i =
   match step.node with
   | IncDec (target, 1, _) -> target.node = Name i
-  | Assign ("+=", target, { node = IntLit z; _ }) ->
+  | Assign ("+=", target, { node = IntLit (z, _, _); _ }) ->
       target.node = Name i && Z.equal z Z.one
   | Assign ("=", target, rhs) ->
       target.node = Name i
       && (match rhs.node with
-          | Binary ("+", { node = Name j; _ }, { node = IntLit z; _ })
-          | Binary ("+", { node = IntLit z; _ }, { node = Name j; _ }) ->
+          | Binary ("+", { node = Name j; _ }, { node = IntLit (z, _, _); _ })
+          | Binary ("+", { node = IntLit (z, _, _); _ }, { node = Name j; _ }) ->
               j = i && Z.equal z Z.one
           | _ -> false)
   | _ -> false
@@ -792,7 +792,7 @@ let match_for_idiom ctx info env_names env_tys (s : stmt) : stmt option =
            let i = di.dname in
            let zero =
              match di.dinit with
-             | Some { node = IntLit z; _ } -> Z.equal z Z.zero
+             | Some { node = IntLit (z, _, _); _ } -> Z.equal z Z.zero
              | _ -> false
            in
            if not zero || not (is_inc_i step i) then None

@@ -254,15 +254,29 @@ let lower_program ~filename ?(check_policy=I.Strict_lengths) (ast:program) =
           let ir=if C.integer t then (try I.EInt(integer_constant t (const_int c env e),at)with C.Fail _->C.initialize c env at t e) else C.initialize c env at t e in
           C.bind env n t ir false
       | _ -> env)C.empty_env ast.declarations in
-    let entries=List.filter(fun f->f.purpose<>None)fns in
+    let entries=List.filter(fun f->f.purpose<>None&&f.body<>None)fns in
     let entry=match entries with [f]->f|_->fail at "exactly one [[plutus::validator(purpose)]] function is required"in
     let entry_purpose=purpose entry.at (Option.get entry.purpose)in
     c.C.purpose<-Some entry_purpose;
+    (* Prototype + definition merge: a body-less declaration registers
+       the signature; a later compatible definition merges into it
+       (and vice versa).  Conflicting signatures and duplicate
+       definitions still fail. *)
+    let defined=ref[]in
     List.iter(fun f->
-      if M.mem f.name c.functions || M.mem f.name globals.C.vars then fail f.at ("duplicate function "^f.name);
+      if M.mem f.name globals.C.vars then fail f.at ("duplicate function "^f.name);
       let params=List.map(fun(n,t)->n,C.resolve c f.at t)f.params in
-      if List.length params<>List.length(List.sort_uniq String.compare(List.map fst params))then fail f.at "duplicate parameter name";
-      c.functions<-M.add f.name {C.params;result=C.resolve c f.at f.result;ir_name=C.fresh c f.name}c.functions)fns;
+      let named=List.filter(fun(n,_)->n<>"")params in
+      if List.length named<>List.length(List.sort_uniq String.compare(List.map fst named))then fail f.at "duplicate parameter name";
+      let result=C.resolve c f.at f.result in
+      (match M.find_opt f.name c.functions with
+       | None->
+           c.functions<-M.add f.name {C.params;result;ir_name=C.fresh c f.name}c.functions;
+           if f.body<>None then defined:=f.name::!defined
+       | Some sig_->
+           if f.body<>None&&List.mem f.name !defined then fail f.at ("duplicate function definition "^f.name);
+           if sig_.C.result<>result||List.map snd sig_.C.params<>List.map snd params then fail f.at ("conflicting declaration of function "^f.name);
+           if f.body<>None then defined:=f.name::!defined))fns;
     let lower_fn f env return =
       let sig_=M.find f.name c.functions in
       let body=match f.body with Some b->b|None->fail f.at "function declaration needs a definition"in
@@ -271,7 +285,7 @@ let lower_program ~filename ?(check_policy=I.Strict_lengths) (ast:program) =
       let saved_fn=c.C.current_fn in c.C.current_fn<-Some f.name;
       Fun.protect ~finally:(fun()->c.C.current_fn<-saved_fn)
         (fun()->stmt c flow env body (fun env->if sig_.result=C.Unit then return env (I.EUnit f.at) else fail f.at "non-void function may reach its end without returning"))in
-    let helpers=List.filter(fun f->f.purpose=None)fns |> List.map(fun f->
+    let helpers=List.filter(fun f->f.purpose=None&&f.body<>None)fns |> List.map(fun f->
       let sig_=M.find f.name c.functions in
       let params=List.map(fun(n,t)->n,C.fresh c n,t)sig_.params in
       let env=List.fold_left(fun env(n,v,t)->C.bind env n t (I.EVar(v,f.at))(match t with C.View _|C.Const _->false|_->true))globals params in

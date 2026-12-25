@@ -973,6 +973,128 @@ int32_t entry_fn(void){
   unsigned long w = 4000000000u;
   return (int32_t)(v / 7) + (int32_t)(w / 1000000u);
 }|});
+  (* R2 (0.9.2): local positional struct init must advance the
+     implicit sequence (was returning idx: {11,22} wrote 22 into .a
+     and left .b = 0).  Pins positional, designated-then-implicit,
+     positional-then-designated, nested, array-of-struct, global and
+     union forms against clang. *)
+  ("r2_struct_positional_mixed", {|
+struct S { int32_t a; int32_t b; int32_t c; };
+struct N { struct S s; int32_t z; };
+static struct S g = {11, 22, 33};
+int32_t entry_fn(void){
+  struct S s = {11, 22, 33};
+  struct S t = {.b = 5, 6};
+  struct S u = {7, .c = 9};
+  struct N n = {{1, 2, 3}, 4};
+  struct S arr[2] = {{1,2,3},{4,5,6}};
+  union { int32_t w; uint8_t b[4]; } pun = {.w = 0x04030201u};
+  return s.a*100 + s.b*10 + s.c + t.a*10000 + t.b*1000 + t.c*100
+       + u.a*100000 + u.b*1000000 + u.c*10000000
+       + n.s.a*100000000 + n.s.b + n.z*10 + arr[0].b + arr[1].c*1000
+       + g.a + g.b*10 + g.c*100 + (int32_t)pun.b[2];
+}|});
+  (* R2 (0.9.2): typed constant folding through common_int_ty.
+     (4294967295u == -1) is 1 and (-1 < 1u) is 0 under the usual
+     arithmetic conversions; both literal folds and the global
+     initializer fold must agree with clang. *)
+  ("r2_const_fold_mixed_sign", {|
+static int32_t gfold = (4294967295u == -1);
+static int32_t gfold2 = (-1 < 1u);
+int32_t entry_fn(void){
+  int32_t r = 0;
+  if (4294967295u == -1) r += 1000;
+  if (-1 == 4294967295u) r += 100;
+  if (-1 < 1u) r += 10;
+  if (1u > -1) r += 1;
+  if (4294967295u > 0) r += 10000;
+  if (1ULL > -1) r += 100000;
+  if (18446744073709551615ULL == -1) r += 1000000;
+  if ((int32_t)(4294967295u + 1u) == 0) r += 10000000;
+  r += gfold * 100000000;
+  r += (gfold2 == 0) * 1000000000 - 1000000000;
+  return r;
+}|});
+  (* R2 (0.9.2): strncmp with a runtime bound of 0 returns 0 without
+     loading bytes; bounded comparisons stop exactly at n. *)
+  ("r2_strncmp_bound", {|
+static int32_t sgn2(int32_t x){ return x > 0 ? 1 : (x < 0 ? -1 : 0); }
+int32_t entry_fn(void){
+  const char *a = "abc"; const char *b = "xyz";
+  char x[3]; char y[3];
+  x[0]='a'; x[1]=0; x[2]='z'; y[0]='a'; y[1]=0; y[2]='q';
+  int32_t n0 = 0;
+  int32_t r = 0;
+  if (strncmp(a, b, n0)==0) r += 100000;
+  if (strncmp((const char*)0, "a", n0)==0) r += 10000;
+  if (sgn2(strncmp(a, b, 1))<0) r += 1000;
+  if (strncmp(a, b, 0)==0) r += 100;
+  if (sgn2(strncmp(x, y, 3))==0) r += 10;
+  if (sgn2(strncmp(a, b, 100))<0) r += 1;
+  return r;
+}|});
+  (* R2 (0.9.2): struct-by-value arguments/returns across indirect
+     (function-pointer) calls copy through the callee frame. *)
+  ("r2_indirect_struct", {|
+struct Pt { int32_t x; int32_t y; };
+static int32_t sum_pt(struct Pt p){ return p.x*100 + p.y; }
+static struct Pt mkpt(int32_t a, int32_t b){ struct Pt p; p.x=a; p.y=b; return p; }
+int32_t entry_fn(void){
+  int32_t (*fp)(struct Pt) = sum_pt;
+  struct Pt (*fm)(int32_t,int32_t) = mkpt;
+  struct Pt q = fm(5,6);
+  int32_t (*table[2])(struct Pt) = { sum_pt, sum_pt };
+  return fp(mkpt(3,4)) * 10000 + fp(q) + q.x * 1000000 + table[1](q);
+}|});
+  (* R2 (0.9.2): &function yields the function table index, so
+     fn == &fn and assignment through &fn both work. *)
+  ("r2_addr_function", {|
+static int32_t seven(void){ return 7; }
+int32_t entry_fn(void){
+  int32_t (*p)(void) = &seven;
+  int32_t r = 0;
+  if (seven == &seven) r += 100;
+  if (p == &seven) r += 10;
+  if (p == seven) r += 1000;
+  r += p() + seven();
+  return r;
+}|});
+  (* R2 (0.9.2): literal bases/suffixes (hex/octal/binary, u/l/ll/ul/
+     ull in either case and order) tokenize with their values and
+     C99 literal types intact. *)
+  ("r2_literal_suffixes", {|
+int32_t entry_fn(void){
+  int32_t r = 0;
+  if (0xFFu == 255) r += 1;
+  if (077UL == 63) r += 10;
+  if (1ULL == 1) r += 100;
+  if (0u == 0) r += 1000;
+  if (0b1010 == 10) r += 10000;
+  if (017 == 15) r += 100000;
+  if (0X10ul == 16) r += 1000000;
+  if (0B101UL == 5) r += 10000000;
+  if (0xffffffffUL == 4294967295u) r += 100000000;
+  if (10l == 10) r += 1000000000 - 1000000000 + (10LL == 10 ? 1 : 0);
+  return r;
+}|});
+  (* R2 (0.9.2): char/int8_t resolution.  Plain char is signed in
+     this target ABI (legacy-consistent); the explicit signed/
+     unsigned spellings pin their exact representations here. *)
+  ("r2_char_variants", {|
+int32_t entry_fn(void){
+  signed char sc = -1;
+  unsigned char uc = 200;
+  int8_t s8 = (int8_t)200;
+  uint8_t u8 = 200;
+  int32_t r = 0;
+  if (sc < 0) r += 1;
+  if (uc == 200) r += 10;
+  if (s8 < 0) r += 100;
+  if (u8 == 200) r += 1000;
+  if ((int32_t)uc + (int32_t)sc == 199) r += 10000;
+  if ((int32_t)s8 == -56) r += 100000;
+  return r;
+}|});
 ]
 
 let test_cpp_bridge _ =

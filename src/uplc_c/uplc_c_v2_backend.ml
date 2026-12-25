@@ -198,11 +198,34 @@ let common_int_ty ctx a b =
           | _ -> false)
       then u32_ty else i32_ty
 
-let magnitude_ty z =
-  if Z.compare z (Z.of_int (-2147483648)) >= 0 && Z.compare z (Z.of_int 2147483647) <= 0
-  then i32_ty
-  else if Z.sign z >= 0 && Z.compare z (Z.of_string "4294967295") <= 0 then u32_ty
-  else i64_ty
+(* C99 6.4.4.1 literal typing (ILP32 target: int/long = 32-bit,
+   long long = 64-bit): first type in the suffix/base candidate list
+   that fits the (non-negative) literal value. *)
+let lit_ty (z, base, suffix) : ty =
+  let fits_i32 = Z.compare z (Z.of_int 2147483647) <= 0 in
+  let fits_u32 = Z.compare z (Z.of_string "4294967295") <= 0 in
+  let fits_i64 = Z.compare z (Z.of_string "9223372036854775807") <= 0 in
+  let first = function
+    | [] -> u64_ty (* oversized literal: value truncates at use *)
+    | (t, _) :: _ -> t
+  in
+  let pick cands = first (List.filter (fun (_, ok) -> ok) cands) in
+  match suffix with
+  | U_suffix -> pick [ (u32_ty, fits_u32); (u64_ty, true) ]
+  | UL_suffix -> pick [ (u32_ty, fits_u32); (u64_ty, true) ]
+  | ULL_suffix -> u64_ty
+  | L_suffix ->
+      (match base with
+       | Dec -> if fits_i32 then i32_ty else i64_ty
+       | _ -> pick [ (i32_ty, fits_i32); (u32_ty, fits_u32); (i64_ty, fits_i64); (u64_ty, true) ])
+  | LL_suffix ->
+      (match base with
+       | Dec -> i64_ty
+       | _ -> pick [ (i64_ty, fits_i64); (u64_ty, true) ])
+  | No_suffix ->
+      (match base with
+       | Dec -> if fits_i32 then i32_ty else i64_ty
+       | _ -> pick [ (i32_ty, fits_i32); (u32_ty, fits_u32); (i64_ty, fits_i64); (u64_ty, true) ])
 
 (* ---------- AST walkers ---------- *)
 
@@ -334,13 +357,38 @@ and const_infer_ty ctx e =
             | Some r ->
                 let idx = Hashtbl.find ctx.fidx n in
                 Ptr (Fn (r, ctx.funcs.(idx).fi_def.fparams))
-            | None -> fail e.at ("cannot infer type of " ^ n)))
+            | None ->
+                if Hashtbl.mem ctx.enum_consts n then i32_ty
+                else fail e.at ("cannot infer type of " ^ n)))
   | StringLit _ -> Ptr (int_ty 8 false)
-  | IntLit _ -> i32_ty
+  | IntLit (z, base, suffix) -> lit_ty (z, base, suffix)
   | Cast (t, _) -> t
+  | Unary ("!", _) -> i32_ty
+  | Binary (op, a, b) ->
+      if List.mem op [ "==>"; "!="; "<"; "<="; ">"; ">="; "&&"; "||" ] then i32_ty
+      else begin
+        let ta = resolve ctx (const_infer_ty ctx a) and tb = resolve ctx (const_infer_ty ctx b) in
+        match ta, tb with
+        | FloatTy _, _ | _, FloatTy _ -> FloatTy 64
+        | Ptr _, Ptr _ -> i64_ty
+        | Ptr _, _ -> ta
+        | _, Ptr _ -> tb
+        | _ -> common_int_ty ctx ta tb
+      end
+  | Ternary (_, a, b) ->
+      let ta = resolve ctx (const_infer_ty ctx a) and tb = resolve ctx (const_infer_ty ctx b) in
+      (match ta, tb with
+       | (Ptr _) as t, _ -> t
+       | _, ((Ptr _) as t) -> t
+       | FloatTy _, _ | _, FloatTy _ -> FloatTy 64
+       | _ -> common_int_ty ctx ta tb)
+  | Comma (_, b) -> const_infer_ty ctx b
+  | Assign (_, lhs, _) -> const_infer_ty ctx lhs
+  | IncDec (a, _, _) -> const_infer_ty ctx a
   | Unary ("&", inner) -> Ptr (const_infer_ty ctx inner)
   | Unary ("*", p) ->
       (match resolve ctx (const_infer_ty ctx p) with Ptr t -> t | _ -> fail p.at "dereference of non-pointer")
+  | Unary (_, a) -> promote ctx (const_infer_ty ctx a)
   | Index (b, _) ->
       (match resolve ctx (const_infer_ty ctx b) with
        | Array (el, _) -> el
@@ -425,7 +473,7 @@ and has_float_syntax (e : expr) : bool =
 
 and const_eval ctx e =
   match e.node with
-  | IntLit z -> z
+  | IntLit (z, _, _) -> z
   | FloatLit f -> f64_bits_z f
   | StringLit s -> Z.of_int (string_addr ctx s)
   | Name n ->
@@ -465,23 +513,114 @@ and const_eval ctx e =
                    && List.mem op [ "+"; "-"; "*"; "/"; "=="; "!="; "<"; "<="; ">"; ">=" ] ->
            f64_bits_z f
        | _ ->
-      let x = const_eval ctx a and y = const_eval ctx b in
-      (match op with
-       | "+" -> Z.add x y | "-" -> Z.sub x y | "*" -> Z.mul x y
-       | "/" -> if Z.equal y Z.zero then fail e.at "constant division by zero" else Z.div x y
-       | "%" -> if Z.equal y Z.zero then fail e.at "constant division by zero" else Z.rem x y
-       | "<<" -> Z.shift_left x (Z.to_int y)
-       | ">>" -> Z.shift_right x (Z.to_int y)
-       | "|" -> Z.logor x y | "&" -> Z.logand x y | "^" -> Z.logxor x y
-       | "==" -> if Z.equal x y then Z.one else Z.zero
-       | "!=" -> if Z.equal x y then Z.zero else Z.one
-       | "<" -> if Z.compare x y < 0 then Z.one else Z.zero
-       | "<=" -> if Z.compare x y <= 0 then Z.one else Z.zero
-       | ">" -> if Z.compare x y > 0 then Z.one else Z.zero
-       | ">=" -> if Z.compare x y >= 0 then Z.one else Z.zero
-       | "&&" -> if Z.equal x Z.zero || Z.equal y Z.zero then Z.zero else Z.one
-       | "||" -> if Z.equal x Z.zero && Z.equal y Z.zero then Z.zero else Z.one
-       | _ -> fail e.at ("unsupported constant operator " ^ op)))
+      (* Typed folding (C99 6.3.1.8): convert both operands to the
+         common integer type before operating, so mixed signed/
+         unsigned constants fold as C99 specifies ((4294967295u == -1)
+         is 1, (-1 < 1u) is 0).  Shifts convert only the left operand
+         (to its promoted type); the count is used raw, bounded so a
+         hostile literal cannot force an unbounded Z.shift. *)
+      let x0 = const_eval ctx a and y0 = const_eval ctx b in
+      (* Canonical value in [ct] for comparison/arithmetic here.
+         [trunc_z_to_ty] maps 64-bit values to the *signed* i64
+         pattern even for unsigned types (the runtime operand
+         representation); comparisons in this fold must instead see
+         the unsigned mathematical value. *)
+      let canon ct v =
+        match ct with
+        | Int { bits = 64; signed = false; _ } ->
+            let m = Z.of_string "18446744073709551616" in
+            let r = Z.erem v m in
+            if Z.sign r < 0 then Z.add r m else r
+        | _ -> trunc_z_to_ty v ct
+      in
+      let typed =
+        (try
+           let at = resolve ctx (const_infer_ty ctx a)
+           and bt = resolve ctx (const_infer_ty ctx b) in
+           (match at, bt with
+            | Int _, Int _ ->
+                if List.mem op [ "<<"; ">>" ] then
+                  let lt = promote ctx at in
+                  Some (canon lt x0, y0, lt)
+                else if List.mem op [ "&&"; "||" ] then None
+                else
+                  let ct = common_int_ty ctx at bt in
+                  Some (canon ct x0, canon ct y0, ct)
+            | _ -> None)
+         with V2Error _ -> None)
+      in
+      let fold_op x y ct =
+        let trunc v ct = canon ct v in
+        (match op with
+         | "+" -> trunc (Z.add x y) ct | "-" -> trunc (Z.sub x y) ct
+         | "*" -> trunc (Z.mul x y) ct
+         | "/" ->
+             if Z.equal y Z.zero then fail e.at "constant division by zero"
+             else begin
+               let q = Z.div (Z.abs x) (Z.abs y) in
+               trunc (if (Z.sign x < 0) <> (Z.sign y < 0) then Z.neg q else q) ct
+             end
+         | "%" ->
+             if Z.equal y Z.zero then fail e.at "constant division by zero"
+             else begin
+               let q = Z.div (Z.abs x) (Z.abs y) in
+               let q = if (Z.sign x < 0) <> (Z.sign y < 0) then Z.neg q else q in
+               trunc (Z.sub x (Z.mul q y)) ct
+             end
+         | "<<" ->
+             if Z.sign y < 0 || Z.compare y (Z.of_int 4096) > 0 then
+               fail e.at "constant shift count out of range"
+             else trunc (Z.shift_left x (Z.to_int y)) ct
+         | ">>" ->
+             if Z.sign y < 0 || Z.compare y (Z.of_int 4096) > 0 then
+               fail e.at "constant shift count out of range"
+             else trunc (Z.shift_right x (Z.to_int y)) ct
+         | "|" -> trunc (Z.logor x y) ct | "&" -> trunc (Z.logand x y) ct
+         | "^" -> trunc (Z.logxor x y) ct
+         | "==" -> if Z.equal x y then Z.one else Z.zero
+         | "!=" -> if Z.equal x y then Z.zero else Z.one
+         | "<" -> if Z.compare x y < 0 then Z.one else Z.zero
+         | "<=" -> if Z.compare x y <= 0 then Z.one else Z.zero
+         | ">" -> if Z.compare x y > 0 then Z.one else Z.zero
+         | ">=" -> if Z.compare x y >= 0 then Z.one else Z.zero
+         | _ -> fail e.at ("unsupported constant operator " ^ op))
+      in
+      (match typed with
+       | Some (x, y, ct) -> fold_op x y ct
+       | None ->
+           (match op with
+            | "+" -> Z.add x0 y0 | "-" -> Z.sub x0 y0 | "*" -> Z.mul x0 y0
+            | "/" ->
+                if Z.equal y0 Z.zero then fail e.at "constant division by zero"
+                else begin
+                  let q = Z.div (Z.abs x0) (Z.abs y0) in
+                  if (Z.sign x0 < 0) <> (Z.sign y0 < 0) then Z.neg q else q
+                end
+            | "%" ->
+                if Z.equal y0 Z.zero then fail e.at "constant division by zero"
+                else begin
+                  let q = Z.div (Z.abs x0) (Z.abs y0) in
+                  let q = if (Z.sign x0 < 0) <> (Z.sign y0 < 0) then Z.neg q else q in
+                  Z.sub x0 (Z.mul q y0)
+                end
+            | "<<" ->
+                if Z.sign y0 < 0 || Z.compare y0 (Z.of_int 4096) > 0 then
+                  fail e.at "constant shift count out of range"
+                else Z.shift_left x0 (Z.to_int y0)
+            | ">>" ->
+                if Z.sign y0 < 0 || Z.compare y0 (Z.of_int 4096) > 0 then
+                  fail e.at "constant shift count out of range"
+                else Z.shift_right x0 (Z.to_int y0)
+            | "|" -> Z.logor x0 y0 | "&" -> Z.logand x0 y0 | "^" -> Z.logxor x0 y0
+            | "==" -> if Z.equal x0 y0 then Z.one else Z.zero
+            | "!=" -> if Z.equal x0 y0 then Z.zero else Z.one
+            | "<" -> if Z.compare x0 y0 < 0 then Z.one else Z.zero
+            | "<=" -> if Z.compare x0 y0 <= 0 then Z.one else Z.zero
+            | ">" -> if Z.compare x0 y0 > 0 then Z.one else Z.zero
+            | ">=" -> if Z.compare x0 y0 >= 0 then Z.one else Z.zero
+            | "&&" -> if Z.equal x0 Z.zero || Z.equal y0 Z.zero then Z.zero else Z.one
+            | "||" -> if Z.equal x0 Z.zero && Z.equal y0 Z.zero then Z.zero else Z.one
+            | _ -> fail e.at ("unsupported constant operator " ^ op))))
   | Cast (t, a) ->
       let rt = resolve ctx t in
       (match rt with
@@ -997,7 +1136,7 @@ let field_layout ctx ty field at =
 
 let rec infer_ty ctx e =
   match e.node with
-  | IntLit z -> magnitude_ty z
+  | IntLit (z, base, suffix) -> lit_ty (z, base, suffix)
   | FloatLit _ -> FloatTy 64
   | StringLit _ -> Ptr (int_ty 8 false)
   | Name n ->
@@ -1133,7 +1272,12 @@ let rec gen_addr ctx e : U.term * ty =
   | Name n ->
       (match lookup_env ctx n with
        | Some slot -> (slot_addr_term ctx slot, slot.slot_ty)
-       | None -> fail e.at ("unknown variable " ^ n))
+       | None ->
+           (match Hashtbl.find_opt ctx.pctx.fidx n with
+            | Some idx ->
+                let fn = ctx.pctx.funcs.(idx).fi_def in
+                (cint_i idx, Ptr (Fn (fn.fret, fn.fparams)))
+            | None -> fail e.at ("unknown variable " ^ n)))
   | Member (base, field) ->
       let baddr, bty = gen_addr ctx base in
       let fty, off = field_layout ctx bty field e.at in
@@ -1191,7 +1335,7 @@ let rec gen_addr ctx e : U.term * ty =
 
 and gen_expr ctx e : U.term * ty =
   match e.node with
-  | IntLit z -> (cint z, magnitude_ty z)
+  | IntLit (z, base, suffix) -> (cint z, lit_ty (z, base, suffix))
   | FloatLit f -> (cint (f64_bits_z f), FloatTy 64)
   | StringLit s -> (cint_i (string_addr ctx.pctx s), Ptr (int_ty 8 false))
   | Name n ->
@@ -1595,7 +1739,7 @@ and binop_gen (ctx : gctx) op (a : expr) (b : expr) at =
     match op, a.node, b.node with
     | ">>",
       Binary ("*", { node = Cast (t1, x); _ }, { node = Cast (t2, y); _ }),
-      IntLit z
+      IntLit (z, _, _)
       when Z.equal z (Z.of_int 16) && is64 t1 && is64 t2 ->
         let xv, _ = gen_expr ctx x in
         let yv, _ = gen_expr ctx y in
@@ -1666,14 +1810,18 @@ and assign_gen ctx op lhs rhs at =
    (depth log2 #funcs, one pair_case helper call per level on every
    direct call).  Ranges must be powers of 4 (see [table_span]); the
    table is padded with dummy closures to a perfect 4-ary tree. *)
+(* Default 4 (the documented design above): an 8-ary table node is a
+   Constr 0 with 8 lambda fields, indistinguishable in shape from the
+   8-slot doom-host entry Constr 0, which confused entry-shape
+   inspection.  The env override remains for A/B measurements. *)
 let table_arity =
   match Sys.getenv_opt "UPLCC_V2_TABLE_ARITY" with
   | Some s -> (
       try
         let n = int_of_string s in
-        if n >= 2 && n <= 16 && n land (n - 1) = 0 then n else 8
+        if n >= 2 && n <= 16 && n land (n - 1) = 0 then n else 4
       with _ -> 4)
-  | None -> 8
+  | None -> 4
 
 let table_span n =
   let rec go p = if p >= n then p else go (p * table_arity) in
@@ -1826,11 +1974,11 @@ let rec call_gen ctx callee args at =
       builtin_call_gen ctx fname args at
   | _ ->
       let fv, fty = gen_expr ctx callee in
-      let ret_ty =
+      let ret_ty, param_tys =
         match resolved_ty ctx fty with
-        | Ptr (Fn (ret, _)) -> ret
-        | Fn (ret, _) -> ret
-        | _ -> i32_ty
+        | Ptr (Fn (ret, ps)) -> (ret, List.map snd ps)
+        | Fn (ret, ps) -> (ret, List.map snd ps)
+        | _ -> (i32_ty, [])
       in
       let body =
         bind fv (fun iv ->
@@ -1838,9 +1986,37 @@ let rec call_gen ctx callee args at =
             let arg_vars = List.map (fun (vn, _, _) -> var vn) bound in
             let fb_callee = sub_int (var ctx.fb) (cint_i pctx.max_frame) in
             bind fb_callee (fun fbc ->
+              (* Twin of direct_call's struct-argument MemCopy: param
+                 offsets are a pure function of the parameter type
+                 list (build_pctx lays them out sequentially from 0),
+                 so the callee's declared Fn type determines them
+                 even though the target is only known at runtime. *)
+              let offsets =
+                let off = ref 0 in
+                List.map
+                  (fun pty ->
+                    let sz, al = size_align pctx pty in
+                    off := align_up !off al;
+                    let o = !off in
+                    off := o + sz;
+                    o)
+                  param_tys
+              in
+              let pairs =
+                filter_map2
+                  (fun (vn, vt, _ae) (off, pty) ->
+                    match resolved_ty ctx pty, resolved_ty ctx vt with
+                    | (Struct _ | Union _), (Struct _ | Union _) ->
+                        Some (capp U.MemCopy
+                                [ add_int fbc (cint_i off); var vn;
+                                  cint_i (ty_size pctx pty) ])
+                    | _ -> None)
+                  bound (List.combine offsets param_tys)
+              in
+              let copy_term = List.fold_left (fun acc c -> seq acc c) cunit pairs in
               let all_args = var ctx.table :: fbc :: pad_args ctx arg_vars in
               let fterm = dispatch_dyn ctx (var ctx.table) 0 (table_span nfuncs) iv all_args in
-              extract_result fterm)))
+              seq copy_term (extract_result fterm))))
       in
       (body, ret_ty)
 
@@ -2000,15 +2176,21 @@ and builtin_call_gen ctx fname args at =
              let recn = fresh "screc" and i = fresh "sci" in
              let ba = capp U.MemLoadU8 [ add_int a (var i) ] in
              let bb = capp U.MemLoadU8 [ add_int b (var i) ] in
-             let body =
+             (* Bound check first: strncmp(..., 0) must return 0
+                without loading any byte, and byte i is loaded only
+                when i < n (exact per-load count, never past n). *)
+             let compare =
                bind ba (fun x ->
                  bind bb (fun y ->
                    let d = sub_int x y in
                    ite (is_zero_bool d)
                      (ite (is_zero_bool x) czero
-                        (ite (if bounded then lt_int (add_int (var i) cone) n else capp U.EqualsInteger [ czero; czero ])
-                           (U.Apply (var recn, add_int (var i) cone)) czero))
+                        (U.Apply (var recn, add_int (var i) cone)))
                      d))
+             in
+             let body =
+               if bounded then ite (lt_int (var i) n) compare czero
+               else compare
              in
              U.Apply (z_comb (), U.Lambda (recn, U.Lambda (i, body))) |> fun t ->
              U.Apply (t, czero)))), i32_ty)
@@ -2146,7 +2328,7 @@ let rec write_init_term ctx addr_term ty e =
                      | None -> fail v.at ("no field " ^ fname))
                 | None ->
                     if idx >= List.length fields then fail v.at "too many struct initializers";
-                    let (n, t, o) = List.nth fields idx in (n, t, o, idx)
+                    let (n, t, o) = List.nth fields idx in (n, t, o, idx + 1)
               in
               let (_, fty, off, next_idx) = field in
               let faddr = if off = 0 then av else add_int av (cint_i off) in
@@ -2750,7 +2932,7 @@ let lower_pc_mode ctx0 body =
           flatten_stmt env1 step_b { break_tgt = Some succ; cont_tgt = Some step_b } body
         in
         let cond_e =
-          match cond with Some c -> c | None -> { node = IntLit Z.one; at = s.at }
+          match cond with Some c -> c | None -> { node = IntLit (Z.one, Dec, No_suffix); at = s.at }
         in
         set_block hdr [] (PBranch (cond_e, body_b, succ)) env1;
         (match init with
