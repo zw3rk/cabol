@@ -9341,7 +9341,13 @@ let rec replay_value_validation_failures_named ~section ~name boundary
         replay_vector_validation_failures ~section ~name boundary replay_row
     | "map" ->
         replay_map_validation_failures ~section ~name boundary replay_row
-    | _ -> []
+    | "unit" -> []
+    | _ ->
+        (* Unknown boundary kind: never silently skip payload validation.
+           "unknown" (boundary_kind's fallback for unrecognized compact
+           types) and any forged kind fail closed here; nested vector/map
+           element boundaries recurse through this same match. *)
+        [ fail "official-proof-runner-replay-unknown-boundary-kind" ]
 
 and replay_vector_validation_failures ~section ~name boundary replay_row =
   let fail code = replay_failure ~section ~name code in
@@ -10333,6 +10339,8 @@ let replay_transcript_value_fields_equal left right =
    fail the input through the standing evidence validation — and the
    returned flags record which semantic checks actually ran. *)
 let replay_transcript_program_failures ?(ledger_v9 = false)
+    ?(expected_key_unverifiable = false)
+    ?(expected_claimed_unverifiable = false)
     ~(fail : string -> string -> string)
     ~map_name (program : (Transcript_repr.op list, string) result)
     ~expected_cell:(expected_cell : Transcript_repr.aligned_value option)
@@ -10402,7 +10410,13 @@ let replay_transcript_program_failures ?(ledger_v9 = false)
                       fail map_name
                         "official-proof-runner-replay-transcript-ops-key-mismatch";
                     ]
-                | _ -> []
+                | Some _ -> []
+                | None when expected_key_unverifiable ->
+                    [
+                      fail map_name
+                        "official-proof-runner-replay-transcript-ops-key-unverifiable";
+                    ]
+                | None -> []
               in
               let claim_checked = Option.is_some expected_claimed in
               let claimed_failures =
@@ -10414,7 +10428,17 @@ let replay_transcript_program_failures ?(ledger_v9 = false)
                       fail map_name
                         "official-proof-runner-replay-transcript-ops-claimed-value-mismatch";
                     ]
-                | _ -> []
+                | Some _ -> []
+                | None when expected_claimed_unverifiable ->
+                    (* Standing checks passed but the selected-value
+                       boundary has no transcript alignment (non-scalar or
+                       unknown kind): fail closed instead of silently
+                       skipping claimed-value verification. *)
+                    [
+                      fail map_name
+                        "official-proof-runner-replay-transcript-ops-claimed-value-unverifiable";
+                    ]
+                | None -> []
               in
               ( (Some claimed, key_checked, claim_checked),
                 cell_failures @ key_failures @ claimed_failures ))
@@ -10785,6 +10809,27 @@ let replay_map_lookup_evidence_validation ?midnight_abi ~proof_semantic_spoofed
                replay_transcript_aligned_value boundary payload
            | _ -> None
          in
+         (* Prerequisite-clean but alignment-less key/claimed boundaries
+            (non-scalar or unknown boundary kinds) are unverifiable: the
+            claimed-program check must fail closed on them rather than
+            report an unchecked status. When prerequisites are unclean the
+            standing failures already fail the row and the skip is sound. *)
+         let transcript_key_unverifiable =
+           (match
+              (selected_key_row, selected_key_boundary, selected_key_failures)
+            with
+           | Some _, Some _, [] -> expected_transcript_key = None
+           | _ -> false)
+         in
+         let transcript_claimed_unverifiable =
+           (match
+              ( selected_value_boundary,
+                selected_value_payload,
+                selected_value_failures )
+            with
+           | Some _, Some _, [] -> expected_transcript_claimed = None
+           | _ -> false)
+         in
          let transcript_row_failures, transcript_ops_status =
            match claimed_program with
            | None -> ([], "absent")
@@ -10795,7 +10840,10 @@ let replay_map_lookup_evidence_validation ?midnight_abi ~proof_semantic_spoofed
                        Option.map Transcript_repr.field_index_value
                          (replay_ledger_map_cell_index ~midnight_abi:abi ~map_name))
                  in
-                 replay_transcript_program_failures ~ledger_v9 ~fail
+                 replay_transcript_program_failures ~ledger_v9
+                   ~expected_key_unverifiable:transcript_key_unverifiable
+                   ~expected_claimed_unverifiable:transcript_claimed_unverifiable
+                   ~fail
                    ~map_name program ~expected_cell
                    ~expected_key:expected_transcript_key
                    ~expected_claimed:expected_transcript_claimed

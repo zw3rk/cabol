@@ -18,6 +18,11 @@ val publish_prepared : ?on_diagnostic:(string -> unit) ->
     Validates the same ABI/exec matrix and exact provable-circuit source set.
     [ir_sources] contains native serializer JSON, never prebuilt keys. *)
 
-val with_publication_signals_blocked : (unit -> 'a) -> 'a
+val with_publication_signals_blocked : ?on_diagnostic:(string -> unit) -> ?is_committed:(unit -> bool) -> (unit -> 'a) -> 'a
 (** Internal publication critical section, exposed for deterministic signal
-    regression tests. Restores the caller's mask on success and exception. *)
+    regression tests. Restores the caller's mask on success and exception.
+    If [is_committed] holds when the mask restore delivers a pending
+    deadline after the action succeeded, the deadline is swallowed and
+    reported through [on_diagnostic] instead: the bundle already committed,
+    so the call succeeds with a diagnostic rather than failing after
+    publication. *)

@@ -41,15 +41,36 @@ let rec ensure_parent path=
    let parent=Filename.dirname path in
    if parent<>path then ensure_parent parent;
    try Unix.mkdir path 0o755 with Unix.Unix_error(Unix.EEXIST,_,_)->())
-let with_publication_signals_blocked action=
+let with_publication_signals_blocked ?(on_diagnostic=fun _->()) ?is_committed action=
  let previous=Unix.sigprocmask Unix.SIG_BLOCK [Sys.sigint;Sys.sigterm;Sys.sigalrm] in
  (* Restoring the mask can deliver the caller's raising deadline handler. Keep
-    that exception intact; Fun.protect would wrap it in Finally_raised. *)
+    that exception intact; Fun.protect would wrap it in Finally_raised.
+    Post-commit exception (Owner Ruling, SIGALRM): if the publication already
+    committed before the mask restore delivers a pending deadline, the bundle
+    is published and must be reported as success-with-diagnostic, never as a
+    failure after commit. Pre-commit exceptions keep their identity. *)
+ let committed () = match is_committed with Some f -> f () | None -> false in
  match action() with
- | value->ignore(Unix.sigprocmask Unix.SIG_SETMASK previous);value
+ | value->
+   (try ignore(Unix.sigprocmask Unix.SIG_SETMASK previous)
+    with _ when committed() ->
+      on_diagnostic "compile deadline fired after atomic publication; bundle already committed, reporting success with diagnostic";
+      (* The delivered deadline already fired; re-asserting the caller's
+         mask cannot re-deliver it and leaves the mask restored. *)
+      (try ignore(Unix.sigprocmask Unix.SIG_SETMASK previous) with _ -> ()));
+   value
  | exception error->
    let trace=Printexc.get_raw_backtrace() in
-   ignore(Unix.sigprocmask Unix.SIG_SETMASK previous);
+   (try ignore(Unix.sigprocmask Unix.SIG_SETMASK previous)
+    with _ when committed() ->
+      on_diagnostic "compile deadline fired after atomic publication; bundle already committed, reporting success with diagnostic");
+   (* An exception raised by the action itself keeps its identity even
+      post-commit (no result value exists to succeed with); the publication
+      action runs nothing after setting its commit flag, so the reachable
+      post-commit deadline delivery is the mask restore in the value branch
+      above, which succeeds with a diagnostic. *)
+   if committed() then
+     on_diagnostic "exception after atomic publication; bundle already committed";
    Printexc.raise_with_backtrace error trace
 let publish_prepared ?(on_diagnostic=fun _->()) ~abi_text ~exec_ir_text ~ir_sources
     ~(toolchain:Direct_toolchain.resolved) ~source_digest ~output_dir ()=guard(fun()->
@@ -144,7 +165,8 @@ let publish_prepared ?(on_diagnostic=fun _->()) ~abi_text ~exec_ir_text ~ir_sour
    Unix.symlink(Filename.basename stage)link;
    (* The sole publication point. Existing generation remains usable on every
       failure before rename, including interrupts and missing tool output. *)
-   with_publication_signals_blocked(fun()->Unix.rename link dest;published:=true);
+   with_publication_signals_blocked ~on_diagnostic ~is_committed:(fun () -> !published)
+     (fun()->Unix.rename link dest;published:=true);
    (* Post-commit: the bundle is already published, so a parent-dir fsync
       failure must not be reported as an uncommitted Error. Best-effort
       sync only; durability of the rename itself is the caller's OS. *)

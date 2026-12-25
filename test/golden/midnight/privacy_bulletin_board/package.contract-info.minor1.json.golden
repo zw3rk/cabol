@@ -9,12 +9,12 @@
     "irMinorVersion": 1
   },
   "entrypoint": "contract/index.js",
-  "entrypointDigestSha256": "4891bf9de55b877c1a16c866a46b713c3243970dae4b7f84ee05f436288f6818",
+  "entrypointDigestSha256": "7fa9a0a974a36eb91ac6558230f0aded1e04217d8945fc357e1c7403f6117b56",
   "execIrDigestSha256": "d8c2d37c029116a7b99613ee6dcd23a598badb00823b9d47b26cb55f5f4389d0",
   "executor": {
     "name": "cabol-compact-executor",
     "version": "0.1.0",
-    "digestSha256": "80d5ee967ced0c9d8c55f61e5a044f72d23d99e300fdbc3c0cff34e30f4be8f8"
+    "digestSha256": "b9702f975afa82899654b5f1733f32c4921f24c00c77b5ceadc4b11c6df2dd05"
   },
   "circuits": [
     {

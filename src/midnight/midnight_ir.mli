@@ -249,21 +249,15 @@ val compact_type_of_storage_description :
 val has_elementary_shape : Cabol_common.Ast.data_description -> bool
 type zkir_v3_type =
   | V3Native
-  | V3Bool
-  | V3Byte
   | V3Bytes of int
   | V3JubjubPoint
   | V3JubjubScalar
-  | V3K256Point
-  | V3K256Base
-  | V3K256Scalar
-  | V3R1Point
-  | V3R1Base
-  | V3R1Scalar
-  | V3Curve25519Point
-  | V3Curve25519Base
-  | V3Curve25519Scalar
+  | V3Secp256k1Point
+  | V3Secp256k1Base
+  | V3Secp256k1Scalar
+val zkir_v3_wire_discriminants : (zkir_v3_type * int) list
 val zkir_v3_type_to_string : zkir_v3_type -> string
+val zkir_v3_wire_byte_of_string : string -> int option
 val zkir_v3_encoded_len : zkir_v3_type -> int
 val zkir_v3_type_of_compact_type : string -> zkir_v3_type option
 val zkir_v3_serde_json : zkir_v3_type -> Yojson.Safe.t

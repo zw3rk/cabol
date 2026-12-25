@@ -169,6 +169,26 @@ let test_cli_positive _ =
   in
   assert_equal ~msg:("membership check: " ^ stderr) ~printer:string_of_int 0 code
 
+(* 0.9.2 R2 membership-fusion identity: the find side over the input asset
+   column and the count side over the output asset column both used to
+   carry vkey "asset", so `(inputs ? y) < #outputs` fused into a cross-list
+   membership (found-in-inputs compared against the output count). The
+   fused identity is now collection-qualified and structural: the
+   cross-list shape is refused with KARD-E1027, while the same-list asset
+   membership still compiles. *)
+let test_membership_fusion_cross_list _ =
+  let d =
+    compile_error
+      ~path:"membership-cross-list-asset.karda"
+      (wrap_expr "(((tx.in.asset . (own;own)) ? 1) < #(tx.out.asset . (own;own)))")
+  in
+  assert_equal ~msg:"cross-list asset membership: code" ~printer:Fun.id
+    "KARD-E1027" d.D.code;
+  compiles ~label:"membership-same-list-asset"
+    (wrap_expr "(((tx.out.asset . (own;own)) ? 1) < #(tx.out.asset . (own;own)))");
+  compiles ~label:"membership-same-list-input-asset"
+    (wrap_expr "(((tx.in.asset . (own;own)) ? 1) < #(tx.in.asset . (own;own)))")
+
 let suite =
   "w0_karda_guardrails"
   >::: [ "sql-words-every-case" >:: test_sql_words;
@@ -178,6 +198,7 @@ let suite =
          "k-spellings-compile" >:: test_k_spellings_compile;
          "path-segments-are-fields" >:: test_path_segments_are_fields;
          "drift-tokens" >:: test_drift_tokens_do_not_parse;
+         "membership-fusion-cross-list" >:: test_membership_fusion_cross_list;
          "cli-refusals" >:: test_cli_refusals;
          "cli-positive" >:: test_cli_positive ]
 

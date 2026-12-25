@@ -2136,7 +2136,16 @@ and elab_dyad ?(mt = false) cx v a b sp : kv =
           if not (IR.is_bytes_like pt && IR.is_bytes_like tt) then
             err "KARD-E1020" sp "an asset is addressed by (policy; token) bytes";
           let pe = atomize cx sp pe pt and te = atomize cx sp te tt in
-          KV { vc = c; ve = VAsset (pe, te); vpreds = []; vkey = "asset" }
+          (* Collection-qualified vkey: bare "asset" collided across
+             TxInputs/TxOutputs in the membership-fusion identity. *)
+          let key =
+            match c with
+            | IR.TxInputs -> "in.asset"
+            | IR.TxOutputs -> "out.asset"
+            | IR.TxRefInputs -> "ref.asset"
+            | _ -> "asset:" ^ collection_shape c
+          in
+          KV { vc = c; ve = VAsset (pe, te); vpreds = []; vkey = key }
       | KAssetCol _, _ -> err "KARD-E1026" sp "the asset column is applied to a (policy; token) pair"
       | KTxPath [ "mint" ], List ([ pol; tok ], _) ->
           (* [tx.mint . (pol;tok)]: the minted quantity (missing = 0). *)
@@ -2262,6 +2271,88 @@ and fence_of sp bound verb ~bound_left : IR.time_fence =
       err "KARD-E1021" sp
         "the validity lower bound is only comparable as `tx.valid.from >= d` or `> d`"
 
+and expr_shape_with : (string * string) option -> IR.expr -> string =
+  fun bound ->
+   let rec go : IR.expr -> string = function
+    | IR.EInt (z, _) -> "i" ^ Z.to_string z
+    | IR.EBytes (b, _) ->
+        let buf = Buffer.create (Bytes.length b * 2) in
+        Bytes.iter (fun ch -> Printf.bprintf buf "%02x" (Char.code ch)) b;
+        "b" ^ Buffer.contents buf
+    | IR.EBool (v, _) -> "t" ^ string_of_bool v
+    | IR.EUnit _ -> "u"
+    | IR.EVar (v, _) -> (
+        match bound with
+        | Some (name, _) when name = v -> "$elem"
+        | _ -> "v" ^ v)
+    | IR.ELet (v, _, e1, e2, _) ->
+        "let(" ^ v ^ "," ^ go e1 ^ "," ^ go e2 ^ ")"
+    | IR.ECall (f, args, _) ->
+        "call(" ^ f ^ "," ^ String.concat "," (List.map go args) ^ ")"
+    | IR.EUnop (op, e, _) -> "un" ^ string_of_int (Obj.magic op : int) ^ "(" ^ go e ^ ")"
+    | IR.EBinop (op, a, b, _) ->
+        "bin" ^ string_of_int (Obj.magic op : int) ^ "(" ^ go a ^ "," ^ go b ^ ")"
+    | IR.ETernop (op, a, b, c, _) ->
+        "ter" ^ string_of_int (Obj.magic op : int) ^ "(" ^ go a ^ "," ^ go b ^ "," ^ go c ^ ")"
+    | IR.EIf (a, b, c, _) -> "if(" ^ go a ^ "," ^ go b ^ "," ^ go c ^ ")"
+    | IR.EProject (e, i, _) -> "proj" ^ string_of_int i ^ "(" ^ go e ^ ")"
+    | IR.EListCons (a, b, _) -> "cons(" ^ go a ^ "," ^ go b ^ ")"
+    | IR.EListRev (e, _) -> "rev(" ^ go e ^ ")"
+    | IR.EListAt (a, b, _) -> "at(" ^ go a ^ "," ^ go b ^ ")"
+    | IR.EMakeRecord (_, es, _) -> "rec(" ^ String.concat "," (List.map go es) ^ ")"
+    | IR.EMakeVariant (_, i, es, _) ->
+        "var" ^ string_of_int i ^ "(" ^ String.concat "," (List.map go es) ^ ")"
+    | _ -> "x"
+  in
+  go
+
+and expr_shape e = expr_shape_with None e
+
+and collection_shape : IR.collection -> string = function
+  | IR.TxInputs -> "in"
+  | IR.TxRefInputs -> "ref"
+  | IR.TxOutputs -> "out"
+  | IR.TxSignatories -> "sigs"
+  | IR.TxMintFlattened -> "mint"
+  | IR.TxWithdrawals -> "wdrl"
+  | IR.TxCerts -> "certs"
+  | IR.TxVotes -> "votes"
+  | IR.TxProposals -> "props"
+  | IR.TxRedeemers -> "redeemers"
+  | IR.TxDatums -> "datums"
+  | IR.UserList e -> "user(" ^ expr_shape e ^ ")"
+
+and velem_shape : velem -> string = function
+  | VCol c -> "col" ^ string_of_int (Obj.magic c : int)
+  | VAsset (a, b) -> "asset(" ^ expr_shape a ^ "," ^ expr_shape b ^ ")"
+  | VLit (e, _) -> "lit(" ^ expr_shape e ^ ")"
+  | VBin (op, a, b, _) ->
+      "bin" ^ string_of_int (Obj.magic op : int) ^ "(" ^ velem_shape a ^ "," ^ velem_shape b ^ ")"
+  | VNot (a, _) -> "not(" ^ velem_shape a ^ ")"
+  | VPays (kind, e, _) ->
+      "pays(" ^ (match kind with `Pkh -> "pkh" | `Script -> "script") ^ "," ^ expr_shape e ^ ")"
+  | VDecode (_, a, _) -> "decode(" ^ velem_shape a ^ ")"
+  | VMap (inner, var, _, body, _) ->
+      "map(" ^ velem_shape inner ^ "," ^ expr_shape_with (Some (var, var)) body ^ ")"
+
+and velem_is_derived : velem -> bool = function
+  | VCol _ | VAsset _ | VLit _ -> false
+  | VBin _ | VNot _ | VPays _ | VDecode _ | VMap _ -> true
+
+(* Membership fusion identity: `(xs ? y) < #xs` may fuse the find and the
+   count into one exists-fold only when both sides denote the SAME vector:
+   same collection, same column (vkey, collection-qualified at creation),
+   same element expression (span-insensitive shape), both unmasked.
+   A derived (elementwise) side fuses with its plain base side because
+   derivations preserve length; two derived sides must shape-match.
+   The old vkey-string-only compare fused e.g. input-asset with
+   output-asset vectors (both vkey "asset") into a cross-list membership. *)
+and membership_fusion_ok (a : vec) (b : vec) =
+  a.vpreds = [] && b.vpreds = [] && a.vkey <> "" && String.equal a.vkey b.vkey
+  && String.equal (collection_shape a.vc) (collection_shape b.vc)
+  && (String.equal (velem_shape a.ve) (velem_shape b.ve)
+      || velem_is_derived a.ve <> velem_is_derived b.ve)
+
 and elab_arith ~mt:_ cx v a b sp : kv =
   let ka = elab cx a and kb = elab cx b in
   (* A dictionary / variant literal beside a typed scalar takes its type:
@@ -2281,7 +2372,7 @@ and elab_arith ~mt:_ cx v a b sp : kv =
   | KBound _, _ | _, KBound _ ->
       err "KARD-E1021" sp "a validity bound compares only with an integer time"
   | KFind (vc, y, _), KCount c | KCount c, KFind (vc, y, _) ->
-      if c.vkey = "" || c.vkey <> vc.vkey || c.vpreds <> [] || vc.vpreds <> [] then
+      if not (membership_fusion_ok vc c) then
         err "KARD-E1027" sp
           "membership is `(xs ? y) < #xs` over the same unmasked vector";
       let find_left = (match ka with KFind _ -> true | _ -> false) in
@@ -2299,13 +2390,19 @@ and elab_arith ~mt:_ cx v a b sp : kv =
       err "KARD-E1027" sp "`xs ? y` is only usable as `(xs ? y) < #xs`"
   | KListFind lf, KListCount lc | KListCount lc, KListFind lf ->
       (* List membership is `(xs ? y) < #xs`, lowered to [EListMem]. The
-         count side only contributes the comparison direction; when both
-         sides name their list the names must agree. *)
+         count side only contributes the comparison direction; identity is
+         structural now, not name-only: named sides must agree AND the
+         list expressions must shape-match (span-insensitive), so an
+         unnamed/computed side can no longer silently fuse with a
+         different list. *)
       (match (lf.lf_name, lc.lc_name) with
       | Some n1, Some n2 when n1 <> n2 ->
           err "KARD-E1027" sp
             (Printf.sprintf "membership is `(xs ? y) < #xs` over the same list, got `%s` and `%s`" n1 n2)
       | _ -> ());
+      if not (String.equal (expr_shape lf.lf_expr) (expr_shape lc.lc_expr)) then
+        err "KARD-E1027" sp
+          "membership is `(xs ? y) < #xs` over the same list";
       let find_left = (match ka with KListFind _ -> true | _ -> false) in
       let present =
         match (find_left, v) with

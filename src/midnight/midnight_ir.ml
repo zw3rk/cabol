@@ -402,19 +402,30 @@ let compact_keywords =
        must escape to "as_" like every other keyword. *)
     "as";
     "assert";
+    "boolean";
+    "byte";
+    "bytes";
     "circuit";
     "const";
     "constructor";
     "disclose";
     "else";
+    "enum";
     "export";
     "false";
+    "field";
     "for";
+    "from";
     "if";
     "import";
     "ledger";
+    "pure";
     "return";
+    "struct";
     "true";
+    "type";
+    "uint";
+    "vector";
     "witness";
   ]
 
@@ -443,6 +454,15 @@ let compact_name_of_identifier id =
    depend on [cabol.cps], so the scan is local. The former impl
    returned only the first parenthesised count ([X(3)X] = 3) or the
    leading run ([9X9] = 1). [None] when no position is counted. *)
+(* Saturating addition for picture widths: a repeat count near max_int
+   (e.g. X(max_int)X) must saturate at max_int, never wrap to a negative
+   width that would render as Bytes<negative>. Declaration validation
+   rejects the saturated shape with MIDNIGHT-TYPE-008. *)
+let sat_add_int a b =
+  if a > 0 && b > max_int - a then max_int
+  else if a < 0 && b < min_int - a then min_int
+  else a + b
+
 let pic_width pic =
   let up = String.uppercase_ascii pic in
   let n = String.length up in
@@ -466,10 +486,12 @@ let pic_width pic =
               | Some k when k > 0 -> k
               | _ -> 1
             in
-            let acc = if prev_counted then acc + (reps - 1) else acc in
+            let acc =
+              if prev_counted then sat_add_int acc (reps - 1) else acc
+            in
             scan (min n (close + 1)) false acc
       end
-      else if is_position c then scan (i + 1) true (acc + 1)
+      else if is_position c then scan (i + 1) true (sat_add_int acc 1)
       else scan (i + 1) false acc
   in
   let count = scan 0 false 0 in
@@ -542,59 +564,70 @@ let has_elementary_shape (desc : data_description) =
    exit_perform_cycle_diagnostic below and their lowering call sites).
    The v3 emitter lists them as explicit non-goals, not lowering
    candidates. *)
+(* Single source of truth for the ZKIR v3 IrType wire vocabulary: exactly
+   the seven upstream discriminants (midnight-ledger zkir-v3 ir_types) in
+   declaration order, with their serde spellings. Zkir_binary_emit derives
+   its discriminant bytes from [zkir_v3_wire_byte_of_string] /
+   [zkir_v3_type_to_string] here instead of keeping a second table.
+   Boolean has no v3 IrType: a CABOL Boolean boundary rides the native
+   scalar wire (Scalar<BLS12-381>), never a "Bool" wire type the binary
+   serializer would reject as unknown-ir-type. [V3Bytes n] carries any
+   byte width for the JSON candidate vocabulary (e.g. Bytes<64> board
+   messages); the binary discriminant table contains only Bytes<32>,
+   and [zkir_v3_wire_byte_of_string] refuses every other width
+   fail-closed at the binary layer. *)
 type zkir_v3_type =
   | V3Native
-  | V3Bool
-  | V3Byte
   | V3Bytes of int
   | V3JubjubPoint
   | V3JubjubScalar
-  | V3K256Point
-  | V3K256Base
-  | V3K256Scalar
-  | V3R1Point
-  | V3R1Base
-  | V3R1Scalar
-  | V3Curve25519Point
-  | V3Curve25519Base
-  | V3Curve25519Scalar
+  | V3Secp256k1Point
+  | V3Secp256k1Base
+  | V3Secp256k1Scalar
+
+let zkir_v3_wire_discriminants =
+  [
+    (V3Native, 0);
+    (V3Bytes 32, 1);
+    (V3JubjubPoint, 2);
+    (V3JubjubScalar, 3);
+    (V3Secp256k1Point, 4);
+    (V3Secp256k1Base, 5);
+    (V3Secp256k1Scalar, 6);
+  ]
 
 let zkir_v3_type_to_string = function
   | V3Native -> "Scalar<BLS12-381>"
-  | V3Bool -> "Bool"
-  | V3Byte -> "Byte"
   | V3Bytes n -> Printf.sprintf "Bytes<%d>" n
-  | V3JubjubPoint -> "Point<JubJub>"
-  | V3JubjubScalar -> "Scalar<JubJub>"
-  | V3K256Point -> "Point<K256>"
-  | V3K256Base -> "Base<K256>"
-  | V3K256Scalar -> "Scalar<K256>"
-  | V3R1Point -> "Point<R1>"
-  | V3R1Base -> "Base<R1>"
-  | V3R1Scalar -> "Scalar<R1>"
-  | V3Curve25519Point -> "Point<Curve25519>"
-  | V3Curve25519Base -> "Base<Curve25519>"
-  | V3Curve25519Scalar -> "Scalar<Curve25519>"
+  | V3JubjubPoint -> "Point<Jubjub>"
+  | V3JubjubScalar -> "Scalar<Jubjub>"
+  | V3Secp256k1Point -> "Point<Secp256k1>"
+  | V3Secp256k1Base -> "Base<Secp256k1>"
+  | V3Secp256k1Scalar -> "Scalar<Secp256k1>"
+
+let zkir_v3_wire_byte_of_string s =
+  List.find_opt
+    (fun (t, _) -> String.equal (zkir_v3_type_to_string t) s)
+    zkir_v3_wire_discriminants
+  |> Option.map snd
 
 let zkir_v3_encoded_len = function
-  | V3Native | V3Bool | V3Byte | V3JubjubScalar -> 1
+  | V3Native | V3JubjubScalar -> 1
   | V3Bytes n -> Field_policy.field_elements_for_bytes n
-  | V3JubjubPoint | V3K256Scalar | V3R1Scalar | V3Curve25519Scalar -> 2
-  | V3K256Base | V3R1Base | V3Curve25519Base -> 4
-  | V3K256Point | V3R1Point -> 4
-  | V3Curve25519Point -> 5
+  | V3JubjubPoint | V3Secp256k1Scalar -> 2
+  | V3Secp256k1Base -> 4
+  | V3Secp256k1Point -> 4
 
 let zkir_v3_type_of_compact_type compact_type =
-  if compact_type = "Field" then Some V3Native
-  else if compact_type = "Boolean" then Some V3Bool
-  else if compact_type = "Uint<64>" then Some V3Native
-  else
-    let len = String.length compact_type in
-    if len >= 8 && String.sub compact_type 0 6 = "Bytes<" && compact_type.[len - 1] = '>' then
-      match int_of_string_opt (String.sub compact_type 6 (len - 7)) with
-      | Some n when n >= 0 -> Some (V3Bytes n)
-      | _ -> None
-    else None
+  match compact_type with
+  | "Field" | "Boolean" | "Uint<64>" -> Some V3Native
+  | _ ->
+      let len = String.length compact_type in
+      if len >= 8 && String.sub compact_type 0 6 = "Bytes<" && compact_type.[len - 1] = '>' then
+        (match int_of_string_opt (String.sub compact_type 6 (len - 7)) with
+         | Some n when n >= 0 -> Some (V3Bytes n)
+         | _ -> None)
+      else None
 
 let zkir_v3_serde_json v3type = `String (zkir_v3_type_to_string v3type)
 
@@ -603,7 +636,7 @@ let zkir_v3_serde_json v3type = `String (zkir_v3_type_to_string v3type)
    Vector/Map keys are rejected. *)
 let validate_map_key_for_ledger_v9 compact_key_type =
   match zkir_v3_type_of_compact_type compact_key_type with
-  | Some (V3Native | V3Bool | V3Byte | V3Bytes _) -> Ok ()
+  | Some (V3Native | V3Bytes _) -> Ok ()
   | Some _ -> Error ("ledger-v9 map key not encodable as MapKey: " ^ compact_key_type)
   | None ->
       if String.length compact_key_type >= 7 && String.sub compact_key_type 0 7 = "Vector<" then
@@ -965,6 +998,14 @@ let declarations_under_group_operand declarations = function
   | OpArrayAccess _ | OpQualifiedArray _ | OpLiteral _ | OpInteger _ | OpBool _
   | OpFunctionCall _ | OpDecimal _ ->
       []
+
+(* Saturated picture widths (X(max_int)X) must never reach an allocator:
+   declaration validation refuses them with MIDNIGHT-TYPE-008, and every
+   lowering-time zero-fill goes through this guard instead of a raw
+   [String.make] on the counted width. *)
+let safe_zero_bytes width =
+  if width >= 0 && width <= Sys.max_string_length then String.make width '\000'
+  else ""
 
 let bytes_width compact_type =
   if String.length compact_type >= 7 && String.sub compact_type 0 6 = "Bytes<" then
@@ -2105,9 +2146,16 @@ let numeric_picture_digit_count pic =
                 match
                   int_of_string_opt (String.sub pic (after + 1) (close - after - 1))
                 with
-                | Some n -> loop (close + 1) (total + n)
+                | Some n ->
+                    (* Count-includes-symbol (as in pic_width): 99(19) is
+                       one plain 9 plus 19 copies of the second 9 = 20
+                       digits, not 19. Saturating adds keep a repeat count
+                       near max_int from wrapping the total. *)
+                    let reps = if n > 0 then n else 1 in
+                    let contribution = sat_add_int (digits - 1) reps in
+                    loop (close + 1) (sat_add_int total contribution)
                 | None -> None)
-          else loop after (total + digits)
+          else loop after (sat_add_int total digits)
       | _ -> None
   in
   loop 0 0
@@ -2129,6 +2177,25 @@ let validate_declaration_numeric_width declarations =
                        pic decl.source_name digits))
            | _ -> None)
        | _ -> None)
+
+(* A picture whose counted width saturates at max_int (e.g. X(max_int)X)
+   would otherwise render a wrapped/negative Bytes width. pic_width
+   saturates instead of wrapping; this validator turns the saturated
+   shape into a clean Error diagnostic. *)
+let validate_declaration_picture_width declarations =
+  declarations
+  |> List.filter_map (fun (decl : declaration) ->
+       match decl.value_type.picture with
+       | Some pic -> (
+           match pic_width pic with
+           | Some width when width >= max_int ->
+               Some
+                 (diagnostic Error decl.loc "MIDNIGHT-TYPE-008"
+                    (Printf.sprintf
+                       "picture %s for %s has a width that reaches or exceeds the supported maximum; MIDNIGHT-ZKIR-V1 does not wrap picture widths."
+                       pic decl.source_name))
+           | _ -> None)
+       | None -> None)
 
 type privacy_env = {
   private_values : (string, unit) Hashtbl.t;
@@ -2211,7 +2278,7 @@ let create_privacy_env declarations occurs_bindings =
                match bytes_width decl.value_type.compact_type with
                | Some width ->
                    Hashtbl.replace static_values decl.compact_name
-                     (String.make width '\000')
+                     (safe_zero_bytes width)
                | None -> ())
            | KindField ->
                Hashtbl.replace static_int_values decl.compact_name 0
@@ -3784,7 +3851,7 @@ let dynamic_loop_repeated_value_of_decl (decl : declaration) =
           Some
             (OpLiteral
                (match bytes_width decl.value_type.compact_type with
-                | Some width -> String.make width '\000'
+                | Some width -> safe_zero_bytes width
                 | None -> ""))
       | KindBool -> Some (OpBool false)
       | KindField -> Some (OpInteger 0)
@@ -6913,7 +6980,7 @@ let lower_dynamic_loop_inspect_tallying loop_diagnostic env declarations loc
           Some
             (OpLiteral
                (match bytes_width decl.value_type.compact_type with
-                | Some width -> String.make width '\000'
+                | Some width -> safe_zero_bytes width
                 | None -> ""))
         | KindBool -> Some (OpBool false)
         | KindField -> Some (OpInteger 0)
@@ -8918,7 +8985,7 @@ let static_repeated_value_of_decl (decl : declaration) =
           Some
             (OpLiteral
                (match bytes_width decl.value_type.compact_type with
-                | Some width -> String.make width '\000'
+                | Some width -> safe_zero_bytes width
                 | None -> ""))
       | KindBool -> Some (OpBool false)
       | KindField -> Some (OpInteger 0)
@@ -15462,6 +15529,7 @@ let lower_program program =
     @ validate_declaration_types declarations
     @ validate_map_declarations declarations
     @ validate_declaration_numeric_width declarations
+    @ validate_declaration_picture_width declarations
     @ validate_witness_signatures declarations circuits
     @ validate_program_declared_references program declarations conditions
         occurs_bindings

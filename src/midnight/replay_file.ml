@@ -5267,12 +5267,19 @@ let validate_proof_runner_raw json =
               "digestBinding"; "trustedOfficialProofArtifacts" ]
           with
           | Some (`List entries) when entries <> [] ->
+              (* List-of-objects shape plus the producer's string-only
+                 contentDigest predicate (Backend: `String _ counts, any
+                 other JSON shape does not): a non-object entry, or a
+                 non-string/missing contentDigest, is a missing digest. *)
               let all_have_digest =
                 List.for_all
                   (fun entry ->
-                    match value_path entry [ "contentDigest" ] with
-                    | Some value -> present value
-                    | None -> false)
+                    match entry with
+                    | `Assoc _ -> (
+                        match value_path entry [ "contentDigest" ] with
+                        | Some (`String _) -> true
+                        | _ -> false)
+                    | _ -> false)
                   entries
               in
               if all_have_digest then derived_missing
