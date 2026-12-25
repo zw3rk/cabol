@@ -33,12 +33,15 @@ Store (default lode/contract-review/):
 """
 
 import argparse
+import contextlib
+import fcntl
 import hashlib
 import json
 import os
 import re
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 import webbrowser
@@ -183,11 +186,38 @@ class Store:
             return []
         return [json.loads(line) for line in path.read_text("utf-8").splitlines() if line.strip()]
 
+    @contextlib.contextmanager
+    def _locked(self):
+        """Exclusive cross-process lock (R2): read-modify-write cycles
+        in add/reply/update/delete/set_reviewed previously raced
+        between the web server and CLI agents, losing updates."""
+        self.directory.mkdir(parents=True, exist_ok=True)
+        lock_path = self.directory / ".lock"
+        with open(lock_path, "a+") as lock_file:
+            fcntl.flock(lock_file.fileno(), fcntl.LOCK_EX)
+            try:
+                yield
+            finally:
+                fcntl.flock(lock_file.fileno(), fcntl.LOCK_UN)
+
     def _write(self, path, rows):
         self.directory.mkdir(parents=True, exist_ok=True)
-        tmp = path.with_suffix(".jsonl.tmp")
-        tmp.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows), "utf-8")
-        os.replace(tmp, path)
+        # R2: unique temp name per writer (the old fixed
+        # "<name>.jsonl.tmp" suffix let concurrent writers clobber
+        # each other's staging file before os.replace).
+        fd, tmp_name = tempfile.mkstemp(
+            dir=str(path.parent), prefix=path.name + ".", suffix=".tmp"
+        )
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as tmp:
+                tmp.write("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows))
+                tmp.flush()
+                os.fsync(tmp.fileno())
+            os.replace(tmp_name, path)
+        except BaseException:
+            with contextlib.suppress(OSError):
+                os.unlink(tmp_name)
+            raise
 
     def _all(self):
         rows = self._read(self._comments)
@@ -210,29 +240,30 @@ class Store:
         return [c for c in self._all() if c["status"] != "deleted"]
 
     def add(self, file, text, start, end, body, revision=None):
-        """Add a comment on text[start:end] of `file`.
+        with self._locked():
+            """Add a comment on text[start:end] of `file`.
 
-        `revision` is the git identity of `text` (see Repo.revision). Text
-        that no commit holds is saved as a snapshot, so it stays readable.
-        """
-        if not body.strip():
-            raise ValueError("a comment needs text")
-        revision = revision or UNKNOWN_REVISION
-        rows = self._all()
-        number = max((int(r["id"].split("-")[1]) for r in rows), default=0) + 1
-        now, digest = utc_now(), sha256_hex(text.encode("utf-8"))
-        comment = {
-            "id": f"CR-{number:04d}", "status": "open", "file": file,
-            "language": language_of(file), **make_anchor(text, start, end),
-            "body": body.strip(), "replies": [], "resolution": None,
-            **revision, "file_sha256": digest,
-            "created_at": now, "updated_at": now, "resolved_at": None,
-        }
-        if revision["dirty"]:
-            self._snapshots.mkdir(parents=True, exist_ok=True)
-            (self._snapshots / digest).write_text(text, "utf-8")
-        self._save(rows + [comment])
-        return comment
+            `revision` is the git identity of `text` (see Repo.revision). Text
+            that no commit holds is saved as a snapshot, so it stays readable.
+            """
+            if not body.strip():
+                raise ValueError("a comment needs text")
+            revision = revision or UNKNOWN_REVISION
+            rows = self._all()
+            number = max((int(r["id"].split("-")[1]) for r in rows), default=0) + 1
+            now, digest = utc_now(), sha256_hex(text.encode("utf-8"))
+            comment = {
+                "id": f"CR-{number:04d}", "status": "open", "file": file,
+                "language": language_of(file), **make_anchor(text, start, end),
+                "body": body.strip(), "replies": [], "resolution": None,
+                **revision, "file_sha256": digest,
+                "created_at": now, "updated_at": now, "resolved_at": None,
+            }
+            if revision["dirty"]:
+                self._snapshots.mkdir(parents=True, exist_ok=True)
+                (self._snapshots / digest).write_text(text, "utf-8")
+            self._save(rows + [comment])
+            return comment
 
     def snapshot(self, digest):
         """The saved text with this sha256, or None."""
@@ -242,51 +273,55 @@ class Store:
         return path.read_text("utf-8")
 
     def reply(self, comment_id, body, by):
-        """Append a reply to a comment's thread."""
-        if not body.strip():
-            raise ValueError("a reply needs text")
-        rows = self._all()
-        comment = self._live(rows, comment_id)
-        comment["replies"].append({"by": by, "at": utc_now(), "body": body.strip()})
-        comment["updated_at"] = utc_now()
-        self._save(rows)
-        return comment
+        with self._locked():
+            """Append a reply to a comment's thread."""
+            if not body.strip():
+                raise ValueError("a reply needs text")
+            rows = self._all()
+            comment = self._live(rows, comment_id)
+            comment["replies"].append({"by": by, "at": utc_now(), "body": body.strip()})
+            comment["updated_at"] = utc_now()
+            self._save(rows)
+            return comment
 
     def update(self, comment_id, body=None, status=None, resolution=None):
-        rows = self._all()
-        comment = self._live(rows, comment_id)
-        if body is not None:
-            if not body.strip():
-                raise ValueError("a comment needs text")
-            comment["body"] = body.strip()
-        if status is not None:
-            if status not in STATUSES:
-                raise ValueError(f"status must be one of {', '.join(STATUSES)}")
-            comment["status"] = status
-            comment["resolved_at"] = utc_now() if status == "resolved" else None
-        if resolution is not None:
-            comment["resolution"] = resolution.strip() or None
-        comment["updated_at"] = utc_now()
-        self._save(rows)
-        return comment
+        with self._locked():
+            rows = self._all()
+            comment = self._live(rows, comment_id)
+            if body is not None:
+                if not body.strip():
+                    raise ValueError("a comment needs text")
+                comment["body"] = body.strip()
+            if status is not None:
+                if status not in STATUSES:
+                    raise ValueError(f"status must be one of {', '.join(STATUSES)}")
+                comment["status"] = status
+                comment["resolved_at"] = utc_now() if status == "resolved" else None
+            if resolution is not None:
+                comment["resolution"] = resolution.strip() or None
+            comment["updated_at"] = utc_now()
+            self._save(rows)
+            return comment
 
     def delete(self, comment_id):
-        """Hide a comment. The line stays, so its id is never used again."""
-        rows = self._all()
-        comment = self._live(rows, comment_id)
-        comment["status"], comment["updated_at"] = "deleted", utc_now()
-        self._save(rows)
+        with self._locked():
+            """Hide a comment. The line stays, so its id is never used again."""
+            rows = self._all()
+            comment = self._live(rows, comment_id)
+            comment["status"], comment["updated_at"] = "deleted", utc_now()
+            self._save(rows)
 
     def reviewed(self):
         return {r["file"]: r for r in self._read(self._reviewed)}
 
     def set_reviewed(self, file, sha256, commit=None):
-        """Mark `file` reviewed at `sha256` (seen at `commit`); None removes the mark."""
-        marks = self.reviewed()
-        marks.pop(file, None)
-        if sha256 is not None:
-            marks[file] = {"file": file, "sha256": sha256, "commit": commit, "at": utc_now()}
-        self._write(self._reviewed, [marks[f] for f in sorted(marks)])
+        with self._locked():
+            """Mark `file` reviewed at `sha256` (seen at `commit`); None removes the mark."""
+            marks = self.reviewed()
+            marks.pop(file, None)
+            if sha256 is not None:
+                marks[file] = {"file": file, "sha256": sha256, "commit": commit, "at": utc_now()}
+            self._write(self._reviewed, [marks[f] for f in sorted(marks)])
 
 
 # --- Repository --------------------------------------------------------------

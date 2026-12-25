@@ -475,6 +475,12 @@ run_lake() {
     ACTIVE_LAKE_WATCHDOG_PID=""
     trap 'exit 130' INT
     trap 'exit 143' TERM
+    # R2: timeout -k escalation kills with SIGKILL -> wait status 137.
+    # Normalize to the canonical timeout exit code 124 (as
+    # run_lake_timeout.sh does) so callers checking 124 see timeouts.
+    if [ "$status" -eq 137 ]; then
+      status=124
+    fi
     if [ "$status" -eq 124 ]; then
       echo -e "${RED}Blaster Lake ${label} timed out after ${BLASTER_LAKE_TIMEOUT_SECONDS}s:${NC} $*" >&2
     fi

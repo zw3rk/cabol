@@ -108,6 +108,12 @@ def main():
     out_path = os.path.join(workdir, "battery_results.jsonl")
     done = set()
     if args.resume and os.path.isfile(out_path):
+        # R2: only *successful* rows (match=true) are retained/skipped.
+        # Previously failed rows (match=false / verdict ERROR) were
+        # also marked done, so --resume silently hid retained
+        # failures and reported green. Keep successes, drop failed
+        # rows from the file, and re-run those (unit, level) pairs.
+        kept = []
         with open(out_path) as f:
             for line in f:
                 line = line.strip()
@@ -117,7 +123,16 @@ def main():
                     r = json.loads(line)
                 except json.JSONDecodeError:
                     continue
-                done.add((r.get("unit_id"), r.get("level")))
+                if r.get("match") is True:
+                    kept.append(line)
+                    done.add((r.get("unit_id"), r.get("level")))
+        tmp_path = out_path + ".tmp"
+        with open(tmp_path, "w") as tmp:
+            for line in kept:
+                tmp.write(line + "\n")
+            tmp.flush()
+            os.fsync(tmp.fileno())
+        os.replace(tmp_path, out_path)
     failures = []
     n_rows = 0
     mode = "a" if args.resume else "w"

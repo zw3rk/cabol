@@ -156,12 +156,28 @@ EXPORTS=(
 # seed EM_CACHE by copying the bundled cache into a temp dir and
 # chmod -R u+w it (the exit trap also chmods before rm -rf).
 EM_CACHE="${EM_CACHE:-$WORK/emcache}"
+# R2 WASM emcc fallback: an inherited EM_CACHE that is read-only or
+# owned by another user (nix-store cache, shared home cache) makes
+# seeding fail under [set -e] or emcc fail later with permission
+# errors. Probe writability first and fall back to a private cache.
+if [ -d "$EM_CACHE" ] && [ ! -w "$EM_CACHE" ]; then
+  echo "build.sh: EM_CACHE $EM_CACHE is not writable; using private $WORK/emcache" >&2
+  EM_CACHE="$WORK/emcache"
+elif [ ! -d "$EM_CACHE" ] && [ ! -w "$(dirname "$EM_CACHE")" ]; then
+  echo "build.sh: EM_CACHE parent $(dirname "$EM_CACHE") is not writable; using private $WORK/emcache" >&2
+  EM_CACHE="$WORK/emcache"
+fi
 if command -v emcc >/dev/null 2>&1 && [ ! -d "$EM_CACHE/sysroot" ]; then
   mkdir -p "$EM_CACHE"
   EM_SRC_CACHE="$(dirname "$(dirname "$(command -v emcc)")")/share/emscripten/cache"
   if [ -d "$EM_SRC_CACHE" ]; then
-    cp -R "$EM_SRC_CACHE/." "$EM_CACHE/"
-    chmod -R u+w "$EM_CACHE"
+    if ! cp -R "$EM_SRC_CACHE/." "$EM_CACHE/" 2>/dev/null; then
+      echo "build.sh: seeding EM_CACHE from $EM_SRC_CACHE failed; retrying with private $WORK/emcache" >&2
+      EM_CACHE="$WORK/emcache"
+      mkdir -p "$EM_CACHE"
+    else
+      chmod -R u+w "$EM_CACHE" 2>/dev/null || true
+    fi
   fi
 fi
 export EM_CACHE

@@ -383,10 +383,28 @@ let compile ?(opt_level = Optimization_level.O1) ?(unchecked = [])
   | Failure msg -> Error msg
   | exn -> Error (Printexc.to_string exn)
 
-let basename p = Filename.basename p
+(** R2 DAP: exact normalized path matching — no basename fallback
+    to a same-named file in another directory. Collapses [.],
+    empty, and [..] components textually. *)
+let normalize_path p =
+  let absolute = String.length p > 0 && p.[0] = '/' in
+  let parts =
+    List.fold_left
+      (fun acc part ->
+        match part with
+        | "" | "." -> acc
+        | ".." -> (
+            match acc with
+            | _ :: rest -> rest
+            | [] -> if absolute then [] else [ ".." ])
+        | _ -> part :: acc)
+      [] (String.split_on_char '/' p)
+  in
+  let joined = String.concat "/" (List.rev parts) in
+  if absolute then "/" ^ joined else joined
 
 let file_matches a b =
-  String.equal a b || String.equal (basename a) (basename b)
+  String.equal (normalize_path a) (normalize_path b)
 
 let mappable_lines (c : compiled) ~file =
   c.spans

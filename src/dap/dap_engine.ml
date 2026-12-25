@@ -65,6 +65,8 @@ type t = {
   mutable steps : int;
   mutable breakpoints : (string * int) list;
       (** (file as requested, resolved line) *)
+  mutable no_debug : bool;
+      (** R2: [noDebug] launch — breakpoints never stop execution. *)
   mutable last_outcome : ER.t option;
 }
 
@@ -133,6 +135,7 @@ let create (compiled : DC.compiled) ~arg =
       win_mem = 0L;
       steps = 0;
       breakpoints = [];
+      no_debug = false;
       last_outcome = None;
     }
   in
@@ -405,16 +408,22 @@ let depth t = List.length (call_frames t)
 
 let current_loc t = t.cur_loc
 
-let file_matches a b =
-  String.equal a b || String.equal (Filename.basename a) (Filename.basename b)
+(* R2 DAP: exact normalized matching lives in [Dap_compile] (shared
+    with breakpoint resolution); no basename fallback. *)
+let normalize_path = DC.normalize_path
+let file_matches a b = DC.file_matches a b
+
+let set_no_debug t v = t.no_debug <- v
 
 let breakpoint_hit t =
-  match t.cur_loc with
-  | None -> false
-  | Some l ->
-      List.exists
-        (fun (f, line) -> file_matches f l.file && line = l.line)
-        t.breakpoints
+  if t.no_debug then false
+  else
+    match t.cur_loc with
+    | None -> false
+    | Some l ->
+        List.exists
+          (fun (f, line) -> file_matches f l.file && line = l.line)
+          t.breakpoints
 
 let set_breakpoints t ~file lines =
   t.breakpoints <-
@@ -514,7 +523,8 @@ let step_out t =
   let seen_diff = ref false in
   run_until t ~reason:"step" (fun t ->
       bp_hit_since_leave t entry_loc seen_diff
-      || (t.steps > entry_steps && depth t < entry_depth))
+      || (t.steps > entry_steps && t.cur_loc <> None
+          && t.cur_loc <> entry_loc && depth t < entry_depth))
 
 let budget t =
   {
@@ -549,6 +559,9 @@ let frames t =
   let top =
     { frame_id = 1; frame_name = top_name; frame_loc = t.cur_loc; frame_env = t.cur_env }
   in
+  (* R2 DAP: the innermost [CCall] IS the top frame (same call,
+     current [cur_loc]); listing it again duplicated the first
+     stackTrace frame. Callers are the remaining [CCall] infos. *)
   let rest =
     List.mapi
       (fun i info ->
@@ -558,10 +571,8 @@ let frames t =
           frame_loc = (match info.loc with Some _ -> info.loc | None -> t.cur_loc);
           frame_env = info.env;
         })
-      call_infos
+      (match call_infos with _ :: tl -> tl | [] -> [])
   in
-  (* The innermost call frame duplicates the top frame's name/loc; keep
-     both: top is the current position, the rest are callers. *)
   top :: rest
 
 let locals_of_frame (f : frame) =

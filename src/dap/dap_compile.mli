@@ -49,5 +49,11 @@ val resolve_breakpoint : compiled -> file:string -> line:int -> int option
     it. [None] when the file has no spans at all. *)
 
 val mappable_lines : compiled -> file:string -> int list
-(** Sorted distinct mappable 1-based lines for [file] (matched by exact
-    path or basename). *)
+(** Sorted distinct mappable 1-based lines for [file] (exact
+    normalized path match). *)
+
+val normalize_path : string -> string
+(** Textual normalization collapsing [.], empty, and [..] parts. *)
+
+val file_matches : string -> string -> bool
+(** Exact match after [normalize_path] (no basename fallback). *)

@@ -96,9 +96,16 @@ verify_linkage() {
     echo "linkage ok (darwin, /usr/lib only): $bin"
   else
     if command -v readelf >/dev/null 2>&1; then
-      if readelf -d "$bin" 2>/dev/null | grep -q "NEEDED"; then
+      # R2: surface readelf's own failure instead of piping it into
+      # grep (a failed readelf previously masked as "fully static").
+      local dyn_out=""
+      if ! dyn_out="$(readelf -d "$bin" 2>&1)"; then
+        echo "error: readelf failed on $bin (not a readable ELF?):" >&2
+        printf '%s\n' "$dyn_out" >&2; exit 1
+      fi
+      if printf '%s\n' "$dyn_out" | grep -q "NEEDED"; then
         echo "error: $bin has dynamic dependencies (not fully static):" >&2
-        readelf -d "$bin" >&2; exit 1
+        printf '%s\n' "$dyn_out" >&2; exit 1
       fi
     elif command -v ldd >/dev/null 2>&1; then
       local ldd_out

@@ -47,6 +47,15 @@ val create :
 (** Start a machine evaluating [program] applied to [arg] (the validator
     entry convention: one Data argument, as in [Eval_reference]). *)
 
+val set_no_debug : t -> bool -> unit
+(** [noDebug] launch mode: breakpoints never stop execution. *)
+
+val normalize_path : string -> string
+(** Textual path normalization ([.]/empty/[..] collapse) used for
+    exact breakpoint file matching (no basename fallback). *)
+
+val file_matches : string -> string -> bool
+
 val set_breakpoints : t -> file:string -> int list -> (int * int option) list
 (** Set breakpoints for [file]; returns [(requested, resolved)] pairs
     (resolved is the exact mappable line snapped to, [None] when the

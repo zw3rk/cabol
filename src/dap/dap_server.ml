@@ -19,6 +19,7 @@ type state = {
   mutable session : session option;
   mutable pending_breakpoints : (string * int list) list;
   mutable stop_on_entry : bool;
+  mutable no_debug : bool;
   mutable should_exit : bool;
 }
 
@@ -241,6 +242,41 @@ let apply_pending_breakpoints st sess =
     st.pending_breakpoints
 
 let handle_launch st ~request_seq ~command args =
+  (* R2 DAP: object-shape validation. A non-object [arguments] value
+     (string/list/number) previously fell through every [jget] and
+     silently defaulted; reject it (and mistyped known fields)
+     cleanly instead. *)
+  let shape_error =
+    match args with
+    | `Assoc _ -> (
+        let bad =
+          match jget "program" args with Some (`String _) | None -> false | _ -> true
+        in
+        let bad2 =
+          match jget "noDebug" args with Some (`Bool _) | None -> false | _ -> true
+        in
+        let bad3 =
+          match jget "stopOnEntry" args with Some (`Bool _) | None -> false | _ -> true
+        in
+        let bad4 =
+          match jget "unchecked" args with
+          | None -> false
+          | Some (`List xs) -> not (List.for_all (function `String _ -> true | _ -> false) xs)
+          | _ -> false
+        in
+        if bad || bad2 || bad3 || bad4 then
+          Some "launch arguments have mistyped fields (program/noDebug/stopOnEntry must be string/bool/bool, unchecked a string list)"
+        else if
+          (match jget "optLevel" args with
+           | None -> false
+           | Some v -> opt_level_of (Some v) = None)
+        then Some "launch argument optLevel is invalid (expected 0-3 or O0-O3)"
+        else None)
+    | _ -> Some "launch arguments must be a JSON object"
+  in
+  match shape_error with
+  | Some msg -> send_error st ~request_seq ~command msg
+  | None -> (
   let program =
     match jstring "program" args with
     | Some p -> Some p
@@ -266,6 +302,9 @@ let handle_launch st ~request_seq ~command args =
       in
       let stop_on_entry = Option.value (jbool "stopOnEntry" args) ~default:false in
       st.stop_on_entry <- stop_on_entry;
+      (* R2 DAP: honor [noDebug] — run without entry/breakpoint stops. *)
+      let no_debug = Option.value (jbool "noDebug" args) ~default:false in
+      st.no_debug <- no_debug;
       let data_result =
         match data_arg "datum" args with
         | Error e -> Error e
@@ -304,6 +343,7 @@ let handle_launch st ~request_seq ~command args =
                     else U.Unit
               in
               let engine = Dap_engine.create compiled ~arg in
+              Dap_engine.set_no_debug engine no_debug;
               let sess =
                 { engine; entry_done = false; terminated_sent = false }
               in
@@ -315,7 +355,7 @@ let handle_launch st ~request_seq ~command args =
                 (Printf.sprintf "cabol-dap: compiled %s as %s at O%d\n" program
                    compiled.Dap_compile.language_id
                    (Cabol_common.Optimization_level.rank opt_level));
-              send_event st ~event:"initialized" ~body:(`Assoc [])))
+              send_event st ~event:"initialized" ~body:(`Assoc []))))
 
 let with_session st ~request_seq ~command f =
   match st.session with
@@ -360,6 +400,7 @@ let handle_set_breakpoints st ~request_seq ~command args =
                  `Assoc
                    [
                      ("verified", `Bool verified);
+                     ("presentationHint", `String "normal");
                      ("line", `Int line);
                      ( "source",
                        `Assoc
@@ -402,7 +443,6 @@ let stack_trace_body (engine : Dap_engine.t) args =
       take levels dropped
     else dropped
   in
-  let b = Dap_engine.budget engine in
   `Assoc
     [
       ( "stackFrames",
@@ -426,12 +466,9 @@ let stack_trace_body (engine : Dap_engine.t) args =
                        ] );
                    ("line", `Int line);
                    ("column", `Int col);
-                   ( "presentationHint",
-                     `String
-                       (Printf.sprintf "cpu=%s mem=%s step=%s"
-                          (Int64.to_string b.Dap_engine.cpu)
-                          (Int64.to_string b.Dap_engine.mem)
-                          b.Dap_engine.last_kind) );
+                   (* R2 DAP: valid DAP enum ([normal]); budget detail
+                      lives in the ExBudget scope, not here. *)
+                   ("presentationHint", `String "normal");
                  ])
              sliced) );
       ("totalFrames", `Int total);
@@ -460,6 +497,7 @@ let variable_json name value =
       ("value", `String (Dap_engine.format_value value));
       ("type", `String (type_name_of_value value));
       ("variablesReference", `Int 0);
+      ("presentationHint", `String "normal");
       ("evaluateName", `String name);
     ]
 
@@ -472,6 +510,7 @@ let budget_variables (engine : Dap_engine.t) =
         ("value", `String v);
         ("type", `String "ExBudget");
         ("variablesReference", `Int 0);
+        ("presentationHint", `String "normal");
       ]
   in
   [
@@ -512,7 +551,13 @@ let handle_request st (msg : Yojson.Safe.t) : unit =
   | "configurationDone" ->
       send_response st ~request_seq ~command ~success:true ~body:(`Assoc []) ();
       with_session st ~request_seq ~command (fun sess ->
-          if st.stop_on_entry && not sess.entry_done then begin
+          if st.no_debug && not sess.entry_done then begin
+            (* R2 DAP: [noDebug] runs straight through (breakpoints
+               are inert via the engine flag) instead of stopping. *)
+            sess.entry_done <- true;
+            run_step st sess Dap_engine.continue_run
+          end
+          else if st.stop_on_entry && not sess.entry_done then begin
             sess.entry_done <- true;
             run_step st sess Dap_engine.run_to_entry
           end)
@@ -609,10 +654,34 @@ let handle_request st (msg : Yojson.Safe.t) : unit =
           send_response st ~request_seq ~command ~success:true ~body:(`Assoc []) ();
           if not sess.terminated_sent then
             run_step st sess Dap_engine.step_out)
-  | "stepBack" | "pause" | "restart" ->
-      (* No-op acknowledgements: the machine is synchronous and only
-         moves on stepping requests. *)
-      send_response st ~request_seq ~command ~success:true ~body:(`Assoc []) ()
+  | "pause" ->
+      (* R2 DAP pause honesty: execution only moves inside
+         synchronous stepping requests, so between requests the
+         machine is already stopped. Answer honestly with a
+         [stopped] event (reason [pause]) when a live session
+         exists; refuse success when there is nothing to pause
+         (no session / already terminated) instead of a blanket
+         no-op acknowledgement. *)
+      with_session st ~request_seq ~command (fun sess ->
+          if sess.terminated_sent then
+            send_error st ~request_seq ~command
+              "cannot pause: program has terminated"
+          else (
+            send_response st ~request_seq ~command ~success:true
+              ~body:(`Assoc []) ();
+            send_event st ~event:"stopped"
+              ~body:
+                (`Assoc
+                   [
+                     ("reason", `String "pause");
+                     ("threadId", `Int thread_id);
+                     ("allThreadsStopped", `Bool true);
+                   ])))
+  | "stepBack" | "restart" ->
+      send_error st ~request_seq ~command
+        (Printf.sprintf
+           "unsupported DAP request %S: the synchronous CEK machine cannot step back or restart"
+           command)
   | _ ->
       send_error st ~request_seq ~command
         (Printf.sprintf "unsupported DAP request %S" command))
@@ -683,6 +752,7 @@ let run ~stdin ~stdout =
       session = None;
       pending_breakpoints = [];
       stop_on_entry = false;
+      no_debug = false;
       should_exit = false;
     }
   in
