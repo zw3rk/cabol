@@ -25,6 +25,20 @@ let advance st = if st.i < Array.length st.toks - 1 then st.i <- st.i + 1
 
 let fail_at at msg = raise (Syntax (at, msg))
 
+(** R2 PasCard: checked integer-token decode. Raw [int_of_string]
+    crashed with uncaught [Failure "int_of_string"] (surfacing as
+    [BE-INTERNAL]) on magnitudes beyond host [int]; decode via [Z]
+    and refuse out-of-range tags/counts with a located syntax
+    diagnostic instead. *)
+let checked_int (at : span) (s : string) : int =
+  let z =
+    try Z.of_string s with _ -> fail_at at (Printf.sprintf "expected an integer, found '%s'" s)
+  in
+  if z > Z.of_int max_int || z < Z.of_int min_int then
+    fail_at at
+      (Printf.sprintf "integer literal %s is out of range" s)
+  else Z.to_int z
+
 let unexpected st what =
   let t = cur st in
   fail_at t.L.span
@@ -129,7 +143,7 @@ let parse_constr_tag_opt st : int option =
     expect st L.K_constr |> ignore;
     let t = cur st in
     match t.L.kind with
-    | L.K_int n -> advance st; int_of_string n
+    | L.K_int n -> advance st; checked_int t.L.span n
     | _ -> unexpected st "a constructor tag"
   in
   match (cur st).L.kind with
@@ -505,7 +519,7 @@ and parse_foldcase st : expr =
               advance st;
               let n = cur st in
               (match n.L.kind with
-              | L.K_int s -> advance st; (None, Some (int_of_string s))
+              | L.K_int s -> advance st; (None, Some (checked_int n.L.span s))
               | _ -> unexpected st "a constructor tag")
           | L.K_ident _ -> (Some (parse_ident st), None)
           | _ -> unexpected st "a fold arm constructor"
@@ -616,7 +630,7 @@ and parse_pattern st : pattern =
               fs)
             else []
           in
-          P_constr (int_of_string n, fields, t.L.span)
+          P_constr (checked_int t.L.span n, fields, t.L.span)
       | _ -> unexpected st "a constructor tag")
   | L.K_int n -> advance st; P_int (Z.of_string n, t.L.span)
   | L.K_ident _ ->

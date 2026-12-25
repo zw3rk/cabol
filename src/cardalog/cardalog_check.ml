@@ -128,17 +128,72 @@ let rec compat a b =
   | IR.TOption { elem = x; _ }, IR.TOption { elem = y; _ } -> compat x y
   | _ -> false)
 
+(** Terminal ref of a [TV] chain ([Lnk (TV _)] links). *)
+let tv_root r =
+  let rec go r =
+    match !r with Lnk (TV r') when r' != r -> go r' | _ -> r
+  in
+  go r
+
+(** R2 CardaLog: refine a type variable already linked to opaque
+    [Data] to a concrete data type ([TRecord]/[TVariant]/list/...).
+    Entry/builtin positions first type datum variables as
+    [TOpaqueData]; a later constructor pattern ([D = amt(X)] after
+    [out_inline_datum(Out, D)]) must LINK the variable to the
+    exclusive variant — merely returning [compat] left it opaque and
+    lowering failed downstream ([CLOG-E3199]/[CIR-E-TYPE]).
+
+    Unification aliases [TV] refs (union-find) instead of copying
+    the pointed-to type: [repr] collapses a linked [TV] to its
+    [Ir] target, so copying loses the ref identity and later
+    refinement of an aliased variable (via a fresh [ta]) never
+    reached the original variable's ref. *)
 let unify a b =
-  match (repr a, repr b) with
-  | TV r, t | t, TV r -> (
-      match t with
-      | TV r' when r == r' -> true
-      | _ ->
-          r := Lnk t;
-          true)
-  | Ir x, Ir y -> compat x y
-  | H x, H y -> x = y
-  | _ -> false
+  let terminal = function
+    | TV r -> Some (tv_root r)
+    | _ -> None
+  in
+  match (terminal a, terminal b) with
+  | Some ra, Some rb when ra == rb -> true
+  | Some ra, Some rb -> (
+      (* Both type variables: alias roots so refinement propagates. *)
+      match (!ra, !rb) with
+      | Unb _, Unb _ ->
+          rb := Lnk (TV ra);
+          true
+      | Unb _, _ ->
+          ra := Lnk (TV rb);
+          true
+      | _, Unb _ ->
+          rb := Lnk (TV ra);
+          true
+      | Lnk (Ir x), Lnk (Ir y) -> compat x y
+      | Lnk (H x), Lnk (H y) -> x = y
+      | _ -> false)
+  | Some r, None | None, Some r -> (
+      (* One type variable, one concrete/handle type. *)
+      let other = match a with TV _ -> b | _ -> a in
+      match !r with
+      | Unb _ ->
+          r := Lnk other;
+          true
+      | Lnk (Ir IR.TOpaqueData) -> (
+          match repr other with
+          | Ir y when IR.is_data_ty y && y <> IR.TOpaqueData ->
+              r := Lnk (Ir y);
+              true
+          | Ir y -> compat IR.TOpaqueData y
+          | _ -> false)
+      | Lnk (Ir x) -> (
+          match repr other with Ir y -> compat x y | H _ | TV _ -> false)
+      | Lnk (H x) -> (
+          match repr other with H y -> x = y | _ -> false)
+      | Lnk (TV _) -> assert false)
+  | None, None -> (
+      match (repr a, repr b) with
+      | Ir x, Ir y -> compat x y
+      | H x, H y -> x = y
+      | _ -> false)
 
 let describe_rty t =
   match repr t with
@@ -276,6 +331,16 @@ let rec field_ty d (f : A.term) : IR.ty option =
         "a field type is a plain type name or option(T) / list(T) / map(K, V)";
       None
 
+(** R2 CardaLog: guarded [Z.to_int]: arities/tags are arbitrary-
+    precision literals in source; a magnitude beyond host [int]
+    previously crashed with uncaught [Z.Overflow]. Emits a located
+    diagnostic via [on_overflow] and returns [None] instead. *)
+let z_to_int_guarded on_overflow (z : Z.t) : int option =
+  if z > Z.of_int max_int || z < Z.of_int min_int then (
+    on_overflow z;
+    None)
+  else Some (Z.to_int z)
+
 (* [:- data type/N = [ctor(T1, ..) -> constr(K), ...].] *)
 let process_data d (dir : A.directive) =
   let loc = dir.A.dloc in
@@ -305,11 +370,20 @@ let process_data d (dir : A.directive) =
               | None ->
                   fail "malformed constructor; expected `ctor(type, ...) -> constr(K)`";
                   None
-              | Some name ->
-                  let tys = List.map (field_ty d) fields
-                  in
-                  if List.exists (( = ) None) tys then None
-                  else Some (name, Z.to_int k, List.map Option.get tys, fields))
+              | Some name -> (
+                  match
+                    z_to_int_guarded
+                      (fun z ->
+                        fail
+                          (Printf.sprintf
+                             "constructor tag %s is out of range" (Z.to_string z)))
+                      k
+                  with
+                  | None -> None
+                  | Some tag ->
+                      let tys = List.map (field_ty d) fields in
+                      if List.exists (( = ) None) tys then None
+                      else Some (name, tag, List.map Option.get tys, fields)))
           | _ ->
               fail "malformed constructor; expected `ctor(type, ...) -> constr(K)`";
               None
@@ -383,8 +457,17 @@ let process_directive d (dir : A.directive) =
           List.filter_map
             (fun (e : A.term) ->
               match e.A.t with
-              | A.Cmp ("/", [ { A.t = A.Atom p; _ }; { A.t = A.Int a; _ } ]) ->
-                  Some (p, Z.to_int a, e.A.tloc)
+              | A.Cmp ("/", [ { A.t = A.Atom p; _ }; { A.t = A.Int a; _ } ]) -> (
+                  match
+                    z_to_int_guarded
+                      (fun z ->
+                        err "CLOG-E2002" e.A.tloc
+                          (Printf.sprintf
+                             "export arity %s is out of range" (Z.to_string z)))
+                      a
+                  with
+                  | None -> None
+                  | Some arity -> Some (p, arity, e.A.tloc))
               | _ ->
                   err "CLOG-E2002" e.A.tloc "export list entries are `name/arity`";
                   None)
@@ -561,6 +644,11 @@ let rec check_arith cx bound (t : A.term) =
 let term_bound bound (t : A.term) =
   List.for_all (fun v -> SS.mem v bound) (List.filter (fun v -> not (is_anon v)) (A.term_vars [] t))
 
+(** R2: a term whose variables are all anonymous [_] wildcards. *)
+let anon_only_term (t : A.term) =
+  let vs = A.term_vars [] t in
+  vs <> [] && List.for_all is_anon vs
+
 let anon_in (t : A.term) =
   let rec go (t : A.term) =
     match t.A.t with
@@ -716,18 +804,35 @@ and walk_goal g cx bound (goal : A.goal) : SS.t =
       let ta = fresh_tv () in
       check_term cx a ta;
       check_term cx b ta;
-      let ba = term_bound bound a and bb = term_bound bound b in
-      if ba && bb then (
-        cx.sd <- true;
-        bound)
-      else if (not ba) && not bb then (
-        err "CLOG-E3103" goal.A.gloc "both sides of = are unbound; one side must be bound";
-        bound)
-      else (
-        (* One side binds, the other supplies the value (or destructures). *)
-        let pat = if ba then b else a in
-        if refutable cx pat then cx.sd <- true;
-        bind_term bound (if ba then b else a))
+      (* R2 CardaLog: anonymous-variable alignment. A side whose
+         variables are all [_] is a fresh wildcard per occurrence:
+         it neither supplies a bound value nor needs one.
+         [_ = _] always succeeds (no binding, no test); [_ = T] /
+         [T = _] binds [T]'s variables and can never fail on the
+         wildcard side, so it must not spuriously mark the clause
+         semidet nor raise [CLOG-E3103]. Sibling wildcard shapes
+         ([_X] named-anonymous vars are ordinary vars, not [_]). *)
+      let anon_only (t : A.term) =
+        let vs = A.term_vars [] t in
+        vs <> [] && List.for_all is_anon vs
+      in
+      if anon_only a && anon_only b then bound
+      else if anon_only a then bind_term bound b
+      else if anon_only b then bind_term bound a
+      else
+        let ba = term_bound bound a and bb = term_bound bound b in
+        if ba && bb then (
+          cx.sd <- true;
+          bound)
+        else if (not ba) && not bb then (
+          err "CLOG-E3103" goal.A.gloc
+            "both sides of = are unbound; one side must be bound";
+          bound)
+        else (
+          (* One side binds, the other supplies the value (or destructures). *)
+          let pat = if ba then b else a in
+          if refutable cx pat then cx.sd <- true;
+          bind_term bound (if ba then b else a))
   | A.Is (x, e) ->
       check_arith cx bound e;
       check_term cx x (Ir IR.TInt);
@@ -1500,13 +1605,34 @@ and walk_builtin _g cx bound (goal : A.goal) name b args =
           | _ -> err "CLOG-E3102" a.A.tloc "expected a bound raw datum / redeemer variable")
       | B_out ty ->
           check_term cx a (Ir ty);
-          if term_bound !bound a then tested := true else bound := bind_term !bound a
+          (* R2 wildcard alignment (sibling of [B_either]): a [_]
+             argument binds/tests nothing. *)
+          if anon_only_term a then ()
+          else if term_bound !bound a then tested := true
+          else bound := bind_term !bound a
       | B_either ty ->
           check_term cx a (Ir ty);
-          if term_bound !bound a then tested := true else bound := bind_term !bound a
+          (* R2 CardaLog multiplicity: a bound [B_either] argument is
+             a test (semidet), and so is a refutable pattern matched
+             against it — record both directly in [cx.sd] as well as
+             via [tested] so disjunction/aggregate siblings that
+             snapshot [cx.sd] cannot lose the test. An unbound
+             plain variable merely binds; a [_] wildcard (e.g. a
+             generator index) neither binds nor tests. *)
+          if anon_only_term a then ()
+          else if term_bound !bound a then (
+            tested := true;
+            cx.sd <- true)
+          else if refutable cx a then (
+            tested := true;
+            cx.sd <- true;
+            bound := bind_term !bound a)
+          else bound := bind_term !bound a
       | B_pattern ->
           check_term cx a (fresh_tv ());
-          if term_bound !bound a then tested := true else bound := bind_term !bound a)
+          if anon_only_term a then ()
+          else if term_bound !bound a then tested := true
+          else bound := bind_term !bound a)
     b.b_args args;
   if !tested then cx.sd <- true;
   ignore (name, goal);
