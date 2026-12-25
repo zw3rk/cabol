@@ -3,7 +3,9 @@ open Uplc_c_ast
 module P = Uplc_c_preprocess
 module D = Cabol_backend.Diagnostic
 
-type kind = Id of string | Integer of Z.t | Float of float | Str of string | Symbol of string | Eof
+type int_base = Dec | Hex | Oct | Bin
+type int_suffix = No_suffix | U_suffix | L_suffix | UL_suffix | LL_suffix | ULL_suffix
+type kind = Id of string | Integer of Z.t * int_base * int_suffix | Float of float | Str of string | Symbol of string | Eof
 type token = { kind : kind; at : Loc.t }
 exception Error of D.t
 let ident_start = function 'a'..'z' | 'A'..'Z' | '_' -> true | _ -> false
@@ -85,7 +87,8 @@ let lex (source : P.source) =
                       || ((text.[!j] = '-' || text.[!j] = '+') && exponent_sign j)) do incr j done;
       let raw = String.sub text i (!j-i) in
       let hex = String.starts_with ~prefix:"0x" raw || String.starts_with ~prefix:"0X" raw in
-      if hex && (String.contains raw 'p' || String.contains raw 'P') then
+      if hex && (String.contains raw 'p' || String.contains raw 'P'
+                 || String.contains raw '.') then
         fail ~code:"UPLC-E3018" (location i !j)
           "Hexadecimal floating-point literals are unavailable for the on-chain target"
       else if not hex && (String.contains raw '.' || String.contains raw 'e' || String.contains raw 'E') then begin
@@ -96,21 +99,54 @@ let lex (source : P.source) =
           fail (location i !j) ("Invalid floating-point literal: " ^ raw) in
         emit (Float value) i !j; scan !j
       end else begin
+      (* C99 6.4.4.1: classify base, validate the suffix grammar
+         (u|ul|lu|ull|llu|l|ll, case-insensitive) and every digit
+         against the base, and preserve (base, suffix) on the token
+         so frontends can apply C99 literal typing instead of
+         discarding the suffix. *)
+      let bin = String.starts_with ~prefix:"0b" raw || String.starts_with ~prefix:"0B" raw in
+      let oct = not hex && not bin && String.length raw > 1 && raw.[0] = '0'
+                && raw.[1] >= '0' && raw.[1] <= '9' in
+      let base = if hex then Hex else if bin then Bin else if oct then Oct else Dec in
       let last = ref (String.length raw) in
       while !last > 0 && List.mem raw.[!last-1] ['u'; 'U'; 'l'; 'L'] do decr last done;
-      let literal = String.sub raw 0 !last in
-      let literal = if String.length literal > 1 && literal.[0] = '0'
-                       && literal.[1] >= '0' && literal.[1] <= '9'
-        then "0o" ^ String.sub literal 1 (String.length literal-1) else literal in
-      let value = try Z.of_string literal with Invalid_argument _ ->
-        fail (location i !j) ("Invalid integer literal: " ^ raw) in
-      emit (Integer value) i !j; scan !j
+      let digits = String.sub raw 0 !last in
+      let suffix_raw = String.sub raw !last (String.length raw - !last) in
+      let suffix =
+        match String.lowercase_ascii suffix_raw with
+        | "" -> No_suffix
+        | "u" -> U_suffix
+        | "l" -> L_suffix
+        | "ul" | "lu" -> UL_suffix
+        | "ll" -> LL_suffix
+        | "ull" | "llu" -> ULL_suffix
+        | _ -> fail (location i !j) ("Invalid integer literal suffix: " ^ raw)
+      in
+      let digit_str =
+        match base with
+        | Hex -> String.sub digits 2 (String.length digits - 2)
+        | Bin -> String.sub digits 2 (String.length digits - 2)
+        | Oct -> String.sub digits 1 (String.length digits - 1)
+        | Dec -> digits
+      in
+      let radix = match base with Dec -> 10 | Hex -> 16 | Oct -> 8 | Bin -> 2 in
+      if digit_str = "" then
+        fail (location i !j) ("Invalid integer literal: " ^ raw);
+      let value = ref Z.zero in
+      String.iter
+        (fun c ->
+          let d = hex_value c in
+          if d < 0 || d >= radix then
+            fail (location i !j) ("Invalid integer literal: " ^ raw);
+          value := Z.add (Z.mul !value (Z.of_int radix)) (Z.of_int d))
+        digit_str;
+      emit (Integer (!value, base, suffix)) i !j; scan !j
       end
     end else if text.[i] = '"' || text.[i] = '\'' then begin
       let value, next = quoted text.[i] i in
       if text.[i] = '\'' then begin
         if String.length value <> 1 then fail (location i next) "Character literal must contain one byte";
-        emit (Integer (Z.of_int (Char.code value.[0]))) i next
+        emit (Integer (Z.of_int (Char.code value.[0]), Dec, No_suffix)) i next
       end else emit (Str value) i next;
       scan next
     end else

@@ -22,9 +22,12 @@ let i64_ty = int_ty 64 true
 let u64_ty = int_ty 64 false
 let ptrdiff_ty = i64_ty
 
+type int_base = Dec | Hex | Oct | Bin
+type int_suffix = No_suffix | U_suffix | L_suffix | UL_suffix | LL_suffix | ULL_suffix
+
 type expr = { node : expr_node; at : Loc.t }
 and expr_node =
-  | IntLit of Z.t
+  | IntLit of Z.t * int_base * int_suffix
   | FloatLit of float
   | StringLit of string
   | Name of string

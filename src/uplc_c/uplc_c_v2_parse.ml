@@ -31,7 +31,7 @@ let is s spelling = match (peek s).L.kind with L.Id x | L.Symbol x -> x = spelli
 let accept s spelling = if is s spelling then (ignore (take s); true) else false
 let found_token s = match (peek s).L.kind with
   | L.Id x -> "'" ^ x ^ "'"
-  | L.Integer z -> "'" ^ Z.to_string z ^ "'"
+  | L.Integer (z, _, _) -> "'" ^ Z.to_string z ^ "'"
   | L.Float _ -> "a floating-point literal"
   | L.Str _ -> "a string literal"
   | L.Symbol x -> "'" ^ x ^ "'"
@@ -195,7 +195,7 @@ type spec = {
 
 let rec constant s (e : expr) : Z.t =
   match e.node with
-  | IntLit n -> n
+  | IntLit (n, _, _) -> n
   | Name name ->
       (match Hashtbl.find_opt s.constants name with
        | Some n -> n
@@ -295,7 +295,12 @@ and unary s =
 and primary s =
   let token = take s in
   match token.L.kind with
-  | L.Integer n -> mk token.at (IntLit n)
+  | L.Integer (n, base, suffix) ->
+      let base = match base with L.Dec -> Dec | L.Hex -> Hex | L.Oct -> Oct | L.Bin -> Bin in
+      let suffix = match suffix with
+        | L.No_suffix -> No_suffix | L.U_suffix -> U_suffix | L.L_suffix -> L_suffix
+        | L.UL_suffix -> UL_suffix | L.LL_suffix -> LL_suffix | L.ULL_suffix -> ULL_suffix in
+      mk token.at (IntLit (n, base, suffix))
   | L.Float f -> mk token.at (FloatLit f)
   | L.Str text ->
       let buf = Buffer.create (String.length text) in
@@ -305,8 +310,8 @@ and primary s =
         | L.Str next -> ignore (take s); Buffer.add_string buf next; strings ()
         | _ -> ()
       in strings (); mk token.at (StringLit (Buffer.contents buf))
-  | L.Id "true" -> mk token.at (IntLit Z.one)
-  | L.Id "false" -> mk token.at (IntLit Z.zero)
+  | L.Id "true" -> mk token.at (IntLit (Z.one, Dec, No_suffix))
+  | L.Id "false" -> mk token.at (IntLit (Z.zero, Dec, No_suffix))
   | L.Id name -> mk token.at (Name name)
   | L.Symbol "(" -> let e = parse_comma s in expect s ")"; e
   | L.Symbol "{" ->
@@ -396,6 +401,12 @@ and specifier s : spec =
   let tz = if peek_is_int_word then (match (peek s).L.kind with L.Id w -> { L.kind = L.Id w; at = at s } | _ -> peek s) else take s in
   let base : ty =
     if peek_is_int_word then
+      (* Plain [char] is signed in this target ABI (matching the
+         legacy uplc_c frontend: char = signed char = int8_t, cf.
+         uplc_c_lower Ffi_i8).  Portable code that needs a specific
+         representation must spell [signed char]/[unsigned char]/
+         [int8_t]/[uint8_t] explicitly; do not rely on the host
+         clang's plain-char signedness (unsigned on arm64). *)
       if !saw_char then int_ty 8 (!sign >= 0)
       else if !saw_short then int_ty 16 (!sign >= 0)
       else if !n_long >= 2 then int_ty 64 (!sign >= 0)
@@ -409,7 +420,7 @@ and specifier s : spec =
     | L.Id "float" -> FloatTy 32
     | L.Id "double" -> ignore (accept s "long"); FloatTy 64
     | L.Id "_Bool" | L.Id "bool" -> bool_ty
-    | L.Id "char" -> int_ty 8 (!sign >= 0)
+    | L.Id "char" -> int_ty 8 (!sign >= 0) (* plain char: signed, see above *)
     | L.Id "short" -> ignore (accept s "int"); int_ty 16 (!sign >= 0)
     | L.Id "long" ->
         ignore (accept s "long"); ignore (accept s "int"); int_ty 64 (!sign >= 0)

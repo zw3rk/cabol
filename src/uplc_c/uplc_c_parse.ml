@@ -25,7 +25,7 @@ let is s spelling = match (peek s).L.kind with
 let accept s spelling = if is s spelling then (ignore (take s); true) else false
 let found_token s = match (peek s).L.kind with
   | L.Id x -> "'" ^ x ^ "'"
-  | L.Integer z -> "'" ^ Z.to_string z ^ "'"
+  | L.Integer (z, _, _) -> "'" ^ Z.to_string z ^ "'"
   | L.Float _ -> "a floating-point literal"
   | L.Str _ -> "a string literal"
   | L.Symbol x -> "'" ^ x ^ "'"
@@ -133,7 +133,7 @@ and unary s =
 and primary s =
   let token = take s in
   match token.L.kind with
-  | Integer n -> mk token.at (Int n)
+  | Integer (n, _, _) -> mk token.at (Int n)
   | Float f -> mk token.at (FloatLit f)
   | Str text ->
       let buf = Buffer.create (String.length text) in Buffer.add_string buf text;

@@ -256,6 +256,39 @@ bool e(const ScriptContext *ctx, const Included *d, data_t r) {
                     && loc.line_start = 3
       | None -> false) ds)
 
+(* R2 (0.9.2): a forward prototype followed by its definition merges
+   into one signature instead of duplicate-refusing, while
+   conflicting signatures and duplicate definitions still fail. *)
+let prototype_merge _ =
+  ignore (verify {|
+    static int addmul(int a, int b);
+    [[plutus::validator(spending)]]
+    bool e(const ScriptContext *ctx, data_t d, int r) {
+        return addmul(r, 3) == 23;
+    }
+    static int addmul(int a, int b) { return a * b + 2; }
+  |})
+
+let prototype_conflict_rejects _ =
+  must_reject {|
+    static int f(int a);
+    [[plutus::validator(spending)]]
+    bool e(const ScriptContext *ctx, data_t d, int r) {
+        return f(r) == 7;
+    }
+    static int f(int a, int b) { return a + b; }
+  |}
+
+let duplicate_definition_rejects _ =
+  must_reject {|
+    static int f(int a) { return a; }
+    [[plutus::validator(spending)]]
+    bool e(const ScriptContext *ctx, data_t d, int r) {
+        return f(r) == 7;
+    }
+    static int f(int a) { return a + 1; }
+  |}
+
 let native_ast _ =
   let source = {|
 #pragma target uplcrane-v1
@@ -288,5 +321,8 @@ let () = run_test_tt_main ("uplC language" >::: [
   "located diagnostics" >:: negative_diagnostics;
   "switch break labels" >:: switch_break;
   "include directories and source locations" >:: includes_and_locations;
+  "prototype definition merge" >:: prototype_merge;
+  "prototype conflict rejects" >:: prototype_conflict_rejects;
+  "duplicate definition rejects" >:: duplicate_definition_rejects;
   "native FFI AST" >:: native_ast;
 ])
