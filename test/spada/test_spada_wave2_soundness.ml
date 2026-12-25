@@ -464,7 +464,27 @@ let test_array_bounds _ =
   check_both_modes ~label:"array regression: plain index 2 is 33 (reject)"
     src_plain arr_datum (uI 2) false;
   check_both_modes ~label:"array regression: plain index 9 rejects"
-    src_plain arr_datum (uI 9) false
+    src_plain arr_datum (uI 9) false;
+  (* R1-4 wrong-reason pin: plain (unbounded) indexing must RETURN
+     the element at index 2 (33), not error.  A validator accepting
+     exactly 33 proves the read: an indexing error would reject. *)
+  let src_plain33 =
+    "package T is\n"
+    ^ "   type Arr_T is array (Integer) of Integer;\n"
+    ^ {|   function E (A : in Arr_T; I : in Integer) return Integer;
+|} ^ array_validate_spec ^ "end T;\npackage body T is\n"
+    ^ "   function E (A : in Arr_T; I : in Integer) return Integer is\n   begin\n"
+    ^ "      return A (I);\n   end E;\n"
+    ^ {|   function Validate (Datum : in Arr_T; Redeemer : in Integer) return Boolean is
+   begin
+      return E (Datum, Redeemer) = 33;
+   end Validate;
+|} ^ "end T;\n"
+  in
+  check_both_modes ~label:"array regression: plain index 2 returns 33 (accept)"
+    src_plain33 arr_datum (uI 2) true;
+  check_both_modes ~label:"array regression: plain index 1 is 22 not 33 (reject)"
+    src_plain33 arr_datum (uI 1) false
 
 (* ---------- defect 6: named-constant bounds vanish ---------- *)
 

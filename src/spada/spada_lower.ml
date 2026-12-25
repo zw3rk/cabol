@@ -112,6 +112,13 @@ and default_of_wire ctx w sp : IR.expr =
 let env_find env ln = List.assoc_opt ln env
 let env_add env ln en = (ln, en) :: List.remove_assoc ln env
 
+let valid_hex_string s =
+  let clean = String.concat "" (String.split_on_char '_' s) in
+  let ishex c =
+    (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F')
+  in
+  String.length clean mod 2 = 0 && String.for_all ishex clean
+
 let hex_decode s =
   let clean = String.map (fun c -> if c = '_' then ' ' else c) s in
   let clean = String.concat "" (String.split_on_char ' ' clean) in
@@ -124,6 +131,14 @@ let hex_decode s =
   let n = String.length clean / 2 in
   Bytes.init n (fun i ->
     Char.chr (hexval clean.[i * 2] * 16 + hexval clean.[i * 2 + 1]))
+
+let hex_decode_checked ctx s sp =
+  if valid_hex_string s then hex_decode s
+  else begin
+    diag ctx "SPADA-E-HEX"
+      (Printf.sprintf "invalid Hex literal %S: needs an even number of hexadecimal digits" s) sp;
+    Bytes.empty
+  end
 
 (* Frontend guard emission (ingress/range/predicate/pre/post/cc/loop
    invariants) additionally requires the [fault_guards] check class:
@@ -270,12 +285,37 @@ let lower_apply_holder : (lctx -> env -> expr -> arg list -> expr -> entry) ref 
 let lower_qagg_holder : (lctx -> env -> type_name -> arg list -> expr -> entry) ref =
   ref (fun _ _ _ _ _ -> failwith "spada_lower: lower_qualified_agg not initialised")
 
+(* Type-aware enum literal resolution (R2 P1-7): when the expected
+   type is an enumeration containing the literal, build the literal
+   with that type's tag/wire instead of an arbitrary candidate. *)
+let lower_expr_expected ctx env expected e =
+  match e.e_node with
+  | E_name n ->
+      let ln = lower_name n in
+      (match type_info ctx expected with
+       | Some i when i.ti_kind = Enum ->
+           (match List.find_opt (fun (ll, _, _) -> ll = ln) i.ti_enum_lits with
+            | Some (_, _, tag) ->
+                (match env_find env ln with
+                 | Some en -> en
+                 | None ->
+                     let w = wire_ty_of ctx.ck expected in
+                     (match w with
+                      | IR.TVariant _ ->
+                          ent (IR.EMakeVariant (w, tag, [], e.e_span)) w expected
+                      | _ -> !lower_expr_holder ctx env e))
+            | None -> !lower_expr_holder ctx env e)
+       | _ -> !lower_expr_holder ctx env e)
+  | _ -> !lower_expr_holder ctx env e
+
+
+
 let rec lower_expr ctx env e : entry =
   let sp = sp_of e in
   match e.e_node with
   | E_int z -> ent (IR.EInt (z, sp)) IR.TInt "integer"
   | E_str s -> ent (IR.EBytes (Bytes.of_string s, sp)) IR.TBytes "byte_array"
-  | E_hex s -> ent (IR.EBytes (hex_decode s, sp)) IR.TBytes "byte_array"
+  | E_hex s -> ent (IR.EBytes (hex_decode_checked ctx s sp, sp)) IR.TBytes "byte_array"
   | E_name n ->
       let ln = lower_name n in
       if ln = "true" then ent (IR.EBool (true, sp)) IR.TBool "boolean"
@@ -402,6 +442,13 @@ let rec lower_expr ctx env e : entry =
              | en :: rest -> IR.EListCons (en.e_ir, cons rest, sp)
            in
            ent (cons elem_entries) (IR.TList elem_ty) ("list_of_" ^ elem_sty))
+
+and case_lit_entry ctx env sty n nsp =
+  (* Numeric case choices are integer literals (R2 P1-2). *)
+  (match (try Some (Z.of_string n) with _ -> None) with
+   | Some z -> ent (IR.EInt (z, nsp)) IR.TInt sty
+   | None ->
+       lower_expr_expected ctx env sty { e_node = E_name n; e_span = nsp })
 
 and choice_cond_ir ctx env scrut_ir scrut_ty chs sp =
   let one = function
@@ -628,6 +675,23 @@ let checked_let ctx env sty_lower (value : entry) (value_expr : expr)
 let lower_binary ctx env op l r whole =
   let sp = sp_of whole in
   let le = lower_expr ctx env l and re = lower_expr ctx env r in
+  (* Type-aware enum literals (R2 P1-7): an enumeration literal
+     operand resolves against the other operand's enumeration type. *)
+  let hinted sty e en =
+    match e.e_node with
+    | E_name _ when en.e_sty <> sty ->
+        (match type_info ctx sty with
+         | Some i when i.ti_kind = Enum -> lower_expr_expected ctx env sty e
+         | _ -> en)
+    | _ -> en
+  in
+  let (le, re) =
+    if List.mem op [ "="; "/="; "<"; "<="; ">"; ">=" ] then
+      let le = if re.e_sty <> le.e_sty then hinted re.e_sty l le else le in
+      let re = if le.e_sty <> re.e_sty then hinted le.e_sty r re else re in
+      (le, re)
+    else (le, re)
+  in
   let binop_entry ir op_sty =
     ent ir (match op with
       | "<" | "<=" | ">" | ">=" | "=" | "/=" | "and" | "or" | "xor" | "and then" | "or else" -> IR.TBool
@@ -832,12 +896,36 @@ let lower_attr ctx env at_base at_attr at_span whole =
     (match at_base.e_node with
      | E_name n ->
          let ln = lower_name n in
-         (match type_info ctx ln with
-          | Some i ->
-              let b = if la = "first" || la = "min" then i.ti_lo else i.ti_hi in
+         let is_first = la = "first" || la = "min" in
+         let ty =
+           if type_info ctx ln <> None then ln
+           else (match env_find env ln with Some en -> en.e_sty | None -> ln)
+         in
+         (match type_info ctx ty with
+          | Some i when i.ti_kind = Enum ->
+              (match i.ti_enum_lits with
+               | [] -> ent (IR.EInt (Z.zero, sp)) IR.TInt ty
+               | lits ->
+                   let tags = List.map (fun (_, _, tg) -> tg) lits in
+                   let tag =
+                     if la = "first" then List.hd tags
+                     else if la = "last" then List.nth tags (List.length tags - 1)
+                     else if is_first then List.fold_left min (List.hd tags) tags
+                     else List.fold_left max (List.hd tags) tags
+                   in
+                   let w = wire_ty_of ctx.ck ty in
+                   ent (IR.EMakeVariant (w, tag, [], sp)) w ty)
+          | Some i when i.ti_kind = Array_ty ->
+              let b = if is_first then i.ti_index_lo else i.ti_index_hi in
+              let sty = Option.value i.ti_base_lower ~default:"integer" in
               (match b with
-               | Some z -> ent (IR.EInt (z, sp)) IR.TInt ln
-               | None -> ent (IR.EInt (Z.zero, sp)) IR.TInt ln)
+               | Some z -> ent (IR.EInt (z, sp)) IR.TInt sty
+               | None -> ent (IR.EInt (Z.zero, sp)) IR.TInt sty)
+          | Some i ->
+              let b = if is_first then i.ti_lo else i.ti_hi in
+              (match b with
+               | Some z -> ent (IR.EInt (z, sp)) IR.TInt ty
+               | None -> ent (IR.EInt (Z.zero, sp)) IR.TInt ty)
           | None -> ent (IR.EInt (Z.zero, sp)) IR.TInt "integer")
      | _ -> lower_expr ctx env at_base)
   else if la = "valid" then
@@ -902,7 +990,10 @@ let ghost_expand ctx env si args (_whole : expr) : entry option =
              List.filter_map (fun (pn, _, _) ->
                match Hashtbl.find_opt filled (lower_name pn) with
                | Some a -> Some (lower_name pn, a.arg_expr)
-               | None -> None) si.Ck.si_params
+               | None ->
+                   (match Ck.param_default ctx.ck si.Ck.si_lower (lower_name pn) with
+                    | Some d -> Some (lower_name pn, d)
+                    | None -> None)) si.Ck.si_params
            in
            Some (lower_expr ctx env (Vc.subst_expr subst rex))
        | _ -> None)
@@ -940,10 +1031,14 @@ let lower_user_call ctx env si args whole =
       let pl = lower_name pn in
       let (aexpr, en) =
         match Hashtbl.find_opt filled pl with
-        | Some a -> (a.arg_expr, lower_expr ctx acc_env a.arg_expr)
+        | Some a -> (a.arg_expr, lower_expr_expected ctx acc_env pty a.arg_expr)
         | None ->
-            let de = default_expr ctx pty sp in
-            ({ e_node = E_int Z.zero; e_span = sp }, ent de (wire_ty_of ctx.ck pty) pty)
+            (match Ck.param_default ctx.ck si.Ck.si_lower pl with
+             | Some d ->
+                 (d, lower_expr_expected ctx acc_env pty d)
+             | None ->
+                 let de = default_expr ctx pty sp in
+                 ({ e_node = E_int Z.zero; e_span = sp }, ent de (wire_ty_of ctx.ck pty) pty))
       in
       let v = fresh ctx "arg" in
       let wire = wire_ty_of ctx.ck pty in
@@ -979,7 +1074,10 @@ let lower_user_call ctx env si args whole =
             List.filter_map (fun (pn, _, _) ->
               match Hashtbl.find_opt filled (lower_name pn) with
               | Some a -> Some (lower_name pn, a.arg_expr)
-              | None -> None) si.Ck.si_params
+              | None ->
+                  (match Ck.param_default ctx.ck si.Ck.si_lower (lower_name pn) with
+                   | Some d -> Some (lower_name pn, d)
+                   | None -> None)) si.Ck.si_params
           in
           let goal = Vc.subst_expr subst pre in
           ctx.emitted_exprs := goal :: !(ctx.emitted_exprs);
@@ -1111,24 +1209,34 @@ let rec lower_apply ctx env prefix args whole =
         (match args with
          | [ a ] ->
              (match a.arg_expr.e_node with
-              | E_str s -> ent (IR.EBytes (hex_decode s, sp)) IR.TBytes "byte_array"
+              | E_str s -> ent (IR.EBytes (hex_decode_checked ctx s sp, sp)) IR.TBytes "byte_array"
               | _ -> lower_expr ctx env a.arg_expr)
          | _ -> ent (IR.EBytes (Bytes.empty, sp)) IR.TBytes "byte_array")
       else if (match type_info ctx ln with Some _ -> true | None -> false) then (
         (* explicit conversion *)
         (match args with
          | [ a ] ->
-             let ae = lower_expr ctx env a.arg_expr in
+             let ae = lower_expr_expected ctx env ln a.arg_expr in
              let decode_needed =
                match type_info ctx ln with
                | Some i ->
-                   (i.ti_kind = Record || i.ti_kind = Discriminated)
-                   && ae.e_ty = IR.TOpaqueData
+                   ae.e_ty = IR.TOpaqueData
+                   && wire_ty_of ctx.ck ln <> IR.TOpaqueData
+                   && (i.ti_kind = Record || i.ti_kind = Discriminated
+                       || i.ti_kind = Enum || i.ti_kind = Array_ty
+                       || i.ti_kind = Scalar)
                | None -> false
              in
              if decode_needed then
                let w = wire_ty_of ctx.ck ln in
-               ent (IR.EUnop (IR.DecodeData w, ae.e_ir, sp)) w ln
+               let v = fresh ctx "conv" in
+               let rest =
+                 (match type_info ctx ln with
+                  | Some i when i.ti_kind = Scalar ->
+                      wrap_boundary ctx env ln a.arg_expr (IR.EVar (v, sp))
+                  | _ -> IR.EVar (v, sp))
+               in
+               ent (IR.ELet (v, w, IR.EUnop (IR.DecodeData w, ae.e_ir, sp), rest, sp)) w ln
              else begin
                let v = fresh ctx "conv" in
                let rest = wrap_boundary ctx env ln a.arg_expr (IR.EVar (v, sp)) in
@@ -1257,12 +1365,15 @@ let lower_qualified_agg ctx env (q_ty : type_name) q_args whole =
           in
           match a with
           | Some a ->
-              let ae = lower_expr ctx env a.arg_expr in
+              let ae = lower_expr_expected ctx env f.fi_ty_lower a.arg_expr in
               let v = fresh ctx "fld" in
               let wire = wire_ty_of ctx.ck f.fi_ty_lower in
               let rest = wrap_boundary ctx env f.fi_ty_lower a.arg_expr (IR.EVar (v, sp)) in
               IR.ELet (v, wire, ae.e_ir, rest, sp)
-          | None -> default_expr ctx f.fi_ty_lower sp) i.ti_fields
+          | None ->
+              (match f.fi_default with
+               | Some d -> (lower_expr_expected ctx env f.fi_ty_lower d).e_ir
+               | None -> default_expr ctx f.fi_ty_lower sp)) i.ti_fields
       in
       ent (IR.EMakeRecord (i.ti_wire, fields, sp)) i.ti_wire ty_lower
   | Some i when i.ti_kind = Discriminated ->
@@ -1282,17 +1393,31 @@ let lower_qualified_agg ctx env (q_ty : type_name) q_args whole =
              List.map (fun f ->
                match List.find_opt (fun a -> (match a.arg_name with Some nm -> lower_name nm = f.fi_lower | None -> false)) q_args with
                | Some a ->
-                   let ae = lower_expr ctx env a.arg_expr in
+                   let ae = lower_expr_expected ctx env f.fi_ty_lower a.arg_expr in
                    let v = fresh ctx "fld" in
                    let wire = wire_ty_of ctx.ck f.fi_ty_lower in
                    let rest = wrap_boundary ctx env f.fi_ty_lower a.arg_expr (IR.EVar (v, sp)) in
                    IR.ELet (v, wire, ae.e_ir, rest, sp)
-               | None -> default_expr ctx f.fi_ty_lower sp) arm.ai_fields
+               | None ->
+                   (match f.fi_default with
+                    | Some d -> (lower_expr_expected ctx env f.fi_ty_lower d).e_ir
+                    | None -> default_expr ctx f.fi_ty_lower sp)) arm.ai_fields
            in
            ent (IR.EMakeVariant (i.ti_wire, arm.ai_tag, fields, sp)) i.ti_wire ty_lower
        | None ->
            diag ctx "SPADA-E-FIELD" "discriminated aggregate without discriminant" sp;
            ent (IR.EReject (i.ti_wire, "spada: bad aggregate", sp)) i.ti_wire ty_lower)
+  | Some i when i.ti_kind = Array_ty ->
+      let eln = Option.value i.ti_elem_lower ~default:"unknown" in
+      let elem_entries =
+        List.map (fun a -> lower_expr_expected ctx env eln a.arg_expr) q_args
+      in
+      let elem_wire = wire_ty_of ctx.ck eln in
+      let rec cons = function
+        | [] -> IR.EListNil (elem_wire, sp)
+        | en :: rest -> IR.EListCons (en.e_ir, cons rest, sp)
+      in
+      ent (cons elem_entries) (wire_ty_of ctx.ck ty_lower) ty_lower
   | Some _ ->
       (match q_args with
        | [ a ] ->
@@ -1627,8 +1752,8 @@ and lower_stmt ctx si ~ret_ty env s k =
       in
       make_return_ir ctx si env ~result_en:den ~post_result_expr:rexpr ~stmt_span:sp
   | S_return (Some e) ->
-      let ve = lower_expr ctx env e in
       let ret_sty = Option.value si.Ck.si_return ~default:"unknown" in
+      let ve = lower_expr_expected ctx env ret_sty e in
       let body_fn ven =
         make_return_ir ctx si env ~result_en:ven ~post_result_expr:(Some e) ~stmt_span:sp
       in
@@ -1646,6 +1771,10 @@ and lower_stmt ctx si ~ret_ty env s k =
              | None ->
                  (match Hashtbl.find_opt ctx.ck.Ck.ck_consts ln with
                   | Some t -> t | None -> ve.e_sty)
+           in
+           let ve =
+             if ve.e_sty = sty then ve
+             else lower_expr_expected ctx env sty value
            in
            let v = fresh ctx ln in
            let wire = wire_ty_of ctx.ck sty in
@@ -1751,7 +1880,7 @@ and lower_stmt ctx si ~ret_ty env s k =
           let cond =
             let one = function
               | C_lit (n, nsp) ->
-                  let le = lower_expr ctx senv { e_node = E_name n; e_span = nsp } in
+                  let le = case_lit_entry ctx senv se.e_sty n nsp in
                   IR.EBinop (IR.Eq, scrut_var.e_ir, le.e_ir, sp)
               | C_range (lo, hi) ->
                   let loe = lower_expr ctx senv lo and hie = lower_expr ctx senv hi in
@@ -1791,7 +1920,7 @@ and lower_stmt ctx si ~ret_ty env s k =
           let cond =
             let one = function
               | C_lit (n, nsp) ->
-                  let le = lower_expr ctx senv { e_node = E_name n; e_span = nsp } in
+                  let le = case_lit_entry ctx senv se.e_sty n nsp in
                   IR.EBinop (IR.Eq, scrut_var.e_ir, le.e_ir, sp)
               | C_range (lo, hi) ->
                   let loe = lower_expr ctx senv lo and hie = lower_expr ctx senv hi in
@@ -1912,7 +2041,17 @@ and lower_for_range ctx si ~ret_ty env var lo hi body reverse sp k =
           (ent (IR.EProject (IR.EVar (jv, sp), idx, sp)) (wire_ty_of ctx.ck sty) sty)
       ) env1 (List.mapi (fun i m -> (i, m)) mods)
   in
-  IR.ELet (jv, join_ty, loop_ir, k env_out, sp)
+  let exit_ir =
+    List.fold_left (fun rest (a, sspan) ->
+      if emit_check ctx (Vc.loop_inv_key sspan)
+         && not (mentions_name a (lower_name var)) then begin
+        ctx.emitted_exprs := a :: !(ctx.emitted_exprs);
+        let cond = (lower_expr ctx env_out a).e_ir in
+        let u = fresh ctx "invx" in
+        IR.ELet (u, IR.TUnit, IR.ERequire (cond, sspan), rest, sspan)
+      end else rest) (k env_out) invs
+  in
+  IR.ELet (jv, join_ty, loop_ir, exit_ir, sp)
 
 and lower_for_of ctx si ~ret_ty env var coll body sp k =
   ignore ret_ty;
@@ -2007,7 +2146,17 @@ and lower_for_of ctx si ~ret_ty env var coll body sp k =
           (ent (IR.EProject (IR.EVar (jv, sp), idx, sp)) (wire_ty_of ctx.ck sty) sty)
       ) env1 (List.mapi (fun i m -> (i, m)) mods)
   in
-  IR.ELet (jv, join_ty, fold_ir, k env_out, sp)
+  let exit_ir =
+    List.fold_left (fun rest (a, sspan) ->
+      if emit_check ctx (Vc.loop_inv_key sspan)
+         && not (mentions_name a (lower_name var)) then begin
+        ctx.emitted_exprs := a :: !(ctx.emitted_exprs);
+        let cond = (lower_expr ctx env_out a).e_ir in
+        let u = fresh ctx "invx" in
+        IR.ELet (u, IR.TUnit, IR.ERequire (cond, sspan), rest, sspan)
+      end else rest) (k env_out) invs
+  in
+  IR.ELet (jv, join_ty, fold_ir, exit_ir, sp)
 
 and loop_invariants body =
   List.concat_map (fun s ->
@@ -2106,7 +2255,7 @@ let decls_wrap ctx env decls rest_fn =
                    let ln = lower_name n in
                    (match v_init with
                     | Some init ->
-                        let ie = lower_expr ctx env init in
+                        let ie = lower_expr_expected ctx env ty init in
                         let v = fresh ctx ln in
                         let env' = env_add env ln (ent (IR.EVar (v, sp)) wire ty) in
                         let checked =
@@ -2125,7 +2274,7 @@ let decls_wrap ctx env decls rest_fn =
                | Some tn -> lower_name tn.tn_name
                | None -> (lower_expr ctx env c_init).e_sty
              in
-             let ie = lower_expr ctx env c_init in
+             let ie = lower_expr_expected ctx env sty c_init in
              let env' =
                List.fold_left (fun acc n ->
                  env_add acc (lower_name n) (ent ie.e_ir (wire_ty_of ctx.ck sty) sty)) env c_names
@@ -2304,6 +2453,21 @@ let rec ingress_wrap ctx env si ~param_lower ~ty_lower ~field_expr ~path ~rest ~
              in
              if any_arm_check then IR.EMatchVariant (param_en.e_ir, arms, sp)
              else with_common
+         | Array_ty ->
+             (match i.ti_index_lo, i.ti_index_hi with
+              | Some lo, Some hi ->
+                  let want = Z.add (Z.sub hi lo) Z.one in
+                  let fen = lower_expr ctx env field_expr in
+                  let len_ir =
+                    match fen.e_ty with
+                    | IR.TList _ -> IR.EListLen (fen.e_ir, sp)
+                    | _ -> IR.EUnop (IR.ByteLength, fen.e_ir, sp)
+                  in
+                  let cond =
+                    IR.EBinop (IR.Eq, len_ir, IR.EInt (want, sp), sp)
+                  in
+                  emit_if ctx (Vc.ingress_key param_lower (path ^ ":length")) cond rest field_expr
+              | _ -> rest)
          | _ -> rest)
 
 and field_needs_ingress ctx ty_lower =
@@ -2311,6 +2475,7 @@ and field_needs_ingress ctx ty_lower =
   | None -> false
   | Some i ->
       (match hash_len ty_lower with Some _ -> true | None -> false)
+      || (i.ti_kind = Array_ty && i.ti_index_lo <> None && i.ti_index_hi <> None)
       || i.ti_lo <> None || i.ti_hi <> None
       || pred_aspects_of ctx ty_lower <> []
       || (i.ti_kind = Record && List.exists (fun f -> field_needs_ingress ctx f.fi_ty_lower) i.ti_fields)
