@@ -1009,6 +1009,48 @@ let test_r2_objuplc_cells _ =
        assert_bool "cross-validator helper call refused"
          (List.exists
             (fun d -> includes (D.to_string d) "unknown selector") ds));
+  (* Bytes-like coercion: a hex literal (TBytes wire) bound to a Pkh
+     declaration (THash28 wire) compiles and keeps the length check. *)
+  let ben_hex =
+    "070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3"
+  in
+  let src_pkh =
+    Printf.sprintf
+      {|@validator(spending) V
+@implementation V
+- (Bool)validate:(Int)datum redeeming:(Int)redeemer {
+  TxInfo tx = [self txInfo];
+  Pkh p = 0x%s;
+  require([tx isSignedBy:p]);
+  return true;
+}
+@end
+|}
+      ben_hex
+  in
+  let arts = compile_src ~path:"r2pkh.m" src_pkh in
+  let signed_data =
+    ctx ~inputs:[ own_input 0 [] ] ~outputs:[]
+      ~sigs:[ bytes_of_hex ben_hex ] ~range:full_range
+      ~redeemer:(uI 0) ~si:(scriptinfo_spending (uI 0)) ()
+  in
+  check_case ~label:"R2 Pkh decl from hex literal compiles and accepts"
+    arts arts.Cabol_backend.Backend_artifacts.uplc_text ~data:signed_data
+    ~accept:true;
+  let src_pkh_short =
+    {|@validator(spending) V
+@implementation V
+- (Bool)validate:(Int)datum redeeming:(Int)redeemer {
+  Pkh p = 0xabcd;
+  return true;
+}
+@end
+|}
+  in
+  let arts = compile_src ~path:"r2pkhshort.m" src_pkh_short in
+  check_case ~label:"R2 short Pkh literal still length-rejected" arts
+    arts.Cabol_backend.Backend_artifacts.uplc_text ~data:data_opt
+    ~accept:false;
   (* Method parameter colliding with a script parameter refuses. *)
   let src_collide =
     {|@params { Int owner; }

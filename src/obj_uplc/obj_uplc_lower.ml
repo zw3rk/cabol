@@ -556,6 +556,24 @@ let paid_asset_expr lctx sp pkh pol tok =
             sp );
     }, sp)
 
+(* R2 representation coercion: a bytes-like initializer (e.g. a hex
+   or string literal, wire TBytes) bound to a bytes-like declaration
+   (Pkh/Hash32/PolicyId/…, wire THash28/THash32/…) otherwise dies at
+   the strict IR ELet/ECall checks with CIR-E-TYPE. Coerce through
+   EncodeData/DecodeData, which retypes and keeps the declared
+   wire's runtime length check. Int-like types already share the
+   TInt wire (PosixTime fix), so no coercion fires there. *)
+let is_bytes_like_wire = function
+  | IR.TBytes | IR.THash28 | IR.THash32 | IR.TAssetName -> true
+  | _ -> false
+
+let coerce_to_ty lctx sp to_ty from_ty e =
+  let dw = wire_ty lctx to_ty and aw = wire_ty lctx from_ty in
+  if IR.equal_ty dw aw then e
+  else if is_bytes_like_wire dw && is_bytes_like_wire aw then
+    IR.EUnop (IR.DecodeData dw, IR.EUnop (IR.EncodeData aw, e, sp), sp)
+  else e
+
 let rec lower_expr lctx env (e : expr) =
   let sp = e.e_span in
   match e.e_kind with
@@ -583,7 +601,8 @@ let rec lower_expr lctx env (e : expr) =
                  let (_fn, fe) =
                    List.find (fun (fn, _) -> String.equal fn d.f_name) fields
                  in
-                 lower_expr lctx env fe)
+                 coerce_to_ty lctx sp d.f_ty (typeof_lower lctx env fe)
+                   (lower_expr lctx env fe))
               decls
           in
           IR.EMakeRecord (wire_ty lctx (TNamed name), args, sp)
@@ -602,7 +621,11 @@ let rec lower_expr lctx env (e : expr) =
       IR.EMakeVariant
         ( wire_ty lctx (TNamed tname),
           arm.a_tag,
-          List.map (lower_expr lctx env) args,
+          List.map2
+            (fun f a ->
+              coerce_to_ty lctx sp f.f_ty (typeof_lower lctx env a)
+                (lower_expr lctx env a))
+            arm.a_fields args,
           sp )
   | EUnop (Neg, sub) -> IR.EUnop (IR.Neg, lower_expr lctx env sub, sp)
   | EUnop (Not, sub) -> IR.EUnop (IR.Not, lower_expr lctx env sub, sp)
@@ -644,7 +667,15 @@ and lower_msg_send lctx env sp recv parts args =
         (* W4B 3g: an unknown self-send is a located refusal, never
            a call to a nonexistent helper fn. *)
         if Hashtbl.mem lctx.helpers sel then
-          IR.ECall (fn_ir_name sel, List.map (lower_expr lctx env) args, sp)
+          let (m, _) = Hashtbl.find lctx.helpers sel in
+          IR.ECall
+            ( fn_ir_name sel,
+              List.map2
+                (fun (pty, _, _) a ->
+                  coerce_to_ty lctx sp pty (typeof_lower lctx env a)
+                    (lower_expr lctx env a))
+                m.m_params args,
+              sp )
         else
           refuse "OU-E-SEL" sp
             (Printf.sprintf "unknown self selector '%s'" sel)
@@ -808,7 +839,12 @@ let rec lower_stmts lctx rk brk env ss kont =
            let w = wire_ty lctx ty in
            let env' = (name, { ir_name = v; ety = ty }) :: env in
            let body = guard_value lctx ty (IR.EVar (v, sp)) (kont_rest env') sp 0 in
-           IR.ELet (v, w, lower_expr lctx env e, body, sp)
+           IR.ELet
+             ( v,
+               w,
+               coerce_to_ty lctx sp ty (typeof_lower lctx env e)
+                 (lower_expr lctx env e),
+               body, sp )
        | SAssign (lhs, rhs, _lsp) -> (
            match String.split_on_char '\x00' lhs with
            | [ name ] ->
@@ -818,7 +854,12 @@ let rec lower_stmts lctx rk brk env ss kont =
                let body =
                  guard_value lctx ent.ety (IR.EVar (v, sp)) (kont_rest env') sp 0
                in
-               IR.ELet (v, wire_ty lctx ent.ety, lower_expr lctx env rhs, body, sp)
+               IR.ELet
+                 ( v,
+                   wire_ty lctx ent.ety,
+                   coerce_to_ty lctx sp ent.ety (typeof_lower lctx env rhs)
+                     (lower_expr lctx env rhs),
+                   body, sp )
            | [ name; field ] ->
                let ent = lookup env name in
                let v = fresh lctx name in
@@ -833,7 +874,9 @@ let rec lower_stmts lctx rk brk env ss kont =
                let new_fields =
                  List.mapi
                    (fun i f ->
-                      if String.equal f.f_name field then lower_expr lctx env rhs
+                      if String.equal f.f_name field then
+                        coerce_to_ty lctx sp f.f_ty (typeof_lower lctx env rhs)
+                          (lower_expr lctx env rhs)
                       else IR.EProject (IR.EVar (ent.ir_name, sp), i, sp))
                    fields
                in
