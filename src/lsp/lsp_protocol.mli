@@ -11,6 +11,17 @@ val utf16_col_of_utf8_byte_col : string -> int -> int
     A column inside a surrogate pair clamps to the codepoint start. *)
 val utf8_byte_col_of_utf16_col : string -> int -> int
 
+(** UTF-16 code-unit length of a whole UTF-8 string. *)
+val utf16_len_of_utf8 : string -> int
+
+(** Byte length of the UTF-8 codepoint at a byte column (1 if the
+    column is out of range). *)
+val utf8_codepoint_len_at : string -> int -> int
+
+(** The [line_index]-th (0-based) line of [content] with any trailing
+    CR stripped; ["" ] when out of range. *)
+val line_at : string -> int -> string
+
 (** Convert CABOL AST location to LSP range. Legacy content-less form:
     columns pass through as parser byte offsets. *)
 val ast_loc_to_range : Cabol_common.Ast.loc -> Range.t

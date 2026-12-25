@@ -116,6 +116,19 @@ let shutdown c =
   send_json c
     (`Assoc [ ("jsonrpc", `String "2.0"); ("method", `String "exit") ])
 
+let request_until_str_id c id =
+  let rec loop () =
+    let m = read_message c in
+    if jget "id" m = Some (`String id) then m else loop ()
+  in
+  loop ()
+
+let error_code resp =
+  match jget "error" resp with
+  | Some (`Assoc fields) -> (
+      match List.assoc_opt "code" fields with Some (`Int i) -> Some i | _ -> None)
+  | _ -> None
+
 let has_error resp = match jget "error" resp with Some _ -> true | _ -> false
 
 let has_result resp =
@@ -232,6 +245,160 @@ let tests =
                ]);
           let resp = request_until_id c 10 in
           assert_bool "post-garbage result" (has_result resp);
+          shutdown c) );
+    ( "string ids echo; -32601 vs -32600 split" >:: fun _ ->
+      let c = spawn () in
+      Fun.protect ~finally:(fun () -> close_client c) (fun () ->
+          (* initialize with a STRING id: response must echo the
+             exact string, not a coerced integer. *)
+          send_json c
+            (`Assoc
+               [
+                 ("jsonrpc", `String "2.0");
+                 ("id", `String "init-str");
+                 ("method", `String "initialize");
+                 ( "params",
+                   `Assoc
+                     [
+                       ("processId", `Null);
+                       ("capabilities", `Assoc []);
+                       ("rootUri", `Null);
+                       ("workspaceFolders", `Null);
+                     ] );
+               ]);
+          let resp = request_until_str_id c "init-str" in
+          assert_bool "string-id initialize result"
+            (has_result resp && not (has_error resp));
+          send_json c
+            (`Assoc
+               [
+                 ("jsonrpc", `String "2.0");
+                 ("method", `String "initialized");
+                 ("params", `Assoc []);
+               ]);
+          (* Unknown method: -32601 Method not found, string id echo. *)
+          send_json c
+            (`Assoc
+               [
+                 ("jsonrpc", `String "2.0");
+                 ("id", `String "bogus-7");
+                 ("method", `String "textDocument/bogusMethod");
+                 ("params", `Assoc []);
+               ]);
+          let resp = request_until_str_id c "bogus-7" in
+          assert_equal ~msg:"unknown method is -32601" (Some (-32601))
+            (error_code resp);
+          (* Known method, undecodable params: -32600 Invalid Request. *)
+          send_json c
+            (`Assoc
+               [
+                 ("jsonrpc", `String "2.0");
+                 ("id", `String "badparams");
+                 ("method", `String "textDocument/hover");
+                 ( "params",
+                   `Assoc
+                     [ ("textDocument", `Assoc [ ("uri", `Int 123) ]) ] );
+               ]);
+          let resp = request_until_str_id c "badparams" in
+          assert_equal ~msg:"bad params is -32600" (Some (-32600))
+            (error_code resp);
+          (* Integer ids still work after the string-id traffic. *)
+          send_json c
+            (`Assoc
+               [
+                 ("jsonrpc", `String "2.0");
+                 ("id", `Int 42);
+                 ("method", `String "workspace/symbol");
+                 ("params", `Assoc [ ("query", `String "x") ]);
+               ]);
+          let resp = request_until_id c 42 in
+          assert_bool "int id still served" (has_result resp);
+          shutdown c) );
+    ( "completion prefix honors utf16 columns" >:: fun _ ->
+      let c = spawn () in
+      Fun.protect ~finally:(fun () -> close_client c) (fun () ->
+          initialize c;
+          let uri = "file:///tmp/utf16_completion.cabol" in
+          let lines =
+            [
+              "IDENTIFICATION DIVISION.";
+              "CONTRACT-ID. UTF16COMP.";
+              "";
+              "ENVIRONMENT DIVISION.";
+              "CONFIGURATION SECTION.";
+              "       COMPILER-TARGET. CARDANO-UPLC-V3.";
+              "";
+              "DATA DIVISION.";
+              "WORKING-STORAGE SECTION.";
+              "01 WS-ITEM PIC X(10).";
+              "";
+              "PROCEDURE DIVISION.";
+              "MAIN-PARA.";
+              "*> 😀 PERFORM";
+              "    ACCEPT.";
+              "";
+              "END CONTRACT UTF16COMP.";
+            ]
+          in
+          let text = String.concat "\n" lines ^ "\n" in
+          send_json c
+            (`Assoc
+               [
+                 ("jsonrpc", `String "2.0");
+                 ("method", `String "textDocument/didOpen");
+                 ( "params",
+                   `Assoc
+                     [
+                       ( "textDocument",
+                         `Assoc
+                           [
+                             ("uri", `String uri);
+                             ("languageId", `String "cabol");
+                             ("version", `Int 1);
+                             ("text", `String text);
+                           ] );
+                     ] );
+               ]);
+          (* The [*-> 😀 PERFORM] line is index 13; its utf16 length
+             is 13 ("*> " + emoji(2) + " " + PERFORM). At that column
+             the prefix ends with PERFORM, so paragraph completions
+             (MAIN-PARA) must be offered — byte slicing would cut
+             the prefix to [PERFOR] and miss the branch. *)
+          send_json c
+            (`Assoc
+               [
+                 ("jsonrpc", `String "2.0");
+                 ("id", `String "comp-1");
+                 ("method", `String "textDocument/completion");
+                 ( "params",
+                   `Assoc
+                     [
+                       ("textDocument", `Assoc [ ("uri", `String uri) ]);
+                       ( "position",
+                         `Assoc [ ("line", `Int 13); ("character", `Int 13) ] );
+                     ] );
+               ]);
+          let resp = request_until_str_id c "comp-1" in
+          assert_bool "completion has result" (has_result resp);
+          let labels =
+            match jget "result" resp with
+            | Some (`Assoc fields) -> (
+                match List.assoc_opt "items" fields with
+                | Some (`List items) ->
+                    List.filter_map
+                      (fun it ->
+                        match it with
+                        | `Assoc f -> (
+                            match List.assoc_opt "label" f with
+                            | Some (`String s) -> Some s
+                            | _ -> None)
+                        | _ -> None)
+                      items
+                | _ -> [])
+            | _ -> []
+          in
+          assert_bool "paragraph completion offered after PERFORM"
+            (List.exists (fun l -> l = "MAIN-PARA") labels);
           shutdown c) );
   ]
 

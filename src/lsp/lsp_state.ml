@@ -75,7 +75,7 @@ let find_symbol_at_position state uri pos =
       match doc.ast with
       | None -> None
       | Some ast ->
-          match Lsp_utils.find_identifier_at_pos ast pos with
+          match Lsp_utils.find_identifier_at_pos_in_content doc.content ast pos with
           | Some (name, _) -> Some name
           | None -> None
 

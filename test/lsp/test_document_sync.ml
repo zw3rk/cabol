@@ -11,6 +11,7 @@
 open OUnit2
 module TDCCE = Lsp.Types.TextDocumentContentChangeEvent
 module DM = Cabol_lsp.Document_manager
+module LS = Cabol_lsp.Lsp_state
 
 let full_change text = TDCCE.create ~text ()
 
@@ -68,6 +69,104 @@ let test_rejected_sequence_is_rejected_wholesale _ =
   assert_bool "a batch with one out-of-range change is rejected whole (None)"
     (out = None)
 
+(* R2: ranged-change [character] is a UTF-16 code-unit column. *)
+let test_ranged_change_utf16_insert _ =
+  (* "😀ab": utf16 cols emoji=0..2, a=2, b=3. Insert X at utf16 3
+     (after [a]) — byte offset 3 would splice inside the emoji. *)
+  let out =
+    DM.apply_one_change "😀ab\ncd\n" (ranged_change ~sl:0 ~sc:3 ~el:0 ~ec:3 "X")
+  in
+  assert_equal (Some "😀aXb\ncd\n") out
+
+let test_ranged_change_utf16_eol_rejected _ =
+  (* utf16 length of "😀ab" is 4; character 5 is past EOL even
+     though the byte length is 6. *)
+  let out =
+    DM.apply_one_change "😀ab\ncd\n" (ranged_change ~sl:0 ~sc:5 ~el:0 ~ec:5 "X")
+  in
+  assert_bool "utf16 col beyond EOL must be rejected (None)" (out = None)
+
+(* R2: client document versions are honored verbatim; a failed
+   parse clears (never serves) the previous symbol table. *)
+let valid_text =
+  {|IDENTIFICATION DIVISION.
+CONTRACT-ID. VERPROBE.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 WS-ITEM PIC X(10).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+END CONTRACT VERPROBE.|}
+
+let broke_text = "IDENTIFICATION DIVISION.\n@@@\n"
+
+let mk_uri s = Lsp.Types.DocumentUri.t_of_yojson (`String s)
+
+let open_doc state uri version text =
+  let open Lsp.Types in
+  let td =
+    TextDocumentItem.create ~uri ~languageId:"cabol" ~version ~text
+  in
+  let params = DidOpenTextDocumentParams.create ~textDocument:td in
+  ignore (DM.on_document_open state params)
+
+let change_doc state uri version text =
+  let open Lsp.Types in
+  let td = VersionedTextDocumentIdentifier.create ~uri ~version in
+  let params =
+    DidChangeTextDocumentParams.create ~textDocument:td
+      ~contentChanges:[ full_change text ]
+  in
+  ignore (DM.on_document_change state params)
+
+let get_doc state uri = LS.get_document state uri
+
+let test_version_stored_verbatim_and_stale_rejected _ =
+  let state = LS.create () in
+  let uri = mk_uri "file:///verprobe.cabol" in
+  open_doc state uri 1 valid_text;
+  (match get_doc state uri with
+   | Some doc -> assert_equal ~msg:"didOpen version stored verbatim" 1 doc.version
+   | None -> assert_failure "document missing after didOpen");
+  (* Jump 1 -> 7: stored version is the client's 7, not a
+     synthesized +1 (which would store 2). *)
+  change_doc state uri 7 valid_text;
+  (match get_doc state uri with
+   | Some doc -> assert_equal ~msg:"didChange version stored verbatim" 7 doc.version
+   | None -> assert_failure "document missing after didChange");
+  (* Stale version 3 (< 7) with different text: rejected whole. *)
+  change_doc state uri 3 broke_text;
+  (match get_doc state uri with
+   | Some doc ->
+       assert_equal ~msg:"stale version not stored" 7 doc.version;
+       assert_equal ~msg:"stale content not applied" valid_text doc.content
+   | None -> assert_failure "document missing after stale change")
+
+let test_failed_parse_clears_stale_symbols _ =
+  let state = LS.create () in
+  let uri = mk_uri "file:///staleprobe.cabol" in
+  open_doc state uri 1 valid_text;
+  assert_bool "WS-ITEM known after valid parse"
+    (LS.find_symbol_info state uri "WS-ITEM" <> None);
+  change_doc state uri 2 broke_text;
+  assert_bool "WS-ITEM cleared after failed parse (no stale symbols)"
+    (LS.find_symbol_info state uri "WS-ITEM" = None);
+  (match get_doc state uri with
+   | Some doc -> assert_equal ~msg:"document symbols cleared" [] doc.symbols
+   | None -> assert_failure "document missing after failed parse");
+  (* And a later valid change repopulates the table. *)
+  change_doc state uri 3 valid_text;
+  assert_bool "WS-ITEM known again after valid re-parse"
+    (LS.find_symbol_info state uri "WS-ITEM" <> None)
+
 let suite =
   "lsp_document_sync (DEF-F-13)" >::: [
     "full update applies" >:: test_full_update_applies;
@@ -79,6 +178,13 @@ let suite =
     "inverted range rejected" >:: test_inverted_range_is_rejected;
     "sequence with a bad range rejected wholesale"
     >:: test_rejected_sequence_is_rejected_wholesale;
+    "ranged insert uses utf16 columns" >:: test_ranged_change_utf16_insert;
+    "ranged utf16 col beyond EOL rejected"
+    >:: test_ranged_change_utf16_eol_rejected;
+    "client version stored verbatim, stale rejected"
+    >:: test_version_stored_verbatim_and_stale_rejected;
+    "failed parse clears stale symbols"
+    >:: test_failed_parse_clears_stale_symbols;
   ]
 
 let () = run_test_tt_main suite

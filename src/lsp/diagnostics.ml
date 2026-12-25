@@ -5,12 +5,22 @@ open Cabol_common
 
 (* Convert parser error to diagnostics *)
 let diagnostics_from_parse_error ?content (error : Cabol_parser.Parse.parse_error) : Diagnostic.t =
+  (* Span the whole codepoint at the error column (UTF-16 conversion
+     downstream then yields exactly that codepoint's width — 1 unit,
+     or 2 for an astral character — never a mid-codepoint slice). *)
+  let err_len =
+    match content with
+    | Some c ->
+        Lsp_protocol.utf8_codepoint_len_at
+          (Lsp_protocol.line_at c (max 0 (error.line - 1))) error.column
+    | None -> 1
+  in
   let loc = {
     Ast.filename = error.filename;
     line_start = error.line;
     line_end = error.line;
     col_start = error.column;
-    col_end = error.column + 1;  (* Assume single character for now *)
+    col_end = error.column + err_len;
   } in
   let range =
     match content with

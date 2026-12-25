@@ -4,22 +4,34 @@ open Lsp.Types
 open Cabol_common
 open Ast
 
-(* Create a folding range from location *)
-let folding_range_of_location loc =
+(* Create a folding range from location. The content-aware form
+   converts byte columns to UTF-16 code units; the legacy form
+   passes byte columns through. *)
+let folding_range_of_location_with col_of loc =
   FoldingRange.create
     ~startLine:(loc.line_start - 1) (* LSP uses 0-based lines *)
     ~endLine:(loc.line_end - 1)
-    ?startCharacter:(Some loc.col_start)
-    ?endCharacter:(Some loc.col_end) ()
+    ?startCharacter:(Some (col_of (loc.line_start - 1) loc.col_start))
+    ?endCharacter:(Some (col_of (loc.line_end - 1) loc.col_end)) ()
+
+let folding_range_of_location loc =
+  folding_range_of_location_with (fun _ c -> c) loc
+
+let folding_range_of_location_in_content content loc =
+  folding_range_of_location_with
+    (fun line c ->
+      Lsp_protocol.utf16_col_of_utf8_byte_col
+        (Lsp_protocol.line_at content line) c)
+    loc
 
 (* Extract folding ranges from AST *)
-let extract_folding_ranges (ast : program) =
+let extract_folding_ranges_with_range col_of (ast : program) =
   let ranges = ref [] in
   
   (* Add range if it spans multiple lines *)
   let add_range_if_multiline loc =
     if loc.line_start < loc.line_end then
-      ranges := (folding_range_of_location loc) :: !ranges
+      ranges := (folding_range_of_location_with col_of loc) :: !ranges
   in
   
   (* Process identification division *)
@@ -144,12 +156,25 @@ let extract_folding_ranges (ast : program) =
    could disagree with the AST-driven features. The AST-taking entry is
    primary; the content-taking variant remains for callers without a
    document (and preserves the old empty-on-parse-error behavior). *)
+let extract_folding_ranges ast =
+  extract_folding_ranges_with_range (fun _ c -> c) ast
+
+let extract_folding_ranges_in_content content ast =
+  extract_folding_ranges_with_range
+    (fun line c ->
+      Lsp_protocol.utf16_col_of_utf8_byte_col
+        (Lsp_protocol.line_at content line) c)
+    ast
+
 let get_folding_ranges_ast ast = extract_folding_ranges ast
+
+let get_folding_ranges_ast_in_content content ast =
+  extract_folding_ranges_in_content content ast
 
 let get_folding_ranges content =
   try
     match Cabol_parser.Parse.parse_string ~filename:"" content with
-    | Ok ast -> extract_folding_ranges ast
+    | Ok ast -> extract_folding_ranges_in_content content ast
     | Error _ -> []
   with
   | _ -> []

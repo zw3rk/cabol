@@ -50,19 +50,33 @@ let find_word_offsets text word =
   scan 0 []
 
 (** Convert a byte offset in [text] to an LSP (line, character)
-    position. Linear scan; fine for the small documents this server
-    handles. *)
+    position. [character] counts UTF-16 code units (astral
+    codepoints count 2), computed against the offset's own line —
+    counting bytes here shifted every edit after a multi-byte
+    character. Linear scan; fine for the small documents this
+    server handles. *)
 let offset_to_position text offset =
+  let n = String.length text in
+  let offset = max 0 (min offset n) in
   let line = ref 0 in
-  let col = ref 0 in
-  for i = 0 to min offset (String.length text) - 1 do
+  let line_start = ref 0 in
+  for i = 0 to offset - 1 do
     if text.[i] = '\n' then begin
       incr line;
-      col := 0
-    end else
-      incr col
+      line_start := i + 1
+    end
   done;
-  Position.create ~line:!line ~character:!col
+  let line_end =
+    let rec go i =
+      if i >= n || text.[i] = '\n' then i else go (i + 1)
+    in
+    go !line_start
+  in
+  let line_text = String.sub text !line_start (line_end - !line_start) in
+  let character =
+    Lsp_protocol.utf16_col_of_utf8_byte_col line_text (offset - !line_start)
+  in
+  Position.create ~line:!line ~character
 
 (** Build a [WorkspaceEdit] that renames [old_name] → [new_name] in
     [text] under [uri]. Returns [None] when [old_name] doesn't

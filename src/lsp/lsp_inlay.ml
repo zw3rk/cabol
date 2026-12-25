@@ -218,18 +218,31 @@ let collect_operand_uses (prog : Ast.program) =
 
 (* ── Public API ─────────────────────────────────────────────────── *)
 
-let in_range (range : Range.t) (loc : Ast.loc) =
+(** Byte column -> UTF-16 column when [content_opt] is given;
+    legacy byte passthrough otherwise. *)
+let u16_col content_opt line0 byte_col =
+  match content_opt with
+  | None -> byte_col
+  | Some c ->
+      Lsp_protocol.utf16_col_of_utf8_byte_col
+        (Lsp_protocol.line_at c line0) byte_col
+
+let in_range_c content_opt (range : Range.t) (loc : Ast.loc) =
   let after_start =
     loc.line_start - 1 > range.start.line
     || (loc.line_start - 1 = range.start.line
-        && loc.col_start >= range.start.character)
+        && u16_col content_opt (loc.line_start - 1) loc.col_start
+           >= range.start.character)
   in
   let before_end =
     loc.line_end - 1 < range.end_.line
     || (loc.line_end - 1 = range.end_.line
-        && loc.col_end <= range.end_.character)
+        && u16_col content_opt (loc.line_end - 1) loc.col_end
+           <= range.end_.character)
   in
   after_start && before_end
+
+let in_range range loc = in_range_c None range loc
 
 (* ── FIELD-INDEX hints at LINKAGE sub-fields ─────────────────────── *)
 
@@ -249,14 +262,14 @@ let in_range (range : Range.t) (loc : Ast.loc) =
 
     Helps the reader correlate source layout with the codegen
     chain visible in the UPLC view. *)
-let field_index_hints (prog : Ast.program) range =
+let field_index_hints_c content_opt (prog : Ast.program) range =
   let acc = ref [] in
   let rec walk entries =
     let pos = ref 0 in
     List.iter (fun (entry : Ast.data_entry Ast.node) ->
       match entry.node with
       | Ast.DataDescription d ->
-        if in_range range entry.loc then begin
+        if in_range_c content_opt range entry.loc then begin
           let label =
             match d.field_index with
             | Some n -> Printf.sprintf " [FIELD-INDEX %d]" n
@@ -265,7 +278,9 @@ let field_index_hints (prog : Ast.program) range =
           let p =
             Position.create
               ~line:(entry.loc.line_start - 1)
-              ~character:(entry.loc.col_start + String.length d.name)
+              ~character:
+                (u16_col content_opt (entry.loc.line_start - 1)
+                   (entry.loc.col_start + String.length d.name))
           in
           acc := InlayHint.create
                    ~position:p
@@ -297,10 +312,10 @@ let field_index_hints (prog : Ast.program) range =
     loc points at the name itself thanks to the parser fix in
     GAP-L10 (parser.mly uses `$startpos(name)`), so the hint lands
     just past the closing of the record name. *)
-let encoding_hints (prog : Ast.program) range =
+let encoding_hints_c content_opt (prog : Ast.program) range =
   let ws_hints =
     List.filter_map (fun (entry : Ast.data_entry Ast.node) ->
-      if not (in_range range entry.loc) then None
+      if not (in_range_c content_opt range entry.loc) then None
       else
         match entry.node with
         | Ast.DataDescription d
@@ -308,7 +323,9 @@ let encoding_hints (prog : Ast.program) range =
           let pos =
             Position.create
               ~line:(entry.loc.Ast.line_start - 1)
-              ~character:(entry.loc.Ast.col_start + String.length d.name)
+              ~character:
+                (u16_col content_opt (entry.loc.Ast.line_start - 1)
+                   (entry.loc.Ast.col_start + String.length d.name))
           in
           Some (InlayHint.create
                   ~position:pos
@@ -337,13 +354,15 @@ let encoding_hints (prog : Ast.program) range =
     List.filter_map (fun (name, (loc : Ast.loc), _entries) ->
       let key = String.uppercase_ascii name in
       if Hashtbl.mem seen key then None
-      else if not (in_range range loc) then None
+      else if not (in_range_c content_opt range loc) then None
       else begin
         Hashtbl.add seen key ();
         let pos =
           Position.create
             ~line:(loc.line_start - 1)
-            ~character:(loc.col_start + String.length name)
+            ~character:
+              (u16_col content_opt (loc.line_start - 1)
+                 (loc.col_start + String.length name))
         in
         Some (InlayHint.create
                 ~position:pos
@@ -357,14 +376,14 @@ let encoding_hints (prog : Ast.program) range =
 
 (** Build inlay hints for the requested [range] of [prog].
     [settings] turns each hint class on or off independently. *)
-let hints_for_range ?(settings=Lsp_settings.defaults) prog range =
+let hints_for_range_c ?(content_opt : string option) ?(settings=Lsp_settings.defaults) prog range =
   let pic_lookup = build_pic_lookup prog in
   let uses = collect_operand_uses prog in
   let use_hints =
     if not settings.Lsp_settings.inlay_pic then []
     else
       List.filter_map (fun (id, loc) ->
-        if not (in_range range loc) then None
+        if not (in_range_c content_opt range loc) then None
         else
           match Hashtbl.find_opt pic_lookup id with
           | None -> None
@@ -372,7 +391,8 @@ let hints_for_range ?(settings=Lsp_settings.defaults) prog range =
             let pos =
               Position.create
                 ~line:(loc.Ast.line_end - 1)
-                ~character:loc.Ast.col_end
+                ~character:
+                  (u16_col content_opt (loc.Ast.line_end - 1) loc.Ast.col_end)
             in
             Some (InlayHint.create
                     ~position:pos
@@ -382,9 +402,20 @@ let hints_for_range ?(settings=Lsp_settings.defaults) prog range =
       ) uses
   in
   let enc_hints =
-    if settings.inlay_encoding then encoding_hints prog range else []
+    if settings.inlay_encoding then encoding_hints_c content_opt prog range else []
   in
   let idx_hints =
-    if settings.inlay_field_index then field_index_hints prog range else []
+    if settings.inlay_field_index then field_index_hints_c content_opt prog range else []
   in
   use_hints @ enc_hints @ idx_hints
+
+let hints_for_range ?settings prog range =
+  hints_for_range_c ?settings prog range
+
+(** Content-aware form: hint positions and the requested-range test
+    use UTF-16 code-unit columns against [content]. *)
+let hints_for_range_in_content ?settings content prog range =
+  hints_for_range_c ?content_opt:(Some content) ?settings prog range
+
+let field_index_hints prog range = field_index_hints_c None prog range
+let encoding_hints prog range = encoding_hints_c None prog range

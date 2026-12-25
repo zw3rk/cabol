@@ -260,7 +260,20 @@ let rec match_pat cx env ~fail value vty (pat : A.term) (k : env -> IR.expr) :
         match find_ctor cx a with
         | None -> lerr loc (Printf.sprintf "unknown functor %s" a)
         | Some c ->
-            with_var cx.st value vty (fun vn ->
+            (* R2: an opaque-Data value (e.g. [out_inline_datum(Out, D)]
+               binds [D : TOpaqueData]) destructured by an exclusive
+               constructor ([D = amt(X)], [D = cash(X)]) must be
+               decoded to the checker's resolved concrete type first;
+               projecting/matching the raw Data as a record/variant
+               leaked a CIR-E-TYPE internal error. The [decode_data/2]
+               sibling already decodes explicitly (vty = c_ty: no-op). *)
+            let value =
+              if IR.equal_ty vty c.C.c_ty then value
+              else if vty = IR.TOpaqueData then
+                IR.EUnop (IR.DecodeData c.C.c_ty, value, loc)
+              else coerce value vty c.C.c_ty loc
+            in
+            with_var cx.st value c.C.c_ty (fun vn ->
                 match c.C.c_ty with
                 | IR.TRecord r ->
                     let items =
@@ -363,6 +376,15 @@ and lower_goal cx env mode (goal : A.goal) rest final : IR.expr =
   match goal.A.g with
   | A.True -> k env
   | A.Unify (a, b) -> (
+      (* R2: an anonymous [_] side unifies with anything and binds
+         nothing. [_ = _] always succeeds (the checker aligns both
+         anonymous sides); [_ = X] / [X = _] leave [X] for a later
+         binding goal — the anonymous side carries no runtime value
+         to test or destructure, so this is a no-op continuation,
+         never the both-unbound E3103 below. *)
+      (match (a.A.t, b.A.t) with
+       | A.Var "_", _ | _, A.Var "_" -> k env
+       | _, _ -> (
       let ba = all_bound env a and bb = all_bound env b in
       let is_list_term (t : A.term) =
         match t.A.t with A.List _ | A.Cons _ -> true | _ -> false
@@ -381,7 +403,7 @@ and lower_goal cx env mode (goal : A.goal) rest final : IR.expr =
           test_then cx mode (binop IR.Eq (build cx env a) (build cx env b) loc) loc (fun () -> k env)
       | true, false -> match_pat cx env ~fail (build cx env a) (term_ty cx env a) b k
       | false, true -> match_pat cx env ~fail (build cx env b) (term_ty cx env b) a k
-      | false, false -> lerr ~code:"CLOG-E3103" loc "both sides of = are unbound")
+      | false, false -> lerr ~code:"CLOG-E3103" loc "both sides of = are unbound")))
   | A.Is (x, e) ->
       match_pat cx env ~fail (arith cx env e) IR.TInt x k
   | A.Compare (op, a, b) ->

@@ -5,7 +5,7 @@ open Cabol_common.Ast
 open Lsp.Types
 
 (* Extract symbols from AST *)
-let extract_symbols (prog : program) =
+let extract_symbols_with_range range_of (prog : program) =
   let symbols = ref [] in
   
   (* Add a symbol to the list *)
@@ -14,7 +14,7 @@ let extract_symbols (prog : program) =
       name;
       kind;
       definition_loc = Location.create ~uri:(DocumentUri.of_path loc.filename) 
-        ~range:(Lsp_protocol.ast_loc_to_range loc);
+        ~range:(range_of loc);
       references = [];
     } in
     symbols := sym :: !symbols
@@ -70,6 +70,12 @@ let extract_symbols (prog : program) =
   List.iter extract_paragraph prog.procedure.node.paragraphs;
   
   List.rev !symbols
+
+let extract_symbols prog =
+  extract_symbols_with_range Lsp_protocol.ast_loc_to_range prog
+
+let extract_symbols_in_content content prog =
+  extract_symbols_with_range (Lsp_protocol.range_of_loc_in_content content) prog
 
 (* Find all references to a symbol *)
 let find_references (prog : program) (symbol_name : string) : Cabol_common.Ast.loc list =
@@ -347,69 +353,106 @@ let find_references (prog : program) (symbol_name : string) : Cabol_common.Ast.l
   
   List.rev !refs
 
-(* Find symbol definition *)
-let find_definition (prog : program) (symbol_name : string) : Cabol_common.Ast.loc option =
-  let symbol_list = extract_symbols prog in
-  match List.find_opt (fun (sym : Lsp_types.symbol_info) -> sym.name = symbol_name) symbol_list with
+(* Find symbol definition. The content-aware form converts the
+   symbol's UTF-16 range back to parser byte columns against
+   [content]; the legacy form is the exact inverse of the legacy
+   byte-passthrough [range_of_loc] (lines +1 only — DEF-F-14). *)
+let find_definition_with_col_of_range col_of_range symbols symbol_name =
+  match List.find_opt (fun (sym : Lsp_types.symbol_info) -> sym.name = symbol_name) symbols with
   | Some sym ->
       (match sym.definition_loc with
        | Location.{ uri; range } ->
-           (* Convert back to AST loc. [range_of_loc] subtracts 1 from
-              lines (CABOL lines are 1-based) but passes columns through
-              unchanged (CABOL columns are 0-based), so the exact inverse
-              adds 1 to lines only — DEF-F-14: the old code added 1 to
-              columns too, shifting every round-tripped column right by
-              one. *)
            Some {
              filename = DocumentUri.to_path uri;
              line_start = range.start.line + 1;
              line_end = range.end_.line + 1;
-             col_start = range.start.character;
-             col_end = range.end_.character;
+             col_start = col_of_range range.start.line range.start.character;
+             col_end = col_of_range range.end_.line range.end_.character;
            })
   | None -> None
 
-(* Extract text at a given range from document content *)
+let find_definition (prog : program) (symbol_name : string) : Cabol_common.Ast.loc option =
+  find_definition_with_col_of_range (fun _ c -> c)
+    (extract_symbols prog) symbol_name
+
+let find_definition_in_content content (prog : program) (symbol_name : string) =
+  find_definition_with_col_of_range
+    (fun line c ->
+      Lsp_protocol.utf8_byte_col_of_utf16_col
+        (Lsp_protocol.line_at content line) c)
+    (extract_symbols_in_content content prog) symbol_name
+
+(* Extract text at a given range from document content. Range
+   [character] values are UTF-16 code units; convert each end to a
+   UTF-8 byte column on its own line before slicing (never slice
+   mid-codepoint: a column inside a surrogate pair clamps to the
+   codepoint start, per [utf8_byte_col_of_utf16_col]). *)
 let get_text_at_range content (range : Range.t) =
   let lines = String.split_on_char '\n' content in
   let start_line = range.start.line in
   let end_line = range.end_.line in
-  let start_char = range.start.character in
-  let end_char = range.end_.character in
-  
   if start_line < 0 || start_line >= List.length lines ||
-     end_line < 0 || end_line >= List.length lines then
+     end_line < 0 || end_line >= List.length lines ||
+     end_line < start_line then
     None
   else
-    try
-      if start_line = end_line then
-        let line = List.nth lines start_line in
-        Some (String.sub line start_char (end_char - start_char))
-      else
-        (* Multi-line range *)
-        let lines_array = Array.of_list lines in
-        let first_line = String.sub lines_array.(start_line) start_char 
-          (String.length lines_array.(start_line) - start_char) in
-        let last_line = String.sub lines_array.(end_line) 0 end_char in
-        let middle_lines = 
-          if end_line - start_line > 1 then
-            Array.sub lines_array (start_line + 1) (end_line - start_line - 1)
-            |> Array.to_list
-          else []
-        in
-        Some (String.concat "\n" (first_line :: middle_lines @ [last_line]))
-    with _ -> None
+    let lines_array = Array.of_list lines in
+    let byte_col line_idx utf16_col =
+      Lsp_protocol.utf8_byte_col_of_utf16_col
+        lines_array.(line_idx) utf16_col
+    in
+    (* A column past the line's UTF-16 length is rejected, not clamped
+       into a silent slice: only positions a client could have sent
+       for this exact text are valid. *)
+    let valid_col line_idx utf16_col =
+      utf16_col >= 0
+      && utf16_col <= Lsp_protocol.utf16_len_of_utf8 lines_array.(line_idx)
+    in
+    if not (valid_col start_line range.start.character
+            && valid_col end_line range.end_.character) then None
+    else
+      let start_char = byte_col start_line range.start.character in
+      let end_char = byte_col end_line range.end_.character in
+      try
+        if start_line = end_line then
+          if end_char < start_char then None
+          else
+            Some (String.sub lines_array.(start_line) start_char
+                    (end_char - start_char))
+        else
+          let first_line = String.sub lines_array.(start_line) start_char
+            (String.length lines_array.(start_line) - start_char) in
+          let last_line = String.sub lines_array.(end_line) 0 end_char in
+          let middle_lines =
+            if end_line - start_line > 1 then
+              Array.sub lines_array (start_line + 1) (end_line - start_line - 1)
+              |> Array.to_list
+            else []
+          in
+          Some (String.concat "\n" (first_line :: middle_lines @ [last_line]))
+      with _ -> None
 
-(* Check if a position is within a location *)
+(* Check if a position is within a location. Legacy byte-column
+   comparison kept for content-less callers. *)
 let position_in_loc (pos : Position.t) (loc : loc) =
   let line = pos.line + 1 in  (* Convert to 1-based *)
   let col = pos.character + 1 in
   (line > loc.line_start || (line = loc.line_start && col >= loc.col_start)) &&
   (line < loc.line_end || (line = loc.line_end && col <= loc.col_end))
 
-(* Find identifier at position *)
-let find_identifier_at_pos (prog : program) (pos : Position.t) =
-  let symbols = extract_symbols prog in
+(* Content-aware form: [loc]'s byte columns are converted to UTF-16
+   code units against [content] before comparing with the LSP
+   position. *)
+let position_in_loc_in_content content (pos : Position.t) (loc : loc) =
+  let range = Lsp_protocol.range_of_loc_in_content content loc in
+  (pos.line > range.start.line
+   || (pos.line = range.start.line && pos.character >= range.start.character))
+  && (pos.line < range.end_.line
+      || (pos.line = range.end_.line && pos.character <= range.end_.character))
+
+(* Find identifier at position (legacy byte-range form) *)
+let find_identifier_at_pos_with_range range_of (prog : program) (pos : Position.t) =
+  let symbols = extract_symbols_with_range range_of prog in
   (* Find first symbol whose location contains the position *)
   match List.find_opt (fun (sym : Lsp_types.symbol_info) ->
     match sym.definition_loc with
@@ -427,15 +470,25 @@ let find_identifier_at_pos (prog : program) (pos : Position.t) =
         line_start = pos.line + 1;
         line_end = pos.line + 1;
         col_start = pos.character + 1;
-        col_end = pos.character + String.length sym.name + 1;
+        col_end =
+          pos.character + Lsp_protocol.utf16_len_of_utf8 sym.name + 1;
       } in
       Some (sym.name, loc)
   | None -> None
 
+let find_identifier_at_pos prog pos =
+  find_identifier_at_pos_with_range Lsp_protocol.ast_loc_to_range prog pos
+
+(* Content-aware form: symbol ranges are UTF-16, matching the LSP
+   position units exactly. *)
+let find_identifier_at_pos_in_content content prog pos =
+  find_identifier_at_pos_with_range
+    (Lsp_protocol.range_of_loc_in_content content) prog pos
+
 (* Collect all symbol definitions *)
-let collect_symbols (prog : program) =
+let collect_symbols_with_range range_of (prog : program) =
   let table = Hashtbl.create 50 in
-  let symbols = extract_symbols prog in
+  let symbols = extract_symbols_with_range range_of prog in
   Lsp_logger.log (Printf.sprintf "Collected %d symbols" (List.length symbols));
   List.iter (fun (sym : Lsp_types.symbol_info) ->
     Lsp_logger.log (Printf.sprintf "  Symbol: %s (kind: %s)" 
@@ -449,21 +502,34 @@ let collect_symbols (prog : program) =
   ) symbols;
   table
 
+let collect_symbols prog =
+  collect_symbols_with_range Lsp_protocol.ast_loc_to_range prog
+
+let collect_symbols_in_content content prog =
+  collect_symbols_with_range (Lsp_protocol.range_of_loc_in_content content) prog
+
 (* Collect all references *)
-let collect_references (prog : program) (symbols : (string, Lsp_types.symbol_info) Hashtbl.t) =
+let collect_references_with_range range_of (prog : program) (symbols : (string, Lsp_types.symbol_info) Hashtbl.t) =
   (* For each symbol, find all its references *)
   Hashtbl.iter (fun name (sym : Lsp_types.symbol_info) ->
     let refs = find_references prog name in
     let ref_locations = List.map (fun loc ->
       Location.create 
         ~uri:(DocumentUri.of_path loc.filename)
-        ~range:(Lsp_protocol.ast_loc_to_range loc)
+        ~range:(range_of loc)
     ) refs in
     sym.references <- ref_locations
   ) symbols
 
+let collect_references prog symbols =
+  collect_references_with_range Lsp_protocol.ast_loc_to_range prog symbols
+
+let collect_references_in_content content prog symbols =
+  collect_references_with_range
+    (Lsp_protocol.range_of_loc_in_content content) prog symbols
+
 (* Build document symbols *)
-let build_document_symbols (prog : program) =
+let build_document_symbols_with_range range_of (prog : program) =
   (* Helper to create a document symbol *)
   let make_symbol name kind range children =
     (* Validate range has valid values *)
@@ -496,7 +562,7 @@ let build_document_symbols (prog : program) =
     let entry_infos = List.filter_map (fun entry ->
       match entry.node with
       | DataDescription desc ->
-          let range = Lsp_protocol.ast_loc_to_range entry.loc in
+          let range = range_of entry.loc in
           let detail = 
             let parts = ref [] in
             (* Indicate if it's a group item *)
@@ -536,7 +602,7 @@ let build_document_symbols (prog : program) =
           in
           Some (desc.level, desc.name, kind, range, detail, entry.loc)
       | ConditionName cond ->
-          let range = Lsp_protocol.ast_loc_to_range entry.loc in
+          let range = range_of entry.loc in
           (* Condition names are level 88, we'll use Level77 + special flag in detail *)
           Some (Level77, cond.cn_name, SymbolKind.Boolean, range, 
                 Some (Printf.sprintf "88 VALUE %s" cond.cn_value), entry.loc)
@@ -601,7 +667,7 @@ let build_document_symbols (prog : program) =
   
   (* IDENTIFICATION DIVISION *)
   let id_div = prog.identification in
-  let id_range = Lsp_protocol.ast_loc_to_range id_div.loc in
+  let id_range = range_of id_div.loc in
   let id_children = 
     (* We don't have individual field locations, so estimate based on division location *)
     let make_id_field name value line_offset =
@@ -617,7 +683,7 @@ let build_document_symbols (prog : program) =
                 col_start = 0;
                 col_end = String.length name + String.length v + 3  (* name. value. *)
               } in
-              Lsp_protocol.ast_loc_to_range loc
+              range_of loc
             else
               (* Single line division - use same range *)
               id_range
@@ -633,7 +699,7 @@ let build_document_symbols (prog : program) =
           col_start = 0;
           col_end = String.length "CONTRACT-ID." + String.length id_div.node.contract_id + 1
         } in
-        Lsp_protocol.ast_loc_to_range loc
+        range_of loc
       else
         id_range
     in
@@ -650,7 +716,7 @@ let build_document_symbols (prog : program) =
   
   (* ENVIRONMENT DIVISION *)
   let env_div = prog.environment in
-  let env_range = Lsp_protocol.ast_loc_to_range env_div.loc in
+  let env_range = range_of env_div.loc in
   let env_children = 
     let children = ref [] in
     (* Add reference scripts *)
@@ -764,14 +830,14 @@ let build_document_symbols (prog : program) =
   
   (* DATA DIVISION *)
   let data_div = prog.data.node in
-  let data_range = Lsp_protocol.ast_loc_to_range prog.data.loc in
+  let data_range = range_of prog.data.loc in
   let data_children = ref [] in
   
   (* Helper to get a reasonable range for sections (use first item's location if available) *)
   let section_range items default_range =
     match items with
     | [] -> default_range
-    | first :: _ -> Lsp_protocol.ast_loc_to_range first.loc
+    | first :: _ -> range_of first.loc
   in
   
   (* Add sections as children of DATA DIVISION *)
@@ -791,7 +857,7 @@ let build_document_symbols (prog : program) =
       if entries <> [] then begin
         let children = build_data_hierarchy entries in
         (* Use just the first line of the location for the 01 item itself *)
-        let range = Lsp_protocol.ast_loc_to_range 
+        let range = range_of
           { loc with 
             line_end = loc.line_start;  (* Only the 01 line, not the whole record *)
             col_end = loc.col_end 
@@ -806,7 +872,7 @@ let build_document_symbols (prog : program) =
       match data_div.linkage_records with
       | (_, first_loc, _) :: _ ->
           (* LINKAGE SECTION should be on the line before the first 01 item *)
-          Lsp_protocol.ast_loc_to_range 
+          range_of
             { first_loc with 
               line_start = max 1 (first_loc.line_start - 1);
               line_end = max 1 (first_loc.line_start - 1);
@@ -827,9 +893,9 @@ let build_document_symbols (prog : program) =
   
   (* PROCEDURE DIVISION *)
   let proc_div = prog.procedure in
-  let proc_range = Lsp_protocol.ast_loc_to_range proc_div.loc in
+  let proc_range = range_of proc_div.loc in
   let para_symbols = List.map (fun para ->
-    let range = Lsp_protocol.ast_loc_to_range para.loc in
+    let range = range_of para.loc in
     make_symbol para.node.name SymbolKind.Function range []
   ) proc_div.node.paragraphs in
   let proc_symbol = make_symbol "PROCEDURE DIVISION" SymbolKind.Module proc_range para_symbols in
@@ -841,6 +907,13 @@ let build_document_symbols (prog : program) =
   all_symbols := proc_symbol :: !all_symbols;
   
   List.rev !all_symbols
+
+let build_document_symbols prog =
+  build_document_symbols_with_range Lsp_protocol.ast_loc_to_range prog
+
+let build_document_symbols_in_content content prog =
+  build_document_symbols_with_range
+    (Lsp_protocol.range_of_loc_in_content content) prog
 
 (* Decode PIC clause into human-readable type description *)
 let pic_clause_example pic =

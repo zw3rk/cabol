@@ -124,7 +124,16 @@ let scan_tokens content tbl =
         let word = String.sub line start len in
         (match Hashtbl.find_opt tbl word with
          | None -> ()
-         | Some kind -> acc := (line_no, start, len, kind) :: !acc)
+         | Some kind ->
+             (* deltaStart/length are UTF-16 code units, not UTF-8
+                bytes: convert start and end against this line. *)
+             let u16_start =
+               Lsp_protocol.utf16_col_of_utf8_byte_col line start
+             in
+             let u16_end =
+               Lsp_protocol.utf16_col_of_utf8_byte_col line !i
+             in
+             acc := (line_no, u16_start, u16_end - u16_start, kind) :: !acc)
       end else
         incr i
     done;

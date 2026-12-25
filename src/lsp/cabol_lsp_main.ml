@@ -18,7 +18,10 @@ let frame_of_json (json : Yojson.Safe.t) : string =
   Printf.sprintf "Content-Length: %d\r\n\r\n%s" (String.length body) body
 
 let error_frame ?id code message =
-  let id_json = match id with Some i -> `Int i | None -> `Null in
+  (* [id] is the exact JSON-RPC id value from the request — an
+     integer OR a string (JSON-RPC 2.0 allows both) — echoed
+     verbatim, never coerced through an OCaml [int]. *)
+  let id_json = match id with Some i -> i | None -> `Null in
   frame_of_json
     (`Assoc
        [
@@ -28,12 +31,16 @@ let error_frame ?id code message =
            `Assoc [ ("code", `Int code); ("message", `String message) ] );
        ])
 
-let int_id_of_json json =
+(** The request's [id] as a verbatim JSON value: [`Int] and
+    [`String] ids echo exactly; any other shape (missing, float,
+    compound) yields [None] and the error answers with [null], per
+    JSON-RPC 2.0 invalid-request handling. *)
+let id_of_json json =
   match json with
   | `Assoc fields -> (
       match List.assoc_opt "id" fields with
-      | Some (`Int i) -> Some i
-      | Some (`String s) -> (try Some (int_of_string s) with _ -> None)
+      | Some (`Int _ as i) -> Some i
+      | Some (`String _ as s) -> Some s
       | _ -> None)
   | _ -> None
 
@@ -53,24 +60,29 @@ let classify_body text : [ `Forward | `Drop of string option ] =
                  fields)
         | other -> other
       in
+      let id = id_of_json json in
       match (try Ok (Jsonrpc.Packet.t_of_yojson json) with _ -> Error ()) with
       | Error () ->
-          `Drop (Some (error_frame ?id:(int_id_of_json json) (-32600) "Invalid Request"))
+          `Drop (Some (error_frame ?id (-32600) "Invalid Request"))
       | Ok (Jsonrpc.Packet.Request r) -> (
           match Lsp.Client_request.of_jsonrpc r with
+          | Ok (Lsp.Client_request.E (Lsp.Client_request.UnknownRequest _)) ->
+              (* Well-formed request, unrecognized method: JSON-RPC
+                 -32601 (Method not found), NOT -32600. Answered
+                 here so the exact id type/value echoes and the
+                 server loop is never disturbed. *)
+              `Drop (Some (error_frame ?id (-32601) "Method not found"))
           | Ok _ -> `Forward
           | Error _ ->
-              `Drop
-                (Some
-                   (error_frame ?id:(int_id_of_json json) (-32600)
-                      "Invalid Request")))
+              (* Known method whose params do not decode: the
+                 request itself is invalid (-32600). *)
+              `Drop (Some (error_frame ?id (-32600) "Invalid Request")))
       | Ok (Jsonrpc.Packet.Notification n) -> (
           match Lsp.Client_notification.of_jsonrpc n with
           | Ok _ -> `Forward
           | Error _ -> `Drop None)
       | Ok (Jsonrpc.Packet.Response _) -> `Forward
-      | Ok _ ->
-          `Drop (Some (error_frame ?id:(int_id_of_json json) (-32600) "Invalid Request")))
+      | Ok _ -> `Drop (Some (error_frame ?id (-32600) "Invalid Request")))
 
 let write_all fd buf off len =
   let rec go off remaining =
