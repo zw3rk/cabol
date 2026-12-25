@@ -1303,6 +1303,66 @@ END CONTRACT MAP-RMW-AND-INSERT-UNIT.
             let _, abi, exec = lower_abi_exec guarded_field_early_query in
             assert_policy_refuses "early-query source" abi exec;
             assert_refused guarded_field_early_query));
+    "map privacy composition names are collision-free and typed (0.9.2 R2)" >:: (fun _ ->
+        with_map_flag "1" (fun () ->
+            let ir =
+              Cabol_midnight.Midnight_ir.lower_program
+                (parse guarded_field_insert_read)
+            in
+            let checked =
+              match Cabol_midnight.Cabol_map_privacy_adapter.of_ir
+                      ~target:Cabol_midnight.Map_input.Midnight_zkir_v1 ir with
+              | Cabol_midnight.Cabol_map_privacy_adapter.Checked checked -> checked
+              | _ -> assert_failure "guarded fixture must check"
+            in
+            (* Composition failures are typed diagnostics, never an
+               uncaught Failure from the lowering merge. *)
+            let lowered =
+              try Cabol_midnight.Map_privacy_input_lower.lower checked with
+              | Failure msg ->
+                  assert_failure ("map privacy lowering raised Failure: " ^ msg)
+            in
+            assert_bool "no MIDNIGHT-MAP-PRIVACY composition diagnostics"
+              (not
+                 (List.exists
+                    (fun (d : Cabol_midnight.Midnight_ir.diagnostic) ->
+                      String.length d.code >= 20
+                      && String.sub d.code 0 20 = "MIDNIGHT-MAP-PRIVACY-")
+                    lowered.diagnostics));
+            (* Generated __c4_/__c5_ locals can never collide with merged
+               privacy declarations: names stay unique after seeding. *)
+            let names =
+              List.map
+                (fun (d : Cabol_midnight.Midnight_ir.declaration) ->
+                  d.compact_name)
+                lowered.declarations
+            in
+            assert_equal ~msg:"merged declaration names stay unique"
+              (List.length names)
+              (List.length (List.sort_uniq String.compare names));
+            (* The seeding seam itself: extra used names (the privacy-side
+               namespace) are honored by the map lowering. *)
+            let seeded =
+              Cabol_midnight.Map_input_lower.lower
+                ~extra_used_names:
+                  (names
+                  @ [
+                      "__c4_guarded_insert_read_source_old";
+                      "__c4_guarded_insert_read_target_old";
+                      "__c5_guarded_insert_read_source_old";
+                      "__c5_guarded_insert_read_target_old";
+                    ])
+                (Cabol_midnight.Map_privacy_input.checked_map checked)
+            in
+            let seeded_names =
+              List.map
+                (fun (d : Cabol_midnight.Midnight_ir.declaration) ->
+                  d.compact_name)
+                seeded.declarations
+            in
+            assert_equal ~msg:"seeded lowering keeps names unique"
+              (List.length seeded_names)
+              (List.length (List.sort_uniq String.compare seeded_names))));
     "unguarded Uint64 plain insert with witness guard still refuses" >:: (fun _ ->
         List.iter
           (fun value -> with_map_flag value (fun () -> assert_refused uint64_guarded_plain_insert))

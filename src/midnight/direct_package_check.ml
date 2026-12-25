@@ -71,14 +71,38 @@ let validate_profile j=
  let allowed_v8=["format";"version";"name";"networkId";"irMinor";"zkir";"serializer";"runtime";"timeouts"] in
  let allowed_v9=allowed_v8 @ ["irMajor";"ledgerVersion";"era";"zkirVersion";"eraTags"] in
  let sorted = List.sort String.compare names in
- if sorted <> List.sort String.compare allowed_v8 && sorted <> List.sort String.compare allowed_v9 then
+ let is_v9_shape = sorted = List.sort String.compare allowed_v9 in
+ if sorted <> List.sort String.compare allowed_v8 && not is_v9_shape then
    fail "Unexpected profile fields";
+ (* Era metadata coupling: the v9 field shape is present iff irMajor = 3,
+    and every era-carrying field must value-agree with the nested
+    serializer/tool profile. A v9-shaped profile with irMajor 2, a bogus
+    era/eraTags, or a zkirVersion that disagrees with zkir.version is a
+    forged/mismatched bundle, not a v8 profile with extra fields. *)
+ (if is_v9_shape then (
+   same(nn "irMajor" j)3;
+   same(nn "major" (get "serializer" j))3;
+   same(ss "era" j)"V3_ledger9";
+   same(ls "eraTags" j)(List.map (fun tag->`String tag) Official_external_contract.v9_tags);
+   same(ss "zkirVersion" j)(ss "version"(get "zkir" j));
+   (match Official_external_contract.era_of_zkir_version(ss "zkirVersion" j)with
+    | Some Official_external_contract.V3_ledger9->()
+    | _->fail "Era metadata inconsistent with ZKIR version");
+   (match Official_external_contract.era_of_ledger_version(ss "ledgerVersion" j)with
+    | Some Official_external_contract.V3_ledger9->()
+    | _->fail "Era metadata inconsistent with ledger version"))
+  else (
+   match List.assoc_opt "irMajor"(obj j)with
+   | None->()
+   | Some(`Int n)->same n 2
+   | Some _->fail "Expected integer"));
  same(get "path" (get "zkir" j)) `Null;digest(ss "sha256"(get "zkir" j));
  same(List.sort String.compare(List.map fst(obj(get "zkir" j)))) ["path";"sha256";"version"];
  same(List.sort String.compare(List.map fst(obj(get "runtime" j)))) ["compactJs";"compactRuntime";"midnightJs";"nodeMajor";"proofServer";"walletFacade"];
  same(List.sort String.compare(List.map fst(obj(get "serializer" j)))) ["format";"kind";"major";"minor";"revision"];
  same(List.map fst(obj(get "timeouts" j))) ["toolSeconds"];
  match Direct_toolchain.profile_of_json j with Ok p->p|Error _->fail "Unsupported public tool profile"
+let validate_profile_result j=guard(fun()->validate_profile j)
 let manifest ~contract ~source_digest ~profile ~circuits ~files ~map_capability=
  let base=["format",`String "cabol-midnight-product-manifest";"version",`Int 1;
  "target",`String "MIDNIGHT-ZKIR-V1";"contract",`String contract;"backendMode",`String "direct-zkir";

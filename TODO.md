@@ -98,6 +98,27 @@ Done means:
 - Ship the DAP server in the static release artifacts and wire launch/attach
   configurations in `editors/`.
 
+## 6a. Midnight direct-ZKIR: branch-scoped SSA muxing for VALUE-seeded working items (0.9.3/0.9.4 backlog, Owner Ruling 2B)
+
+Owner Ruling 2A (0.9.2) made the direct-ZKIR draft `blocked` list a
+binding fail-closed refusal: a `VALUE`-seeded Working name written
+inside `IF`/`EVALUATE` (branch-write) collapses onto a single wire if
+lowered naively, so `draftReady` is false for such circuits and every
+downstream readiness gate (wire program, direct-ZKIR comparison,
+backend handoff) refuses them. Correct but incomplete: the shape is
+legal CABOL and should compile.
+
+Done means (0.9.3/0.9.4): full branch-scoped SSA muxing/versioning for
+`VALUE`-seeded working items inside `IF`/`EVALUATE` in direct-ZKIR —
+seed/dominating version at branch entry, per-arm versions for
+branch writes, and a phi/mux merge version after the join (including
+`EVALUATE` arms and nested branches) — so branch-written names take the
+versioned path instead of the 2A refusal, with value-level tests
+pinning each arm's produced value (not just the marker JSON). The 2A
+fail-closed refusal stays in force for every shape the muxing does not
+yet cover; lifting it must be per-shape and test-backed, never a
+blanket relaxation of the draft `blocked` list.
+
 ## 6. Post-v0.2.0 Performance
 
 The standings below record Round 1. See the [Round 2 results](lode/STATE.md#v030-round-2-ledger-scans-2026-12-14)

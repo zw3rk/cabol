@@ -213,6 +213,16 @@ let version_row_json base_row base version =
 type version_inventory = {
   versionable : (string, int) Hashtbl.t;
   blocked : (string * string) list;
+  (* Names written in BOTH arms of the same IF (or, through nested
+     IF/EVALUATE lowering, both sides of the same branch): the plan's
+     branch-merge lowering already carries these soundly, so the 2A
+     binding refusal does not apply to them. Sequential partial IFs
+     (FU1 probe-reassign) never enter this set. *)
+  branch_merged : (string, unit) Hashtbl.t;
+  (* Distinct top-level branch constructs containing a nested write to
+     the name. Sequential partial branches (FU1: two IFs without ELSE)
+     reach >= 2; a single IF/EVALUATE (merged or seed-preserving) is 1. *)
+  branch_ancestors : (string, int) Hashtbl.t;
   active : bool;
 }
 
@@ -228,33 +238,72 @@ let collect_write_inventory operations =
   let top_writes = Hashtbl.create 32 in
   let nested_writes = Hashtbl.create 16 in
   let map_handles = Hashtbl.create 16 in
-  let rec walk depth op =
+  let branch_merged = Hashtbl.create 16 in
+  let branch_ancestor_sets : (string, (int, unit) Hashtbl.t) Hashtbl.t =
+    Hashtbl.create 16
+  in
+  let note_ancestor top_index depth name =
+    if depth > 0 then (
+      let set =
+        match Hashtbl.find_opt branch_ancestor_sets name with
+        | Some set -> set
+        | None ->
+            let set = Hashtbl.create 4 in
+            Hashtbl.replace branch_ancestor_sets name set;
+            set
+      in
+      Hashtbl.replace set top_index ())
+  in
+  let rec subtree_writes op =
+    let writes = assoc_string_list "valueWrites" op in
+    let kids name = assoc_list name op in
+    writes @ List.concat_map subtree_writes (kids "then" @ kids "else")
+  in
+  let note_branch_merge op =
+    let then_writes = List.concat_map subtree_writes (assoc_list "then" op) in
+    let else_writes = List.concat_map subtree_writes (assoc_list "else" op) in
+    List.iter
+      (fun name ->
+        if List.mem name else_writes then Hashtbl.replace branch_merged name ())
+      then_writes
+  in
+  let rec walk top_index depth op =
     let kind = Option.value (assoc_string "op" op) ~default:"" in
     let writes = assoc_string_list "valueWrites" op in
     if String.equal kind "map-insert" then
       List.iter
         (fun w ->
           if depth = 0 then bump_count map_handles w
-          else bump_count nested_writes w)
+          else (
+            bump_count nested_writes w;
+            note_ancestor top_index depth w))
         writes
     else
       List.iter
         (fun w ->
           if depth = 0 then bump_count top_writes w
-          else bump_count nested_writes w)
+          else (
+            bump_count nested_writes w;
+            note_ancestor top_index depth w))
         writes;
+    note_branch_merge op;
     let kids name = assoc_list name op in
-    List.iter (walk (depth + 1)) (kids "then" @ kids "else")
+    List.iter (walk top_index (depth + 1)) (kids "then" @ kids "else")
   in
-  List.iter (walk 0) operations;
-  (top_writes, nested_writes, map_handles)
+  List.iteri (fun i op -> walk i 0 op) operations;
+  let branch_ancestors = Hashtbl.create 16 in
+  Hashtbl.iter
+    (fun name set -> Hashtbl.replace branch_ancestors name (Hashtbl.length set))
+    branch_ancestor_sets;
+  (top_writes, nested_writes, map_handles, branch_merged, branch_ancestors)
 
 let storage_of_value_row value =
   Option.value (assoc_string "storage" value) ~default:""
 
 let version_inventory_of_circuit circuit values =
   let operations = assoc_list "operations" circuit in
-  let top_writes, nested_writes, map_handles =
+  let top_writes, nested_writes, map_handles, branch_merged,
+      branch_ancestors =
     collect_write_inventory operations
   in
   let public_names = Hashtbl.create 16 in
@@ -349,7 +398,7 @@ let version_inventory_of_circuit circuit values =
   let blocked_sorted =
     List.sort (fun (a, _) (b, _) -> String.compare a b) !blocked
   in
-  { versionable; blocked = blocked_sorted; active = false }
+  { versionable; blocked = blocked_sorted; branch_merged; branch_ancestors; active = false }
 
 let version_marker_json inventory =
   `Assoc
@@ -408,7 +457,7 @@ let thread_versions inventory ordered_ops expressions =
             inventory.versionable inventory.blocked
           |> List.sort (fun (a, _) (b, _) -> String.compare a b)
         in
-        { versionable = Hashtbl.create 0; blocked; active = false }
+        { inventory with versionable = Hashtbl.create 0; blocked; active = false }
     in
     {
       inventory;
@@ -908,12 +957,49 @@ let circuit_draft_json circuit =
       | None -> raw
   in
   let readiness = assoc "emitterReadiness" circuit in
+  (* Owner Ruling 2A (binding fail-closed refusal): a VALUE-seeded Working
+     name written inside a partial branch (blocked reason "branch-write"
+     with a constantValue seed, e.g. sequential IFs without ELSE-arms
+     writing it) would collapse onto one wire, so it makes the draft not
+     ready. This is binding, not rendered-only metadata: wire-program
+     partitioning, direct-ZKIR comparison (blocked-by-draft-readiness)
+     and backend readiness all gate on draftReady. The refusal is scoped
+     to partial branch-written VALUE names: names written in both arms
+     of the same branch (branch_merged) ride the shipped branch-merge
+     lowering, and other blocked reasons (ledger/public rows that
+     intentionally ride their base wire, e.g. non-working-storage) keep
+     their shipped rendered-only behavior. General branch-scoped SSA
+     muxing for the partial shapes remains the 0.9.3/0.9.4 backlog
+     item (TODO.md 2B). *)
+  let branch_written_value_blocked =
+    List.exists
+      (fun (name, reason) ->
+        String.equal reason "branch-write"
+        && not (Hashtbl.mem inventory.branch_merged name)
+        && (match Hashtbl.find_opt inventory.branch_ancestors name with
+            | Some ancestors -> ancestors >= 2
+            | None -> false)
+        && List.exists
+             (fun value ->
+               String.equal
+                 (Option.value (assoc_string "compactName" value) ~default:"")
+                 name
+               && String.equal
+                    (Option.value (assoc_string "storage" value) ~default:"")
+                    "working"
+               && (match assoc "constantValue" value with
+                   | Some (`String _) -> true
+                   | _ -> false))
+             values)
+      inventory.blocked
+  in
   let draft_ready =
-    match readiness with
-    | Some value ->
-        bool_field_or_false "allOperationsSupported" value
-        && bool_field_or_false "allExpressionsSupported" value
-    | None -> false
+    not branch_written_value_blocked
+    && match readiness with
+       | Some value ->
+           bool_field_or_false "allOperationsSupported" value
+           && bool_field_or_false "allExpressionsSupported" value
+       | None -> false
   in
   let version_marker =
     if Hashtbl.length inventory.versionable = 0 && inventory.blocked = [] then

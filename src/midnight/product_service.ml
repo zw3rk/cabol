@@ -144,4 +144,11 @@ let compile ?timeout_seconds ?on_diagnostic p ~toolchain ~source_digest ~output_
       (fun () -> Direct_lifecycle.compile ?on_diagnostic ~ir:p.ir ~abi_text:p.abi_text
         ~toolchain ~source_digest ~output_dir ())
     with Compile_deadline ->
+      (* Post-commit deadlines never reach here as errors: the publication
+         critical section in [Direct_lifecycle] masks SIGALRM across the
+         atomic rename and, when a pending deadline is delivered only on
+         mask restore after the bundle committed, swallows it and reports
+         success-with-diagnostic through [on_diagnostic] (c93d9b522 atomic
+         preservation kept). A deadline escaping to this catch is therefore
+         pre-commit only, and the output directory holds no new bundle. *)
       Error {Direct_lifecycle.code="compile-timeout";detail="Native compilation deadline exceeded"}

@@ -44,7 +44,24 @@ let lower checked =
     Privacy_input_lower.lower_contract ~native_name:privacy_native_name
       ~normalize_not_equal:true c.privacy
   in
-  let map_ir = Map_input_lower.lower checked_map in
+  (* Seed the map lowering's fresh-local namespace with every privacy-side
+     compact name, so generated __c4_/__c5_ locals can never collide with
+     a privacy declaration that the merge below folds into the same IR. *)
+  let map_ir =
+    Map_input_lower.lower
+      ~extra_used_names:
+        (List.map (fun (d : M.declaration) -> d.compact_name) privacy_ir.declarations)
+      checked_map
+  in
+  (* Composition failures are typed Midnight_ir diagnostics (Error), never
+     uncaught Failure: prepare_legacy refuses Error-diagnosed IR before any
+     tooling runs. The affected circuit/declaration is left unmerged so the
+     diagnostic is the only new information. *)
+  let composition_diagnostics = ref [] in
+  let composition_fail loc code message =
+    composition_diagnostics :=
+      M.diagnostic M.Error loc code message :: !composition_diagnostics
+  in
   let privacy_entries =
     List.map (fun (circuit : M.circuit) -> circuit.compact_name, circuit)
       privacy_ir.circuits
@@ -53,11 +70,16 @@ let lower checked =
   let circuits = List.map (fun (circuit : M.circuit) ->
     if not (List.mem circuit.compact_name protected) then circuit
     else match List.assoc_opt circuit.compact_name privacy_entries with
-      | None -> failwith ("map privacy lowering: missing guard entry " ^ circuit.compact_name)
+      | None ->
+          composition_fail circuit.loc "MIDNIGHT-MAP-PRIVACY-001"
+            ("map privacy lowering: missing guard entry " ^ circuit.compact_name);
+          circuit
       | Some guard ->
-          if guard.body = [] then
-            failwith ("map privacy lowering: empty guard entry " ^ circuit.compact_name);
-          { circuit with body = guard.body @ circuit.body }) map_ir.circuits
+          if guard.body = [] then (
+            composition_fail circuit.loc "MIDNIGHT-MAP-PRIVACY-002"
+              ("map privacy lowering: empty guard entry " ^ circuit.compact_name);
+            circuit)
+          else { circuit with body = guard.body @ circuit.body }) map_ir.circuits
   in
   let declarations =
     List.fold_left (fun declarations (candidate : M.declaration) ->
@@ -65,11 +87,15 @@ let lower checked =
         existing.compact_name = candidate.compact_name) declarations with
       | None -> declarations @ [candidate]
       | Some existing when same_declaration existing candidate -> declarations
-      | Some _ -> failwith
-          ("map privacy lowering: conflicting declaration " ^ candidate.compact_name))
+      | Some _ ->
+          composition_fail candidate.loc "MIDNIGHT-MAP-PRIVACY-003"
+            ("map privacy lowering: conflicting declaration " ^ candidate.compact_name);
+          declarations)
       map_ir.declarations privacy_ir.declarations
   in
   { map_ir with
     declarations;
     circuits;
-    diagnostics = privacy_ir.diagnostics @ map_ir.diagnostics }
+    diagnostics =
+      List.rev !composition_diagnostics
+      @ privacy_ir.diagnostics @ map_ir.diagnostics }

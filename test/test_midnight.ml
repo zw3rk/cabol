@@ -65552,7 +65552,123 @@ END CONTRACT NUMERIC-WIDTH-FITS.
   let ir = Cabol_midnight.Midnight_ir.lower_program program in
   assert_bool
     "E-09 PIC 9(19) must stay within Uint<64> without a width diagnostic"
-    (not (has_diagnostic_code "MIDNIGHT-TYPE-007" ir))
+    (not (has_diagnostic_code "MIDNIGHT-TYPE-007" ir));
+  (* Run-prefix bug (0.9.2 R2): 99(19) is 20 digits under the
+     count-includes-symbol rule — the old counter returned 19 and bypassed
+     MIDNIGHT-TYPE-007. pic_width already agreed with 20. *)
+  assert_equal ~msg:"pic_width 99(19) is 20" (Some 20)
+    (Cabol_midnight.Midnight_ir.pic_width "99(19)");
+  let source_run_prefix =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. NUMERIC-WIDTH-RUN-PREFIX.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 RUN-PREFIX-NUM PIC 99(19) VALUE 0.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    EXIT-CIRCUIT.
+
+END CONTRACT NUMERIC-WIDTH-RUN-PREFIX.
+|}
+  in
+  let ir =
+    parse_source ~filename:"numeric_width_run_prefix.cabol" source_run_prefix
+    |> Cabol_midnight.Midnight_ir.lower_program
+  in
+  assert_bool
+    "E-09 PIC 99(19) is 20 digits and must produce MIDNIGHT-TYPE-007"
+    (has_diagnostic_code "MIDNIGHT-TYPE-007" ir);
+  (* Accumulator overflow: X(max_int)X must saturate, never wrap to a
+     negative width (Bytes<negative>), and must diagnose cleanly. *)
+  assert_equal ~msg:"pic_width X(max_int)X saturates at max_int"
+    (Some max_int)
+    (Cabol_midnight.Midnight_ir.pic_width
+       ("X(" ^ string_of_int max_int ^ ")X"));
+  let source_overflow =
+    Printf.sprintf
+      {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PICTURE-WIDTH-OVERFLOW.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 HUGE-BYTES PIC X(%d)X.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    EXIT-CIRCUIT.
+
+END CONTRACT PICTURE-WIDTH-OVERFLOW.
+|}
+      max_int
+  in
+  let ir =
+    parse_source ~filename:"picture_width_overflow.cabol" source_overflow
+    |> Cabol_midnight.Midnight_ir.lower_program
+  in
+  assert_bool
+    "PIC X(max_int)X must produce MIDNIGHT-TYPE-008"
+    (has_diagnostic_code "MIDNIGHT-TYPE-008" ir);
+  List.iter
+    (fun (d : Cabol_midnight.Midnight_ir.declaration) ->
+      assert_bool "no negative Bytes width from wrapped PIC accumulator"
+        (not
+           (String.length d.value_type.compact_type >= 7
+            && String.sub d.value_type.compact_type 0 6 = "Bytes<"
+            && d.value_type.compact_type.[6] = '-')))
+    ir.declarations;
+  (* compactc keyword escaping: pure and the full reserved set. *)
+  assert_equal ~msg:"PURE escapes to pure_"
+    "pure_" (Cabol_midnight.Midnight_ir.compact_name_of_identifier "PURE");
+  assert_equal ~msg:"ENUM escapes to enum_"
+    "enum_" (Cabol_midnight.Midnight_ir.compact_name_of_identifier "ENUM");
+  assert_equal ~msg:"STRUCT escapes to struct_"
+    "struct_" (Cabol_midnight.Midnight_ir.compact_name_of_identifier "STRUCT");
+  let source_keywords =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. KEYWORD-ESCAPE-PROBE.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 PURE PIC 9 VALUE 0.
+01 ENUM PIC 9 VALUE 0.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    EXIT-CIRCUIT.
+
+END CONTRACT KEYWORD-ESCAPE-PROBE.
+|}
+  in
+  let ir =
+    parse_source ~filename:"keyword_escape_probe.cabol" source_keywords
+    |> Cabol_midnight.Midnight_ir.lower_program
+  in
+  let compact_names =
+    List.map
+      (fun (d : Cabol_midnight.Midnight_ir.declaration) -> d.compact_name)
+      ir.declarations
+  in
+  assert_bool "contract PURE declaration escapes to pure_"
+    (List.mem "pure_" compact_names);
+  assert_bool "contract ENUM declaration escapes to enum_"
+    (List.mem "enum_" compact_names)
 
 (* DEF-E-10: alias rewriting must leave string literals verbatim. *)
 let test_defect_e10_rewrite_aliases_keeps_string_literals _ =
@@ -69625,14 +69741,17 @@ let test_midnight_mzk_n_runner_output_shapes _ =
   assert_schema_invalid "row-invalid-write-event-id"
     "official-proof-runner-output-row-invalid-write-event-id:proof-output:mapLedgerWrites:balances"
     invalid_event_json;
-  (* semantic-value-digest-unavailable: expected digest, unfingerprinted kind. *)
+  (* Unknown boundary kind (0.9.2 R2): the unfingerprinted kind falls back
+     to "unknown" and payload validation now fails explicitly with
+     unknown-boundary-kind instead of silently skipping into the
+     semantic-digest check. *)
   let unavailable_json, _ =
     validate "digest_unavailable" ~circuit:"commit"
       ~contract:unfingerprinted_contract
       {|{"circuit":"commit","proof":"fake-proof","ledgerWrites":[{"compactName":"current_value","value":{"dataHex":"00"}}]}|}
   in
-  assert_schema_invalid "semantic-value-digest-unavailable"
-    "official-proof-runner-output-semantic-value-digest-unavailable:proof-output:ledgerWrites:current_value"
+  assert_schema_invalid "unknown-boundary-kind"
+    "official-proof-runner-output-unknown-boundary-kind:proof-output:ledgerWrites:current_value"
     unavailable_json
 
 
@@ -70635,9 +70754,14 @@ let test_midnight_r7_trap_tests_split _ =
           circuits
     | _ -> []
   in
-  assert_equal ~msg:"trap has two ifs" 2 (List.length wires);
-  assert_equal ~msg:"trap tests use distinct wires" 2
-    (List.length (List.sort_uniq String.compare wires))
+  (* Owner Ruling 2A: FLAG-B is a VALUE-seeded Working name written by
+     two sequential partial IFs (the reassign trap) — the draft blocked
+     list is a binding refusal, so the circuit is parked out of the exec
+     circuits entirely instead of executing with distinct condition
+     wires. Distinct-wire splitting for this shape returns with the
+     0.9.3/0.9.4 branch-scoped SSA muxing backlog (TODO.md 2B). *)
+  assert_equal ~msg:"trap circuit refused under 2A at exec seam" 0
+    (List.length wires)
 
 let r7_stale_replacing_driver_source =
   {|// Execute generated R7 exec-IR with the embedded Lane E interpreter.
@@ -72136,6 +72260,30 @@ let test_fu1_branch_write_blocked _ =
   in
   assert_equal ~msg:"flag_b branch-blocked" [ ("flag_b", "branch-write") ]
     blocked;
+  (* Owner Ruling 2A: the blocked list is a binding fail-closed refusal,
+     not rendered-only metadata — FLAG-B is VALUE-seeded and written only
+     inside IF branches, so the draft must not be ready even though every
+     operation/expression is emitter-supported. *)
+  assert_bool "2A branch-written VALUE name refuses draft readiness"
+    (r7_json_field "draftReady" circuit = Some (`Bool false));
+  (* Binding propagation: the wire program must park this circuit as
+     blocked (not wireProgramReady) off the same draftReady gate. *)
+  let wire_string = Cabol_midnight.Direct_zkir_wire_program.render ir in
+  let wire_json = Yojson.Safe.from_string wire_string in
+  let find_wire rows =
+    List.find_opt (fun row -> fu1_jstr "compactName" row = "run") rows
+  in
+  let blocked_rows =
+    fu1_jlist "blockedCircuits" wire_json
+    @ fu1_jlist "skippedCircuits" wire_json
+  in
+  assert_bool "2A blocked circuit is parked in wire-program blockedCircuits"
+    (match find_wire blocked_rows with
+     | Some _ -> true
+     | None -> (
+         match find_wire (fu1_jlist "circuits" wire_json) with
+         | Some row -> r7_json_field "wireProgramReady" row = Some (`Bool false)
+         | None -> false));
   let wires = fu1_jlist "wireTable" circuit in
   let value_names =
     wires
@@ -75407,9 +75555,9 @@ let midnight_package_executor_pins =
        digests applied from the M2b/accessors cell, each recomputed over
        the embedded literals (OCaml sha256 oracle) by the finisher cell. *)
     ( "descriptors.mjs",
-      "9fc7b8f02fcd5849ffe011968f1a6f2a73183e9107269567ca35456b2a84a4ed" );
+      "92ed1512800d25be1e4e8bb30ac838604e8da1f4eec95163d772f42196e5166d" );
     ( "runner.mjs",
-      "f809c700356256fcd5ffa7063c575a7572d65162e7b69b29e6d7a877024e4cf6" );
+      "a753530daf9360971b539749b5ba71740ad69b0bd065f0903c7d15c0b4a37585" );
     ( "contract.mjs",
       "e8e56e390aa050dbd6c27e3b1c2de21994f8574968094e118a506acd406f23de" );
   ]
@@ -76354,6 +76502,63 @@ let test_midnight_map_read_transcript_doctored_claimed_value _ =
   assert_contains "doctored transcript claim records claimed-value status"
     {|"transcriptOpsStatus":"claimed-value-mismatch"|} validation_json
 
+(* 0.9.2 R2 claimed-value fail-closed: a selected-value boundary whose
+   kind has no transcript alignment must fail explicitly instead of
+   silently skipping claimed-value verification, and an unknown boundary
+   kind must fail payload validation instead of being skipped. The
+   positive cell is test_midnight_map_read_transcript_positive_bundle
+   (validated-map-read). *)
+let test_midnight_map_read_transcript_unverifiable_boundary _ =
+  let _, midnight_abi = map_read_transcript_fixture () in
+  let dir = make_temp_dir "cabol_midnight_map_read_transcript_unverifiable" in
+  let golden_path = map_read_transcript_golden_path () in
+  let set_boundary_kind kind json =
+    (* Only the map-value ("uint") boundaries mutate: the bytestring key
+       boundary must stay intact or key fingerprint/cell binding fail
+       before the claimed-value check is reached. *)
+    let rec walk = function
+      | `Assoc fields ->
+          `Assoc
+            (List.map
+               (fun (name, value) ->
+                 if name = "boundaryKind" && value = `String "uint"
+                 then (name, `String kind)
+                 else (name, walk value))
+               fields)
+      | `List values -> `List (List.map walk values)
+      | other -> other
+    in
+    walk json
+  in
+  (* unit kind: payload validation passes (unit has no payload field) but
+     no transcript alignment exists, so the claimed check is unverifiable
+     and must fail closed with the unverifiable code. *)
+  let unit_abi = set_boundary_kind "unit" midnight_abi in
+  let unit_validation =
+    map_read_transcript_validate ~dir ~midnight_abi:unit_abi golden_path
+  in
+  assert_bool "unit-boundary claimed value fails closed"
+    (not unit_validation.Cabol_midnight.Backend.replay_input_valid);
+  assert_contains "unit-boundary records claimed-value-unverifiable"
+    "official-proof-runner-replay-transcript-ops-claimed-value-unverifiable"
+    (String.concat "\n"
+       unit_validation.Cabol_midnight.Backend.replay_input_failures);
+  assert_contains "unit-boundary status is claimed-value-unverifiable"
+    {|"transcriptOpsStatus":"claimed-value-unverifiable"|}
+    (Yojson.Safe.to_string
+       unit_validation.Cabol_midnight.Backend.replay_input_json);
+  (* unknown kind: payload validation itself must fail closed. *)
+  let unknown_abi = set_boundary_kind "unknown" midnight_abi in
+  let unknown_validation =
+    map_read_transcript_validate ~dir ~midnight_abi:unknown_abi golden_path
+  in
+  assert_bool "unknown-boundary kind fails closed"
+    (not unknown_validation.Cabol_midnight.Backend.replay_input_valid);
+  assert_contains "unknown-boundary records unknown-boundary-kind"
+    "official-proof-runner-replay-unknown-boundary-kind"
+    (String.concat "\n"
+       unknown_validation.Cabol_midnight.Backend.replay_input_failures)
+
 (* M3 review F1/F2 round-trip: full-width and multi-byte claimed values
    must compare correctly. The old paths were int_of_string (63-bit: a
    snapshot >= 2^62 silently SKIPPED the claimed-value check) and a
@@ -76673,6 +76878,8 @@ let midnight_map_read_transcript_tests =
     >:: test_midnight_map_read_transcript_doctored_claimed_value;
     "M3/replay wide/multi-byte values round-trip (Lane M3)"
     >:: test_midnight_map_read_transcript_wide_values;
+    "M3/replay unverifiable/unknown boundary fails closed (0.9.2 R2)"
+    >:: test_midnight_map_read_transcript_unverifiable_boundary;
     "M3/replay absent transcript ops fail closed (Lane M3)"
     >:: test_midnight_map_read_transcript_absent_fails_closed;
     "M3/replay builder wide Uint64 claim matches Transcript_repr (Lane M3)"

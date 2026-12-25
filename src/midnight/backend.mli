@@ -2255,6 +2255,8 @@ val replay_transcript_programs :
   (Transcript_repr.op list, string) result list option * string list
 val replay_transcript_program_failures :
   ?ledger_v9:bool ->
+  ?expected_key_unverifiable:bool ->
+  ?expected_claimed_unverifiable:bool ->
   fail:(string -> string -> string) ->
   map_name:string ->
   (Transcript_repr.op list, string) result ->

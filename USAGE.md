@@ -3725,12 +3725,14 @@ armed with `SIGALRM`, but the atomic publication rename is a signal-blocked
 critical section (`SIGINT`/`SIGTERM`/`SIGALRM` masked across the rename).
 A deadline that fires during that brief rename is therefore delivered only
 after the mask is restored — after the bundle has already committed. In
-that post-commit case the compile call reports `compile-timeout` even
-though the output bundle was published; treat a compile timeout as
-"publish state unknown" and inspect the output directory (a complete
-bundle present there means the rename committed) rather than assuming
-nothing was written. Deadlines never interrupt the rename itself, so the
-output directory is never left half-published by a timeout.
+that post-commit case the compile call succeeds with a diagnostic: the
+bundle already committed, so the call reports success and emits
+"compile deadline fired after atomic publication; bundle already
+committed, reporting success with diagnostic" through the compile
+diagnostic channel instead of failing with `compile-timeout`. A
+`compile-timeout` error therefore means no bundle was published by that
+call. Deadlines never interrupt the rename itself, so the output
+directory is never left half-published by a timeout.
 
 Profile selection is: explicit `--profile`; otherwise `--network` selects
 `STATE_DIR/profiles/NETWORK.json`; otherwise

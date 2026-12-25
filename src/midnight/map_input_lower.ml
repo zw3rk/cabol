@@ -7,7 +7,7 @@ let loc (s : span) : Cabol_common.Ast.loc = {
   col_start = s.col_start; col_end = s.col_end;
 }
 
-let lower checked =
+let lower ?(extra_used_names = []) checked =
   let c = contract checked in
   let decl (id : declaration_id) = List.find (fun (d : declaration) -> d.id = id) c.declarations in
   let native_name id =
@@ -56,7 +56,11 @@ let lower checked =
           (compact_name d.name ^ ".lookup(" ^ key.compact ^ ")")
   in
   let generated = ref [] in
-  let used_names = ref (List.map (fun (d : declaration) -> compact_name d.name) c.declarations) in
+  (* Seed with every externally-owned name the composed IR will carry
+     (privacy-side declarations merged in by Map_privacy_input_lower) so
+     generated __c4_/__c5_ locals can never collide with them: fresh_local
+     suffixes past any seeded name instead of shadowing it. *)
+  let used_names = ref (extra_used_names @ List.map (fun (d : declaration) -> compact_name d.name) c.declarations) in
   let fresh_local prefix entry field span =
     let base = prefix ^ compact_name entry ^ "_" ^ field in
     let rec choose suffix =

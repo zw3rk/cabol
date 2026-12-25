@@ -3,6 +3,10 @@
 type error = { code : string; detail : string }
 val check : root:string -> (Yojson.Safe.t, error) result
 val public_profile : Direct_toolchain.resolved -> Yojson.Safe.t
+val validate_profile_result : Yojson.Safe.t -> (Direct_toolchain.profile, error) result
+(* Era-coupled public-profile validation (v9 shape iff irMajor = 3, with
+   era/eraTags/zkirVersion/ledgerVersion value-checked against the nested
+   serializer/tool profile). Exposed for focused package-check tests. *)
 val write_manifest : root:string -> source_digest:string ->
   toolchain:Direct_toolchain.resolved -> circuits:Direct_executor_template.circuit list ->
   (unit, error) result

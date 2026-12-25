@@ -181,6 +181,44 @@ let ()=temp(fun dir->
  check(Unix.sigprocmask Unix.SIG_BLOCK []=before)"exception changed caller signal mask";
  print_endline "publication: pre-rename exception preserves old generation and cleans failed stage")
 
+(* 0.9.2 R2 SIGALRM post-commit: a deadline delivered only when the mask is
+   restored AFTER the atomic rename committed must not surface as a failure.
+   The call succeeds with its value and reports through on_diagnostic
+   (success-with-diagnostic), the published generation stays intact, and the
+   caller's mask is restored. This is the Product_service.compile contract:
+   its on_diagnostic is forwarded here, so a post-commit deadline reaches
+   product callers as success plus the diagnostic, never compile-timeout. *)
+let ()=temp(fun dir->
+ let old=Filename.concat dir "old" and fresh=Filename.concat dir "fresh" in
+ let destination=Filename.concat dir "bundle" and link=Filename.concat dir "publish" in
+ Unix.mkdir old 0o700;write(Filename.concat old "marker")"old";
+ Unix.mkdir fresh 0o700;write(Filename.concat fresh "marker")"new";
+ Unix.symlink "old" destination;Unix.symlink "fresh" link;
+ let published=ref false and delivered=ref false and diagnostics=ref [] in
+ let previous_mask=Unix.sigprocmask Unix.SIG_UNBLOCK [Sys.sigalrm] in
+ let before=Unix.sigprocmask Unix.SIG_BLOCK [] in
+ let handler=Sys.signal Sys.sigalrm(Sys.Signal_handle(fun _->delivered:=true;raise Test_deadline)) in
+ Fun.protect ~finally:(fun()->ignore(Sys.signal Sys.sigalrm handler);ignore(Unix.sigprocmask Unix.SIG_SETMASK previous_mask)) (fun()->
+   let value=
+     Direct_lifecycle.with_publication_signals_blocked
+       ~on_diagnostic:(fun text->diagnostics:=text::!diagnostics)
+       ~is_committed:(fun () -> !published)
+       (fun()->
+         Unix.rename link destination;
+         Unix.kill(Unix.getpid())Sys.sigalrm;
+         Gc.minor();
+         check(not !delivered)"post-commit: deadline delivered inside publication critical section";
+         published:=true;
+         "committed-value") in
+   check(value="committed-value")"post-commit deadline did not propagate the committed value";
+   check !delivered "post-commit: deadline signal was lost";
+   check !published "post-commit: deadline removed the published generation";
+   check(read(Filename.concat destination "marker")="new")"post-commit deadline changed the published generation";
+   check(List.exists(fun text->String.length text>=17 && String.sub text 0 17="compile deadline ")(List.rev !diagnostics))
+     "post-commit deadline was not reported as a success diagnostic";
+   check(Unix.sigprocmask Unix.SIG_BLOCK []=before)"post-commit deadline changed caller signal mask");
+ print_endline "publication: post-commit deadline succeeds with diagnostic; committed generation preserved")
+
 let ()=
  let abi,_,valid,invalid=expression_parity_variants() in
  temp(fun dir->

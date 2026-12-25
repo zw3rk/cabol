@@ -73,7 +73,7 @@ for (const phase of [
       operationId,
       privateStore,
       deadlineEpochMs: Date.now() + 10000,
-      watch: async () => ({ status: "success" }),
+      watch: async () => ({ status: "success", txId: "d".repeat(64) }),
     });
     assert.equal(done.phase, "reconciled");
     assert.deepEqual(

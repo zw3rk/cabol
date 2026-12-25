@@ -24,9 +24,11 @@ let executor_version = "0.1.0"
 
 (* Byte-exact Lane E sources. Pinned digests (sha256), updated for Lane
    M2b (ledger() map accessors: member/size/isEmpty/[Symbol.iterator];
-   2026-10-05):
-   - descriptors.mjs: 827152d87f5f334c7eec915b185865fcde3057686204001b7ae796ff146783ad
-   - runner.mjs:      f809c700356256fcd5ffa7063c575a7572d65162e7b69b29e6d7a877024e4cf6
+   2026-10-05) and the 0.9.2 Field range/modular-arithmetic fix
+   (descriptors.mjs + runner.mjs; keep in sync with
+   executor_source_digests below):
+   - descriptors.mjs: 92ed1512800d25be1e4e8bb30ac838604e8da1f4eec95163d772f42196e5166d
+   - runner.mjs:      a753530daf9360971b539749b5ba71740ad69b0bd065f0903c7d15c0b4a37585
    - contract.mjs:    e8e56e390aa050dbd6c27e3b1c2de21994f8574968094e118a506acd406f23de
 *)
 let executor_descriptors_source = {|// cabol-compact-executor: descriptor construction (SCHEMA §1).
@@ -34,6 +36,12 @@ let executor_descriptors_source = {|// cabol-compact-executor: descriptor constr
 // CompactTypeBytes(length); boolean; field. Alignment and toValue/fromValue
 // then come from the runtime, identical to compactc's descriptors.
 import * as RT from '@midnight-ntwrk/compact-runtime';
+
+// BLS12-381 scalar field range: 0 <= x <= MAX_FIELD (= r - 1). Field
+// arithmetic wraps modulo FIELD_MODULUS = MAX_FIELD + 1.
+export const MAX_FIELD =
+  52435875175126190479447740508185965837690552500527637822603658699938581184512n;
+export const FIELD_MODULUS = MAX_FIELD + 1n;
 
 export function buildDescriptor(def) {
   switch (def.kind) {
@@ -126,8 +134,13 @@ export function constantValue(c, where) {
       return new Uint8Array(Buffer.from(c.hex, 'hex'));
     case 'boolean':
       return !!c.value;
-    case 'field':
-      return BigInt(c.value);
+    case 'field': {
+      const v = BigInt(c.value);
+      if (v < 0n || v > MAX_FIELD) {
+        throw new RT.CompactError(`cabol-compact-executor: ${where}: field constant out of range`);
+      }
+      return v;
+    }
     default:
       throw new RT.CompactError(`cabol-compact-executor: ${where}: unknown constant kind '${c.kind}'`);
   }
@@ -158,7 +171,7 @@ export function checkValue(entry, value, who, what, where) {
   } else if (def.kind === 'boolean') {
     ok = typeof value === 'boolean';
   } else if (def.kind === 'field') {
-    ok = typeof value === 'bigint';
+    ok = typeof value === 'bigint' && value >= 0n && value <= MAX_FIELD;
   } else if (def.kind === 'vector' && def.compactType === 'Vector<Uint<64>>' &&
              def.length === 2) {
     ok = isUint64Pair(value);
@@ -172,7 +185,7 @@ let executor_runner_source = {|// cabol-compact-executor: circuit runner (SCHEMA
 // Interprets body steps in order through the same runtime entry points
 // compactc's generated executors use, so transcripts AND gasCost match.
 import * as RT from '@midnight-ntwrk/compact-runtime';
-import { checkValue, constantValue, lookupDescriptor } from './descriptors.mjs';
+import { checkValue, constantValue, lookupDescriptor, MAX_FIELD, FIELD_MODULUS } from './descriptors.mjs';
 
 const envGet = (env, wire, what) => {
   if (!(wire in env)) {
@@ -193,6 +206,33 @@ const envGet = (env, wire, what) => {
 };
 
 const isBytes = (v) => v != null && v.buffer instanceof ArrayBuffer && v.BYTES_PER_ELEMENT === 1;
+
+// Field-typed wire detection for modular arithmetic: a binary-op result is
+// a Field iff either operand wire's descriptor kind is 'field'. Uint
+// arithmetic is untouched (values stay exact bigints, underflow included).
+function isFieldWire(dx, ref) {
+  const descId = dx?.wireDescs?.get(ref?.wire);
+  if (descId == null) return false;
+  return dx?.descriptors?.get(descId)?.def?.kind === 'field';
+}
+
+function assertFieldOperand(v, where, what) {
+  if (typeof v !== 'bigint' || v < 0n || v > MAX_FIELD) {
+    throw new RT.CompactError(`cabol-compact-executor: ${where}: ${what} field operand out of range`);
+  }
+}
+
+function fieldAdd(l, r, where) {
+  assertFieldOperand(l, where, 'add left');
+  assertFieldOperand(r, where, 'add right');
+  return (l + r) % FIELD_MODULUS;
+}
+
+function fieldSub(l, r, where) {
+  assertFieldOperand(l, where, 'subtract left');
+  assertFieldOperand(r, where, 'subtract right');
+  return ((l - r) % FIELD_MODULUS + FIELD_MODULUS) % FIELD_MODULUS;
+}
 
 // compactc emits one _equal_N helper per compared type (strict === for
 // scalars, elementwise for bytes). The generic form dispatches on value
@@ -289,10 +329,12 @@ export function evalExpr(expr, env, dx, where) {
           return l && r;
         case 'add':
         case '+':
-          return l + r;
+          return (isFieldWire(dx, expr.left) || isFieldWire(dx, expr.right))
+            ? fieldAdd(l, r, where) : l + r;
         case 'subtract':
         case '-':
-          return l - r;
+          return (isFieldWire(dx, expr.left) || isFieldWire(dx, expr.right))
+            ? fieldSub(l, r, where) : l - r;
         default:
           throw new RT.CompactError(`cabol-compact-executor: ${where}: unknown binary operator '${expr.operator}' (${expr.operatorKind})`);
       }
@@ -1045,9 +1087,9 @@ export function loadExecIr(ir) {
 let executor_source_digests =
   [
     ( "descriptors.mjs",
-      "9fc7b8f02fcd5849ffe011968f1a6f2a73183e9107269567ca35456b2a84a4ed" );
+      "92ed1512800d25be1e4e8bb30ac838604e8da1f4eec95163d772f42196e5166d" );
     ( "runner.mjs",
-      "f809c700356256fcd5ffa7063c575a7572d65162e7b69b29e6d7a877024e4cf6" );
+      "a753530daf9360971b539749b5ba71740ad69b0bd065f0903c7d15c0b4a37585" );
     ( "contract.mjs",
       "e8e56e390aa050dbd6c27e3b1c2de21994f8574968094e118a506acd406f23de" );
   ]

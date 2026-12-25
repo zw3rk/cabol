@@ -419,15 +419,14 @@ let supported_op_names =
 (* tuples write elements with no length prefix; Option writes 0x00/0x01. *)
 (* ------------------------------------------------------------------ *)
 
-let v3_ir_type_byte = function
-  | "Scalar<BLS12-381>" -> 0
-  | "Bytes<32>" -> 1
-  | "Point<Jubjub>" -> 2
-  | "Scalar<Jubjub>" -> 3
-  | "Point<Secp256k1>" -> 4
-  | "Base<Secp256k1>" -> 5
-  | "Scalar<Secp256k1>" -> 6
-  | s -> fail "unknown-ir-type" s
+(* The v3 IrType vocabulary and discriminants live in Midnight_ir
+   (zkir_v3_wire_discriminants) — the single source of truth shared with
+   the direct-ZKIR emitter. This serializer only adds the fail-closed
+   unknown-ir-type refusal for spellings outside that vocabulary. *)
+let v3_ir_type_byte s =
+  match Midnight_ir.zkir_v3_wire_byte_of_string s with
+  | Some byte -> byte
+  | None -> fail "unknown-ir-type" s
 
 let v3_ir_type_write buf where json =
   Buffer.add_uint8 buf (v3_ir_type_byte (as_string where json))

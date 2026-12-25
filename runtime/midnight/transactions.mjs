@@ -203,7 +203,25 @@ async function reconcileLocked({
     } catch {
       return update({ phase: "unknown" });
     }
-    if (result?.txId !== undefined && result.txId !== op.txId)
+    // Receipt identity is strict on BOTH terminal branches: the observed
+    // receipt must name this operation's transaction, either directly
+    // (txId) or through a multi-identifier acknowledgement whose
+    // identifiers[] contains it. A missing or mismatched identity never
+    // commits local state — the operation stays "unknown" for a later
+    // reconcile instead of overwriting the receipt with op.txId.
+    const identifiers = Array.isArray(result?.identifiers)
+      ? result.identifiers
+      : [];
+    const identityMatched =
+      result?.txId === op.txId || identifiers.includes(op.txId);
+    const identityPresented =
+      result?.txId !== undefined || identifiers.length > 0;
+    if (identityPresented && !identityMatched)
+      return update({ phase: "unknown" });
+    if (
+      (result?.status === "success" || result?.status === "failure") &&
+      !identityMatched
+    )
       return update({ phase: "unknown" });
     if (result?.status === "success")
       await update({
@@ -256,13 +274,23 @@ export function classifyFinalized({ data }) {
         : data.status === "FailFallible"
           ? "partial"
           : "unknown";
-  return publicReceipt({
+  const receipt = publicReceipt({
     status,
     txId: data.txId,
     txHash: data.txHash,
     blockHash: data.blockHash,
     blockHeight: data.blockHeight,
   });
+  // Multi-identifier acknowledgements: carry identifiers[] through for the
+  // strict receipt-identity match in reconcile (publicReceipt does not
+  // persist it into the stored receipt).
+  if (
+    Array.isArray(data.identifiers) &&
+    data.identifiers.length > 0 &&
+    data.identifiers.every((id) => typeof id === "string")
+  )
+    receipt.identifiers = [...data.identifiers];
+  return receipt;
 }
 export function sdkTransactionSteps({ providers, walletContext }) {
   return {

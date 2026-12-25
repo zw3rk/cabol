@@ -405,6 +405,58 @@ let resolve_with ~cli profile =
       let installed = { T.zkir_path = tool; T.zkir_sha256 = digest } in
       T.resolve ~cli ~installed profile)
 
+(* Era metadata coupling in the public package profile: v9 shape iff
+   irMajor = 3, with era / eraTags / zkirVersion / ledgerVersion
+   value-checked against the nested serializer/tool profile. *)
+let test_package_era_coupling _ =
+  let module T = Cabol_midnight.Direct_toolchain in
+  let module P = Cabol_midnight.Direct_package_check in
+  let resolve_ok json =
+    match T.profile_of_json json with
+    | Ok profile -> (
+        match resolve_with ~cli:T.empty_overrides profile with
+        | Ok resolved -> resolved
+        | Error e -> assert_failure ("resolve: " ^ e.T.detail))
+    | Error e -> assert_failure ("profile parse: " ^ e.T.detail)
+  in
+  let v9_public = P.public_profile (resolve_ok (v9_profile_json ())) in
+  let v8_public = P.public_profile (resolve_ok (protocol_profile_json ())) in
+  (* Positive cells: the producer's own shapes validate. *)
+  (match P.validate_profile_result v9_public with
+  | Ok profile -> assert_equal ~msg:"v9 public ir_major" 3 profile.T.ir_major
+  | Error e -> assert_failure ("v9 public profile rejected: " ^ e.P.detail));
+  (match P.validate_profile_result v8_public with
+  | Ok profile -> assert_equal ~msg:"v8 public ir_major" 2 profile.T.ir_major
+  | Error e -> assert_failure ("v8 public profile rejected: " ^ e.P.detail));
+  let set_field key value json =
+    match json with
+    | `Assoc fields -> `Assoc ((key, value) :: List.remove_assoc key fields)
+    | _ -> assert_failure "profile must be an object"
+  in
+  let expect_invalid label json =
+    match P.validate_profile_result json with
+    | Ok _ -> assert_failure (label ^ " must be rejected")
+    | Error _ -> ()
+  in
+  expect_invalid "v9 shape with irMajor=2"
+    (set_field "irMajor" (`Int 2) v9_public);
+  expect_invalid "v9 shape with era=V2_ledger8"
+    (set_field "era" (`String "V2_ledger8") v9_public);
+  expect_invalid "v9 shape with bogus era"
+    (set_field "era" (`String "bogus") v9_public);
+  expect_invalid "v9 shape with empty eraTags"
+    (set_field "eraTags" (`List []) v9_public);
+  expect_invalid "v9 shape with v8 eraTags"
+    (set_field "eraTags"
+       (`List
+          (List.map (fun t -> `String t)
+             Cabol_midnight.Official_external_contract.v8_tags))
+       v9_public);
+  expect_invalid "v9 shape with zkirVersion=2.1.0"
+    (set_field "zkirVersion" (`String "2.1.0") v9_public);
+  expect_invalid "v9 shape with ledgerVersion=8.0.3"
+    (set_field "ledgerVersion" (`String "8.0.3") v9_public)
+
 let test_resolve_gating _ =
   let module T = Cabol_midnight.Direct_toolchain in
   let v8 =
@@ -530,31 +582,50 @@ let test_field_framing _ =
 
 let test_v3_ir_types _ =
   let module M = Cabol_midnight.Midnight_ir in
+  (* Unified v3 wire vocabulary (0.9.2 R2): exactly the seven upstream
+     IrType discriminants, single-sourced in Midnight_ir and consumed by
+     Zkir_binary_emit. No "Bool"/"Byte"/K256/R1/Curve25519 spellings. *)
   assert_equal "Scalar<BLS12-381>" (M.zkir_v3_type_to_string M.V3Native);
-  assert_equal "Bool" (M.zkir_v3_type_to_string M.V3Bool);
-  assert_equal "Byte" (M.zkir_v3_type_to_string M.V3Byte);
   assert_equal "Bytes<32>" (M.zkir_v3_type_to_string (M.V3Bytes 32));
-  assert_equal "Point<JubJub>" (M.zkir_v3_type_to_string M.V3JubjubPoint);
-  assert_equal "Scalar<K256>" (M.zkir_v3_type_to_string M.V3K256Scalar);
-  assert_equal "Base<R1>" (M.zkir_v3_type_to_string M.V3R1Base);
-  assert_equal "Point<Curve25519>"
-    (M.zkir_v3_type_to_string M.V3Curve25519Point);
+  assert_equal "Point<Jubjub>" (M.zkir_v3_type_to_string M.V3JubjubPoint);
+  assert_equal "Scalar<Jubjub>" (M.zkir_v3_type_to_string M.V3JubjubScalar);
+  assert_equal "Point<Secp256k1>"
+    (M.zkir_v3_type_to_string M.V3Secp256k1Point);
+  assert_equal "Base<Secp256k1>" (M.zkir_v3_type_to_string M.V3Secp256k1Base);
+  assert_equal "Scalar<Secp256k1>"
+    (M.zkir_v3_type_to_string M.V3Secp256k1Scalar);
+  (* Discriminant bytes are the same table the binary serializer writes:
+     declaration order 0..6 (pinned byte-exactly against the binary
+     envelope in the v3 binary tests — no contradiction). *)
+  List.iteri
+    (fun expected (t, byte) ->
+      assert_equal ~msg:"v3 discriminant declaration order" expected byte;
+      assert_equal ~msg:"v3 wire byte round-trips through string"
+        (Some byte)
+        (M.zkir_v3_wire_byte_of_string (M.zkir_v3_type_to_string t)))
+    M.zkir_v3_wire_discriminants;
+  assert_equal None (M.zkir_v3_wire_byte_of_string "Bool");
+  assert_equal None (M.zkir_v3_wire_byte_of_string "Point<JubJub>");
   assert_equal 1 (M.zkir_v3_encoded_len M.V3Native);
-  assert_equal 1 (M.zkir_v3_encoded_len M.V3Bool);
-  assert_equal 1 (M.zkir_v3_encoded_len M.V3Byte);
   assert_equal 2 (M.zkir_v3_encoded_len (M.V3Bytes 32));
-  assert_equal 1 (M.zkir_v3_encoded_len (M.V3Bytes 8));
-  assert_equal 2 (M.zkir_v3_encoded_len (M.V3Bytes 62));
   assert_equal 1 (M.zkir_v3_encoded_len M.V3JubjubScalar);
   assert_equal 2 (M.zkir_v3_encoded_len M.V3JubjubPoint);
-  assert_equal 4 (M.zkir_v3_encoded_len M.V3K256Base);
-  assert_equal 5 (M.zkir_v3_encoded_len M.V3Curve25519Point);
+  assert_equal 4 (M.zkir_v3_encoded_len M.V3Secp256k1Base);
+  assert_equal 4 (M.zkir_v3_encoded_len M.V3Secp256k1Point);
+  assert_equal 2 (M.zkir_v3_encoded_len M.V3Secp256k1Scalar);
   assert_equal (Some M.V3Native) (M.zkir_v3_type_of_compact_type "Field");
-  assert_equal (Some M.V3Bool) (M.zkir_v3_type_of_compact_type "Boolean");
+  (* Boolean rides the native scalar wire — there is no Bool IrType. *)
+  assert_equal (Some M.V3Native) (M.zkir_v3_type_of_compact_type "Boolean");
   assert_equal (Some (M.V3Bytes 32)) (M.zkir_v3_type_of_compact_type "Bytes<32>");
+  (* Any byte width is in the JSON candidate vocabulary; only Bytes<32>
+     carries a binary discriminant (see zkir_v3_wire_byte_of_string). *)
+  assert_equal (Some (M.V3Bytes 8)) (M.zkir_v3_type_of_compact_type "Bytes<8>");
+  assert_equal (Some (M.V3Bytes 64)) (M.zkir_v3_type_of_compact_type "Bytes<64>");
+  assert_equal None (M.zkir_v3_wire_byte_of_string "Bytes<64>");
   assert_equal None (M.zkir_v3_type_of_compact_type "Vector<Field>");
-  assert_equal (`String "Bytes<32>")
-    (M.zkir_v3_serde_json (M.V3Bytes 32));
+  assert_equal (`String "Bytes<32>") (M.zkir_v3_serde_json (M.V3Bytes 32));
+  assert_equal (`String "Scalar<BLS12-381>")
+    (M.zkir_v3_serde_json M.V3Native);
   (* ledger-v9 storage 3.0.0 MapKey shapes. *)
   let ok key =
     match M.validate_map_key_for_ledger_v9 key with
@@ -3527,6 +3598,7 @@ let suite =
         "reconciled-observation" >:: test_reconciled_observation;
         "v8-profile-defaults" >:: test_v8_profile_defaults;
         "v9-profile-fixture" >:: test_v9_profile_fixture;
+        "package-era-coupling" >:: test_package_era_coupling;
         "pin-consistency" >:: test_pin_consistency;
         "resolve-gating" >:: test_resolve_gating;
         "product-cli-version-flags" >:: test_product_cli_version_flags;

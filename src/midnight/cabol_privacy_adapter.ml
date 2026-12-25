@@ -149,7 +149,7 @@ let parse_bytes_literal compact =
           let text = unescape (String.sub literal 1 (literal_length - 2)) in
           if text = "" then
             match int_of_string_opt (String.trim width_text) with
-            | Some width when width >= 1 -> Some (String.make width '\000')
+            | Some width when width >= 1 && width <= Sys.max_string_length -> Some (String.make width '\000')
             | _ -> None
           else Some text
         else None
@@ -228,7 +228,8 @@ let compact_type (decl : Midnight_ir.declaration) : Privacy_input.value_type opt
       | _ -> None)
   | _ -> None
 
-let zero_bytes width = String.make width '\000'
+let zero_bytes width =
+  if width >= 0 && width <= Sys.max_string_length then String.make width '\000' else ""
 
 let initial_value (decl : Midnight_ir.declaration) width_policy =
   let invalid_initializer () =
