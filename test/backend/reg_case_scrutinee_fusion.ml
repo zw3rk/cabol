@@ -164,12 +164,30 @@ let test_case_case_const _ =
   assert_equal ~msg:"R2 result shape" (case (eq 1 2) [ int 7; int 9 ]) after
 
 let test_case_case_mixed _ =
-  (* Minting-token shape: one constant branch, one comparison. *)
+  (* Minting-token shape: one constant branch, one comparison —
+     the known-Bool admission fuses it (R1-7): the constant folds by
+     tag, the comparison keeps its dispatch as [case (eq 2 2) ts].
+     The constant branch selects a tiny outer branch ([error]), so
+     the fused term strictly shrinks, as in minting output. *)
   let t =
-    case (case (eq 1 1) [ fls; eq 2 2 ]) [ int 7; add 40 2 ]
+    case (case (eq 1 1) [ fls; eq 2 2 ]) [ U.Error; add 40 2 ]
   in
-  assert_same_value ~label:"R2 mixed" t (Opt.case_scrutinee_fusion t);
-  assert_pluc_same ~label:"R2 mixed" ~expect_ok:true t
+  let after = assert_fused ~label:"R2 mixed" t in
+  assert_equal ~msg:"R2 mixed result shape"
+    (case (eq 1 1) [ U.Error; case (eq 2 2) [ U.Error; add 40 2 ] ])
+    after;
+  assert_same_value ~label:"R2 mixed" t after;
+  assert_pluc_same ~label:"R2 mixed" ~expect_ok:true t after
+
+let test_case_case_refused_nonbool_branch _ =
+  (* A non-constant, non-Bool inner branch (an integer computation)
+     is not admitted: wrapping it in the outer case would trap
+     where the original cases on its integer value. *)
+  let t =
+    case (case (eq 1 1) [ fls; add 2 2 ]) [ int 7; int 9 ]
+  in
+  assert_refused ~label:"R2 non-Bool branch" t;
+  assert_same_value ~label:"R2 non-Bool branch" t
     (Opt.case_scrutinee_fusion t)
 
 let test_case_case_refused_growth _ =
@@ -218,6 +236,8 @@ let () =
             "R1 error argument" >:: test_scrutinee_beta_error_arg;
             "R2 constant branches" >:: test_case_case_const;
             "R2 mixed branches" >:: test_case_case_mixed;
+           "R2 refused non-Bool branch"
+           >:: test_case_case_refused_nonbool_branch;
             "R2 refused growth" >:: test_case_case_refused_growth;
             "R3 constr field inline" >:: test_constr_field_inline;
             "R3 refused non-total" >:: test_constr_field_refused_nontotal;

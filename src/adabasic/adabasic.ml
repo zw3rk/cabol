@@ -345,7 +345,15 @@ let eval_abas_stmts ~filename ~ctx (stmts : (string * int) list) =
   let bool_term b = U.Constant (U.Bool b) in
   let if_term c t e =
     (* Polymorphic [ifThenElse]: force the builtin, delay both
-       branches (only the chosen one evaluates), force the result. *)
+       branches (only the chosen one evaluates), force the result.
+       R1-6: an integer constant condition (e.g. a defaulted BOOLEAN
+       DIM read through the int fallback) is coerced to Bool
+       (nonzero = true) instead of feeding IfThenElse a non-Bool. *)
+    let c =
+      match c with
+      | U.Constant (U.Integer z) -> bool_term (not (Z.equal z Z.zero))
+      | _ -> c
+    in
     U.Force
       (U.Apply
          ( U.Apply
@@ -698,8 +706,30 @@ let eval_abas_stmts ~filename ~ctx (stmts : (string * int) list) =
       | "IF" -> exec_if env i hi last_ref
       | "NEXT" | "CASE" | "ELSE" | "ELSEIF" -> i := hi
       | "END" -> i := hi
+      | "CONST" ->
+          (* R1-6: resolve named CONST bindings into the env instead
+             of skipping the line (skipped bounds silently became
+             0-iteration FOR loops). Forms: [CONST n = e] and
+             [CONST n AS Ty = e]. Non-constant RHS forms the foreign
+             evaluator cannot evaluate keep the old skip behavior. *)
+          (try
+             bp_expect_word p "CONST";
+             let cname = bp_name p in
+             (match peek_word p with
+              | Some "AS" ->
+                  ignore (bp_name p);
+                  ignore (bp_name p)
+              | _ -> ());
+             bp_ws p;
+             if p.bi < String.length p.bs && p.bs.[p.bi] = '=' then begin
+               p.bi <- p.bi + 1;
+               let v = expr env p in
+               Hashtbl.replace env (key cname) v
+             end
+           with Ffi_refuse _ -> ());
+          incr i
       | "CONTRACT" | "FUNCTION" | "SUB" | "OPTION" | "PRAGMA" | "TYPE"
-      | "ENUM" | "CONST" | "DATA" | "LOOP" | "WEND" | "DECLARE" ->
+      | "ENUM" | "DATA" | "LOOP" | "WEND" | "DECLARE" ->
           incr i
       | _ ->
           exec_simple env p w1 last_ref;
@@ -715,6 +745,7 @@ let eval_abas_stmts ~filename ~ctx (stmts : (string * int) list) =
         Hashtbl.replace env (key name)
           (match basic_ty ty_word with
            | Some FF.Ffi_cstr -> FP.bytes_term ""
+           | Some FF.Ffi_bool -> bool_term false
            | _ -> FP.int_term Z.zero)
       with Ffi_refuse _ -> ()
     end
@@ -1080,6 +1111,9 @@ let eval_abas_stmts ~filename ~ctx (stmts : (string * int) list) =
 
 let try_compile_abas_ffi ?config ~filename source :
     [ `Not_ffi | `Failed of D.t list | `Outcome of Cabol_backend.Compile.compile_outcome ] =
+  (* A malformed DECLARE line refuses during scanning, before the
+     inner try — catch it here so it surfaces as a diagnostic. *)
+  try
   match scan_abas ~filename source with
   | None -> `Not_ffi
   | Some scan -> (
@@ -1121,6 +1155,7 @@ let try_compile_abas_ffi ?config ~filename source :
                 in
                 `Outcome (FP.finish ~config:cfg ~target:eff ~language_id ctx body))
       with Ffi_refuse d -> `Failed [ d ])
+  with Ffi_refuse d -> `Failed [ d ]
 
 let ffi_outcome ?config ~filename source =
   match try_compile_abas_ffi ?config ~filename source with

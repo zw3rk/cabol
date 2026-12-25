@@ -426,7 +426,7 @@ def main():
 
     # --- accessibility / honesty regression checks (findings 2,5,6,7,8,9,10,11,12) ---
     check("cab selected tab contrast rule present",
-          '.cab .tab[aria-selected="true"] { color: var(--ink); }' in index)
+          '.cab .tab[aria-selected="true"] { color: var(--acc-ink); }' in index)
     check("chip/go/status focus-visible outlines restored",
           ".chip:focus-visible" in index and ".go:focus-visible" in index
           and ".tb-status button:focus-visible" in index)

@@ -68,6 +68,8 @@ let rec string_of_stmt s =
   | SReturn None -> "return;\n"
   | SReturn (Some e) -> "return " ^ string_of_expr e ^ ";\n"
   | SExpr e -> string_of_expr e ^ ";\n"
+  | SBlock ss ->
+      "{\n" ^ String.concat "" (List.map string_of_stmt ss) ^ "}\n"
   | SBreak -> "break;\n"
   | SContinue -> "continue;\n"
   | SIf (c, t, e) ->
@@ -84,7 +86,22 @@ let rec string_of_stmt s =
       ^ String.concat ""
           (List.map
              (fun a ->
-                "case @" ^ a.sa_name ^ ": "
+                let binders =
+                  match a.sa_binders with
+                  | [] -> ""
+                  | bs ->
+                      "("
+                      ^ String.concat ", "
+                          (List.map
+                             (fun (b : switch_binder) ->
+                               (match b.sb_ty with
+                               | Some t -> string_of_ty t ^ " "
+                               | None -> "")
+                               ^ b.sb_name)
+                             bs)
+                      ^ ")"
+                in
+                "case @" ^ a.sa_name ^ binders ^ ": "
                 ^ String.concat "" (List.map string_of_stmt a.sa_body)
                 ^ "\n")
              arms)

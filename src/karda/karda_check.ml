@@ -1107,16 +1107,15 @@ and elab_block ?(mt = false) cx xs sp : kv =
                 let guard =
                   IR.ERequire (wrap_lets lets x, sp)
                 in
+                (* Sequence the guard BEFORE the rest of the block: push
+                   it into the frame before elaborating [rest], so it is
+                   the earliest let and [wrap_lets] nests it outermost
+                   (evaluated first). Pushing it after [go rest] made it
+                   the most-recent let, evaluated after later static
+                   computations it was meant to guard. *)
+                cx.frame := (g, IR.TUnit, guard) :: !(cx.frame);
                 let cx2, r = go cx rest in
-                (match r with
-                | KS (rx, rt) ->
-                    ( cx2,
-                      KS
-                        ( IR.ELet (g, IR.TUnit, guard, rx, sp),
-                          rt ) )
-                | other ->
-                    cx.frame := (g, IR.TUnit, guard) :: !(cx.frame);
-                    (cx2, other))
+                (cx2, r)
             | _ ->
                 err "KARD-E1061" sp
                   "a bare statement must be Boolean (a guard); bind a \

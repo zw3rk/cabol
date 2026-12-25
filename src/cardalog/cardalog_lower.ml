@@ -2078,22 +2078,25 @@ and lower_between_range cx env mode loc lo hi i rest final =
           ~fail:(fun () -> accv)
           [ (evar idx loc, IR.TInt, i) ]
           (fun env' ->
-            IR.EIf
-              ( bool_conj cx env' rest,
-                IR.EMatchVariant
-                  ( accv,
-                    [ { IR.arm_tag = 0;
-                        binders = [ (fresh cx.st "seen", rty) ];
-                        arm_body = accv };
-                      { IR.arm_tag = 1;
-                        binders = [];
-                        arm_body =
+            (* Commit-first: once the accumulator holds a result, later
+               elements must not evaluate [rest] at all, so the variant
+               match on the accumulator comes before the [rest] check. *)
+            IR.EMatchVariant
+              ( accv,
+                [ { IR.arm_tag = 0;
+                    binders = [ (fresh cx.st "seen", rty) ];
+                    arm_body = accv };
+                  { IR.arm_tag = 1;
+                    binders = [];
+                    arm_body =
+                      IR.EIf
+                        ( bool_conj cx env' rest,
                           IR.EMakeVariant
                             ( opt_ty, 0,
                               [ lower_goals cx env' (Req rty) rest final ],
-                              loc ) } ],
-                    loc ),
-                accv, loc ))
+                              loc ),
+                          accv, loc ) } ],
+                loc ))
       in
       let fold_req =
         IR.EForRange
@@ -2155,22 +2158,24 @@ and lower_existential cx env mode (goal : A.goal) rest final =
               ~fail:(fun () -> accv)
               (items (evar ix loc) (evar el loc))
               (fun env' ->
-                IR.EIf
-                  ( bool_conj cx env' rest,
-                    IR.EMatchVariant
-                      ( accv,
-                        [ { IR.arm_tag = 0;
-                            binders = [ (fresh cx.st "seen", rty) ];
-                            arm_body = accv };
-                          { IR.arm_tag = 1;
-                            binders = [];
-                            arm_body =
+                (* Commit-first: see [lower_between_range] — match the
+                   accumulator before evaluating [rest]. *)
+                IR.EMatchVariant
+                  ( accv,
+                    [ { IR.arm_tag = 0;
+                        binders = [ (fresh cx.st "seen", rty) ];
+                        arm_body = accv };
+                      { IR.arm_tag = 1;
+                        binders = [];
+                        arm_body =
+                          IR.EIf
+                            ( bool_conj cx env' rest,
                               IR.EMakeVariant
                                 ( opt_ty, 0,
                                   [ lower_goals cx env' (Req rty) rest final ],
-                                  loc ) } ],
-                        loc ),
-                    accv, loc ))
+                                  loc ),
+                              accv, loc ) } ],
+                    loc ))
           in
           let fold_req =
             IR.EFold

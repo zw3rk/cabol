@@ -665,7 +665,7 @@ let run_cli args =
 let test_cli _ =
   let (code, out) = run_cli "--version" in
   assert_equal 0 code;
-  assert_bool "version text" (includes out "adatalk 0.1.0");
+  assert_bool "version text" (includes out "adatalk 0.9.1");
   let vesting = example_path "examples/adatalk/vesting.atalk" in
   let (code, _) = run_cli ("check " ^ vesting) in
   assert_equal 0 code ~msg:"cli check vesting";

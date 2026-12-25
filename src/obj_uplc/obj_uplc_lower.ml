@@ -86,8 +86,23 @@ let rec wire_ty_depth lctx ty visiting =
   match ty with
   | TListOf t -> IR.TList (wire_ty_depth lctx t visiting)
   | TOptionOf t ->
-      IR.TOption
-        { some_tag = 0; none_tag = 1; elem = wire_ty_depth lctx t visiting }
+      (* R2: Option wires as a two-arm TVariant (Some@0/None@1) —
+         EMakeVariant refuses TOption-typed construction, so
+         [@Some]/[@None] literals could not compile at all. *)
+      IR.TVariant
+        {
+          name = "OuOption";
+          arms =
+            [
+              {
+                IR.arm_tag = 0;
+                arm_name = "Some";
+                arm_fields =
+                  [ ("value", wire_ty_depth lctx t visiting) ];
+              };
+              { IR.arm_tag = 1; arm_name = "None"; arm_fields = [] };
+            ];
+        }
   | TNamed n -> (
       match n with
       | "Int" | "Lovelace" | "Bps" -> IR.TInt
@@ -97,7 +112,12 @@ let rec wire_ty_depth lctx ty visiting =
       | "Pkh" | "PolicyId" | "ScriptHash" -> IR.THash28
       | "Hash32" | "TxId" -> IR.THash32
       | "AssetName" | "TokenName" -> IR.TAssetName
-      | "PosixTime" -> IR.TPosixTime
+      (* R2 representation change: PosixTime shares the integer wire
+         (datum encoding and fence/decode paths already treat
+         TInt/TPosixTime identically), so an integer literal bound to
+         a PosixTime declaration type-checks instead of dying with
+         CIR-E-TYPE on the strict ELet check. *)
+      | "PosixTime" -> IR.TInt
       | "void" | "Void" | "Unit" | "TxInfo" | "Self" -> IR.TUnit
       | "TxOut" | "TxIn" | "TxOutRef" -> IR.TOpaqueData
       | "MintEntry" -> mint_entry_wire
@@ -194,7 +214,13 @@ let require_len_le lctx sp expr want rest =
   IR.ELet (u, IR.TUnit, IR.ERequire (cond, sp), rest, sp)
 
 let rec guard_value lctx ty expr rest sp depth =
-  if depth > 16 || not lctx.guards_on then rest
+  if depth > 16 then
+    (* R2: refuse loudly instead of silently skipping guards past the
+       depth-16 cap (which would admit unguarded values). *)
+    refuse "OU-E-GUARD" sp
+      "ingress guard depth exceeds 16: type is nested too deeply to \
+       guard soundly"
+  else if not lctx.guards_on then rest
   else
     match ty with
     | TNamed "Lovelace" ->
@@ -351,6 +377,49 @@ let record_field_index lctx ty field =
       | _ -> refuse "OU-E-INTERNAL" (dummy_span "") "field on non-record")
   | TListOf _ | TOptionOf _ -> 9
 
+(* Single source for builtin receiver selectors: [(receiver type,
+   selector, return type)]. [typeof_lower] derives its guard from this
+   table, and message-send lowering below dispatches on exactly these
+   [(receiver, selector)] pairs — keep the two in lockstep in this
+   file. (R1-5a: the old hand-copied whitelist rejected implemented
+   selectors such as [TxInfo fee], so [tx fee] failed to compile.) *)
+let builtin_selector_returns : (string * string * ty) list =
+  [
+    ("TxInfo", "isSignedBy:", TNamed "Bool");
+    ("TxInfo", "paidLovelaceTo:", TNamed "Int");
+    ("TxInfo", "paidAssetTo:policy:token:", TNamed "Int");
+    ("TxInfo", "mintedQty:policy:token:", TNamed "Int");
+    ("TxInfo", "mintQty:policy:token:", TNamed "Int");
+    ("TxInfo", "uniqueOutputAtScript:", TNamed "Data");
+    ("TxInfo", "validityStartsAfter:", TNamed "Bool");
+    ("TxInfo", "validityStartsAtOrAfter:", TNamed "Bool");
+    ("TxInfo", "validityEndsBefore:", TNamed "Bool");
+    ("TxInfo", "validityEndsAtOrBefore:", TNamed "Bool");
+    ("TxInfo", "fee", TNamed "Int");
+    ("TxInfo", "txId", TNamed "Hash32");
+    ("TxOut", "paysPkh:", TNamed "Bool");
+    ("TxOut", "paysScript:", TNamed "Bool");
+    ("TxOut", "lovelace", TNamed "Int");
+    ("TxOut", "assetPolicy:token:", TNamed "Int");
+    ("TxOut", "inlineDatum", TNamed "Data");
+    ("TxOut", "hasInlineDatum", TNamed "Bool");
+    ("TxOut", "datumHash", TNamed "Hash32");
+    ("TxOut", "scriptHash", TNamed "ScriptHash");
+    ("TxOut", "paymentPkh", TNamed "Pkh");
+    ("TxIn", "outRef", TNamed "TxOutRef");
+    ("TxIn", "txId", TNamed "Hash32");
+    ("TxIn", "index", TNamed "Int");
+    ("TxIn", "output", TNamed "TxOut");
+    ("TxIn", "paysScript:", TNamed "Bool");
+    ("TxIn", "lovelace", TNamed "Int");
+    ("TxIn", "assetPolicy:token:", TNamed "Int");
+    ("TxIn", "inlineDatum", TNamed "Data");
+    ("TxIn", "hasInlineDatum", TNamed "Bool");
+    ("MintEntry", "policy", TNamed "PolicyId");
+    ("MintEntry", "token", TNamed "AssetName");
+    ("MintEntry", "qty", TNamed "Int");
+  ]
+
 let rec typeof_lower lctx env e =
   match e.e_kind with
   | EVar n -> (lookup env n).ety
@@ -406,28 +475,20 @@ let rec typeof_lower lctx env e =
                   (Printf.sprintf "unknown self selector '%s'" sel))
       else
         let rt = typeof_lower lctx env recv in
-        (match (rt, sel) with
-         | TNamed "TxInfo",
-           ( "isSignedBy:" | "validityStartsAfter:" | "validityStartsAtOrAfter:"
-           | "validityEndsBefore:" | "validityEndsAtOrBefore:" ) ->
-             TNamed "Bool"
-         | TNamed "TxInfo", "uniqueOutputAtScript:" -> TNamed "Data"
-         | TNamed "TxInfo", "txId" -> TNamed "Hash32"
-         | TNamed "TxOut", ("paysPkh:" | "paysScript:" | "hasInlineDatum") ->
-             TNamed "Bool"
-         | TNamed "TxOut", "inlineDatum" -> TNamed "Data"
-         | TNamed "TxOut", "datumHash" -> TNamed "Hash32"
-         | TNamed "TxOut", "scriptHash" -> TNamed "ScriptHash"
-         | TNamed "TxOut", "paymentPkh" -> TNamed "Pkh"
-         | TNamed "TxIn", "output" -> TNamed "TxOut"
-         | TNamed "TxIn", "outRef" -> TNamed "TxOutRef"
-         | TNamed "TxIn", "txId" -> TNamed "Hash32"
-         | TNamed "TxIn", ("paysScript:" | "hasInlineDatum") -> TNamed "Bool"
-         | TNamed "TxIn", "inlineDatum" -> TNamed "Data"
-         | TNamed "MintEntry", "policy" -> TNamed "PolicyId"
-         | TNamed "MintEntry", "token" -> TNamed "AssetName"
-         | TNamed "MintEntry", "qty" -> TNamed "Int"
-         (* W4B 3g: unknown receiver sends refuse, never default to Int. *)
+        (match rt with
+         | TNamed recv_ty -> (
+             match
+               List.find_opt
+                 (fun (t, s, _) -> String.equal t recv_ty && String.equal s sel)
+                 builtin_selector_returns
+             with
+             | Some (_, _, ret) -> ret
+             (* W4B 3g: unknown receiver sends refuse, never default
+                to Int. The guard derives from the single dispatch
+                table [builtin_selector_returns]. *)
+             | None ->
+                 refuse "OU-E-SEL" e.e_span
+                   (Printf.sprintf "unknown selector '%s'" sel))
          | _ ->
              refuse "OU-E-SEL" e.e_span
                (Printf.sprintf "unknown selector '%s'" sel))
@@ -529,18 +590,13 @@ let rec lower_expr lctx env (e : expr) =
       | _ -> refuse "OU-E-INTERNAL" sp "record literal at lowering")
   | EVariantLit ("Some", _, [ a ]) ->
       IR.EMakeVariant
-        ( IR.TOption
-            {
-              some_tag = 0;
-              none_tag = 1;
-              elem = wire_ty lctx (typeof_lower lctx env a);
-            },
+        ( wire_ty lctx (TOptionOf (typeof_lower lctx env a)),
           0,
           [ lower_expr lctx env a ],
           sp )
   | EVariantLit ("None", _, _) ->
       IR.EMakeVariant
-        (IR.TOption { some_tag = 0; none_tag = 1; elem = IR.TInt }, 1, [], sp)
+        (wire_ty lctx (TOptionOf (TNamed "Int")), 1, [], sp)
   | EVariantLit (name, _, args) ->
       let (tname, arm) = find_variant_arm_l lctx name in
       IR.EMakeVariant
@@ -668,6 +724,12 @@ let rec contains_return_stmts ss =
 and contains_return_stmt s =
   match s.s_kind with
   | SReturn _ -> true
+  (* R1-5b: a nested [break] exits the enclosing branch construct the
+     same way a return does — counting it here keeps [if]/[switch]
+     joins from packing a branch-local environment for a path that
+     jumps straight to the break continuation with the wrong pack. *)
+  | SBreak -> true
+  | SContinue -> true
   | SIf (_, t, e) ->
       contains_return_stmts t
       || (match e with Some e -> contains_return_stmts e | None -> false)
@@ -675,6 +737,7 @@ and contains_return_stmt s =
       List.exists (fun a -> contains_return_stmts a.sa_body) arms
       || (match def with Some ds -> contains_return_stmts ds | None -> false)
   | SForIn (_, _, _, body) -> contains_return_stmts body
+  | SBlock ss -> contains_return_stmts ss
   | _ -> false
 
 let rec expr_var_names e acc =
@@ -726,6 +789,7 @@ and declared_name_stmt s =
       List.concat_map (fun a -> declared_names_stmts a.sa_body) arms
       @ (match def with Some d -> declared_names_stmts d | None -> [])
   | SForIn (_, _, _, body) -> declared_names_stmts body
+  | SBlock ss -> declared_names_stmts ss
   | _ -> []
 
 let strip_declared outer_env env' declared =
@@ -879,6 +943,13 @@ let rec lower_stmts lctx rk brk env ss kont =
            end
        | SSwitch (scrut, arms, def) ->
            lower_switch lctx rk brk env sp scrut arms def kont_rest
+       | SBlock ss ->
+           (* R2: scoped block — assignments to outer variables flow
+              out, declarations made inside are stripped back to the
+              outer bindings at the continuation. *)
+           lower_stmts lctx rk brk env ss (fun env' ->
+               kont_rest
+                 (strip_declared env env' (declared_names_stmts ss)))
        | SForIn (ty, name, coll, body) ->
            lower_for_in lctx rk brk env sp ty name coll body kont_rest)
 
@@ -953,8 +1024,14 @@ and lower_switch lctx rk _brk env sp scrut arms def kont_rest =
        continuation, and [break] jumps to that same continuation
        (the post-switch join/rest) instead of falling through. *)
     let kont_arm env'' =
+      (* R1-5d: strip against the PRE-SWITCH [env], not [env'] — and
+         include the case binders themselves. Stripping against
+         [env'] restored a case binder over an outer variable of
+         the same name in the post-switch continuation. *)
+      let binder_names = List.map (fun (_, _, orig) -> orig) binder_specs in
       let env'' =
-        strip_declared env' env'' (declared_names_stmts a.sa_body)
+        strip_declared env env''
+          (binder_names @ declared_names_stmts a.sa_body)
       in
       if use_join then pack_join lctx env'' modified sp else kont_rest env''
     in
@@ -1202,7 +1279,12 @@ let build_helpers lctx script_env =
              and fallthrough produce unit, never a reject). W4B 3f:
              helper parameters carry the same ingress guards as
              entry parameters, applied before the body runs. *)
-          let is_unit = wire_ty lctx m.m_ret = IR.TUnit in
+          (* R1-5c: void-ness is a SOURCE property. [TxInfo]/[Self]
+             helpers share the TUnit wire but are value helpers, not
+             void ones — test the source return type. *)
+          let is_unit =
+            match m.m_ret with TNamed ("void" | "Void" | "Unit") -> true | _ -> false
+          in
           let missing =
             if is_unit then IR.EUnit sp
             else IR.EReject (wire_ty lctx m.m_ret, "ou_missing_return", sp)
@@ -1302,7 +1384,19 @@ let program_of_checked ?(guards_on = true) (ck : Ck.checked) =
        List.iter
          (fun m ->
             match Ck.entry_purpose_of v.v_purpose m with
-            | None -> Hashtbl.replace helpers (selector_of_method m) (m, v)
+            | None -> (
+                let sel = selector_of_method m in
+                (* R2: helper selectors are validator-local (checker
+                   scopes them per validator); the same selector in
+                   two validators would silently share one lowered
+                   fn_decl, so refuse instead of first-wins. *)
+                match Hashtbl.find_opt helpers sel with
+                | None -> Hashtbl.replace helpers sel (m, v)
+                | Some _ ->
+                    refuse "OU-E-SEL" m.m_span
+                      (Printf.sprintf
+                         "duplicate helper selector '%s' across validators"
+                         sel))
             | Some _ -> ())
          v.v_methods)
     ck.Ck.ck_validators;

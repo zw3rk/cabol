@@ -297,9 +297,11 @@ and parse_stmt_or_block p =
 and parse_stmt p =
   let sp = cur_span p in
   if eat_sym p "{" then begin
+    (* R2: a standalone brace block is a scoped SBlock, not inline
+       stmts — declarations inside must not leak out. *)
     let ss = parse_stmts p in
     expect_sym p "}";
-    ss
+    [ mk_stmt sp (SBlock ss) ]
   end else if is_ident p "if" then begin
     bump p; expect_sym p "(";
     let cond = parse_expr p in
@@ -316,6 +318,10 @@ and parse_stmt p =
     let rec arms acc def =
       if eat_sym p "}" then (List.rev acc, def)
       else if eat_ident p "default" then begin
+        (match def with
+        | Some _ ->
+            fail p "OU-E-PARSE" "duplicate 'default:' in switch"
+        | None -> ());
         expect_sym p ":";
         let rec body acc2 =
           if at_switch_boundary p then List.rev acc2

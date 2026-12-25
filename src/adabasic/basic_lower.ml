@@ -301,11 +301,25 @@ and elab_var cx e n =
       | _ -> (
       match Hashtbl.find_opt cx.st.g.consts k with
       | Some (ty, ce, _) ->
-          let want = resolve_val cx.st.g ty in
-          let x, t = as_val { cx with scope = [] } ~expect:want ce in
-          if not (IR.equal_ty t.ir want.ir) then
-            mismatch ce.loc (Printf.sprintf "CONST %s" n) ~want:want.ir ~have:t.ir;
-          Val (x, want)
+          (* R2: CONST cycle visiting set (shared with [const_int]). *)
+          if Hashtbl.mem cx.st.g.const_visiting k then
+            fail ~code:"ABAS-E2202" loc
+              (Printf.sprintf "CONST %s is defined in terms of itself (cycle)" n);
+          Hashtbl.replace cx.st.g.const_visiting k ();
+          let result =
+            try
+              let want = resolve_val cx.st.g ty in
+              let x, t = as_val { cx with scope = [] } ~expect:want ce in
+              if not (IR.equal_ty t.ir want.ir) then
+                mismatch ce.loc (Printf.sprintf "CONST %s" n) ~want:want.ir
+                  ~have:t.ir;
+              Val (x, want)
+            with exn ->
+              Hashtbl.remove cx.st.g.const_visiting k;
+              raise exn
+          in
+          Hashtbl.remove cx.st.g.const_visiting k;
+          result
       | None -> (
           match Hashtbl.find_opt cx.st.g.ctors k with
           | Some (CArm { variant; arm }) ->
@@ -1581,35 +1595,39 @@ and lower_branches cx loc branches (mk : IR.expr list -> IR.expr) rest k =
   let bodies = List.map snd branches in
   (* Names bound by a branch pattern ([ext]) are arm-local: they must
      never join onto (or restore over) an outer variable of the same
-     name after the branch. *)
-  let binder_names =
-    List.sort_uniq compare
-      (List.concat_map (fun (ext, _) -> List.map fst ext) branches)
-  in
+     name after THAT branch. Exclusion is per-arm (R1-6): an outer
+     variable assigned in an unshadowed sibling arm still joins. *)
   let exits = List.exists has_exit bodies in
   let direct = exits || (rest = [] && cx.cheap_k) in
+  (* Scope after [ext]-arm bodies finish: this arm's binders revert to
+     the outer entries; every other outer name takes the arm's final
+     binding. *)
+  let restore_for ext sc =
+    let binder_names = List.map fst ext in
+    List.map
+      (fun ((n, _) as e) ->
+        if List.mem n binder_names then e else (n, List.assoc n sc))
+      cx.scope
+  in
   if direct then (
-    (* Each falling-through branch runs the rest of the block itself. *)
+    (* Each falling-through branch runs the rest of the block itself,
+       with a continuation restoring only ITS OWN binders. *)
     let cheap = cx.cheap_k && rest = [] in
-    let cont sc =
-      let scope =
-        List.map
-          (fun ((n, _) as e) ->
-            if List.mem n binder_names then e else (n, List.assoc n sc))
-          cx.scope
-      in
-      lower_stmts { cx with scope; cheap_k = cheap } rest k
-    in
     mk
       (List.map
          (fun (ext, body) ->
-           lower_stmts { cx with scope = ext @ cx.scope; cheap_k = cheap } body cont)
+           lower_stmts { cx with scope = ext @ cx.scope; cheap_k = cheap } body
+             (fun sc ->
+               lower_stmts { cx with scope = restore_for ext sc; cheap_k = cheap }
+                 rest k))
          branches))
   else
     let names =
-      List.filter
-        (fun n -> not (List.mem n binder_names))
-        (List.concat_map assigned_vars bodies)
+      List.concat_map
+        (fun (ext, body) ->
+          let binders = List.map fst ext in
+          List.filter (fun n -> not (List.mem n binders)) (assigned_vars body))
+        branches
     in
     let names = List.sort_uniq compare names in
     let names =
@@ -1624,7 +1642,7 @@ and lower_branches cx loc branches (mk : IR.expr list -> IR.expr) rest k =
       List.map
         (fun (ext, body) ->
           lower_stmts { cx' with scope = ext @ cx.scope } body (fun sc ->
-              pack sc))
+              pack (restore_for ext sc)))
         branches
     in
     join_bind cx.st loc vars jt (mk arms) (lower_stmts cx rest k)
@@ -1656,6 +1674,22 @@ and lower_select cx s scrut arms rest k =
     | DataAs t -> (IR.EUnop (IR.DecodeData t, se, loc), t)
     | _ -> (se, st_.ir)
   in
+  (* R2: at most one [CASE ELSE], and it must be the last arm. *)
+  let else_arms = List.filter (fun a -> a.pats = []) arms in
+  (match else_arms with
+   | [] -> ()
+   | _ :: (second :: _) ->
+       fail ~code:"ABAS-E2317" second.arm_loc
+         "duplicate CASE ELSE in SELECT"
+   | [ only ] ->
+       let is_last =
+         match List.rev arms with
+         | last :: _ -> last.arm_loc = only.arm_loc
+         | [] -> true
+       in
+       if not is_last then
+         fail ~code:"ABAS-E2317" only.arm_loc
+           "CASE ELSE must be the last SELECT arm");
   let else_body = List.find_opt (fun a -> a.pats = []) arms in
   let case_arms = List.filter (fun a -> a.pats <> []) arms in
   let atom, wrap =
@@ -1962,21 +1996,32 @@ and lower_matchlist cx s scrut arms rest k =
     rest k
 
 and const_int cx (e : expr) : Z.t =
-  match e.e with
-  | Int z -> z
-  | Neg x -> Z.neg (const_int cx x)
-  | Binop ("+", a, b) -> Z.add (const_int cx a) (const_int cx b)
-  | Binop ("-", a, b) -> Z.sub (const_int cx a) (const_int cx b)
-  | Binop ("*", a, b) -> Z.mul (const_int cx a) (const_int cx b)
-  | Var n -> (
-      match Hashtbl.find_opt cx.st.g.consts (norm n) with
-      | Some (_, ce, _) -> const_int cx ce
-      | None ->
-          fail ~code:"ABAS-E2430" e.loc
-            "FOR bounds must be constants: loops are statically bounded")
-  | _ ->
-      fail ~code:"ABAS-E2430" e.loc
-        "FOR bounds must be constants: loops are statically bounded"
+  (* R2: visiting set on CONST names — a reference cycle must fail
+     with a diagnostic, not loop forever (the Var case is a tail
+     call, so the old code hung rather than overflowing). *)
+  let rec go visiting (e : expr) : Z.t =
+    match e.e with
+    | Int z -> z
+    | Neg x -> Z.neg (go visiting x)
+    | Binop ("+", a, b) -> Z.add (go visiting a) (go visiting b)
+    | Binop ("-", a, b) -> Z.sub (go visiting a) (go visiting b)
+    | Binop ("*", a, b) -> Z.mul (go visiting a) (go visiting b)
+    | Var n ->
+        let k = norm n in
+        if List.mem k visiting then
+          fail ~code:"ABAS-E2202" e.loc
+            (Printf.sprintf "CONST %s is defined in terms of itself (cycle)" n)
+        else (
+          match Hashtbl.find_opt cx.st.g.consts k with
+          | Some (_, ce, _) -> go (k :: visiting) ce
+          | None ->
+              fail ~code:"ABAS-E2430" e.loc
+                "FOR bounds must be constants: loops are statically bounded")
+    | _ ->
+        fail ~code:"ABAS-E2430" e.loc
+          "FOR bounds must be constants: loops are statically bounded"
+  in
+  go [] e
 
 and lower_for cx s i a b step body rest k =
   let loc = s.sloc in
@@ -2019,6 +2064,14 @@ and lower_foreach cx s x at coll body rest k =
   let loc = s.sloc in
   visible_check cx loc x;
   Option.iter (visible_check cx loc) at;
+  (* R2: [FOR EACH x AT x] would bind the index over the element. *)
+  Option.iter
+    (fun idx ->
+      if String.equal (norm idx) (norm x) then
+        fail ~code:"ABAS-E2201" loc
+          (Printf.sprintf
+             "FOR EACH index '%s' collides with the element name" idx))
+    at;
   if has_exit body then
     fail ~code:"ABAS-E2431" loc
       "ACCEPT/RETURN inside FOR EACH is not allowed: the body is a fold step";

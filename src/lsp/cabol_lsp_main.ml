@@ -237,12 +237,19 @@ let run_server () =
   let jsonrpc_server = J.create_stdio ~env (server :> J.server) in
   let shutdown () = server#get_status = `ReceivedExit in
   Cabol_lsp.Lsp_logger.log "Running server loop";
+  let fatal = ref false in
   (try Linol_lwt.run (J.run ~shutdown jsonrpc_server)
    with exn ->
+     fatal := true;
      Cabol_lsp.Lsp_logger.log
        (Printf.sprintf "Server loop ended: %s" (Printexc.to_string exn)));
-  Cabol_lsp.Lsp_logger.log "LSP Main exiting normally";
-  0
+  if !fatal then begin
+    Cabol_lsp.Lsp_logger.log "LSP Main exiting with fatal error";
+    1
+  end else begin
+    Cabol_lsp.Lsp_logger.log "LSP Main exiting normally";
+    0
+  end
 
 let () =
   Cabol_lsp.Lsp_logger.init_log_file ();
