@@ -86,7 +86,8 @@ case "$rc" in
   0)
     echo "VALID: bank-09 3x2 observation-congruence probe"
     ;;
-  124)
+  124|137)
+    # 137 = SIGKILL after timeout -k grace; normalize to timeout (R2).
     echo "TIMEOUT: bank-09 3x2 observation-congruence probe (${LAKE_TIMEOUT}s cap)" >&2
     ;;
   *)

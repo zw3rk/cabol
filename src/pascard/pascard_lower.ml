@@ -669,6 +669,23 @@ and lower_case ctx (m : mode) env scrut arms def at cont : IR.expr =
 
 and lower_int_case ctx _m env scrut_e sty arms def at inline run =
   ignore inline;
+  (* R2 PasCard: duplicate integer case labels were silently
+     accepted (first arm shadowed the rest in the if-chain). Reject
+     duplicates with a located diagnostic. Siblings already covered:
+     raw-Data constr-tag duplicates and purpose duplicates fail in
+     [lower_case]; variant/enum duplicate arms fail as unused arms
+     in [resolve_variant]. *)
+  let seen = ref [] in
+  List.iter
+    (fun (a : case_arm) ->
+      match a.pat with
+      | P_int (z, _) ->
+          if List.exists (Z.equal z) !seen then
+            C.fail a.arm_at
+              (Printf.sprintf "duplicate case label %s" (Z.to_string z));
+          seen := z :: !seen
+      | _ -> ())
+    arms;
   let n = C.fresh ctx "scrut" in
   let sv = IR.EVar (n, C.sp at) in
   let build leaf jm =

@@ -122,3 +122,15 @@
  (action
   (setenv OUNIT_RUNNER sequential
    (run %{test}))))
+
+; R2 Shared: CardaLog checker pinned triggers (opaque->variant link,
+; _=_ alignment, Z.to_int guards, B_either multiplicity).
+(test
+ (name test_cardalog_r2_check)
+ (modules test_cardalog_r2_check)
+ (libraries clog_support cabol.cardalog cabol.backend cabol.common cabol.kernel
+  cabol.uplc ounit2 zarith unix)
+ (package cabol)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))

@@ -1128,11 +1128,21 @@ let parse_uplc_program text =
   (match atom () with
    | "program" -> ()
    | other -> failwith ("evalUplc: expected program, got " ^ other));
-  let _version = atom () in
+  (* R2 WASM: honor the declared program version instead of
+     silently discarding it for (1,1,0). *)
+  let version_text = atom () in
+  let version =
+    match String.split_on_char '.' version_text with
+    | [ a; b; c ] -> (
+        match (int_of_string_opt a, int_of_string_opt b, int_of_string_opt c) with
+        | Some x, Some y, Some z -> (x, y, z)
+        | _ -> failwith ("evalUplc: malformed version " ^ version_text))
+    | _ -> failwith ("evalUplc: malformed version " ^ version_text)
+  in
   let term = term_of [] in
   expect_r ();
   if !pos <> Array.length toks then failwith "evalUplc: trailing tokens";
-  U.mk_program ~version:(1, 1, 0) term
+  U.mk_program ~version term
 
 let hex_of_bytes bs =
   let buf = Buffer.create (Bytes.length bs * 2) in
@@ -1151,7 +1161,15 @@ let eval_uplc_json fields =
         | None -> failwith "missing required field: uplc")
   in
   let program = parse_uplc_program text in
-  let base kind fields' = `Assoc (("ok", `Bool true) :: ("kind", `String kind) :: fields') in
+  let version_text =
+    let x, y, z = program.U.version in
+    Printf.sprintf "%d.%d.%d" x y z
+  in
+  let base kind fields' =
+    `Assoc
+      (("ok", `Bool true) :: ("kind", `String kind)
+       :: ("version", `String version_text) :: fields')
+  in
   match Eval_reference.run program with
   | Eval_reference.Success (Eval_reference.VConst (U.Bool b)) ->
       base "bool" [ ("value", `Bool b) ]
@@ -1212,34 +1230,56 @@ let dispatch_json (request : J.t) : J.t =
       | other -> other)
   | None -> response)
 
+(** R2 WASM: classify a [Failure] message from the JS stub layer.
+    The old hardcoded length (25) never matched the 22-char prefix
+    [Unsupported_in_browser], so stub failures were misreported as
+    generic errors. *)
+let unsupported_failure_kind msg =
+  let prefix = "Unsupported_in_browser" in
+  if
+    String.length msg >= String.length prefix
+    && String.sub msg 0 (String.length prefix) = prefix
+  then "unsupported_in_browser"
+  else "error"
+
 let dispatch (request_json : string) : string =
+  (* R2 WASM: echo the incoming request [id] on error responses too
+     (success responses already echo it in [dispatch_json]). *)
+  let request_id =
+    try
+      match field (merge_params (J.from_string request_json)) "id" with
+      | Some id -> Some id
+      | None -> None
+    with _ -> None
+  in
+  let with_id json =
+    match request_id with
+    | None -> json
+    | Some id -> (
+        match json with
+        | `Assoc fields ->
+            `Assoc (("id", id) :: List.filter (fun (k, _) -> k <> "id") fields)
+        | other -> other)
+  in
+  let err kind msg = J.to_string (with_id (err_json kind msg)) in
   try
     let request = J.from_string request_json in
     J.to_string (dispatch_json request)
   with
-  | Unsupported_in_browser msg -> J.to_string (err_json "unsupported_in_browser" msg)
-  | Failure msg ->
-      let kind =
-        if String.length msg >= 25 && String.sub msg 0 25 = "Unsupported_in_browser" then
-          "unsupported_in_browser"
-        else "error"
-      in
-      J.to_string (err_json kind msg)
+  | Unsupported_in_browser msg -> err "unsupported_in_browser" msg
+  | Failure msg -> err (unsupported_failure_kind msg) msg
   | Invalid_argument msg ->
-      J.to_string
-        (err_json "error"
-           ("internal error: " ^ msg
-            ^ " (internal compiler error — please report)"))
+      err "error"
+        ("internal error: " ^ msg
+         ^ " (internal compiler error — please report)")
   | Assert_failure _ as exn ->
-      J.to_string
-        (err_json "error"
-           ("internal error: " ^ Printexc.to_string exn
-            ^ " (internal compiler error — please report)"))
+      err "error"
+        ("internal error: " ^ Printexc.to_string exn
+         ^ " (internal compiler error — please report)")
   | exn ->
-      J.to_string
-        (err_json "error"
-           ("internal error: " ^ Printexc.to_string exn
-            ^ " (internal compiler error — please report)"))
+      err "error"
+        ("internal error: " ^ Printexc.to_string exn
+         ^ " (internal compiler error — please report)")
 
 (** Typed-entry convenience used by the JS binding layer: build a
     request object for [method_] from [fields] and dispatch it. *)

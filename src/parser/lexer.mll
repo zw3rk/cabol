@@ -10,12 +10,18 @@ exception LexError of string * position
     A lexer-local copy of the [Ast_pp] pretty-printer (the parser
     library does not depend on the pretty-printer). *)
 let decimal_literal_text_fallback v s =
-  let neg = v < 0 in
-  let mag = abs v in
-  let rec pow i acc = if i <= 0 then acc else pow (i - 1) (acc * 10) in
-  let p = pow s 1 in
-  Printf.sprintf "%s%d.%0*d" (if neg then "-" else "") (mag / p) s
-    (mag mod p)
+  (* R2 Shared: Zarith-backed like [Ast_pp.decimal_literal_text_z] so
+     large scales/values cannot overflow host [int] here either. *)
+  let vz = Z.of_int v in
+  let scale = max 0 s in
+  let neg = Z.lt vz Z.zero in
+  let mag = Z.abs vz in
+  let p = Z.pow (Z.of_int 10) scale in
+  let raw = Z.to_string (Z.rem mag p) in
+  let pad = scale - String.length raw in
+  let frac = if pad > 0 then String.make pad '0' ^ raw else raw in
+  Printf.sprintf "%s%s.%s" (if neg then "-" else "")
+    (Z.to_string (Z.div mag p)) frac
 
 (** True once a real token has been emitted on the current source line.
     Consulted ONLY by the ['*'] rule: a ['*'] that is the first

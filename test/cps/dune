@@ -16,6 +16,11 @@
             ounit2 unix))
 
 (test
+ (name test_r2_shared)
+ (modules test_r2_shared)
+ (libraries cabol.common cabol.cps cabol.parser cabol.cir ounit2 zarith))
+
+(test
  (name test_constr_case_cps)
  (modules test_constr_case_cps)
  (libraries cabol.common cabol.cps cabol.uplc cabol.backend ounit2 unix zarith))

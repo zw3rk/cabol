@@ -16,6 +16,21 @@ type field_info = {
       (* Lane 36 round 8 (N2): the item's own OCCURS DYNAMIC flag. *)
 }
 
+(** Repeat count from a [(n)] PIC clause, overflow-guarded (R2
+    Non-Midnight PIC): counts beyond the host [int] (e.g.
+    [X(max_int)X]) previously wrapped to a negative width or fell
+    back to 1. Decode via [Z], clamp to a safe bound so accumulators
+    can never overflow into negative/[Bytes.create] crashes; the
+    clamp is far beyond any allocatable picture, so downstream
+    allocation failure stays a clean located error. *)
+let pic_repeat_cap = 1_000_000
+
+let pic_repeat_count txt =
+  match (try Some (Z.of_string txt) with _ -> None) with
+  | Some z when z > Z.zero ->
+      if z > Z.of_int pic_repeat_cap then pic_repeat_cap else Z.to_int z
+  | _ -> 1
+
 (** Calculate length from PIC clause.
 
     DEF-B-13: the previous single anchored regex matched only an
@@ -44,16 +59,35 @@ let pic_length pic_str =
     if i >= n then acc
     else
       let c = pic.[i] in
-      if c = '(' then begin
+      if
+        (c = 'C' || c = 'D') && i + 1 < n
+        && (pic.[i + 1] = 'R' || pic.[i + 1] = 'B')
+        && pic.[i + 1] = (if c = 'C' then 'R' else 'B')
+      then
+        (* R2 Non-Midnight PIC: [CR]/[DB] credit symbols each occupy
+           TWO display positions ([999CR] is 5, [9(4)DB]/[9(4)CR] are
+           both 6). A following [(n)] repeat binds to the pair as the
+           pair's last symbol was counted, adding [2 * (n - 1)]. *)
+        let pair_reps =
+          if i + 2 < n && pic.[i + 2] = '(' then
+            match String.index_from_opt pic (i + 2) ')' with
+            | Some close ->
+                let reps =
+                  pic_repeat_count
+                    (String.sub pic (i + 3) (close - i - 3))
+                in
+                (reps, close)
+            | None -> (1, i + 1)
+          else (1, i + 1)
+        in
+        let reps, last = pair_reps in
+        scan (min n (last + 1)) false (acc + (2 * reps))
+      else if c = '(' then begin
         match String.index_from_opt pic (i + 1) ')' with
         | None -> scan (i + 1) false acc
         | Some close ->
             let reps =
-              match
-                int_of_string_opt (String.sub pic (i + 1) (close - i - 1))
-              with
-              | Some k when k > 0 -> k
-              | _ -> 1
+              pic_repeat_count (String.sub pic (i + 1) (close - i - 1))
             in
             (* The symbol before [(] was already counted once; a
                repeat to [reps] copies adds [reps - 1] more — and
@@ -199,8 +233,12 @@ let build_redefines_map field_map =
     offset and length the lowering extracts — so lane 37 judges group
     leaves by that picture exactly as own-REDEFINES aliases. *)
 let build_group_redefines_map entries field_map =
+  (* R2 Shared: walk returns the threaded [(pos, acc)] so siblings
+     appearing AFTER a nested group are neither dropped nor
+     mis-offset (the old group arm recursed on [desc.subordinates]
+     alone and discarded [rest]). *)
   let rec collect pos acc = function
-    | [] -> acc
+    | [] -> (pos, acc)
     | entry :: rest ->
         (match entry.node with
          | DataDescription desc ->
@@ -225,8 +263,10 @@ let build_group_redefines_map entries field_map =
                     desc.occurs_dynamic )
                  :: acc)
                  rest
-             else if desc.picture = None && desc.redefines = None then
-               collect pos acc desc.subordinates
+             else if desc.picture = None && desc.redefines = None then begin
+               let pos', acc' = collect pos acc desc.subordinates in
+               collect pos' acc' rest
+             end
              else
                (* own REDEFINES leaf/group: build_redefines_map owns it *)
                collect pos acc rest
@@ -241,7 +281,7 @@ let build_group_redefines_map entries field_map =
                match (desc.redefines, desc.picture) with
                | Some base_name, None ->
                    let base_info = List.assoc_opt base_name field_map in
-                   let leaves = collect 0 [] desc.subordinates in
+                   let _, leaves = collect 0 [] desc.subordinates in
                    List.fold_left
                      (fun acc
                           ( leaf_name,

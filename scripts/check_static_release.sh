@@ -31,8 +31,16 @@ for bin in "$BIN_DIR"/*; do
       ;;
     Linux)
       if command -v readelf >/dev/null 2>&1; then
-        readelf -d "$bin" || true
-        if readelf -d "$bin" 2>/dev/null | grep -q "NEEDED"; then
+        # R2: check readelf's own exit code first — a failed readelf
+        # (corrupt/non-ELF binary) must not masquerade as "no NEEDED".
+        dyn_out=""
+        if ! dyn_out="$(readelf -d "$bin" 2>&1)"; then
+          echo "error: readelf failed on $bin (not a readable ELF?):" >&2
+          printf '%s\n' "$dyn_out" >&2
+          fail=1
+        fi
+        printf '%s\n' "$dyn_out"
+        if printf '%s\n' "$dyn_out" | grep -q "NEEDED"; then
           echo "error: $bin has dynamic dependencies (not a static release binary)" >&2
           fail=1
         fi

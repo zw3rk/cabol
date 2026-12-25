@@ -37,8 +37,10 @@ import argparse
 import hashlib
 import json
 import math
+import os
 import re
 import sys
+import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import NamedTuple
@@ -2103,10 +2105,30 @@ def render_md(reg: dict) -> str:
     return "\n".join(lines) + "\n"
 
 
+def atomic_write_text(path: Path, text: str) -> None:
+    """R2: write via a unique same-directory temp file + os.replace,
+    so a crash mid-write never leaves a torn BLASTER_STATUS."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp_name = tempfile.mkstemp(
+        dir=str(path.parent), prefix=path.name + ".", suffix=".tmp"
+    )
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as tmp:
+            tmp.write(text)
+            tmp.flush()
+            os.fsync(tmp.fileno())
+        os.replace(tmp_name, path)
+    except BaseException:
+        try:
+            os.unlink(tmp_name)
+        except OSError:
+            pass
+        raise
+
+
 def write_registry(reg: dict) -> None:
-    STATUS_JSON.parent.mkdir(parents=True, exist_ok=True)
-    STATUS_JSON.write_text(json.dumps(reg, indent=2) + "\n", encoding="utf-8")
-    STATUS_MD.write_text(render_md(reg), encoding="utf-8")
+    atomic_write_text(STATUS_JSON, json.dumps(reg, indent=2) + "\n")
+    atomic_write_text(STATUS_MD, render_md(reg))
     print(f"ok: wrote {STATUS_JSON.relative_to(REPO)} and {STATUS_MD.relative_to(REPO)}")
     print(f"ok: productClosedCount={reg['productClosedCount']}/24")
 

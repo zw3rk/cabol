@@ -1,0 +1,6 @@
+; R2 Browser WASM: native dispatch-core pins (prefix length, error
+; id echo, evalUplc version preservation).
+(test
+ (name test_browser_r2)
+ (modules test_browser_r2)
+ (libraries cabol.browser_core ounit2 yojson))

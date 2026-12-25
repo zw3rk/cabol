@@ -35,8 +35,13 @@ let rec free_conts bound = function
   | TValue _ | TVar _ | TError _ -> S.empty
   | TLet (_, e1, e2) -> S.union (free_conts bound e1) (free_conts bound e2)
   | TLetCont (k, _, body, rest) ->
+      (* R2 Shared: [TLetCont] scope is nonrecursive — the continuation
+         name binds only in [rest]; its definition [body] still sees
+         the OUTER binding of [k] (matching [optimize.ml]'s
+         [count_contapp_uses] and codegen). Validating [body] under
+         the post-binding set masked a free self-reference. *)
       let inner = S.add k bound in
-      S.union (free_conts inner body) (free_conts inner rest)
+      S.union (free_conts bound body) (free_conts inner rest)
   | TApp (f, args) ->
       List.fold_left
         (fun acc t -> S.union acc (free_conts bound t))

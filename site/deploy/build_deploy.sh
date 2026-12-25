@@ -10,8 +10,15 @@ TURBO_PUBLIC="$SCRIPT_DIR/public/turbo"
 TURBO_REPO="${TURBO_REPO:-$REPO_ROOT/../turbo}"
 MAIN_CABOL="${MAIN_CABOL:-$REPO_ROOT}"
 
-# Prune staged trees first so stale files can never linger into a deploy.
-rm -rf "$MAIN_PUBLIC" "$TURBO_PUBLIC"
+# R2 staging atomicity: build into a private temp staging tree and
+# swap it into public/ only at the end, so a failed build never
+# leaves a half-staged deployable tree behind (the old flow pruned
+# public/ up front). The EXIT trap removes the staging tree.
+mkdir -p "$SCRIPT_DIR/public"
+STAGE_ROOT="$(mktemp -d "$SCRIPT_DIR/public/.stage.XXXXXX")"
+trap 'rm -rf "$STAGE_ROOT"' EXIT
+MAIN_PUBLIC="$STAGE_ROOT/main"
+TURBO_PUBLIC="$STAGE_ROOT/turbo"
 mkdir -p "$MAIN_PUBLIC" "$TURBO_PUBLIC"
 
 # --- main site (cabol.dev) -------------------------------------------------
@@ -53,9 +60,20 @@ test -d "$TURBO_REPO" || { printf 'turbo repo missing: %s\n' "$TURBO_REPO" >&2; 
 # sysroot/include under sysroot_install.stamp); heal a gutted cache dir.
 # The turbo flake shellHook exports the versioned path inside nix develop.
 export EM_CACHE="${EM_CACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/turbo-emscripten}"
+# R2 EM_CACHE ownership guard: never blindly rm/chown a cache owned
+# by another user or on a read-only mount — fall back to a
+# per-user cache dir instead of failing the deploy.
+if [ -d "$EM_CACHE" ] && [ ! -w "$EM_CACHE" ]; then
+  EM_CACHE="${XDG_CACHE_HOME:-$HOME/.cache}/turbo-emscripten-${USER:-user}"
+  printf 'EM_CACHE not writable; using %s\n' "$EM_CACHE" >&2
+fi
 mkdir -p "$(dirname "$EM_CACHE")"
 if [ -d "$EM_CACHE" ] && [ ! -f "$EM_CACHE/sysroot/include/stdlib.h" ]; then
-  rm -rf "$EM_CACHE"
+  if ! rm -rf "$EM_CACHE" 2>/dev/null; then
+    EM_CACHE="${XDG_CACHE_HOME:-$HOME/.cache}/turbo-emscripten-${USER:-user}"
+    printf 'EM_CACHE could not be healed; using %s\n' "$EM_CACHE" >&2
+    mkdir -p "$EM_CACHE"
+  fi
 fi
 if [ "$WORKER_BUNDLE" = "$TURBO_REPO/www/turbo/cabol_browser_worker.bc.js" ]; then
   # Bundle already staged in turbo's www tree; passing it via
@@ -100,6 +118,14 @@ printf 'User-agent: *\nAllow: /\n' > "$TURBO_PUBLIC/robots.txt"
 cp "$SCRIPT_DIR/_headers.shared" "$TURBO_PUBLIC/_headers"
 printf '/favicon.ico /favicon-32x32.png 200\n/turbo.wasm /turbo_c.wasm 200\n' > "$TURBO_PUBLIC/_redirects"
 printf 'staged turbo site -> %s\n' "$TURBO_PUBLIC"
+
+# R2: atomically swap the completed staging tree into public/.
+rm -rf "$SCRIPT_DIR/public/main" "$SCRIPT_DIR/public/turbo"
+mv "$MAIN_PUBLIC" "$SCRIPT_DIR/public/main"
+mv "$TURBO_PUBLIC" "$SCRIPT_DIR/public/turbo"
+MAIN_PUBLIC="$SCRIPT_DIR/public/main"
+TURBO_PUBLIC="$SCRIPT_DIR/public/turbo"
+printf 'staged deploy -> %s\n' "$SCRIPT_DIR/public"
 
 for required in \
   "$MAIN_PUBLIC/index.html" \

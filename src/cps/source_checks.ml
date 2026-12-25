@@ -27,9 +27,12 @@ let pic_expand_repeats s =
           Buffer.add_char buf s.[i];
           go (i + 1)
       | Some close ->
+          (* R2 PIC overflow guard: clamp expansion repeats (Z-decoded)
+             so a huge [(n)] cannot loop/OOM into an unbounded buffer. *)
           let reps =
-            match int_of_string_opt (String.sub s (i + 1) (close - i - 1)) with
-            | Some k when k > 0 -> k
+            match (try Some (Z.of_string (String.sub s (i + 1) (close - i - 1))) with _ -> None) with
+            | Some z when z > Z.zero ->
+                if z > Z.of_int 10000 then 10000 else Z.to_int z
             | _ -> 1
           in
           for _ = 2 to reps do
@@ -137,10 +140,9 @@ let pic_trailing_p intpart =
               | None -> n
             in
             let k =
-              match
-                int_of_string_opt (String.sub intpart (i + 2) (close - i - 2))
-              with
-              | Some k when k > 0 -> k
+              match (try Some (Z.of_string (String.sub intpart (i + 2) (close - i - 2))) with _ -> None) with
+              | Some z when z > Z.zero ->
+                  if z > Z.of_int 10000 then 10000 else Z.to_int z
               | _ -> 1
             in
             (k, min n (close + 1))

@@ -248,20 +248,38 @@ let rec optimize_field_accesses term =
           let bindings, final_rest =
             collect_accesses base [ (x, field, t1, term) ] t2
           in
+          (* R2 Shared: the merge rewrites every select's base to
+             [TVar base_var]. That is only sound when the base already
+             is that variable (a non-variable base such as a nested
+             [TSelect] chain from [field_resolver] must be left alone —
+             inventing a [base_tmp] free variable silently captured or
+             dangled), and when no collected binder shadows
+             [base_var] (later selects sit under earlier binders). *)
+          let merge_base_var =
+            match view base with
+            | TVar name
+              when not (List.exists (fun (n, _, _, _) -> n = name) bindings) ->
+                Some name
+            | _ -> None
+          in
           if List.length bindings > 2 then (
-            stats.field_accesses_optimized <-
-              stats.field_accesses_optimized + 1;
-            let base_var =
-              match view base with TVar name -> name | _ -> "base_tmp"
-            in
-            List.fold_right
-              (fun (name, selected_field, selected_source, binding_source) acc ->
-                let selected =
-                  inherit_locations selected_source
-                    (TSelect (TVar base_var, selected_field))
-                in
-                inherit_locations binding_source (TLet (name, selected, acc)))
-              bindings (optimize_field_accesses final_rest))
+            match merge_base_var with
+            | Some base_var -> (
+                stats.field_accesses_optimized <-
+                  stats.field_accesses_optimized + 1;
+                List.fold_right
+                  (fun (name, selected_field, selected_source, binding_source) acc ->
+                    let selected =
+                      inherit_locations selected_source
+                        (TSelect (TVar base_var, selected_field))
+                    in
+                    inherit_locations binding_source (TLet (name, selected, acc)))
+                  bindings (optimize_field_accesses final_rest))
+            | None ->
+                TLet
+                  ( x,
+                    optimize_field_accesses t1,
+                    optimize_field_accesses t2 ))
           else
             TLet
               ( x,

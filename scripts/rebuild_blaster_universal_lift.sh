@@ -434,7 +434,7 @@ for entry in "${RESIDUAL_BANKS[@]}"; do
     # never overwrite a previously-good canonical receipt.
     if grep -q "Build completed successfully" "$log"; then
       outcome="Build completed but olean missing"
-    elif [ "$rc" -eq 124 ] || grep -qi "timed out" "$log"; then
+    elif [ "$rc" -eq 124 ] || [ "$rc" -eq 137 ] || grep -qi "timed out" "$log"; then
       outcome="timeout"
     else
       outcome="error (lake rc=$rc)"
