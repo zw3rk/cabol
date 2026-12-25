@@ -266,7 +266,7 @@ test("success-save interruption remains reserved and repeated resume repairs the
       sends++;
       return "d".repeat(64);
     },
-    watch: async () => ({ status: "success" }),
+    watch: async () => ({ status: "success", txId: "d".repeat(64) }),
   };
   const operation = { ...meta, operationId: "crash-after-confirmation" };
   await assert.rejects(

@@ -78,7 +78,7 @@ for (const phase of ['prepared', 'signed']) test(`resume cancels unsent ${phase}
 });
 for (const status of ['failure', 'success']) test(`observed chain ${status} retains definitive outcome`, async (t) => {
   const f = await fixture(t);
-  const op = await runTransaction({ ...f, watch: async () => { f.counts.watches++; return { status }; } });
+  const op = await runTransaction({ ...f, watch: async () => { f.counts.watches++; return { status, txId }; } });
   assert.equal(op.localOutcome, undefined); assert.equal(op.receipt.txId, txId);
   const result = operationResult({ operation: op });
   assert.equal(result.exitCode, status === 'failure' ? 6 : 0);
