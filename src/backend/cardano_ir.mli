@@ -430,8 +430,13 @@ and expr =
           [TMap {key; value}]; the accumulator starts at
           [map_fold_acc_init] and each [(key, value)] entry updates it
           via [map_fold_body] (type [map_fold_acc_ty]). Entries are
-          visited in reverse ledger-map order (as for [EMapKeys]); folds
-          that commute are unaffected. Statically terminating (a finite
+          visited in forward ledger-map order (head-to-tail left fold
+          over the wire [MapData] pair list:
+          [f (... (f (f init k1 v1) k2 v2) ...) kn vn]), matching
+          [EFold] over a [UserList] of a [TMap] and every producer
+          (bounded asset scans, [COUNT-OUTPUT-ASSETS],
+          [mint_flattened_leaf], [PERFORM VARYING] over a map,
+          [PlutusV3.mapFold]). Statically terminating (a finite
           map walk). Covers DEX pool validators (CU-043, CU-044,
           CU-128) and CIP-113 programmable tokens (CU-160, CU-161). *)
   | EValueQty of expr * expr * expr * span

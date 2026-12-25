@@ -417,3 +417,12 @@
  (name test_diagnostic_p1)
  (modules test_diagnostic_p1)
  (libraries cabol.backend cabol.cardaql cabol.forthano cabol.spada cabol.linada cabol.lamada cabol.uplc_c cabol.adatalk cabol.obj_uplc ounit2))
+
+; R1-1 (0.9.2 ruling 1A): EMapFold forward ledger-map order, unified
+; with EFold (UserList TMap); bounded-prefix and lovelace-first
+; predicate-vs-runtime differential shapes.
+(test
+ (name test_r092_emapfold)
+ (modules cir_test_support test_r092_emapfold)
+ (libraries cabol.backend cabol.kernel cabol.uplc cabol.common cabol.cps
+            ounit2 unix zarith))
