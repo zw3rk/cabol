@@ -427,9 +427,8 @@ let parse_field_decl t : field_decl =
   let init =
     if eat_sym t ":=" then Some (parse_logical t) else None
   in
-  ignore init;
   expect_sym t ";";
-  { f_names = ns; f_ty = ty; f_span = sp }
+  { f_names = ns; f_ty = ty; f_default = init; f_span = sp }
 
 let parse_record_fields t =
   let rec loop acc =
@@ -660,7 +659,7 @@ let rec parse_decl t ~allow_sub : decl =
     expect_sym t ":";
     let is_const = eat_kw t "constant" in
     let is_var = eat_kw t "variable" in
-    let ty = if is_kw t ":=" || is_sym t ";" then None else Some (type_name t) in
+    let ty = if is_sym t ":=" || is_sym t ";" then None else Some (type_name t) in
     let init = if eat_sym t ":=" then Some (parse_logical t) else None in
     expect_sym t ";";
     if is_const then

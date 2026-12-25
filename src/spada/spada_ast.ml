@@ -13,17 +13,18 @@ type type_name = { tn_name : string; tn_span : span }
 type field_decl = {
   f_names : string list;
   f_ty : type_name;
+  f_default : expr option;
   f_span : span;
 }
 
-type variant_arm_decl = {
+and variant_arm_decl = {
   va_choices : string list;
   va_is_others : bool;
   va_fields : field_decl list;
   va_span : span;
 }
 
-type aspect_value =
+and aspect_value =
   | A_none
   | A_expr of expr
   | A_named of (string * aspect_value * span) list

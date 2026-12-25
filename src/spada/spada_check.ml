@@ -33,6 +33,9 @@ type t = {
   ck_subs : (string, sub_info) Hashtbl.t;
   ck_consts : (string, string) Hashtbl.t;
   ck_const_vals : (string, Z.t) Hashtbl.t;
+  (* (sub, param) -> default expression for parameters declared
+     with [:= expr] (R2 P1-9). *)
+  ck_param_defaults : (string, expr) Hashtbl.t;
   mutable ck_diags : D.t list;
 }
 
@@ -73,6 +76,16 @@ let check_unknown_aspects t aspects =
 
 let find_type t ln = Hashtbl.find_opt t.ck_types ln
 let type_exists t ln = Hashtbl.mem t.ck_types ln
+
+let param_default t sub_ln param_ln =
+  Hashtbl.find_opt t.ck_param_defaults (sub_ln ^ "$" ^ param_ln)
+
+let valid_hex_chars s =
+  let ishex c =
+    (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F')
+    || c = '_'
+  in
+  String.for_all ishex s
 
 let rec base_chain t ln =
   match find_type t ln with
@@ -129,10 +142,26 @@ let eval_int t e =
         Hashtbl.find_opt t.ck_const_vals (lower n)
     | { e_node = E_attr { at_base; at_attr; _ }; _ } ->
         (match at_base.e_node, lower at_attr with
-         | E_name n, "first" ->
-             (match find_type t (lower n) with Some i -> i.ti_lo | None -> None)
-         | E_name n, "last" ->
-             (match find_type t (lower n) with Some i -> i.ti_hi | None -> None)
+         | E_name n, ("first" | "min") ->
+             (match find_type t (lower n) with
+              | Some i when i.ti_kind = Enum ->
+                  (match i.ti_enum_lits with
+                   | [] -> None
+                   | (_, _, tg) :: _ -> Some (Z.of_int tg))
+              | Some i when i.ti_kind = Array_ty -> i.ti_index_lo
+              | Some i -> i.ti_lo
+              | None -> None)
+         | E_name n, ("last" | "max") ->
+             (match find_type t (lower n) with
+              | Some i when i.ti_kind = Enum ->
+                  (match i.ti_enum_lits with
+                   | [] -> None
+                   | lits ->
+                       let (_, _, tg) = List.nth lits (List.length lits - 1) in
+                       Some (Z.of_int tg))
+              | Some i when i.ti_kind = Array_ty -> i.ti_index_hi
+              | Some i -> i.ti_hi
+              | None -> None)
          | _ -> None)
     | _ -> None
   in
@@ -191,9 +220,37 @@ let rec compatible t ~expected ~source ~expr:_expr e =
   else if is_literal_int e then int_like t expected
   else if (match e.e_node with E_str _ -> true | _ -> false) then expected = "byte_array"
   else if source = "opaque_data" then
+    (* Datum-rooted conversion: any decodable target kind is
+       accepted in the checker; lowering decodes and bounds it. *)
     (match find_type t expected with
-     | Some ei -> ei.ti_kind = Record || ei.ti_kind = Discriminated
+     | Some ei ->
+         (match ei.ti_kind with
+          | Record | Discriminated | Enum | Array_ty | Scalar -> true)
      | None -> false)
+  else if (match e.e_node with E_aggregate _ -> true | _ -> false) then
+    (* Constrained-array aggregate (R2 P1-12): [source] is
+       [list_of_<elem>] from [type_expr]; the element type must match
+       the array element type and the count must fit the index range. *)
+    (match find_type t expected, e.e_node, source with
+     | Some ei, E_aggregate args, src when ei.ti_kind = Array_ty ->
+         let src_elem =
+           if String.length src >= 8 && String.sub src 0 8 = "list_of_"
+           then Some (String.sub src 8 (String.length src - 8)) else None
+         in
+         let elem_ok =
+           match ei.ti_elem_lower, src_elem with
+           | Some eln, Some seln -> eln = seln || exact_pair t eln seln
+           | Some eln, None -> eln = "integer" && List.for_all (fun a -> is_literal_int a.arg_expr) args
+           | None, _ -> false
+         in
+         let len_ok =
+           match ei.ti_index_lo, ei.ti_index_hi with
+           | Some lo, Some hi ->
+               Z.equal (Z.of_int (List.length args)) (Z.add (Z.sub hi lo) Z.one)
+           | _ -> true
+         in
+         elem_ok && len_ok
+     | _ -> false)
   else (
     match find_type t expected, find_type t source with
     | Some ei, Some si ->
@@ -239,7 +296,10 @@ let flatten_fields t fields =
       if not (type_exists t ty_ln) then
         diag t "SPADA-E-UNKNOWN-TY"
           (Printf.sprintf "unknown type %s" f.f_ty.tn_name) f.f_ty.tn_span;
-      List.map (fun n -> field n ty_ln) f.f_names)
+      List.map (fun n ->
+        match f.f_default with
+        | Some d -> field_d n ty_ln d
+        | None -> field n ty_ln) f.f_names)
     fields
 
 let wire_of t ln =
@@ -544,7 +604,20 @@ let rec type_expr t env ctx e : string =
         (match ctx.c_sub with Some si -> Option.value si.si_return ~default:unknown_ty | None -> unknown_ty))
       else if la = "first" || la = "last" || la = "min" || la = "max" then (
         match at_base.e_node with
-        | E_name n when type_exists t (lower n) -> lower n
+        | E_name n when type_exists t (lower n) ->
+            let ln = lower n in
+            (match find_type t ln with
+             | Some i when i.ti_kind = Array_ty ->
+                 Option.value i.ti_base_lower ~default:"integer"
+             | _ -> ln)
+        | E_name n ->
+            (match Hashtbl.find_opt env.vars (lower n) with
+             | Some v ->
+                 (match find_type t v.v_ty with
+                  | Some i when i.ti_kind = Array_ty ->
+                      Option.value i.ti_base_lower ~default:"integer"
+                  | _ -> v.v_ty)
+             | None -> ignore (type_expr t env ctx at_base); unknown_ty)
         | _ -> type_expr t env ctx at_base)
       else if la = "valid" then (ignore (type_expr t env ctx at_base); "boolean")
       else if la = "length" then (ignore (type_expr t env ctx at_base); "integer")
@@ -587,13 +660,24 @@ let rec type_expr t env ctx e : string =
            else (
              diag t "SPADA-E-TYPE" "arithmetic needs integer operands" sp;
              lt)
-       | "<" | "<=" | ">" | ">=" ->
-           if not (compat_pair t lt rt l r) then
-             diag t "SPADA-E-TYPE-MIX"
-               (Printf.sprintf "cannot compare %s with %s" lt rt) sp;
-           "boolean"
-       | "=" | "/=" ->
-           if not (compat_pair t lt rt l r) then
+       | "<" | "<=" | ">" | ">=" | "=" | "/=" ->
+           (* Type-aware enum literals (R2 P1-7): a literal operand
+              resolves against the other operand's enumeration. *)
+           let enum_lit_ok =
+             let check_side e other_ty =
+               match e.e_node, find_type t other_ty with
+               | E_name n, Some i when i.ti_kind = Enum
+                                    && not (Hashtbl.mem env.vars (lower n))
+                                    && not (Hashtbl.mem t.ck_consts (lower n)) ->
+                   Some (List.exists (fun (ll, _, _) -> ll = lower n) i.ti_enum_lits)
+               | _ -> None
+             in
+             match check_side l rt, check_side r lt with
+             | Some ok, _ -> ok
+             | None, Some ok -> ok
+             | None, None -> compat_pair t lt rt l r
+           in
+           if not enum_lit_ok then
              diag t "SPADA-E-TYPE-MIX"
                (Printf.sprintf "cannot compare %s with %s" lt rt) sp;
            "boolean"
@@ -640,7 +724,10 @@ let rec type_expr t env ctx e : string =
                if not (compat_pair t ty ty2 a.arg_expr a2.arg_expr) then
                  diag t "SPADA-E-TYPE" "aggregate elements have differing types" a2.arg_span)
              args;
-           ty)
+           (* An unqualified aggregate is a list value, not its first
+              element (R2 P1-12); [compatible] matches it against a
+              constrained array type by element type and length. *)
+           "list_of_" ^ ty)
 
 and check_bool t env ctx e =
   let ty = type_expr t env ctx e in
@@ -751,6 +838,10 @@ and type_apply t env ctx prefix args sp stmt_call =
               | E_str s ->
                   if String.length s mod 2 <> 0 then
                     diag t "SPADA-E-HEX" "Hex literal has an odd number of digits" a.arg_span
+                  else if not (valid_hex_chars s) then
+                    diag t "SPADA-E-HEX"
+                      (Printf.sprintf "Hex literal %S contains non-hexadecimal characters" s)
+                      a.arg_span
               | _ -> diag t "SPADA-E-HEX" "Hex needs a string literal" a.arg_span)
          | _ -> diag t "SPADA-E-ARITY" "Hex takes one string argument" sp);
         "byte_array")
@@ -789,7 +880,7 @@ and type_apply t env ctx prefix args sp stmt_call =
         if ghost && not ctx.c_in_contract then
           diag t "SPADA-E-GHOST-CALL"
             (Printf.sprintf "Ghost subprogram %s called in executable code" n) sp;
-        check_actuals t env ctx sig_params args sp;
+        check_actuals ~sub_ln:(lower n) t env ctx sig_params args sp;
         (match kind with
          | `Function -> Option.value ret ~default:unknown_ty
          | `Procedure ->
@@ -840,7 +931,7 @@ and type_apply t env ctx prefix args sp stmt_call =
              unknown_ty)
            else e2)
 
-and check_actuals t env ctx sig_params args sp =
+and check_actuals ~sub_ln t env ctx sig_params args sp =
   let filled = Hashtbl.create 8 in
   let pos_index = ref 0 in
   List.iter
@@ -884,7 +975,8 @@ and check_actuals t env ctx sig_params args sp =
     args;
   List.iter
     (fun (_, pl, _, _) ->
-      if not (Hashtbl.mem filled pl) then
+      if not (Hashtbl.mem filled pl)
+         && param_default t sub_ln pl = None then
         diag t "SPADA-E-ARITY"
           (Printf.sprintf "missing actual for parameter %s" pl) sp)
     sig_params
@@ -919,7 +1011,7 @@ and type_qualified_agg t env ctx q_ty q_args sp =
         q_args;
       List.iter
         (fun f ->
-          if not (Hashtbl.mem supplied f.fi_lower) then
+          if not (Hashtbl.mem supplied f.fi_lower) && f.fi_default = None then
             diag t "SPADA-E-FIELD"
               (Printf.sprintf "aggregate is missing field %s" f.fi_name) sp)
         i.ti_fields;
@@ -987,6 +1079,25 @@ and type_qualified_agg t env ctx q_ty q_args sp =
                    (Printf.sprintf "aggregate is missing field %s" f.fi_name) sp)
              required);
       ignore disc_ty_ln;
+      ln
+  | Some i when i.ti_kind = Array_ty ->
+      let eln = Option.value i.ti_elem_lower ~default:unknown_ty in
+      List.iter
+        (fun a ->
+          let aty = type_expr t env ctx a.arg_expr in
+          if not (compatible t ~expected:eln ~source:aty ~expr:a.arg_expr a.arg_expr) then
+            diag t "SPADA-E-TYPE"
+              (Printf.sprintf "array aggregate element %s does not match %s"
+                 (display_ty t aty) (display_ty t eln)) a.arg_span)
+        q_args;
+      (match i.ti_index_lo, i.ti_index_hi with
+       | Some lo, Some hi when
+           not (Z.equal (Z.of_int (List.length q_args)) (Z.add (Z.sub hi lo) Z.one)) ->
+           diag t "SPADA-E-TYPE"
+             (Printf.sprintf "array aggregate has %d components but %s needs %s"
+                (List.length q_args) i.ti_name
+                (Z.to_string (Z.add (Z.sub hi lo) Z.one))) sp
+       | _ -> ());
       ln
   | Some _ ->
       (match q_args with
@@ -1177,6 +1288,14 @@ let register_consts t env decls =
             | Some tn -> lower tn.tn_name
             | None -> if ety = "byte_array" && is_hex_expr c_init then ety else ety
           in
+          (match c_ty with
+           | Some _ ->
+               if not (compatible t ~expected:ty ~source:ety ~expr:c_init c_init)
+               then diag t "SPADA-E-TYPE"
+                 (Printf.sprintf "constant type mismatch: expected %s, found %s"
+                    ty (display_ty t ety)) c_init.e_span
+               else check_range_literal t ty c_init c_init.e_span
+           | None -> ());
           (* Hex constants take the declared hash type when given;
              validate length eagerly. *)
           (match c_ty, hex_bytes c_init with
@@ -1204,6 +1323,7 @@ let register_consts t env decls =
                  diag t "SPADA-E-TYPE"
                    (Printf.sprintf "initializer type mismatch: expected %s, found %s"
                       v_ty.tn_name (display_ty t ety)) e.e_span
+               else check_range_literal t (lower v_ty.tn_name) e e.e_span
            | None -> ());
           List.iter
             (fun n ->
@@ -1325,6 +1445,7 @@ let check_package pkg =
   let t =
     { ck_pkg = pkg; ck_types = Hashtbl.create 32; ck_subs = Hashtbl.create 16;
       ck_consts = Hashtbl.create 16; ck_const_vals = Hashtbl.create 16;
+      ck_param_defaults = Hashtbl.create 16;
       ck_diags = [] }
   in
   List.iter (fun i -> Hashtbl.replace t.ck_types i.ti_lower i) (all_type_infos ());
@@ -1362,6 +1483,15 @@ let check_package pkg =
   List.iter
     (fun sp ->
       let ln = lower sp.sp_name in
+      List.iter
+        (fun prm ->
+          List.iter (fun n ->
+            match prm.p_default with
+            | Some d ->
+                Hashtbl.replace t.ck_param_defaults
+                  (ln ^ "$" ^ lower n) d
+            | None -> ()) prm.p_names)
+        sp.sp_params;
       let params =
         List.map (fun (n, ty, m) -> (n, lower ty, m)) (flatten_params sp)
       in
@@ -1407,6 +1537,49 @@ let check_package pkg =
   (* constants (spec level) before subprogram bodies *)
   let genv = new_env () in
   register_consts t genv all_decls;
+  (* Field defaults (R2 P1-5): validate against the field type. *)
+  let validate_field_default f =
+    match f.fi_default with
+    | None -> ()
+    | Some d ->
+        let ctx0 = { c_sub = None; c_in_contract = true } in
+        let dty = type_expr t genv ctx0 d in
+        if not (compatible t ~expected:f.fi_ty_lower ~source:dty ~expr:d d)
+        then diag t "SPADA-E-TYPE"
+          (Printf.sprintf "default for field %s does not match %s"
+             f.fi_name (display_ty t f.fi_ty_lower)) d.e_span
+        else check_range_literal t f.fi_ty_lower d d.e_span
+  in
+  Hashtbl.iter (fun _ (i : Spada_prelude.type_info) ->
+    List.iter validate_field_default i.ti_fields;
+    List.iter validate_field_default i.ti_common;
+    List.iter (fun a -> List.iter validate_field_default a.ai_fields) i.ti_arms)
+    t.ck_types;
+  (* Parameter defaults (R2 P1-9): validate in the callee env. *)
+  Hashtbl.iter
+    (fun _ si ->
+      List.iter
+        (fun (pn, pty, _) ->
+          match param_default t si.si_lower (lower pn) with
+          | None -> ()
+          | Some d ->
+              let env = new_env () in
+              Hashtbl.iter (fun k v -> Hashtbl.add env.vars k v) genv.vars;
+              List.iter
+                (fun (pn2, pty2, m2) ->
+                  Hashtbl.replace env.vars (lower pn2)
+                    { v_ty = pty2; v_mutable = (m2 <> In);
+                      v_is_param = true; v_mode = Some m2 })
+                si.si_params;
+              let ctx0 = { c_sub = Some si; c_in_contract = true } in
+              let dty = type_expr t env ctx0 d in
+              if not (compatible t ~expected:pty ~source:dty ~expr:d d)
+              then diag t "SPADA-E-TYPE"
+                (Printf.sprintf "default for parameter %s does not match %s"
+                   pn (display_ty t pty)) d.e_span
+              else check_range_literal t pty d d.e_span)
+        si.si_params)
+    t.ck_subs;
   Hashtbl.iter
     (fun _ si ->
       (match si.si_return with

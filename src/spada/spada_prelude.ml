@@ -15,6 +15,7 @@ type field_info = {
   fi_name : string;
   fi_lower : string;
   fi_ty_lower : string;
+  fi_default : expr option;
 }
 
 type arm_info = {
@@ -56,7 +57,10 @@ let scalar name wire lo hi base =
   mk_info ~name ~kind:Scalar ~wire ~base ~lo ~hi
 
 let field name ty_lower =
-  { fi_name = name; fi_lower = lower name; fi_ty_lower = ty_lower }
+  { fi_name = name; fi_lower = lower name; fi_ty_lower = ty_lower; fi_default = None }
+
+let field_d name ty_lower dflt =
+  { fi_name = name; fi_lower = lower name; fi_ty_lower = ty_lower; fi_default = Some dflt }
 
 let mint_entry_info =
   let fields =

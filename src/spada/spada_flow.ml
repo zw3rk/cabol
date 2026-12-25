@@ -102,9 +102,14 @@ let rec reads_of_expr f visiting e atom_acc param_acc local_acc si =
         a ce_arms
   | E_quant q ->
       let a =
-        match q.q_coll with
-        | Some c -> reads_of_expr f visiting c atom_acc param_acc local_acc si
-        | None -> atom_acc
+        match q.q_range with
+        | Some (lo, hi) ->
+            let a = reads_of_expr f visiting lo atom_acc param_acc local_acc si in
+            reads_of_expr f visiting hi a param_acc local_acc si
+        | None ->
+            (match q.q_coll with
+             | Some c -> reads_of_expr f visiting c atom_acc param_acc local_acc si
+             | None -> atom_acc)
       in
       reads_of_expr f visiting q.q_body a param_acc local_acc si
   | E_membership { m_expr; m_choices; _ } ->
@@ -435,18 +440,16 @@ and fw_stmt f si st pc s =
             | E_name n ->
                 (match Hashtbl.find_opt f.ck.Ck.ck_subs (lower n) with
                  | Some hsi ->
-                     let m = actual_map si hsi args (fun a -> deps_of_expr f si st [] a.arg_expr) [] st in
+                     let pos = ref 0 in
                      List.iter
                        (fun arg ->
-                         let target_ln =
-                           match arg.arg_name with
-                           | Some nm -> Some (lower nm)
-                           | None -> None
-                         in
                          let mode =
-                           match target_ln with
-                           | Some tl -> param_mode hsi tl
-                           | None -> None
+                           match arg.arg_name with
+                           | Some nm -> param_mode hsi (lower nm)
+                           | None ->
+                               (match List.nth_opt hsi.Ck.si_params !pos with
+                                | Some (_, _, m) -> incr pos; Some m
+                                | None -> None)
                          in
                          if mode = Some Out || mode = Some InOut then
                            (match arg.arg_expr.e_node with
@@ -458,8 +461,15 @@ and fw_stmt f si st pc s =
                                   | None -> SSet.empty
                                 in
                                 Hashtbl.replace st.x_deps rln (SSet.union old dv)
-                            | _ -> ())
-                         else ignore (List.assoc_opt "" m))
+                            | E_field ({ e_node = E_name rn; _ }, _, _) ->
+                                let rln = lower rn in
+                                let old =
+                                  match Hashtbl.find_opt st.x_deps rln with
+                                  | Some x -> x
+                                  | None -> SSet.empty
+                                in
+                                Hashtbl.replace st.x_deps rln (SSet.union old dv)
+                            | _ -> ()))
                        args
                  | None -> ())
             | _ -> ())
@@ -617,6 +627,70 @@ let check_definite f si stmts =
   let pname_set = set_of_list (param_lowers si) in
   let lname_set = set_of_list (local_names si) in
   let reported = Hashtbl.create 8 in
+  (* (mode, actual) pairs for a call expression, when the callee is
+     a known subprogram; [None] modes for unresolvable calls. *)
+  let call_actual_modes prefix args =
+    match prefix.e_node with
+    | E_name n ->
+        (match Hashtbl.find_opt f.ck.Ck.ck_subs (lower n) with
+         | Some hsi ->
+             let pos = ref 0 in
+             List.map (fun a ->
+               let mode =
+                 match a.arg_name with
+                 | Some nm -> param_mode hsi (lower nm)
+                 | None ->
+                     (match List.nth_opt hsi.Ck.si_params !pos with
+                      | Some (_, _, m) -> incr pos; Some m
+                      | None -> None)
+               in
+               (mode, a.arg_expr)) args
+         | None -> List.map (fun a -> (None, a.arg_expr)) args)
+    | _ -> List.map (fun a -> (None, a.arg_expr)) args
+  in
+  let rec out_roots_of_expr e =
+    let here =
+      match e.e_node with
+      | E_apply (prefix, args) ->
+          List.filter_map (fun (mode, ae) ->
+            if mode = Some Out || mode = Some InOut then
+              (match ae.e_node with
+               | E_name rn -> Some (lower rn)
+               | E_field ({ e_node = E_name rn; _ }, _, _) -> Some (lower rn)
+               | _ -> None)
+            else None) (call_actual_modes prefix args)
+      | _ -> []
+    in
+    let below =
+      match e.e_node with
+      | E_field (b, _, _) -> out_roots_of_expr b
+      | E_attr { at_base; _ } -> out_roots_of_expr at_base
+      | E_unary (_, x) -> out_roots_of_expr x
+      | E_binary (_, l, r) -> out_roots_of_expr l @ out_roots_of_expr r
+      | E_apply (p, args) ->
+          out_roots_of_expr p @ List.concat_map (fun a -> out_roots_of_expr a.arg_expr) args
+      | E_if_expr (bs, els) ->
+          List.concat_map (fun (c, v) -> out_roots_of_expr c @ out_roots_of_expr v) bs
+          @ out_roots_of_expr els
+      | E_case_expr { ce_scrut; ce_arms } ->
+          out_roots_of_expr ce_scrut
+          @ List.concat_map (fun (_, v, _) -> out_roots_of_expr v) ce_arms
+      | E_quant q ->
+          (match q.q_range with
+           | Some (lo, hi) -> out_roots_of_expr lo @ out_roots_of_expr hi
+           | None -> (match q.q_coll with Some c -> out_roots_of_expr c | None -> []))
+          @ out_roots_of_expr q.q_body
+      | E_membership { m_expr; m_choices; _ } ->
+          out_roots_of_expr m_expr
+          @ List.concat_map (function
+              | M_expr ce -> out_roots_of_expr ce
+              | M_range (lo, hi) -> out_roots_of_expr lo @ out_roots_of_expr hi) m_choices
+      | E_qualified_agg { q_args; _ } | E_aggregate q_args ->
+          List.concat_map (fun a -> out_roots_of_expr a.arg_expr) q_args
+      | _ -> []
+    in
+    here @ below
+  in
   let rec use_expr assigned e =
     match e.e_node with
     | E_name n ->
@@ -634,7 +708,10 @@ let check_definite f si stmts =
     | E_binary (_, l, r) -> use_expr assigned l; use_expr assigned r
     | E_apply (prefix, args) ->
         (match prefix.e_node with E_name _ -> () | _ -> use_expr assigned prefix);
-        List.iter (fun a -> use_expr assigned a.arg_expr) args
+        (* Out actuals are definitions, not uses (R2 P1-10). *)
+        List.iter (fun (mode, ae) ->
+          if mode = Some Out then () else use_expr assigned ae)
+          (call_actual_modes prefix args)
     | E_if_expr (bs, els) ->
         List.iter (fun (c, v) -> use_expr assigned c; use_expr assigned v) bs;
         use_expr assigned els
@@ -669,6 +746,10 @@ let check_definite f si stmts =
     | S_return (Some e) -> use_expr assigned e; assigned
     | S_assign { target; value } ->
         use_expr assigned value;
+        let assigned =
+          List.fold_left (fun acc r -> SSet.add r acc) assigned
+            (out_roots_of_expr value)
+        in
         (match target.e_node with
          | E_name n -> SSet.add (lower n) assigned
          | E_field _ -> use_expr assigned (match target.e_node with E_field (b, _, _) -> b | _ -> target); assigned
@@ -705,7 +786,8 @@ let check_definite f si stmts =
         assigned
     | S_call e ->
         use_expr assigned e;
-        assigned
+        List.fold_left (fun acc r -> SSet.add r acc) assigned
+          (out_roots_of_expr e)
   in
   let locals_now_from_stmts = walk_stmts initial stmts in
   ignore locals_now_from_stmts
@@ -796,7 +878,9 @@ let alias_walk f _si stmts =
     | E_case_expr { ce_scrut; ce_arms } ->
         walk_expr ce_scrut; List.iter (fun (_, v, _) -> walk_expr v) ce_arms
     | E_quant q ->
-        (match q.q_coll with Some c -> walk_expr c | None -> ());
+        (match q.q_range with
+         | Some (lo, hi) -> walk_expr lo; walk_expr hi
+         | None -> (match q.q_coll with Some c -> walk_expr c | None -> ()));
         walk_expr q.q_body
     | E_membership { m_expr; m_choices; _ } ->
         walk_expr m_expr;
