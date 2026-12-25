@@ -39,6 +39,12 @@ let lean_bounded_data_sum_expr ~head_prefix ~tail_prefix ~list_expr limit
   in
   loop limit list_expr
 
+(* Forward ledger-map order (R1-1 ruling 1A): both scans below match
+   the wire [MapData] list head-to-tail — the first [policy_limit]
+   policies and, under a matched policy, the first [token_limit]
+   tokens, first match wins. This mirrors the runtime [EMapFold]
+   left fold over the same list, so predicate and runtime agree on
+   bounded scans (e.g. a lovelace-headed [Value]). *)
 let lean_bounded_data_value_asset_quantity_expr
     ~policy_limit ~token_limit ~policy_expr ~token_expr ~value_expr =
   let integer_zero = "(0 : PlutusCore.Integer.Integer)" in

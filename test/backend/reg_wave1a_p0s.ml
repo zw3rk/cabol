@@ -5,9 +5,9 @@
     D2 case-case fusion: non-constant / fielded inner branches must
     not miscompile (Eval_reference [-O0] shape vs fused/O3 shape);
     safe constant-branch fusion still fires and matches.
-    D3 [EMapFold]: entries visited in reverse ledger-map order (the
-    [Cardano_ir] contract), pinned both ways with a non-commutative
-    accumulator; commutative sums stay correct.
+    D3 [EMapFold]: entries visited in forward ledger-map order (the
+    [Cardano_ir] 1A contract, R1-1), pinned both ways with a
+    non-commutative accumulator; commutative sums stay correct.
     D4 [MapData (MkNilPairData ())]: empty Plutus map, no trap, at IR
     level and end-to-end through the CABOL [MK-NIL-PAIR-DATA]
     intrinsic; malformed operands still refuse.
@@ -247,7 +247,7 @@ let eval_ir_accept label prog =
            (ER.string_of_outcome other))
 
 (* ------------------------------------------------------------------ *)
-(* D3: EMapFold reverse ledger-map order.                              *)
+(* D3: EMapFold forward ledger-map order (R1-1 ruling 1A).            *)
 (* ------------------------------------------------------------------ *)
 
 let policy_q = Bytes.make 28 'Q'
@@ -256,8 +256,8 @@ let token_t = Bytes.of_string "T"
 
 (* Ledger order: policy_b assets sum 12 first, policy_q sum 2 second.
    Non-commutative body acc*10 + inner_sum:
-   reverse visit => ((0*10 + 2) * 10) + 12 = 32 (contract);
-   forward visit => ((0*10 + 12) * 10) + 2 = 122 (old bug). *)
+   forward visit => ((0*10 + 12) * 10) + 2 = 122 (contract, 1A);
+   reverse visit => ((0*10 + 2) * 10) + 12 = 32 (pre-1A behaviour). *)
 let mint_prog expected =
   let inner =
     emapfold (evar "inner") IR.TInt (eint 0) "s2" "tok" "q"
@@ -304,11 +304,11 @@ let eval_ir_reject_mint label prog =
         (Printf.sprintf "%s: expected reject, got %s" label
            (ER.string_of_outcome other))
 
-let test_mapfold_reverse_order _ =
-  (* +: documented reverse order (32). *)
-  eval_ir_accept_mint "D3+ reverse order" (mint_prog 32);
-  (* -: forward order (122) is ruled out. *)
-  eval_ir_reject_mint "D3- forward order ruled out" (mint_prog 122);
+let test_mapfold_forward_order _ =
+  (* +: documented forward order (122, R1-1 ruling 1A). *)
+  eval_ir_accept_mint "D3+ forward order" (mint_prog 122);
+  (* -: reverse order (32) is ruled out. *)
+  eval_ir_reject_mint "D3- reverse order ruled out" (mint_prog 32);
   (* reg: commutative sum over the same map stays 14 in any order. *)
   let inner =
     emapfold (evar "inner") IR.TInt (evar "s") "s2" "tok" "q"
@@ -825,7 +825,7 @@ let () =
             "D1 compact closing paren" >:: test_compact_closing_paren;
             "D2 safe const fusion" >:: test_case_fusion_safe_const;
             "D2 fielded fusion refused" >:: test_case_fusion_fielded_refused;
-            "D3 EMapFold reverse order" >:: test_mapfold_reverse_order;
+            "D3 EMapFold forward order" >:: test_mapfold_forward_order;
             "D4 MkNilPairData IR" >:: test_mknil_pair_data_ir;
             "D4 MK-NIL-PAIR-DATA CABOL" >:: test_mknil_pair_data_cabol;
             "D5 PIC agreement" >:: test_pic_agreement;

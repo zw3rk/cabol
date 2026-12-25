@@ -325,6 +325,51 @@ END CONTRACT BLASTER-OCCURS1-VALUEMAP-RUNTIME-TEST.
 |}
     policy_p expected
 
+(* R1-1 lovelace-first twin: 2-policy / 1-token OCCURS bounds over the
+   same [VALUE-OF-OUTPUT-ASSET] walker, so a lovelace-first output
+   [ada, (P,T), (P2,T2)] finds [(P,T)] at forward slot 2. *)
+let occurs2_valuemap_runtime_contract expected =
+  Printf.sprintf
+    {|IDENTIFICATION DIVISION.
+CONTRACT-ID. R092-OCCURS2-VALUEMAP-RUNTIME-TEST.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 WS-CHECK.
+   05 WS-QUANTITY PIC S9(18) USAGE COMP-5 VALUE 0.
+
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 POOL-TRANSACTION.
+   10 SCR-INPUT-VALUE-POLICIES OCCURS 2 TIMES.
+   10 SCR-INPUT-VALUE-TOKENS OCCURS 1 TIMES.
+   10 SCR-OUTPUT-VALUE-POLICIES OCCURS 2 TIMES.
+   10 SCR-OUTPUT-VALUE-TOKENS OCCURS 1 TIMES.
+05 POOL-REDEEMER.
+   10 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 POOL-DATUM.
+   15 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    COMPUTE WS-QUANTITY =
+       FUNCTION VALUE-OF-OUTPUT-ASSET(0, "%s", "T").
+    IF WS-QUANTITY = %d
+       ACCEPT
+    ELSE
+       REJECT
+    END-IF.
+
+END CONTRACT R092-OCCURS2-VALUEMAP-RUNTIME-TEST.
+|}
+    policy_p expected
+
 (* Case 4 (runtime): irrelevant tail — OCCURS 1 on outputs and a count
    predicate whose relevant element is the first script output. *)
 let occurs1_count_runtime_contract =
@@ -484,6 +529,14 @@ let check_runtime_value_map_tails ~expect ?(expected = 42) ~(value : U.data)
   | `Accept -> expect_accept name outcome
   | `Reject -> expect_reject name outcome
 
+let check_runtime_value_map_tails2 ~expect ?(expected = 42) ~(value : U.data)
+    name () =
+  let program = parse (occurs2_valuemap_runtime_contract expected) in
+  let outcome = evaluate_with_ctx program (spending_ctx [ txout_pubkey value ]) in
+  match expect with
+  | `Accept -> expect_accept name outcome
+  | `Reject -> expect_reject name outcome
+
 let test_occurs1_value_map_runtime_differential _ =
   (* Within both bounds: found (the second policy is an irrelevant
      tail for a lookup — it must not change the result). *)
@@ -507,7 +560,41 @@ let test_occurs1_value_map_runtime_differential _ =
   check_runtime_value_map_tails ~expect:`Accept
     ~expected:0
     ~value:(value_of [ (policy_p, [ ("Z", 5); ("T", 42) ]) ])
-    "token beyond bound contributes 0 (expect 0 accepts)" ()
+    "token beyond bound contributes 0 (expect 0 accepts)" ();
+  (* R1-1 lovelace-first (owner ruling 1A): with a 2-policy bound the
+     walker scans forward — ada consumes bound slot 1, (P,T)=42 is
+     found at slot 2, and (P2,T2)=99 is an irrelevant within-walk tail
+     for a first-match lookup. A reversed walk would visit P2 first
+     and (with [ada, Q, P] below) would wrongly find P within bound. *)
+  check_runtime_value_map_tails2 ~expect:`Accept
+    ~value:
+      (value_of
+         [
+           ("", [ ("", 2_000_000) ]);
+           (policy_p, [ ("T", 42) ]);
+           (policy_q, [ ("T2", 99) ]);
+         ])
+    "lovelace-first within 2-policy bound finds (P,T)=42" ();
+  check_runtime_value_map_tails2 ~expect:`Reject
+    ~value:
+      (value_of
+         [
+           ("", [ ("", 2_000_000) ]);
+           (policy_q, [ ("T2", 99) ]);
+           (policy_p, [ ("T", 42) ]);
+         ])
+    "lovelace-first policy beyond 2-policy bound contributes 0 \
+     (expect 42 rejects)" ();
+  check_runtime_value_map_tails2 ~expect:`Accept ~expected:0
+    ~value:
+      (value_of
+         [
+           ("", [ ("", 2_000_000) ]);
+           (policy_q, [ ("T2", 99) ]);
+           (policy_p, [ ("T", 42) ]);
+         ])
+    "lovelace-first policy beyond 2-policy bound contributes 0 \
+     (expect 0 accepts)" ()
 
 (* ------------------------------------------------------------------ *)
 (* Case 4 — irrelevant tails                                          *)

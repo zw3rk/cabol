@@ -5714,62 +5714,14 @@ let lower_for_range (lower : lower_fn) (ltv : ltv_fn) cx env sp
                            (B.cont_app sp okw [ B.int sp 0 ])
                            (B.cont_app sp okw [ B.var sp raw ])))))))
 
-(** Reverse a native pair list (tail-recursive), continuing with
-    the reversed list variable. The accumulator base is the native
-    pair-list nil ([PMkNilPairData]), matching [PUnMapData]'s
-    element shape — unlike [with_native_rev]'s Data-list nil. *)
-let rev_pair_list cx sp pairs_var kcont =
-  let self = fresh cx "self" in
-  let rxs = fresh cx "rxs" in
-  let racc = fresh cx "racc" in
-  let cons_term hdv tlv =
-    bind_prim cx sp C.PMkCons
-      [ B.var sp hdv; B.var sp racc ]
-      (fresh cx "acc2")
-      (fun acc2 -> C.TApp (C.TVar self, [ B.var sp tlv; B.var sp acc2 ]))
-  in
-  let walk =
-    if not cx.debug_labels then
-      let hdv = fresh cx "hd" in
-      let tlv = fresh cx "tl" in
-      B.case_ sp (B.var sp rxs)
-        [ lam_wrap [ hdv; tlv ] (cons_term hdv tlv); C.TVar racc ]
-    else
-      bind_prim cx sp C.PNullList
-        [ B.var sp rxs ]
-        (fresh cx "isnil")
-        (fun isnil ->
-          B.if_ sp (B.var sp isnil)
-            (C.TVar racc)
-            (bind_prim cx sp C.PHeadList
-               [ B.var sp rxs ]
-               (fresh cx "hd")
-               (fun hdv ->
-                 bind_prim cx sp C.PTailList
-                   [ B.var sp rxs ]
-                   (fresh cx "tl")
-                   (fun tlv -> cons_term hdv tlv))))
-  in
-  let loop_fn = fix_app self [ rxs; racc ] walk in
-  let loopv = fresh cx "loop" in
-  bind_prim cx sp C.PMkNilPairData
-    [ B.unit sp ]
-    (fresh cx "nil")
-    (fun nil ->
-      B.let_ sp loopv loop_fn
-        (let rv = fresh cx "rev" in
-         B.let_ sp rv
-           (C.TApp (C.TVar loopv, [ B.var sp pairs_var; B.var sp nil ]))
-           (kcont rv)))
-
 (** [EMapFold]: fold directly over the entries of a [TMap] value. The
     map is expected to be map [Data]; each pair cell splits into key
     and value [Data], decoded fail-closed as the map's key/value
-    types. Entries are visited in reverse ledger-map order (the
-    [Cardano_ir] contract, as for [EMapKeys]): [PUnMapData] yields
-    ledger order, so the pair list is reversed first — folds that
-    commute are unaffected. One shared recursive combinator (no
-    per-entry duplication). *)
+    types. Entries are visited in forward ledger-map order
+    (head-to-tail left fold over the [PUnMapData] pair list, the
+    [Cardano_ir] 1A contract), identical to [EFold] over a [UserList]
+    of a [TMap]. One shared recursive combinator (no per-entry
+    duplication). *)
 let lower_map_fold (lower : lower_fn) (ltv : ltv_fn) cx env sp
     (s : IR.map_fold_spec) k =
   let kt, vt =
@@ -5781,8 +5733,7 @@ let lower_map_fold (lower : lower_fn) (ltv : ltv_fn) cx env sp
       expect_kind cx sp (B.var sp mv) 1 "cir: EMapFold needs a map"
         (fun () ->
           bind_prim cx sp C.PUnMapData [ B.var sp mv ] (fresh cx "pairs")
-            (fun pairs0 ->
-              rev_pair_list cx sp pairs0 (fun pairs ->
+            (fun pairs ->
               ltv cx env s.IR.map_fold_acc_init (fun a0 ->
                   let self = fresh cx "self" in
                   let xsv = fresh cx "lxs" in
@@ -5939,7 +5890,7 @@ let lower_map_fold (lower : lower_fn) (ltv : ltv_fn) cx env sp
                      else
                        C.TApp
                          ( C.TVar loopv,
-                           [ B.var sp pairs; B.var sp a0 ] )))))))
+                           [ B.var sp pairs; B.var sp a0 ] ))))))
 
 (** [EValueQty]: quantity of [(policy, token)] in an arbitrary [Value]
     map (missing = 0). Shares [with_asset_qty] with [EMintQty]. *)
