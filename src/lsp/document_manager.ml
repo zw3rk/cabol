@@ -26,10 +26,21 @@ let apply_one_change
       let lines = String.split_on_char '\n' content in
       let lines_array = Array.of_list lines in
       let line_count = Array.length lines_array in
+      (* Ranged-change [character] values are LSP UTF-16 code-unit
+         columns, not UTF-8 byte columns: validate against the
+         line's UTF-16 length and convert to bytes for splicing
+         (a multi-byte character before the edit point must not
+         shift the byte offset). *)
+      let strip_cr line =
+        let len = String.length line in
+        if len > 0 && line.[len - 1] = '\r' then String.sub line 0 (len - 1)
+        else line
+      in
       let valid_pos (p : Position.t) =
         p.line >= 0 && p.line < line_count
         && p.character >= 0
-        && p.character <= String.length lines_array.(p.line)
+        && p.character
+           <= Lsp_protocol.utf16_len_of_utf8 (strip_cr lines_array.(p.line))
       in
       if not (valid_pos range.start && valid_pos range.end_) then None
       else begin
@@ -46,12 +57,18 @@ let apply_one_change
           if line_idx < range.start.line then
             start_offset := !start_offset + line_len
           else if line_idx = range.start.line then
-            start_offset := !start_offset + range.start.character;
+            start_offset :=
+              !start_offset
+              + Lsp_protocol.utf8_byte_col_of_utf16_col line
+                  range.start.character;
 
           if line_idx < range.end_.line then
             end_offset := !end_offset + line_len
           else if line_idx = range.end_.line then
-            end_offset := !end_offset + range.end_.character;
+            end_offset :=
+              !end_offset
+              + Lsp_protocol.utf8_byte_col_of_utf16_col line
+                  range.end_.character;
         ) lines_array;
 
         if !end_offset < !start_offset then None
@@ -81,13 +98,13 @@ let apply_content_changes
    CABOL keeps its AST/validator route byte-for-byte; sibling
    frontends route through [Frontend_adapter] and store no CABOL
    AST ([ast = None], symbols from the adapter). *)
-let analyze_and_update_state state uri ~frontend content =
+let analyze_and_update_state state uri ~frontend ~version content =
   let filename = DocumentUri.to_path uri in
   Lsp_logger.log (Printf.sprintf "Analyzing document: %s" filename);
-  let version = match Lsp_state.get_document state uri with
-    | Some doc -> doc.version + 1
-    | None -> 0
-  in
+  (* [version] is the client's LSP document version (didOpen /
+     didChange), stored verbatim — never synthesized as
+     [stored_version + 1]: a synthesized version drifts from the
+     client's on every re-analysis and breaks version comparison. *)
   match frontend with
   | Frontend_kind.Cabol ->
       let (ast, diagnostics) = Diagnostics.analyze_document ~filename content in
@@ -96,7 +113,7 @@ let analyze_and_update_state state uri ~frontend content =
       let symbols = match ast with
         | Some ast ->
             Lsp_logger.log "AST parsed successfully, building symbols";
-            Lsp_utils.build_document_symbols ast
+            Lsp_utils.build_document_symbols_in_content content ast
         | None ->
             Lsp_logger.log "No AST available, no symbols extracted";
             []
@@ -105,16 +122,20 @@ let analyze_and_update_state state uri ~frontend content =
       Lsp_state.update_document state uri ~frontend ~version ~content ~ast
         ~diagnostics ~symbols;
 
-      (* Update symbol table if we have an AST *)
+      (* Update symbol table if we have an AST. On a failed parse the
+         table is CLEARED, never left holding the previous content's
+         symbols: serving stale definitions/references for text that
+         no longer parses is a silent wrong answer. *)
       (match ast with
        | Some ast ->
            Lsp_logger.log "Collecting symbols for symbol table";
-           let symbol_table = Lsp_utils.collect_symbols ast in
+           let symbol_table = Lsp_utils.collect_symbols_in_content content ast in
            Lsp_logger.log (Printf.sprintf "Symbol table has %d entries" (Hashtbl.length symbol_table));
-           Lsp_utils.collect_references ast symbol_table;
+           Lsp_utils.collect_references_in_content content ast symbol_table;
            Lsp_state.update_symbols state uri symbol_table
        | None ->
-           Lsp_logger.log "No AST, skipping symbol table update");
+           Lsp_logger.log "No AST, clearing stale symbol table";
+           Lsp_state.update_symbols state uri (Hashtbl.create 0));
 
       (ast, diagnostics)
   | (Frontend_kind.Pascard | Frontend_kind.Adabasic | Frontend_kind.Cardalog
@@ -157,7 +178,9 @@ let on_document_open state params =
   let _ = Lsp_state.update_document state uri ~frontend ~version ~content ~ast:None ~diagnostics:[] ~symbols:[] in
 
   (* Analyze and get diagnostics *)
-  let (_, diagnostics) = analyze_and_update_state state uri ~frontend content in
+  let (_, diagnostics) =
+    analyze_and_update_state state uri ~frontend ~version content
+  in
 
   (* Return diagnostics to publish *)
   Some (uri, diagnostics)
@@ -166,10 +189,20 @@ let on_document_open state params =
 let on_document_change state params =
   let open DidChangeTextDocumentParams in
   let uri = params.textDocument.uri in
-  let _version = params.textDocument.version in
+  let version = params.textDocument.version in
 
   match Lsp_state.get_document state uri with
   | None -> None  (* Document not tracked *)
+  | Some doc when version < doc.version ->
+      (* Stale/out-of-order didChange (older than the version we
+         already hold): applying it would regress the document.
+         Keep current content and re-publish its diagnostics. *)
+      Lsp_logger.log
+        (Printf.sprintf
+           "didChange for %s carried stale version %d (stored %d); \
+            keeping current content"
+           (DocumentUri.to_path uri) version doc.version);
+      Some (uri, doc.diagnostics)
   | Some doc ->
       (* Apply content changes; a rejected (out-of-range) change keeps
          the previous content — DEF-F-13: log it, never diverge
@@ -191,7 +224,8 @@ let on_document_change state params =
       
       (* Analyze and get diagnostics (frontend fixed at didOpen) *)
       let (_, diagnostics) =
-        analyze_and_update_state state uri ~frontend:doc.frontend new_content
+        analyze_and_update_state state uri ~frontend:doc.frontend ~version
+          new_content
       in
       
       (* Return diagnostics to publish *)

@@ -78,6 +78,17 @@ let utf8_byte_col_of_utf16_col line utf16_col =
   in
   if utf16_col <= 0 then 0 else loop 0 0
 
+(** UTF-16 code-unit length of a whole UTF-8 string (e.g. one line
+    with no trailing newline). Astral codepoints count 2. *)
+let utf16_len_of_utf8 s = utf16_col_of_utf8_byte_col s (String.length s)
+
+(** Byte length of the UTF-8 codepoint starting at [byte_col] in
+    [line] (1 for a clamped/out-of-range column). *)
+let utf8_codepoint_len_at line byte_col =
+  let n = String.length line in
+  if byte_col < 0 || byte_col >= n then 1
+  else snd (decode_utf8_at line byte_col)
+
 let line_at content line_index =
   if line_index < 0 then ""
   else

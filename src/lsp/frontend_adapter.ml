@@ -27,8 +27,11 @@ let frontend_of_language_id = of_language_id
 (* ── Position conversion ─────────────────────────────────────────── *)
 
 (** Every frontend now stores 0-based columns (Wave P0 canonical
-    [Diagnostic.loc]), so LSP conversion is uniform: 1-based lines
-    become 0-based, columns pass through clamped at 0. *)
+    [Diagnostic.loc]) as UTF-8 byte columns, so LSP conversion is
+    uniform: 1-based lines become 0-based, and content-aware forms
+    convert byte columns to UTF-16 code units against the document
+    line. The plain forms remain the legacy byte passthrough for
+    content-less callers. *)
 let pos_of (_f : frontend) ~(line : int) ~(col : int) : Position.t =
   Position.create ~line:(max 0 (line - 1)) ~character:(max 0 col)
 
@@ -64,22 +67,59 @@ let range_of_span_f (f : frontend) (line1 : int)
     ~start:(pos_of f ~line:line1 ~col:col1)
     ~end_:(pos_of f ~line:line2 ~col:col2)
 
+let pos_of_in_content (content : string) ~(line : int) ~(col : int)
+    : Position.t =
+  let line0 = max 0 (line - 1) in
+  Position.create ~line:line0
+    ~character:
+      (Lsp_protocol.utf16_col_of_utf8_byte_col
+         (Lsp_protocol.line_at content line0) (max 0 col))
+
+let range_of_loc_in_content_f (content : string) (loc : D.loc) : Range.t =
+  Range.create
+    ~start:(pos_of_in_content content ~line:loc.D.line_start ~col:loc.D.col_start)
+    ~end_:(pos_of_in_content content ~line:loc.D.line_end ~col:loc.D.col_end)
+
+let range_of_span_f_in_content (content : string) (line1 : int)
+    (col1 : int) (line2 : int) (col2 : int) : Range.t =
+  Range.create
+    ~start:(pos_of_in_content content ~line:line1 ~col:col1)
+    ~end_:(pos_of_in_content content ~line:line2 ~col:col2)
+
+(** Convert a range whose columns are UTF-8 byte columns (as built
+    by the legacy [pos_of] paths) to UTF-16 code units against
+    [content]. Applied once at the public boundary so per-frontend
+    builders keep their internal byte arithmetic. *)
+let utf16_range_of_byte_range (content : string) (r : Range.t) : Range.t =
+  let conv (pos : Position.t) =
+    Position.create ~line:pos.line
+      ~character:
+        (Lsp_protocol.utf16_col_of_utf8_byte_col
+           (Lsp_protocol.line_at content pos.line) pos.character)
+  in
+  Range.create ~start:(conv r.start) ~end_:(conv r.end_)
+
 (** LSP [relatedInformation] from backend secondary spans. *)
-let related_information (f : frontend) (d : D.t) =
+let related_information_c (content_opt : string option) (f : frontend) (d : D.t) =
+  let range_of loc =
+    match content_opt with
+    | None -> range_of_loc f loc
+    | Some c -> range_of_loc_in_content_f c loc
+  in
   List.map
     (fun (r : D.related_span) ->
       DiagnosticRelatedInformation.create
         ~location:
           (Location.create
              ~uri:(DocumentUri.of_path r.D.loc.D.filename)
-             ~range:(range_of_loc f r.D.loc))
+             ~range:(range_of r.D.loc))
         ~message:r.D.message)
     d.D.related
 
 
 (** LSP diagnostic from a backend diagnostic, honouring the
     frontend's column base. *)
-let diag_of_backend (f : frontend) (d : D.t) : Diagnostic.t =
+let diag_of_backend_c (content_opt : string option) (f : frontend) (d : D.t) : Diagnostic.t =
   let severity =
     match d.D.severity with
     | D.Error -> DiagnosticSeverity.Error
@@ -89,18 +129,23 @@ let diag_of_backend (f : frontend) (d : D.t) : Diagnostic.t =
   in
   let range =
     match d.D.primary with
-    | Some loc -> range_of_loc f loc
+    | Some loc ->
+        (match content_opt with
+         | None -> range_of_loc f loc
+         | Some c -> range_of_loc_in_content_f c loc)
     | None ->
         Range.create
           ~start:(Position.create ~line:0 ~character:0)
           ~end_:(Position.create ~line:0 ~character:0)
   in
-  let related = related_information f d in
+  let related = related_information_c content_opt f d in
   Diagnostic.create () ~range ~severity
     ~source:(language_id f)
     ~code:(`String d.D.code)
     ~message:(enriched_message d)
     ?relatedInformation:(match related with [] -> None | _ -> Some related)
+
+let diag_of_backend f d = diag_of_backend_c None f d
 
 let synth_diag (f : frontend) (message : string) : Diagnostic.t =
   let range =
@@ -140,6 +185,12 @@ let word_at (f : frontend) ~content ~line ~character : string option =
     if line >= Array.length lines then None
     else
       let s = lines.(line) in
+      (* [character] is an LSP UTF-16 code-unit column; the document
+         is UTF-8 bytes — convert first (a column inside a surrogate
+         pair clamps to that codepoint's start byte). *)
+      let character =
+        Lsp_protocol.utf8_byte_col_of_utf16_col s character
+      in
       if character >= String.length s || not (is_word_char f s.[character])
       then None
       else begin
@@ -2225,7 +2276,7 @@ let obj_uplc_symbols ~filename content : symbol list =
         prog.OA.prog_decls;
       List.rev !acc
 
-let extract_symbols (f : frontend) ~filename content : symbol list =
+let extract_symbols_raw (f : frontend) ~filename content : symbol list =
   try
     match f with
     | Cabol -> []
@@ -2242,6 +2293,15 @@ let extract_symbols (f : frontend) ~filename content : symbol list =
     | Adatalk -> adatalk_symbols ~filename content
     | Obj_uplc -> obj_uplc_symbols ~filename content
   with _ -> []
+
+let extract_symbols (f : frontend) ~filename content : symbol list =
+  List.map
+    (fun (sym : symbol) ->
+      { sym with
+        range = utf16_range_of_byte_range content sym.range;
+        selection_range =
+          utf16_range_of_byte_range content sym.selection_range })
+    (extract_symbols_raw f ~filename content)
 
 let document_symbols (f : frontend) ~filename content : DocumentSymbol.t list =
   let syms = extract_symbols f ~filename content in
@@ -2303,6 +2363,7 @@ let symbol_infos (f : frontend) ~filename content :
            definition_loc = Location.create ~uri ~range:s.selection_range;
            references =
              occurrences f ~content base
+             |> List.map (utf16_range_of_byte_range content)
              |> List.map (fun range -> Location.create ~uri ~range);
          })
 
@@ -3142,12 +3203,17 @@ let prepare_midnight (f : frontend) ~filename content :
         };
       ]
 
-let diag_of_checked (f : frontend) (d : MCI.diagnostic) : Diagnostic.t =
+let diag_of_checked_c (content_opt : string option) (f : frontend) (d : MCI.diagnostic) : Diagnostic.t =
   let span = d.MCI.span in
   Diagnostic.create ()
     ~range:
-      (range_of_span_f f span.MCI.line_start span.MCI.col_start
-         span.MCI.line_end span.MCI.col_end)
+      (match content_opt with
+       | None ->
+           range_of_span_f f span.MCI.line_start span.MCI.col_start
+             span.MCI.line_end span.MCI.col_end
+       | Some c ->
+           range_of_span_f_in_content c span.MCI.line_start span.MCI.col_start
+             span.MCI.line_end span.MCI.col_end)
     ~severity:DiagnosticSeverity.Error
     ~source:(language_id f)
     ~code:(`String d.MCI.code)
@@ -3179,9 +3245,9 @@ let diagnostics (f : frontend) ~filename content : Diagnostic.t list =
              invalid Midnight reports its own located diagnostics. *)
           (match prepare_midnight f ~filename content with
           | Ok _ -> []
-          | Error ds -> List.map (diag_of_checked f) ds)
+          | Error ds -> List.map (diag_of_checked_c (Some content) f) ds)
         else
-          List.map (diag_of_backend f)
+          List.map (diag_of_backend_c (Some content) f)
             (frontend_diagnostics f ~filename content)
   with e -> [ synth_diag f (internal_error_message e) ]
 
@@ -3349,7 +3415,10 @@ let definition_at (f : frontend) ~filename ~content ~line ~character :
                 in
                 (match clause with
                 | Some (CA.Clause cl) ->
-                    let occs = occurrences f ~content word in
+                    let occs =
+                      List.map (utf16_range_of_byte_range content)
+                        (occurrences f ~content word)
+                    in
                     let in_clause =
                       List.filter
                         (fun (r : Range.t) ->
@@ -3375,6 +3444,7 @@ let references_at (f : frontend) ~filename ~content ~line ~character :
         | None -> first_segment word
       in
       occurrences f ~content name
+      |> List.map (utf16_range_of_byte_range content)
       |> List.map (fun range -> Location.create ~uri ~range)
 
 let completion_kind_of (k : SymbolKind.t) : CompletionItemKind.t =
@@ -3706,7 +3776,22 @@ let semantic_tokens (f : frontend) ~filename content : SemanticTokens.t =
           end else incr i
         done)
       (lines_of content);
-    let all = List.rev lex_toks @ List.rev !word_toks in
+    (* Token start/length below this point are UTF-16 code units:
+       convert the byte-based lex/word tokens per line. The
+       [in_covered] test above stays in byte space. *)
+    let lines_arr = Array.of_list (lines_of content) in
+    let to_u16 (line, col, len, ty) =
+      let lt =
+        if line >= 0 && line < Array.length lines_arr then lines_arr.(line)
+        else ""
+      in
+      let cs = Lsp_protocol.utf16_col_of_utf8_byte_col lt col in
+      let ce = Lsp_protocol.utf16_col_of_utf8_byte_col lt (col + len) in
+      (line, cs, ce - cs, ty)
+    in
+    let all =
+      List.map to_u16 (List.rev lex_toks @ List.rev !word_toks)
+    in
     let sorted =
       List.sort
         (fun (l1, c1, _, _) (l2, c2, _, _) ->

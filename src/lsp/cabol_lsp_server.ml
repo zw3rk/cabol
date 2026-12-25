@@ -77,10 +77,11 @@ class cabol_lsp_server =
                         let lines = String.split_on_char '\n' doc.content in
                         let line_count = List.length lines in
                         let last_line = if line_count > 0 then line_count - 1 else 0 in
-                        let last_char = 
-                          if line_count > 0 then 
-                            String.length (List.nth lines (line_count - 1))
-                          else 0 
+                        let last_char =
+                          if line_count > 0 then
+                            Lsp_protocol.utf16_len_of_utf8
+                              (List.nth lines (line_count - 1))
+                          else 0
                         in
                         let full_range = Range.create
                           ~start:(Position.create ~line:0 ~character:0)
@@ -187,7 +188,7 @@ class cabol_lsp_server =
                       let ranges =
                         if Frontend_kind.is_cabol doc.frontend then
                           match doc.ast with
-                          | Some ast -> Lsp_folding.get_folding_ranges_ast ast
+                          | Some ast -> Lsp_folding.get_folding_ranges_ast_in_content doc.content ast
                           | None -> Lsp_folding.get_folding_ranges doc.content
                         else
                           Frontend_adapter.folding_ranges doc.frontend
@@ -374,7 +375,8 @@ class cabol_lsp_server =
                         in
                         let last_char =
                           if line_count > 0 then
-                            String.length (List.nth lines (line_count - 1))
+                            Lsp_protocol.utf16_len_of_utf8
+                              (List.nth lines (line_count - 1))
                           else 0
                         in
                         let full_range =
@@ -398,7 +400,7 @@ class cabol_lsp_server =
                       if Frontend_kind.is_cabol doc.frontend then
                         (match doc.ast with
                          | Some ast ->
-                             Lsp_folding.get_folding_ranges_ast ast
+                             Lsp_folding.get_folding_ranges_ast_in_content doc.content ast
                          | None ->
                              Lsp_folding.get_folding_ranges doc.content)
                       else
@@ -999,10 +1001,16 @@ class cabol_lsp_server =
               List.nth lines pos.Position.line 
             else "" 
           in
-          let prefix = 
-            if pos.Position.character > 0 && pos.Position.character <= String.length current_line then
-              String.sub current_line 0 pos.Position.character
-            else current_line
+          let prefix =
+            (* pos.character counts UTF-16 code units; the line is
+               UTF-8 bytes — convert before slicing (slicing by the
+               UTF-16 count shifted the prefix after any multi-byte
+               character and could split a codepoint). *)
+            let byte_col =
+              Lsp_protocol.utf8_byte_col_of_utf16_col current_line
+                pos.Position.character
+            in
+            String.sub current_line 0 byte_col
           in
           let trimmed_prefix = String.trim prefix in
           
@@ -1033,7 +1041,7 @@ class cabol_lsp_server =
             (* After arithmetic/move keywords, suggest variables *)
             (match doc.ast with
              | Some ast ->
-                 let symbols = Lsp_utils.collect_symbols ast in
+                 let symbols = Lsp_utils.collect_symbols_in_content doc_state.content ast in
                  Hashtbl.iter (fun name (sym : Lsp_types.symbol_info) ->
                    if sym.kind = SymbolKind.Variable then
                      items := CompletionItem.create ()
@@ -1047,7 +1055,7 @@ class cabol_lsp_server =
             (* After IF, suggest condition variables and keywords *)
             (match doc.ast with
              | Some ast ->
-                 let symbols = Lsp_utils.collect_symbols ast in
+                 let symbols = Lsp_utils.collect_symbols_in_content doc_state.content ast in
                  (* Add condition names (88-level) *)
                  Hashtbl.iter (fun name (sym : Lsp_types.symbol_info) ->
                    if sym.kind = SymbolKind.Boolean then
@@ -1083,7 +1091,7 @@ class cabol_lsp_server =
               (* Add all available symbols *)
               (match doc.ast with
                | Some ast ->
-                   let symbols = Lsp_utils.collect_symbols ast in
+                   let symbols = Lsp_utils.collect_symbols_in_content doc_state.content ast in
                    Hashtbl.iter (fun name (sym : Lsp_types.symbol_info) ->
                      let kind = match sym.kind with
                        | SymbolKind.Variable -> CompletionItemKind.Variable
@@ -1250,7 +1258,9 @@ class cabol_lsp_server =
                     ("$(zap) Show generated Midnight", "cabol.compileToMidnight")
               in
               List.map (fun (para : Ast.paragraph Ast.node) ->
-                let range = Lsp_protocol.ast_loc_to_range para.Ast.loc in
+                let range =
+                  Lsp_protocol.range_of_loc_in_content doc.content para.Ast.loc
+                in
                 let cmd =
                   Command.create
                     ~title:lens_title
@@ -1521,7 +1531,7 @@ class cabol_lsp_server =
           | Some prog ->
             let settings = Lsp_state.settings state in
             Linol_lwt.return
-              (Some (Lsp_inlay.hints_for_range ~settings prog range))
+              (Some (Lsp_inlay.hints_for_range_in_content ~settings doc.content prog range))
       with e ->
         Lsp_logger.log (Printf.sprintf "Exception in on_req_inlay_hint: %s"
           (Printexc.to_string e));
