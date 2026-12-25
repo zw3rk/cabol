@@ -179,6 +179,60 @@ let test_b_either_unbound_binds_det _ =
   in
   ignore (check_ok src)
 
+(* --- 5. End-to-end compile + value-level evaluation (R2 lowering) ---*)
+
+let any_range = interval (bound neginf true) (bound posinf true)
+
+let spend_ctx outputs =
+  ctx_of ~inputs:[] ~outputs ~range:any_range ~sigs:[]
+    ~redeemer:(uC 0 [])
+    ~scriptinfo:(scriptinfo_spending spent_ref (uC 0 [])) ()
+
+let datum_out datum =
+  txout (addr_pkh (Bytes.make 28 'O')) 10 [] (Some datum)
+
+let test_opaque_record_end_to_end _ =
+  (* Bare [D = amt(X)] over an opaque inline datum compiles (no
+     CIR-E-TYPE / CLOG-E3199) and evaluates the decoded integer:
+     amt(5) accepts, amt(-1) rejects on [X >= 0]. *)
+  let p = progs ~filename:"r2_opaque.clog" opaque_src in
+  check_accept ~label:"opaque amt(5)" p
+    (spend_ctx [ datum_out (uC 0 [ uI 5 ]) ]);
+  check_reject ~label:"opaque amt(-1)" p
+    (spend_ctx [ datum_out (uC 0 [ uI (-1) ]) ])
+
+let test_opaque_variant_end_to_end _ =
+  let src =
+    prelude
+    ^ ":- data pay/0 = [cash(integer) -> constr(0), card(integer) -> constr(1)].\n"
+    ^ spend_head
+    ^ " :-\n    tx_output(Tx, I, Out), out_inline_datum(Out, D), D = cash(X), X >= 0.\n"
+  in
+  let p = progs ~filename:"r2_variant.clog" src in
+  check_accept ~label:"opaque cash(7)" p
+    (spend_ctx [ datum_out (uC 0 [ uI 7 ]) ]);
+  check_reject ~label:"opaque cash(-2)" p
+    (spend_ctx [ datum_out (uC 0 [ uI (-2) ]) ]);
+  (* The [card] arm must not satisfy a [cash] pattern. *)
+  check_reject ~label:"opaque card(7) vs cash" p
+    (spend_ctx [ datum_out (uC 1 [ uI 7 ]) ])
+
+let test_anon_unify_end_to_end _ =
+  let p =
+    progs ~filename:"r2_anon.clog" (prelude ^ spend_head ^ " :- _ = _, true.\n")
+  in
+  check_accept ~label:"_ = _ accepts" p (spend_ctx []);
+  let p2 =
+    progs ~filename:"r2_anon2.clog"
+      (prelude ^ spend_head ^ " :- _ = X, X = 5, X >= 0, true.\n")
+  in
+  check_accept ~label:"_ = X then X = 5" p2 (spend_ctx []);
+  let p3 =
+    progs ~filename:"r2_anon3.clog"
+      (prelude ^ spend_head ^ " :- X = _, X = 5, X >= 0, true.\n")
+  in
+  check_accept ~label:"X = _ then X = 5" p3 (spend_ctx [])
+
 let tests =
   [
     ("opaque Data links to record" >:: test_opaque_links_to_record);
@@ -192,6 +246,9 @@ let tests =
     ("export arity Z overflow guarded" >:: test_export_arity_overflow);
     ("B_either bound is a test (E3108)" >:: test_b_either_bound_is_test);
     ("B_either unbound binds (det)" >:: test_b_either_unbound_binds_det);
+    ("opaque Data -> record end-to-end" >:: test_opaque_record_end_to_end);
+    ("opaque Data -> variant end-to-end" >:: test_opaque_variant_end_to_end);
+    ("_ = _ / _ = X end-to-end" >:: test_anon_unify_end_to_end);
   ]
 
 let () = run_test_tt_main ("cardalog-r2-check" >::: tests)

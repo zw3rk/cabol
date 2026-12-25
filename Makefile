@@ -556,7 +556,7 @@ ifndef CABOL_MIDNIGHT_OFFICIAL_ZKIR
 endif
 	@mkdir -p "$(MIDNIGHT_AUDIT_OUT)"
 	@dune build src/midnight_audit/
-	@dune exec src/midnight_audit/midnight_official_audit.exe -- test/golden/midnight/pure_hash_commitment/pure_hash_commitment.cabol "$(MIDNIGHT_AUDIT_OUT)" "$(CABOL_MIDNIGHT_OFFICIAL_ZKIR)" || echo "audit exit=$$? (1 = fail-closed, expected while the proof-runner gate is unavailable)"
+	@dune exec src/midnight_audit/midnight_official_audit.exe -- test/golden/midnight/pure_hash_commitment/pure_hash_commitment.cabol "$(MIDNIGHT_AUDIT_OUT)" "$(CABOL_MIDNIGHT_OFFICIAL_ZKIR)"; rc=$$?; echo "audit exit=$$rc (non-zero = fail-closed: audit failed or proof-runner gate unavailable)"; exit $$rc
 
 .PHONY: test-midnight-proof-adapter
 test-midnight-proof-adapter: ## Build and run the locked Rust proof-adapter unit tests in its dedicated Nix shell
@@ -1135,31 +1135,39 @@ test-integration: ## Run integration tests only
 
 test-contracts: ## Test compilation of all sample contracts
 	@echo "Testing compilation of sample contracts..."
-	@for f in test/contracts/*.cabol; do \
+	@fail=0; \
+	for f in test/contracts/*.cabol; do \
 		echo "Compiling $$f..."; \
-		dune exec cabol -- compile --stdout "$$f" > /dev/null && echo "  ✓ Success" || echo "  ✗ Failed"; \
-	done
+		dune exec cabol -- compile --stdout "$$f" > /dev/null && echo "  ✓ Success" || { echo "  ✗ Failed"; fail=1; }; \
+	done; \
+	exit $$fail
 
 test-parser: ## Test parser with sample CABOL files
 	@echo "Testing parser..."
-	@for f in test/contracts/*.cabol; do \
+	@fail=0; \
+	for f in test/contracts/*.cabol; do \
 		echo "Parsing $$f..."; \
-		dune exec cabol -- parse "$$f" > /dev/null && echo "  ✓ Success" || echo "  ✗ Failed"; \
-	done
+		dune exec cabol -- parse "$$f" > /dev/null && echo "  ✓ Success" || { echo "  ✗ Failed"; fail=1; }; \
+	done; \
+	exit $$fail
 
 test-cps: ## Test CPS transformation
 	@echo "Testing CPS transformation..."
-	@for f in test/contracts/*.cabol; do \
+	@fail=0; \
+	for f in test/contracts/*.cabol; do \
 		echo "CPS transform $$f..."; \
-		dune exec cabol -- cps "$$f" > /dev/null && echo "  ✓ Success" || echo "  ✗ Failed"; \
-	done
+		dune exec cabol -- cps "$$f" > /dev/null && echo "  ✓ Success" || { echo "  ✗ Failed"; fail=1; }; \
+	done; \
+	exit $$fail
 
 test-ast: ## Test AST generation
 	@echo "Testing AST generation..."
-	@for f in test/contracts/*.cabol; do \
+	@fail=0; \
+	for f in test/contracts/*.cabol; do \
 		echo "AST for $$f..."; \
-		dune exec cabol -- ast "$$f" > /dev/null && echo "  ✓ Success" || echo "  ✗ Failed"; \
-	done
+		dune exec cabol -- ast "$$f" > /dev/null && echo "  ✓ Success" || { echo "  ✗ Failed"; fail=1; }; \
+	done; \
+	exit $$fail
 
 test-field-paths: ## Debug field path extraction
 	@echo "Testing field path extraction..."
@@ -1277,7 +1285,8 @@ test-pluc-eval: ## Evaluate golden UPLC files with pluc (parse + eval smoke test
 		fi; \
 	done; \
 	echo ""; \
-	echo "Results: $$pass passed, $$fail failed"
+	echo "Results: $$pass passed, $$fail failed"; \
+	if [ $$fail -gt 0 ]; then exit 1; fi
 
 test-pluc-costs: ## 📊 Measure UPLC execution costs with mock ScriptContext
 	@if [ -z "$(PLUC)" ]; then echo "⚠  pluc not found — enter nix develop shell first"; exit 1; fi
