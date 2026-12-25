@@ -57,6 +57,9 @@ let parse_pic (s : string) : pic_info =
   let in_frac = ref false in
   let leading_p = ref false in
   let seen_nine = ref false in
+  (* R2 PIC overflow guard: Z-decode repeat counts and clamp so
+     accumulators ([alpha_count]/digit counts) can never overflow
+     host [int] into width 1 / negative sizes ([X(max_int)X]). *)
   let read_repeat () =
     if !i < n && s.[!i] = '(' then begin
       i := !i + 1;
@@ -64,9 +67,18 @@ let parse_pic (s : string) : pic_info =
       while !i < n && s.[!i] <> ')' do incr i done;
       let txt = String.sub s start (!i - start) in
       if !i < n then incr i;
-      match int_of_string_opt txt with Some v -> v | None -> 1
+      match (try Some (Z.of_string txt) with _ -> None) with
+      | Some z when z > Z.zero ->
+          if z > Z.of_int 1_000_000 then 1_000_000 else Z.to_int z
+      | _ -> 1
     end else 1
   in
+  (* R2 STRING width: insertion characters ([B], [0], [/], [,]) in an
+     alphabetic picture each occupy one display position ([XBX] is
+     width 3, not 2). Counted separately; only added to [pic_alpha]
+     when the picture is alphabetic, so numeric digit counts are
+     unaffected. *)
+  let insertion_count = ref 0 in
   while !i < n do
     match s.[!i] with
     | 'X' | 'x' | 'A' | 'a' ->
@@ -106,10 +118,14 @@ let parse_pic (s : string) : pic_info =
           frac_digits := !frac_digits + read_repeat ()
         end
     | 'S' | 's' -> incr i
+    | 'B' | 'b' | '0' | '/' | ',' ->
+        incr i;
+        insertion_count := !insertion_count + read_repeat ()
     | _ -> incr i
   done;
   { pic_alpha =
-      (if !alpha_count > 0 then Some !alpha_count else None);
+      (if !alpha_count > 0 then Some (!alpha_count + !insertion_count)
+       else None);
     pic_num =
       (if !int_digits > 0 || !frac_digits > 0 then
          Some (!int_digits, !frac_digits)
@@ -134,9 +150,12 @@ let pic_expand_repeats s =
           Buffer.add_char buf s.[i];
           go (i + 1)
       | Some close ->
+          (* R2 PIC overflow guard: clamp expansion repeats (Z-decoded)
+             so a huge [(n)] cannot loop/OOM into an unbounded buffer. *)
           let reps =
-            match int_of_string_opt (String.sub s (i + 1) (close - i - 1)) with
-            | Some k when k > 0 -> k
+            match (try Some (Z.of_string (String.sub s (i + 1) (close - i - 1))) with _ -> None) with
+            | Some z when z > Z.zero ->
+                if z > Z.of_int 10000 then 10000 else Z.to_int z
             | _ -> 1
           in
           for _ = 2 to reps do

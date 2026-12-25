@@ -29,7 +29,7 @@
   secure_os
   cli_common)
  ; Select the installed C provider first, as required by Digestif's link order.
- (libraries digestif.c unix)
+ (libraries digestif.c unix zarith)
  (foreign_stubs
   (language c)
   (names secure_os_stubs)

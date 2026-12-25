@@ -11,6 +11,7 @@ type field_info = {
   occurs_dynamic : bool;
 }
 val pic_length : string -> int
+val pic_repeat_cap : int
 val level_to_int : Cabol_common.Ast.level_number -> int
 val build_field_map :
   Cabol_common.Ast.data_entry Cabol_common.Ast.node list ->

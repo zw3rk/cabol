@@ -92,16 +92,28 @@ let pp_string_literal s =
   end
 
 (** Render a decimal literal back to source text: the scaled value with
-    the point [s] digits from the right ([(15, 1)] is ["1.5"]). *)
-let decimal_literal_text v s =
-  let neg = v < 0 in
-  let mag = abs v in
-  let p =
-    let rec go i acc = if i <= 0 then acc else go (i - 1) (acc * 10) in
-    go s 1
+    the point [s] digits from the right ([(15, 1)] is ["1.5"]).
+
+    R2 Shared: computed in [Z] so arbitrary-precision scaled values
+    (>63-bit) and large scales format without host-[int] overflow
+    ([abs]/power wraparound). The [int] entry point delegates via
+    [Z.of_int], preserving every existing caller. *)
+let decimal_literal_text_z v s =
+  let scale = max 0 s in
+  let neg = Z.lt v Z.zero in
+  let mag = Z.abs v in
+  let p = Z.pow (Z.of_int 10) scale in
+  let int_part = Z.div mag p in
+  let frac_part = Z.rem mag p in
+  let frac =
+    let raw = Z.to_string frac_part in
+    let pad = scale - String.length raw in
+    if pad > 0 then String.make pad '0' ^ raw else raw
   in
-  Printf.sprintf "%s%d.%0*d" (if neg then "-" else "") (mag / p) s
-    (mag mod p)
+  Printf.sprintf "%s%s.%s" (if neg then "-" else "") (Z.to_string int_part)
+    frac
+
+let decimal_literal_text v s = decimal_literal_text_z (Z.of_int v) s
 
 (** Show operand *)
 let rec show_operand = function

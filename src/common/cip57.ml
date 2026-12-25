@@ -157,7 +157,15 @@ let double_cbor_wrap_hex flat_bytes =
     A trailing [(n)] count is informational for sizing — the on-chain
     type is the underlying primitive regardless of width. *)
 
-let pic_is_digit pic = String.contains pic '9' || String.contains pic 'S'
+(* R2 Non-Midnight PIC: edited-numeric digit positions ([9], [Z],
+   [*]) classify as integer, matching lowering ([parse_pic] counts
+   [Z]/[*] as digit positions). [ZZZ] previously fell through to
+   "bytes" while lowering as [TInt]. [pic_is_alpha] is still checked
+   first in [primitive_schema], so repeat-count digits in [X(29)]
+   never win. *)
+let pic_is_digit pic =
+  String.contains pic '9' || String.contains pic 'S'
+  || String.contains pic 'Z' || String.contains pic '*'
 let pic_is_alpha pic = String.contains pic 'X' || String.contains pic 'A'
 
 let primitive_schema ?title pic =

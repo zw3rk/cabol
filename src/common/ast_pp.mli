@@ -10,6 +10,7 @@ val show_condition : Ast.condition -> string
 (** Pretty-print a condition *)
 
 val decimal_literal_text : int -> int -> string
+val decimal_literal_text_z : Z.t -> int -> string
 val show_operand : Ast.operand -> string
 (** Pretty-print an operand *)
 

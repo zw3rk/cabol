@@ -10,6 +10,16 @@ val fallback_code : string
     [Cabol_cps.Redefines_utils.pic_length]. *)
 val pic_display_length : string -> int
 
+(** Parsed PIC summary: [pic_alpha] is the alphanumeric byte width
+    (insertion characters included), [pic_num] the (integer digits,
+    fraction scale) of a numeric picture. *)
+type pic_info = {
+  pic_alpha : int option;
+  pic_num : (int * int) option;
+}
+
+val parse_pic : string -> pic_info
+
 (** Lower a validated CABOL program to a [Cardano_ir.program].
     Unmapped constructs carry a located [CBL-CIR-FALLBACK]. Validation
     errors retain their original Cardano_ir diagnostics. *)
