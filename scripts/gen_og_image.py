@@ -98,10 +98,15 @@ def main():
     f_small = font("mono", 21)
     f_burst = font("black", 25)
 
-    # masthead: Turbo . CABOL
+    # masthead: Turbo · CABOL (dot vertically centered on cap-height midline)
     d.text((48, 36), "Turbo", font=f_mast, fill=INK, anchor="lt")
     tw = d.textlength("Turbo", font=f_mast)
-    d.ellipse([48 + tw + 12, 96, 48 + tw + 38, 122], fill=HOT, outline=INK, width=3)
+    cb = d.textbbox((48, 36), "CABOL", font=f_mast, anchor="lt")
+    mid_y = round((cb[1] + cb[3]) / 2)
+    dot_cx = round(48 + tw + 26)
+    dot_r = 11
+    d.ellipse([dot_cx - dot_r, mid_y - dot_r, dot_cx + dot_r, mid_y + dot_r],
+              fill=HOT, outline=INK, width=3)
     d.text((48 + tw + 52, 36), "CABOL", font=f_mast, fill=YELLOW, anchor="lt",
            stroke_width=2, stroke_fill=INK)
     # price tag
@@ -138,7 +143,7 @@ def main():
         pts.append((cx + r * math.cos(a), cy + r * math.sin(a)))
     d.polygon(pts, fill=HOT, outline=INK)
     centered(d, cx, cy - 28, "13", font("black", 40), (255, 255, 255))
-    centered(d, cx, cy + 18, "LANGUAGES", font("black", 14), (255, 255, 255))
+    centered(d, cx, cy + 16, "LANGUAGES", font("black", 12), (255, 255, 255))
 
     img.save(OUT, optimize=True)
     print(f"wrote {OUT} {img.size[0]}x{img.size[1]} {OUT.stat().st_size} bytes")
