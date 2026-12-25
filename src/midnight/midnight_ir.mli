@@ -496,6 +496,8 @@ type privacy_env = {
   static_int_values : (string, int) Hashtbl.t;
   static_array_values :
     (string, (int, Cabol_common.Ast.operand) Hashtbl.t) Hashtbl.t;
+  static_array_killed : (string, (int, unit) Hashtbl.t) Hashtbl.t;
+  static_array_unknown : (string, unit) Hashtbl.t;
   assigned_values : (string, unit) Hashtbl.t;
   snapshot_counter : int ref;
   occurs_bindings : occurs_binding list;

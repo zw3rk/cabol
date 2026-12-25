@@ -50,6 +50,7 @@ let rec stmts_always_return ss = List.exists stmt_always_returns ss
 and stmt_always_returns s =
   match s.s_kind with
   | SReturn _ -> true
+  | SBlock ss -> stmts_always_return ss
   | SIf (_, t, Some e) -> stmts_always_return t && stmts_always_return e
   | SSwitch (_, arms, def) ->
       let arms_ok = List.for_all (fun a -> stmts_always_return a.sa_body) arms in
@@ -67,6 +68,8 @@ let rec collect_assigned_local s acc =
       in
       if List.mem base acc then acc else base :: acc
   | SDecl _ | SRequire _ | SReturn _ | SExpr _ | SBreak | SContinue -> acc
+  | SBlock ss ->
+      List.fold_left (fun a s -> collect_assigned_local s a) acc ss
   | SIf (_, t, e) ->
       let acc = List.fold_left (fun a s -> collect_assigned_local s a) acc t in
       (match e with
@@ -764,6 +767,11 @@ and check_stmt ctx env (s : stmt) =
       let ctx' = { ctx with in_for = true } in
       ignore (check_stmts ctx' env' body);
       env
+  | SBlock ss ->
+      (* R2: standalone brace scope — declarations inside do not
+         leak into the enclosing environment. *)
+      ignore (check_stmts ctx env ss);
+      env
 
 and for_in_target _ctx env sp e =
   match e.e_kind with
@@ -846,7 +854,8 @@ let rec collect_calls_stmts ss acc =
            in
            (match def with Some ds -> collect_calls_stmts ds acc | None -> acc)
        | SForIn (_, _, c, body) ->
-           collect_calls_stmts body (collect_calls_expr c acc))
+           collect_calls_stmts body (collect_calls_expr c acc)
+       | SBlock ss -> collect_calls_stmts ss acc)
     acc ss
 
 let check_program (prog : program) : checked =
@@ -986,22 +995,25 @@ let check_program (prog : program) : checked =
             | None -> ())
          v.v_methods)
     validators;
-  (* helpers table (validator-local selectors; first wins per validator) *)
-  let helpers = Hashtbl.create 16 in
-  List.iter
-    (fun v ->
-       List.iter
-         (fun m ->
-            match entry_purpose_of v.v_purpose m with
-            | None ->
-                let sel = selector_of_method m in
-                if Hashtbl.mem helpers sel then
-                  refuse_at "OU-E-SEL" m.m_span
-                    (Printf.sprintf "duplicate helper selector '%s'" sel) [];
-                Hashtbl.replace helpers sel (m, v)
-            | Some _ -> ())
-         v.v_methods)
-    validators;
+  (* helpers tables (validator-local selectors, R2: a helper of one
+     validator is not callable from another — the previous single
+     program-wide table leaked selectors across validators despite
+     the local-scoping comment). *)
+  let helpers_of v =
+    let helpers = Hashtbl.create 16 in
+    List.iter
+      (fun m ->
+        match entry_purpose_of v.v_purpose m with
+        | None ->
+            let sel = selector_of_method m in
+            if Hashtbl.mem helpers sel then
+              refuse_at "OU-E-SEL" m.m_span
+                (Printf.sprintf "duplicate helper selector '%s'" sel) [];
+            Hashtbl.replace helpers sel (m, v)
+        | Some _ -> ())
+      v.v_methods;
+    helpers
+  in
   let purposes_of_validator v =
     let from_explicit =
       match v.v_purpose with
@@ -1023,7 +1035,7 @@ let check_program (prog : program) : checked =
               {
                 types;
                 params = !params;
-                helpers;
+                helpers = helpers_of v;
                 purposes =
                   (match entry_pur with
                    | Some p -> p :: purposes_of_validator v
@@ -1036,6 +1048,19 @@ let check_program (prog : program) : checked =
             in
             let mut_ty = TNamed "Int" in
             ignore mut_ty;
+            (* R2: a method parameter colliding with a script
+               parameter is ambiguous (which binding a use refers
+               to) — diagnose instead of silently shadowing. *)
+            List.iter
+              (fun (_, n, sp) ->
+                if List.exists (fun f -> String.equal f.f_name n) !params then
+                  refuse_at "OU-E-PARAM" sp
+                    (Printf.sprintf
+                       "method parameter '%s' collides with script \
+                        parameter of the same name"
+                       n)
+                    [])
+              m.m_params;
             let env0 =
               (List.map (fun f -> (f.f_name, (f.f_ty, false))) !params)
               @ List.map (fun (ty, n, _sp) -> (n, (ty, false))) m.m_params
@@ -1049,26 +1074,31 @@ let check_program (prog : program) : checked =
                    (selector_of_method m)) [])
          v.v_methods)
     validators;
-  (* helper DAG acyclicity *)
-  let state = Hashtbl.create 16 in
-  let rec visit sel sp =
-    match Hashtbl.find_opt state sel with
-    | Some 2 -> ()
-    | Some 1 ->
-        refuse_at "OU-E-CYCLE" sp
-          (Printf.sprintf "recursive helper call chain through '%s' (helpers must form a DAG)" sel) []
-    | _ ->
-        Hashtbl.replace state sel 1;
-        (match Hashtbl.find_opt helpers sel with
-         | Some (m, _v) ->
-             List.iter
-               (fun callee ->
-                  if Hashtbl.mem helpers callee then visit callee m.m_span)
-               (collect_calls_stmts m.m_body [])
-         | None -> ());
-        Hashtbl.replace state sel 2
-  in
-  Hashtbl.iter (fun sel (m, _v) -> visit sel m.m_span) helpers;
+  (* helper DAG acyclicity (per validator, matching the scoped
+     helper tables above) *)
+  List.iter
+    (fun v ->
+      let helpers = helpers_of v in
+      let state = Hashtbl.create 16 in
+      let rec visit sel sp =
+        match Hashtbl.find_opt state sel with
+        | Some 2 -> ()
+        | Some 1 ->
+            refuse_at "OU-E-CYCLE" sp
+              (Printf.sprintf "recursive helper call chain through '%s' (helpers must form a DAG)" sel) []
+        | _ ->
+            Hashtbl.replace state sel 1;
+            (match Hashtbl.find_opt helpers sel with
+             | Some (m, _v) ->
+                 List.iter
+                   (fun callee ->
+                      if Hashtbl.mem helpers callee then visit callee m.m_span)
+                   (collect_calls_stmts m.m_body [])
+             | None -> ());
+            Hashtbl.replace state sel 2
+      in
+      Hashtbl.iter (fun sel (m, _v) -> visit sel m.m_span) helpers)
+    validators;
   {
     ck_program = prog;
     ck_types = List.rev !type_list;

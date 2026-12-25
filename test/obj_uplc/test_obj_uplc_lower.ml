@@ -766,6 +766,309 @@ let test_wave4b_params_purposes_helpers _ =
     arts.Cabol_backend.Backend_artifacts.uplc_text
     ~data:(mk3g out1 []) ~accept:false
 
+(* R1-5 (0.9.2 remediation): selector whitelist single source, nested
+   break join, TxInfo-helper void path, case-binder shadow restore;
+   R2: duplicate [default:], PosixTime literal decl, PP case binders. *)
+let test_r15_regressions _ =
+  let mkdata red =
+    ctx ~inputs:[ own_input 0 [] ] ~outputs:[] ~sigs:[] ~range:full_range
+      ~redeemer:red ~si:(scriptinfo_spending (uC 0 [ uI 0 ])) ()
+  in
+  (* (a) [tx fee] — implemented TxInfo selector rejected by the old
+     hand-copied whitelist. *)
+  let src_fee =
+    {|@record D { Int v; }
+@opaque R;
+@validator(spending) V
+@implementation V
+- (Bool)validate:(D)datum redeeming:(R)redeemer {
+  TxInfo tx = [self txInfo];
+  require([tx fee] == 1);
+  return true;
+}
+@end
+|}
+  in
+  let arts = compile_src ~path:"r15fee.m" src_fee in
+  check_case ~label:"R1-5a tx fee compiles and reads 1" arts
+    arts.Cabol_backend.Backend_artifacts.uplc_text ~data:(mkdata (uC 0 []))
+    ~accept:true;
+  (* (b) nested break inside an if inside a switch arm: the break
+     must exit the switch with the arm pack, not fall into the
+     if-join continuation. *)
+  let src_break =
+    {|@record D { Int v; }
+@variant Act { Go(Int n) = 0, Stop = 1 }
+@validator(spending) V
+@implementation V
+- (Bool)validate:(D)datum redeeming:(Act)redeemer {
+  Int x = 0;
+  switch (redeemer) {
+    case @Go(Int n):
+      x = n;
+      if (n > 3) {
+        break;
+      }
+      x = 99;
+    case @Stop:
+      x = 7;
+  }
+  return x == 5;
+}
+@end
+|}
+  in
+  let arts = compile_src ~path:"r15break.m" src_break in
+  check_case ~label:"R1-5b nested break exits switch with x=5" arts
+    arts.Cabol_backend.Backend_artifacts.uplc_text
+    ~data:(mkdata (uC 0 [ uI 5 ])) ~accept:true;
+  check_case ~label:"R1-5b nested break skips x=99" arts
+    arts.Cabol_backend.Backend_artifacts.uplc_text
+    ~data:(mkdata (uC 0 [ uI 99 ])) ~accept:false;
+  check_case ~label:"R1-5b small n falls through if to x=99" arts
+    arts.Cabol_backend.Backend_artifacts.uplc_text
+    ~data:(mkdata (uC 0 [ uI 2 ])) ~accept:false;
+  (* (c) TxInfo-returning helper takes the value path, not void. *)
+  let src_helper =
+    {|@record D { Int v; }
+@opaque R;
+@validator(spending) V
+@implementation V
+- (TxInfo)info {
+  return [self txInfo];
+}
+- (Bool)validate:(D)datum redeeming:(R)redeemer {
+  TxInfo tx = [self info];
+  require([tx fee] == 1);
+  return true;
+}
+@end
+|}
+  in
+  let arts = compile_src ~path:"r15helper.m" src_helper in
+  check_case ~label:"R1-5c TxInfo helper returns value" arts
+    arts.Cabol_backend.Backend_artifacts.uplc_text ~data:(mkdata (uC 0 []))
+    ~accept:true;
+  (* (d) case binder shadow: outer [n] restored after switch. *)
+  let src_shadow =
+    {|@record D { Int v; }
+@variant Act { Go(Int n) = 0, Stop = 1 }
+@validator(spending) V
+@implementation V
+- (Bool)validate:(D)datum redeeming:(Act)redeemer {
+  Int n = 100;
+  switch (redeemer) {
+    case @Go(Int n):
+      require(n == 5);
+    case @Stop:
+  }
+  return n == 100;
+}
+@end
+|}
+  in
+  let arts = compile_src ~path:"r15shadow.m" src_shadow in
+  check_case ~label:"R1-5d outer n restored after switch" arts
+    arts.Cabol_backend.Backend_artifacts.uplc_text
+    ~data:(mkdata (uC 0 [ uI 5 ])) ~accept:true;
+  check_case ~label:"R1-5d binder required inside arm" arts
+    arts.Cabol_backend.Backend_artifacts.uplc_text
+    ~data:(mkdata (uC 0 [ uI 7 ])) ~accept:false
+
+let test_r2_objuplc_cells _ =
+  (* Duplicate [default:] is refused at parse. *)
+  let src_dup =
+    {|@variant Act { Go = 0, Stop = 1 }
+@validator(spending) V
+@implementation V
+- (Bool)validate:(Int)datum redeeming:(Act)redeemer {
+  switch (redeemer) {
+    case @Go:
+      return true;
+    default:
+      return false;
+    default:
+      return true;
+  }
+}
+@end
+|}
+  in
+  (match O.parse_source ~path:"dupdefault.m" src_dup with
+   | Ok _ -> assert_failure "duplicate default: must be refused"
+   | Error ds ->
+       assert_bool "duplicate default diagnosed"
+         (List.exists
+            (fun d -> includes (D.to_string d) "duplicate")
+            ds));
+  (* PP preserves case binders. *)
+  let src_pp =
+    {|@variant Act { Go(Int n, Pkh who) = 0, Stop = 1 }
+@validator(spending) V
+@implementation V
+- (Bool)validate:(Int)datum redeeming:(Act)redeemer {
+  switch (redeemer) {
+    case @Go(Int n, Pkh who):
+      return n == 5;
+    case @Stop:
+      return false;
+  }
+}
+@end
+|}
+  in
+  (match O.parse_source ~path:"ppbinders.m" src_pp with
+   | Error ds ->
+       assert_failure (String.concat "; " (List.map D.to_string ds))
+   | Ok prog ->
+       let text = O.Pp.program_to_string prog in
+       assert_bool "PP keeps case binders"
+         (includes text "case @Go(Int n, Pkh who):"));
+  (* PosixTime declaration from an integer literal compiles. *)
+  let src_posix =
+    {|@opaque R;
+@validator(spending) V
+@implementation V
+- (Bool)validate:(Int)datum redeeming:(R)redeemer {
+  PosixTime t = 0;
+  require(t == 0);
+  return true;
+}
+@end
+|}
+  in
+  let arts = compile_src ~path:"r2posix.m" src_posix in
+  let data =
+    ctx ~inputs:[ own_input 0 [] ] ~outputs:[] ~sigs:[] ~range:full_range
+      ~redeemer:(uC 0 []) ~si:(scriptinfo_spending (uI 0)) ()
+  in
+  check_case ~label:"R2 PosixTime t = 0 compiles and accepts" arts
+    arts.Cabol_backend.Backend_artifacts.uplc_text ~data ~accept:true;
+  (* Option literals [@Some]/[@None] compile (TVariant wire). *)
+  let src_opt =
+    {|@validator(spending) V
+@implementation V
+- (Bool)validate:(Int)datum redeeming:(Int)redeemer {
+  Option<Int> x = @None;
+  Option<Int> y = @Some(3);
+  return datum == 0;
+}
+@end
+|}
+  in
+  let arts = compile_src ~path:"r2opt.m" src_opt in
+  let data_opt =
+    ctx ~inputs:[ own_input 0 [] ] ~outputs:[] ~sigs:[] ~range:full_range
+      ~redeemer:(uI 0) ~si:(scriptinfo_spending (uI 0)) ()
+  in
+  check_case ~label:"R2 Option literals compile and evaluate" arts
+    arts.Cabol_backend.Backend_artifacts.uplc_text ~data:data_opt
+    ~accept:true;
+  (* Standalone brace scope: inner declaration does not leak. *)
+  let src_block =
+    {|@validator(spending) V
+@implementation V
+- (Bool)validate:(Int)datum redeeming:(Int)redeemer {
+  Int x = 1;
+  {
+    Int x = 2;
+    require(x == 2);
+  }
+  return x == 1;
+}
+@end
+|}
+  in
+  let arts = compile_src ~path:"r2block.m" src_block in
+  check_case ~label:"R2 standalone brace scopes declarations" arts
+    arts.Cabol_backend.Backend_artifacts.uplc_text ~data:data_opt
+    ~accept:true;
+  (* Helper selectors are validator-local: cross-validator call
+     refuses in the checker. *)
+  let src_cross =
+    {|@validator(spending) A
+@implementation A
+- (Int)secretFor:(Int)v {
+  return v + 1;
+}
+- (Bool)validate:(Int)datum redeeming:(Int)redeemer {
+  return [self secretFor:datum] == 4;
+}
+@end
+@validator(minting) B
+@implementation B
+- (Bool)policy:(Int)redeemer {
+  return [self secretFor:1] == 2;
+}
+@end
+|}
+  in
+  (match O.check_source ~path:"crosshelper.m" src_cross with
+   | _, Some _ -> assert_failure "cross-validator helper call must refuse"
+   | ds, None ->
+       assert_bool "cross-validator helper call refused"
+         (List.exists
+            (fun d -> includes (D.to_string d) "unknown selector") ds));
+  (* Bytes-like coercion: a hex literal (TBytes wire) bound to a Pkh
+     declaration (THash28 wire) compiles and keeps the length check. *)
+  let ben_hex =
+    "070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3"
+  in
+  let src_pkh =
+    Printf.sprintf
+      {|@validator(spending) V
+@implementation V
+- (Bool)validate:(Int)datum redeeming:(Int)redeemer {
+  TxInfo tx = [self txInfo];
+  Pkh p = 0x%s;
+  require([tx isSignedBy:p]);
+  return true;
+}
+@end
+|}
+      ben_hex
+  in
+  let arts = compile_src ~path:"r2pkh.m" src_pkh in
+  let signed_data =
+    ctx ~inputs:[ own_input 0 [] ] ~outputs:[]
+      ~sigs:[ bytes_of_hex ben_hex ] ~range:full_range
+      ~redeemer:(uI 0) ~si:(scriptinfo_spending (uI 0)) ()
+  in
+  check_case ~label:"R2 Pkh decl from hex literal compiles and accepts"
+    arts arts.Cabol_backend.Backend_artifacts.uplc_text ~data:signed_data
+    ~accept:true;
+  let src_pkh_short =
+    {|@validator(spending) V
+@implementation V
+- (Bool)validate:(Int)datum redeeming:(Int)redeemer {
+  Pkh p = 0xabcd;
+  return true;
+}
+@end
+|}
+  in
+  let arts = compile_src ~path:"r2pkhshort.m" src_pkh_short in
+  check_case ~label:"R2 short Pkh literal still length-rejected" arts
+    arts.Cabol_backend.Backend_artifacts.uplc_text ~data:data_opt
+    ~accept:false;
+  (* Method parameter colliding with a script parameter refuses. *)
+  let src_collide =
+    {|@params { Int owner; }
+@validator(spending) V
+@implementation V
+- (Bool)validate:(Int)owner redeeming:(Int)redeemer {
+  return owner == 1;
+}
+@end
+|}
+  in
+  (match O.check_source ~path:"collide.m" src_collide with
+   | _, Some _ -> assert_failure "param collision must refuse"
+   | ds, None ->
+       assert_bool "param collision diagnosed"
+         (List.exists
+            (fun d -> includes (D.to_string d) "collides") ds))
+
 let suite =
   "obj_uplc_lower" >::: [
     "compile all" >:: test_compile_all;
@@ -779,6 +1082,8 @@ let suite =
     "CLI smoke" >:: test_cli;
     "W4B branch scope + break" >:: test_wave4b_branch_scope_break;
     "W4B params/purposes/helpers/singleton" >:: test_wave4b_params_purposes_helpers;
+    "R1-5 regressions" >:: test_r15_regressions;
+    "R2 obj-uplc cells" >:: test_r2_objuplc_cells;
   ]
 
 let () = run_test_tt_main suite

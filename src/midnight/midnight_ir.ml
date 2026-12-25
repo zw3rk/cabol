@@ -2135,6 +2135,18 @@ type privacy_env = {
   static_values : (string, string) Hashtbl.t;
   static_int_values : (string, int) Hashtbl.t;
   static_array_values : (string, (int, operand) Hashtbl.t) Hashtbl.t;
+  (* OCCURS indices whose static value is explicitly unknown/killed
+     (a branch join disagreed, or the whole array was cleared by a
+     non-static assignment). Distinct from absence: absence means
+     "never statically assigned, declaration VALUE default applies";
+     killed means "assigned on some path, value unknown here", so
+     readers must NOT fall back to the declaration default. *)
+  static_array_killed : (string, (int, unit) Hashtbl.t) Hashtbl.t;
+  (* Names whose whole static array was cleared (non-static whole-array
+     assignment / privacy marking): every index is unknown unless a
+     later per-index install re-establishes it (installs are checked
+     first by readers, so this set need not be cleared per index). *)
+  static_array_unknown : (string, unit) Hashtbl.t;
   assigned_values : (string, unit) Hashtbl.t;
   snapshot_counter : int ref;
   occurs_bindings : occurs_binding list;
@@ -2152,6 +2164,8 @@ let create_privacy_env declarations occurs_bindings =
   let static_values = Hashtbl.create 32 in
   let static_int_values = Hashtbl.create 32 in
   let static_array_values = Hashtbl.create 16 in
+  let static_array_killed = Hashtbl.create 16 in
+  let static_array_unknown = Hashtbl.create 16 in
   let assigned_values = Hashtbl.create 32 in
   let snapshot_counter = ref 0 in
   let loop_temps = ref [] in
@@ -2208,6 +2222,8 @@ let create_privacy_env declarations occurs_bindings =
     static_values;
     static_int_values;
     static_array_values;
+    static_array_killed;
+    static_array_unknown;
     assigned_values;
     snapshot_counter;
     occurs_bindings;
@@ -2215,7 +2231,33 @@ let create_privacy_env declarations occurs_bindings =
   }
 
 let clear_static_array_values env compact_name =
-  Hashtbl.remove env.static_array_values compact_name
+  Hashtbl.remove env.static_array_values compact_name;
+  Hashtbl.replace env.static_array_unknown compact_name ()
+
+let mark_static_array_killed env compact_name index =
+  let killed =
+    match Hashtbl.find_opt env.static_array_killed compact_name with
+    | Some killed -> killed
+    | None ->
+        let killed = Hashtbl.create 8 in
+        Hashtbl.replace env.static_array_killed compact_name killed;
+        killed
+  in
+  Hashtbl.replace killed index ()
+
+let static_array_index_killed env compact_name index =
+  match Hashtbl.find_opt env.static_array_killed compact_name with
+  | Some killed -> Hashtbl.mem killed index
+  | None -> false
+
+let clear_static_array_killed env compact_name index =
+  match Hashtbl.find_opt env.static_array_killed compact_name with
+  | Some killed -> Hashtbl.remove killed index
+  | None -> ()
+
+let static_array_index_unknown env compact_name index =
+  Hashtbl.mem env.static_array_unknown compact_name
+  || static_array_index_killed env compact_name index
 
 (* Branch snapshot/merge for static state (Wave 1B D1): a MOVE inside
    one conditional branch must never leak its static constant into the
@@ -2229,6 +2271,8 @@ type env_snapshot = {
   snap_static : (string * string) list;
   snap_int : (string * int) list;
   snap_array : (string * (int * operand) list) list;
+  snap_killed_array : (string * int) list;
+  snap_unknown_array : string list;
   snap_assigned : string list;
 }
 
@@ -2243,6 +2287,13 @@ let snapshot_env env =
         (fun k values acc ->
           (k, Hashtbl.fold (fun i v acc -> (i, v) :: acc) values []) :: acc)
         env.static_array_values [];
+    snap_killed_array =
+      Hashtbl.fold
+        (fun k killed acc ->
+          Hashtbl.fold (fun i _ acc -> (k, i) :: acc) killed acc)
+        env.static_array_killed [];
+    snap_unknown_array =
+      Hashtbl.fold (fun k _ acc -> k :: acc) env.static_array_unknown [];
     snap_assigned =
       Hashtbl.fold (fun k _ acc -> k :: acc) env.assigned_values [];
   }
@@ -2261,6 +2312,14 @@ let restore_env_snapshot env snap =
       List.iter (fun (i, v) -> Hashtbl.replace values i v) entries;
       Hashtbl.replace env.static_array_values k values)
     snap.snap_array;
+  Hashtbl.clear env.static_array_killed;
+  List.iter
+    (fun (k, i) -> mark_static_array_killed env k i)
+    snap.snap_killed_array;
+  Hashtbl.clear env.static_array_unknown;
+  List.iter
+    (fun k -> Hashtbl.replace env.static_array_unknown k ())
+    snap.snap_unknown_array;
   Hashtbl.clear env.assigned_values;
   List.iter (fun k -> Hashtbl.replace env.assigned_values k ()) snap.snap_assigned
 
@@ -2273,23 +2332,64 @@ let merge_env_snapshots env a b =
         | _ -> None)
       xs
   in
-  let merge_array =
-    List.filter_map
-      (fun (name, entries) ->
-        match List.assoc_opt name b.snap_array with
-        | None -> None
-        | Some other_entries ->
-            let kept =
-              List.filter
-                (fun (i, v) ->
-                  match List.assoc_opt i other_entries with
-                  | Some v' -> v = v'
-                  | None -> false)
-                entries
-            in
-            if kept = [] then None else Some (name, kept))
-      a.snap_array
+  (* An OCCURS index survives the join only when both sides hold the
+     same override and neither side killed it. Every other index that
+     appears on either side (disagreement, one-sided assignment, or a
+     killed mark) joins as killed/unknown — never as absence, which
+     readers would misread as the declaration VALUE default. *)
+  let killed_of snap =
+    List.map (fun (k, i) -> (k, i)) snap.snap_killed_array
   in
+  let merge_array_and_killed =
+    let names =
+      List.sort_uniq String.compare
+        (List.map fst a.snap_array @ List.map fst b.snap_array
+         @ List.map fst a.snap_killed_array
+         @ List.map fst b.snap_killed_array)
+    in
+    let killed_in snap name =
+      List.filter_map
+        (fun (k, i) -> if String.equal k name then Some i else None)
+        snap.snap_killed_array
+    in
+    List.fold_left
+      (fun (arr_acc, killed_acc) name ->
+        let a_entries =
+          Option.value (List.assoc_opt name a.snap_array) ~default:[]
+        in
+        let b_entries =
+          Option.value (List.assoc_opt name b.snap_array) ~default:[]
+        in
+        let a_killed = killed_in a name and b_killed = killed_in b name in
+        let indices =
+          List.sort_uniq compare
+            (List.map fst a_entries @ List.map fst b_entries
+             @ a_killed @ b_killed)
+        in
+        let kept =
+          List.filter_map
+            (fun i ->
+              if List.mem i a_killed || List.mem i b_killed then None
+              else
+                match
+                  (List.assoc_opt i a_entries, List.assoc_opt i b_entries)
+                with
+                | Some v, Some v' when v = v' -> Some (i, v)
+                | _ -> None)
+            indices
+        in
+        let killed =
+          List.filter
+            (fun i -> not (List.exists (fun (j, _) -> j = i) kept))
+            indices
+        in
+        ( (if kept = [] then arr_acc else (name, kept) :: arr_acc),
+          killed_acc @ List.map (fun i -> (name, i)) killed ))
+      ([], killed_of a @ killed_of b |> List.sort_uniq compare)
+      names
+  in
+  let merge_array, merge_killed_raw = merge_array_and_killed in
+  let merge_killed = List.sort_uniq compare merge_killed_raw in
   restore_env_snapshot env
     {
       snap_private =
@@ -2297,6 +2397,10 @@ let merge_env_snapshots env a b =
       snap_static = agree_list String.equal a.snap_static b.snap_static;
       snap_int = agree_list Int.equal a.snap_int b.snap_int;
       snap_array = merge_array;
+      snap_killed_array = merge_killed;
+      snap_unknown_array =
+        List.sort_uniq String.compare
+          (a.snap_unknown_array @ b.snap_unknown_array);
       snap_assigned =
         List.sort_uniq String.compare (a.snap_assigned @ b.snap_assigned);
     }
@@ -3056,12 +3160,16 @@ let static_arithmetic_update_effect declarations loc bindings operator source ta
       int_of_operand declarations bindings source.node )
   with
   | Some id, Some target_value, Some source_value ->
-      let value =
-        match operator with
-        | `Add -> target_value + source_value
-        | `Subtract -> target_value - source_value
-      in
-      StaticBindings (set_int_binding bindings id value)
+      let fold_operator = match operator with `Add -> Add | `Subtract -> Subtract in
+      (match fold_int_arithmetic fold_operator target_value source_value with
+       | Some value -> StaticBindings (set_int_binding bindings id value)
+       | None ->
+           StaticDiagnostics
+             [
+               perform_static_until_diagnostic loc
+                 "static arithmetic overflow: folded value is outside \
+                  the OCaml int range";
+             ])
   | None, _, _ ->
       StaticDiagnostics
         [
@@ -3420,7 +3528,16 @@ let perform_varying_values declarations conditions initial_bindings loc varying 
         | Some false when remaining = 0 ->
             PerformDiagnostics
               [ perform_unroll_limit_diagnostic loc max_perform_unroll ]
-        | Some false -> loop (current :: acc) (current + step) (remaining - 1)
+        | Some false -> (
+            match fold_int_arithmetic Add current step with
+            | Some next -> loop (current :: acc) next (remaining - 1)
+            | None ->
+                PerformDiagnostics
+                  [
+                    perform_static_varying_diagnostic loc
+                      "PERFORM VARYING counter overflow: folded value is \
+                       outside the OCaml int range";
+                  ])
       in
       loop [] start max_perform_unroll
 
@@ -3676,7 +3793,9 @@ let dynamic_loop_repeated_value_of_decl (decl : declaration) =
 let dynamic_loop_occurs_value env (decl : declaration) index =
   match dynamic_loop_static_array_override env decl index with
   | Some value -> Some value
-  | None -> dynamic_loop_repeated_value_of_decl decl
+  | None ->
+      if static_array_index_unknown env decl.compact_name index then None
+      else dynamic_loop_repeated_value_of_decl decl
 
 let dynamic_loop_occurs_values env (decl : declaration) binding =
   let rec collect index acc =
@@ -6805,8 +6924,13 @@ let lower_dynamic_loop_inspect_tallying loop_diagnostic env declarations loc
     | Some values -> (
         match Hashtbl.find_opt values index with
         | Some value -> Some value
-        | None -> repeated_value_of_decl decl)
-    | None -> repeated_value_of_decl decl
+        | None ->
+            if static_array_index_unknown env decl.compact_name index then
+              None
+            else repeated_value_of_decl decl)
+    | None ->
+        if static_array_index_unknown env decl.compact_name index then None
+        else repeated_value_of_decl decl
   in
   let occurs_values_for_decl (decl : declaration) binding =
     let rec collect index acc =
@@ -8650,13 +8774,26 @@ let lower_dynamic_perform_varying env declarations conditions loc varying from b
                           @ body_result.body_stmts,
                           acc_diags @ set_diags @ body_result.body_diags )
                       else
-                        build
-                          (acc_stmts @ set_stmts
-                         @ until_read.dynamic_operand_guards @ active_stmts
-                         @ body_result.body_stmts)
-                          (acc_diags @ set_diags @ body_result.body_diags)
-                          next_bindings body_result.active_after
-                          (current + step) (remaining - 1)
+                        (match fold_int_arithmetic Add current step with
+                         | Some next_current ->
+                             build
+                               (acc_stmts @ set_stmts
+                              @ until_read.dynamic_operand_guards @ active_stmts
+                              @ body_result.body_stmts)
+                               (acc_diags @ set_diags @ body_result.body_diags)
+                               next_bindings body_result.active_after next_current
+                               (remaining - 1)
+                         | None ->
+                             ( acc_stmts @ set_stmts
+                               @ until_read.dynamic_operand_guards @ active_stmts
+                               @ body_result.body_stmts,
+                               acc_diags @ set_diags @ body_result.body_diags
+                               @ [
+                                   perform_static_varying_diagnostic loc
+                                     "PERFORM VARYING counter overflow: \
+                                      folded value is outside the OCaml \
+                                      int range";
+                                 ] ))
             in
             let initial_active = expression "PERFORM active" "true" in
             let stmts, diags =
@@ -8793,6 +8930,7 @@ let static_array_override env (decl : declaration) index =
   | Some values -> Hashtbl.find_opt values index
 
 let install_static_array_value env (decl : declaration) index value =
+  clear_static_array_killed env decl.compact_name index;
   let values =
     match Hashtbl.find_opt env.static_array_values decl.compact_name with
     | Some values -> values
@@ -8811,7 +8949,10 @@ let rec static_occurs_value_of_decl_access env declarations (decl : declaration)
       | Some index when index >= 1 && index <= binding.occurs_count -> (
           match static_array_override env decl index with
           | Some value -> Some value
-          | None -> static_repeated_value_of_decl decl)
+          | None ->
+              if static_array_index_unknown env decl.compact_name index then
+                None
+              else static_repeated_value_of_decl decl)
       | _ -> None)
   | _ -> None
 
@@ -9998,10 +10139,22 @@ let lower_static_occurs_arithmetic_update_for_decl env declarations loc
                   static_integer_of_operand_now env declarations source_operand.node,
                   operator )
               with
-              | Some target_value, Some source_value, "+" ->
-                  `Value (OpInteger (target_value + source_value))
-              | Some target_value, Some source_value, "-" ->
-                  `Value (OpInteger (target_value - source_value))
+              | Some target_value, Some source_value, "+" -> (
+                  match fold_int_arithmetic Add target_value source_value with
+                  | Some value -> `Value (OpInteger value)
+                  | None ->
+                      `Value_error
+                        "static arithmetic overflow: folded value is \
+                         outside the OCaml int range")
+              | Some target_value, Some source_value, "-" -> (
+                  match
+                    fold_int_arithmetic Subtract target_value source_value
+                  with
+                  | Some value -> `Value (OpInteger value)
+                  | None ->
+                      `Value_error
+                        "static arithmetic overflow: folded value is \
+                         outside the OCaml int range")
               | None, _, _ ->
                   `Value_error
                     "the target occurrence does not have a static integer value"
@@ -13370,9 +13523,9 @@ let lower_arithmetic_update env declarations loc operator
           operator )
       with
       | Some target_value, Some source_value, "+" ->
-          Some (target_value + source_value)
+          fold_int_arithmetic Add target_value source_value
       | Some target_value, Some source_value, "-" ->
-          Some (target_value - source_value)
+          fold_int_arithmetic Subtract target_value source_value
       | _ -> None
   in
   let assignment_source =
@@ -14571,13 +14724,20 @@ and lower_search_when_clauses env declarations conditions paragraphs active loc
       let condition_private =
         condition_is_private env declarations conditions condition
       in
+      (* Same snapshot/merge discipline as IF/EVALUATE/MATCHING: a MOVE
+         inside a WHEN arm must not leak into the sibling/continuation
+         lowering or resurrect post-SEARCH as a known constant. *)
+      let pre_branch = snapshot_env env in
       let then_body, then_diags =
         lower_statements env declarations conditions paragraphs active body
       in
+      let then_snapshot = snapshot_env env in
+      restore_env_snapshot env pre_branch;
       let else_body, else_diags =
         lower_search_when_clauses env declarations conditions paragraphs active loc
           rest continuation
       in
+      merge_env_snapshots env then_snapshot (snapshot_env env);
       let lowered =
         [
           If
@@ -14631,9 +14791,17 @@ and lower_search_unrolled env declarations conditions paragraphs active loc tabl
       else
         let at_end = replace_search_statements ctx false at_end in
       let rec build index =
-        if index > binding.occurs_count then
-          lower_statements env declarations conditions paragraphs active at_end
-        else
+        if index > binding.occurs_count then begin
+          (* AT END runs only when no WHEN arm matched: its static
+             effects join as unknown against the pre-AT-END state. *)
+          let pre_at_end = snapshot_env env in
+          let result =
+            lower_statements env declarations conditions paragraphs active at_end
+          in
+          let post_at_end = snapshot_env env in
+          merge_env_snapshots env post_at_end pre_at_end;
+          result
+        end else
           let branch_ctx =
             {
               ctx with
@@ -14646,7 +14814,13 @@ and lower_search_unrolled env declarations conditions paragraphs active loc tabl
                    ( replace_search_condition branch_ctx true condition,
                      replace_search_statements branch_ctx true body ))
           in
+          (* The continuation (later indices) is lowered first; isolate
+             its static effects and join them as may-run against the
+             pre-index state and the current arm's effects. *)
+          let pre_index = snapshot_env env in
           let continuation = build (index + 1) in
+          let continuation_snapshot = snapshot_env env in
+          restore_env_snapshot env pre_index;
           let index_stmts, index_diags =
             lower_assignment env declarations loc (OpInteger index)
               (OpIdentifier index_name) false
@@ -14655,6 +14829,8 @@ and lower_search_unrolled env declarations conditions paragraphs active loc tabl
             lower_search_when_clauses env declarations conditions paragraphs active
               loc branch_when_clauses continuation
           in
+          let post_arm_snapshot = snapshot_env env in
+          merge_env_snapshots env continuation_snapshot post_arm_snapshot;
           (index_stmts @ test_stmts, index_diags @ test_diags)
       in
       build 1

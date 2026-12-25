@@ -104,8 +104,10 @@ let check_range what low high v =
    covers 0, 1, 255, 256, 257, 513). Only a negative count — impossible
    for the u32 upstream — is rejected here. (Wave 1B D5, Owner 3A.) *)
 let check_noop_count count =
-  if count < 0 then
-    invalid "transcript: noop %d is out of range (negative count)" count
+  (* Upstream [n] is a u32: reject negatives and anything above
+     [u32::MAX] instead of materializing unbounded zero lists. *)
+  if count < 0 || count > 4294967295 then
+    invalid "transcript: noop %d is out of u32 range" count
 
 (* Key::Stack is -1 in the selected scalar field (upstream ops.rs). *)
 let path_entry_fields = function
@@ -139,6 +141,15 @@ let encode_op = function
      writes n zeros in chunks; field_size = n). *)
   | Noop n ->
       check_noop_count n;
+      (* Never materialize a giant zero list: counts above the v9
+         MAX_CALL_PUBLIC_INPUTS backstop (65536) are refused here so
+         every [encode] caller fails cleanly instead of exhausting
+         memory on input such as [{"noop":4000000000}]. *)
+      if n > 65536 then
+        invalid
+          "transcript: call has %d public inputs, exceeding ledger-v9 \
+           MAX_CALL_PUBLIC_INPUTS=65536 (TooManyPublicInputs)"
+          n;
       List.init n (fun _ -> Z.zero)
 
 let encode ops = List.concat_map encode_op ops
@@ -414,7 +425,21 @@ let json_op json =
    public_inputs_len is the field count of the encoded program. *)
 let max_call_public_inputs = 65536
 
-let public_inputs_len ops = List.length (encode ops)
+(* Field count computed arithmetically: a [Noop n] contributes [n]
+   without materializing [n] zeros, so the backstop below can refuse
+   oversized inputs before any [List.init] runs. Non-Noop ops encode
+   to small vectors and are counted by encoding. *)
+let op_field_count = function
+  | Noop n ->
+      check_noop_count n;
+      Z.of_int n
+  | op -> Z.of_int (List.length (encode_op op))
+
+let public_inputs_len ops =
+  let total =
+    List.fold_left (fun acc op -> Z.add acc (op_field_count op)) Z.zero ops
+  in
+  if Z.compare total (Z.of_int max_int) > 0 then max_int else Z.to_int total
 
 let check_public_inputs_limit ops =
   let n = public_inputs_len ops in

@@ -2660,9 +2660,16 @@ let test_toolchain_ir_major_v9_profile _ =
 
 (* The production replay path threads ~ledger_v9 into
    replay_map_lookup_evidence_validation (backend.ml calls the official
-   replay-input validator with ~ledger_v9): a non-canonical transcript key
-   parses on the default v2/v8 line but is rejected in v9 mode, and the
+   replay-input validator with ~ledger_v9): an overwide transcript key
+   (32 bytes where the v9 field width admits at most 31, all 0xff) parses
+   on the default v2/v8 line but is rejected in v9 mode, and the
    ledger-9.1.0.x era selection is what the compile route uses to arm it.
+   This fixture tests overwide width, not non-canonical encoding: its
+   bytes are minimal for their magnitude, so the whole-magnitude minimal
+   leaf check cannot distinguish it — only the width bound rejects it.
+   (For magnitudes of at most 31 bytes the whole-magnitude minimal leaf
+   coincides with the per-byte gathered leaf, so that comparison is
+   inert at field widths; it only bites above 31 bytes.)
    The fixtures are read from disk with zero temp-file writes, so this
    exercises the formerly broken production call site even in a
    read-only sandbox. *)
@@ -2671,7 +2678,7 @@ let test_production_replay_ledger_v9 _ =
   let module O = Cabol_midnight.Official_external_contract in
   let replay_path =
     project_file
-      "test/midnight_product/fixtures/replay-v9-noncanonical-map-key.json"
+      "test/midnight_product/fixtures/replay-v9-overwide-map-key.json"
   in
   let abi_path =
     project_file "test/midnight_product/fixtures/replay-v9-abi.json"
@@ -2699,7 +2706,7 @@ let test_production_replay_ledger_v9 _ =
   let v9 = run ~ledger_v9:true in
   assert_equal ~msg:"v9 replay input is invalid" false
     v9.B.replay_input_valid;
-  assert_bool "v9 rejects the non-canonical key on the production replay path"
+  assert_bool "v9 rejects the overwide key on the production replay path"
     (has_code "official-proof-runner-replay-transcript-ops-malformed"
        v9.B.replay_input_failures);
   let v2 = run ~ledger_v9:false in
@@ -3376,7 +3383,139 @@ let test_wave1b_noop_encoding _ =
   | _ -> assert_failure "noop 0 accepted in v9");
   (match T.of_json ~ledger_v9:true (noop_json (-1)) with
   | Error _ -> ()
-  | Ok _ -> assert_failure "noop -1 rejected")
+  | Ok _ -> assert_failure "noop -1 rejected");
+  (* R1-7 DoS gate: a 4e9 noop must fail cleanly (arithmetic length,
+     no materialization), never OOM. *)
+  assert_equal ~msg:"public_inputs_len is arithmetic for giant noop"
+    4000000000 (T.public_inputs_len [ T.Noop 4000000000 ]);
+  assert_invalid_arg ~msg:"giant noop encode refused"
+    (fun () -> ignore (T.encode [ T.Noop 4000000000 ]));
+  assert_invalid_arg ~msg:"giant noop v9 validation refused"
+    (fun () -> T.validate_transcript_for_ledger_v9 [ T.Noop 4000000000 ]);
+  assert_invalid_arg ~msg:"noop above u32 refused"
+    (fun () -> T.check_noop_count 4294967296)
+
+(* R1-2/R1-3 (0.9.2 remediation): OCCURS join must not resurrect the
+   declaration VALUE default, SEARCH must snapshot/merge like IF, and
+   ADD/SUBTRACT must fold through fold_int_arithmetic (Z + range). *)
+let r12_program stmts =
+  Printf.sprintf
+    {|IDENTIFICATION DIVISION.
+CONTRACT-ID. R12-PROBE.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 EX PIC 9(4) VALUE 7.
+01 WHY PIC 9(4) VALUE 0.
+01 IDX PIC 9(4) VALUE 0.
+01 TBL.
+   05 NUMS PIC 9(4) OCCURS 3 TIMES VALUE 9.
+
+LINKAGE SECTION.
+01 RUN-INPUTS.
+   05 COND-FLAG PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING COND-FLAG.
+    %s
+    GOBACK RETURNING WHY.
+
+END CONTRACT R12-PROBE.
+|} stmts
+
+let r12_ir stmts =
+  let program = parse_source ~filename:"r12.cabol" (r12_program stmts) in
+  Cabol_midnight.Midnight_ir.lower_program program
+
+let test_r12_occurs_join _ =
+  (* MOVE inside IF must not resurrect declaration VALUE 9 post-IF. *)
+  let ir =
+    r12_ir
+      {|    IF COND-FLAG = 1
+        MOVE 1 TO NUMS(1)
+    END-IF
+    COMPUTE WHY = NUMS(1) + 0|}
+  in
+  let compact = wave1b_assign_source_compact ir "why" in
+  assert_bool
+    (Printf.sprintf "post-IF OCCURS read must not fold to declaration 9 \
+       (got %s)" compact)
+    (not (String.equal compact "9"));
+  assert_bool ("post-IF OCCURS read stays runtime (got " ^ compact ^ ")")
+    (wave1b_contains compact "nums");
+  (* Straight-line MOVE still folds. *)
+  let ir =
+    r12_ir
+      {|    MOVE 1 TO NUMS(1)
+    COMPUTE WHY = NUMS(1) + 0|}
+  in
+  assert_equal ~msg:"straight-line OCCURS MOVE folds" "1"
+    (wave1b_assign_source_compact ir "why")
+
+let test_r12_search_arm _ =
+  (* SEARCH arm MOVE must not leak a static constant past END-SEARCH. *)
+  let ir =
+    r12_ir
+      {|    SEARCH NUMS VARYING IDX
+        AT END
+            MOVE 5 TO EX
+        WHEN NUMS(IDX) = 6
+            MOVE 99 TO EX
+    END-SEARCH
+    COMPUTE WHY = EX + 1|}
+  in
+  let compact = wave1b_assign_source_compact ir "why" in
+  assert_bool
+    (Printf.sprintf "SEARCH arm MOVE must not fold post-SEARCH (got %s)"
+       compact)
+    (not (String.equal compact "100") && not (String.equal compact "6"));
+  assert_bool ("post-SEARCH read stays runtime (got " ^ compact ^ ")")
+    (wave1b_contains compact "ex")
+
+let test_r13_add_subtract_overflow _ =
+  (* Exact reported trigger: ADD 1 TO a max_int VALUE folds through Z
+     and defers to the checked runtime op instead of wrapping. *)
+  let ir =
+    wave1b_ir
+      {|    MOVE 4611686018427387903 TO EX
+    ADD 1 TO EX
+    COMPUTE WHY = EX + 0|}
+  in
+  assert_equal ~msg:"ADD overflow lowers without diagnostics" []
+    (List.map
+       (fun (d : Cabol_midnight.Midnight_ir.diagnostic) ->
+         d.Cabol_midnight.Midnight_ir.code)
+       ir.Cabol_midnight.Midnight_ir.diagnostics);
+  let compact = wave1b_assign_source_compact ir "why" in
+  assert_bool
+    (Printf.sprintf "ADD max_int+1 must not wrap (got %s)" compact)
+    (not (String.equal compact (string_of_int (-4611686018427387904))));
+  assert_bool ("ADD overflow defers to runtime (got " ^ compact ^ ")")
+    (wave1b_contains compact "ex"
+     || wave1b_contains compact "4611686018427387903");
+  (* SUBTRACT in-range negative result folds exactly like the COMPUTE
+     equivalent (Z fold, no wrap): parity, not refusal. *)
+  let ir =
+    wave1b_ir
+      {|    MOVE 0 TO EX
+    SUBTRACT 1 FROM EX
+    COMPUTE WHY = EX + 0|}
+  in
+  assert_equal ~msg:"SUBTRACT 0-1 parity with COMPUTE" "-1"
+    (wave1b_assign_source_compact ir "why");
+  (* In-range ADD still folds (parity with COMPUTE). *)
+  let ir =
+    wave1b_ir
+      {|    MOVE 41 TO EX
+    ADD 1 TO EX
+    COMPUTE WHY = EX + 0|}
+  in
+  assert_equal ~msg:"in-range ADD folds" "42"
+    (wave1b_assign_source_compact ir "why")
 
 let suite =
   "midnight-zkir-v3-ledger-v9"
@@ -3432,6 +3571,9 @@ let suite =
         "wave1b-value-clause-staleness" >:: test_wave1b_value_clause_staleness;
         "wave1b-bytes32-canonical" >:: test_wave1b_bytes32_canonical;
         "wave1b-noop-encoding" >:: test_wave1b_noop_encoding;
+        "r12-occurs-join" >:: test_r12_occurs_join;
+        "r12-search-arm" >:: test_r12_search_arm;
+        "r13-add-subtract-overflow" >:: test_r13_add_subtract_overflow;
       ]
 
 let () = run_test_tt_main suite

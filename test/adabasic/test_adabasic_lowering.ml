@@ -492,6 +492,159 @@ let test_raw_validity _ =
       ("posinf-upper", with_range (interval lo (bound posinf true)));
       ("neginf-upper", with_range (interval lo (bound neginf true))) ]
 
+(* R1-6 (0.9.2): binder exclusion is per-arm — an outer variable
+   assigned in an unshadowed sibling arm keeps its update. *)
+let sibling_assign =
+  wrap
+    {|CHOICE Shape
+  CASE Dot                          CONSTR 0
+  CASE Line(Len AS Integer)         CONSTR 1
+  CASE Box(W AS Integer, H AS Integer) CONSTR 2
+END CHOICE
+
+TYPE Req CONSTR 0
+  Outline AS Shape
+END TYPE
+
+VALIDATOR Main SPENDING CONTEXT Ctx
+  DIM R AS Req = Ctx.Redeemer
+  DIM L AS Integer = 7
+  DIM Area AS Integer = 0
+  SELECT CASE R.Outline
+    CASE Dot
+      Area = 0
+    CASE Line(L)
+      Area = L
+    CASE Box(W, H)
+      L = W * H
+  END SELECT
+  REQUIRE L = 6
+  REQUIRE Area = 0
+  ACCEPT
+END VALIDATOR|}
+
+let test_sibling_arm_assign _ =
+  let req shape = ctx ~redeemer:(uC 0 [ shape ]) () in
+  battery "sibling_arm_assign" sibling_assign
+    [ ("box23-l6", req (uC 2 [ uI 2; uI 3 ])) ]
+    [ ("line6-l7", req (uC 1 [ uI 6 ])); ("dot-l7", req (uC 0 [])) ]
+
+(* R1-6 FFI route: default BOOLEAN DIM + IF; named CONST FOR bound. *)
+let ffi_value ~label source =
+  let program = compile_text ~filename:(label ^ ".abas") O.O3 source in
+  let result = pluc_run_args ~label program [] in
+  (result, pluc_blob result)
+
+let test_r16_ffi _ =
+  let decl =
+    {|OPTION TARGET UPLCRANE-V1
+DECLARE FUNCTION F Lib "x" ALIAS "f" (ByVal N AS Long) AS Long|}
+  in
+  (* BOOLEAN default: IF on the defaulted flag must compile (Bool
+     condition, not integer 0 into IfThenElse) and take ELSE. *)
+  let (result, out) =
+    ffi_value ~label:"ffi_boolean"
+      (decl
+       ^ {|
+DIM B AS Boolean
+DIM R AS Long = 9
+IF B THEN
+  R = 1
+ELSE
+  R = 0
+END IF
+R|})
+  in
+  assert_bool "FFI BOOLEAN IF compiles and evaluates"
+    (result.Pluc.status = Pluc.Exited 0);
+  assert_bool
+    (Printf.sprintf "FFI BOOLEAN IF takes ELSE (got %s)" (String.escaped out))
+    (includes out "(con integer 0)");
+  (* Named CONST bound: FOR over CONST N must iterate (sum 1..3 = 6),
+     not silently run zero iterations. *)
+  let (result, out) =
+    ffi_value ~label:"ffi_const_bound"
+      (decl
+       ^ {|
+CONST N AS Long = 3
+DIM S AS Long = 0
+FOR i = 1 TO N
+  S = S + i
+NEXT i
+S|})
+  in
+  assert_bool "FFI CONST-bound FOR compiles and evaluates"
+    (result.Pluc.status = Pluc.Exited 0);
+  assert_bool
+    (Printf.sprintf "FFI CONST bound iterates (got %s)" (String.escaped out))
+    (includes out "(con integer 6)")
+
+(* R2 AdaBasic P1 refusals. *)
+let test_r2_adabasic_refusals _ =
+  (* Duplicate CASE ELSE. *)
+  ignore
+    (expect_error ~code:"ABAS-E2317" ~filename:"dupelse.abas"
+       (wrap
+          {|VALIDATOR Main SPENDING CONTEXT Ctx
+  DIM N AS Integer = Ctx.Redeemer
+  DIM B AS Integer = 0
+  SELECT CASE N
+    CASE 1
+      B = 1
+    CASE ELSE
+      B = 2
+    CASE ELSE
+      B = 3
+  END SELECT
+  ACCEPT
+END VALIDATOR|}));
+  (* CASE ELSE not in last position. *)
+  ignore
+    (expect_error ~code:"ABAS-E2317" ~filename:"elseplace.abas"
+       (wrap
+          {|VALIDATOR Main SPENDING CONTEXT Ctx
+  DIM N AS Integer = Ctx.Redeemer
+  DIM B AS Integer = 0
+  SELECT CASE N
+    CASE ELSE
+      B = 2
+    CASE 1
+      B = 1
+  END SELECT
+  ACCEPT
+END VALIDATOR|}));
+  (* CONST cycle fails with a diagnostic instead of hanging. *)
+  ignore
+    (expect_error ~code:"ABAS-E2202" ~filename:"constcycle.abas"
+       (wrap
+          {|CONST A AS Integer = B
+CONST B AS Integer = A
+VALIDATOR Main SPENDING CONTEXT Ctx
+  DIM N AS Integer = A
+  ACCEPT
+END VALIDATOR|}));
+  (* Duplicate validator name refused by claim. *)
+  ignore
+    (expect_error ~code:"ABAS-E2201" ~filename:"dupval.abas"
+       (wrap
+          {|VALIDATOR Main SPENDING CONTEXT Ctx
+  ACCEPT
+END VALIDATOR
+VALIDATOR Main SPENDING CONTEXT Ctx
+  ACCEPT
+END VALIDATOR|}));
+  (* FOR EACH x AT x collision. *)
+  ignore
+    (expect_error ~code:"ABAS-E2201" ~filename:"foreachcollide.abas"
+       (wrap
+          {|VALIDATOR Main SPENDING CONTEXT Ctx
+  DIM N AS Integer = 0
+  FOR EACH X AT X IN Ctx.Outputs
+    N = N + 1
+  NEXT X
+  ACCEPT
+END VALIDATOR|}))
+
 let suite =
   "adabasic_lowering"
   >::: [
@@ -511,6 +664,9 @@ let suite =
         "open-constr-record" >:: test_open_constr_record;
         "exact-constr-record" >:: test_exact_constr_record;
         "raw-validity" >:: test_raw_validity;
+        "r16-sibling-arm-assign" >:: test_sibling_arm_assign;
+        "r16-ffi-bool-const" >:: test_r16_ffi;
+        "r2-adabasic-refusals" >:: test_r2_adabasic_refusals;
       ]
 
 let () = run_test_tt_main suite

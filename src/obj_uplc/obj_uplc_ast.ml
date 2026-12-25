@@ -101,6 +101,7 @@ and stmt_kind =
   | SIf of expr * stmt list * stmt list option
   | SSwitch of expr * switch_arm list * stmt list option
   | SForIn of ty * string * expr * stmt list
+  | SBlock of stmt list
   | SBreak
   | SContinue
 

@@ -1539,9 +1539,13 @@ let reject_compile_json kind =
 let source_check_requested () =
   match Array.to_list Sys.argv with
   | _ :: "check" :: rest ->
-      List.exists
-        (fun a -> Filename.check_suffix a ".cabol" && Sys.file_exists a)
-        rest
+      (* [--json] requests the structured Midnight source-check report
+         from the product CLI; routing it to the plain source checker
+         dies on the replay-only --json gate in Cli_args. *)
+      not (List.mem "--json" rest)
+      && List.exists
+           (fun a -> Filename.check_suffix a ".cabol" && Sys.file_exists a)
+           rest
   | _ -> false
 
 (** [cabol blaster FILE -o DIR] uses the real CABOL parse/typecheck/

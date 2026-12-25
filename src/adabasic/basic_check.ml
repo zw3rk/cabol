@@ -117,6 +117,7 @@ type genv = {
   types : (string, vty) Hashtbl.t;
   ctors : (string, ctor) Hashtbl.t;
   consts : (string, tyref * expr * loc) Hashtbl.t;
+  const_visiting : (string, unit) Hashtbl.t;
   funs : (string, fn_info) Hashtbl.t;
   fun_order : string list;
   validators : validator list;
@@ -223,6 +224,7 @@ let build ~filename (c : contract) : (genv, D.t list) result =
       types = Hashtbl.create 16;
       ctors = Hashtbl.create 16;
       consts = Hashtbl.create 16;
+      const_visiting = Hashtbl.create 16;
       funs = Hashtbl.create 16;
       fun_order =
         List.filter_map
@@ -331,6 +333,7 @@ let build ~filename (c : contract) : (genv, D.t list) result =
                   fi_body = body; fi_loc = loc }
                 :: !funs
           | Validator { name; purpose; multi; ctx; script_params; body; loc } ->
+              claim name loc;
               if multi && purpose <> None then
                 fail ~code:"ABAS-E2204" loc
                   "a MULTI validator carries no single purpose";

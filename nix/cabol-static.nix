@@ -50,7 +50,7 @@ let
 in
 ocamlPackages.buildDunePackage {
   pname = "cabol-static";
-  version = "0.1.0";
+  version = "0.9.1";
   duneVersion = "3";
   src = lib.fileset.toSource {
     root = ../.;

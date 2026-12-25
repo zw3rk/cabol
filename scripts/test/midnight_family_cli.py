@@ -104,7 +104,14 @@ def main():
             assert failed["error"]["code"] == "MIDNIGHT-PRODUCT-ENVIRONMENT"
             assert sentinel.read_bytes() == b"previous publication"
             # Existing Cardano source still enters its original language checker.
-            legacy = ROOT / f"examples/{language}/shared_signer.{extension}"
+            # (adabasic/cardalog shared_signer examples were deleted when
+            # those frontends changed syntax; use their current signer
+            # examples instead.)
+            legacy_rel = {
+                "adabasic": "examples/adabasic/spending_signer.abas",
+                "cardalog": "examples/cardalog/spending_paid_to.clog",
+            }.get(language, f"examples/{language}/shared_signer.{extension}")
+            legacy = ROOT / legacy_rel
             invoke(language, ["check", legacy], 0, structured=False)
             outcomes.append({"frontend": language, "sourceChecked": True,
                              "locatedTypeRefusal": True, "targetMismatchRefused": True,

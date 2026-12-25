@@ -1922,17 +1922,21 @@ let bool_case_delay_elision term =
     R2 case-case fusion: [(case (case s bs) ts)] becomes
     [(case s bs')] ONLY when every inner branch is a constant
     [(con bool b)] (all bool) or [(constr k [])] (all nullary
-    constr), selecting [ts[tag]] (applied to no fields). Any other
-    inner branch REFUSES the fusion: wrapping it as [(case bi ts)]
-    is unsound for a Data inner case, whose branches are lambdas
-    awaiting the scrutinee's fields (casing the lambda itself
-    traps where the original applies it), and a fielded
-    [(constr k fields)] branch would drop/misapply its fields in a
-    tag fold. A fielded-constr literal inner scrutinee likewise
-    refuses (its bare branches would have been applied to the
-    fields). Sound: the inner case selects exactly one branch,
+    constr), selecting [ts[tag]] (applied to no fields); or in the
+    minting shape, when [s] is a known Bool with exactly two inner
+    branches that are each constant or known-Bool — a non-constant
+    known-Bool branch becomes [(case bi ts)], keeping its own
+    dispatch. Any other inner branch REFUSES the fusion: wrapping
+    it as [(case bi ts)] is unsound for a Data inner case, whose
+    branches are lambdas awaiting the scrutinee's fields (casing
+    the lambda itself traps where the original applies it), and a
+    fielded [(constr k fields)] branch would drop/misapply its
+    fields in a tag fold. A fielded-constr literal inner scrutinee
+    likewise refuses (its bare branches would have been applied to
+    the fields). Sound: the inner case selects exactly one branch,
     whose value then selects in the outer case; constant branches
-    fold by their tag, and no branch is ever applied to fields on
+    fold by their tag, known-Bool branches re-dispatch through the
+    same outer case, and no branch is ever applied to fields on
     either side (bool case, or nullary variants applied to zero
     arguments).
 
@@ -1948,7 +1952,7 @@ let const_case_index = function
   | Constr (tag, []) when tag >= 0 -> Some tag
   | _ -> None
 
-let try_case_scrutinee_fusion _env node =
+let try_case_scrutinee_fusion env node =
   let outer_loc, bare = strip_outer_loc node in
   let with_loc t = with_outer_loc outer_loc t in
   let smaller result =
@@ -1997,11 +2001,17 @@ let try_case_scrutinee_fusion _env node =
       | _, Case (s', inner_branches) ->
           (* Refuse a fielded-constr literal scrutinee: its inner
              branches would be applied to the fields, so no bare
-             constant fold is sound. Refuse unless EVERY inner
-             branch is a bool/nullary-constr constant of one kind
-             (see the R2 note above): non-constant branches are
-             field lambdas in a Data case, and wrapping one in the
-             outer case traps where the original applies it. *)
+             constant fold is sound. Admit either (a) EVERY inner
+             branch a bool/nullary-constr constant of one kind, folded
+             by tag, or (b) the minting shape: the inner scrutinee is
+             a known Bool ([is_known_bool_condition]) with exactly two
+             branches, each constant or itself known-Bool — a
+             non-constant known-Bool branch keeps its dispatch as
+             [(case bi ts)], evaluating exactly once on the selected
+             path just as the original outer case did. Any other
+             branch (field lambda of a Data case, unknown type)
+             refuses: wrapping it would trap where the original
+             applies it. *)
           let fielded_scrutinee =
             match strip_outer_loc s' with
             | _, Constr (_, fields) -> fields <> []
@@ -2019,14 +2029,27 @@ let try_case_scrutinee_fusion _env node =
             | [] -> false
             | k0 :: _ -> List.for_all (fun k -> k = k0) kinds
           in
-          if fielded_scrutinee || not uniform_kind then None
+          let known_bool_shape =
+            List.length inner_branches = 2
+            && is_known_bool_condition env s'
+            && List.for_all
+                 (fun b ->
+                   const_case_index (view b) <> None
+                   || is_known_bool_condition env b)
+                 inner_branches
+          in
+          if fielded_scrutinee || not (uniform_kind || known_bool_shape)
+          then None
           else
             let fused =
               List.map
                 (fun b ->
                   match const_case_index (view b) with
                   | Some idx -> List.nth_opt branches idx
-                  | None -> None)
+                  | None ->
+                      if known_bool_shape then
+                        Some (with_loc (Case (b, branches)))
+                      else None)
                 inner_branches
             in
             if List.for_all Option.is_some fused then
