@@ -2210,9 +2210,219 @@ int main(void){ printf("%d\n", from_a() + from_b() + shared); return 0; }
       assert_equal ~msg:"multi-tu clang vs uplcrane-v2 result" expected
         (parse_integer_output "multi-tu" out) ~printer:(fun s -> s)
 
+(* ---- GAP-08: unsigned 64/32-bit runtime values must never reach an
+   [I32*]/[MemStore*] builtin outside the i64 range.  Every case loads
+   its wide value back from memory (global store + reload) so backend
+   constant folding cannot mask the trigger, then narrows / byte-writes
+   / hashes it exactly like the OpenTTD verifier's pre-fix
+   [put_u32be]/[put_u64be] over [(uint64_t)-1] fields. ---- *)
+
+let gap08_cases = [
+  ("gap08_put_be_runtime", {|
+static uint8_t outb[16];
+static uint64_t g64v;
+static uint32_t g32v;
+static void put_u64be(uint8_t *p, uint64_t v){
+  int i; for (i = 0; i < 8; i++) p[i] = (uint8_t)(v >> (56 - 8 * i));
+}
+static void put_u32be(uint8_t *p, uint32_t v){
+  p[0] = (uint8_t)(v >> 24); p[1] = (uint8_t)(v >> 16);
+  p[2] = (uint8_t)(v >> 8);  p[3] = (uint8_t)v;
+}
+int32_t entry_fn(void){
+  uint32_t acc = 0u; int i;
+  g64v = 0xffffffffffffffffULL;
+  put_u64be(outb, g64v);
+  put_u32be(outb + 8, (uint32_t)g64v);
+  for (i = 0; i < 12; i++) acc += (uint32_t)outb[i] * (uint32_t)(i + 1);
+  g64v = 0x8000000000000000ULL;
+  put_u64be(outb, g64v);
+  g32v = 0xffffffffu;
+  put_u32be(outb + 8, g32v);
+  for (i = 0; i < 12; i++) acc += (uint32_t)outb[i] * (uint32_t)(i + 3);
+  g64v = 0xdeadbeefcafebabeULL;
+  put_u64be(outb, g64v);
+  put_u32be(outb + 8, (uint32_t)(g64v >> 32));
+  g32v = 0x80000000u;
+  put_u32be(outb + 12, g32v);
+  for (i = 0; i < 16; i++) acc += (uint32_t)outb[i] * (uint32_t)(i + 7);
+  g32v = 0x12345678u;
+  put_u32be(outb + 12, g32v);
+  for (i = 0; i < 16; i++) acc ^= (uint32_t)outb[i] << (i % 13);
+  return (int32_t)(acc ^ (acc >> 16));
+}|});
+  ("gap08_narrow_casts", {|
+static uint64_t g64v;
+static uint32_t g32v;
+int32_t entry_fn(void){
+  uint64_t acc = 0u;
+  g64v = 0xffffffffffffffffULL;
+  acc += (uint8_t)g64v;
+  acc += (uint64_t)(uint16_t)g64v;
+  acc += (uint64_t)(uint32_t)g64v;
+  acc += (uint64_t)(uint32_t)(int32_t)g64v;
+  acc += (uint64_t)(uint8_t)(int8_t)g64v;
+  acc += (uint64_t)(uint16_t)(int16_t)g64v;
+  g64v = 0x8000000000000000ULL;
+  acc += (uint64_t)(uint32_t)g64v;
+  acc += (uint64_t)(uint8_t)g64v;
+  g64v = 0xdeadbeefcafebabeULL;
+  acc += (uint64_t)(uint32_t)g64v;
+  acc += (uint64_t)(uint16_t)g64v;
+  acc += (uint64_t)(uint8_t)(g64v >> 40);
+  g32v = 0xffffffffu;
+  acc += (uint64_t)(uint8_t)g32v;
+  acc += (uint64_t)(uint16_t)g32v;
+  g32v = 0x80000000u;
+  acc += (uint64_t)(uint8_t)g32v;
+  acc += (uint64_t)(uint16_t)g32v;
+  acc += (uint64_t)(uint32_t)(int32_t)g32v;
+  return (int32_t)((uint32_t)acc ^ (uint32_t)(acc >> 32));
+}|});
+  ("gap08_u64_bitwise_narrow", {|
+static uint64_t g64a;
+static uint64_t g64b;
+int32_t entry_fn(void){
+  uint64_t a; uint64_t b; uint64_t acc = 0u;
+  g64a = 0xffffffffffffffffULL;
+  g64b = 0xfedcba9876543210ULL;
+  a = g64a; b = g64b;
+  acc += (uint64_t)(uint8_t)(a & b);
+  acc += (uint64_t)(uint32_t)(a | b);
+  acc += (uint64_t)(uint8_t)(a ^ b);
+  acc += (uint64_t)(uint32_t)(~a);
+  acc += (uint64_t)(uint8_t)(~b);
+  acc += (uint64_t)(uint16_t)(a << 3);
+  acc += (uint64_t)(uint32_t)(b >> 13);
+  acc += (uint64_t)(uint8_t)(a + b);
+  acc += (uint64_t)(uint32_t)(a - b);
+  acc += (uint64_t)(uint16_t)(a * b);
+  acc += (uint64_t)(uint8_t)(a & 0xffULL);
+  acc += (uint64_t)(uint8_t)((a >> 56) & 0xffULL);
+  return (int32_t)((uint32_t)acc ^ (uint32_t)(acc >> 32));
+}|});
+  ("gap08_u32_runtime_ops", {|
+static uint32_t g32v;
+struct S32 { int32_t x; };
+static struct S32 gs;
+static uint32_t rotr32(uint32_t x, int n){ return (x >> n) | (x << (32 - n)); }
+int32_t entry_fn(void){
+  uint32_t v; uint32_t acc = 0u;
+  gs.x = -1;
+  v = (uint32_t)gs.x;
+  acc += v * 2654435761u;
+  acc += v + v;
+  acc += rotr32(v, 7);
+  acc += rotr32(v, 19);
+  acc += ~v;
+  acc += (uint32_t)-((int32_t)v);
+  acc += (v >> 24) & 0xffu;
+  acc += (v << 9) >> 16;
+  g32v = 0x80000000u;
+  acc += rotr32(g32v, 1);
+  acc += g32v * 97u;
+  return (int32_t)(acc ^ (acc >> 16));
+}|});
+  ("gap08_mem64_roundtrip", {|
+static uint64_t slotv;
+int32_t entry_fn(void){
+  uint64_t v; uint64_t acc = 0u;
+  slotv = 0xffffffffffffffffULL;
+  v = slotv;
+  acc += (uint64_t)(uint8_t)v;
+  acc += (uint64_t)(uint32_t)v;
+  acc += v & 0xffULL;
+  acc += (v >> 56) & 0xffULL;
+  slotv = v ^ 0x0123456789abcdefULL;
+  v = slotv;
+  acc += (uint64_t)(uint16_t)v;
+  acc += (uint64_t)(uint32_t)(int32_t)v;
+  acc += (uint64_t)(uint8_t)(v >> 32);
+  slotv = 0x8000000000000000ULL;
+  v = slotv;
+  acc += (uint64_t)(uint32_t)v;
+  acc += (uint64_t)(uint8_t)~v;
+  return (int32_t)((uint32_t)acc ^ (uint32_t)(acc >> 32));
+}|});
+  ("gap08_unary_casts", {|
+static uint64_t g64v;
+int32_t entry_fn(void){
+  uint32_t acc = 0u;
+  g64v = 0xffffffffffffffffULL;
+  acc += ~(uint32_t)g64v;
+  acc += (uint32_t)-(int32_t)g64v;
+  acc += (uint32_t)(uint16_t)g64v;
+  acc += (uint32_t)(uint8_t)~g64v;
+  g64v = 0x8000000000000000ULL;
+  acc += ~(uint32_t)g64v;
+  acc += (uint32_t)(int64_t)g64v;
+  acc += (uint32_t)((int64_t)g64v >> 63);
+  return (int32_t)(acc ^ (acc >> 16));
+}|});
+  ("gap08_sha256_u32", {|
+static const uint32_t SHA_K[64] = {
+  0x428a2f98u,0x71374491u,0xb5c0fbcfu,0xe9b5dba5u,0x3956c25bu,0x59f111f1u,0x923f82a4u,0xab1c5ed5u,
+  0xd807aa98u,0x12835b01u,0x243185beu,0x550c7dc3u,0x72be5d74u,0x80deb1feu,0x9bdc06a7u,0xc19bf174u,
+  0xe49b69c1u,0xefbe4786u,0x0fc19dc6u,0x240ca1ccu,0x2de92c6fu,0x4a7484aau,0x5cb0a9dcu,0x76f988dau,
+  0x983e5152u,0xa831c66du,0xb00327c8u,0xbf597fc7u,0xc6e00bf3u,0xd5a79147u,0x06ca6351u,0x14292967u,
+  0x27b70a85u,0x2e1b2138u,0x4d2c6dfcu,0x53380d13u,0x650a7354u,0x766a0abbu,0x81c2c92eu,0x92722c85u,
+  0xa2bfe8a1u,0xa81a664bu,0xc24b8b70u,0xc76c51a3u,0xd192e819u,0xd6990624u,0xf40e3585u,0x106aa070u,
+  0x19a4c116u,0x1e376c08u,0x2748774cu,0x34b0bcb5u,0x391c0cb3u,0x4ed8aa4au,0x5b9cca4fu,0x682e6ff3u,
+  0x748f82eeu,0x78a5636fu,0x84c87814u,0x8cc70208u,0x90befffau,0xa4506cebu,0xbef9a3f7u,0xc67178f2u };
+static uint64_t g64v;
+static uint8_t msgb[64];
+static uint8_t blkb[64];
+static uint8_t digb[32];
+static uint32_t wv[64];
+static uint32_t stv[8];
+static uint32_t rotr32(uint32_t x, int n){ return (x >> n) | (x << (32 - n)); }
+int32_t entry_fn(void){
+  uint32_t acc = 0u; int i;
+  uint32_t a,b,c,d,e,f,g,h,t1,t2;
+  g64v = 0xdeadbeefcafebabeULL;
+  msgb[0] = (uint8_t)'a'; msgb[1] = (uint8_t)'b'; msgb[2] = (uint8_t)'c';
+  msgb[3] = (uint8_t)g64v;
+  msgb[4] = (uint8_t)(g64v >> 56);
+  for (i = 0; i < 64; i++) blkb[i] = 0;
+  for (i = 0; i < 5; i++) blkb[i] = msgb[i];
+  blkb[5] = 0x80u;
+  blkb[63] = (uint8_t)(5 * 8);
+  for (i = 0; i < 16; i++)
+    wv[i] = ((uint32_t)blkb[4*i] << 24) | ((uint32_t)blkb[4*i+1] << 16)
+          | ((uint32_t)blkb[4*i+2] << 8) | (uint32_t)blkb[4*i+3];
+  for (i = 16; i < 64; i++) {
+    uint32_t s0 = rotr32(wv[i-15],7) ^ rotr32(wv[i-15],18) ^ (wv[i-15] >> 3);
+    uint32_t s1 = rotr32(wv[i-2],17) ^ rotr32(wv[i-2],19) ^ (wv[i-2] >> 10);
+    wv[i] = wv[i-16] + s0 + wv[i-7] + s1;
+  }
+  stv[0]=0x6a09e667u; stv[1]=0xbb67ae85u; stv[2]=0x3c6ef372u; stv[3]=0xa54ff53au;
+  stv[4]=0x510e527fu; stv[5]=0x9b05688cu; stv[6]=0x1f83d9abu; stv[7]=0x5be0cd19u;
+  a=stv[0]; b=stv[1]; c=stv[2]; d=stv[3]; e=stv[4]; f=stv[5]; g=stv[6]; h=stv[7];
+  for (i = 0; i < 64; i++) {
+    uint32_t S1 = rotr32(e,6) ^ rotr32(e,11) ^ rotr32(e,25);
+    uint32_t ch = (e & f) ^ (~e & g);
+    uint32_t S0 = rotr32(a,2) ^ rotr32(a,13) ^ rotr32(a,22);
+    uint32_t maj = (a & b) ^ (a & c) ^ (b & c);
+    t1 = h + S1 + ch + SHA_K[i] + wv[i];
+    t2 = S0 + maj;
+    h=g; g=f; f=e; e=d+t1; d=c; c=b; b=a; a=t1+t2;
+  }
+  stv[0]+=a; stv[1]+=b; stv[2]+=c; stv[3]+=d; stv[4]+=e; stv[5]+=f; stv[6]+=g; stv[7]+=h;
+  for (i = 0; i < 8; i++) {
+    digb[4*i]   = (uint8_t)(stv[i] >> 24);
+    digb[4*i+1] = (uint8_t)(stv[i] >> 16);
+    digb[4*i+2] = (uint8_t)(stv[i] >> 8);
+    digb[4*i+3] = (uint8_t)stv[i];
+  }
+  for (i = 0; i < 32; i++) acc += (uint32_t)digb[i] * (uint32_t)(i + 1);
+  acc ^= (uint32_t)digb[0] << 24 | (uint32_t)digb[31];
+  return (int32_t)(acc ^ (acc >> 16));
+}|});
+]
+
 let total_cases =
   all_cases @ extra_cases @ compound_cases @ bitfield_cases @ float_cases
-  @ r1b_cases @ q3_cases @ descent_cases @ d2_cases @ d2_18_cases
+  @ r1b_cases @ q3_cases @ descent_cases @ d2_cases @ d2_18_cases @ gap08_cases
   @ [ ("large_tables_generated", large_tables_source) ]
 
 let test_count _ =

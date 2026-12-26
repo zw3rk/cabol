@@ -1257,15 +1257,35 @@ let sub_int a b = capp U.SubtractInteger [ a; b ]
 let mul_int a b = capp U.MultiplyInteger [ a; b ]
 let lt_int a b = capp U.LessThanInteger [ a; b ]
 
+let z2_31 = Z.of_string "2147483648"
+let z2_32 = Z.of_string "4294967296"
+let z2_63 = Z.of_string "9223372036854775808"
+let z2_64 = Z.of_string "18446744073709551616"
+
+(* GAP-08: uplcrane's I32* and MemStore* builtins convert operands
+   with [as_i64_fast] BEFORE truncating to the target width, and
+   reject any BigInt outside [i64::MIN, i64::MAX] ("integer out of
+   i64 range").  The only canonical representation that can exceed
+   that range is unsigned 64-bit math ([0, 2^64)]: [MemLoadU64] /
+   [to_u64_math] results and u64 arithmetic on runtime values such
+   as [(uint64_t)-1].  Every <=32-bit canonical form (signed i32
+   pattern, unsigned u32 math, loads, literals) fits i64, so the
+   fast native [wrap32]/[to_u32] below are safe on canonical inputs.
+   Canonicalization sites whose SOURCE type is [uint64_t] must use
+   the mathematical variants ([wrap32_math]/[to_u32_math], built on
+   euclidean [ModInteger], exact for BigInts of any magnitude)
+   instead; [convert] and the pointer-arithmetic arms dispatch on
+   the static source type for exactly this reason.  A guarded
+   runtime range check was measured to take PureDOOM from ~60 FPS
+   to ~12 FPS (2^63 bounds are heap constants that defeat every JIT
+   fixnum fast path), so safety lives at the type-directed
+   canonicalization points, not in per-operation guards. *)
 let wrap32 t = capp U.I32Add [ t; czero ]
 
 let to_u32 t =
   bind t (fun v ->
     bind (wrap32 v) (fun s ->
-      ite (lt_int s czero) (add_int s (cint (Z.of_string "4294967296"))) s))
-
-let z2_63 = Z.of_string "9223372036854775808"
-let z2_64 = Z.of_string "18446744073709551616"
+      ite (lt_int s czero) (add_int s (cint z2_32)) s))
 
 let wrap64 t =
   (* ((v + 2^63) mod 2^64) - 2^63: two's-complement wrap of the
@@ -1277,6 +1297,21 @@ let wrap64 t =
 let to_u64_math t =
   bind t (fun v ->
     ite (lt_int v czero) (add_int v (cint z2_64)) v)
+
+let wrap32_math t =
+  (* ((v + 2^31) mod 2^32) - 2^31 for arbitrary BigInt [v]. *)
+  bind t (fun v ->
+    sub_int
+      (capp U.ModInteger [ add_int v (cint z2_31); cint z2_32 ])
+      (cint z2_31))
+
+let to_u32_math t =
+  bind t (fun v -> capp U.ModInteger [ v; cint z2_32 ])
+
+let is_u64_ty pctx ty =
+  match resolve pctx ty with
+  | Int { bits = 64; signed = false; _ } -> true
+  | _ -> false
 
 (* ---------- generation context ---------- *)
 
@@ -1693,7 +1728,10 @@ let rec convert ctx t from to_ty =
   else
   match to_ty with
   | Ptr _ ->
-      (match from with Ptr _ -> t | _ -> to_u32 t)
+      (match from with
+       | Ptr _ -> t
+       | Int { bits = 64; signed = false; _ } -> to_u32_math t
+       | _ -> to_u32 t)
   | _ ->
   (* Float sources: widen/narrow between float widths, or truncate to a
      mathematical integer that the integer arms below then wrap. *)
@@ -1726,10 +1764,21 @@ let rec convert ctx t from to_ty =
   | Int { is_bool = true; _ } ->
       bind t (fun v -> ite (is_zero_bool v) czero cone)
   | Int { bits; signed; _ } ->
-      if bits >= 32 then (if signed then wrap32 t else to_u32 t)
+      (* GAP-08: only a [uint64_t] source can carry a BigInt outside
+         i64 range into these arms; route it through mathematical
+         wrapping.  All other sources are canonical i64-fitting
+         values and keep the fast native paths. *)
+      let from_u64 =
+        match from with Int { bits = 64; signed = false; _ } -> true | _ -> false
+      in
+      if bits >= 32 then
+        (if signed then (if from_u64 then wrap32_math t else wrap32 t)
+         else (if from_u64 then to_u32_math t else to_u32 t))
       else if signed then
-        bind (wrap32 t) (fun v ->
+        bind (if from_u64 then wrap32_math t else wrap32 t) (fun v ->
           capp U.I32Sar [ capp U.I32Shl [ v; cint_i (32 - bits) ]; cint_i (32 - bits) ])
+      else if from_u64 then
+        capp U.ModInteger [ t; cint (Z.shift_left Z.one bits) ]
       else capp U.I32And [ t; cint_i ((1 lsl bits) - 1) ]
   | Ptr _ -> to_u32 t
   | FloatTy _ -> t (* bits value passthrough; arithmetic rejects *)
@@ -2202,7 +2251,11 @@ let load_term ctx addr ty =
 let store_term ctx addr ty value =
   let sz = ty_size ctx.pctx ty in
   (* [MemStore64] rejects u64-math values above the i64 range;
-     wrap to the signed pattern (identical stored bytes). *)
+     wrap to the signed pattern (identical stored bytes).  Callers
+     pass [convert]-canonicalized values for the slot type, so a
+     <=32-bit slot always receives an i64-fitting value (GAP-08:
+     a [uint64_t] source narrows through [convert]'s mathematical
+     arms before it reaches this store). *)
   let value =
     match resolve ctx.pctx ty with
     | Int { bits = 64; signed = false; _ } -> wrap64 value
@@ -2649,7 +2702,7 @@ and gen_expr ctx e : U.term * ty =
               | Int { bits = 64; signed = false; _ } ->
                   to_u64_math (sub_int czero (convert ctx v at i64_ty))
               | Int { bits = 64; _ } -> wrap64 (sub_int czero v)
-              | Int { bits = 32; signed = false; _ } -> to_u32 (capp U.I32Sub [ czero; v ])
+              | Int { bits = 32; signed = false; _ } -> to_u32 (capp U.I32Sub [ czero; wrap32 v ])
               | _ -> capp U.I32Sub [ czero; wrap32 v ]),
             ct)
        | "~" ->
@@ -2659,7 +2712,7 @@ and gen_expr ctx e : U.term * ty =
               | Int { bits = 64; signed = false; _ } ->
                   to_u64_math (sub_int (sub_int czero (convert ctx v at u64_ty)) cone)
               | Int { bits = 64; _ } -> wrap64 (sub_int (sub_int czero v) cone)
-              | Int { bits = 32; signed = false; _ } -> to_u32 (capp U.I32Xor [ v; cone_neg1 ])
+              | Int { bits = 32; signed = false; _ } -> to_u32 (capp U.I32Xor [ wrap32 v; cone_neg1 ])
               | _ -> capp U.I32Xor [ wrap32 v; cone_neg1 ]),
             ct)
        | _ -> fail e.at ("unsupported unary operator " ^ op))))
@@ -2906,18 +2959,41 @@ and binop_values ctx op (av, aty) (bv, bty) at =
         let esz = ty_size ctx.pctx el in
         Some (bind av (fun va ->
           bind bv (fun vb ->
-            let scaled = if esz = 1 then vb else mul_int vb (cint_i esz) in
+            (* GAP-08: a [uint64_t] index can arrive as u64 math
+               >= 2^63; canonicalize it mathematically before scaling.
+               Other index types are canonical and unchanged. *)
+            let scaled =
+              match bty_r with
+              | Int { bits = 64; signed = false; _ } ->
+                  mul_int (to_u32_math vb) (cint_i esz)
+              | _ -> if esz = 1 then vb else mul_int vb (cint_i esz)
+            in
             to_u32 ((if op = "+" then add_int else sub_int) va scaled))), aty_r)
     | _, Ptr el, "+" ->
         let esz = ty_size ctx.pctx el in
         Some (bind bv (fun vb ->
           bind av (fun va ->
-            let scaled = if esz = 1 then va else mul_int va (cint_i esz) in
+            let scaled =
+              match aty_r with
+              | Int { bits = 64; signed = false; _ } ->
+                  mul_int (to_u32_math va) (cint_i esz)
+              | _ -> if esz = 1 then va else mul_int va (cint_i esz)
+            in
             to_u32 (add_int vb scaled))), bty_r)
     | Ptr _, _, ("<" | "<=" | ">" | ">=" | "==" | "!=") ->
-        Some (compare_values ctx op (to_u32 av, u32_ty) (to_u32 bv, u32_ty) at, i32_ty)
+        let bv32 =
+          match bty_r with
+          | Int { bits = 64; signed = false; _ } -> to_u32_math bv
+          | _ -> to_u32 bv
+        in
+        Some (compare_values ctx op (to_u32 av, u32_ty) (bv32, u32_ty) at, i32_ty)
     | _, Ptr _, ("<" | "<=" | ">" | ">=" | "==" | "!=") ->
-        Some (compare_values ctx op (to_u32 av, u32_ty) (to_u32 bv, u32_ty) at, i32_ty)
+        let av32 =
+          match aty_r with
+          | Int { bits = 64; signed = false; _ } -> to_u32_math av
+          | _ -> to_u32 av
+        in
+        Some (compare_values ctx op (av32, u32_ty) (to_u32 bv, u32_ty) at, i32_ty)
     | Ptr _, _, _ -> fail_op ("unsupported pointer operator " ^ op)
     | _, Ptr _, _ -> fail_op ("unsupported pointer operator " ^ op)
     | _ -> None
@@ -2951,12 +3027,18 @@ and compare_values _ctx op (av, _aty) (bv, _bty) at =
 and binop32s ctx op (av, _aty) (bv, _bty) at =
   (* Every I32* builtin truncates its operands mod 2^32 (uplcrane
      casts `as i32` before operating), so the wrap32 input
-     canonicalisation is redundant for ALU/shift/div ops regardless of
+     canonicalisation is redundant for the ALU result regardless of
      whether the producer emitted a canonical value. Comparisons go
      through EqualsInteger/LessThanInteger on the mathematical
      integer, so they MUST keep wrap32: some producers typed i32
      (hex literals >= 2^31, unary -, ~, ...) can emit un-canonical
-     values whose signed-i32 wrap is observable there. *)
+     values whose signed-i32 wrap is observable there.
+     GAP-08: operands reaching this dispatch are canonical <=32-bit
+     values (loads, literals, and [convert] results; a [uint64_t]
+     source narrows through the mathematical arms in [convert], and
+     a u64 common type dispatches to [binop64] instead), so every
+     operand already fits i64 range and no out-of-range BigInt can
+     reach an I32* builtin here. *)
   let is_cmp = List.mem op [ "=="; "!="; "<"; "<="; ">"; ">=" ] in
   let body =
     bind av (fun va ->
@@ -2984,7 +3066,9 @@ and binop32s ctx op (av, _aty) (bv, _bty) at =
 and binop32u ctx op (av, _aty) (bv, _bty) at =
   (* As in binop32s: I32* builtins truncate operands mod 2^32
      (and DivU/RemU/ShrU reinterpret as u32), so to_u32 on the inputs
-     is redundant for ALU ops; comparisons must keep to_u32. *)
+     is redundant for ALU ops; comparisons must keep to_u32.
+     GAP-08: as in [binop32s], operands here are canonical <=32-bit
+     values fitting i64 range by construction. *)
   let is_cmp = List.mem op [ "=="; "!="; "<"; "<="; ">"; ">=" ] in
   let body =
     bind av (fun va ->
@@ -3101,9 +3185,15 @@ and binop_gen (ctx : gctx) op (a : expr) (b : expr) at =
       Binary ("*", { node = Cast (t1, x); _ }, { node = Cast (t2, y); _ }),
       IntLit (z, _, _)
       when Z.equal z (Z.of_int 16) && is64 t1 && is64 t2 ->
-        let xv, _ = gen_expr ctx x in
-        let yv, _ = gen_expr ctx y in
-        Some (bind xv (fun vx -> bind yv (fun vy -> capp U.FixedMul16 [ vx; vy ])), i32_ty)
+        let xv, xty = gen_expr ctx x in
+        let yv, yty = gen_expr ctx y in
+        (* GAP-08: only a [uint64_t] inner operand can arrive outside
+           i64 range; canonical operands keep the baseline raw pass
+           (FixedMul16 truncates to i32 in uplcrane). *)
+        let wrap_fold t ty =
+          if is_u64_ty ctx.pctx ty then wrap32_math t else t
+        in
+        Some (bind xv (fun vx -> bind yv (fun vy -> capp U.FixedMul16 [ wrap_fold vx xty; wrap_fold vy yty ])), i32_ty)
     | _ -> None
   in
   match fixed_fold with
@@ -3347,7 +3437,7 @@ let va_pack_total ctx var_bound =
 let va_pack_term ctx buf_term var_bound =
   List.fold_left
     (fun acc (o, sty, vn) ->
-      seq acc (store_term ctx (add_int buf_term (cint_i o)) sty (var vn)))
+      seq acc (store_term ctx (add_int buf_term (cint_i o)) sty (wrap64 (var vn))))
     cunit
     (va_pack_layout ctx var_bound)
 
@@ -3508,7 +3598,7 @@ and malloc_of_bound _ctx nv =
     bind (capp U.MemLoadI32 [ cint_i heap_ptr_addr ]) (fun old ->
       bind (align8_term n) (fun an ->
         bind (add_int old an) (fun nxt ->
-          seq (capp U.MemStore32 [ cint_i heap_ptr_addr; nxt ]) old))))
+          seq (capp U.MemStore32 [ cint_i heap_ptr_addr; wrap64 nxt ]) old))))
 
 and zloop2_body recn a b body = U.Lambda (recn, U.Lambda (a, U.Lambda (b, body)))
 
@@ -3568,17 +3658,18 @@ and builtin_call_gen ctx fname args at =
       need 2;
       let av, _ = gen_arg 0 () in
       let bv, _ = gen_arg 1 () in
-      (bind av (fun va -> bind bv (fun vb -> capp U.FixedMul16 [ va; vb ])), i32_ty)
+      (bind av (fun va -> bind bv (fun vb -> capp U.FixedMul16 [ wrap32_math va; wrap32_math vb ])), i32_ty)
   | "__builtin_fixed_div16" ->
       need 2;
       let av, _ = gen_arg 0 () in
       let bv, _ = gen_arg 1 () in
-      (bind av (fun va -> bind bv (fun vb -> capp U.FixedDiv16 [ va; vb ])), i32_ty)
+      (bind av (fun va -> bind bv (fun vb -> capp U.FixedDiv16 [ wrap32_math va; wrap32_math vb ])), i32_ty)
   | "__builtin_expect" ->
       need 1; gen_arg 0 ()
   | "__builtin_popcount" | "__builtin_popcountl" | "__builtin_popcountu" ->
       need 1;
-      let av, _ = gen_arg 0 () in (popcount32_gen ctx av, i32_ty)
+      let av, aty = gen_arg 0 () in
+      (popcount32_gen ctx (if is_u64_ty ctx.pctx aty then wrap32_math av else av), i32_ty)
   | "__builtin_popcountll" | "__builtin_popcountull" ->
       need 1;
       let av, aty = gen_arg 0 () in
@@ -3590,10 +3681,12 @@ and builtin_call_gen ctx fname args at =
        i32_ty)
   | "__builtin_clz" | "__builtin_clzl" | "__builtin_clzu" ->
       need 1;
-      let av, _ = gen_arg 0 () in (clz32_gen ctx av, i32_ty)
+      let av, aty = gen_arg 0 () in
+      (clz32_gen ctx (if is_u64_ty ctx.pctx aty then wrap32_math av else av), i32_ty)
   | "__builtin_ctz" | "__builtin_ctzl" | "__builtin_ctzu" ->
       need 1;
-      let av, _ = gen_arg 0 () in (ctz32_gen ctx av, i32_ty)
+      let av, aty = gen_arg 0 () in
+      (ctz32_gen ctx (if is_u64_ty ctx.pctx aty then wrap32_math av else av), i32_ty)
   | "__builtin_clzll" | "__builtin_clzull" ->
       need 1;
       let av, aty = gen_arg 0 () in
@@ -3626,7 +3719,7 @@ and builtin_call_gen ctx fname args at =
       need 3;
       let dv, _ = gen_arg 0 () in let vv, _ = gen_arg 1 () in let nv, _ = gen_arg 2 () in
       (bind dv (fun d -> bind vv (fun v -> bind nv (fun n ->
-         seq (capp U.MemSet [ d; v; n ]) d))), Ptr (int_ty 8 false))
+         seq (capp U.MemSet [ d; wrap64 v; n ]) d))), Ptr (int_ty 8 false))
   | "memcmp" ->
       need 3;
       let av, _ = gen_arg 0 () in let bv, _ = gen_arg 1 () in let nv, _ = gen_arg 2 () in
@@ -3738,9 +3831,9 @@ and builtin_call_gen ctx fname args at =
       let pv, _ = gen_arg 0 () in (seq pv czero, i32_ty)
   | "abs" ->
       need 1;
-      let av, _ = gen_arg 0 () in
+      let av, aty = gen_arg 0 () in
       (bind av (fun a ->
-         bind (wrap32 a) (fun x ->
+         bind (if is_u64_ty ctx.pctx aty then wrap32_math a else wrap32 a) (fun x ->
            ite (lt_int x czero) (capp U.I32Sub [ czero; x ]) x)), i32_ty)
   | "labs" | "llabs" ->
       need 1;
