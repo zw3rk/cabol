@@ -44,6 +44,7 @@ and expr_node =
   | SizeofTy of ty
   | SizeofExpr of expr
   | InitList of (string option * expr) list
+  | CompoundLit of int * ty * (string option * expr) list
   | Comma of expr * expr
 
 type decl_info = {

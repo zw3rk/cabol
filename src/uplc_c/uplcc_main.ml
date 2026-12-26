@@ -58,7 +58,7 @@ let value_options = ["-I";"-D";"-O";"-o";"--output";"--target";"--context";"--da
 let get = function Ok x -> x | Error msg -> raise (Usage msg)
 
 type options = {
-  file : string; flags : C.partition; includes : string list;
+  file : string; files : string list; flags : C.partition; includes : string list;
   level : Cabol_common.Optimization_level.t option;
   target : Backend_config.target option; flat : bool; checks : P.t option;
   cpp : bool; defines : string list;
@@ -107,7 +107,18 @@ let parse command args =
     if not (List.mem name value_options) && value <> None then
       raise (Usage (name ^ " does not take a value"))) flags.options;
   let flags = { flags with positionals = flags.positionals @ flags.trailing; trailing = [] } in
-  let file = get (C.single_file flags) in
+  let files =
+    match flags.positionals with
+    | [] -> raise (Usage "missing FILE")
+    | fs -> fs
+  in
+  let file = List.hd files in
+  (* Multi-TU input is an uplcrane-v2 compile/check surface: several
+     .c files merge into one program (see compile_multi below). *)
+  if List.length files > 1
+     && not ((command = "compile" || command = "check")
+             && extracted_target = Some Backend_config.Uplcrane_v2)
+  then raise (Usage "more than one input file");
   let checks = if P.cli_requested check_cli then Some (P.merge ~cli:check_cli ~source:[]) else None in
   Option.iter P.report checks;
   let cpp = C.opt_present "--cpp" flags in
@@ -115,19 +126,21 @@ let parse command args =
    | true, Some Backend_config.Uplcrane_v2 -> ()
    | true, _ -> raise (Usage "--cpp requires --target uplcrane-v2")
    | false, _ -> ());
-  { file; flags; includes = C.opt_values "-I" flags;
+  { file; files; flags; includes = C.opt_values "-I" flags;
     level = get (C.level_of_options flags.options);
     target = extracted_target; flat = extracted_flat; checks;
     cpp; defines = C.opt_values "-D" flags }
 
-let source o = match Uplc_c.read_file o.file with
+let source_file file = match Uplc_c.read_file file with
   | Ok source -> source
   | Error d -> diagnostics [d]; raise (Usage "cannot read input")
+
+let source o = source_file o.file
 
 (* [--cpp] bridge (uplcrane-v2 only): run [clang -E] for the wasm32 guest
    target and feed the preprocessed text to the v2 parser. Forwarded
    [-I]/[-D] flags reach clang; [$CLANG] overrides the binary. *)
-let cpp_preprocess o =
+let cpp_preprocess_file o file =
   let clang = Option.value (Sys.getenv_opt "CLANG") ~default:"clang" in
   let out_path = Filename.temp_file "uplcc-cpp-" ".i" in
   let err_path = Filename.temp_file "uplcc-cpp-" ".err" in
@@ -137,7 +150,7 @@ let cpp_preprocess o =
          "-fno-builtin" ]
        @ List.concat_map (fun d -> [ "-D"; d ]) o.defines
        @ List.concat_map (fun d -> [ "-I"; d ]) o.includes
-       @ [ o.file; "-o"; out_path ])
+       @ [ file; "-o"; out_path ])
   in
   let pid = Unix.fork () in
   if pid = 0 then begin
@@ -172,26 +185,109 @@ let cpp_preprocess o =
   | Ok text -> text
   | Error msg -> raise (Usage msg)
 
+let cpp_preprocess o = cpp_preprocess_file o o.file
+
 let effective_source o =
   let text = source o in
   if o.cpp then cpp_preprocess o else text
 
 let target_string o = Option.map Backend_config.string_of_target o.target
 
-let compile o source =
+let config_of o =
   let cfg_target = Option.value o.target ~default:Backend_config.Cardano_uplc_v3 in
   let config =
     { (Uplc_c.default_config ()) with Backend_config.target = cfg_target }
   in
-  let config =
-    if Backend_config.is_uplcrane_target cfg_target then
-      { config with Backend_config.entry_mode = Backend_config.Main_zero }
-    else config
-  in
+  if Backend_config.is_uplcrane_target cfg_target then
+    { config with Backend_config.entry_mode = Backend_config.Main_zero }
+  else config
+
+let compile o source =
+  let config = config_of o in
   let out = Uplc_c.compile_source_with ~config ~filename:o.file ~include_dirs:o.includes
       ?target:(target_string o) ?requested_optimization:o.level ?cabol_checks:o.checks source in
   diagnostics out.diagnostics;
   if Diagnostic.has_error out.diagnostics then None else out.artifacts
+
+(* ---- multi-TU (uplcrane-v2 compile/check only) ---- *)
+
+let load_tu_program o idx file =
+  let text =
+    if o.cpp then cpp_preprocess_file o file else source_file file
+  in
+  match
+    Cabol_uplc_c.Uplc_c_v2_backend.parse_source ~filename:file
+      ~include_dirs:o.includes
+      ~tu_prefix:(Printf.sprintf "__tu%d_" idx) text
+  with
+  | Error d -> diagnostics [ d ]; raise (Usage "cannot parse input")
+  | Ok prog -> prog
+
+let merge_programs (progs : Uplc_c_v2_ast.program list) :
+    Uplc_c_v2_ast.program =
+  let merged_globals : (string, Uplc_c_v2_ast.global_def) Hashtbl.t = Hashtbl.create 32 in
+  let initialized : (string, unit) Hashtbl.t = Hashtbl.create 32 in
+  List.iter
+    (fun (prog : Uplc_c_v2_ast.program) ->
+      List.iter
+        (function
+          | Uplc_c_v2_ast.GlobalDecl g when not g.gextern ->
+              (match Hashtbl.find_opt merged_globals g.gname with
+               | None ->
+                   Hashtbl.replace merged_globals g.gname g;
+                   (match g.ginit with
+                    | Some _ -> Hashtbl.replace initialized g.gname ()
+                    | None -> ())
+               | Some prev ->
+                   (match prev.ginit, g.ginit with
+                    | None, Some _ ->
+                        Hashtbl.replace merged_globals g.gname g;
+                        Hashtbl.replace initialized g.gname ()
+                    | Some _, Some _ ->
+                        raise
+                          (Usage
+                             ("multiple definition of global " ^ g.gname))
+                    | _ -> ()))
+          | _ -> ())
+        prog.declarations)
+    progs;
+  let emitted : (string, unit) Hashtbl.t = Hashtbl.create 32 in
+  let declarations =
+    List.concat_map
+      (fun (prog : Uplc_c_v2_ast.program) ->
+        List.filter_map
+          (function
+            | Uplc_c_v2_ast.GlobalDecl g when g.gextern -> None
+            | Uplc_c_v2_ast.GlobalDecl g ->
+                if Hashtbl.mem emitted g.gname then None
+                else begin
+                  Hashtbl.replace emitted g.gname ();
+                  Some (Uplc_c_v2_ast.GlobalDecl (Hashtbl.find merged_globals g.gname))
+                end
+            | d -> Some d)
+          prog.declarations)
+      progs
+  in
+  { declarations;
+    structs = List.concat_map (fun (p : Uplc_c_v2_ast.program) -> p.structs) progs;
+    enums = List.concat_map (fun (p : Uplc_c_v2_ast.program) -> p.enums) progs;
+    pack_pragmas = List.concat_map (fun (p : Uplc_c_v2_ast.program) -> p.pack_pragmas) progs;
+    target =
+      (match progs with
+       | first :: _ -> first.target
+       | [] -> "") }
+
+let compile_multi_outcome o =
+  let progs = List.mapi (load_tu_program o) o.files in
+  let prog = merge_programs progs in
+  let out =
+    Cabol_uplc_c.Uplc_c_v2_backend.compile_program ~config:(config_of o) prog
+  in
+  diagnostics out.diagnostics;
+  if Diagnostic.has_error out.diagnostics then None else out.artifacts
+
+let check_multi o =
+  match compile_multi_outcome o with Some _ -> 0 | None -> 1
 
 let parsed o source =
   match Uplc_c.parse_source ~filename:o.file ~include_dirs:o.includes source with
@@ -237,14 +333,10 @@ let output_path o = match C.last_opt "-o" o.flags, C.last_opt "--output" o.flags
   | Some p, _ | _, Some p -> Some p
   | _ -> None
 
-let compile_command o source =
+let emit_artifacts o arts =
   let stdout_output = C.opt_present "--stdout" o.flags in
   let output = output_path o in
-  if stdout_output && output <> None then raise (Usage "--stdout and -o cannot be combined");
-  match compile o source with
-  | None -> 1
-  | Some arts ->
-      let is_flat = o.flat in
+  let is_flat = o.flat in
       let text = if is_flat then Bytes.to_string (flat o arts) else arts.uplc_text in
       if stdout_output then (output_string stdout text; flush stdout)
       else (
@@ -263,6 +355,22 @@ let compile_command o source =
              Printf.printf "wrote %s\n" path
          | None -> raise (Usage "backend did not produce the required source map")));
       0
+
+let compile_command o source =
+  let stdout_output = C.opt_present "--stdout" o.flags in
+  let output = output_path o in
+  if stdout_output && output <> None then raise (Usage "--stdout and -o cannot be combined");
+  match compile o source with
+  | None -> 1
+  | Some arts -> emit_artifacts o arts
+
+let compile_multi_command o =
+  let stdout_output = C.opt_present "--stdout" o.flags in
+  let output = output_path o in
+  if stdout_output && output <> None then raise (Usage "--stdout and -o cannot be combined");
+  match compile_multi_outcome o with
+  | None -> 1
+  | Some arts -> emit_artifacts o arts
 
 let inputs o =
   let parse name = match C.last_opt name o.flags with
@@ -394,6 +502,12 @@ let run () =
         run_midnight_frontend (command :: args)
       else if args = ["--help"] || args = ["-h"] then (usage (); 0) else
       let o = parse command args in
+      if List.length o.files > 1 then
+        (match command with
+         | "compile" -> compile_multi_command o
+         | "check" -> check_multi o
+         | _ -> raise (Usage "more than one input file"))
+      else
       let text = effective_source o in
       (match command with
        | "compile" -> compile_command o text

@@ -7,8 +7,12 @@
     loop functions recognized by uplcrane as [FuncKind::Loop]. *)
 
 val parse_source :
-  filename:string -> ?include_dirs:string list -> string ->
+  filename:string -> ?include_dirs:string list -> ?tu_prefix:string -> string ->
   (Uplc_c_v2_ast.program, Cabol_backend.Diagnostic.t) result
+
+val compile_program :
+  ?config:Cabol_backend.Backend_config.t -> Uplc_c_v2_ast.program ->
+  Cabol_backend.Compile.compile_outcome
 
 val compile_source_with :
   ?config:Cabol_backend.Backend_config.t -> filename:string ->
