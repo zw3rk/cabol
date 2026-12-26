@@ -1,0 +1,15 @@
+; uplC++: freestanding C++17 -> Uplc_c_v2_ast.program -> UPLC (uplcrane-v2).
+; Only macro preprocessing is delegated to clang++ -E (uplcxx_main --cpp).
+(library
+ (name cabol_uplc_cxx)
+ (ocamlc_flags (-warn-error -30))
+ (public_name cabol.uplc_cxx)
+ (modules uplc_cxx uplc_cxx_ast uplc_cxx_lex uplc_cxx_parse uplc_cxx_lower)
+ (libraries cabol.backend cabol.common cabol.uplc cabol.uplc_c zarith))
+
+(executable
+ (name uplcxx_main)
+ (ocamlc_flags (-warn-error -30))
+ (public_name uplcxx)
+ (modules uplcxx_main)
+ (libraries cabol.uplc_cxx cabol.backend cabol.common cabol.uplc cabol.uplc_c unix zarith))

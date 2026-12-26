@@ -1,0 +1,979 @@
+(** C++17 [clang++ -O2] vs [uplcxx --target uplcrane-v2] differential
+    suite (Track 1).
+
+    Each positive case defines [int32_t entry_fn()] plus helpers.
+    The same source is compiled natively with [clang++ -O2 -std=c++17]
+    (wrapper [main] prints the full signed 32-bit result) and through
+    [uplcxx --target uplcrane-v2 --flat] (wrapper [main] returns
+    [entry_fn()]), then executed live on [uplcrane eval --engine fast].
+    Results must match exactly.  Negative cases assert uplcxx rejects
+    the source with a diagnostic.  A CLI smoke test and a multi-TU
+    static-isolation test invoke the installed [uplcxx] directly.
+
+    Binary resolution: [$UPLCRANE_BIN] else the sibling release binary;
+    clang++ via [$CLANGXX] else [/usr/bin/clang++]. *)
+
+open OUnit2
+
+let () = Unix.putenv "TMPDIR" (Sys.getcwd ())
+
+let default_uplcrane =
+  "/Users/angerman/Projects/zw3rk/uplcrane/target/release/uplcrane"
+
+let uplcrane_bin () =
+  match Sys.getenv_opt "UPLCRANE_BIN" with
+  | Some p ->
+      if Sys.file_exists p then Some p
+      else assert_failure (Printf.sprintf "UPLCRANE_BIN=%s is set but missing" p)
+  | None ->
+      if Sys.file_exists default_uplcrane then Some default_uplcrane else None
+
+let clangxx_bin () =
+  match Sys.getenv_opt "CLANGXX" with
+  | Some p ->
+      if Sys.file_exists p then Some p
+      else assert_failure (Printf.sprintf "CLANGXX=%s is set but missing" p)
+  | None ->
+      if Sys.file_exists "/usr/bin/clang++" then Some "/usr/bin/clang++"
+      else if Sys.file_exists "/usr/bin/clang" then Some "/usr/bin/clang"
+      else None
+
+let uplcxx_exe =
+  let path =
+    Filename.concat (Filename.dirname Sys.executable_name)
+      "../../src/uplc_cxx/uplcxx_main.exe"
+  in
+  if Filename.is_relative path then Filename.concat (Sys.getcwd ()) path else path
+
+let find_sub haystack needle =
+  let n = String.length needle in
+  let rec find i =
+    if i + n > String.length haystack then None
+    else if String.sub haystack i n = needle then Some i
+    else find (i + 1)
+  in
+  find 0
+
+let contains haystack needle = find_sub haystack needle <> None
+
+let run_capture secs argv =
+  let rd, wr = Unix.pipe () in
+  let pid = Unix.fork () in
+  if pid = 0 then begin
+    Unix.dup2 wr Unix.stdout;
+    Unix.dup2 wr Unix.stderr;
+    Unix.close rd;
+    Unix.close wr;
+    (try Unix.execve (Array.get argv 0) argv (Unix.environment ())
+     with Unix.Unix_error _ -> ());
+    exit 127
+  end;
+  Unix.close wr;
+  let buf = Buffer.create 4096 in
+  let chunk = Bytes.create 4096 in
+  let deadline = Unix.gettimeofday () +. secs in
+  let rec loop () =
+    if Unix.gettimeofday () > deadline then begin
+      (try Unix.kill pid Sys.sigkill with _ -> ());
+      ignore (Unix.waitpid [] pid);
+      assert_failure
+        (Printf.sprintf "%s timed out after %.0fs" (Array.get argv 0) secs)
+    end;
+    match Unix.select [ rd ] [] [] 1.0 with
+    | [], _, _ -> loop ()
+    | _ :: _, _, _ ->
+        (match Unix.read rd chunk 0 (Bytes.length chunk) with
+         | 0 -> ()
+         | n ->
+             Buffer.add_subbytes buf chunk 0 n;
+             loop ())
+  in
+  loop ();
+  Unix.close rd;
+  let _, status = Unix.waitpid [] pid in
+  (status, Buffer.contents buf)
+
+let write_temp content suffix =
+  let path = Filename.temp_file "uplcxx_diff_" suffix in
+  Out_channel.with_open_bin path (fun oc -> output_string oc content);
+  path
+
+let exit_code_ok = function Unix.WEXITED 0 -> true | _ -> false
+
+let trim s =
+  let len = String.length s in
+  let i = ref 0 in
+  while !i < len && List.mem s.[!i] [ ' '; '\n'; '\r'; '\t' ] do incr i done;
+  let j = ref len in
+  while !j > !i && List.mem s.[!j - 1] [ ' '; '\n'; '\r'; '\t' ] do decr j done;
+  String.sub s !i (!j - !i)
+
+let parse_integer_output name out =
+  match find_sub out "Integer(" with
+  | None -> assert_failure (name ^ ": no Integer( in uplcrane output: " ^ out)
+  | Some i ->
+      let start = i + String.length "Integer(" in
+      let rec go j =
+        if j >= String.length out || out.[j] = ')' then j else go (j + 1)
+      in
+      let stop = go start in
+      String.sub out start (stop - start)
+
+let clang_wrap =
+  "\n#include <cstdio>\n#include <cinttypes>\n"
+  ^ "int main(){ std::printf(\"%\" PRId32 \"\\n\", entry_fn()); return 0; }\n"
+
+let uplcxx_wrap = "\nint main(){ return entry_fn(); }\n"
+
+let clang_value name source =
+  match clangxx_bin () with
+  | None -> skip_if true "clang++ not found"; assert_failure "unreachable"
+  | Some clangxx ->
+      let src = write_temp (source ^ clang_wrap) ".cpp" in
+      let exe = src ^ ".exe" in
+      let status, out =
+        run_capture 60.0
+          [| clangxx; "-O2"; "-fwrapv"; "-std=c++17"; "-w"; src; "-o"; exe |]
+      in
+      if not (exit_code_ok status) then
+        assert_failure (name ^ ": clang++ failed: " ^ out);
+      let status, out = run_capture 30.0 [| exe |] in
+      if not (exit_code_ok status) then
+        assert_failure (name ^ ": clang++ run failed: " ^ out);
+      trim out
+
+let uplcxx_value name source =
+  match uplcrane_bin () with
+  | None -> skip_if true "uplcrane not found"; assert_failure "unreachable"
+  | Some uplcrane ->
+      let src = write_temp (source ^ uplcxx_wrap) ".cpp" in
+      let flat = src ^ ".flat" in
+      let status, out =
+        run_capture 120.0
+          [| uplcxx_exe; "compile"; "--target"; "uplcrane-v2"; "--flat"; src;
+             "-o"; flat |]
+      in
+      if not (exit_code_ok status) then
+        assert_failure (name ^ ": uplcxx failed: " ^ out);
+      let status, out =
+        run_capture 60.0 [| uplcrane; "eval"; flat; "--engine"; "fast" |]
+      in
+      if not (exit_code_ok status) then
+        assert_failure (name ^ ": uplcrane eval failed: " ^ out);
+      parse_integer_output name out
+
+let check_case (name, source) =
+  let expected = clang_value name source in
+  let actual = uplcxx_value name source in
+  assert_equal ~msg:(name ^ ": clang++ vs uplcrane-v2 result") expected actual
+  ~printer:(fun s -> s)
+
+let check_negative (name, source, needle) =
+  let src = write_temp (source ^ uplcxx_wrap) ".cpp" in
+  let flat = src ^ ".flat" in
+  let status, out =
+    run_capture 60.0
+      [| uplcxx_exe; "compile"; "--target"; "uplcrane-v2"; "--flat"; src;
+         "-o"; flat |]
+  in
+  if exit_code_ok status then
+    assert_failure (name ^ ": uplcxx unexpectedly accepted:\n" ^ out);
+  assert_bool (name ^ ": diagnostic should mention '" ^ needle ^ "':\n" ^ out)
+    (contains out needle)
+
+let hdr = "#include <cstdint>\n#include <cstddef>\n#include <new>\n"
+
+(* ---- 1. classes, this, access, statics, out-of-line ---- *)
+
+let class_cases = [
+  ("class_this_access", hdr ^ {|
+class Acc {
+private:
+  int32_t secret_;
+public:
+  Acc(int32_t s) : secret_(s) {}
+  void add(int32_t v) { this->secret_ = secret_ + v; }
+  int32_t get() const { return this->secret_; }
+};
+int32_t entry_fn() { Acc a(40); a.add(2); return a.get(); }
+|});
+  ("static_members", hdr ^ {|
+struct Counter {
+  static int32_t instance_count;
+  int32_t v_;
+  Counter(int32_t v) : v_(v) { instance_count = instance_count + 1; }
+  static int32_t count() { return instance_count; }
+  int32_t get() const { return v_; }
+};
+int32_t Counter::instance_count = 100;
+int32_t entry_fn() {
+  Counter a(1); Counter b(2);
+  return Counter::count() + a.get() * 10 + b.get();
+}
+|});
+  ("out_of_line_methods", hdr ^ {|
+struct Point {
+  int32_t x_;
+  int32_t y_;
+  Point(int32_t x, int32_t y);
+  int32_t manhattan() const;
+};
+Point::Point(int32_t x, int32_t y) : x_(x), y_(y) {}
+int32_t Point::manhattan() const {
+  int32_t ax = x_ < 0 ? -x_ : x_;
+  int32_t ay = y_ < 0 ? -y_ : y_;
+  return ax + ay;
+}
+int32_t entry_fn() { Point p(-40, 2); return p.manhattan(); }
+|});
+]
+
+(* ---- 2. ctors, init lists, copy, dtors, RAII ---- *)
+
+let raii_cases = [
+  ("ctor_init_order", hdr ^ {|
+static int32_t g_trace;
+struct Inner {
+  Inner() { g_trace = g_trace * 10 + 1; }
+  ~Inner() { g_trace = g_trace * 10 + 2; }
+};
+struct Outer {
+  Inner first_;
+  int32_t v_;
+  Outer(int32_t v) : v_(v), first_() { g_trace = g_trace * 10 + 3; }
+  ~Outer() { g_trace = g_trace * 10 + 4; }
+};
+int32_t entry_fn() {
+  g_trace = 0;
+  { Outer o(7); }
+  return g_trace * 100 + 7;
+}
+|});
+  ("copy_ctor", hdr ^ {|
+static int32_t g_copies;
+struct Box {
+  int32_t v_;
+  Box(int32_t v) : v_(v) {}
+  Box(const Box& other) : v_(other.v_) { g_copies = g_copies + 1; }
+  int32_t get() const { return v_; }
+};
+int32_t entry_fn() {
+  g_copies = 0;
+  Box a(41);
+  Box b = a;
+  return b.get() + g_copies;
+}
+|});
+  ("raii_return_before_destroy", hdr ^ {|
+static int32_t g_destroyed_value;
+struct Guard {
+  int32_t v_;
+  Guard(int32_t v) : v_(v) {}
+  ~Guard() { g_destroyed_value = v_; }
+  int32_t get() const { return v_; }
+};
+static int32_t run() {
+  Guard g(42);
+  return g.get();
+}
+int32_t entry_fn() {
+  g_destroyed_value = -1;
+  int32_t r = run();
+  return r + g_destroyed_value;
+}
+|});
+  ("raii_break_continue", hdr ^ {|
+static int32_t g_dtors;
+struct Guard {
+  Guard() {}
+  ~Guard() { g_dtors = g_dtors + 1; }
+};
+int32_t entry_fn() {
+  g_dtors = 0;
+  int32_t total = 0;
+  for (int32_t i = 0; i < 10; i = i + 1) {
+    Guard g;
+    if (i == 3) continue;
+    if (i == 7) break;
+    total = total + i;
+  }
+  return total * 100 + g_dtors;
+}
+|});
+  ("global_ctor_and_local_static", hdr ^ {|
+static int32_t g_global_value;
+struct GlobalInit {
+  GlobalInit() { g_global_value = 20; }
+};
+static GlobalInit g_global;
+static int32_t next_local_static() {
+  static int32_t counter = 20;
+  counter = counter + 1;
+  return counter;
+}
+int32_t entry_fn() {
+  return g_global_value + next_local_static() + next_local_static();
+}
+|});
+  ("default_member_init_and_defaulted", hdr ^ {|
+struct Config {
+  int32_t width_ = 40;
+  int32_t height_ = 2;
+  Config() = default;
+  int32_t area() const { return width_ * height_; }
+};
+int32_t entry_fn() { Config c; return c.area(); }
+|});
+]
+
+(* ---- 3. inheritance & virtual ---- *)
+
+let inheritance_cases = [
+  ("inheritance_upcast", hdr ^ {|
+struct Base {
+  int32_t base_v_;
+  Base(int32_t v) : base_v_(v) {}
+  int32_t base_get() const { return base_v_; }
+};
+struct Derived : public Base {
+  int32_t extra_;
+  Derived(int32_t b, int32_t e) : Base(b), extra_(e) {}
+  int32_t total() const { return base_v_ + extra_; }
+};
+int32_t entry_fn() {
+  Derived d(40, 2);
+  Base* p = &d;
+  return p->base_get() + d.total();
+}
+|});
+  ("virtual_dispatch", hdr ^ {|
+struct Shape {
+  virtual ~Shape() {}
+  virtual int32_t area() const = 0;
+};
+struct Square : public Shape {
+  int32_t side_;
+  Square(int32_t s) : side_(s) {}
+  int32_t area() const override { return side_ * side_; }
+};
+struct Rect : public Shape {
+  int32_t w_;
+  int32_t h_;
+  Rect(int32_t w, int32_t h) : w_(w), h_(h) {}
+  int32_t area() const override { return w_ * h_; }
+};
+int32_t entry_fn() {
+  Square s(6);
+  Rect r(7, 6);
+  Shape* shapes[2];
+  shapes[0] = &s;
+  shapes[1] = &r;
+  return shapes[0]->area() + shapes[1]->area();
+}
+|});
+  ("virtual_dtor_delete_base", hdr ^ {|
+static int32_t g_derived_dtor;
+struct Base {
+  virtual ~Base() {}
+  virtual int32_t id() const { return 1; }
+};
+struct Derived : public Base {
+  ~Derived() { g_derived_dtor = 42; }
+  int32_t id() const override { return 2; }
+};
+int32_t entry_fn() {
+  g_derived_dtor = 0;
+  Base* p = new Derived();
+  int32_t before = p->id();
+  delete p;
+  return before + g_derived_dtor;
+}
+|});
+  ("base_qualified_call", hdr ^ {|
+struct Base {
+  int32_t v_;
+  Base(int32_t v) : v_(v) {}
+  int32_t describe() const { return v_ + 1; }
+};
+struct Derived : public Base {
+  Derived() : Base(40) {}
+  int32_t describe() const { return Base::describe() + 1; }
+};
+int32_t entry_fn() { Derived d; return d.describe(); }
+|});
+]
+
+(* ---- 4. core language ergonomics ---- *)
+
+let core_cases = [
+  ("references", hdr ^ {|
+struct Box {
+  int32_t v_;
+  Box(int32_t v) : v_(v) {}
+  int32_t& ref() { return v_; }
+};
+static void bump(int32_t& x) { x = x + 1; }
+int32_t entry_fn() {
+  Box b(40);
+  int32_t& r = b.ref();
+  bump(r);
+  const int32_t& cr = 1;
+  return r + cr;
+}
+|});
+  ("bool_nullptr", hdr ^ {|
+struct Node { int32_t v_; };
+int32_t entry_fn() {
+  Node* p = nullptr;
+  bool was_null = (p == nullptr);
+  Node n;
+  n.v_ = 42;
+  p = &n;
+  bool has = (p != nullptr) && !was_null;
+  return has ? p->v_ : -1;
+}
+|});
+  ("namespaces_using", hdr ^ {|
+namespace physics {
+inline namespace v1 {
+struct Vec { int32_t x_; int32_t y_; };
+}
+namespace detail {
+inline int32_t length2(const Vec& v) { return v.x_ * v.x_ + v.y_ * v.y_; }
+}
+}
+int32_t entry_fn() {
+  using namespace physics::detail;
+  physics::Vec v;
+  v.x_ = 40;
+  v.y_ = 2;
+  return length2(v) + ::physics::v1::Vec().x_;
+}
+|});
+  ("enum_class_and_unscoped", hdr ^ {|
+enum class Color : uint8_t { Red = 40, Green, Blue };
+enum Plain { kA = 1, kB };
+int32_t entry_fn() {
+  Color c = Color::Blue;
+  int32_t base = static_cast<int32_t>(c);
+  return base + kA + kB;
+}
+|});
+  ("constexpr_static_assert", hdr ^ {|
+constexpr int32_t kSize = 4;
+constexpr int32_t square(int32_t x) { return x * x; }
+static_assert(square(5) == 25, "square works");
+static_assert(kSize == 4, "size");
+struct Small { int32_t vals_[kSize]; };
+int32_t entry_fn() {
+  Small s;
+  for (int32_t i = 0; i < kSize; i = i + 1) s.vals_[i] = square(i);
+  return s.vals_[3] + kSize;
+}
+|});
+  ("auto_and_range_for", hdr ^ {|
+struct Span {
+  int32_t* data_;
+  int32_t size_;
+  int32_t* begin() { return data_; }
+  int32_t* end() { return data_ + size_; }
+  const int32_t* begin() const { return data_; }
+  const int32_t* end() const { return data_ + size_; }
+};
+int32_t entry_fn() {
+  int32_t arr[4] = {10, 20, 5, 7};
+  int32_t total = 0;
+  for (auto& x : arr) { x = x + 1; }
+  Span sp;
+  sp.data_ = arr;
+  sp.size_ = 4;
+  for (const auto& x : sp) { total = total + x; }
+  auto deduced = total;
+  return deduced;
+}
+|});
+  ("casts_and_extern_c", hdr ^ {|
+extern "C" int32_t add_extern_c(int32_t a, int32_t b) { return a + b; }
+struct Base { int32_t v_; };
+struct Derived : public Base { int32_t e_; };
+int32_t entry_fn() {
+  Derived d;
+  d.v_ = 40;
+  d.e_ = 2;
+  Base* p = static_cast<Base*>(&d);
+  int32_t via_cast = reinterpret_cast<int32_t*>(p)[0];
+  const int32_t c = 0;
+  int32_t& r = const_cast<int32_t&>(c);
+  r = 1;
+  return add_extern_c(via_cast, r);
+}
+|});
+]
+
+(* ---- 5. overloads, operators, lambdas ---- *)
+
+let operator_cases = [
+  ("overloads_default_args", hdr ^ {|
+static int32_t pick(int32_t x) { return x + 1; }
+static int32_t pick(int32_t x, int32_t y) { return x + y + 1; }
+static int32_t scaled(int32_t x, int32_t factor = 10) { return x * factor; }
+struct Box {
+  int32_t v_;
+  Box(int32_t v) : v_(v) {}
+  int32_t get() const { return v_; }
+  int32_t get(int32_t bonus) const { return v_ + bonus; }
+};
+int32_t entry_fn() {
+  Box b(30);
+  return pick(40) + pick(1, 1) + scaled(4) - b.get() - b.get(1) + 12;
+}
+|});
+  ("fixed16_operators", hdr ^ {|
+struct Fixed16 {
+  int32_t raw_;
+  Fixed16() : raw_(0) {}
+  explicit Fixed16(int32_t raw) : raw_(raw) {}
+  static Fixed16 from_int(int32_t v) { return Fixed16(v << 16); }
+  int32_t raw() const { return raw_; }
+  Fixed16 operator+(const Fixed16& o) const { return Fixed16(raw_ + o.raw_); }
+  Fixed16 operator-(const Fixed16& o) const { return Fixed16(raw_ - o.raw_); }
+  Fixed16 operator*(const Fixed16& o) const {
+    return Fixed16(static_cast<int32_t>((static_cast<int64_t>(raw_) * o.raw_) >> 16));
+  }
+  bool operator==(const Fixed16& o) const { return raw_ == o.raw_; }
+  bool operator<(const Fixed16& o) const { return raw_ < o.raw_; }
+  Fixed16 operator-() const { return Fixed16(-raw_); }
+  Fixed16& operator+=(const Fixed16& o) { raw_ = raw_ + o.raw_; return *this; }
+};
+int32_t entry_fn() {
+  Fixed16 a = Fixed16::from_int(20);
+  Fixed16 b = Fixed16::from_int(2);
+  Fixed16 c = a * b;
+  Fixed16 d = -b;
+  a += b;
+  bool eq = (c == Fixed16::from_int(40));
+  bool lt = (d < a);
+  return c.raw() / 65536 + (eq ? 1 : 0) + (lt ? 1 : 0);
+}
+|});
+  ("operator_index_call_arrow", hdr ^ {|
+struct Vec {
+  int32_t data_[3];
+  int32_t& operator[](int32_t i) { return data_[i]; }
+  int32_t operator[](int32_t i) const { return data_[i]; }
+};
+struct Adder {
+  int32_t base_;
+  Adder(int32_t b) : base_(b) {}
+  int32_t operator()(int32_t x) const { return base_ + x; }
+};
+struct PtrHolder {
+  Vec* p_;
+  Vec* operator->() { return p_; }
+};
+int32_t entry_fn() {
+  Vec v;
+  v[0] = 40;
+  v[1] = 2;
+  Adder add(40);
+  PtrHolder h;
+  h.p_ = &v;
+  return h->operator[](1) + add.operator()(1) + v[0] - 80;
+}
+|});
+  ("lambdas", hdr ^ {|
+static int32_t apply(int32_t (*f)(int32_t), int32_t x) { return f(x); }
+int32_t entry_fn() {
+  auto inc = [](int32_t x) { return x + 1; };
+  int32_t base = 40;
+  auto add_base = [base](int32_t x) { return x + base; };
+  auto bump_ref = [&base](int32_t x) { base = base + x; return base; };
+  int32_t direct = inc(41);
+  int32_t via_fn = apply([](int32_t x) { return x * 2; }, 20);
+  int32_t captured = add_base(1);
+  int32_t refd = bump_ref(1);
+  return direct + via_fn + captured + refd - base;
+}
+|});
+]
+
+(* ---- 6. dynamic memory ---- *)
+
+let memory_cases = [
+  ("new_delete", hdr ^ {|
+struct Tracked {
+  int32_t v_;
+  Tracked(int32_t v) : v_(v) {}
+  ~Tracked() {}
+  int32_t get() const { return v_; }
+};
+int32_t entry_fn() {
+  Tracked* p = new Tracked(42);
+  int32_t v = p->get();
+  delete p;
+  Tracked* none = nullptr;
+  delete none;
+  return v;
+}
+|});
+  ("new_array_and_placement", hdr ^ {|
+struct Item {
+  int32_t v_;
+  Item() : v_(0) {}
+  explicit Item(int32_t v) : v_(v) {}
+  ~Item() {}
+};
+int32_t entry_fn() {
+  Item* arr = new Item[3];
+  arr[1].v_ = 40;
+  Item storage[1];
+  Item* placed = new (&storage[0]) Item(2);
+  int32_t total = arr[1].v_ + placed->v_;
+  delete[] arr;
+  return total;
+}
+|});
+]
+
+(* ---- 7. templates ---- *)
+
+let template_cases = [
+  ("class_templates", hdr ^ {|
+template <typename T, int N>
+struct FixedVec {
+  T data_[N];
+  int32_t size_;
+  FixedVec() : size_(0) {}
+  void push(const T& v) { data_[size_] = v; size_ = size_ + 1; }
+  T& at(int32_t i) { return data_[i]; }
+  int32_t size() const { return size_; }
+};
+template <typename T>
+struct Span {
+  T* data_;
+  int32_t size_;
+  T* begin() { return data_; }
+  T* end() { return data_ + size_; }
+};
+template <typename T>
+static T span_sum(Span<T> sp) {
+  T total = T();
+  for (int32_t i = 0; i < sp.size_; i = i + 1) total = total + sp.data_[i];
+  return total;
+}
+int32_t entry_fn() {
+  FixedVec<int32_t, 4> v;
+  v.push(40);
+  v.push(2);
+  int32_t arr[2] = {40, 2};
+  Span<int32_t> sp;
+  sp.data_ = arr;
+  sp.size_ = 2;
+  return v.at(0) + v.size() + span_sum<int32_t>(sp) - 81;
+}
+|});
+  ("function_templates", hdr ^ {|
+template <typename T>
+static T my_min(const T& a, const T& b) { return b < a ? a : b; }
+template <typename T>
+static T my_max(const T& a, const T& b) { return a < b ? b : a; }
+template <typename T>
+static T my_clamp(const T& v, const T& lo, const T& hi) {
+  return v < lo ? lo : (hi < v ? hi : v);
+}
+template <typename T>
+static void my_swap(T& a, T& b) { T t = a; a = b; b = t; }
+int32_t entry_fn() {
+  int32_t a = 40;
+  int32_t b = 2;
+  my_swap(a, b);
+  return a + my_min<int32_t>(40, 2) + my_clamp(100, 0, 0) + my_max(1, b);
+}
+|});
+  ("strings_and_memcpy", hdr ^ {|
+#include <cstring>
+static int32_t str_len(const char* s) {
+  int32_t n = 0;
+  while (s[n] != 0) n = n + 1;
+  return n;
+}
+int32_t entry_fn() {
+  char buf[8] = "uplcxx";
+  char copy[8];
+  for (int32_t i = 0; i < 8; i = i + 1) copy[i] = 0;
+  copy[0] = buf[0];
+  copy[1] = buf[1];
+  return str_len(buf) * 100 + str_len(copy) * 10 + (buf[5] - 'x');
+}
+|});
+]
+
+(* ---- 8. RTS mini-benchmark (320x200 framebuffer) ---- *)
+
+let rts_source = hdr ^ {|
+struct Fixed16 {
+  int32_t raw_;
+  Fixed16() : raw_(0) {}
+  explicit Fixed16(int32_t raw) : raw_(raw) {}
+  static Fixed16 from_int(int32_t v) { return Fixed16(v << 16); }
+  int32_t to_int() const { return raw_ >> 16; }
+  Fixed16 operator+(const Fixed16& o) const { return Fixed16(raw_ + o.raw_); }
+  Fixed16& operator+=(const Fixed16& o) { raw_ = raw_ + o.raw_; return *this; }
+  Fixed16 operator*(const Fixed16& o) const {
+    return Fixed16(static_cast<int32_t>((static_cast<int64_t>(raw_) * o.raw_) >> 16));
+  }
+};
+struct Unit {
+  Fixed16 x_;
+  Fixed16 y_;
+  int32_t hp_;
+  Unit(int32_t x, int32_t y, int32_t hp) : x_(Fixed16::from_int(x)), y_(Fixed16::from_int(y)), hp_(hp) {}
+  virtual ~Unit() {}
+  virtual void tick(int32_t step) = 0;
+  virtual int32_t kind() const = 0;
+};
+struct Walker : public Unit {
+  Walker(int32_t x, int32_t y) : Unit(x, y, 10) {}
+  void tick(int32_t step) override {
+    x_ += Fixed16::from_int(1);
+    y_ += Fixed16(step);
+  }
+  int32_t kind() const override { return 1; }
+};
+struct Turret : public Unit {
+  int32_t cooldown_;
+  Turret(int32_t x, int32_t y) : Unit(x, y, 30), cooldown_(0) {}
+  void tick(int32_t step) override {
+    cooldown_ = cooldown_ + 1;
+    if (cooldown_ >= 3) { cooldown_ = 0; hp_ = hp_ + step; }
+  }
+  int32_t kind() const override { return 2; }
+};
+static uint32_t g_fb[320 * 200];
+template <typename T, int N>
+struct FixedVec {
+  T data_[N];
+  int32_t size_;
+  FixedVec() : size_(0) {}
+  void push(const T& v) { data_[size_] = v; size_ = size_ + 1; }
+};
+static uint32_t plot_checksum(int32_t frames) {
+  FixedVec<Unit*, 32> units;
+  Walker w1(10, 20);
+  Turret t1(100, 50);
+  Walker w2(30, 60);
+  units.push(&w1);
+  units.push(&t1);
+  units.push(&w2);
+  uint32_t checksum = 0;
+  for (int32_t f = 0; f < frames; f = f + 1) {
+    for (int32_t i = 0; i < units.size_; i = i + 1) units.data_[i]->tick(f);
+    for (int32_t i = 0; i < units.size_; i = i + 1) {
+      Unit* u = units.data_[i];
+      int32_t px = u->x_.to_int() % 320;
+      int32_t py = u->y_.to_int() % 200;
+      if (px < 0) px = px + 320;
+      if (py < 0) py = py + 200;
+      uint32_t color = static_cast<uint32_t>(u->kind() * 1000 + u->hp_);
+      g_fb[py * 320 + px] = color;
+      checksum = checksum + color * static_cast<uint32_t>(px + 1) + static_cast<uint32_t>(py);
+    }
+  }
+  return checksum;
+}
+int32_t entry_fn() {
+  return static_cast<int32_t>(plot_checksum(120));
+}
+|}
+
+let all_positive =
+  class_cases @ raii_cases @ inheritance_cases @ core_cases
+  @ operator_cases @ memory_cases @ template_cases
+  @ [ ("rts_320x200_benchmark", rts_source) ]
+
+let negative_cases = [
+  ("negative_deleted_function", hdr ^ {|
+struct NoCopy {
+  NoCopy() = default;
+  NoCopy(const NoCopy& other) = delete;
+};
+int32_t entry_fn() {
+  NoCopy a;
+  NoCopy b = a;
+  return 1;
+}
+|}, "deleted");
+  ("negative_static_assert_false", hdr ^ {|
+static_assert(1 == 2, "one is not two");
+int32_t entry_fn() { return 1; }
+|}, "static_assert");
+  ("negative_unknown_type", hdr ^ {|
+int32_t entry_fn() { NoSuchType42 x; return 1; }
+|}, "unknown");
+  ("negative_private_access", hdr ^ {|
+struct Vault {
+private:
+  int32_t secret_;
+public:
+  void set(int32_t v) { secret_ = v; }
+};
+int32_t entry_fn() { Vault v; return v.secret_; }
+|}, "private");
+  ("negative_no_matching_ctor", hdr ^ {|
+struct OnlyPair {
+  OnlyPair(int32_t a, int32_t b) { (void)a; (void)b; }
+};
+int32_t entry_fn() { OnlyPair p(1); return 1; }
+|}, "constructor");
+]
+
+let positive_tests =
+  List.map (fun (name, src) ->
+    (name >:: fun _ -> check_case (name, src))) all_positive
+
+let negative_tests =
+  List.map (fun (name, src, needle) ->
+    (name >:: fun _ -> check_negative (name, src, needle))) negative_cases
+
+let cli_smoke_test =
+  ("cli_smoke_cpp_flat" >:: fun _ ->
+    match uplcrane_bin () with
+    | None -> skip_if true "uplcrane not found"
+    | Some uplcrane ->
+        let src =
+          write_temp (hdr ^ {|
+struct Greeter {
+  int32_t base_;
+  Greeter(int32_t b) : base_(b) {}
+  int32_t greet() const { return base_ + 2; }
+};
+int main() { Greeter g(40); return g.greet(); }
+|}) ".cpp" in
+        let flat = src ^ ".flat" in
+        let status, out =
+          run_capture 120.0
+            [| uplcxx_exe; "compile"; "--target"; "uplcrane-v2"; "--cpp";
+               "--flat"; "-O2"; src; "-o"; flat |]
+        in
+        assert_bool ("uplcxx --cpp smoke failed: " ^ out) (exit_code_ok status);
+        let status, out =
+          run_capture 60.0 [| uplcrane; "eval"; flat; "--engine"; "fast" |]
+        in
+        assert_bool ("uplcrane eval smoke failed: " ^ out) (exit_code_ok status);
+        assert_equal ~msg:"cli smoke checksum" "42"
+          (trim (parse_integer_output "cli_smoke" out)))
+
+let multi_tu_test =
+  ("multi_tu_static_isolation" >:: fun _ ->
+    match uplcrane_bin () with
+    | None -> skip_if true "uplcrane not found"
+    | Some uplcrane ->
+        let a_src =
+          write_temp (hdr ^ {|
+static int32_t helper() { return 40; }
+int32_t from_a() { return helper(); }
+|}) ".cpp" in
+        let b_src =
+          write_temp (hdr ^ {|
+static int32_t helper() { return 2; }
+int32_t from_b() { return helper(); }
+int main() { return from_a() + from_b(); }
+|}) ".cpp" in
+        let flat = Filename.temp_file "uplcxx_multi_" ".flat" in
+        let status, out =
+          run_capture 120.0
+            [| uplcxx_exe; "compile"; "--target"; "uplcrane-v2"; "--flat";
+               a_src; b_src; "-o"; flat |]
+        in
+        assert_bool ("multi-TU uplcxx failed: " ^ out) (exit_code_ok status);
+        let status, out =
+          run_capture 60.0 [| uplcrane; "eval"; flat; "--engine"; "fast" |]
+        in
+        assert_bool ("multi-TU uplcrane failed: " ^ out) (exit_code_ok status);
+        assert_equal ~msg:"multi-TU checksum" "42"
+          (trim (parse_integer_output "multi_tu" out)))
+
+let uplc_text_test =
+  ("uplc_text_without_flat" >:: fun _ ->
+    let src = write_temp "int main() { return 42; }\n" ".cpp" in
+    let out_path = src ^ ".uplc" in
+    let status, out =
+      run_capture 60.0
+        [| uplcxx_exe; "compile"; "--target"; "uplcrane-v2"; src;
+           "-o"; out_path |]
+    in
+    assert_bool ("uplc text compile failed: " ^ out) (exit_code_ok status);
+    assert_bool "uplc output file missing" (Sys.file_exists out_path);
+    let text =
+      In_channel.with_open_text out_path In_channel.input_all in
+    assert_bool "uplc text output empty" (String.length text > 0))
+
+let version_test =
+  ("version_banner" >:: fun _ ->
+    let status, out = run_capture 10.0 [| uplcxx_exe; "--version" |] in
+    assert_bool "version exit" (exit_code_ok status);
+    assert_bool "version text"
+      (contains out "uplcxx 0.9.2 (language_id=uplcxx)"))
+
+
+let mixed_tu_test =
+  ("mixed_c_cpp_tu" >:: fun _ ->
+    match uplcrane_bin () with
+    | None -> skip_if true "uplcrane not found"
+    | Some uplcrane ->
+        let c_src =
+          write_temp "#include <stdint.h>\nint32_t c_helper(void) { return 40; }\n" ".c" in
+        let cpp_src =
+          write_temp (hdr ^ {|
+int32_t c_helper();
+struct Box { int32_t v_; Box(int32_t v) : v_(v) {} int32_t get() const { return v_; } };
+int main() { Box b(2); return c_helper() + b.get(); }
+|}) ".cpp" in
+        let flat = Filename.temp_file "uplcxx_mixed_" ".flat" in
+        let status, out =
+          run_capture 120.0
+            [| uplcxx_exe; "compile"; "--target"; "uplcrane-v2"; "--flat";
+               c_src; cpp_src; "-o"; flat |]
+        in
+        assert_bool ("mixed TU uplcxx failed: " ^ out) (exit_code_ok status);
+        let status, out =
+          run_capture 60.0 [| uplcrane; "eval"; flat; "--engine"; "fast" |]
+        in
+        assert_bool ("mixed TU uplcrane failed: " ^ out) (exit_code_ok status);
+        assert_equal ~msg:"mixed TU checksum" "42"
+          (trim (parse_integer_output "mixed_tu" out)))
+
+let doom_abi_test =
+  ("doom_abi_compile" >:: fun _ ->
+    let src =
+      write_temp (hdr ^ {|
+#include <uplcxx_rt.hpp>
+static uint32_t g_pixels[320 * 200];
+struct Unit {
+  int32_t x_;
+  Unit(int32_t x) : x_(x) {}
+  virtual ~Unit() {}
+  virtual int32_t tick() { return x_; }
+};
+static Unit g_unit(42);
+extern "C" void doom_guest_init() { uplcxx::run_constructors(); }
+extern "C" uint32_t doom_guest_tick() { return static_cast<uint32_t>(g_unit.tick()); }
+extern "C" void* doom_guest_fb_ptr() { return g_pixels; }
+extern "C" uint32_t doom_guest_fb_size() { return 320 * 200 * 4; }
+|}) ".cpp" in
+    let flat = src ^ ".flat" in
+    let status, out =
+      run_capture 120.0
+        [| uplcxx_exe; "compile"; "--target"; "uplcrane-v2"; "--cpp";
+           "--flat"; src; "-o"; flat |]
+    in
+    assert_bool ("doom ABI uplcxx failed: " ^ out) (exit_code_ok status);
+    assert_bool "doom flat missing" (Sys.file_exists flat))
+
+let suite =
+  "uplcxx_diff" >:::
+    (positive_tests @ negative_tests
+     @ [ cli_smoke_test; multi_tu_test; mixed_tu_test; doom_abi_test;
+         uplc_text_test; version_test ])
+
+let () = run_test_tt_main suite
