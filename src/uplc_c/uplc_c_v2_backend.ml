@@ -307,6 +307,206 @@ let resolve ctx ty =
 
 let ty_size ctx ty = size_align ctx ty |> fst
 
+(* ---------- C99 6.7.9 brace-elided aggregate initializers ---------- *)
+(* An initializer list for an aggregate may omit the braces around
+   subaggregates: flat scalar elements fill successive subobjects in
+   declaration order, while a braced element initializes exactly one
+   subobject and unbraced elements after it resume with the following
+   subobject.  [expand_init_list] rewrites such a list into the fully
+   braced form the image/frame writers already consume, preserving
+   designators (a designated element resumes flat filling inside the
+   designated subobject) and leaving partially filled subobjects to
+   the writers' zero-initialization. *)
+
+let rec is_braced_init (e : expr) : bool =
+  match e.node with
+  | InitList _ | CompoundLit _ -> true
+  | Cast (_, inner) -> is_braced_init inner
+  | _ -> false
+
+let rec braced_items (e : expr) : (string option * expr) list =
+  match e.node with
+  | InitList items -> items
+  | CompoundLit (_, _, items) -> items
+  | Cast (_, inner) -> braced_items inner
+  | _ -> fail e.at "initializer element is not brace-enclosed"
+
+let is_aggregate_ty ctx ty =
+  match resolve ctx ty with Array _ | Struct _ | Union _ -> true | _ -> false
+
+let init_fields_of ctx ty_r at =
+  match struct_layout_of ctx ty_r with
+  | Some (fields, _, _) ->
+      List.filter (fun (n, _, _) -> not (bf_is_padding_layout n)) fields
+  | None -> fail at "bad aggregate type in initializer"
+
+let rec expand_init_list (ctx : pctx) (ty : ty)
+    (items : (string option * expr) list) : (string option * expr) list =
+  match resolve ctx ty with
+  | Array (el, alen) ->
+      let idx = ref 0 and acc = ref [] in
+      let rec go = function
+        | [] -> List.rev !acc
+        | (d, (v : expr)) :: tl ->
+            let start =
+              match d with
+              | Some f when String.starts_with ~prefix:"#" f ->
+                  (match int_of_string_opt (String.sub f 1 (String.length f - 1)) with
+                   | Some n -> idx := n; n
+                   | None -> fail v.at "malformed array designator")
+              | Some _ -> fail v.at "field designator in an array initializer"
+              | None -> !idx
+            in
+            if alen >= 0 && (start < 0 || start >= alen) then
+              fail v.at "array initializer index out of bounds";
+            if is_braced_init v then begin
+              acc := (d, expand_braced ctx el v) :: !acc; idx := start + 1; go tl
+            end else if is_aggregate_ty ctx el then begin
+              let sub, rest = consume_subobj ctx el ((None, v) :: tl) in
+              acc := (d, sub) :: !acc; idx := start + 1; go rest
+            end else begin
+              acc := (d, v) :: !acc; idx := start + 1; go tl
+            end
+      in go items
+  | Struct _ as ty_r ->
+      let at0 =
+        match items with (_, (v : expr)) :: _ -> v.at | [] -> fail_unreach "bad struct"
+      in
+      let fields = init_fields_of ctx ty_r at0 in
+      let idx = ref 0 and acc = ref [] in
+      let rec go = function
+        | [] -> List.rev !acc
+        | (d, (v : expr)) :: tl ->
+            let fi =
+              match d with
+              | Some fname ->
+                  (match List.find_opt
+                           (fun (_, (n, _, _)) -> field_entry_name_match n fname)
+                           (List.mapi (fun i x -> (i, x)) fields) with
+                   | Some (i, _) -> i
+                   | None -> fail v.at ("no field " ^ fname))
+              | None ->
+                  if !idx >= List.length fields then
+                    fail v.at "too many struct initializers";
+                  !idx
+            in
+            let (_, fty, _) = List.nth fields fi in
+            if is_braced_init v then begin
+              acc := (d, expand_braced ctx fty v) :: !acc; idx := fi + 1; go tl
+            end else if is_aggregate_ty ctx fty then begin
+              let sub, rest = consume_subobj ctx fty ((None, v) :: tl) in
+              acc := (d, sub) :: !acc; idx := fi + 1; go rest
+            end else begin
+              acc := (d, v) :: !acc; idx := fi + 1; go tl
+            end
+      in go items
+  | Union _ as ty_r ->
+      (match items with
+       | (d, v) :: tl when is_braced_init v ->
+           let fields = init_fields_of ctx ty_r v.at in
+           let fty =
+             match d with
+             | Some fname ->
+                 (match List.find_opt (fun (n, _, _) -> field_entry_name_match n fname) fields with
+                  | Some (_, t, _) -> t
+                  | None -> fail v.at ("no field " ^ fname))
+             | None ->
+                 (match List.nth_opt fields 0 with
+                  | Some (_, t, _) -> t
+                  | None -> fail v.at "empty union")
+           in
+           (d, expand_braced ctx fty v) :: tl
+       | _ -> items)
+  | _ -> items
+
+and expand_braced ctx ty e =
+  { e with node = InitList (expand_init_list ctx ty (braced_items e)) }
+
+and consume_subobj ctx ty stream =
+  match resolve ctx ty with
+  | Int _ | Ptr _ | FloatTy _ | Void ->
+      (match stream with
+       | (_, v) :: tl -> (v, tl)
+       | [] -> fail_unreach "brace-elided initializer ran out of elements")
+  | Array (el, alen) ->
+      (match stream with
+       | (_, ({ node = StringLit _; _ } as v)) :: tl
+         when (match resolve ctx el with Int { bits = 8; _ } -> true | _ -> false) ->
+           (v, tl)
+       | _ ->
+           let at0 =
+             match stream with
+             | (_, v) :: _ -> v.at
+             | [] -> fail_unreach "empty brace-elided initializer"
+           in
+           let rec go idx acc rest =
+             let done_here = ({ node = InitList (List.rev acc); at = at0 }, rest) in
+             if alen >= 0 && idx >= alen then done_here
+             else
+               match rest with
+               | [] -> done_here
+               | (Some _, _) :: _ -> done_here
+               | (_, v) :: tl when is_braced_init v ->
+                   go (idx + 1) ((None, expand_braced ctx el v) :: acc) tl
+               | _ ->
+                   if is_aggregate_ty ctx el then begin
+                     let sub, rest' = consume_subobj ctx el rest in
+                     go (idx + 1) ((None, sub) :: acc) rest'
+                   end else
+                     (match rest with
+                      | (_, v) :: tl -> go (idx + 1) ((None, v) :: acc) tl
+                      | [] -> done_here)
+           in
+           go 0 [] stream)
+  | Struct _ as ty_r ->
+      let at0 =
+        match stream with
+        | (_, v) :: _ -> v.at
+        | [] -> fail_unreach "empty brace-elided initializer"
+      in
+      let fields = init_fields_of ctx ty_r at0 in
+      let rec go idx acc rest =
+        let done_here = ({ node = InitList (List.rev acc); at = at0 }, rest) in
+        if idx >= List.length fields then done_here
+        else
+          match rest with
+          | [] -> done_here
+          | (Some _, _) :: _ -> done_here
+          | (_, v) :: tl when is_braced_init v ->
+              let (_, fty, _) = List.nth fields idx in
+              go (idx + 1) ((None, expand_braced ctx fty v) :: acc) tl
+          | _ ->
+              let (_, fty, _) = List.nth fields idx in
+              if is_aggregate_ty ctx fty then begin
+                let sub, rest' = consume_subobj ctx fty rest in
+                go (idx + 1) ((None, sub) :: acc) rest'
+              end else
+                (match rest with
+                 | (_, v) :: tl -> go (idx + 1) ((None, v) :: acc) tl
+                 | [] -> done_here)
+      in
+      go 0 [] stream
+  | Union _ as ty_r ->
+      (match stream with
+       | (_, v) :: tl ->
+           if is_braced_init v then begin
+             let fields = init_fields_of ctx ty_r v.at in
+             let fty =
+               match List.nth_opt fields 0 with
+               | Some (_, t, _) -> t
+               | None -> fail v.at "empty union"
+             in
+             (expand_braced ctx fty v, tl)
+           end else (v, tl)
+       | [] -> fail_unreach "brace-elided initializer ran out of elements")
+  | Named _ | Fn _ -> fail_unreach "brace-elided initializer for non-object type"
+
+(* Length of an incomplete array type from its (possibly flat)
+   initializer: expand first, then count top-level elements. *)
+let init_list_len_for ctx ty items =
+  match resolve ctx ty with
+  | Array (el, -1) -> init_list_len (expand_init_list ctx (Array (el, -1)) items)
+  | _ -> init_list_len items
 
 let int_bits_signed = function
   | Int { bits; signed; _ } -> Some (bits, signed)
@@ -574,7 +774,7 @@ and const_infer_ty ctx e =
        | _ -> fail e.at "index of non-array")
   | CompoundLit (_, t, items) ->
       (match resolve ctx t with
-       | Array (el, -1) -> Array (el, init_list_len items)
+       | Array (el, -1) -> Array (el, init_list_len_for ctx t items)
        | t' -> t')
   | Member (b, field) ->
       let bt = resolve ctx (const_infer_ty ctx b) in
@@ -662,9 +862,15 @@ and has_float_syntax (e : expr) : bool =
   | Call _ | InitList _ -> false
   | _ -> false
 
-and const_array_item ctx (e : expr) items i =
+and const_array_item ctx (e : expr) ty items i =
   (* R1-B7: repeated designators are last-wins (C99 6.7.9), matching
-     the sequential writes of the global image and runtime stores. *)
+     the sequential writes of the global image and runtime stores.
+     Flat (brace-elided) lists are expanded against [ty] first. *)
+  let items =
+    match resolve ctx ty with
+    | Array _ -> expand_init_list ctx ty items
+    | _ -> items
+  in
   let result = ref Z.zero in
   let rec go idx = function
     | [] -> ()
@@ -695,6 +901,9 @@ and const_struct_item ctx (e : expr) ty items field =
     | Some (fs, _, _) -> List.filter (fun (n, _, _) -> not (bf_is_padding_layout n)) fs
     | None -> fail e.at "constant member of non-aggregate"
   in
+  (* Flat (brace-elided) lists are expanded against [ty] first, so
+     positional slots in [find] below are subobjects, not scalars. *)
+  let items = expand_init_list ctx ty items in
   let pos_of name =
     let rec go i = function
       | [] -> -1
@@ -966,16 +1175,18 @@ and const_eval ctx e =
             | StringLit s ->
                 if i >= 0 && i < String.length s then Z.of_int (Char.code s.[i])
                 else Z.zero
-            | CompoundLit (_, _, items) -> const_array_item ctx e items i
+            | CompoundLit (_, _, items) ->
+                const_array_item ctx e (const_infer_ty ctx base) items i
             | Name n ->
                 (match Hashtbl.find_opt ctx.gmap n with
                  | Some g ->
                      (match g.gi_init with
                       | Some init ->
                           (match init.node with
-                           | InitList items -> const_array_item ctx e items i
+                           | InitList items ->
+                               const_array_item ctx e (const_infer_ty ctx base) items i
                            | CompoundLit (_, _, items) ->
-                               const_array_item ctx e items i
+                               const_array_item ctx e (const_infer_ty ctx base) items i
                            | StringLit s ->
                                if i >= 0 && i < String.length s then
                                  Z.of_int (Char.code s.[i])
@@ -2113,7 +2324,7 @@ let field_layout ctx ty field at =
 
 let compound_resolved_ty ctx ty items =
   match resolve ctx.pctx ty with
-  | Array (el, -1) -> Array (el, init_list_len items)
+  | Array (el, -1) -> Array (el, init_list_len_for ctx.pctx ty items)
   | t -> t
 
 (* ---------- type inference (for sizeof / lvalue disambiguation) ---------- *)
@@ -3643,6 +3854,7 @@ and write_init_term_agg ctx addr_term ty e =
     | (Int _ | Ptr _ | FloatTy _), InitList [ (_, v) ] ->
         write_init_term ctx av ty_r v
     | Array (el, alen), InitList items ->
+        let items = expand_init_list ctx.pctx ty_r items in
         let esz = ty_size ctx.pctx el in
         let rec go idx (acc : (string option * expr) list) k =
           match acc with
@@ -3674,6 +3886,7 @@ and write_init_term_agg ctx addr_term ty e =
              List.fold_left (fun acc t -> seq acc t) cunit stores
          | _ -> fail e.at "string initializer for non-char array")
     | Struct _, InitList items ->
+        let items = expand_init_list ctx.pctx ty_r items in
         let fields, _, _ =
           match struct_layout_of ctx.pctx ty_r with Some x -> x | None -> fail e.at "bad struct"
         in
@@ -3716,6 +3929,7 @@ and write_init_term_agg ctx addr_term ty e =
         in
         List.fold_left (fun acc t -> seq acc t) cunit (go 0 items [])
     | Union _, InitList items ->
+        let items = expand_init_list ctx.pctx ty_r items in
         (match items with
          | [] -> cunit
          | (designated, v) :: _ ->
@@ -4581,10 +4795,10 @@ let rec ty_walk f ty =
   | Fn (ret, params) -> ty_walk f ret; List.iter (fun (_, t) -> ty_walk f t) params
   | _ -> ()
 
-let array_len_of_init at ty init =
+let array_len_of_init ctx at ty init =
   match ty, (match init with Some e -> Some e.node | None -> None) with
   | Array (_, len), _ when len >= 0 -> ty
-  | Array (el, -1), Some (InitList items) -> Array (el, init_list_len items)
+  | Array (el, -1), Some (InitList items) -> Array (el, init_list_len_for ctx ty items)
   | Array (el, -1), Some (StringLit s) -> Array (el, String.length s + 1)
   | Array _, _ -> fail at "array with incomplete size and no initializer"
   | _ -> ty
@@ -4637,6 +4851,7 @@ and write_image_init_agg ctx bytes addr ty (e : expr) =
   let ty_r = resolve ctx ty in
   match ty_r, e.node with
   | Array (el, alen), InitList items ->
+      let items = expand_init_list ctx ty_r items in
       let esz = ty_size ctx el in
       let idx = ref 0 in
       List.iter
@@ -4661,6 +4876,7 @@ and write_image_init_agg ctx bytes addr ty (e : expr) =
            Bytes.set bytes (addr - image_base + String.length s) '\x00'
        | _ -> fail e.at "string initializer for non-char array")
   | Struct _, InitList items ->
+      let items = expand_init_list ctx ty_r items in
       let fields, _, _ =
         match struct_layout_of ctx ty_r with Some x -> x | None -> fail e.at "bad struct"
       in
@@ -4693,6 +4909,7 @@ and write_image_init_agg ctx bytes addr ty (e : expr) =
             go next tl
       in go 0 items
   | Union _, InitList items ->
+      let items = expand_init_list ctx ty_r items in
       (match items with
        | [] -> ()
        | (designated, v) :: _ ->
@@ -5073,7 +5290,7 @@ let build_pctx (prog : program) : pctx =
                   (fun info ->
                     if not info.dis_static && not info.dis_extern
                        && not (Hashtbl.mem decl_offsets info.did) then begin
-                      let ty = array_len_of_init info.dat info.dty info.dinit in
+                      let ty = array_len_of_init provisional info.dat info.dty info.dinit in
                       let sz, al = size_align provisional ty in
                       off := align_up !off al;
                       Hashtbl.replace decl_offsets info.did !off;
@@ -5092,7 +5309,7 @@ let build_pctx (prog : program) : pctx =
                       if not (Hashtbl.mem compound_offsets id) then begin
                         let ty =
                           match resolve provisional ty with
-                          | Array (el, -1) -> Array (el, init_list_len items)
+                          | Array (el, -1) -> Array (el, init_list_len_for provisional ty items)
                           | t -> t
                         in
                         let sz, al = size_align provisional ty in
@@ -5137,7 +5354,7 @@ let build_pctx (prog : program) : pctx =
         | GlobalDecl g ->
             if g.gextern then (Hashtbl.replace externs (strip_weak_name g.gname) (); None)
             else Some (g.gname,
-                       { gi_name = strip_weak_name g.gname; gi_ty = array_len_of_init g.gat g.gty g.ginit;
+                       { gi_name = strip_weak_name g.gname; gi_ty = array_len_of_init provisional g.gat g.gty g.ginit;
                          gi_addr = 0; gi_init = g.ginit; gi_const = g.gconst; gi_bss = Option.is_none g.ginit }, None)
         | _ -> None)
       prog.declarations
@@ -5176,7 +5393,7 @@ let build_pctx (prog : program) : pctx =
                (fun info ->
                  if info.dis_static then
                    acc := ({ gi_name = fi.fi_def.fname ^ "#" ^ info.dname;
-                             gi_ty = array_len_of_init info.dat info.dty info.dinit;
+                             gi_ty = array_len_of_init provisional info.dat info.dty info.dinit;
                              gi_addr = 0; gi_init = info.dinit;
                              gi_const = info.dis_const;
                              gi_bss = Option.is_none info.dinit },
@@ -5229,7 +5446,7 @@ let build_pctx (prog : program) : pctx =
                 if not (Hashtbl.mem compound_temps id) then begin
                   let ty =
                     match resolve provisional ty with
-                    | Array (el, -1) -> Array (el, init_list_len items)
+                    | Array (el, -1) -> Array (el, init_list_len_for provisional ty items)
                     | t -> t
                   in
                   let al = ty_align provisional ty in

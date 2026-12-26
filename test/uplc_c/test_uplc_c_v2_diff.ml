@@ -1778,6 +1778,91 @@ int32_t entry_fn(void){
 }|});
 ]
 
+(* ---- D2 #16/#17: multi-character constants (GCC/Clang big-endian
+   packing) and C99 6.7.9 brace-elided aggregate initializers ---- *)
+
+let d2_cases = [
+  ("multichar_nfsp", {|
+int32_t entry_fn(void){
+  int file_id = 0x4E465350;
+  if (file_id != 'NFSP') return 1;
+  return 42;
+}|});
+  ("multichar_packings", {|
+int32_t entry_fn(void){
+  int32_t r = 0;
+  r += ('AB' == 0x4142) ? 1000 : 0;
+  r += ('ABC' == 0x414243) ? 100 : 0;
+  r += ('\x01\x02\x03\x04' == 0x01020304) ? 10 : 0;
+  r += ('\n' == 10) ? 1 : 0;
+  r += ('A' == 65) ? 10000 : 0;
+  return r + ('AB' & 0xFF);
+}|});
+  ("flat_uvl_global", {|
+typedef struct { int u, v, l; } g3s_uvl;
+static g3s_uvl uvl_list[4] = { 0x0200,0x0200,0,
+                               0xfe00,0x0200,0,
+                               0xfe00,0xfe00,0,
+                               0x0200,0xfe00,0 };
+int32_t entry_fn(void){
+  return uvl_list[0].u * 10 + uvl_list[1].u + uvl_list[2].v + uvl_list[3].l;
+}|});
+  ("flat_uvl_local", {|
+typedef struct { int u, v, l; } g3s_uvl;
+int32_t entry_fn(void){
+  g3s_uvl uvl_list[4] = { 0x0200,0x0200,0,
+                          0xfe00,0x0200,0,
+                          0xfe00,0xfe00,0,
+                          0x0200,0xfe00,0 };
+  return uvl_list[0].u * 10 + uvl_list[1].v + uvl_list[2].u + uvl_list[3].v;
+}|});
+  ("flat_2d_array", {|
+static int32_t gm[2][3] = { 1, 2, 3, 4, 5, 6 };
+int32_t entry_fn(void){
+  int32_t lm[2][3] = { 1, 2, 3, 4, 5, 6 };
+  return gm[0][0] * 100000 + gm[0][2] * 10000 + gm[1][1] * 1000
+       + lm[1][0] * 100 + lm[1][2];
+}|});
+  ("flat_nested_struct", {|
+struct Inner { int32_t a, b; };
+struct Outer { struct Inner in; int32_t c; };
+static struct Outer go = { 10, 20, 30 };
+int32_t entry_fn(void){
+  struct Outer lo = { 10, 20, 30 };
+  return go.in.a * 100000 + go.in.b * 1000 + go.c * 100
+       + lo.in.a * 10 + lo.c;
+}|});
+  ("flat_partial_zero_fill", {|
+struct Inner { int32_t a, b; };
+struct Outer { struct Inner in; int32_t c; };
+static int32_t ga[2][4] = { 1, 2, 3 };
+static struct Outer gs = { 10, 20 };
+int32_t entry_fn(void){
+  int32_t la[2][4] = { 1, 2, 3 };
+  struct Outer ls = { 10, 20 };
+  return ga[0][2] * 1000000 + ga[0][3] * 100000 + ga[1][3] * 10000
+       + la[1][0] * 1000 + gs.c * 100 + ls.in.b * 10 + la[0][0];
+}|});
+  ("flat_mixed_braced_unbraced", {|
+struct Inner { int32_t a, b; };
+struct Outer { struct Inner in; int32_t c; };
+static int32_t gm[2][3] = { { 1, 2 }, 3, 4 };
+static struct Outer gs = { { 10, 20 }, 30 };
+int32_t entry_fn(void){
+  int32_t lm[2][3] = { { 1, 2 }, 3, 4 };
+  struct Outer ls = { { 10, 20 }, 30 };
+  return gm[0][0] * 1000000 + gm[0][2] * 100000 + gm[1][1] * 10000
+       + lm[1][0] * 1000 + gs.c * 100 + ls.in.a * 10 + lm[1][2];
+}|});
+  ("flat_designated_resumes", {|
+static int32_t gm[2][3] = { [1] = 9, 8 };
+int32_t entry_fn(void){
+  int32_t lm[2][3] = { [1] = 9, 8 };
+  return gm[1][0] * 10000 + gm[1][1] * 1000 + gm[0][0] * 100
+       + lm[1][0] * 10 + lm[1][1];
+}|});
+]
+
 (* R1-B6/G5 uplcc-only pins: validation must reject incompatible
    redeclarations and non-identical duplicate strong definitions
    before the optimizer can hide them, identical duplicates pass,
@@ -1814,6 +1899,20 @@ let test_negative_validation _ =
   in
   let status, out = compile_expect "identical" ok_identical in
   assert_bool ("identical duplicates must compile: " ^ out) (exit_code_ok status)
+
+(* D2 #16: empty and >4-byte character literals are rejected with a
+   located [UPLC-E3001] (clang accepts/truncates, so this is uplcc-only). *)
+let test_multichar_rejected _ =
+  List.iter
+    (fun (name, lit) ->
+      let source =
+        "int32_t entry_fn(void){ return " ^ lit
+        ^ " == 0 ? 1 : 0; }\nint main(void){ return entry_fn(); }\n"
+      in
+      let status, out = compile_expect name source in
+      assert_bool (name ^ " must be rejected with UPLC-E3001: " ^ out)
+        (not (exit_code_ok status) && contains out "UPLC-E3001"))
+    [ ("empty-char", "''"); ("five-byte-char", "'ABCDE'") ]
 
 let test_weak_vs_strong _ =
   let source =
@@ -1972,7 +2071,7 @@ int main(void){ printf("%d\n", from_a() + from_b() + shared); return 0; }
 
 let total_cases =
   all_cases @ extra_cases @ compound_cases @ bitfield_cases @ float_cases
-  @ r1b_cases @ q3_cases @ descent_cases
+  @ r1b_cases @ q3_cases @ descent_cases @ d2_cases
   @ [ ("large_tables_generated", large_tables_source) ]
 
 let test_count _ =
@@ -1995,4 +2094,5 @@ let () =
           :: ("negative-validation" >:: test_negative_validation)
           :: ("weak-vs-strong" >:: test_weak_vs_strong)
           :: ("bitfield-address-rejected" >:: test_bitfield_address_rejected)
+         :: ("multichar-rejected" >:: test_multichar_rejected)
           :: diff_tests)
