@@ -189,6 +189,30 @@ let test_membership_fusion_cross_list _ =
   compiles ~label:"membership-same-list-input-asset"
     (wrap_expr "(((tx.in.asset . (own;own)) ? 1) < #(tx.in.asset . (own;own)))")
 
+(* 0.9.3: two distinct UNNAMED computed lists (the same output asset
+   column queried under different policies) must not fuse as
+   membership sides. Both used to shape to the catch-all ["x"], so
+   the cross-policy membership below compiled; with
+   constructor-tagged shapes it is refused KARD-E1027, while the
+   same-list form compiles. *)
+let test_membership_fusion_distinct_unnamed _ =
+  let pol = "0x070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3" in
+  let d =
+    compile_error
+      ~path:"membership-distinct-unnamed.karda"
+      (wrap_expr
+         (Printf.sprintf
+            "(((tx.out.asset . (%s;own)) ? 1) < #(tx.out.asset . (own;own)))"
+            pol))
+  in
+  assert_equal ~msg:"distinct unnamed lists do not fuse: code"
+    ~printer:Fun.id "KARD-E1027" d.D.code;
+  compiles ~label:"membership-same-unnamed-list"
+    (wrap_expr
+       (Printf.sprintf
+          "(((tx.out.asset . (%s;own)) ? 1) < #(tx.out.asset . (%s;own)))"
+          pol pol))
+
 let suite =
   "w0_karda_guardrails"
   >::: [ "sql-words-every-case" >:: test_sql_words;
@@ -199,6 +223,7 @@ let suite =
          "path-segments-are-fields" >:: test_path_segments_are_fields;
          "drift-tokens" >:: test_drift_tokens_do_not_parse;
          "membership-fusion-cross-list" >:: test_membership_fusion_cross_list;
+         "membership-distinct-unnamed-lists" >:: test_membership_fusion_distinct_unnamed;
          "cli-refusals" >:: test_cli_refusals;
          "cli-positive" >:: test_cli_positive ]
 

@@ -240,12 +240,12 @@ class Store:
         return [c for c in self._all() if c["status"] != "deleted"]
 
     def add(self, file, text, start, end, body, revision=None):
-        with self._locked():
-            """Add a comment on text[start:end] of `file`.
+        """Add a comment on text[start:end] of `file`.
 
-            `revision` is the git identity of `text` (see Repo.revision). Text
-            that no commit holds is saved as a snapshot, so it stays readable.
-            """
+        `revision` is the git identity of `text` (see Repo.revision). Text
+        that no commit holds is saved as a snapshot, so it stays readable.
+        """
+        with self._locked():
             if not body.strip():
                 raise ValueError("a comment needs text")
             revision = revision or UNKNOWN_REVISION
@@ -273,8 +273,8 @@ class Store:
         return path.read_text("utf-8")
 
     def reply(self, comment_id, body, by):
+        """Append a reply to a comment's thread."""
         with self._locked():
-            """Append a reply to a comment's thread."""
             if not body.strip():
                 raise ValueError("a reply needs text")
             rows = self._all()
@@ -304,8 +304,8 @@ class Store:
             return comment
 
     def delete(self, comment_id):
+        """Hide a comment. The line stays, so its id is never used again."""
         with self._locked():
-            """Hide a comment. The line stays, so its id is never used again."""
             rows = self._all()
             comment = self._live(rows, comment_id)
             comment["status"], comment["updated_at"] = "deleted", utc_now()
@@ -315,8 +315,8 @@ class Store:
         return {r["file"]: r for r in self._read(self._reviewed)}
 
     def set_reviewed(self, file, sha256, commit=None):
+        """Mark `file` reviewed at `sha256` (seen at `commit`); None removes the mark."""
         with self._locked():
-            """Mark `file` reviewed at `sha256` (seen at `commit`); None removes the mark."""
             marks = self.reviewed()
             marks.pop(file, None)
             if sha256 is not None:

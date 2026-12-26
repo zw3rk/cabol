@@ -159,22 +159,54 @@ EM_CACHE="${EM_CACHE:-$WORK/emcache}"
 # R2 WASM emcc fallback: an inherited EM_CACHE that is read-only or
 # owned by another user (nix-store cache, shared home cache) makes
 # seeding fail under [set -e] or emcc fail later with permission
-# errors. Probe writability first and fall back to a private cache.
-if [ -d "$EM_CACHE" ] && [ ! -w "$EM_CACHE" ]; then
-  echo "build.sh: EM_CACHE $EM_CACHE is not writable; using private $WORK/emcache" >&2
-  EM_CACHE="$WORK/emcache"
-elif [ ! -d "$EM_CACHE" ] && [ ! -w "$(dirname "$EM_CACHE")" ]; then
-  echo "build.sh: EM_CACHE parent $(dirname "$EM_CACHE") is not writable; using private $WORK/emcache" >&2
-  EM_CACHE="$WORK/emcache"
+# errors. Probe uid ownership AND writability first (a writable dir
+# owned by another uid can still break emcc's cache locks/renames),
+# fall back to a fresh private cache, and re-check the fallback.
+emcache_dir_uid() {
+  # Owner uid of $1 (BSD stat -f %u, GNU stat -c %u); empty on failure.
+  stat -f %u "$1" 2>/dev/null || stat -c %u "$1" 2>/dev/null || true
+}
+emcache_usable() {
+  if [ -d "$1" ]; then
+    [ -w "$1" ] || return 1
+    local owner_uid
+    owner_uid="$(emcache_dir_uid "$1")"
+    [ -z "$owner_uid" ] || [ "$owner_uid" = "$(id -u)" ]
+  else
+    [ -w "$(dirname "$1")" ]
+  fi
+}
+emcache_fallback() {
+  # Fresh private dir (never a reused, possibly partial, cache),
+  # re-checked for writability before use.
+  local cand
+  cand="$(mktemp -d "$WORK/emcache.XXXXXX" 2>/dev/null)" || cand=""
+  if [ -n "$cand" ] && [ -w "$cand" ]; then
+    EM_CACHE="$cand"
+  else
+    EM_CACHE="$WORK/emcache"
+    mkdir -p "$EM_CACHE"
+  fi
+}
+if ! emcache_usable "$EM_CACHE"; then
+  echo "build.sh: EM_CACHE $EM_CACHE is not usable (not writable or not owned by uid $(id -u)); using a fresh private cache" >&2
+  emcache_fallback
+  if ! emcache_usable "$EM_CACHE"; then
+    echo "build.sh: fallback EM_CACHE $EM_CACHE is still not writable; aborting" >&2
+    exit 1
+  fi
 fi
 if command -v emcc >/dev/null 2>&1 && [ ! -d "$EM_CACHE/sysroot" ]; then
   mkdir -p "$EM_CACHE"
   EM_SRC_CACHE="$(dirname "$(dirname "$(command -v emcc)")")/share/emscripten/cache"
   if [ -d "$EM_SRC_CACHE" ]; then
     if ! cp -R "$EM_SRC_CACHE/." "$EM_CACHE/" 2>/dev/null; then
-      echo "build.sh: seeding EM_CACHE from $EM_SRC_CACHE failed; retrying with private $WORK/emcache" >&2
-      EM_CACHE="$WORK/emcache"
-      mkdir -p "$EM_CACHE"
+      # Partial copy: never reuse the broken dir — seed a FRESH
+      # private mktemp dir instead and retry the seed there once.
+      echo "build.sh: seeding EM_CACHE from $EM_SRC_CACHE failed; retrying in a fresh private cache" >&2
+      emcache_fallback
+      cp -R "$EM_SRC_CACHE/." "$EM_CACHE/" 2>/dev/null || true
+      chmod -R u+w "$EM_CACHE" 2>/dev/null || true
     else
       chmod -R u+w "$EM_CACHE" 2>/dev/null || true
     fi

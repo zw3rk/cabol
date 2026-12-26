@@ -26,6 +26,7 @@ import json
 import os
 import re
 import sys
+import tempfile
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(REPO, "scripts"))
@@ -252,8 +253,24 @@ def main():
             return 1
         print("records.jsonl is current (%d rows)" % len(records))
         return 0
-    with open(os.path.join(LEDGER, "records.jsonl"), "w") as f:
-        f.write(text)
+    # Atomic write: unique temp in the same directory + fsync +
+    # os.replace, so a crash mid-write never leaves a truncated
+    # ledger that later checks could mistake for complete evidence.
+    records_path = os.path.join(LEDGER, "records.jsonl")
+    fd, tmp_path = tempfile.mkstemp(dir=LEDGER, prefix=".records-",
+                                    suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w") as f:
+            f.write(text)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp_path, records_path)
+    except BaseException:
+        try:
+            os.unlink(tmp_path)
+        except OSError:
+            pass
+        raise
     from collections import Counter
     print("wrote %d rows %s" % (len(records), dict(
         Counter(r["class"] for r in records))))

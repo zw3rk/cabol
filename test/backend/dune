@@ -425,4 +425,4 @@
  (name test_r092_emapfold)
  (modules cir_test_support test_r092_emapfold)
  (libraries cabol.backend cabol.kernel cabol.uplc cabol.common cabol.cps
-            ounit2 unix zarith))
+            cabol.blaster ounit2 unix zarith))

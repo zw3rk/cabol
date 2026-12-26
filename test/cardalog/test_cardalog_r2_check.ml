@@ -233,6 +233,48 @@ let test_anon_unify_end_to_end _ =
   in
   check_accept ~label:"X = _ then X = 5" p3 (spend_ctx [])
 
+(* 0.9.3: [_ = X] does NOT bind [X] (lowering is a no-op there), so
+   a later use of still-unbound [X] is a clean checker error
+   (CLOG-E3101 from [is]), never a lowering [CLOG-E3199]. *)
+let test_anon_unify_does_not_bind _ =
+  let src = prelude ^ spend_head ^ " :- _ = X, X is X + 1, true.\n" in
+  let ds = check_errors src in
+  assert_bool "[_ = X] leaves X unbound for checker (E3101)"
+    (has_code "CLOG-E3101" ds);
+  assert_bool "no lowering E3199 leak" (not (has_code "CLOG-E3199" ds));
+  let src2 = prelude ^ spend_head ^ " :- X = _, X is X + 1, true.\n" in
+  let ds2 = check_errors src2 in
+  assert_bool "[X = _] leaves X unbound for checker (E3101)"
+    (has_code "CLOG-E3101" ds2)
+
+(* 0.9.3: [cash(_)] is a refutable pattern, not a wildcard: matching
+   a bound datum against it is a test, so a det predicate using it
+   is refused (E3108) instead of slipping through as a det bypass.
+   A bare [_] pattern stays exempt. *)
+let test_cash_wildcard_pattern_is_refutable _ =
+  let pay_decl =
+    ":- data pay/0 = [cash(integer) -> constr(0), card(integer) -> constr(1)].\n"
+  in
+  let src =
+    prelude
+    ^ pay_decl
+    ^ ":- mode(helper(in,out), det).\n"
+    ^ "helper(Tx, V) :- tx_output(Tx, _, Out), out_inline_datum(Out, D), decode_data(D, cash(_)), V = 1.\n"
+    ^ spend_head ^ " :- helper(Tx, V), V >= 0.\n"
+  in
+  let ds = check_errors src in
+  assert_bool "cash(_) in det pred marks semidet (E3108)"
+    (has_code "CLOG-E3108" ds);
+  (* Bare [_] stays a true wildcard: det accepted. *)
+  let src2 =
+    prelude
+    ^ pay_decl
+    ^ ":- mode(helper(in,out), det).\n"
+    ^ "helper(Tx, V) :- tx_output(Tx, _, Out), out_inline_datum(Out, D), decode_data(D, _), V = 1.\n"
+    ^ spend_head ^ " :- helper(Tx, V), V >= 0.\n"
+  in
+  ignore (check_ok src2)
+
 let tests =
   [
     ("opaque Data links to record" >:: test_opaque_links_to_record);
@@ -249,6 +291,9 @@ let tests =
     ("opaque Data -> record end-to-end" >:: test_opaque_record_end_to_end);
     ("opaque Data -> variant end-to-end" >:: test_opaque_variant_end_to_end);
     ("_ = _ / _ = X end-to-end" >:: test_anon_unify_end_to_end);
+    ("_ = X does not bind X (0.9.3)" >:: test_anon_unify_does_not_bind);
+    ("cash(_) refutable in det pred (0.9.3)"
+     >:: test_cash_wildcard_pattern_is_refutable);
   ]
 
 let () = run_test_tt_main ("cardalog-r2-check" >::: tests)

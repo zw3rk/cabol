@@ -205,19 +205,19 @@
         # Single-binary views over the unified package, so each compiler
         # is individually installable/runnable without rebuilding. These
         # are symlinks into packages.cabol, not separate builds.
-        packages.pascard = pkgs.runCommand "pascard-0.1.0-midnight-product" {} ''
+        packages.pascard = pkgs.runCommand "pascard-0.9.2-midnight-product" {} ''
           mkdir -p "$out/bin"
           ln -s "${config.packages.cabol}/bin/pascard" "$out/bin/pascard"
         '';
-        packages.karda = pkgs.runCommand "karda-0.1.0-midnight-product" {} ''
+        packages.karda = pkgs.runCommand "karda-0.9.2-midnight-product" {} ''
           mkdir -p "$out/bin"
           ln -s "${config.packages.cabol}/bin/karda" "$out/bin/karda"
         '';
-        packages.cardalog = pkgs.runCommand "cardalog-0.1.0-midnight-product" {} ''
+        packages.cardalog = pkgs.runCommand "cardalog-0.9.2-midnight-product" {} ''
           mkdir -p "$out/bin"
           ln -s "${config.packages.cabol}/bin/cardalog" "$out/bin/cardalog"
         '';
-        packages.adabasic = pkgs.runCommand "adabasic-0.1.0-midnight-product" {} ''
+        packages.adabasic = pkgs.runCommand "adabasic-0.9.2-midnight-product" {} ''
           mkdir -p "$out/bin"
           ln -s "${config.packages.cabol}/bin/adabasic" "$out/bin/adabasic"
         '';
@@ -241,43 +241,43 @@
           type = "app";
           program = "${config.packages.adabasic}/bin/adabasic";
         };
-        packages.cardaql = pkgs.runCommand "cardaql-0.1.0-midnight-product" {} ''
+        packages.cardaql = pkgs.runCommand "cardaql-0.9.2-midnight-product" {} ''
           mkdir -p "$out/bin"
           ln -s "${config.packages.cabol}/bin/cardaql" "$out/bin/cardaql"
         '';
-        packages.uplcc = pkgs.runCommand "uplcc-0.1.0-midnight-product" {} ''
+        packages.uplcc = pkgs.runCommand "uplcc-0.9.2-midnight-product" {} ''
           mkdir -p "$out/bin"
           ln -s "${config.packages.cabol}/bin/uplcc" "$out/bin/uplcc"
         '';
-        packages.spada = pkgs.runCommand "spada-0.1.0-midnight-product" {} ''
+        packages.spada = pkgs.runCommand "spada-0.9.2-midnight-product" {} ''
           mkdir -p "$out/bin"
           ln -s "${config.packages.cabol}/bin/spada" "$out/bin/spada"
         '';
-        packages.forthano = pkgs.runCommand "forthano-0.1.0-midnight-product" {} ''
+        packages.forthano = pkgs.runCommand "forthano-0.9.2-midnight-product" {} ''
           mkdir -p "$out/bin"
           ln -s "${config.packages.cabol}/bin/forthano" "$out/bin/forthano"
         '';
-        packages.lamada = pkgs.runCommand "lamada-0.1.0-midnight-product" {} ''
+        packages.lamada = pkgs.runCommand "lamada-0.9.2-midnight-product" {} ''
           mkdir -p "$out/bin"
           ln -s "${config.packages.cabol}/bin/lamada" "$out/bin/lamada"
         '';
-        packages.linada = pkgs.runCommand "linada-0.1.0-midnight-product" {} ''
+        packages.linada = pkgs.runCommand "linada-0.9.2-midnight-product" {} ''
           mkdir -p "$out/bin"
           ln -s "${config.packages.cabol}/bin/linada" "$out/bin/linada"
         '';
-        packages.adatalk = pkgs.runCommand "adatalk-0.1.0-midnight-product" {} ''
+        packages.adatalk = pkgs.runCommand "adatalk-0.9.2-midnight-product" {} ''
           mkdir -p "$out/bin"
           ln -s "${config.packages.cabol}/bin/adatalk" "$out/bin/adatalk"
         '';
-        packages.objuplc = pkgs.runCommand "objuplc-0.1.0-midnight-product" {} ''
+        packages.objuplc = pkgs.runCommand "objuplc-0.9.2-midnight-product" {} ''
           mkdir -p "$out/bin"
           ln -s "${config.packages.cabol}/bin/objuplc" "$out/bin/objuplc"
         '';
-        packages.cabol-lsp = pkgs.runCommand "cabol-lsp-0.1.0-midnight-product" {} ''
+        packages.cabol-lsp = pkgs.runCommand "cabol-lsp-0.9.2-midnight-product" {} ''
           mkdir -p "$out/bin"
           ln -s "${config.packages.cabol}/bin/cabol-lsp" "$out/bin/cabol-lsp"
         '';
-        packages.cabol-dap = pkgs.runCommand "cabol-dap-0.1.0-midnight-product" {} ''
+        packages.cabol-dap = pkgs.runCommand "cabol-dap-0.9.2-midnight-product" {} ''
           mkdir -p "$out/bin"
           ln -s "${config.packages.cabol}/bin/cabol-dap" "$out/bin/cabol-dap"
         '';

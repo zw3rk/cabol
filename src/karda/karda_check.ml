@@ -2302,7 +2302,113 @@ and expr_shape_with : (string * string) option -> IR.expr -> string =
     | IR.EMakeRecord (_, es, _) -> "rec(" ^ String.concat "," (List.map go es) ^ ")"
     | IR.EMakeVariant (_, i, es, _) ->
         "var" ^ string_of_int i ^ "(" ^ String.concat "," (List.map go es) ^ ")"
-    | _ -> "x"
+    (* R2 (0.9.3): every remaining constructor gets its own tagged
+       shape recursing into sub-expressions. The old catch-all ["x"]
+       made ANY two distinct unnamed expressions (folds over
+       different collections, map folds, finds, ...) shape-equal, so
+       membership fusion could spuriously fuse `(xs ? y) < #ys` over
+       two different lists. No constructor may fall through to a
+       shared tag now. *)
+    | IR.EDispatch (arms, _) ->
+        "dispatch("
+        ^ String.concat ","
+            (List.map
+               (fun (a : IR.dispatch_arm) ->
+                 string_of_int (Obj.magic a.dispatch_purpose : int)
+                 ^ ":" ^ go a.dispatch_body)
+               arms)
+        ^ ")"
+    | IR.EMatchVariant (e, arms, _) ->
+        "matchvar(" ^ go e ^ ","
+        ^ String.concat ","
+            (List.map
+               (fun (a : IR.match_arm) ->
+                 string_of_int a.arm_tag ^ "("
+                 ^ String.concat "+" (List.map fst a.binders)
+                 ^ ")=" ^ go a.arm_body)
+               arms)
+        ^ ")"
+    | IR.EOwnTxOutRef _ -> "ownref"
+    | IR.EOwnScriptHash _ -> "ownsh"
+    | IR.EDatum _ -> "datum"
+    | IR.ERedeemer _ -> "redeemer"
+    | IR.EScriptContext _ -> "ctx"
+    | IR.EScriptInfo _ -> "si"
+    | IR.EScriptSubject _ -> "subj"
+    | IR.EScriptInfoArg (a, _) ->
+        "siarg" ^ string_of_int (Obj.magic a : int)
+    | IR.ETxInProj (p, e, _) ->
+        "txinproj" ^ string_of_int (Obj.magic p : int) ^ "(" ^ go e ^ ")"
+    | IR.ETxFee _ -> "txfee"
+    | IR.ETxId _ -> "txid"
+    | IR.ETxDatumLookup (e, _) -> "txdatum(" ^ go e ^ ")"
+    | IR.ETxRedeemerLookup (e, _) -> "txredeemer(" ^ go e ^ ")"
+    | IR.ETxCerts _ -> "txcerts"
+    | IR.ETxVotes _ -> "txvotes"
+    | IR.ETxProposals _ -> "txprops"
+    | IR.ETxMintData _ -> "txmint"
+    | IR.ETxInputs _ -> "txinputs"
+    | IR.ETxRefInputs _ -> "txrefinputs"
+    | IR.ETxOutputs _ -> "txoutputs"
+    | IR.ETxWithdrawals _ -> "txwdrl"
+    | IR.ETxSignatories _ -> "txsigs"
+    | IR.ETxRedeemers _ -> "txredeemers"
+    | IR.ETxDatums _ -> "txdatums"
+    | IR.EListNil _ -> "nil"
+    | IR.EMapAt (a, b, _) -> "mapat(" ^ go a ^ "," ^ go b ^ ")"
+    | IR.EMatchList (spec, _) ->
+        "matchlist(" ^ spec.ml_head ^ "," ^ spec.ml_tail ^ ","
+        ^ go spec.ml_list ^ "," ^ go spec.ml_nil ^ "," ^ go spec.ml_cons
+        ^ ")"
+    | IR.EFoldTree (spec, _) ->
+        "foldtree(" ^ go spec.ft_root ^ ","
+        ^ String.concat ","
+            (List.map
+               (fun (a : IR.tree_arm) ->
+                 string_of_int a.ta_tag ^ "=" ^ go a.ta_body)
+               spec.ft_arms)
+        ^ ")"
+    | IR.EMapKeys (e, _) -> "mapkeys(" ^ go e ^ ")"
+    | IR.EMapEntries (e, _) -> "mapentries(" ^ go e ^ ")"
+    | IR.EWithdrawOf (e, _) -> "withdrawof(" ^ go e ^ ")"
+    | IR.EMintQty (a, b, _) -> "mintqty(" ^ go a ^ "," ^ go b ^ ")"
+    | IR.EListLen (e, _) -> "listlen(" ^ go e ^ ")"
+    | IR.EDataKind (e, _) -> "datakind(" ^ go e ^ ")"
+    | IR.EListMem (a, b, _) -> "listmem(" ^ go a ^ "," ^ go b ^ ")"
+    | IR.EValidTime _ -> "validtime"
+    | IR.EEndpoint (`Lower, _) -> "endpoint-lower"
+    | IR.EEndpoint (`Upper, _) -> "endpoint-upper"
+    | IR.EFence (f, e, _) ->
+        "fence" ^ string_of_int (Obj.magic f : int) ^ "(" ^ go e ^ ")"
+    | IR.ETxOutProj (p, e, _) ->
+        "txoutproj" ^ string_of_int (Obj.magic p : int) ^ "(" ^ go e ^ ")"
+    | IR.EFold (spec, _) ->
+        "fold(" ^ collection_shape spec.fold_coll ^ "," ^ spec.fold_acc
+        ^ "," ^ spec.fold_elem ^ "," ^ spec.fold_index ^ ","
+        ^ go spec.fold_acc_init ^ ","
+        ^ (match spec.fold_pred with None -> "-" | Some p -> go p)
+        ^ "," ^ go spec.fold_body ^ ")"
+    | IR.EFindUnique (spec, _) ->
+        "finduniq(" ^ collection_shape spec.find_coll ^ ","
+        ^ spec.find_elem ^ "," ^ spec.find_index ^ "," ^ go spec.find_pred
+        ^ "," ^ go spec.find_body ^ ")"
+    | IR.EMapLookup (a, b, _) -> "maplookup(" ^ go a ^ "," ^ go b ^ ")"
+    | IR.EForRange (spec, _) ->
+        "forrange(" ^ go spec.for_lo ^ "," ^ go spec.for_hi ^ ","
+        ^ spec.for_acc ^ "," ^ spec.for_index ^ "," ^ go spec.for_acc_init
+        ^ ","
+        ^ (match spec.for_stop with None -> "-" | Some p -> go p)
+        ^ "," ^ go spec.for_body ^ ")"
+    | IR.EMapFold (spec, _) ->
+        "mapfold(" ^ go spec.map_fold_map ^ "," ^ spec.map_fold_acc
+        ^ "," ^ spec.map_fold_key ^ "," ^ spec.map_fold_value ^ ","
+        ^ go spec.map_fold_acc_init ^ "," ^ go spec.map_fold_body ^ ")"
+    | IR.EValueQty (a, b, c, _) ->
+        "valueqty(" ^ go a ^ "," ^ go b ^ "," ^ go c ^ ")"
+    | IR.EValueLovelace (e, _) -> "valuelovelace(" ^ go e ^ ")"
+    | IR.ERequire (e, _) -> "require(" ^ go e ^ ")"
+    | IR.EHalt (e, _) -> "halt(" ^ go e ^ ")"
+    | IR.EReject (_, msg, _) -> "reject:" ^ msg
   in
   go
 

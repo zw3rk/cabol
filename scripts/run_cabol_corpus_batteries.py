@@ -57,6 +57,43 @@ def run(cmd, timeout=300, **kw):
                           timeout=timeout, **kw)
 
 
+def resume_filter(lines, units, levels):
+    """Filter existing battery_results lines for a --resume rewrite.
+
+    Completion is tracked per (unit, level, battery) triple — NOT
+    per (unit, level): a unit whose battery b1 succeeded but b2
+    failed must re-run only b2, not silently skip the whole unit.
+
+    Only rows inside the selected slice (units x levels) are
+    rewritten: failed in-slice rows are dropped so they re-run;
+    successful in-slice rows are kept and recorded in ``done``.
+    Rows outside the slice are preserved verbatim (including failed
+    rows of other units/levels) — a slice-scoped run must never
+    delete unrelated evidence. Unparseable lines are dropped.
+    Returns (kept_lines, done_triples).
+    """
+    scoped_units = set(units)
+    scoped_levels = set(levels)
+    kept = []
+    done = set()
+    for raw in lines:
+        line = raw.strip()
+        if not line:
+            continue
+        try:
+            r = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if r.get("unit_id") in scoped_units and r.get("level") in scoped_levels:
+            if r.get("match") is True:
+                kept.append(line)
+                done.add((r.get("unit_id"), r.get("level"),
+                          r.get("battery")))
+        else:
+            kept.append(line)
+    return kept, done
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--cabol", default=os.environ.get("CABOL_RELEASE_CLI", ""))
@@ -67,7 +104,8 @@ def main():
     ap.add_argument("--workdir", default=None)
     ap.add_argument("--resume", action="store_true",
                     help="keep existing rows in battery_results.jsonl and "
-                    "skip (unit, level) pairs already recorded")
+                    "re-run only failed (unit, level, battery) rows in "
+                    "the selected slice; unrelated rows are preserved")
     ap.add_argument("--shard", default=None,
                     help="run only slice I/N of the unit list (e.g. 2/4); "
                     "shards partition the sorted units deterministically so "
@@ -108,24 +146,16 @@ def main():
     out_path = os.path.join(workdir, "battery_results.jsonl")
     done = set()
     if args.resume and os.path.isfile(out_path):
-        # R2: only *successful* rows (match=true) are retained/skipped.
-        # Previously failed rows (match=false / verdict ERROR) were
-        # also marked done, so --resume silently hid retained
-        # failures and reported green. Keep successes, drop failed
-        # rows from the file, and re-run those (unit, level) pairs.
-        kept = []
+        # R2: only *successful* rows (match=true) are retained/skipped,
+        # tracked per (unit, level, battery). Previously failed rows
+        # (match=false / verdict ERROR) were also marked done, so
+        # --resume silently hid retained failures and reported green.
+        # The rewrite is slice-scoped: only rows for the selected
+        # units x levels are filtered; unrelated rows (other units,
+        # shards, or levels) are preserved verbatim, failures
+        # included — see resume_filter.
         with open(out_path) as f:
-            for line in f:
-                line = line.strip()
-                if not line:
-                    continue
-                try:
-                    r = json.loads(line)
-                except json.JSONDecodeError:
-                    continue
-                if r.get("match") is True:
-                    kept.append(line)
-                    done.add((r.get("unit_id"), r.get("level")))
+            kept, done = resume_filter(list(f), units, levels)
         tmp_path = out_path + ".tmp"
         with open(tmp_path, "w") as tmp:
             for line in kept:
@@ -142,7 +172,7 @@ def main():
             if not os.path.isfile(artifact):
                 for r in B.BATTERIES[uid]:
                     for level in levels:
-                        if (uid, level) in done:
+                        if (uid, level, r["battery"]) in done:
                             continue
                         out.write(json.dumps(
                             {"battery": r["battery"], "error":
@@ -154,7 +184,8 @@ def main():
                         failures.append(uid + ": artifact missing")
                 continue
             for level in levels:
-                if (uid, level) in done:
+                if all((uid, level, r["battery"]) in done
+                       for r in B.BATTERIES[uid]):
                     continue
                 uplc = os.path.join(workdir, uid + "." + level + ".uplc")
                 cmd = [args.cabol, "compile", artifact, "-o", uplc]
@@ -174,6 +205,8 @@ def main():
                            else "compile-rc=%d" % p.returncode)
                     serr = "" if p is None else (p.stderr or "")[:300]
                     for r in B.BATTERIES[uid]:
+                        if (uid, level, r["battery"]) in done:
+                            continue
                         out.write(json.dumps(
                             {"battery": r["battery"], "error": err,
                              "expect_cabol": r["expect_cabol"],
@@ -189,6 +222,8 @@ def main():
                     continue
                 sha = hashlib.sha256(open(uplc, "rb").read()).hexdigest()
                 for r in B.BATTERIES[uid]:
+                    if (uid, level, r["battery"]) in done:
+                        continue
                     n_rows += 1
                     try:
                         q = run([args.pluc, "--timeout", "60", uplc,
