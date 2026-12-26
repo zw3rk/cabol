@@ -65,15 +65,33 @@ def offerDatum : Data := .Constr 0 [IsData.toData ownerAddr]
 def offerHash : ScriptHash :=
   ⟨"\xAB\xCD\xEF\xAB\xCD\xEF\xAB\xCD\xEF\xAB\xCD\xEF\xAB\xCD\xEF\xAB\xCD\xEF\xAB\xCD\xEF\xAB\xCD\xEF\xAB\xCD\xEF\x05"⟩
 
+/-- The sold NFT asset (28-byte policy, one-byte token name), as in
+the ctf-05 `[ada, NFT]` runtime cell in
+`test/blaster_theorem_occurs.ml`. -/
+def soldPolicy : PlutusCore.ByteString.ByteString :=
+  ⟨"SSSSSSSSSSSSSSSSSSSSSSSSSSSS"⟩
+
+def soldName : PlutusCore.ByteString.ByteString := ⟨"T"⟩
+
+/-- Real Cardano sale output value under forward ledger-map order:
+the empty-policy lovelace entry first, the sold NFT policy second
+(policy slot 2, within the contract's `OCCURS 2 TIMES` bound). -/
+def saleValue : CardanoLedgerApi.V1.Value.Value :=
+  [(.B adaSymbol, .Map [(.B adaToken, .I 2000000)]),
+   (.B soldPolicy, .Map [(.B soldName, .I 1)])]
+
 /-- Canonical shared-sale counterexample (following
 `test/blaster_witness/PurchaseOffer.lean`): two filled offers for the
-same asset, one sale output of quantity 1. -/
+same asset, one sale output of quantity 1. The single output is a
+real `[ada, NFT]` value: ada at policy slot 1, the sold NFT at
+policy slot 2, so it satisfies both filled offers while paying the
+sold quantity only once. -/
 def exampleCtx : ScriptContext :=
   spendCtx (rangeData 0 1000000) [] []
     [⟨refN 0, outScript offerHash (lovelaceValue 1) offerDatum⟩,
      ⟨refN 1, outScript offerHash (lovelaceValue 1) offerDatum⟩]
-    [⟨ownerAddr, lovelaceValue 1, .OutputDatum offerDatum, none⟩]
-    offerDatum (.Constr 0 [.Constr 0 [.B adaSymbol, .B adaToken]])
+    [⟨ownerAddr, saleValue, .OutputDatum offerDatum, none⟩]
+    offerDatum (.Constr 0 [.Constr 0 [.B soldPolicy, .B soldName]])
 
 #guard (PlutusCore.UPLC.Utils.fromHaltState (reference05 exampleCtx)).isSome
 
@@ -88,7 +106,9 @@ theorem witness_violates_safety :
   · unfold Accepts
     decide +kernel
   · simp [Safe, soldToOwner, soldAsset, ownerAddrOf, spendingDatum, exampleCtx, spendCtx,
-      offerDatum, assetQty_lovelace, outScript, ownerAddr]
+      offerDatum, saleValue, soldPolicy, soldName, assetQty, tokenQty,
+      outScript, ownerAddr]
+    decide +kernel
 
 theorem safety_falsified :
     ¬ (∀ ctx, CanonicalSpending ctx → Accepts ctx → Safe ctx) :=

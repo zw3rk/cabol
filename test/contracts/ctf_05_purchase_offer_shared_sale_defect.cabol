@@ -23,7 +23,11 @@
        05 OFFER-TRANSACTION.
           10 SCR-OUTPUTS FIELD-INDEX OUTPUTS
              OCCURS 0 TO 1 TIMES DEPENDING ON WS-LEDGER-OUTPUTS-SIZE.
-          10 SCR-OUTPUT-VALUE-POLICIES OCCURS 1 TIMES.
+      * OCCURS 2 on output-value policies accommodates real Cardano
+      * [ada, NFT] sale outputs under forward ledger-map order: the
+      * empty-policy lovelace entry occupies policy slot 1, so the
+      * sold NFT policy is slot 2. One token per policy suffices.
+          10 SCR-OUTPUT-VALUE-POLICIES OCCURS 2 TIMES.
           10 SCR-OUTPUT-VALUE-TOKENS OCCURS 1 TIMES.
       *
        05 OFFER-REDEEMER.
