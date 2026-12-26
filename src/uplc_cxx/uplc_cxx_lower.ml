@@ -396,8 +396,19 @@ let rec resolve_ty (st : state) (sub : subst) (at : loc) (ty : ty) : rty =
       RArray (rt, n)
   | TyFn (r, ps) ->
       RFn (resolve_ty st sub at r,
-           List.filter_map (fun (n, t) -> if n = Some "..." then None else Some (resolve_ty st sub at t)) ps)
+           List.filter_map (fun (n, t) -> if n = Some "..." then None else Some (resolve_param_ty st sub at t)) ps)
   | TyNamed q -> resolve_qname_ty st sub at q
+
+(* Function-parameter array decay: an array parameter in a parameter
+   list is adjusted to a pointer to its element type (a
+   multi-dimensional array to a pointer to its row type), in
+   declarations and definitions alike.  Reference parameters do not
+   decay. *)
+and resolve_param_ty st sub at ty =
+  let rec strip_const = function TyConst t -> strip_const t | t -> t in
+  match strip_const ty with
+  | TyArray (t, _) -> RPtr (resolve_ty st sub at t)
+  | t -> resolve_ty st sub at t
 
 and resolve_qname_ty st sub at q =
   (* dependent nested type: [Owner<args>::Nested[::Deeper]] *)
@@ -433,7 +444,10 @@ and resolve_qname_ty st sub at q =
                   | None ->
                       (match Hashtbl.find_opt st.class_by_qual plain with
                        | Some m -> walk m plain (trunc_q @ [ (nm, []) ]) tl
-                       | None -> fail "UPLCXX-E4004" at ("unknown type '" ^ plain ^ "'")))
+                       | None ->
+                           (match find_nested_in_ancestry st sub at cur nm with
+                            | Some m -> walk m plain (trunc_q @ [ (nm, []) ]) tl
+                            | None -> fail "UPLCXX-E4004" at ("unknown type '" ^ plain ^ "'"))))
               end in
         Some (walk owner_m first [ (first, []) ] rest)
     | _ -> None in
@@ -461,7 +475,20 @@ and resolve_targ st sub at = function
       let e = subst_expr sub e in
       (match !eval_const_int_fwd st [] e with
        | Some z -> CInt z
-       | None -> fail "UPLCXX-E4010" at "template argument is not a constant expression")
+       | None ->
+           (* a type default spelled as a bare name ([class U = T],
+              [class Alloc = Wrap<T>]) is parsed as an integer
+              expression; recover the type from the substitution or
+              by name *)
+           (match e.e with
+            | EName n ->
+                (match List.assoc_opt n sub with
+                 | Some ct -> ct
+                 | None ->
+                     (try CTy (resolve_named_plain st sub at [ (n, []) ])
+                      with Lower_error _ ->
+                        fail "UPLCXX-E4010" at "template argument is not a constant expression"))
+            | _ -> fail "UPLCXX-E4010" at "template argument is not a constant expression"))
   | AName n ->
       (match List.assoc_opt n sub with
        | Some ct -> ct
@@ -546,13 +573,17 @@ and resolve_named_plain st sub at q =
                                            (match tmpl with
                                             | Some (tps, _) ->
                                                 let ctargs =
+                                                  let bound = ref ([] : subst) in
                                                   List.map (fun tp ->
-                                                    match List.assoc_opt tp.tpname sub with
-                                                    | Some ct -> ct
-                                                    | None ->
-                                                        (match tp.tpdefault with
-                                                         | Some d -> resolve_targ st sub at d
-                                                         | None -> fail "UPLCXX-E4004" at ("unknown type '" ^ joined ^ "'"))) tps in
+                                                    let ct =
+                                                      match List.assoc_opt tp.tpname (!bound @ sub) with
+                                                      | Some ct -> ct
+                                                      | None ->
+                                                          (match tp.tpdefault with
+                                                           | Some d -> resolve_targ st (!bound @ sub) at d
+                                                           | None -> fail "UPLCXX-E4004" at ("unknown type '" ^ joined ^ "'")) in
+                                                    bound := (tp.tpname, ct) :: !bound;
+                                                    ct) tps in
                                                 instantiate_template_class st sub at q ctargs
                                             | None ->
                                                 (* bare nested type name inside an
@@ -564,16 +595,28 @@ and resolve_named_plain st sub at q =
                                                 Hashtbl.iter (fun _qk (tps, cd) ->
                                                   if !found = None
                                                      && List.exists (fun td -> match td with TClass ncd -> ncd.cname = target | _ -> false) cd.cnested then begin
-                                                    let get_ctarg tp =
-                                                      match List.assoc_opt tp.tpname sub with
-                                                      | Some ct -> Some ct
-                                                      | None ->
-                                                          (match tp.tpdefault with
-                                                           | Some d -> (try Some (resolve_targ st sub at d) with Lower_error _ -> None)
-                                                           | None -> None) in
-                                                    (match List.map get_ctarg tps with
-                                                     | l when List.for_all (fun o -> o <> None) l ->
-                                                         let ctargs = List.map Option.get l in
+                                                    let get_ctargs =
+                                                      let bound = ref ([] : subst) in
+                                                      let rec go acc = function
+                                                        | [] -> Some (List.rev acc)
+                                                        | tp :: rest ->
+                                                            let env = !bound @ sub in
+                                                            (match List.assoc_opt tp.tpname env with
+                                                             | Some ct ->
+                                                                 bound := (tp.tpname, ct) :: !bound;
+                                                                 go (ct :: acc) rest
+                                                             | None ->
+                                                                 (match tp.tpdefault with
+                                                                  | Some d ->
+                                                                      (try
+                                                                         let ct = resolve_targ st env at d in
+                                                                         bound := (tp.tpname, ct) :: !bound;
+                                                                         go (ct :: acc) rest
+                                                                       with Lower_error _ -> None)
+                                                                  | None -> None)) in
+                                                      go [] tps in
+                                                    (match get_ctargs with
+                                                     | Some ctargs ->
                                                          let _ = instantiate_template_class st sub at cd.cqual ctargs in
                                                          let segs = List.map (fun n -> (n, [])) (List.map fst cd.cqual) in
                                                          let last_seg = (fst (List.hd (List.rev segs)), ctargs) in
@@ -584,7 +627,47 @@ and resolve_named_plain st sub at q =
                                                   end) st.tmpl_classes;
                                                 (match !found with
                                                  | Some m -> if is_union_mangled st m then RUnion m else RStruct m
-                                                 | None -> fail "UPLCXX-E4004" at ("unknown type '" ^ joined ^ "'")))))))))))
+                                                 | None ->
+                                                     (* inherited nested type:
+                                                        [Mid::Nested] for a type
+                                                        declared in a base of
+                                                        [Mid] *)
+                                                     let inherited =
+                                                       if List.length q < 2 then None else
+                                                       let owner_q = sub_list q 0 (List.length q - 1) in
+                                                       (try
+                                                          (match resolve_ty st sub at (TyNamed owner_q) with
+                                                           | RStruct om | RUnion om ->
+                                                               find_nested_in_ancestry st sub at om (last_segment q)
+                                                           | _ -> None)
+                                                        with Lower_error _ -> None) in
+                                                     (match inherited with
+                                                      | Some m -> if is_union_mangled st m then RUnion m else RStruct m
+                                                      | None -> fail "UPLCXX-E4004" at ("unknown type '" ^ joined ^ "'"))))))))))))
+
+(* [Owner::Nested] where [Nested] is declared in a base of [Owner]:
+   breadth-first search of the owner's ancestry (via [class_srcs]
+   bases) for a nested class mangled [<ancestor>__<Nested>]. *)
+and find_nested_in_ancestry st sub at owner_mangled nm =
+  let rec bfs seen = function
+    | [] -> None
+    | m :: rest ->
+        if List.mem m seen then bfs seen rest else begin
+          let cand = m ^ "__" ^ sanitize nm in
+          if Hashtbl.mem st.class_srcs cand then Some cand else
+          let bases =
+            match Hashtbl.find_opt st.class_srcs m with
+            | Some (cd, _, _) ->
+                List.filter_map (fun (b : base_spec) ->
+                  try
+                    (match resolve_ty st sub at (subst_ty sub (TyNamed b.bname)) with
+                     | RStruct bm | RUnion bm -> Some bm
+                     | _ -> None)
+                  with Lower_error _ -> None) cd.cbases
+            | None -> [] in
+          bfs (m :: seen) (rest @ bases)
+        end in
+  bfs [] [ owner_mangled ]
 
 and is_union_mangled st m =
   match Hashtbl.find_opt st.class_srcs m with
@@ -622,13 +705,19 @@ and instantiate_template_class_inner st sub at full_q ctargs =
          | None -> fail "UPLCXX-E4005" at ("unknown class template '" ^ key ^ "'")) in
   if List.length ctargs > List.length tparams then
     fail "UPLCXX-E4006" at ("too many template arguments for " ^ key);
+  (* default arguments are evaluated in the environment of the
+     already-bound earlier parameters ([int DEFAULT = FIRST],
+     [typename U = T], [typename Alloc = MyAlloc<T>]) *)
   let full_ctargs =
+    let bound = ref ([] : subst) in
     List.mapi (fun i tp ->
-      if i < List.length ctargs then List.nth ctargs i
-      else match tp.tpdefault with
-        | Some d -> resolve_targ st sub at d
-        | None -> fail "UPLCXX-E4006" at ("missing template argument for " ^ key)) tparams in
-  ignore sub;
+      let ct =
+        if i < List.length ctargs then List.nth ctargs i
+        else match tp.tpdefault with
+          | Some d -> resolve_targ st (!bound @ sub) at d
+          | None -> fail "UPLCXX-E4006" at ("missing template argument for " ^ key) in
+      bound := (tp.tpname, ct) :: !bound;
+      ct) tparams in
   let subst = List.map2 (fun tp ct -> (tp.tpname, ct)) tparams full_ctargs in
   let mangled =
     let segs = List.map (fun n -> (n, [])) (List.map fst full_q) in
@@ -684,22 +773,40 @@ and instantiate_template_class_inner st sub at full_q ctargs =
 
 let qual_key (q : qname) = String.concat "::" (List.map fst q)
 
+let classdef_full (cd : classdef) : bool =
+  cd.cfields <> [] || cd.cmethods <> [] || cd.cbases <> [] || cd.cnested <> []
+
+(* Multi-TU registry merge: a later forward declaration
+   ([class PipeClass;]) must never overwrite the full definition
+   registered from an earlier TU — doing so loses the class's
+   methods/fields and breaks later instantiation lowering (e.g. a
+   virtual [Save] calling [file.Put(...)] fails with [E4071]). *)
 let register_class_src st (cd : classdef) sub mangled =
   let existing = Hashtbl.find_opt st.class_srcs mangled in
-  Hashtbl.replace st.class_srcs mangled (cd, sub, mangled);
-  (match existing with
-   | Some (old, _, _) when old.cfields <> [] -> ()
-   | _ -> ());
+  let keep_existing =
+    match existing with
+    | Some (old, _, _) -> classdef_full old && not (classdef_full cd)
+    | None -> false in
+  if not keep_existing then
+    Hashtbl.replace st.class_srcs mangled (cd, sub, mangled);
   Hashtbl.replace st.class_by_qual (qual_key cd.cqual) mangled
+
+let register_tmpl_class st key (tps, cd) =
+  let keep_existing =
+    match Hashtbl.find_opt st.tmpl_classes key with
+    | Some (_, old) -> classdef_full old && not (classdef_full cd)
+    | None -> false in
+  if not keep_existing then
+    Hashtbl.replace st.tmpl_classes key (tps, cd)
 
 let rec register_tdecl st = function
   | TClass cd ->
       let mangled = qname_mangle (List.map (fun (n, _) -> (n, [])) cd.cqual) in
       register_class_src st cd [] mangled;
-      List.iter (register_tdecl st) cd.cnested
+      List.iter (register_nested_decl st mangled (qual_key cd.cqual)) cd.cnested
   | TTemplateClass (tps, cd) ->
-      Hashtbl.replace st.tmpl_classes (qual_key cd.cqual) (tps, cd);
-      Hashtbl.replace st.tmpl_classes cd.cname (tps, cd)
+      register_tmpl_class st (qual_key cd.cqual) (tps, cd);
+      register_tmpl_class st cd.cname (tps, cd)
   | TFunc fd ->
       (match fd.fclass with
        | Some _ -> () (* attached at class build via out-of-line table below *)
@@ -750,6 +857,37 @@ let rec register_tdecl st = function
       register_typedef_entry st (qual_key q) ty
   | TStaticAssert (e, m, at) -> st.static_asserts := (e, m, at, []) :: !(st.static_asserts)
   | TEmpty -> ()
+
+(* Nested declarations of a non-template class: nested classes/types are
+   registered under owner-qualified names ([Owner::Nested],
+   mangled [Owner__Nested]) with a bare-name fallback, so qualified
+   nested types resolve in every type position. *)
+and register_nested_decl st owner_mangled owner_qual = function
+  | TClass ncd ->
+      let nm = owner_mangled ^ "__" ^ sanitize ncd.cname in
+      (match Hashtbl.find_opt st.class_srcs nm with
+       | Some (old, _, _) when classdef_full old && not (classdef_full ncd) -> ()
+       | _ -> Hashtbl.replace st.class_srcs nm (ncd, [], nm));
+      Hashtbl.replace st.class_by_qual (owner_qual ^ "::" ^ ncd.cname) nm;
+      Hashtbl.replace st.class_by_qual ncd.cname nm;
+      (* parser-assigned qualified name (namespaces, anonymous
+         nested types) as an additional alias *)
+      Hashtbl.replace st.class_by_qual (qual_key ncd.cqual) nm;
+      List.iter (register_nested_decl st nm (owner_qual ^ "::" ^ ncd.cname)) ncd.cnested
+  | TTemplateClass (tps, ncd) ->
+      register_tmpl_class st (owner_qual ^ "::" ^ ncd.cname) (tps, ncd);
+      register_tmpl_class st ncd.cname (tps, ncd)
+  | TTypedef (q, ty, _) ->
+      register_typedef_entry st (owner_qual ^ "::" ^ last_segment q) ty
+  | TUsingAlias (q, ty) ->
+      register_typedef_entry st (owner_qual ^ "::" ^ last_segment q) ty
+  | TEnum ed ->
+      register_tdecl st (TEnum ed);
+      (match Hashtbl.find_opt st.enums ed.ename with
+       | Some v -> Hashtbl.replace st.enums (owner_qual ^ "::" ^ ed.ename) v
+       | None -> ())
+  | other ->
+      register_tdecl st other
 
 and qualify_free_name _st fd =
   match fd.fqual with Some q -> qual_key q | None -> fd.fname
@@ -819,7 +957,18 @@ and build_class st mangled cd sub =
   let own_fields_raw = List.filter (fun (f : field) -> not f.fld_static) cd.cfields in
   let static_fields_raw = List.filter (fun (f : field) -> f.fld_static) cd.cfields in
   let conv_field (f : field) : cfield_c =
-    let rt = resolve_ty st sub f.fld_at (subst_ty sub f.fld_ty) in
+    (* an incomplete [static T x[];] declaration is a forward declaration:
+       placeholder bound [1], corrected from the out-of-line definition
+       (or in-class initializer) at emission *)
+    let fld_ty =
+      if f.fld_static then
+        (let rec complete = function
+           | TyArray (t, None) -> TyArray (complete t, Some { e = EInt (Z.one, ""); at = f.fld_at })
+           | TyConst t -> TyConst (complete t)
+           | t -> t in
+         complete f.fld_ty)
+      else f.fld_ty in
+    let rt = resolve_ty st sub f.fld_at (subst_ty sub fld_ty) in
     { cf_name = f.fld_name; cf_ty = rt; cf_is_ref = (match f.fld_ty with TyRef _ | TyConst (TyRef _) -> true | _ -> false);
       cf_init = (match f.fld_init with Some e -> Some (subst_expr sub e) | None -> None);
       cf_static = f.fld_static; cf_access = f.fld_access; cf_at = f.fld_at; cf_rt = rt;
@@ -832,7 +981,9 @@ and build_class st mangled cd sub =
     let by_qual = match Hashtbl.find_opt st.oline_methods owner_qual with Some l -> l | None -> [] in
     let by_short = match Hashtbl.find_opt st.oline_methods cd.cname with Some l -> l | None -> [] in
     let by_mangled = match Hashtbl.find_opt st.oline_methods mangled with Some l -> l | None -> [] in
-    by_qual @ by_short @ by_mangled in
+    let by_mangled_qual =
+      match Hashtbl.find_opt st.oline_methods (String.concat "::" (String.split_on_char '_' mangled)) with Some l -> l | None -> [] in
+    by_qual @ by_short @ by_mangled @ by_mangled_qual in
   let all_fds =
     (* in-class methods of template classes carry class tparams implicitly
        via [sub]; out-of-line methods for template instantiations also
@@ -867,7 +1018,8 @@ and method_c_of st mangled sub (fd : funcdef) : cmethod_c =
     List.filter (fun p -> p.pname <> Some "...") fd.fparams
     |> List.map (fun p ->
          let is_ref = (match p.pty with TyRef _ -> true | TyConst (TyRef _) -> true | _ -> false) in
-         let rt = resolve_ty st sub p.pat (subst_ty sub p.pty) in
+         let pty' = subst_ty sub p.pty in
+         let rt = if is_ref then resolve_ty st sub p.pat pty' else resolve_param_ty st sub p.pat pty' in
          (p.pname, rt, is_ref, p.pdefault)) in
   let ret =
     if is_ctor || is_dtor then RVoid
@@ -1805,6 +1957,34 @@ let qual_owner_mangled (st : state) (sub : subst) (at : loc) (q : qname) : strin
            | RStruct m | RUnion m -> Some m | _ -> None)
         with Lower_error _ -> None)
 
+(* Qualified data-member lookup [Owner::member] / [Base::member]:
+   resolves the owner class, then finds the field through the owner's
+   full inheritance chain (returning field, declaring owner, qualifier
+   owner).  Covers non-static fields and statics declared in bases. *)
+let qual_member_field (st : state) (sub : subst) (at : loc) (q : qname)
+    : (cfield_c * string * string) option =
+  if List.length q < 2 then None else
+  match qual_owner_mangled st sub at q with
+  | None -> None
+  | Some om ->
+      let member = last_segment q in
+      (match find_field st om member with
+       | Some (f, fowner, _) -> Some (f, fowner, om)
+       | None ->
+           let rec find_static cm =
+             let c = get_class st cm in
+             match List.find_opt (fun f -> f.cf_name = member) c.cl_static_fields with
+             | Some f -> Some (f, cm)
+             | None ->
+                 let rec go = function
+                   | [] -> None
+                   | (bm, _, _) :: rest ->
+                       (match find_static bm with Some r -> Some r | None -> go rest) in
+                 go c.cl_bases in
+           (match find_static om with
+            | Some (f, fowner) -> Some (f, fowner, om)
+            | None -> None))
+
 let qual_static_field (st : state) (sub : subst) (at : loc) (q : qname)
     : (string * cfield_c) option =
   match qual_owner_mangled st sub at q with
@@ -1866,7 +2046,14 @@ let global_ty (st : state) (g : global_c) : rty =
            | EInitList xs -> TyArray (el, Some { e = EInt (Z.of_int (List.length xs), ""); at = d.dat })
            | _ -> d.dty)
       | _ -> d.dty in
-    resolve_ty st [] d.dat ty
+    (* incomplete [extern T x[];] with no definition in the TU set is a
+       forward declaration: placeholder bound [1] (storage emitted once;
+       a definition elsewhere in the set dedupes to its deduced bound) *)
+    let rec complete = function
+      | TyArray (t, None) -> TyArray (t, Some { e = EInt (Z.one, ""); at = d.dat })
+      | TyConst t -> TyConst (complete t)
+      | t -> t in
+    resolve_ty st [] d.dat (complete ty)
   end
 
 let is_base_of (st : state) (derived : string) (base : string) : bool =
@@ -2044,7 +2231,7 @@ let cand_of_free (st : state) (fd : funcdef) : fn_cand =
     List.filter (fun p -> p.pname <> Some "...") fd.fparams
     |> List.map (fun p ->
          let (pty, is_ref) = strip_ref_ty p.pty in
-         let rt = resolve_ty st [] p.pat pty in
+         let rt = if is_ref then resolve_ty st [] p.pat pty else resolve_param_ty st [] p.pat pty in
          (* ref params represented as pointers to pointee *)
          let rt = if is_ref then RPtr rt else rt in
          (p.pname, rt, is_ref, p.pdefault)) in
@@ -2198,7 +2385,10 @@ let rec unify_pattern (ctx : ctx) (pat : ty) (arg : rty) (acc : (string * ctarg)
             | None -> acc)
        | _ -> acc)
   | TyArray (p, _) ->
-      (match arg with RArray (a, _) -> unify_pattern ctx p a acc | _ -> acc)
+      (match arg with
+       | RArray (a, _) -> unify_pattern ctx p a acc
+       | RPtr a -> unify_pattern ctx p a acc (* parameter decay *)
+       | _ -> acc)
   | _ -> acc
 
 let resolve_targ_at (ctx : ctx) (at : loc) (t : targ) : ctarg =
@@ -2217,13 +2407,17 @@ let instantiate_template_fn (ctx : ctx) (at : loc) (tps : tparam list) (fd : fun
     if i < List.length arg_tys then
       deduced := unify_pattern ctx p.pty (List.nth arg_tys i) !deduced) fd.fparams;
   let subst : subst =
+    let bound = ref ([] : subst) in
     List.map (fun tp ->
-      match List.assoc_opt tp.tpname !deduced with
-      | Some ct -> (tp.tpname, ct)
-      | None ->
-          (match tp.tpdefault with
-           | Some d -> (tp.tpname, resolve_targ_at ctx at d)
-           | None -> fail "UPLCXX-E4020" at ("cannot deduce template argument '" ^ tp.tpname ^ "' for " ^ fd.fname))) tps in
+      let ct =
+        match List.assoc_opt tp.tpname (!bound @ !deduced) with
+        | Some ct -> ct
+        | None ->
+            (match tp.tpdefault with
+             | Some d -> resolve_targ st (!bound @ !deduced @ ctx.cur_subst) at d
+             | None -> fail "UPLCXX-E4020" at ("cannot deduce template argument '" ^ tp.tpname ^ "' for " ^ fd.fname)) in
+      bound := (tp.tpname, ct) :: !bound;
+      (tp.tpname, ct)) tps in
   let key =
     fd.fname ^ "<" ^ String.concat "," (List.map (fun (_, ct) -> seg_mangle_ctarg ct) subst) ^ ">" in
   (* stamp the instantiation key into [fqual] so [free_mangled]
@@ -2452,11 +2646,16 @@ let resolve_call (ctx : ctx) (at : loc) (callee : expr) (args : expr list) : cal
         || Hashtbl.mem st.classes owner_mangled || Hashtbl.mem st.class_srcs owner_mangled in
       if class_exists then begin
         let om = Option.value owner_resolved ~default:owner_mangled in
-        let c = get_class st om in
-        let mcands = List.filter (fun m -> m.cm_fd.fname = fname) c.cl_methods |> List.map (fun m -> cand_of_method m om) in
+        let _c = get_class st om in
+        (* qualified-id lookup walks the named class's full inheritance
+           chain ([Mid::grandparent_method()]); [this] is adjusted to
+           the declaring subobject by [object_ptr] via the candidate
+           owner, and virtual dispatch is suppressed *)
+        let mcands = find_method st om fname |> List.map (fun (m, o) -> cand_of_method m o) in
         (match mcands with
          | _ :: _ ->
-             let cand = pick mcands fname in
+             let cand0 = pick mcands fname in
+             let cand = { cand0 with fc_fd = { cand0.fc_fd with fflags = { cand0.fc_fd.fflags with fl_virtual = false } } } in
              if cand.fc_fd.fflags.fl_static then TCall (cand, None, false)
              else if ctx.cur_class <> None && is_base_of st (Option.get ctx.cur_class) om then
                TCall ({ cand with fc_mangled = cand.fc_mangled }, Some { e = EThis; at }, false)
@@ -2561,10 +2760,14 @@ and typeof_go (ctx : ctx) (e : expr) : rty =
                 (match Hashtbl.find_opt st.globals_by_key joined with
                  | Some g -> global_ty st g
                  | None ->
-                     let cands = free_cands_for ctx joined @ free_cands_for ctx (last_segment q) in
-                     (match cands with
-                      | c :: _ -> RFn (c.fc_ret, List.map (fun (_, t, _, _) -> t) c.fc_params)
-                      | [] -> raise Type_fail))))
+                     (match qual_member_field st ctx.cur_subst e.at q with
+                      | Some (f, _, _) ->
+                          if f.cf_is_ref then (match f.cf_ty with RPtr t -> t | t -> t) else f.cf_ty
+                      | None ->
+                          let cands = free_cands_for ctx joined @ free_cands_for ctx (last_segment q) in
+                          (match cands with
+                           | c :: _ -> RFn (c.fc_ret, List.map (fun (_, t, _, _) -> t) c.fc_params)
+                           | [] -> raise Type_fail)))))
   | EField (base, fname, arrow) ->
       let bt = typeof_go ctx base in
       let cm =
@@ -2902,8 +3105,20 @@ let rec expr_val (ctx : ctx) (e : expr) : string =
                           static_mangled om (last_segment q)
                       | _ -> g.g_mangled)
                  | None ->
-                     let cands = free_cands_for ctx joined @ free_cands_for ctx (last_segment q) in
-                     (match cands with c :: _ -> c.fc_mangled | [] -> fail "UPLCXX-E4041" e.at ("unknown qualified name '" ^ joined ^ "'")))))
+                     (match qual_member_field st ctx.cur_subst e.at q with
+                      | Some (f, fowner, _) ->
+                          if f.cf_static then static_mangled fowner (last_segment q)
+                          else begin
+                            check_access ctx e.at fowner f.cf_access f.cf_name;
+                            let from_m = Option.value ctx.cur_class ~default:fowner in
+                            let this_txt =
+                              match ctx.this_override with Some (txt, _) -> txt | None -> "__this" in
+                            let access = "(" ^ this_txt ^ "->" ^ String.concat "" (List.map (fun b -> b ^ ".") (base_path st from_m fowner)) ^ f.cf_name ^ ")" in
+                            if f.cf_is_ref then "(*" ^ access ^ ")" else access
+                          end
+                      | None ->
+                          let cands = free_cands_for ctx joined @ free_cands_for ctx (last_segment q) in
+                          (match cands with c :: _ -> c.fc_mangled | [] -> fail "UPLCXX-E4041" e.at ("unknown qualified name '" ^ joined ^ "'"))))))
   | ECall _ -> lower_call ctx e
   | EIncDec _ -> lower_incdec ctx e
   | EField _ | EScopeField _ | EIndex _ | EUnary ("*", _) ->
@@ -3184,7 +3399,20 @@ and expr_addr (ctx : ctx) (e : expr) : string * rty =
                      (match gt with
                       | RArray _ -> ("(&" ^ g.g_mangled ^ "[0])", gt)
                       | _ -> ("(&" ^ g.g_mangled ^ ")", gt)))
-            | None -> fail "UPLCXX-E4050" e.at ("'" ^ String.concat "::" (List.map fst q) ^ "' is not an lvalue")))
+            | None ->
+                (match qual_member_field st ctx.cur_subst e.at q with
+                 | Some (f, fowner, _) ->
+                     check_access ctx e.at fowner f.cf_access f.cf_name;
+                     if f.cf_static then (("(&" ^ static_mangled fowner f.cf_name ^ ")"), f.cf_ty)
+                     else begin
+                       let from_m = Option.value ctx.cur_class ~default:fowner in
+                       let this_txt =
+                         match ctx.this_override with Some (txt, _) -> txt | None -> "__this" in
+                       let access = "(" ^ this_txt ^ "->" ^ String.concat "" (List.map (fun b -> b ^ ".") (base_path st from_m fowner)) ^ f.cf_name ^ ")" in
+                       if f.cf_is_ref then (access, (match f.cf_ty with RPtr t -> t | t -> t))
+                       else (("(&" ^ access ^ ")"), f.cf_ty)
+                     end
+                 | None -> fail "UPLCXX-E4050" e.at ("'" ^ String.concat "::" (List.map fst q) ^ "' is not an lvalue"))))
   | _ ->
       let tmp = materialize ctx e in
       let rt = (try !typeof_fwd ctx e with _ -> RInt (32, true)) in
@@ -3245,6 +3473,17 @@ and direct_lvalue_text (ctx : ctx) (e : expr) : string option =
        | _ -> None)
   | EUnary ("*", a) -> Some ("(*(" ^ expr_val ctx a ^ "))")
   | EThis -> Some "__this"
+  | EQual q ->
+      (match qual_member_field st ctx.cur_subst e.at q with
+       | Some (f, fowner, _) when not f.cf_static ->
+           check_access ctx e.at fowner f.cf_access f.cf_name;
+           let from_m = Option.value ctx.cur_class ~default:fowner in
+           let this_txt =
+             match ctx.this_override with Some (txt, _) -> txt | None -> "__this" in
+           Some ("(" ^ this_txt ^ "->"
+                 ^ String.concat "" (List.map (fun b -> b ^ ".") (base_path st from_m fowner))
+                 ^ f.cf_name ^ ")")
+       | _ -> None)
   | _ -> None
 
 and bitfield_field_of (ctx : ctx) (e : expr) : cfield_c option =
@@ -4264,7 +4503,7 @@ let rec ensure_lambda_class (ctx : ctx) (lam : lambda_info) (at : loc) : string 
         | None ->
             let sub_ctx = { ctx with cur_class = Some mangled; locals = ref (List.filter_map (fun p ->
               match p.pname with
-              | Some n -> (try Some (n, { vi_name = n; vi_ty = resolve_ty st [] at p.pty; vi_is_ref = (match p.pty with TyRef _ -> true | _ -> false); vi_is_array = false }) with _ -> None)
+              | Some n -> (try Some (n, { vi_name = n; vi_ty = resolve_param_ty st [] at p.pty; vi_is_ref = (match p.pty with TyRef _ -> true | _ -> false); vi_is_array = false }) with _ -> None)
               | None -> None) fparams) } in
             let rec find_return (s : stmt) : expr option =
               match s.s with
@@ -5137,11 +5376,28 @@ let lower_ctor_init_lines (ctx : ctx) (fd : funcdef) (owner : string) ~(synthesi
   (match c.cl_bases with
    | [] -> ()
    | _ -> ());
+  (* A declared-only (or synthesized) constructor is emitted for every
+     class in the TU set even when never called; requiring a default
+     constructor for its bases/members then fails spuriously
+     ([E4100]).  For such constructors a missing default constructor
+     zero-fills the subobject instead.  A defined constructor with an
+     explicit initializer never takes this path. *)
+  let default_construct_or_zero addr cm =
+    if fd.fbody <> None && not synthesized then
+      construct_into_text ctx addr cm DefaultCtor
+    else
+      (try construct_into_text ctx addr cm DefaultCtor
+       with Lower_error d ->
+         if d.D.code = "UPLCXX-E4100" then
+           "memset((" ^ addr ^ "), 0, sizeof(struct " ^ cm ^ "));"
+         else raise (Lower_error d)) in
   (* bases in declaration order *)
   List.iteri (fun idx (bm, _, _) ->
     let base_addr = "(&(__this->__base" ^ string_of_int idx ^ "))" in
     let item = List.find_opt (fun (it : init_item) ->
-      it.iname = bm || (get_class st bm).cl_short = it.iname) fd.finit in
+      it.iname = bm || (get_class st bm).cl_short = it.iname
+      || String.ends_with ~suffix:("__" ^ it.iname) bm
+      || String.ends_with ~suffix:("::" ^ it.iname) bm) fd.finit in
     let txt =
       match item with
       | Some it ->
@@ -5149,7 +5405,7 @@ let lower_ctor_init_lines (ctx : ctx) (fd : funcdef) (owner : string) ~(synthesi
             (match it.iargs with [ e ] -> construct_into_text ctx base_addr bm (CopyFrom e) | _ -> construct_into_text ctx base_addr bm DefaultCtor)
           else if it.ibrace then construct_into_text ctx base_addr bm (BraceInit it.iargs)
           else construct_into_text ctx base_addr bm (Direct it.iargs)
-      | None -> construct_into_text ctx base_addr bm DefaultCtor in
+      | None -> default_construct_or_zero base_addr bm in
     emit_step txt) c.cl_bases;
   (if c.cl_polymorphic then
      emit_step (vptr_text_of_ptr st "__this" owner ^ " = (void**)" ^ owner ^ "__vtable;"));
@@ -5190,7 +5446,7 @@ let lower_ctor_init_lines (ctx : ctx) (fd : funcdef) (owner : string) ~(synthesi
                      (match e.e with
                       | EInitList items -> construct_into_text ctx faddr fm (BraceInit items)
                       | _ -> construct_into_text ctx faddr fm (CopyFrom e))
-                 | None -> construct_into_text ctx faddr fm DefaultCtor) in
+                 | None -> default_construct_or_zero faddr fm) in
           emit_step txt
       | None ->
           (match item with
@@ -5443,6 +5699,23 @@ let emit_static_member_globals (st : state) (ctx : ctx) : string list * string l
       if f.cf_static then begin
         let sm = static_mangled mangled f.cf_name in
         let oline = Hashtbl.find_opt st.static_defs sm in
+        (* effective array bound: deduced from the out-of-line definition
+           (or in-class initializer) when the declaration was incomplete *)
+        let eff_ty =
+          match f.cf_ty with
+          | RArray (el, _n) ->
+              let count =
+                let from_items = function
+                  | InitListE xs -> Some (List.length xs)
+                  | InitCtor xs -> Some (List.length xs)
+                  | InitExpr e -> (match e.e with EInitList xs -> Some (List.length xs) | EStr s -> Some (String.length s + 1) | _ -> None)
+                  | InitStr s -> Some (String.length s + 1)
+                  | NoInit -> None in
+                (match oline with
+                 | Some g -> from_items g.g_decl.dinit
+                 | None -> (match f.cf_init with Some e -> from_items (InitExpr e) | None -> None)) in
+              (match count with Some n when n > 0 -> RArray (el, n) | _ -> f.cf_ty)
+          | t -> t in
         let init_expr : expr option =
           match oline with
           | Some g ->
@@ -5451,7 +5724,7 @@ let emit_static_member_globals (st : state) (ctx : ctx) : string list * string l
         let const_txt =
           match init_expr with
           | Some e ->
-              (match class_of_rty f.cf_ty with
+              (match class_of_rty eff_ty with
                | Some _ -> None
                | None ->
                    (match eval_const_try st e with
@@ -5461,10 +5734,10 @@ let emit_static_member_globals (st : state) (ctx : ctx) : string list * string l
           | None -> None in
         let emit_scalar_path () =
         (match const_txt with
-         | Some t -> decls := !decls @ [ "static " ^ ctype_decl_of st f.cf_ty sm ^ " = " ^ t ^ ";" ]
+         | Some t -> decls := !decls @ [ "static " ^ ctype_decl_of st eff_ty sm ^ " = " ^ t ^ ";" ]
          | None ->
-             decls := !decls @ [ "static " ^ ctype_decl_of st f.cf_ty sm ^ ";" ];
-             (match class_of_rty f.cf_ty with
+             decls := !decls @ [ "static " ^ ctype_decl_of st eff_ty sm ^ ";" ];
+             (match class_of_rty eff_ty with
               | Some cm ->
                   let mode =
                     match init_expr with
@@ -5480,7 +5753,7 @@ let emit_static_member_globals (st : state) (ctx : ctx) : string list * string l
         (* static member arrays: brace-initialize from the out-of-line
            definition (or in-class initializer) *)
         let array_items : expr list option =
-          match f.cf_ty with
+          match eff_ty with
           | RArray _ ->
               (match oline with
                | Some g ->
@@ -5495,11 +5768,11 @@ let emit_static_member_globals (st : state) (ctx : ctx) : string list * string l
           | _ -> None in
         (match array_items with
          | Some items ->
-             if has_class_elem f.cf_ty then begin
-               decls := !decls @ [ "static " ^ ctype_decl_of st f.cf_ty sm ^ ";" ];
-               inits := !inits @ array_runtime_inits ctx sm f.cf_ty items
+             if has_class_elem eff_ty then begin
+               decls := !decls @ [ "static " ^ ctype_decl_of st eff_ty sm ^ ";" ];
+               inits := !inits @ array_runtime_inits ctx sm eff_ty items
              end else
-               decls := !decls @ [ "static " ^ ctype_decl_of st f.cf_ty sm ^ " = " ^ brace_text ctx f.cf_ty items ^ ";" ]
+               decls := !decls @ [ "static " ^ ctype_decl_of st eff_ty sm ^ " = " ^ brace_text ctx eff_ty items ^ ";" ]
          | None -> emit_scalar_path ())
       end) c.cl_static_fields) st.classes;
   (!decls, !inits)
@@ -5868,7 +6141,7 @@ let lower_program_to_c (prog : program) (exports : string list) : (string, D.t) 
        let main_fd = List.find (fun fd -> fd.fname = "main") (all_free_defs ()) in
        let dummies =
          List.map (fun p ->
-           let rt = resolve_ty st [] p.pat (fst (strip_ref_ty p.pty)) in
+           let rt = resolve_param_ty st [] p.pat (fst (strip_ref_ty p.pty)) in
            "(" ^ ctype_of st rt ^ ")0") main_fd.fparams in
        emit ("int main(void) { __uplcxx_init_globals(); return __uplcxx_user_main(" ^ String.concat ", " dummies ^ "); }")
      end else if doom_abi then ()
