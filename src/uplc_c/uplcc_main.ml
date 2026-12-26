@@ -385,7 +385,7 @@ let run () =
   match Array.to_list Sys.argv with
   | [_] | [_; "help"] | [_; "--help"] | [_; "-h"] -> usage (); 0
   | [_; "version"] | [_; "--version"] ->
-      print_endline (C.version_banner ~tool:"uplcc" ~version:"0.9.1"
+      print_endline (C.version_banner ~tool:"uplcc" ~version:"0.9.2"
         ~language_id:Uplc_c.language_id); 0
   | _ :: ("midnight" :: _ as margs) -> run_midnight_frontend margs
   | _ :: command :: args ->

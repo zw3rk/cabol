@@ -10,6 +10,31 @@
 > `lode/GAPS.md` / `lode/DEBT.md` track open items; family readiness lives
 > in `lode/language-family/LANGUAGE-READINESS.md`.
 
+## v0.9.2 — round-3 remediation release (2026-12-26)
+
+- **Seven merged lanes (`9c966cfd8`..`57f55d7d8`):** Lane C uplC
+  v2/legacy (`test_uplc_c_v2_entry` 7/7); Lane B SPADA R1-4
+  `Erase_proven` state-machine redesign (eliminating all 7
+  accept-divergences + corpus differential harness) and 13 SPADA R2
+  P1 fixes; Lane A R1-2/R1-3 Midnight OCCURS killed/unknown join +
+  `SEARCH` snapshot/merge + exact `ADD`/`SUBTRACT`/`PERFORM` folding,
+  R1-5 Obj-uplC, R1-6 AdaBasic, R1-7 small fixes, R3 hygiene; Lane D
+  R2 Shared/CPS, CardaLog checker, PasCard, PIC, DAP, Browser WASM,
+  tooling; Lane R1-1 `EMapFold` forward ledger-map order (owner
+  ruling 1A, `-25.8%` Flat / `-24.5%` CPU / `-28.7%` Mem on 3-entry
+  fold, `blaster_theorem_occurs` green); Lane F LSP R2 (full UTF-16,
+  verbatim client versions, stale-symbol clearing, string JSON-RPC
+  IDs), Makefile exit codes, CardaLog lowering end-to-end; Lane E
+  Midnight R2, owner ruling 2A (binding draft `blocked` refusal) +
+  2B backlog, PIC, Karda membership fusion.
+- **Tooling/packaging at `0.9.2`:** VS Code extension `0.9.2`,
+  Homebrew formula `0.9.2`, release tarball
+  `cabol-0.9.2-<os>-<arch>.tar.gz`, nix `cabol`/`cabol-static`
+  `0.9.2`, browser WASM bundle rebuilt, and every CLI `--version`
+  banner + LSP server version bumped to `0.9.2`.
+  Blaster generator identity `24/24` byte-for-byte; `verify_site.py`
+  `118/118` PASS.
+
 ## v0.9.1 — correctness release: Waves 1A–5B review fixes (2026-12-25)
 
 - **Shared UPLC/Cardano IR/PIC P0s (Wave 1A, `df80e26f9`):** compact-printer

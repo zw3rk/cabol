@@ -13,7 +13,7 @@ let
 in
 ocamlPackages.buildDunePackage {
   pname = "cabol";
-  version = "0.9.1";
+  version = "0.9.2";
   duneVersion = "3";
   src = lib.fileset.toSource {
     root = ../.;

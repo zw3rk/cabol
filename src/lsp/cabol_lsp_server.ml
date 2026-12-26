@@ -599,7 +599,7 @@ class cabol_lsp_server =
         ~capabilities
         ~serverInfo:(InitializeResult.create_serverInfo ()
           ~name:"CABOL Language Server"
-          ~version:"0.9.1")
+          ~version:"0.9.2")
       in
       Lsp_logger.log "Returning initialization result with capabilities";
       Lsp_logger.log (Printf.sprintf "Capabilities: hover=%b, definition=%b, formatting=%b" 

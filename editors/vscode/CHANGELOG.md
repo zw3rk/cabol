@@ -1,5 +1,10 @@
 # CABOL VSCode Extension Changelog
 
+## [0.9.2] - 2026-12-26
+
+### Fixed
+- Round-3 remediation release (`9c966cfd8` → `57f55d7d8`, seven merged lanes): R1-1 `EMapFold` forward ledger-map order (owner ruling 1A, `-25.8%` Flat / `-24.5%` CPU / `-28.7%` Mem on 3-entry fold, `blaster_theorem_occurs` green); R1-2/R1-3 Midnight OCCURS killed/unknown join + `SEARCH` snapshot/merge + exact `ADD`/`SUBTRACT`/`PERFORM` folding; R1-4 SPADA `Erase_proven` state-machine redesign (eliminating all 7 accept-divergences + corpus differential harness) and 13 SPADA R2 P1 fixes; R1-5/R1-6/R1-7 + R2 across Obj-uplC, AdaBasic, uplC v2/legacy (`test_uplc_c_v2_entry` 7/7), CardaLog (checker + lowering end-to-end), Karda, PasCard, Shared/CPS, PIC, DAP, Browser WASM, LSP (full UTF-16, verbatim client versions, stale-symbol clearing, string JSON-RPC IDs), Midnight R2 + owner ruling 2A (binding draft `blocked` refusal) + 2B backlog, Makefile exit codes, and tooling/deploy hygiene.
+
 ## [0.9.1] - 2026-12-25
 
 ### Fixed

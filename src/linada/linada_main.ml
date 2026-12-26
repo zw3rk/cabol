@@ -379,7 +379,7 @@ let main () =
   | _ :: ("midnight" :: _ as args) -> run_midnight_frontend args
   | _ :: args when midnight_selected args -> run_midnight_frontend args
   | _ :: ("--version" | "-v" | "version") :: _ ->
-      print_endline "linada 0.9.1";
+      print_endline "linada 0.9.2";
       0
   | _ :: "parse" :: rest ->
       let opts = parse_args rest in
