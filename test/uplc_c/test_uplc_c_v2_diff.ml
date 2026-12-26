@@ -1168,16 +1168,505 @@ int32_t entry_fn(void){
       assert_bool ("inspect output must contain Loop(: " ^ out)
         (contains out "Loop(")
 
+
+(* ---- Track 2 hardening cases (compound literals, bitfields,
+   soft-float/math, large tables) ---- *)
+
+let compound_cases = [
+  ("compound_struct_positional", {|
+struct Vec3 { int32_t x; int32_t y; int32_t z; };
+int32_t entry_fn(void){
+  struct Vec3 v = (struct Vec3){ 1, 2, 3 };
+  return v.x * 100 + v.y * 10 + v.z;
+}|});
+  ("compound_struct_designated", {|
+struct Vec3 { int32_t x; int32_t y; int32_t z; };
+int32_t entry_fn(void){
+  struct Vec3 v = (struct Vec3){ .z = 3, .x = 1 };
+  return v.x * 100 + v.y * 10 + v.z;
+}|});
+  ("compound_nested", {|
+struct Inner { int32_t a; int32_t b; };
+struct Outer { struct Inner in; int32_t z; };
+int32_t entry_fn(void){
+  struct Outer o = (struct Outer){{ 1, 2 }, 3};
+  struct Outer *p = &(struct Outer){{ 4, 5 }, 6};
+  return o.in.a * 100000 + o.in.b * 10000 + o.z * 1000
+       + p->in.a * 100 + p->in.b * 10 + p->z;
+}|});
+  ("compound_array_index", {|
+int32_t entry_fn(void){
+  int32_t a = ((int[]){ 10, 20, 30 })[2];
+  const uint8_t b[4] = (const uint8_t[4]){ 1, 2, 3, 4 };
+  return a * 1000 + ((int32_t[]){ 5, 6 })[0] * 100 + b[3] * 10 + b[0];
+}|});
+  ("compound_fnarg_assign_addr", {|
+struct Vec2 { int32_t x; int32_t y; };
+static int32_t sum2(struct Vec2 v){ return v.x + v.y; }
+int32_t entry_fn(void){
+  struct Vec2 v;
+  v = (struct Vec2){ 20, 3 };
+  struct Vec2 *p = &(struct Vec2){ 4, 5 };
+  return sum2((struct Vec2){ 1, 2 }) * 10000 + sum2(v) * 100
+       + p->x * 10 + p->y;
+}|});
+  ("compound_scalar_reinit", {|
+struct Counter { int32_t v; };
+int32_t entry_fn(void){
+  int32_t s = 0;
+  int32_t i;
+  for (i = 0; i < 3; i++) {
+    struct Counter c = (struct Counter){ i + 1 };
+    int32_t scalar = (int32_t){ 40 + i };
+    s += c.v * 100 + scalar;
+  }
+  return s;
+}|});
+  ("compound_global_and_ptr", {|
+struct Vec3 { int32_t x; int32_t y; int32_t z; };
+static struct Vec3 g = (struct Vec3){ 1, 2, 3 };
+static int32_t *gp = &((int32_t[]){ 10, 20, 30 })[1];
+static int32_t gscalar = (int32_t){ 7 };
+int32_t entry_fn(void){
+  return g.x * 100000 + g.y * 10000 + g.z * 1000 + *gp * 100 + gscalar;
+}|});
+  ("array_designator_seq", {|
+static int32_t sparse[128] = { [100] = 7, [3] = 42, 43, [127] = 99 };
+static int32_t sparse2[8] = { 1, [5] = 6, 7 };
+int32_t entry_fn(void){
+  int32_t local[6] = { [4] = 40, 41 };
+  return sparse[100] * 1000000 + sparse[3] * 100000 + sparse[4] * 10000
+       + sparse[127] * 1000 + sparse2[6] * 100 + sparse2[1] * 10
+       + local[4] * 10000000 + local[5];
+}|});
+]
+
+let bitfield_cases = [
+  ("bf_unsigned_packing", {|
+struct B { unsigned a : 3; unsigned b : 5; unsigned c : 24; };
+int32_t entry_fn(void){
+  struct B s;
+  s.a = 7; s.b = 31; s.c = 1234567;
+  return (int32_t)(s.a * 100000000u + s.b * 1000000u + s.c / 1000u);
+}|});
+  ("bf_signed_signextend", {|
+struct B { int a : 5; int b : 7; unsigned c : 4; };
+int32_t entry_fn(void){
+  struct B s;
+  s.a = -3; s.b = -65; s.c = 15;
+  return (s.a + 10) * 100000 + (s.b + 100) * 100 + (int32_t)s.c;
+}|});
+  ("bf_adjacent_nonclobber", {|
+struct B { unsigned a : 4; unsigned b : 4; unsigned c : 8; uint32_t d; };
+int32_t entry_fn(void){
+  struct B s;
+  s.a = 15; s.b = 9; s.c = 200; s.d = 123456;
+  s.b = 2; s.a = 0; s.c = 201;
+  return (int32_t)(s.a * 100000000u + s.b * 1000000u + s.c * 10000u + s.d);
+}|});
+  ("bf_compound_assign_incdec", {|
+struct B { unsigned a : 6; int b : 6; };
+int32_t entry_fn(void){
+  struct B s;
+  s.a = 10; s.b = -2;
+  s.a += 5; s.a |= 2; s.b++; ++s.b; s.a--; s.b--;
+  return (int32_t)s.a * 1000 + (s.b + 20);
+}|});
+  ("bf_pointer_arrow", {|
+struct B { unsigned a : 3; unsigned b : 9; int c : 5; };
+int32_t entry_fn(void){
+  struct B s;
+  struct B *p = &s;
+  p->b = 400; p->a = 5; p->c = -17;
+  return (int32_t)p->a * 1000000 + (int32_t)p->b * 1000 + (p->c + 20);
+}|});
+  ("bf_narrow_types", {|
+struct B { uint8_t a : 4; uint8_t b : 4; int16_t c : 12; uint8_t d; };
+int32_t entry_fn(void){
+  struct B s;
+  s.a = 12; s.b = 3; s.c = -1000; s.d = 77;
+  return (int32_t)s.a * 100000000 + (int32_t)s.b * 10000000
+       + (s.c + 2000) * 1000 + s.d;
+}|});
+  ("bf_zero_width_sizeof", {|
+struct B { unsigned a : 3; unsigned : 0; unsigned b : 3; };
+struct C { unsigned a : 3; unsigned b : 29; unsigned c : 1; };
+int32_t entry_fn(void){
+  struct B s;
+  s.a = 5; s.b = 2;
+  return (int32_t)sizeof(struct B) * 1000000
+       + (int32_t)sizeof(struct C) * 10000
+       + (int32_t)s.a * 100 + (int32_t)s.b;
+}|});
+  ("bf_initializers", {|
+struct B { unsigned a : 3; int b : 5; unsigned c : 8; int32_t d; };
+static struct B g = { 6, -3, 200, 42 };
+int32_t entry_fn(void){
+  struct B s = { 5, -3, 200, 42 };
+  struct B t = { .b = -1, .d = 7 };
+  struct B u = (struct B){ .a = 2, .c = 9 };
+  return s.a * 100000000 + (s.b + 10) * 1000000 + s.c * 10000 + s.d * 100
+       + (t.b + 5) * 1000000000 + t.d + g.a * 1000 + g.c + u.a * 100000 + u.c;
+}|});
+  ("bf_truncation_memcpy", {|
+struct B { unsigned a : 3; unsigned b : 5; };
+int32_t entry_fn(void){
+  struct B s;
+  s.a = 255; s.b = 17;
+  unsigned char buf[4];
+  buf[0] = 0; buf[1] = 0; buf[2] = 0; buf[3] = 0;
+  memcpy(buf, &s, 4);
+  return (int32_t)s.a * 1000 + buf[0];
+}|});
+]
+
+let float_cases = [
+  ("f32_arith_bits", {|
+int32_t entry_fn(void){
+  float a = 1.5f;
+  float b = -2.25f;
+  float c = a + b;
+  float d = a * b;
+  float e = (a - b) / 0.75f;
+  uint32_t ub, uc, ud, ue;
+  memcpy(&ub, &b, 4); memcpy(&uc, &c, 4);
+  memcpy(&ud, &d, 4); memcpy(&ue, &e, 4);
+  return (int32_t)(ub >> 16) * 1000000 + (int32_t)(uc >> 16) * 10000
+       + (int32_t)(ud >> 16) * 100 + (int32_t)(ue >> 20);
+}|});
+  ("f64_arith_bits", {|
+int32_t entry_fn(void){
+  double a = 1.1;
+  double b = -2.2;
+  double c = a * b + a / b;
+  uint64_t uc;
+  memcpy(&uc, &c, 8);
+  return (int32_t)(uc >> 32) + (int32_t)(c * 1000000.0);
+}|});
+  ("float_compare_nan_inf", {|
+int32_t entry_fn(void){
+  float nan = 0.0f / 0.0f;
+  float inf = 1.0f / 0.0f;
+  float ninf = -1.0f / 0.0f;
+  float nzero = -(0.0f);
+  float pzero = 0.0f;
+  int32_t r = 0;
+  if (nan == nan) r += 1;
+  if (nan != nan) r += 10;
+  if (!(nan == nan)) r += 100;
+  if (nan < 1.0f) r += 1000;
+  if (nan >= 1.0f) r += 10000;
+  if (inf > 1e30f) r += 100000;
+  if (ninf < -1e30f) r += 1000000;
+  if (nzero == pzero) r += 10000000;
+  if (nzero) r += 100000000;
+  return r;
+}|});
+  ("float_truthiness_bool", {|
+int32_t entry_fn(void){
+  float nz = -(0.0f);
+  float nan = 0.0f / 0.0f;
+  float one = 1.0f;
+  int32_t r = 0;
+  if (nz) r += 1;
+  if (!nz) r += 10;
+  if (nan) r += 100;
+  if (!nan) r += 1000;
+  _Bool bn = nz;
+  _Bool bnan = nan;
+  if (bn) r += 10000;
+  if (bnan) r += 100000;
+  r += (one && nz) ? 1000000 : 0;
+  r += (nz || one) ? 10000000 : 0;
+  return r;
+}|});
+  ("float_conversions", {|
+int32_t entry_fn(void){
+  int32_t r = 0;
+  r += (int32_t)(float)1234567 / 1000;
+  r += (int32_t)(uint32_t)(double)4000000000u / 100000000;
+  long long big = 9007199254740999LL;
+  r += ((long long)(double)big == 9007199254741000LL) ? 100 : 0;
+  double d = (double)(uint64_t)123456789012345ULL;
+  r += (int32_t)(d / 1e12);
+  float f = 3.99f;
+  r += (int32_t)f * 10000 + (int32_t)(-f) * 100;
+  r += (int32_t)((uint32_t)(float)4000000000u / 1000000u);
+  return r;
+}|});
+  ("float_incdec_compound", {|
+int32_t entry_fn(void){
+  float f = 1.5f;
+  f++; ++f;
+  double d = 10.0;
+  d /= 3.0; d *= 2.0; d -= 1.0;
+  return (int32_t)(f * 100.0f) * 100000 + (int32_t)(d * 1000.0);
+}|});
+  ("math_sqrt_fabs", {|
+float sqrtf(float);
+double sqrt(double);
+float fabsf(float);
+double fabs(double);
+int32_t entry_fn(void){
+  float a = sqrtf(2.0f);
+  float b = sqrtf(16.0f);
+  float c = sqrtf(0.25f);
+  double dd = sqrt(2.0);
+  float e = fabsf(-2.5f);
+  double g = fabs(-12345.678);
+  return (int32_t)(a * 1000000.0f) * 100 + (int32_t)(b * 1000.0f) * 10
+       + (int32_t)(c * 1000.0f) + (int32_t)(dd * 1000000.0) / 100000
+       + (int32_t)(e * 10.0f) * 100000000 + (int32_t)(g / 1000.0);
+}|});
+  ("math_floor_ceil", {|
+float floorf(float);
+float ceilf(float);
+double floor(double);
+double ceil(double);
+int32_t entry_fn(void){
+  int32_t r = 0;
+  r += (int32_t)floorf(2.7f) * 1000000;
+  r += (int32_t)ceilf(2.1f) * 100000;
+  r += (int32_t)floorf(-2.7f) * 10000;
+  r += (int32_t)ceilf(-2.7f) * 1000;
+  r += (int32_t)floor(-12345.678) / 100;
+  r += (int32_t)ceil(12345.678) / 1000;
+  if (floorf(0.5f) == 0.0f) r += 10;
+  if (ceilf(-0.5f) == 0.0f) r += 1;
+  return r;
+}|});
+  ("math_sincos", {|
+float sinf(float);
+float cosf(float);
+double sin(double);
+double cos(double);
+int32_t entry_fn(void){
+  float a = sinf(0.5f);
+  float b = cosf(0.5f);
+  double c = sin(1.0);
+  double d = cos(1.0);
+  float e = sinf(3.0f);
+  float g = cosf(-2.0f);
+  return (int32_t)(a * 1000000.0f) * 1000000000
+       + (int32_t)(b * 1000000.0f) * 1000
+       + (int32_t)(c * 1000000.0) / 1000
+       + (int32_t)(d * 1000.0)
+       + (int32_t)(e * 100000.0f) * 10
+       + (int32_t)(g * 100000.0f);
+}|});
+  ("math_atan2", {|
+float atan2f(float, float);
+double atan2(double, double);
+int32_t entry_fn(void){
+  float a = atan2f(1.0f, 1.0f);
+  float b = atan2f(1.0f, 0.0f);
+  float c = atan2f(-1.0f, -1.0f);
+  double d = atan2(-3.0, 4.0);
+  float e = atan2f(0.0f, -1.0f);
+  return (int32_t)(a * 1000000.0f) * 100000
+       + (int32_t)(b * 1000.0f) * 1000
+       + (int32_t)(c * 100000.0f)
+       + (int32_t)(d * 1000000.0) / 100
+       + (int32_t)(e * 1000.0f);
+}|});
+  ("vec3_kernel_bits", {|
+float sqrtf(float);
+static float dot3(float a[3], float b[3]){
+  return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+}
+int32_t entry_fn(void){
+  float a[3] = { 1.0f, 2.0f, 3.0f };
+  float b[3] = { 4.0f, -5.0f, 6.0f };
+  float cr[3];
+  cr[0] = a[1] * b[2] - a[2] * b[1];
+  cr[1] = a[2] * b[0] - a[0] * b[2];
+  cr[2] = a[0] * b[1] - a[1] * b[0];
+  float len = sqrtf(dot3(cr, cr));
+  float n[3];
+  n[0] = cr[0] / len; n[1] = cr[1] / len; n[2] = cr[2] / len;
+  uint32_t u0, u1, u2;
+  memcpy(&u0, &n[0], 4); memcpy(&u1, &n[1], 4); memcpy(&u2, &n[2], 4);
+  return (int32_t)(u0 >> 8) + (int32_t)(u1 >> 8) * 3 + (int32_t)(u2 >> 8) * 7
+       + (int32_t)(len * 1000.0f);
+}|});
+]
+
+(* 16K sparse designated array + 64KB lookup table + 32-entry
+   function-pointer table (generated source). *)
+let large_tables_source =
+  let buf = Buffer.create 700000 in
+  Buffer.add_string buf
+    "static int32_t tbl[16384] = { [0] = 3, [100] = 7, [4095] = 17, [16383] = 99 };\n";
+  Buffer.add_string buf "static unsigned char lut[65536] = {";
+  for i = 0 to 65535 do
+    if i > 0 then Buffer.add_char buf ',';
+    Buffer.add_string buf (string_of_int (i mod 251))
+  done;
+  Buffer.add_string buf "};\n";
+  for i = 0 to 31 do
+    Buffer.add_string buf
+      (Printf.sprintf "static int32_t f%d(int32_t x){ return x + %d; }\n" i i)
+  done;
+  Buffer.add_string buf "static int32_t (*optab[32])(int32_t) = {";
+  for i = 0 to 31 do
+    if i > 0 then Buffer.add_char buf ',';
+    Buffer.add_string buf (Printf.sprintf "f%d" i)
+  done;
+  Buffer.add_string buf "};\n";
+  Buffer.add_string buf {|
+int32_t entry_fn(void){
+  int32_t s = 0;
+  int32_t i;
+  for (i = 0; i < 32; i++) s += optab[i](100);
+  return tbl[0] * 1000000 + tbl[100] * 100000 + tbl[4095] * 1000
+       + tbl[16383] * 10 + lut[65535] + lut[12345] * 100 + s;
+}|};
+  Buffer.contents buf
+
+let test_bitfield_address_rejected _ =
+  let src =
+    write_temp
+      (common_header
+       ^ {|
+struct B { unsigned a : 3; };
+int32_t entry_fn(void){
+  struct B s;
+  unsigned *p = &s.a;
+  return (int32_t)*p;
+}
+int32_t main(void){ return entry_fn(); }
+|})
+      ".upc"
+  in
+  let flat = src ^ ".flat" in
+  let status, out =
+    run_capture 120.0
+      [| uplcc_exe; "compile"; "--target"; "uplcrane-v2"; "--flat"; src;
+         "-o"; flat |]
+  in
+  assert_bool "bitfield address must be rejected"
+    (not (exit_code_ok status) && contains out "bitfield")
+
+let test_multi_tu _ =
+  match uplcrane_bin (), clang_bin () with
+  | None, _ -> skip_if true "uplcrane not found"
+  | Some _, None -> skip_if true "clang not found"
+  | Some uplcrane, Some clang ->
+      let dir = Filename.temp_file "uplcc_multi_tu_" "" in
+      Unix.unlink dir;
+      Unix.mkdir dir 0o755;
+      let write name content =
+        let path = Filename.concat dir name in
+        let oc = open_out path in
+        output_string oc content;
+        close_out oc;
+        path
+      in
+      let _hdr =
+        write "common.h" {|
+#ifndef COMMON_H
+#define COMMON_H
+#include <stdint.h>
+struct Shared { int32_t x; int32_t y; };
+enum Mode { MODE_A = 10 };
+extern int32_t shared;
+extern int32_t shared_tent;
+int32_t from_a(void);
+int32_t from_b(void);
+#endif
+|}
+      in
+      let a_c =
+        write "a.c" {|
+#include "common.h"
+#define MARKER 111
+static int32_t state = 10;
+static int32_t helper(void){ return 3; }
+int32_t shared = 100;
+int32_t shared_tent;
+static struct Shared sh_a = { 1, 2 };
+int32_t from_a(void){
+  state += helper();
+  shared_tent = MARKER;
+  return state * 100000 + MODE_A + sh_a.x + CFG_OFFSET;
+}
+|}
+      in
+      let b_c =
+        write "b.c" {|
+#include "common.h"
+#define MARKER 222
+static int32_t state = 20;
+static int32_t helper(void){ return 5; }
+extern int32_t shared;
+int32_t shared_tent;
+static struct Shared sh_b = { 40, 2 };
+int32_t from_b(void){
+  state += helper();
+  shared += 1;
+  return state * 1000 + MARKER + shared_tent + sh_b.x;
+}
+|}
+      in
+      let main_c =
+        write "main.c" {|
+#include "common.h"
+int main(void){ return from_a() + from_b() + shared; }
+|}
+      in
+      let main_clang_c =
+        write "main_clang.c" {|
+#include "common.h"
+#include <stdio.h>
+int main(void){ printf("%d\n", from_a() + from_b() + shared); return 0; }
+|}
+      in
+      (* clang native multi-TU build. *)
+      let exe = Filename.concat dir "native.exe" in
+      let status, out =
+        run_capture 60.0
+          [| clang; "-O2"; "-fwrapv"; "-std=c99"; "-fcommon"; "-w";
+             "-I" ^ dir; "-DCFG_OFFSET=0";
+             a_c; b_c; main_clang_c; "-o"; exe |]
+      in
+      if not (exit_code_ok status) then
+        assert_failure ("multi-tu: clang failed: " ^ out);
+      let status, out = run_capture 30.0 [| exe |] in
+      if not (exit_code_ok status) then
+        assert_failure ("multi-tu: clang run failed: " ^ out);
+      let expected = trim out in
+      (* uplcc multi-TU build (--cpp per TU, attached -I/-D forms). *)
+      let flat = Filename.concat dir "multi.flat" in
+      let status, out =
+        run_capture 120.0
+          [| uplcc_exe; "compile"; "--target"; "uplcrane-v2"; "--cpp";
+             "--flat"; "-I" ^ dir; "-DCFG_OFFSET=0";
+             a_c; b_c; main_c; "-o"; flat |]
+      in
+      if not (exit_code_ok status) then
+        assert_failure ("multi-tu: uplcc failed: " ^ out);
+      let status, out =
+        run_capture 60.0 [| uplcrane; "eval"; flat; "--engine"; "fast" |]
+      in
+      if not (exit_code_ok status) then
+        assert_failure ("multi-tu: uplcrane eval failed: " ^ out);
+      assert_equal ~msg:"multi-tu clang vs uplcrane-v2 result" expected
+        (parse_integer_output "multi-tu" out) ~printer:(fun s -> s)
+
 let () =
   let diff_tests =
     List.map (fun case -> fst case >:: (fun _ -> check_case case)) all_cases
   in
   let extra_tests =
-    List.map (fun case -> fst case >:: (fun _ -> check_case case)) extra_cases
+    List.map (fun case -> fst case >:: (fun _ -> check_case case))
+      (extra_cases @ compound_cases @ bitfield_cases @ float_cases
+       @ [ ("large_tables_generated", large_tables_source) ])
   in
   run_test_tt_main
     ("uplC uplcrane-v2 clang differential (50)"
      >::: ("case-count-50" >:: test_count)
           :: ("inspect-func-kind-loop" >:: test_inspect_loop)
           :: ("cpp-bridge" >:: test_cpp_bridge)
+          :: ("multi-tu" >:: test_multi_tu)
+          :: ("bitfield-address-rejected" >:: test_bitfield_address_rejected)
           :: (diff_tests @ extra_tests))
