@@ -786,9 +786,155 @@ int32_t entry_fn() {
 }
 |}
 
+(* ---- 9. GAP-07: function-local static arrays/aggregates ---- *)
+
+let gap07_cases = [
+  ("gap07_member_static_constexpr_array", hdr ^ {|
+struct T {
+  uint64_t getk(int idx) {
+    static constexpr uint64_t K[2] = {0x428a2f98ULL, 0xb5c0fbcfULL};
+    return K[idx];
+  }
+};
+int32_t entry_fn() {
+  T t;
+  int32_t k0 = (t.getk(0) == 0x428a2f98ULL) ? 1 : 0;
+  int32_t k1 = (t.getk(1) == 0xb5c0fbcfULL) ? 1 : 0;
+  return k0 * 10 + k1 + static_cast<int32_t>(t.getk(1) & 0xffULL);
+}
+|});
+  ("gap07_local_static_arrays", hdr ^ {|
+struct Pair { int32_t x_; int32_t y_; };
+static uint32_t free_k(int32_t i) {
+  static constexpr uint32_t K[4] = {10, 20, 30, 40};
+  return K[i];
+}
+static int32_t deduced(int32_t i) {
+  static const int32_t A[] = {10, 20, 30};
+  return A[i];
+}
+static int32_t twod(int32_t i, int32_t j) {
+  static const int32_t M[2][3] = {{1, 2, 3}, {4, 5, 6}};
+  return M[i][j];
+}
+static int32_t pair_x() {
+  static Pair p = {40, 2};
+  return p.x_ + p.y_;
+}
+static int32_t mut_arr() {
+  static int32_t arr[3] = {1, 2, 3};
+  arr[0] = arr[0] + 1;
+  return arr[0] * 100 + arr[1] * 10 + arr[2];
+}
+int32_t entry_fn() {
+  return free_k(3) * 1000000 + deduced(2) * 100000 + twod(1, 2) * 1000
+       + pair_x() + mut_arr() + mut_arr();
+}
+|});
+  ("gap07_local_static_template_instances", hdr ^ {|
+template <typename T>
+static int32_t tmpl_acc(int32_t delta) {
+  static int32_t acc[2] = {0, 0};
+  acc[0] = acc[0] + delta;
+  return acc[0];
+}
+template <typename T>
+struct Acc {
+  static int32_t tally(int32_t d) {
+    static int32_t acc[2] = {0, 0};
+    acc[1] = acc[1] + d;
+    return acc[1];
+  }
+};
+int32_t entry_fn() {
+  int32_t a = tmpl_acc<int32_t>(40);
+  int32_t b = tmpl_acc<int32_t>(1);
+  int32_t c = tmpl_acc<int64_t>(2);
+  int32_t d = Acc<int32_t>::tally(40);
+  int32_t e = Acc<int64_t>::tally(1);
+  int32_t f = Acc<int32_t>::tally(1);
+  return a + b * 100 + c * 10000 + d * 1000000 + e * 100000000 + f;
+}
+|});
+  ("gap07_static_member_arrays", hdr ^ {|
+struct WithStatics {
+  static const int32_t K[3];
+  static int32_t M[2][2];
+};
+const int32_t WithStatics::K[3] = {10, 20, 30};
+int32_t WithStatics::M[2][2] = {{1, 2}, {3, 4}};
+int32_t entry_fn() {
+  return WithStatics::K[2] * 100 + WithStatics::M[1][0] * 1000 + WithStatics::K[0];
+}
+|});
+]
+
+(* ---- 10. ternary array-element field access ---- *)
+
+let ternary_cases = [
+  ("ternary_array_field_access", hdr ^ {|
+struct Company { int32_t id; };
+static Company companies[3];
+static int32_t ord_[3];
+int32_t entry_fn() {
+  companies[0].id = 10; companies[1].id = 20; companies[2].id = 30;
+  ord_[0] = 2; ord_[1] = 0; ord_[2] = 1;
+  int32_t ci = 1;
+  int32_t a = ci == 1 ? companies[ord_[ci]].id : -1;
+  int32_t b = companies[ci == 1 ? ord_[0] : ord_[1]].id;
+  int32_t c = ci == 0 ? companies[ord_[2]].id : companies[ord_[1]].id;
+  return a * 10000 + b * 100 + c;
+}
+|});
+  ("ternary_struct_value_field", hdr ^ {|
+struct Company { int32_t id; int32_t tax; };
+static Company companies[3];
+static int32_t ord_[3];
+int32_t entry_fn() {
+  companies[0].id = 10; companies[0].tax = 1;
+  companies[1].id = 20; companies[1].tax = 2;
+  companies[2].id = 30; companies[2].tax = 3;
+  ord_[0] = 2; ord_[1] = 0; ord_[2] = 1;
+  int32_t ci = 1;
+  Company c = (ci == 1) ? companies[ord_[ci]] : companies[ord_[0]];
+  int32_t a = (ci == 1 ? companies[ord_[ci]] : companies[ord_[0]]).id;
+  int32_t b = (ci == 0 ? companies[0] : companies[2]).tax;
+  return a * 100 + b + c.id;
+}
+|});
+]
+
+(* ---- 11. if constexpr (C++17) ---- *)
+
+let if_constexpr_cases = [
+  ("if_constexpr_sizeof_template", hdr ^ {|
+template <typename T>
+static int32_t probe() {
+  if constexpr (sizeof(T) == 4) { return 40; } else { return 2; }
+}
+int32_t entry_fn() {
+  return probe<int32_t>() + probe<int64_t>() * 100 + probe<uint8_t>() * 10000;
+}
+|});
+  ("if_constexpr_discarded_branch", hdr ^ {|
+template <typename T>
+static int32_t probe_discarded(T v) {
+  if constexpr (sizeof(T) == 4) { return 40; }
+  else { return v.nonexistent_field_xyz; }
+}
+static int32_t nt() {
+  if constexpr (sizeof(int32_t) == 8) { return 1; } else { return 2; }
+}
+int32_t entry_fn() {
+  return probe_discarded<int32_t>(7) * 100 + nt();
+}
+|});
+]
+
 let all_positive =
   class_cases @ raii_cases @ inheritance_cases @ core_cases
   @ operator_cases @ memory_cases @ template_cases
+  @ gap07_cases @ ternary_cases @ if_constexpr_cases
   @ [ ("rts_320x200_benchmark", rts_source) ]
 
 let negative_cases = [

@@ -281,6 +281,7 @@ and subst_stmt sub st =
     | SDecl ds -> SDecl (List.map (fun d -> { d with dty = subst_ty sub d.dty; dinit = subst_dinit sub d.dinit }) ds)
     | SExpr e -> SExpr (opt ge e)
     | SIf (c, a, b) -> SIf (ge c, go a, opt go b)
+    | SIfConstexpr (c, a, b) -> SIfConstexpr (ge c, go a, opt go b)
     | SWhile (c, b) -> SWhile (ge c, go b)
     | SDoWhile (b, c) -> SDoWhile (go b, ge c)
     | SFor (i, c, stp, b) -> SFor (opt go i, opt ge c, opt ge stp, go b)
@@ -1442,7 +1443,11 @@ and exec_const_stmt st env this_obj stmt =
                | RStruct m | RUnion m -> construct_const_obj st m (List.map (eval_const st env this_obj) xs)
                | _ -> (match xs with [ x ] -> eval_const st env this_obj x | _ -> raise Const_fail))
           | InitListE xs ->
-              let rt = resolve_ty st [] d.dat d.dty in
+              let dty =
+                match d.dty with
+                | TyArray (el, None) -> TyArray (el, Some { e = EInt (Z.of_int (List.length xs), ""); at = d.dat })
+                | t -> t in
+              let rt = resolve_ty st [] d.dat dty in
               (match rt with
                | RStruct m | RUnion m ->
                    let obj = construct_const_obj st m [] in
@@ -1460,6 +1465,9 @@ and exec_const_stmt st env this_obj stmt =
         env := (d.dname, v) :: !env) ds
   | SExpr e -> (match e with Some ex -> ignore (eval_const st env this_obj ex) | None -> ())
   | SIf (c, a, b) ->
+      if truthy (eval_const st env this_obj c) then exec_const_stmt st env this_obj a
+      else (match b with Some eb -> exec_const_stmt st env this_obj eb | None -> ())
+  | SIfConstexpr (c, a, b) ->
       if truthy (eval_const st env this_obj c) then exec_const_stmt st env this_obj a
       else (match b with Some eb -> exec_const_stmt st env this_obj eb | None -> ())
   | SWhile (c, body) ->
@@ -1540,6 +1548,7 @@ type ctx = {
   label_depths : (string, int) Hashtbl.t;
   decl_depths : (string, int) Hashtbl.t;
   this_override : (string * rty) option;
+  fn_key : string; (* mangled enclosing function; keys local statics *)
 }
 
 let fresh_tmp ctx prefix =
@@ -1643,7 +1652,23 @@ let rec resolve_name (ctx : ctx) (name : string) : name_res option =
                      else None))))
 
 let global_ty (st : state) (g : global_c) : rty =
-  if g.g_ty <> RVoid then g.g_ty else resolve_ty st [] g.g_decl.dat g.g_decl.dty
+  if g.g_ty <> RVoid then g.g_ty else begin
+    let d = g.g_decl in
+    (* deduced array sizes from initializers (namespace-scope [T A[] = {...}]) *)
+    let ty =
+      match d.dty, d.dinit with
+      | TyArray (el, None), InitListE xs ->
+          TyArray (el, Some { e = EInt (Z.of_int (List.length xs), ""); at = d.dat })
+      | TyArray (el, None), InitCtor xs ->
+          TyArray (el, Some { e = EInt (Z.of_int (List.length xs), ""); at = d.dat })
+      | TyArray (el, None), InitExpr e ->
+          (match e.e with
+           | EStr s -> TyArray (el, Some { e = EInt (Z.of_int (String.length s + 1), ""); at = d.dat })
+           | EInitList xs -> TyArray (el, Some { e = EInt (Z.of_int (List.length xs), ""); at = d.dat })
+           | _ -> d.dty)
+      | _ -> d.dty in
+    resolve_ty st [] d.dat ty
+  end
 
 let is_base_of (st : state) (derived : string) (base : string) : bool =
   if derived = base then true else
@@ -1757,7 +1782,13 @@ let cand_of_method (m : cmethod_c) (owner : string) : fn_cand =
 
 let free_mangled (st : state) (fd : funcdef) (param_rtys : rty list) : string =
   ignore st;
-  if fd.fflags.fl_static then "__tu" ^ string_of_int fd.ftu ^ "__" ^ sanitize fd.fname ^ "__" ^ params_mangle param_rtys
+  if fd.fflags.fl_static then
+    "__tu" ^ string_of_int fd.ftu ^ "__"
+    ^ (match fd.fqual with
+       (* template-instantiation key stamped by [instantiate_template_fn] *)
+       | Some [ (n, []) ] when String.contains n '<' -> sanitize n
+       | _ -> sanitize fd.fname)
+    ^ "__" ^ params_mangle param_rtys
   else if fd.fflags.fl_c_linkage then fd.fname
   else if fd.fname = "main" && (match fd.fqual with None -> true | Some [ ("main", _) ] -> true | _ -> false) then "__uplcxx_user_main"
   else begin
@@ -1951,14 +1982,17 @@ let instantiate_template_fn (ctx : ctx) (at : loc) (tps : tparam list) (fd : fun
            | None -> fail "UPLCXX-E4020" at ("cannot deduce template argument '" ^ tp.tpname ^ "' for " ^ fd.fname))) tps in
   let key =
     fd.fname ^ "<" ^ String.concat "," (List.map (fun (_, ct) -> seg_mangle_ctarg ct) subst) ^ ">" in
-  let fd' = subst_funcdef subst fd in
+  (* stamp the instantiation key into [fqual] so [free_mangled]
+     distinguishes instantiations whose signatures coincide (e.g.
+     statics and [sizeof(T)] bodies must not collapse) *)
+  let fd' = { (subst_funcdef subst fd) with fqual = Some [ (key, []) ] } in
   let lst = match Hashtbl.find_opt st.resolved_tmpl_fns key with Some l -> l | None -> [] in
-  if List.exists (fun x -> x.fname = fd'.fname && x.fparams = fd'.fparams) lst then fd' else begin
+  if List.exists (fun x -> x.fname = fd'.fname && x.fparams = fd'.fparams && x.fqual = fd'.fqual) lst then fd' else begin
     Hashtbl.replace st.resolved_tmpl_fns key (lst @ [ fd' ]);
     let qkey =
       match fd.fqual with Some q -> qual_key q | None -> fd.fname in
     let fl = match Hashtbl.find_opt st.free_fns qkey with Some l -> l | None -> [] in
-    if not (List.exists (fun x -> x.fname = fd'.fname && x.fparams = fd'.fparams) fl) then
+    if not (List.exists (fun x -> x.fname = fd'.fname && x.fparams = fd'.fparams && x.fqual = fd'.fqual) fl) then
       Hashtbl.replace st.free_fns qkey (fl @ [ fd' ]);
     fd'
   end
@@ -2183,27 +2217,28 @@ let resolve_call (ctx : ctx) (at : loc) (callee : expr) (args : expr list) : cal
         (* explicit template args on last segment? *)
         let last_args = match List.rev q with [] -> [] | (_, a) :: _ -> a in
         let tmpl = List.find_opt (fun (_, fd) -> fd.fname = fname) !(st.tmpl_fns) in
-        (match cands with
-         | _ :: _ -> TCall (pick cands fname, None, false)
-         | [] ->
-             (match tmpl with
-              | Some (tps, fd) ->
-                  let explicit =
-                    if last_args = [] then None else Some (List.map (resolve_targ_at ctx at) last_args) in
-                  (match explicit with
-                   | Some cts ->
-                       (match find_spec_fn_explicit ctx fname cts with
-                        | Some spfd -> TCall (cand_of_free st spfd, None, false)
-                        | None ->
-                            let fd' = instantiate_template_fn ctx at tps fd explicit args in
-                            TCall (cand_of_free st fd', None, false))
-                   | None ->
-                       let fd' = instantiate_template_fn ctx at tps fd explicit args in
-                       TCall (cand_of_free st fd', None, false))
+        (* explicit template arguments select the instantiation even
+           when an earlier instantiation is already registered *)
+        (match tmpl, last_args with
+         | Some (tps, fd), _ :: _ ->
+             let explicit = Some (List.map (resolve_targ_at ctx at) last_args) in
+             (match find_spec_fn_explicit ctx fname (Option.get explicit) with
+              | Some spfd -> TCall (cand_of_free st spfd, None, false)
               | None ->
-                  if List.length names = 1 && is_builtin_c fname then TBuiltinCall fname
-                  else if List.length names = 2 && List.hd names = "std" && is_builtin_c fname then TBuiltinCall fname
-                  else fail "UPLCXX-E4026" at ("unknown function '" ^ String.concat "::" names ^ "'")))
+                  let fd' = instantiate_template_fn ctx at tps fd explicit args in
+                  TCall (cand_of_free st fd', None, false))
+         | _ ->
+             (match cands with
+              | _ :: _ -> TCall (pick cands fname, None, false)
+              | [] ->
+                  (match tmpl with
+                   | Some (tps, fd) ->
+                       let fd' = instantiate_template_fn ctx at tps fd None args in
+                       TCall (cand_of_free st fd', None, false)
+                   | None ->
+                       if List.length names = 1 && is_builtin_c fname then TBuiltinCall fname
+                       else if List.length names = 2 && List.hd names = "std" && is_builtin_c fname then TBuiltinCall fname
+                       else fail "UPLCXX-E4026" at ("unknown function '" ^ String.concat "::" names ^ "'"))))
       end
   | _ ->
       (* fn-pointer / lambda-object call: typeof decides at lowering *)
@@ -2763,13 +2798,21 @@ and expr_addr (ctx : ctx) (e : expr) : string * rty =
                    a pointer to the first element *)
                 let bv = expr_val ctx base in
                 ("((" ^ bv ^ ") + (" ^ iv ^ "))", el)
+            | RArray _ ->
+                (* nested arrays: [ctype_of (RPtr (RArray _))] loses the
+                   row bound, so scale by the row size in bytes *)
+                let (baddr, _) = expr_addr ctx base in
+                ("((char*)(" ^ baddr ^ ") + (" ^ iv ^ ") * " ^ string_of_int (lp64_size_of st el) ^ ")", el)
             | _ ->
                 let (baddr, _) = expr_addr ctx base in
                 ("((" ^ ctype_of st (RPtr el) ^ ")(" ^ baddr ^ ") + (" ^ iv ^ "))", el))
        | RPtr el ->
            let bv = expr_val ctx base in
            let iv = expr_val ctx idx in
-           ("((" ^ bv ^ ") + (" ^ iv ^ "))", el)
+           (match el with
+            | RArray _ ->
+                ("((char*)(" ^ bv ^ ") + (" ^ iv ^ ") * " ^ string_of_int (lp64_size_of st el) ^ ")", el)
+            | _ -> ("((" ^ bv ^ ") + (" ^ iv ^ "))", el))
        | _ -> fail "UPLCXX-E4054" e.at "subscript on non-indexable type")
   | EUnary ("*", a) ->
       let at' = !typeof_fwd ctx a in
@@ -2922,7 +2965,29 @@ and is_simple_lvalue e =
 
 and materialize (ctx : ctx) (e : expr) : string =
   let st = ctx.st in
-  if is_simple_lvalue e then begin
+  (match e.e with
+   | ETernary (c, a, b) ->
+       (* Materialize per-branch: routing the whole ternary through
+          [assign_value_to]/[expr_val] recurses into [materialize]
+          forever for class-typed ternaries. *)
+       let rt = !typeof_fwd ctx e in
+       (match rt with
+        | RArray _ -> expr_val ctx e
+        | _ ->
+            let tmp = fresh_tmp ctx "__tmp" in
+            emit_pre ctx (ctype_decl_of st rt tmp ^ ";");
+            let ct = truthy_text ctx c in
+            let atxt = assign_value_to ctx ("(&" ^ tmp ^ ")") rt a in
+            let pre_a = flush_pre ctx in
+            let btxt = assign_value_to ctx ("(&" ^ tmp ^ ")") rt b in
+            let pre_b = flush_pre ctx in
+            List.iter (emit_pre ctx) pre_a;
+            List.iter (emit_pre ctx) pre_b;
+            emit_pre ctx ("if(" ^ ct ^ ") { " ^ atxt ^ " } else { " ^ btxt ^ " }");
+            if is_class_rty rt then emit_post ctx (destroy_text st rt ("(&" ^ tmp ^ ")") None);
+            tmp)
+   | _ ->
+       if is_simple_lvalue e then begin
     let rt = !typeof_fwd ctx e in
     match rt with
     | RArray _ -> expr_val ctx e
@@ -2948,7 +3013,7 @@ and materialize (ctx : ctx) (e : expr) : string =
            emit_pre ctx (tmp ^ " = " ^ expr_val ctx e ^ ";"));
         if is_class_rty rt then emit_post ctx (destroy_text st rt ("(&" ^ tmp ^ ")") None);
         tmp
-  end
+       end)
 
 and is_ref_returning (ctx : ctx) (e : expr) : bool =
   match e.e with
@@ -2967,6 +3032,9 @@ and is_ref_returning (ctx : ctx) (e : expr) : bool =
 and assign_value_to (ctx : ctx) (addr : string) (rt : rty) (e : expr) : string =
   (* statement text assigning e's value into *addr (already-declared temp) *)
   match e.e with
+  | ETernary _ ->
+      let tmp = materialize ctx e in
+      "(*(" ^ addr ^ ")) = (" ^ tmp ^ ");"
   | ELambda lam ->
       let tmp = !materialize_lambda_fwd ctx lam e.at in
       emit_post ctx (destroy_text ctx.st rt ("(&" ^ tmp ^ ")") None);
@@ -3832,6 +3900,7 @@ let rec ensure_lambda_class (ctx : ctx) (lam : lambda_info) (at : loc) : string 
               | SReturn None -> None
               | SBlock ss -> (match List.find_map find_return ss with Some r -> Some r | None -> None)
               | SIf (_, a, b) -> (match find_return a with Some r -> Some r | None -> (match b with Some bb -> find_return bb | None -> None))
+              | SIfConstexpr (_, a, b) -> (match find_return a with Some r -> Some r | None -> (match b with Some bb -> find_return bb | None -> None))
               | SWhile (_, b) -> find_return b
               | _ -> None in
             (match find_return lam.lam_body with
@@ -3990,6 +4059,25 @@ let rec lower_stmt (ctx : ctx) (stmt : stmt) : string list =
       let else_lines = match else_s with Some es -> [ "} else {" ] @ lower_scoped ctx es | None -> [] in
       let post = post_since ctx mark in
       pre @ [ "if(" ^ ct ^ ") {" ] @ then_lines @ (if else_s = None then [ "}" ] else else_lines @ [ "}" ]) @ post
+  | SIfConstexpr (cond, then_s, else_s) ->
+      (* C++17: evaluate at lowering/monomorphization time (cond sees the
+         current template substitution); lower only the taken branch so
+         the discarded branch is never lowered or checked.  If the
+         condition is not a constant expression here, fall back to a
+         runtime if over both branches. *)
+      let cond' = subst_expr ctx.cur_subst cond in
+      (match eval_const_try ctx.st cond' with
+       | Some v ->
+           if truthy v then lower_scoped ctx then_s
+           else (match else_s with Some es -> lower_scoped ctx es | None -> [])
+       | None ->
+           let mark = post_mark ctx in
+           let ct = truthy_text ctx cond in
+           let pre = flush_pre ctx in
+           let then_lines = lower_scoped ctx then_s in
+           let else_lines = match else_s with Some es -> [ "} else {" ] @ lower_scoped ctx es | None -> [] in
+           let post = post_since ctx mark in
+           pre @ [ "if(" ^ ct ^ ") {" ] @ then_lines @ (if else_s = None then [ "}" ] else else_lines @ [ "}" ]) @ post)
   | SWhile (cond, body) ->
       let mark = post_mark ctx in
       let saved_locals = !(ctx.locals) in
@@ -4420,45 +4508,141 @@ and lower_one_decl (ctx : ctx) (d : decl) : string list =
 
 and lower_static_local (ctx : ctx) (d : decl) : string list =
   let st = ctx.st in
-  let (base_ty, is_ref) = strip_ref_ty d.dty in
-  ignore is_ref;
-  let rt =
+  let (base_ty0, is_ref) = strip_ref_ty d.dty in
+  (* incomplete array sizes from initializers, as in
+     [lower_one_decl_inner] (deduced-size local statics) *)
+  let base_ty =
+    match base_ty0, d.dinit with
+    | TyArray (el, None), InitExpr e ->
+        (match e.e with
+         | EStr s -> TyArray (el, Some { e = EInt (Z.of_int (String.length s + 1), ""); at = d.dat })
+         | EInitList xs -> TyArray (el, Some { e = EInt (Z.of_int (List.length xs), ""); at = d.dat })
+         | _ -> base_ty0)
+    | TyArray (el, None), InitListE xs ->
+        TyArray (el, Some { e = EInt (Z.of_int (List.length xs), ""); at = d.dat })
+    | TyArray (el, None), InitCtor xs ->
+        TyArray (el, Some { e = EInt (Z.of_int (List.length xs), ""); at = d.dat })
+    | _ -> base_ty0 in
+  let pointee_rt =
     match base_ty with
     | TyAuto ->
-        (match d.dinit with InitExpr e -> !typeof_fwd ctx e | _ -> fail "UPLCXX-E4160" d.dat "cannot deduce static auto type")
+        (match d.dinit with
+         | InitExpr e -> !typeof_fwd ctx e
+         | InitListE [ e ] -> !typeof_fwd ctx e
+         | InitCtor [ a ] -> !typeof_fwd ctx a
+         | _ -> fail "UPLCXX-E4160" d.dat "cannot deduce static auto type")
     | t -> resolve_ty st ctx.cur_subst d.dat t in
+  (* a reference local static is stored as a pointer to the referent *)
+  let rt = if is_ref then RPtr pointee_rt else pointee_rt in
+  (* each template instantiation (and each overload) has its own
+     local static: key the mangled name by the enclosing function *)
+  let subst_suffix =
+    match ctx.cur_subst with
+    | [] -> ""
+    | sub -> "__" ^ String.concat "_" (List.map (fun (n, ct) -> sanitize n ^ "_" ^ seg_mangle_ctarg ct) sub) in
+  let fn_suffix =
+    if ctx.fn_key = "" then "" else "__" ^ sanitize ctx.fn_key in
   let mangled =
-    "__uplcxx_lstatic_" ^ sanitize d.dname ^ "_" ^ string_of_int d.dat.line_start ^ "_" ^ string_of_int d.dat.col_start ^ "_" ^ string_of_int ctx.tu in
+    "__uplcxx_lstatic_" ^ sanitize d.dname ^ "_" ^ string_of_int d.dat.line_start ^ "_" ^ string_of_int d.dat.col_start ^ "_" ^ string_of_int ctx.tu ^ fn_suffix ^ subst_suffix in
   (if not (List.exists (fun (n, _, _) -> n = mangled) !(st.local_statics)) then
      st.local_statics := !(st.local_statics) @ [ (mangled, rt, d) ]);
-  push_local ctx d.dname { vi_name = mangled; vi_ty = rt; vi_is_ref = false; vi_is_array = (match rt with RArray _ -> true | _ -> false) };
+  push_local ctx d.dname { vi_name = mangled; vi_ty = pointee_rt; vi_is_ref = is_ref; vi_is_array = (match pointee_rt with RArray _ -> true | _ -> false) };
   let guard = mangled ^ "_guard" in
-  let lines = ref [] in
-  let _ =
-    match rt with
-    | RStruct cm | RUnion cm ->
-        let mode : construct_mode =
-          match d.dinit with
-          | NoInit -> DefaultCtor
-          | InitExpr e -> (match e.e with EConstruct (_, args) -> Direct args | EInitList items -> BraceInit items | _ -> CopyFrom e)
-          | InitCtor args -> Direct args
-          | InitListE items -> BraceInit items
-          | InitStr _ -> DefaultCtor in
-        let txt = construct_into_text ctx ("(&" ^ mangled ^ ")") cm mode in
-        let pre = flush_pre ctx in
-        lines := pre @ [ "if(!" ^ guard ^ ") { " ^ guard ^ " = 1; " ^ txt ^ " }" ]
-    | RArray _ ->
-        lines := [ "if(!" ^ guard ^ ") { " ^ guard ^ " = 1; }" ]
+  let rec elem_init_lines (addr : string) (el : rty) (item : expr) : string list =
+    match el with
+    | RArray _ -> array_init_lines addr el (InitExpr item)
     | _ ->
-        let init_txt =
-          match d.dinit with
-          | InitExpr e -> mangled ^ " = (" ^ expr_val ctx e ^ ");"
-          | InitCtor [ a ] -> mangled ^ " = (" ^ expr_val ctx a ^ ");"
-          | InitListE [ e ] -> mangled ^ " = (" ^ expr_val ctx e ^ ");"
-          | _ -> "" in
-        let pre = flush_pre ctx in
-        lines := pre @ [ "if(!" ^ guard ^ ") { " ^ guard ^ " = 1; " ^ init_txt ^ " }" ] in
-  !lines
+        (match class_of_rty el with
+         | Some cm ->
+             let mode : construct_mode =
+               match item.e with EInitList sub -> BraceInit sub | _ -> CopyFrom item in
+             let txt = construct_into_text ctx ("(&" ^ addr ^ ")") cm mode in
+             let pre = flush_pre ctx in
+             pre @ [ txt ]
+         | None ->
+             let txt = addr ^ " = " ^ convert_arg ctx el false item ^ ";" in
+             let pre = flush_pre ctx in
+             pre @ [ txt ])
+  and array_init_lines (addr : string) (art : rty) (dinit : dinit) : string list =
+    match art with
+    | RArray (el, n) ->
+        let from_items items =
+          List.concat_map (fun (i, item) -> elem_init_lines (addr ^ "[" ^ string_of_int i ^ "]") el item)
+            (List.mapi (fun i x -> (i, x)) items) in
+        let from_string s =
+          let bytes = decode_c_string_bytes s in
+          let lines =
+            List.concat_map (fun (i, b) ->
+              if i < n then [ addr ^ "[" ^ string_of_int i ^ "] = " ^ string_of_int b ^ ";" ] else [])
+              (List.mapi (fun i x -> (i, x)) bytes) in
+          if n > List.length bytes then lines @ [ addr ^ "[" ^ string_of_int (List.length bytes) ^ "] = 0;" ]
+          else lines in
+        (match dinit with
+         | InitListE items -> from_items items
+         | InitCtor items -> from_items items
+         | InitExpr e ->
+             (match e.e with
+              | EInitList items -> from_items items
+              | EStr s -> from_string s
+              | _ -> [])
+         | InitStr s -> from_string s
+         | NoInit ->
+             (match class_of_rty el with
+              | Some cm ->
+                  let ivar = fresh_tmp ctx "__elemi" in
+                  let txt = construct_into_text ctx ("(&" ^ addr ^ "[" ^ ivar ^ "])") cm DefaultCtor in
+                  let pre = flush_pre ctx in
+                  pre @ [ "{ int32_t " ^ ivar ^ "; for(" ^ ivar ^ " = 0; " ^ ivar ^ " < " ^ string_of_int n ^ "; ++" ^ ivar ^ ") " ^ txt ^ " }" ]
+              | None -> []))
+    | _ -> [] in
+  let init_body : string list =
+    if is_ref then begin
+      let txt =
+        match d.dinit with
+        | InitExpr e -> let (a, _) = expr_addr ctx e in mangled ^ " = (" ^ a ^ ");"
+        | InitListE [ e ] -> let (a, _) = expr_addr ctx e in mangled ^ " = (" ^ a ^ ");"
+        | InitCtor [ e ] -> let (a, _) = expr_addr ctx e in mangled ^ " = (" ^ a ^ ");"
+        | _ -> "" in
+      let pre = flush_pre ctx in
+      pre @ [ txt ]
+    end else
+      (match pointee_rt with
+       | RStruct cm | RUnion cm ->
+           let mode : construct_mode =
+             match d.dinit with
+             | NoInit -> DefaultCtor
+             | InitExpr e -> (match e.e with EConstruct (_, args) -> Direct args | EInitList items -> BraceInit items | _ -> CopyFrom e)
+             | InitCtor args -> Direct args
+             | InitListE items -> BraceInit items
+             | InitStr _ -> DefaultCtor in
+           let txt = construct_into_text ctx ("(&" ^ mangled ^ ")") cm mode in
+           let pre = flush_pre ctx in
+           pre @ [ txt ]
+       | RArray _ ->
+           array_init_lines mangled pointee_rt d.dinit
+       | _ ->
+           let init_txt =
+             match d.dinit with
+             | NoInit -> ""
+             | InitExpr e ->
+                 (match e.e with
+                  | ELambda lam -> mangled ^ " = " ^ !lambda_fnptr_fwd ctx lam e.at ^ ";"
+                  | _ -> mangled ^ " = (" ^ convert_arg ctx pointee_rt false e ^ ");")
+             | InitCtor [] -> mangled ^ " = 0;"
+             | InitCtor [ a ] -> mangled ^ " = (" ^ convert_arg ctx pointee_rt false a ^ ");"
+             | InitCtor _ -> fail "UPLCXX-E4161" d.dat "direct-initialization of scalar with multiple arguments"
+             | InitListE [] -> mangled ^ " = 0;"
+             | InitListE [ e ] ->
+                 (match e.e with
+                  | ELambda lam -> mangled ^ " = " ^ !lambda_fnptr_fwd ctx lam e.at ^ ";"
+                  | _ -> mangled ^ " = (" ^ convert_arg ctx pointee_rt false e ^ ");")
+             | InitListE _ -> fail "UPLCXX-E4161" d.dat "scalar brace initialization with multiple values"
+             | InitStr s -> mangled ^ " = " ^ string_of_int (if s = "" then 0 else Char.code s.[0]) ^ ";" in
+           let pre = flush_pre ctx in
+           pre @ [ init_txt ]) in
+  (match init_body with
+   | [] -> [ "if(!" ^ guard ^ ") { " ^ guard ^ " = 1; }" ]
+   | lines -> [ "if(!" ^ guard ^ ") { " ^ guard ^ " = 1;" ] @ lines @ [ "}" ])
 
 let () = lower_decl_fwd := lower_decl_stmt
 
@@ -4470,6 +4654,7 @@ let prescan_labels (stmt : stmt) (tbl : (string, int) Hashtbl.t) =
     | SBlock ss -> List.iter (go (depth + 1)) ss
     | SLabel (n, inner) -> Hashtbl.replace tbl n depth; go depth inner
     | SIf (_, a, b) -> go depth a; (match b with Some bb -> go depth bb | None -> ())
+    | SIfConstexpr (_, a, b) -> go depth a; (match b with Some bb -> go depth bb | None -> ())
     | SWhile (_, b) -> go (depth + 1) b
     | SDoWhile (b, _) -> go (depth + 1) b
     | SFor (i, _, _, b) ->
@@ -4480,12 +4665,12 @@ let prescan_labels (stmt : stmt) (tbl : (string, int) Hashtbl.t) =
     | _ -> () in
   go 0 stmt
 
-let make_ctx (st : state) ~(tu : int) ~(cur_class : string option) ~(ret_ty : rty) ~(ret_is_ref : bool) ~(subst : subst) =
+let make_ctx (st : state) ~(tu : int) ~(cur_class : string option) ~(ret_ty : rty) ~(ret_is_ref : bool) ~(subst : subst) ~(fn_key : string) =
   { st; locals = ref []; raii = ref []; scopes = ref []; loop_marks = ref [];
     break_marks = ref []; block_depth = ref 0; cur_class; cur_subst = subst;
     ret_ty; ret_is_ref; pre = ref []; post = ref []; tmp_ctr = ref 0; tu;
     label_depths = Hashtbl.create 16; decl_depths = Hashtbl.create 16;
-    this_override = None }
+    this_override = None; fn_key }
 
 let param_varinfos (st : state) (params : (string option * rty * bool * expr option) list) (at : loc) : (string * varinfo) list =
   List.mapi (fun i (pn, rt, is_ref, _) ->
@@ -4645,7 +4830,8 @@ let lower_method (st : state) (owner : string) (m : cmethod_c) : string =
   let (sig_text, varinfos) = method_signature st m owner in
   let ctx =
     let c0 = make_ctx st ~tu:m.cm_fd.ftu ~cur_class:(Some owner) ~ret_ty:m.cm_ret
-      ~ret_is_ref:(cand_of_method m owner).fc_ret_is_ref ~subst:(get_class st owner).cl_subst in
+      ~ret_is_ref:(cand_of_method m owner).fc_ret_is_ref ~subst:(get_class st owner).cl_subst
+      ~fn_key:m.cm_mangled in
     ctx_locals_init c0 varinfos;
     c0 in
   let body_lines =
@@ -4690,7 +4876,7 @@ let lower_free_function (st : state) (fd : funcdef) (cand : fn_cand) : string =
   let (sig_text, varinfos) = free_signature st cand in
   let ctx =
     let c0 = make_ctx st ~tu:fd.ftu ~cur_class:None ~ret_ty:cand.fc_ret
-      ~ret_is_ref:cand.fc_ret_is_ref ~subst:[] in
+      ~ret_is_ref:cand.fc_ret_is_ref ~subst:[] ~fn_key:cand.fc_mangled in
     ctx_locals_init c0 varinfos;
     c0 in
   let body_lines =
@@ -4768,6 +4954,46 @@ let const_global_init_text (st : state) (ctx : ctx) (g : global_c) (rt : rty) : 
             with _ -> None))
   | _ -> None
 
+let rec has_class_elem = function
+  | RStruct _ | RUnion _ -> true
+  | RArray (t, _) -> has_class_elem t
+  | _ -> false
+
+(* C brace-initializer text for an array type, recursing into nested
+   row initializers; class elements become [0] (runtime-constructed). *)
+let rec brace_text (ctx : ctx) (rt : rty) (items : expr list) : string =
+  match rt with
+  | RArray (el, _) ->
+      "{" ^ String.concat ", " (List.map (fun item ->
+        match el, item.e with
+        | RArray _, EInitList sub -> brace_text ctx el sub
+        | (RStruct _ | RUnion _), _ -> "0"
+        | _, EInitList [ single ] -> (try expr_val ctx single with _ -> "0")
+        | _ -> (try expr_val ctx item with _ -> "0")) items) ^ "}"
+  | _ ->
+      "{" ^ String.concat ", " (List.map (fun item -> try expr_val ctx item with _ -> "0") items) ^ "}"
+
+let rec array_runtime_inits (ctx : ctx) (addr : string) (rt : rty) (items : expr list) : string list =
+  match rt with
+  | RArray (el, _) ->
+      List.concat_map (fun (i, item) ->
+        let a = addr ^ "[" ^ string_of_int i ^ "]" in
+        match el with
+        | RArray _ ->
+            (match item.e with
+             | EInitList sub -> array_runtime_inits ctx a el sub
+             | _ -> array_runtime_inits ctx a el [])
+        | _ ->
+            (match class_of_rty el with
+             | Some cm ->
+                 let mode : construct_mode =
+                   match item.e with EInitList sub -> BraceInit sub | _ -> CopyFrom item in
+                 let txt = construct_into_text ctx ("(&" ^ a ^ ")") cm mode in
+                 let pre = flush_pre ctx in
+                 pre @ [ txt ]
+             | None -> [])) (List.mapi (fun i x -> (i, x)) items)
+  | _ -> []
+
 let emit_global_decl (st : state) (ctx : ctx) (g : global_c) : string * string list =
   let rt = global_ty st g in
   let is_class = is_class_rty rt in
@@ -4779,17 +5005,11 @@ let emit_global_decl (st : state) (ctx : ctx) (g : global_c) : string * string l
   | None ->
       let decl_line =
         match rt with
-        | RArray (el, _) ->
+        | RArray _ ->
             (match g.g_decl.dinit with
              | InitListE items ->
-                 let item_txts =
-                   items |> List.map (fun item ->
-                     match class_of_rty el with
-                     | Some _ -> "0"
-                     | None -> (try expr_val ctx item with _ -> "0")) in
-                 if List.for_all (fun t -> t <> "0" || true) item_txts && (match class_of_rty el with Some _ -> false | None -> true) then
-                   global_c_type_decl st g rt (" = {" ^ String.concat ", " item_txts ^ "}")
-                 else global_c_type_decl st g rt ""
+                 if has_class_elem rt then global_c_type_decl st g rt ""
+                 else global_c_type_decl st g rt (" = " ^ brace_text ctx rt items)
              | _ -> global_c_type_decl st g rt "")
         | _ -> global_c_type_decl st g rt "" in
       (* runtime init lines *)
@@ -4810,17 +5030,9 @@ let emit_global_decl (st : state) (ctx : ctx) (g : global_c) : string * string l
             let txt = construct_into_text ctx ("(&" ^ g.g_mangled ^ ")") cm mode in
             let pre = flush_pre ctx in
             pre @ [ txt ]
-        | RArray (el, _) ->
+        | RArray _ ->
             (match g.g_decl.dinit with
-             | InitListE items ->
-                 List.concat_map (fun (i, item) ->
-                   match class_of_rty el with
-                   | Some cm ->
-                       let mode = (match item.e with EInitList sub -> BraceInit sub | _ -> CopyFrom item) in
-                       let txt = construct_into_text ctx ("(&" ^ g.g_mangled ^ "[" ^ string_of_int i ^ "])") cm mode in
-                       let pre = flush_pre ctx in
-                       pre @ [ txt ]
-                   | None -> []) (List.mapi (fun i x -> (i, x)) items)
+             | InitListE items -> array_runtime_inits ctx g.g_mangled rt items
              | _ -> [])
         | _ ->
             (match g.g_decl.dinit with
@@ -4854,6 +5066,7 @@ let emit_static_member_globals (st : state) (ctx : ctx) : string list * string l
                     | Some (CVBool b) -> Some (if b then "1" else "0")
                     | _ -> None))
           | None -> None in
+        let emit_scalar_path () =
         (match const_txt with
          | Some t -> decls := !decls @ [ "static " ^ ctype_decl_of st f.cf_ty sm ^ " = " ^ t ^ ";" ]
          | None ->
@@ -4870,7 +5083,31 @@ let emit_static_member_globals (st : state) (ctx : ctx) : string list * string l
               | None ->
                   (match init_expr with
                    | Some e -> inits := !inits @ [ sm ^ " = (" ^ expr_val ctx e ^ ");" ]
-                   | None -> ()))) 
+                   | None -> ()))) in
+        (* static member arrays: brace-initialize from the out-of-line
+           definition (or in-class initializer) *)
+        let array_items : expr list option =
+          match f.cf_ty with
+          | RArray _ ->
+              (match oline with
+               | Some g ->
+                   (match g.g_decl.dinit with
+                    | InitListE items -> Some items
+                    | InitCtor items -> Some items
+                    | _ -> None)
+               | None ->
+                   (match f.cf_init with
+                    | Some e -> (match e.e with EInitList items -> Some items | _ -> None)
+                    | None -> None))
+          | _ -> None in
+        (match array_items with
+         | Some items ->
+             if has_class_elem f.cf_ty then begin
+               decls := !decls @ [ "static " ^ ctype_decl_of st f.cf_ty sm ^ ";" ];
+               inits := !inits @ array_runtime_inits ctx sm f.cf_ty items
+             end else
+               decls := !decls @ [ "static " ^ ctype_decl_of st f.cf_ty sm ^ " = " ^ brace_text ctx f.cf_ty items ^ ";" ]
+         | None -> emit_scalar_path ())
       end) c.cl_static_fields) st.classes;
   (!decls, !inits)
 
@@ -5012,7 +5249,7 @@ let lower_program_to_c (prog : program) (exports : string list) : (string, D.t) 
       (match !init_lines_ref with
        | Some _ -> ()
        | None ->
-           let ctx = make_ctx st ~tu:0 ~cur_class:None ~ret_ty:RVoid ~ret_is_ref:false ~subst:[] in
+           let ctx = make_ctx st ~tu:0 ~cur_class:None ~ret_ty:RVoid ~ret_is_ref:false ~subst:[] ~fn_key:"" in
            let all_inits = ref [] in
            List.iter (fun g ->
              let (_, inits) = emit_global_decl st ctx g in
@@ -5185,7 +5422,7 @@ let lower_program_to_c (prog : program) (exports : string list) : (string, D.t) 
       end) all_class_mangled;
     emit "static int32_t __v2_pure_virtual(void* a, void* b, void* c, void* d, void* e, void* f, void* g, void* h) { (void)a; (void)b; (void)c; (void)d; (void)e; (void)f; (void)g; (void)h; return 0; }";
     (* globals *)
-    let init_ctx = make_ctx st ~tu:0 ~cur_class:None ~ret_ty:RVoid ~ret_is_ref:false ~subst:[] in
+    let init_ctx = make_ctx st ~tu:0 ~cur_class:None ~ret_ty:RVoid ~ret_is_ref:false ~subst:[] ~fn_key:"" in
     List.iter (fun g ->
       let (decl_line, _) = emit_global_decl st init_ctx g in
       emit decl_line) (List.rev !(st.globals));

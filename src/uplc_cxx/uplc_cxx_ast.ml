@@ -67,6 +67,7 @@ and stmtk =
   | SDecl of decl list
   | SExpr of expr option
   | SIf of expr * stmt * stmt option
+  | SIfConstexpr of expr * stmt * stmt option
   | SWhile of expr * stmt
   | SDoWhile of stmt * expr
   | SFor of stmt option * expr option * expr option * stmt
