@@ -3413,6 +3413,11 @@ let is_variadic_params (params : (string * ty) list) =
 let va_slot_ty ctx vt =
   match resolved_ty ctx vt with
   | Struct _ | Union _ | Array _ -> Ptr (int_ty 8 false)
+  (* C default argument promotions for variadic arguments: [float]
+     promotes to [double] and sub-[int] integer types promote to
+     [int] (all values of narrower unsigned types fit). *)
+  | FloatTy 32 -> FloatTy 64
+  | Int { bits; is_bool; _ } -> if bits < 32 || is_bool then i32_ty else vt
   | _ -> vt
 
 let va_pack_layout ctx var_bound =
@@ -3424,22 +3429,62 @@ let va_pack_layout ctx var_bound =
       let o = !off in
       let slot = max 4 (ty_size ctx.pctx sty) in
       off := o + slot;
-      (o, sty, vn))
+      (o, sty, vn, vt))
     var_bound
 
 let va_pack_total ctx var_bound =
   match va_pack_layout ctx var_bound with
   | [] -> 4
   | slots ->
-      let (o, sty, _) = List.nth slots (List.length slots - 1) in
+      let (o, sty, _, _) = List.nth slots (List.length slots - 1) in
       max 4 (o + max 4 (ty_size ctx.pctx sty))
 
 let va_pack_term ctx buf_term var_bound =
   List.fold_left
-    (fun acc (o, sty, vn) ->
-      seq acc (store_term ctx (add_int buf_term (cint_i o)) sty (wrap64 (var vn))))
+    (fun acc (o, sty, vn, vt) ->
+      (* Store the default-promoted value (see [va_slot_ty]): the
+         slot type is the promoted type, so convert the argument
+         when promotion changed it.  Aggregate slots store the
+         argument address unchanged. *)
+      let value =
+        match resolved_ty ctx sty, resolved_ty ctx vt with
+        | FloatTy 64, FloatTy 32 -> convert ctx (var vn) vt sty
+        | Int { bits = 32; _ }, Int { bits; is_bool; _ }
+          when bits < 32 || is_bool ->
+            convert ctx (var vn) vt sty
+        | _ -> var vn
+      in
+      seq acc (store_term ctx (add_int buf_term (cint_i o)) sty (wrap64 value)))
     cunit
     (va_pack_layout ctx var_bound)
+
+(* GAP-09: convert each named bound argument to its declared
+   parameter type before dispatch.  Without this, non-inlined calls
+   passed the argument's own representation through: a [float]
+   argument to a [double] parameter arrived as raw f32 bits in an
+   8-byte slot (a denormal near zero, so libm [sin(f)] returned 0
+   and [cos(f)] returned 1), an [int] to [double] likewise, and a
+   [double] to [float] stored the low half of the f64 pattern.
+   Inlined calls masked the bug because the synthesized parameter
+   declarations run the initializer through [convert]. *)
+let convert_named_args ctx bound ptys k =
+  let rec go bound ptys acc k =
+    match bound, ptys with
+    | [], _ -> k (List.rev acc)
+    | _, [] ->
+        k (List.rev_append acc (List.map (fun (vn, _, _) -> var vn) bound))
+    | (vn, vt, _) :: rest, pt :: ptys ->
+        (match resolved_ty ctx pt with
+         | Struct _ | Union _ | Array _ -> go rest ptys (var vn :: acc) k
+         | pt_r ->
+             if resolve ctx.pctx vt = pt_r
+                && (match pt_r with FloatTy 32 -> false | _ -> true)
+             then go rest ptys (var vn :: acc) k
+             else
+               bind (convert ctx (var vn) vt pt_r) (fun cv ->
+                 go rest ptys (cv :: acc) k))
+  in
+  go bound ptys [] k
 
 let rec call_gen ctx callee args at =
   let pctx = ctx.pctx in
@@ -3475,9 +3520,9 @@ let rec call_gen ctx callee args at =
             let sz = pctx.funcs.(idx).fi_frame_size in sub_int (var ctx.fb) (cint_i sz)
       in
       let dispatch_with va_terms =
-        let arg_vars =
-          List.map (fun (vn, _, _) -> var vn) named_bound @ va_terms
-        in
+        convert_named_args ctx named_bound (List.map snd fn.fparams)
+          (fun named_vars ->
+        let arg_vars = named_vars @ va_terms in
         bind fb_callee (fun fbc ->
           (* struct-argument byte copies into the callee frame *)
           let copy_term =
@@ -3502,7 +3547,7 @@ let rec call_gen ctx callee args at =
           let fterm =
             dispatch_const ctx (var ctx.table) 0 (table_span nfuncs) idx all_args
           in
-          seq copy_term (extract_result fterm))
+          seq copy_term (extract_result fterm)))
       in
       if variadic then begin
         let total = va_pack_total ctx var_bound in
@@ -3544,9 +3589,8 @@ let rec call_gen ctx callee args at =
             in
             let named_bound, var_bound = split_at named_count bound in
             let dispatch_with va_terms =
-            let arg_vars =
-              List.map (fun (vn, _, _) -> var vn) named_bound @ va_terms
-            in
+            convert_named_args ctx named_bound param_tys (fun named_vars ->
+            let arg_vars = named_vars @ va_terms in
             let fb_callee = sub_int (var ctx.fb) (cint_i pctx.max_frame) in
             bind fb_callee (fun fbc ->
               (* Twin of direct_call's struct-argument MemCopy: param
@@ -3579,7 +3623,7 @@ let rec call_gen ctx callee args at =
               let copy_term = List.fold_left (fun acc c -> seq acc c) cunit pairs in
               let all_args = var ctx.table :: fbc :: pad_args ctx arg_vars in
               let fterm = dispatch_dyn ctx (var ctx.table) 0 (table_span nfuncs) iv all_args in
-              seq copy_term (extract_result fterm))
+              seq copy_term (extract_result fterm)))
             in
             if variadic then begin
               let total = va_pack_total ctx var_bound in
@@ -5058,10 +5102,29 @@ and write_image_init_agg ctx bytes addr ty (e : expr) =
        | _ ->
            let z =
              match ty_r with
-             | FloatTy 32 ->
+             | FloatTy 32 | FloatTy 64 ->
+                 (* GAP-09 sibling: an integer constant initializing a
+                    float element ([playerMins = {-15, -15, -24}])
+                    must be converted to float bits; storing the raw
+                    integer ([-15] -> [0xFFFFFFF1]) read back as a
+                    NaN/denormal float.  Float-typed constants whose
+                    [const_eval] already yields f64 bits pass through
+                    the bits interpretation. *)
+                 let bits_of_float f =
+                   if ty_r = FloatTy 32 then f32_bits_u32_z f
+                   else f64_bits_z f
+                 in
                  (match const_float_opt ctx e with
-                  | Some f -> f32_bits_u32_z f
-                  | None -> const_eval ctx e)
+                  | Some f -> bits_of_float f
+                  | None ->
+                      let z0 = const_eval ctx e in
+                      (match
+                         (try Some (resolve ctx (const_infer_ty ctx e))
+                          with V2Error _ -> None)
+                       with
+                       | Some (FloatTy _) ->
+                           bits_of_float (Int64.float_of_bits (Z.to_int64 z0))
+                       | _ -> bits_of_float (Z.to_float z0)))
              | _ -> const_eval ctx e
            in
            let sz = ty_size ctx ty_r in
