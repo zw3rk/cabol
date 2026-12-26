@@ -913,7 +913,17 @@ and parse_direct_declarator s =
     if accept s "[" then begin
       let cnt = if is s "]" then None else Some (parse_assign_expr s 0) in
       expect s "]";
-      suffixes (TyArray (base, cnt))
+      (* array suffixes bind left-to-right: the first suffix is the
+         outermost array ([int M[2][3]] = array of 2 arrays of 3) *)
+      let rec more acc =
+        skip_attributes s;
+        if accept s "[" then begin
+          let c2 = if is s "]" then None else Some (parse_assign_expr s 0) in
+          expect s "]";
+          more (c2 :: acc)
+        end else acc in
+      let rest = more [] in
+      List.fold_left (fun t c -> TyArray (t, c)) base (rest @ [ cnt ])
     end else if is s "(" then begin
       (* Function declarator vs direct-initialization: speculatively parse
          a parameter list; on failure this is `name(args)` initialization
@@ -1097,6 +1107,9 @@ and parse_stmt s =
   | L.Symbol ";" -> ignore (take s); mkstmt start SEmpty
   | L.Id "if" ->
       ignore (take s);
+      let is_constexpr_if =
+        is_id_tok s "constexpr" || is_id_tok s "consteval" in
+      if is_constexpr_if then ignore (take s);
       expect s "(";
       let init =
         let saved = s.pos in
@@ -1108,9 +1121,12 @@ and parse_stmt s =
       expect s ")";
       let then_s = parse_stmt s in
       let else_s = if accept s "else" then Some (parse_stmt s) else None in
+      let if_node =
+        if is_constexpr_if then SIfConstexpr (cond, then_s, else_s)
+        else SIf (cond, then_s, else_s) in
       let body = match init with
-        | None -> SIf (cond, then_s, else_s)
-        | Some ds -> SBlock [ mkstmt start (SDecl ds); mkstmt start (SIf (cond, then_s, else_s)) ] in
+        | None -> if_node
+        | Some ds -> SBlock [ mkstmt start (SDecl ds); mkstmt start if_node ] in
       mkstmt start body
   | L.Id "while" ->
       ignore (take s); expect s "(";
