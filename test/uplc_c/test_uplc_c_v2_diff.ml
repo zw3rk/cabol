@@ -2420,9 +2420,124 @@ int32_t entry_fn(void){
 }|});
 ]
 
+(* GAP-09: (a) non-inlined calls must convert scalar arguments to
+   their declared parameter types (a [float] variable passed to a
+   [double] parameter arrived as raw f32 bits, so a libm-style
+   [sin(f)] returned 0 -- the Q3 pmove NaN origin; inlined callees
+   masked it via parameter-declaration conversion), and (b) global
+   float initializers with integer constants must store float bits
+   ([{-15,-15,-24}] read back as NaN/denormals from raw int bits). *)
+let gap09_cases = [
+  ("gap09_sin_float_arg", {|
+static double q9_reduce(double x, int *quad) {
+  double two_pi = 6.28318530717958647693;
+  int k = (int)(x / two_pi);
+  x = x - (double)k * two_pi;
+  if (x < 0.0) x += two_pi;
+  if (x <= 0.78539816339744830962) { *quad = 0; return x; }
+  if (x <= 2.35619449019234492885) { *quad = 1; return x - 1.57079632679489661923; }
+  if (x <= 3.92699081698724154816) { *quad = 2; return x - 3.14159265358979323846; }
+  if (x <= 5.49778714378213816791) { *quad = 3; return x - 4.71238898038468985769; }
+  *quad = 4; return x - two_pi;
+}
+static double q9_sin_poly(double r) {
+  double r2 = r * r;
+  double p = 1.0 - r2 / 6.0 + r2 * r2 / 120.0 - r2 * r2 * r2 / 5040.0;
+  return r * p;
+}
+static double q9_cos_poly(double r) {
+  double r2 = r * r;
+  double p = 1.0 - r2 / 2.0 + r2 * r2 / 24.0 - r2 * r2 * r2 / 720.0;
+  return p;
+}
+static double q9_sin(double x) {
+  int q; double r = q9_reduce(x, &q); double s = q9_sin_poly(r);
+  switch (q) {
+  case 0: return s;
+  case 1: return q9_cos_poly(r);
+  case 2: return -s;
+  case 3: return -q9_cos_poly(r);
+  default: return s;
+  }
+}
+static double q9_cos(double x) {
+  int q; double r = q9_reduce(x, &q); double c = q9_cos_poly(r);
+  switch (q) {
+  case 0: return c;
+  case 1: return -q9_sin_poly(r);
+  case 2: return -c;
+  case 3: return q9_sin_poly(r);
+  default: return c;
+  }
+}
+int32_t entry_fn(void) {
+  float angle = 45.0f * (3.14159265358979323846 * 2 / 360);
+  float angle2 = 0.7853981852531433f;
+  int32_t s = 0;
+  s += (int32_t)(q9_sin(angle) * 1000000.0);
+  s += (int32_t)(q9_cos(angle) * 1000000.0);
+  s += (int32_t)(q9_sin(angle2) * 1000000.0);
+  s += (int32_t)(q9_cos(-2.5) * 100000.0);
+  s += (int32_t)(q9_sin(3) * 100000.0);
+  return s;
+}|});
+  ("gap09_arg_conv_mixed", {|
+static double q9_id_d(double x) { switch ((int)x) { case 0: return x; default: return x; } }
+static float q9_id_f(float x) { switch ((int)x) { case 0: return x; default: return x; } }
+static long long q9_id_ll(long long x) { switch ((int)x) { case 0: return x; default: return x; } }
+static uint32_t q9_id_u32(uint32_t x) { switch ((int)(x & 1u)) { case 0: return x; default: return x; } }
+static float q9_f32_from_int(int x) { switch (x) { case 0: return (float)x; default: return (float)x; } }
+int32_t entry_fn(void) {
+  float a = 1.25f;
+  int32_t s = 0;
+  s += (int32_t)(q9_id_d(a) * 1000000.0);
+  s += (int32_t)(q9_id_d(3) * 1000000.0);
+  s += (int32_t)(q9_id_d(-7) * 100000.0);
+  s += (int32_t)(q9_id_f(2.25) * 1000000.0f);
+  s += (int32_t)(q9_id_f(0.5) * 1000000.0f);
+  s += (int32_t)q9_id_ll(1234567);
+  s += (int32_t)(q9_id_ll(-987654LL) / 1000);
+  s += (int32_t)(q9_id_u32(4000000000u) >> 16);
+  s += (int32_t)(q9_f32_from_int(-42) * 1000.0f);
+  s += (int32_t)(q9_f32_from_int(17) * 1000.0f);
+  return s;
+}|});
+  ("gap09_global_float_init", {|
+static float q9_pmins[3] = {-15, -15, -24};
+static float q9_pmaxs[3] = {15, 15, 32};
+static double q9_dvals[3] = {3, -2, 0};
+static float q9_fscalar = 7;
+static double q9_dscalar = -4;
+static float q9_ffloats[2] = {1.5f, -2.25f};
+static double q9_dfloats[2] = {2.5, -0.75};
+struct q9_box { float lo[3]; double hi; int n; };
+static struct q9_box q9_boxv = {{-1, -2, -3}, 9, -5};
+int32_t entry_fn(void) {
+  int32_t s = 0;
+  s += (int32_t)(q9_pmins[0] * 1000.0f);
+  s += (int32_t)(q9_pmins[2] * 100.0f);
+  s += (int32_t)(q9_pmaxs[0] * 1000.0f);
+  s += (int32_t)(q9_pmaxs[2] * 100.0f);
+  s += (int32_t)(q9_dvals[0] * 1000.0);
+  s += (int32_t)(q9_dvals[1] * 100.0);
+  s += (int32_t)(q9_fscalar * 100.0f);
+  s += (int32_t)(q9_dscalar * 100.0);
+  s += (int32_t)(q9_ffloats[0] * 1000.0f);
+  s += (int32_t)(q9_ffloats[1] * 1000.0f);
+  s += (int32_t)(q9_dfloats[0] * 1000.0);
+  s += (int32_t)(q9_dfloats[1] * 1000.0);
+  s += (int32_t)(q9_boxv.lo[0] * 1000.0f);
+  s += (int32_t)(q9_boxv.lo[2] * 100.0f);
+  s += (int32_t)(q9_boxv.hi * 100.0);
+  s += q9_boxv.n * 100000;
+  return s;
+}|});
+]
+
 let total_cases =
   all_cases @ extra_cases @ compound_cases @ bitfield_cases @ float_cases
   @ r1b_cases @ q3_cases @ descent_cases @ d2_cases @ d2_18_cases @ gap08_cases
+  @ gap09_cases
   @ [ ("large_tables_generated", large_tables_source) ]
 
 let test_count _ =
