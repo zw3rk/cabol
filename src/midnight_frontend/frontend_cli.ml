@@ -121,18 +121,24 @@ let admit_source
   | Error diagnostics -> Error diagnostics
   | Ok checked -> Ok { checked; source_digest }
 
-let json_error ?diagnostics code message exit_code =
-  `Assoc [
-    "format", `String "cabol-midnight-product-result";
-    "version", `Int 1;
-    "ok", `Bool false;
-    "error", `Assoc [
-      "code", `String code;
-      "message", `String message;
-      "exitCode", `Int exit_code;
-    ];
-    "diagnostics", `List (Option.value diagnostics ~default:[]);
-  ]
+let json_error ?diagnostics ?warnings code message exit_code =
+  `Assoc (
+    [
+      "format", `String "cabol-midnight-product-result";
+      "version", `Int 1;
+      "ok", `Bool false;
+      "error", `Assoc [
+        "code", `String code;
+        "message", `String message;
+        "exitCode", `Int exit_code;
+      ];
+      "diagnostics", `List (Option.value diagnostics ~default:[]);
+    ]
+    @ (match warnings with
+       | None -> []
+       | Some warnings ->
+           [ "warnings",
+             `List (List.map (fun text -> `String text) warnings) ]))
 
 let diagnostic_json (diagnostic : Cabol_midnight.Checked_input.diagnostic) =
   let span = diagnostic.span in
@@ -162,15 +168,33 @@ let report_diagnostics ~json diagnostics =
   flush stdout;
   2
 
-let report_product_error ~json error =
+let report_product_error ~json ?warnings error =
+  let warnings = Option.value warnings ~default:[] in
   if json then
     Yojson.Safe.to_channel stdout
-      (json_error error.Midnight_product_bridge.code error.message error.exit_code)
+      (json_error
+         ?warnings:(if warnings = [] then None else Some warnings)
+         error.Midnight_product_bridge.code error.message error.exit_code)
   else
     Printf.eprintf "error: [%s] %s\n%!" error.code error.message;
   if json then output_char stdout '\n';
   flush stdout;
   error.exit_code
+
+(** Preserve a [Direct_lifecycle] compile failure's actual code and
+    detail instead of collapsing it to the generic ENVIRONMENT
+    bridge error. The exit code stays the ENVIRONMENT one (4) so
+    callers keying on exit status are unaffected. *)
+let product_error_of_lifecycle
+    (error : Cabol_midnight.Direct_lifecycle.error) :
+    Midnight_product_bridge.error =
+  let base = Midnight_product_bridge.error "ENVIRONMENT" in
+  {
+    Midnight_product_bridge.code = error.Cabol_midnight.Direct_lifecycle.code;
+    message = error.detail;
+    exit_code = base.exit_code;
+    operation_id = None;
+  }
 
 let print_json value =
   Yojson.Safe.to_channel stdout value;
@@ -461,8 +485,8 @@ let run ?(bounded_source : bounded_source option)
                                  Printf.eprintf "%s\n%!" text;
                                  compile_diagnostics := text :: !compile_diagnostics)
                                prepared ~toolchain ~source_digest ~output_dir () with
-                       | Error _ ->
-                           Error (Midnight_product_bridge.error "ENVIRONMENT")
+                       | Error lifecycle_error ->
+                           Error (product_error_of_lifecycle lifecycle_error)
                        | Ok result -> Ok result))
            in
            let print_compiled (output_dir : string)
@@ -501,7 +525,9 @@ let run ?(bounded_source : bounded_source option)
             | Compile ->
                 let output_dir = Option.get options.output_dir in
                 (match do_compile output_dir with
-                 | Error error -> report_product_error ~json error
+                 | Error error ->
+                     report_product_error ~json
+                       ~warnings:(List.rev !compile_diagnostics) error
                  | Ok result -> print_compiled output_dir result)
             | Direct ->
                 (match options.prove with
@@ -515,7 +541,9 @@ let run ?(bounded_source : bounded_source option)
                        | None -> default_bundle_dir options.source_path
                      in
                      (match do_compile output_dir with
-                      | Error error -> report_product_error ~json error
+                      | Error error ->
+                          report_product_error ~json
+                            ~warnings:(List.rev !compile_diagnostics) error
                       | Ok result ->
                           (match Frontend_bundle.prove_descriptor
                                    ~descriptor:result.descriptor ~scenarios
@@ -538,5 +566,7 @@ let run ?(bounded_source : bounded_source option)
                             | None -> default_bundle_dir options.source_path
                           in
                           (match do_compile output_dir with
-                           | Error error -> report_product_error ~json error
+                           | Error error ->
+                               report_product_error ~json
+                                 ~warnings:(List.rev !compile_diagnostics) error
                            | Ok result -> print_compiled output_dir result))))))

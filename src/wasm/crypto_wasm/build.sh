@@ -163,8 +163,20 @@ EM_CACHE="${EM_CACHE:-$WORK/emcache}"
 # owned by another uid can still break emcc's cache locks/renames),
 # fall back to a fresh private cache, and re-check the fallback.
 emcache_dir_uid() {
-  # Owner uid of $1 (BSD stat -f %u, GNU stat -c %u); empty on failure.
-  stat -f %u "$1" 2>/dev/null || stat -c %u "$1" 2>/dev/null || true
+  # Owner uid of $1; empty on failure. Detect GNU vs BSD stat first:
+  # on GNU stat, `stat -f %u` means --file-system, prints multi-line
+  # info and errors on %u, so chaining `|| stat -c %u` would
+  # concatenate both outputs and break the uid comparison.
+  local uid=""
+  if stat --version >/dev/null 2>&1; then
+    uid="$(stat -c %u "$1" 2>/dev/null)" || uid=""
+  else
+    uid="$(stat -f %u "$1" 2>/dev/null)" || uid=""
+  fi
+  case "$uid" in
+    ''|*[!0-9]*) uid="" ;;
+  esac
+  printf '%s' "$uid"
 }
 emcache_usable() {
   if [ -d "$1" ]; then

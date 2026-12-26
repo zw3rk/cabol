@@ -242,10 +242,12 @@ let ctf05_ctx output_value =
   with_script_ctx_field 1 redeemer
     (with_script_ctx_field 2 script_info (spending_ctx [ output ]))
 
+let pluc_on_path () = Sys.command "command -v pluc >/dev/null 2>&1" = 0
+
 let pluc_ctf05_verdict ~name uplc_text ctx =
   assert_bool
     (name ^ ": pluc is required for the ctf-05 [ada, NFT] replay")
-    (Sys.command "command -v pluc >/dev/null 2>&1" = 0);
+    (pluc_on_path ());
   match
     Pluc.with_temp_files ~prefix:"ctf05_occurs2_" (fun input _output ->
         match Pluc.try_write_text input uplc_text with
@@ -822,20 +824,27 @@ let test_ctf05_ada_nft_occurs2 _ =
       | Eval.Unsupported msg -> `Unsupported msg
     in
     let uplc_text = Cabol_uplc.Uplc_pp.string_of_program uplc in
-    let pluc_outcome = pluc_ctf05_verdict ~name uplc_text ctx in
+    (* Eval_reference above is unconditional. The pluc parity check is
+       skip-if-absent (mirroring test_r092_emapfold): inside nix pluc is
+       on PATH and parity is asserted on all vectors; outside nix the
+       suite still passes on Eval_reference alone. *)
+    let pluc_outcome =
+      if pluc_on_path () then Some (pluc_ctf05_verdict ~name uplc_text ctx)
+      else None
+    in
     (match expect with
     | `Accept ->
         expect_accept (name ^ " [Eval_reference]") eval_outcome;
         (match pluc_outcome with
-        | `Accepted -> ()
-        | `Rejected blob ->
+        | Some `Accepted | None -> ()
+        | Some (`Rejected blob) ->
             assert_failure
               (Printf.sprintf "%s [pluc]: expected accept, got: %s" name blob))
     | `Reject ->
         expect_reject (name ^ " [Eval_reference]") eval_outcome;
         (match pluc_outcome with
-        | `Rejected _ -> ()
-        | `Accepted ->
+        | Some (`Rejected _) | None -> ()
+        | Some `Accepted ->
             assert_failure (name ^ " [pluc]: expected reject, got accept")))
   in
   check ~expect:`Accept "ctf-05 [ada, NFT] at policy slot 2"
