@@ -22,6 +22,14 @@ type state = {
   mutable static_fns : string list;
   mutable static_globals : string list;
   pack_pragmas : (Loc.t * string) list;
+  (* Descent 3.9-3.11: block-scoped variable names that shadow
+     typedef names, innermost scope first; file-scope variables
+     shadow for the rest of the translation unit. *)
+  mutable scopes : string list list;
+  mutable file_shadow : string list;
+  (* Set when the most recent parameter list was a bare-identifier
+     (K&R) list; consumed by the top-level declarator logic. *)
+  mutable kr_pending : bool;
 }
 
 (* Compound-literal occurrence ids: process-wide (not per-TU) so ids stay
@@ -96,9 +104,20 @@ let stdint_types =
        is accepted; [__builtin_va_arg] & friends remain unsupported. *)
     ("__builtin_va_list", Ptr (int_ty 8 false)) ]
 
+let is_shadowed s name =
+  List.mem name s.file_shadow
+  || List.exists (fun scope -> List.mem name scope) s.scopes
+
+let shadow_add s name =
+  match s.scopes with
+  | scope :: rest -> s.scopes <- (name :: scope) :: rest
+  | [] -> s.file_shadow <- name :: s.file_shadow
+
 let is_type_name s name =
-  Hashtbl.mem s.typedefs name || List.mem_assoc name stdint_types
-  || List.mem name [ "void"; "char"; "short"; "int"; "long"; "float"; "double" ]
+  (* Descent 3.9-3.11: a shadowed typedef name is a variable here. *)
+  not (is_shadowed s name)
+  && (Hashtbl.mem s.typedefs name || List.mem_assoc name stdint_types
+      || List.mem name [ "void"; "char"; "short"; "int"; "long"; "float"; "double" ])
 
 let type_start s =
   match (peek s).L.kind with
@@ -106,7 +125,9 @@ let type_start s =
       List.mem name
         [ "const"; "volatile"; "restrict"; "static"; "extern"; "typedef";
           "register"; "inline"; "struct"; "union"; "enum"; "signed";
-          "unsigned"; "_Atomic"; "_Noreturn"; "__attribute__"; "__extension__" ]
+          "unsigned"; "_Atomic"; "_Noreturn"; "__attribute__"; "__extension__";
+          "__inline"; "__inline__"; "__restrict"; "__restrict__";
+          "__const"; "__const__"; "__volatile__" ]
       || is_type_name s name
   | L.Symbol "[[" -> true
   | _ -> false
@@ -154,10 +175,10 @@ let skip_balanced s open_sym close_sym =
     done
   end
 
-(* Returns (export_loop_seen, packed_seen). Consumes any run of
-   [[...]] and __attribute__((...)) items at the cursor. *)
+(* Returns (export_loop_seen, packed_seen, weak_seen). Consumes any
+   run of [[...]] and __attribute__((...)) items at the cursor. *)
 let scan_attributes s =
-  let export_loop = ref false and packed = ref false in
+  let export_loop = ref false and packed = ref false and weak = ref false in
   let rec loop () =
     if accept s "[[" then begin
       let rec inner () =
@@ -181,13 +202,14 @@ let scan_attributes s =
            | L.Symbol ")" -> decr depth
            | L.Id "packed" -> packed := true
            | L.Id "export_loop" -> export_loop := true
+           | L.Id ("weak" | "__weak" | "__weak__") -> weak := true
            | L.Eof -> fail t.at "Unterminated __attribute__"
            | _ -> ())
         done
       end;
       loop ()
     end
-  in loop (); (!export_loop, !packed)
+  in loop (); (!export_loop, !packed, !weak)
 
 type declarator = { dname : string option; dwrap_name_at : Loc.t; wrap : ty -> ty }
 
@@ -199,6 +221,7 @@ type spec = {
   stypedef : bool;
   sexport : bool;
   spacked : bool;
+  sweak : bool;
 }
 
 let rec constant s (e : expr) : Z.t =
@@ -324,6 +347,51 @@ and primary s =
       in strings (); mk token.at (StringLit (Buffer.contents buf))
   | L.Id "true" -> mk token.at (IntLit (Z.one, Dec, No_suffix))
   | L.Id "false" -> mk token.at (IntLit (Z.zero, Dec, No_suffix))
+  | L.Id "__builtin_offsetof" when is s "(" ->
+      (* G3: __builtin_offsetof(T, designator) desugars to the
+         null-base address expression, which const_eval folds in
+         global initializers. *)
+      ignore (take s);
+      let sp = specifier s in
+      let d = declarator s in
+      let ty = d.wrap sp.sty in
+      expect s ",";
+      let base =
+        mk token.at (Cast (Ptr ty, mk token.at (IntLit (Z.zero, Dec, No_suffix))))
+      in
+      let rec designator (acc : expr) (first : bool) =
+        if accept s "." then begin
+          let fname, _ = identifier s in
+          designator
+            (mk acc.at
+               ((if first then Arrow (acc, fname) else Member (acc, fname))))
+            false
+        end else if accept s "[" then begin
+          let idx = parse_assign s in
+          expect_close_bracket s;
+          designator (mk acc.at (Index (acc, idx))) false
+        end else if first then begin
+          let fname, _ = identifier s in
+          designator (mk acc.at (Arrow (acc, fname))) false
+        end else acc
+      in
+      let desig = designator base true in
+      expect s ")";
+      mk token.at (Unary ("&", desig))
+  | L.Id "__builtin_va_arg" when is s "(" ->
+      (* Descent 3.1/3.3: full C99 type_name as the second argument;
+         the type travels in a [Cast (T, 0)] marker argument. *)
+      ignore (take s);
+      let ap = parse_assign s in
+      expect s ",";
+      let sp = specifier s in
+      let d = declarator s in
+      let ty = d.wrap sp.sty in
+      expect s ")";
+      mk token.at
+        (Call
+           (mk token.at (Name "__builtin_va_arg"),
+            [ ap; mk token.at (Cast (ty, mk token.at (IntLit (Z.zero, Dec, No_suffix)))) ]))
   | L.Id name -> mk token.at (Name name)
   | L.Symbol "(" -> let e = parse_comma s in expect s ")"; e
   | L.Symbol "{" ->
@@ -373,18 +441,21 @@ and postfix s (value : expr) =
 
 (* Declarator machinery *)
 and specifier s : spec =
-  let export_loop = ref false and packed = ref false in
+  let export_loop = ref false and packed = ref false and weak = ref false in
   let is_const = ref false and is_static = ref false in
   let is_extern = ref false and is_typedef = ref false in
   let note_attrs () =
-    let e, p = scan_attributes s in
-    if e then export_loop := true; if p then packed := true
+    let e, p, w = scan_attributes s in
+    if e then export_loop := true; if p then packed := true; if w then weak := true
   in
   let rec qualifiers () =
     note_attrs ();
     (match (peek s).L.kind with
-     | L.Id "const" -> ignore (take s); is_const := true; qualifiers ()
-     | L.Id ("volatile" | "restrict" | "register" | "inline" | "_Noreturn" | "__extension__") ->
+     | L.Id ("const" | "__const" | "__const__") ->
+         ignore (take s); is_const := true; qualifiers ()
+     | L.Id ("volatile" | "__volatile__" | "restrict" | "__restrict" | "__restrict__"
+             | "register" | "inline" | "__inline" | "__inline__"
+             | "_Noreturn" | "__extension__") ->
          ignore (take s); qualifiers ()
      | L.Id "static" -> ignore (take s); is_static := true; qualifiers ()
      | L.Id "extern" -> ignore (take s); is_extern := true; qualifiers ()
@@ -420,7 +491,12 @@ and specifier s : spec =
   if peek_is_int_word then words ();
   let tz = if peek_is_int_word then (match (peek s).L.kind with L.Id w -> { L.kind = L.Id w; at = at s } | _ -> peek s) else take s in
   let base : ty =
-    if peek_is_int_word then
+    if peek_is_int_word && is s "double" then begin
+      (* [long double] (system headers): consume [double], carry as
+         f64 (documented approximation in the ILP32 layout). *)
+      ignore (take s);
+      FloatTy 64
+    end else if peek_is_int_word then
       (* Plain [char] is signed in this target ABI (matching the
          legacy uplc_c frontend: char = signed char = int8_t, cf.
          uplc_c_lower Ffi_i8).  Portable code that needs a specific
@@ -461,11 +537,12 @@ and specifier s : spec =
   qualifiers ();
   note_attrs ();
   { sty = base; sconst = !is_const; sstatic = !is_static; sextern = !is_extern;
-    stypedef = !is_typedef; sexport = !export_loop; spacked = !packed }
+    stypedef = !is_typedef; sexport = !export_loop; spacked = !packed;
+    sweak = !weak }
 
 and struct_or_union s kw start =
   let is_struct = kw = "struct" in
-  let e, p = scan_attributes s in
+  let e, p, _w = scan_attributes s in
   ignore e;
   let tag_opt =
     match (peek s).L.kind with
@@ -473,7 +550,7 @@ and struct_or_union s kw start =
         ignore (take s); Some name
     | _ -> None
   in
-  let _e2, p2 = scan_attributes s in
+  let _e2, p2, _w2 = scan_attributes s in
   let packed_here = p || p2 in
   if accept s "{" then begin
     let tag = match tag_opt with Some t -> t | None -> fresh s "__anon_" in
@@ -575,7 +652,11 @@ and declarator (s : state) : declarator =
   let rec star_loop () =
     if accept s "*" then begin
       incr stars;
-      ignore (accept s "const"); ignore (accept s "volatile"); ignore (accept s "restrict");
+      (match (peek s).L.kind with
+       | L.Id ("const" | "__const" | "__const__" | "volatile" | "__volatile__"
+               | "restrict" | "__restrict" | "__restrict__" | "__extension__") ->
+           ignore (take s)
+       | _ -> ());
       scan_attributes s |> ignore;
       star_loop ()
     end
@@ -596,9 +677,11 @@ and declarator (s : state) : declarator =
         let n, where = identifier s in name := Some n; name_at := where
     | _ -> ()
   end;
+  ignore (scan_attributes s);
   (* suffixes: first suffix is outermost *)
   let suffixes = ref [] in
   let rec suffix_loop () =
+    ignore (scan_attributes s);
     if accept s "[" then begin
       if accept s "static" then ();
       ignore (accept s "const");
@@ -629,8 +712,36 @@ and parameter_list s : (string * ty) list =
   else if is s "void" && kind_at s (s.pos + 1) = L.Symbol ")" then begin
     ignore (take s); ignore (take s); []
   end else
+  (* G1: K&R bare-identifier parameter list [(a, b, n)] — record the
+     names with placeholder types; the top-level definition logic
+     merges the real types from the intervening declarations. *)
+  let kr_names =
+    let i = ref s.pos and names = ref [] in
+    let rec loop () =
+      match kind_at s !i with
+      | L.Id name when not (List.mem name reserved) && not (is_type_name s name) ->
+          names := name :: !names;
+          incr i;
+          (match kind_at s !i with
+           | L.Symbol "," -> incr i; loop ()
+           | L.Symbol ")" -> true
+           | _ -> false)
+      | _ -> false
+    in
+    if loop () && !names <> [] then begin
+      s.pos <- !i + 1;
+      s.kr_pending <- true;
+      Some (List.rev !names)
+    end else None
+  in
+  (match kr_names with
+   | Some names -> List.map (fun n -> (n, i32_ty)) names
+   | None ->
     let rec params acc =
-      if accept s "..." then (expect s ")"; List.rev acc)
+      if accept s "..." then
+        (expect s ")";
+         (* Descent 3.2: hidden varargs buffer parameter. *)
+         List.rev acc @ [ ("__va_ptr", Ptr (int_ty 8 false)) ])
       else begin
         let ty = (specifier s).sty in
         let d = declarator s in
@@ -646,11 +757,17 @@ and parameter_list s : (string * ty) list =
         let acc = (name, ty) :: acc in
         if accept s "," then params acc else (expect s ")"; List.rev acc)
       end
-    in params []
+    in params [])
 
 let rec parse_stmt s : stmt =
   let start = at s in
-  if accept s "{" then mkstmt start (Block (block_items s))
+  if accept s "{" then begin
+    (* Descent 3.9-3.11: fresh block scope for shadowing. *)
+    s.scopes <- [] :: s.scopes;
+    let items = block_items s in
+    s.scopes <- List.tl s.scopes;
+    mkstmt start (Block items)
+  end
   else if accept s ";" then mkstmt start (Block [])
   else if is s "_Static_assert" then begin
     ignore (take s); expect s "("; ignore (parse_assign s);
@@ -670,6 +787,7 @@ let rec parse_stmt s : stmt =
     mkstmt start (DoWhile (body, cond))
   end else if accept s "for" then begin
     expect s "(";
+    s.scopes <- [] :: s.scopes;
     let init =
       if accept s ";" then None
       else if type_start s then Some (decl_stmt s)
@@ -679,7 +797,9 @@ let rec parse_stmt s : stmt =
     expect s ";";
     let step = if is s ")" then None else Some (parse_comma s) in
     expect s ")";
-    mkstmt start (For (init, cond, step, parse_stmt s))
+    let body = parse_stmt s in
+    s.scopes <- List.tl s.scopes;
+    mkstmt start (For (init, cond, step, body))
   end else if accept s "switch" then begin
     expect s "("; let value = parse_assign s in expect s ")"; expect s "{";
     let rec cases acc =
@@ -766,6 +886,9 @@ and decl_stmts s : stmt list =
         | None -> fail (at s) "Declaration requires a name"
       in
       let ty = d.wrap base in
+      (* Descent 3.9-3.11: the declared name shadows any typedef
+         of the same spelling from here on in this scope. *)
+      shadow_add s name;
       let init =
         if accept s "=" then Some (parse_assign s) else None
       in
@@ -808,7 +931,7 @@ and decl_stmt s : stmt =
 (* One top-level declaration; returns the declarations it produces. *)
 let top_declaration s : declaration list =
   let start = at s in
-  let _pre_export, _pre_packed = scan_attributes s in
+  let _pre_export, _pre_packed, _pre_weak = scan_attributes s in
   if accept s ";" then []
   else if is s "_Static_assert" then begin
     ignore (take s); expect s "("; ignore (parse_assign s);
@@ -816,31 +939,76 @@ let top_declaration s : declaration list =
     expect s ")"; expect s ";"; []
   end else begin
     let sp = specifier s in
-    let _e2, _p2 = scan_attributes s in
+    let _e2, _p2, _w2 = scan_attributes s in
     if accept s ";" then []
     else begin
       let rec declarators acc =
+        s.kr_pending <- false;
         let d = declarator s in
+        let kr = s.kr_pending in
+        s.kr_pending <- false;
         let name =
           match d.dname with
           | Some n -> n
           | None -> fail (at s) "Top-level declaration requires a name"
         in
         let ty = d.wrap sp.sty in
-        let e3, _p3 = scan_attributes s in
+        let e3, _p3, w3 = scan_attributes s in
         let export_loop = sp.sexport || _pre_export || e3 in
+        let weak = sp.sweak || _pre_weak || _w2 || w3 in
+        let stored_name = if weak then name ^ "#weak" else name in
         (match ty with
          | Fn (ret, params) when not sp.stypedef ->
-             let body =
-               if accept s "{" then begin
-                 s.pos <- s.pos - 1;
-                 Some (parse_stmt s)
-               end else None
+             let parse_body params =
+               (* Descent 3.10: parameters shadow typedef names. *)
+               s.scopes <- List.map fst params :: s.scopes;
+               s.pos <- s.pos - 1;
+               let b = parse_stmt s in
+               s.scopes <- List.tl s.scopes;
+               Some b
              in
-             if body = None then expect s ";";
-             if sp.sstatic then s.static_fns <- name :: s.static_fns;
+             let params, body =
+               if kr && not (is s "{") && not (is s ";") && not (is s ",") then begin
+                 (* G1: K&R declarations between [)] and [{]. *)
+                 let rec kr_decls acc =
+                   if is s "{" then List.rev acc
+                   else begin
+                     let ksp = specifier s in
+                     let rec kds acc =
+                       let kd = declarator s in
+                       let kname =
+                         match kd.dname with
+                         | Some n -> n
+                         | None -> fail (at s) "K&R declaration requires a name"
+                       in
+                       let acc = (kname, kd.wrap ksp.sty) :: acc in
+                       if accept s "," then kds acc else acc
+                     in
+                     let acc = kds acc in
+                     expect s ";";
+                     kr_decls acc
+                   end
+                 in
+                 let kdecls = kr_decls [] in
+                 let merged =
+                   List.map
+                     (fun (pn, pty) ->
+                       (pn, Option.value (List.assoc_opt pn kdecls) ~default:pty))
+                     params
+                 in
+                 (merged, (ignore (take s); parse_body merged))
+               end else if is s "{" then begin
+                 ignore (take s);
+                 (params, parse_body params)
+               end else (params, None)
+             in
+             (* Descent 3.13: a comma separates further declarators
+                sharing these specifiers; only consume [;] here when
+                the next token is not that comma. *)
+             if body = None && not (is s ",") then expect s ";";
+             if sp.sstatic then s.static_fns <- stored_name :: s.static_fns;
              let f =
-               { fname = name; fret = ret; fparams = params; fbody = body;
+               { fname = stored_name; fret = ret; fparams = params; fbody = body;
                  fexport_loop = export_loop; fat = start }
              in
              acc @ [ FunctionDecl f ]
@@ -852,10 +1020,12 @@ let top_declaration s : declaration list =
                Hashtbl.replace s.typedefs name ty;
                acc @ [ TypedefDecl (name, ty, start) ]
              end else begin
+               (* File-scope variables shadow typedef names. *)
+               shadow_add s name;
                if sp.sstatic && not sp.sextern then
-                 s.static_globals <- name :: s.static_globals;
+                 s.static_globals <- stored_name :: s.static_globals;
                acc @ [ GlobalDecl
-                         { gty = ty; gname = name; ginit = init;
+                         { gty = ty; gname = stored_name; ginit = init;
                            gconst = sp.sconst; gextern = sp.sextern; gat = start } ]
              end)
         |> fun acc ->
@@ -1163,7 +1333,8 @@ let parse ~filename ?include_dirs ?tu_prefix source =
                constants = Hashtbl.create 32;
                structs_rev = []; enums_rev = []; anon = 0; decl_counter = 0;
                static_fns = []; static_globals = [];
-               pack_pragmas }
+               pack_pragmas;
+               scopes = []; file_shadow = []; kr_pending = false }
            in
            List.iter (fun (n, ty) -> Hashtbl.replace s.typedefs n ty) stdint_types;
            try

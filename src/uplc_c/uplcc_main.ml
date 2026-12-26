@@ -13,7 +13,7 @@ let usage () =
     Commands: compile, check, run (eval), cost, test, blaster, version\n\
     Common: -I DIR, --target TARGET, -O0..-O3, --unchecked[=CLASS,...], --checked[=all]\n\
     compile: -o FILE, --stdout, --flat (always emits FILE.uplc.map beside text output)\n\
-    compile/check (uplcrane-v2 only): --cpp (clang -E -std=gnu11 -D__UPLC_V2__ -target wasm32; linemarkers preserved), -D NAME[=VAL]\n\
+    compile/check (uplcrane-v2 only): --cpp (clang -E -std=gnu11 -D__UPLC_V2__ -target wasm32; linemarkers preserved), -D NAME[=VAL], --mem-size BYTES|Nk|Nm\n\
     run/cost: --context DATA|@FILE, --datum DATA|@FILE, --redeemer DATA|@FILE, --pluc\n\
     test: --cases N, --seed N, --max-shrinks N, --pluc\n\
     blaster: -o DIR, --blaster-prep-fuel N, --blaster-solver-timeout N"
@@ -54,7 +54,26 @@ let diagnostics ?source ds =
     ds
 let value_options = ["-I";"-D";"-O";"-o";"--output";"--target";"--context";"--datum";
     "--redeemer";"--cases";"--seed";"--max-shrinks";"--blaster-prep-fuel";
-    "--blaster-solver-timeout"]
+    "--blaster-solver-timeout";"--mem-size"]
+
+let parse_mem_size text =
+  let t = String.trim text in
+  let lower = String.lowercase_ascii t in
+  let ends suf s =
+    let ls = String.length suf and lt = String.length s in
+    lt >= ls && String.sub s (lt - ls) ls = suf
+  in
+  let num, mult =
+    if ends "mib" lower then (String.sub t 0 (String.length t - 3), 1024 * 1024)
+    else if ends "kib" lower then (String.sub t 0 (String.length t - 3), 1024)
+    else if ends "m" lower then (String.sub t 0 (String.length t - 1), 1024 * 1024)
+    else if ends "k" lower then (String.sub t 0 (String.length t - 1), 1024)
+    else if ends "b" lower then (String.sub t 0 (String.length t - 1), 1)
+    else (t, 1)
+  in
+  match int_of_string_opt (String.trim num) with
+  | Some n when n > 0 -> n * mult
+  | _ -> raise (Usage ("--mem-size requires <bytes|Nk|Nm>, got: " ^ text))
 let get = function Ok x -> x | Error msg -> raise (Usage msg)
 
 type options = {
@@ -62,6 +81,7 @@ type options = {
   level : Cabol_common.Optimization_level.t option;
   target : Backend_config.target option; flat : bool; checks : P.t option;
   cpp : bool; defines : string list;
+  mem_size : int option;
 }
 
 (* uplC offers the conventional bare switches in addition to family class
@@ -96,8 +116,8 @@ let parse command args =
   let flags = get (C.partition ~value_options args) in
   let common = ["-I";"-O";"--no-optimize";"--target"] in
   let accepted = common @ (match command with
-    | "compile" -> ["-o";"--output";"--stdout";"--flat";"--source-map";"--cpp";"-D"]
-    | "check" -> ["--cpp";"-D"]
+    | "compile" -> ["-o";"--output";"--stdout";"--flat";"--source-map";"--cpp";"-D";"--mem-size"]
+    | "check" -> ["--cpp";"-D";"--mem-size"]
     | "run" | "eval" | "cost" -> ["--context";"--datum";"--redeemer";"--pluc"]
     | "test" -> ["--cases";"--seed";"--max-shrinks";"--pluc"]
     | "blaster" -> ["-o";"--output";"--blaster-prep-fuel";"--blaster-solver-timeout"]
@@ -129,7 +149,8 @@ let parse command args =
   { file; files; flags; includes = C.opt_values "-I" flags;
     level = get (C.level_of_options flags.options);
     target = extracted_target; flat = extracted_flat; checks;
-    cpp; defines = C.opt_values "-D" flags }
+    cpp; defines = C.opt_values "-D" flags;
+    mem_size = Option.map parse_mem_size (C.last_opt "--mem-size" flags) }
 
 let source_file file = match Uplc_c.read_file file with
   | Ok source -> source
@@ -194,6 +215,12 @@ let effective_source o =
 let target_string o = Option.map Backend_config.string_of_target o.target
 
 let config_of o =
+  (* G4: [--mem-size] reaches the uplcrane-v2 backend through the
+     same env channel as [UPLCC_V2_TABLE_ARITY]; the backend puts
+     the shadow stack top at the top of that linear memory. *)
+  (match o.mem_size with
+   | Some n -> Unix.putenv "UPLCC_V2_MEM_SIZE" (string_of_int n)
+   | None -> ());
   let cfg_target = Option.value o.target ~default:Backend_config.Cardano_uplc_v3 in
   let config =
     { (Uplc_c.default_config ()) with Backend_config.target = cfg_target }
