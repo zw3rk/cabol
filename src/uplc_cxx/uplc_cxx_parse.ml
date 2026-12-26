@@ -29,6 +29,9 @@ type state = {
   mutable pending_vars : (qname * decl) list;
   mutable last_fn_consumed_semi : bool;
   mutable tmpl_arg_depth : int;
+  mutable pending_classes : classdef list;
+  mutable pending_enums : enumdef list;
+  anon_fields : (string, field list) Hashtbl.t; (* synth anon type -> members (for promotion) *)
 }
 
 let parse_stmt_fwd : (state -> stmt) ref = ref (fun _ -> failwith "uplcxx internal: statement parser not bound")
@@ -42,9 +45,26 @@ let peek s = s.tokens.(min s.pos (Array.length s.tokens - 1))
 let peek_at s k = if s.pos + k < Array.length s.tokens then s.tokens.(s.pos + k) else peek s
 let at s = (peek s).L.at
 let take s = let t = peek s in s.pos <- s.pos + 1; t
-let is s spelling = match (peek s).L.kind with L.Id x | L.Symbol x -> x = spelling | _ -> false
+let is s spelling =
+  match (peek s).L.kind with
+  | L.Id x -> x = spelling
+  | L.Symbol x ->
+      x = spelling
+      || (spelling = "]" && x = "]]")
+      || (spelling = "[" && x = "[[")
+  | _ -> false
 let is_id_tok s name = match (peek s).L.kind with L.Id x -> x = name | _ -> false
-let accept s spelling = if is s spelling then (ignore (take s); true) else false
+let accept s spelling =
+  if is s spelling then begin
+    (* split a combined bracket token: consume one half, keep the rest *)
+    (match (peek s).L.kind with
+     | L.Symbol "]]" when spelling = "]" ->
+         let t = peek s in s.tokens.(s.pos) <- { t with L.kind = L.Symbol "]" }
+     | L.Symbol "[[" when spelling = "[" ->
+         let t = peek s in s.tokens.(s.pos) <- { t with L.kind = L.Symbol "[" }
+     | _ -> ignore (take s));
+    true
+  end else false
 let found_token s = match (peek s).L.kind with
   | L.Id x -> "'" ^ x ^ "'"
   | L.Integer (z, _) -> "'" ^ Z.to_string z ^ "'"
@@ -163,17 +183,16 @@ let type_start_token s =
   | _ -> false
 
 let skip_balanced s open_sym close_sym =
-  if accept s open_sym then begin
-    let depth = ref 1 in
-    while !depth > 0 do
-      let t = take s in
-      (match t.L.kind with
-       | L.Symbol x when x = open_sym -> incr depth
-       | L.Symbol x when x = close_sym -> decr depth
-       | L.Eof_tok -> fail t.at "Unterminated bracketed group"
-       | _ -> ())
-    done
-  end
+  (* opening symbol already consumed by the caller *)
+  let depth = ref 1 in
+  while !depth > 0 do
+    let t = take s in
+    (match t.L.kind with
+     | L.Symbol x when x = open_sym -> incr depth
+     | L.Symbol x when x = close_sym -> decr depth
+     | L.Eof_tok -> fail t.at "Unterminated bracketed group"
+     | _ -> ())
+  done
 
 let skip_attributes s =
   let rec loop () =
@@ -319,11 +338,13 @@ and parse_postfix s (value : expr) =
     if accept s "." then begin
       let name, _ =
         if is s "operator" then begin ignore (take s); (parse_operator_symbol s, at s) end
+        else if is s "~" then begin ignore (take s); let n, a2 = identifier s in ("~" ^ n, a2) end
         else identifier s in
       loop (mk value.at (EField (value, name, false)))
     end else if accept s "->" then begin
       let name, _ =
         if is s "operator" then begin ignore (take s); (parse_operator_symbol s, at s) end
+        else if is s "~" then begin ignore (take s); let n, a2 = identifier s in ("~" ^ n, a2) end
         else identifier s in
       loop (mk value.at (EField (value, name, true)))
     end else if accept s "[" then begin
@@ -496,7 +517,9 @@ and parse_template_args_after_lt s =
 and parse_template_arg s =
   let parse_int_arg () =
     s.tmpl_arg_depth <- s.tmpl_arg_depth + 1;
-    let r = parse_assign_expr s 0 in
+    let r =
+      (try parse_assign_expr s 0
+       with Parse_error d -> s.tmpl_arg_depth <- s.tmpl_arg_depth - 1; raise (Parse_error d)) in
     s.tmpl_arg_depth <- s.tmpl_arg_depth - 1;
     AInt r in
   if type_start_token s then begin
@@ -660,19 +683,86 @@ and parse_basetype s =
       | L.Id "decltype" ->
           ignore (accept s "("); ignore (parse_comma_expr s); ignore (accept s ")");
           TyAuto
-      | L.Id "struct" | L.Id "class" | L.Id "union" ->
+      | L.Id ("struct" | "class" | "union" as kw) ->
+          let is_union_kw = kw = "union" in
+          let parse_inline_body cname cqual =
+            let saved_struct = s.class_is_struct and saved_union = s.class_is_union in
+            s.class_is_struct <- not is_union_kw; s.class_is_union <- is_union_kw;
+            let (flds, mths, nst) = !parse_class_body_fwd s cname (not is_union_kw) in
+            s.class_is_struct <- saved_struct; s.class_is_union <- saved_union;
+            let flds = List.rev flds and mths = List.rev mths and nst = List.rev nst in
+            (* anonymous union/struct members take the access of the member
+               declaration in the enclosing class, not a private access of
+               the synthetic type; the enclosing field governs exposure *)
+            let flds =
+              if String.starts_with ~prefix:"__anon" cname
+              then List.map (fun f -> { f with fld_access = `Public }) flds
+              else flds in
+            Hashtbl.replace s.anon_fields cname flds;
+            Hashtbl.replace s.class_names (String.concat "::" (List.map fst cqual)) ();
+            Hashtbl.replace s.class_names cname ();
+            let cd = { cname; cqual; cfields = flds; cmethods = mths;
+                       cbases = []; cnested = nst;
+                       c_is_struct = not is_union_kw; c_is_union = is_union_kw;
+                       ctu = s.tu; cat = start } in
+            s.pending_classes <- cd :: s.pending_classes;
+            TyNamed [ (cname, []) ] in
           if is s "{" then begin
-            (* inline class definition in type position: rare; parse minimal *)
-            ignore (!parse_class_body_fwd s (match (peek s).L.kind with _ -> "anon") true);
-            TyAuto
+            (* anonymous struct/union definition in type position *)
+            s.anon_ctr <- s.anon_ctr + 1;
+            let synth = "__anon" ^ string_of_int s.anon_ctr in
+            let cqual : qname = (List.map (fun n -> (n, [])) !(s.ns_stack)) @ [ (synth, []) ] in
+            parse_inline_body synth cqual
           end else begin
             let q = parse_tag_qname s in
-            TyNamed q
+            if is s "{" then begin
+              if q = [] then begin
+                s.anon_ctr <- s.anon_ctr + 1;
+                let synth = "__anon" ^ string_of_int s.anon_ctr in
+                let cqual : qname = (List.map (fun n -> (n, [])) !(s.ns_stack)) @ [ (synth, []) ] in
+                parse_inline_body synth cqual
+              end else parse_inline_body (last_segment q) q
+            end else TyNamed q
           end
       | L.Id "enum" ->
+          let escoped = is_id_tok s "class" || is_id_tok s "struct" in
           ignore (accept s "class"); ignore (accept s "struct");
           let q = parse_tag_qname s in
-          TyNamed q
+          let ename0 = last_segment q in
+          let eunder0 = if accept s ":" then Some (parse_basetype s) else None in
+          if is s "{" then begin
+            ignore (take s);
+            let eitems = ref [] in
+            let cur_val = ref None in
+            let rec iloop () =
+              if accept s "}" then ()
+              else begin
+                let eat2 = at s in
+                let n2, _ = identifier s in
+                let v2 =
+                  if accept s "=" then begin
+                    let e2 = parse_assign_expr s 0 in
+                    cur_val := Some e2; Some e2
+                  end else begin
+                    cur_val := (match !cur_val with None -> None | Some prev -> Some (mk eat2 (EBinary ("+", prev, mk eat2 (EInt (Z.one, "1"))))));
+                    !cur_val
+                  end in
+                eitems := (n2, v2, eat2) :: !eitems;
+                if accept s "," then iloop () else (expect s "}")
+              end in
+            iloop ();
+            let ename =
+              if ename0 = "" then begin s.anon_ctr <- s.anon_ctr + 1; "__anon" ^ string_of_int s.anon_ctr end
+              else ename0 in
+            let equal : qname =
+              if ename0 = "" then (List.map (fun n -> (n, [])) !(s.ns_stack)) @ [ (ename, []) ] else q in
+            Hashtbl.replace s.enum_names (String.concat "::" (List.map fst equal)) ();
+            Hashtbl.replace s.enum_names ename ();
+            let ed = { ename; equal; escoped; eunder = eunder0;
+                       eitems = List.rev !eitems; etu = s.tu; eat = start } in
+            s.pending_enums <- ed :: s.pending_enums;
+            TyNamed [ (ename, []) ]
+          end else TyNamed q
       | L.Id "typename" ->
           (match (peek s).L.kind with
            | L.Id nm ->
@@ -783,9 +873,39 @@ and parse_direct_declarator s =
     end else if (match (peek s).L.kind with L.Id _ -> true | _ -> false) then begin
       let n, _ = identifier s in
       if is s "::" || is s "<" then begin
-        (* qualified declarator name (out-of-line definition) *)
+        (* qualified declarator name (out-of-line definition); render
+           template args on the final segment faithfully so explicit
+           specializations keep their argument types *)
         let q = parse_qual_path_from s (at s) n in
-        (Some (qual_string q), fun b -> b)
+        let rec ty_spell = function
+          | TyVoid -> "void" | TyBool -> "bool" | TyAuto -> "auto"
+          | TyNullptr -> "nullptr"
+          | TyInt (b, sg) -> Printf.sprintf "int%d%s" b (if sg then "" else "u")
+          | TyFloat _ -> "conv"
+          | TyNamed qq -> qual_string qq
+          | TyTParam nm -> nm
+          | TyPtr t -> ty_spell t ^ "*"
+          | TyRef t -> ty_spell t ^ "&"
+          | TyConst t -> ty_spell t
+          | TyArray (t, _) -> ty_spell t ^ "[]"
+          | TyFn _ -> "conv" in
+        let targ_str = function
+          | ATy t -> ty_spell t
+          | AInt e -> "#" ^ (match e.e with EInt (z, _) -> Z.to_string z | _ -> "?")
+          | AName nm -> nm in
+        let last_str =
+          match List.rev q with
+          | [] -> ""
+          | (ln, la) :: _ ->
+              if la = [] then ln
+              else ln ^ "<" ^ String.concat "," (List.map targ_str la) ^ ">" in
+        let full =
+          match List.rev q with
+          | [] -> ""
+          | _ :: rev_pre ->
+              let pre = qual_string (List.rev rev_pre) in
+              if pre = "" then last_str else pre ^ "::" ^ last_str in
+        (Some full, fun b -> b)
       end else (Some n, fun b -> b)
     end else (None, fun b -> b) in
   let rec suffixes base =
@@ -803,6 +923,22 @@ and parse_direct_declarator s =
          ignore (take s);
          let params = parse_params s in
          expect s ")";
+         (* most-vexing parse guard: a parameter whose base type is a
+            single unknown name is a direct-initialization argument
+            (e.g. [Probe p3(p2);]), not a declaration *)
+         let rec plausible = function
+           | TyPtr t | TyRef t | TyConst t -> plausible t
+           | TyArray (t, _) -> plausible t
+           | TyFn (r, _) -> plausible r
+           | TyNamed q ->
+               (match q with
+                | [] -> true
+                | _ ->
+                    let n = last_segment q in
+                    is_type_name s n || List.mem n [ "size_t"; "ptrdiff_t" ])
+           | _ -> true in
+         if List.exists (fun p -> p.pname <> Some "..." && not (plausible p.pty)) params
+         then raise (Parse_error (D.error ~code:"UPLCXX-E3001" ~message:"direct-initialization" ~primary:(at s) ~origin:D.Parser ~language_id:"uplcxx" ()));
          s.last_params <- params;
          suffixes (TyFn (base, List.map (fun p -> (p.pname, p.pty)) params))
        with Parse_error _ -> s.pos <- saved; base)
@@ -1186,8 +1322,10 @@ and parse_class_body s classname is_struct =
     end else if is_id_tok s "protected" && (match kind_at s 1 with L.Symbol ":" -> true | _ -> false) then begin
       ignore (take s); expect s ":"; access := `Protected; loop ()
     end else if accept s "friend" then begin
-      (* friend class X; / friend ret fn(...); / friend class body: skip to ';' or balanced body *)
-      if is_id_tok s "class" || is_id_tok s "struct" then begin
+      (* friend class X; is inert; friend functions (incl. operators with
+         bodies) are parsed as free functions granting access *)
+      let _friend_at = at s in
+      if is_id_tok s "class" || is_id_tok s "struct" || is_id_tok s "union" then begin
         ignore (take s);
         ignore (accept s "::");
         ignore ((match (peek s).L.kind with L.Id _ -> fst (identifier s) | _ -> ""));
@@ -1195,19 +1333,39 @@ and parse_class_body s classname is_struct =
         expect s ";"
       end else if is s "{" then begin
         ignore (take s); skip_balanced s "{" "}"
-      end else if accept s "template" then begin
-        skip_balanced s "<" ">"
       end else begin
-        (* skip a declaration up to ';' or a body *)
-        let depth = ref 0 in
-        let stop = ref false in
-        while not !stop && (peek s).L.kind <> L.Eof_tok do
-          match (peek s).L.kind with
-          | L.Symbol "{" -> if !depth = 0 then begin ignore (take s); skip_balanced s "{" "}"; stop := true end else (ignore (take s); incr depth)
-          | L.Symbol "}" -> decr depth; ignore (take s)
-          | L.Symbol ";" when !depth = 0 -> ignore (take s); stop := true
-          | _ -> ignore (take s)
-        done
+        let saved_pos = s.pos in
+        (try
+           let ftps =
+             if accept s "template" then parse_template_params s else [] in
+           let flags = default_flags () in
+           let spec2 = parse_declspec s in
+           flags.fl_static <- spec2.sp_static;
+           flags.fl_constexpr <- spec2.sp_constexpr;
+           flags.fl_inline <- spec2.sp_inline;
+           flags.fl_virtual <- spec2.sp_virtual;
+           flags.fl_explicit <- spec2.sp_explicit;
+           let fstart = at s in
+           let base = parse_basetype s in
+           let (name_opt, ty) = parse_declarator s base in
+           (match ty, name_opt with
+            | TyFn (ret, _), Some fname_full ->
+                let params = s.last_params in
+                s.last_params <- [];
+                let (fname, fqual, fclass) = split_qualified_name fname_full in
+                ignore (fname, fqual, fclass);
+                let fd = finish_free_function s ~start:fstart ~flags ~fname ~fqual ~fclass ~ret:(Some ret) ~params ~tp:ftps in
+                s.last_fn_consumed_semi <- true;
+                (* friend functions are free functions (no this), even
+                   when defined inside a class body *)
+                let fd = { fd with fclass = None } in
+                (if ftps = [] then nested := TFunc fd :: !nested
+                 else nested := TTemplateFunc (ftps, fd) :: !nested)
+            | _ -> fail fstart "friend declaration is not a function")
+         with Parse_error _ ->
+           s.pos <- saved_pos;
+           skip_to_semi_or_body s);
+        s.last_fn_consumed_semi <- false
       end;
       loop ()
     end else if accept s "template" then begin
@@ -1230,7 +1388,20 @@ and parse_class_body s classname is_struct =
       nested := td :: !nested; loop ()
     end else if is_id_tok s "enum" then begin
       let ed = parse_enum_decl s in
-      nested := TEnum ed :: !nested; loop ()
+      nested := TEnum ed :: !nested;
+      (* declarators after the enum are members of the enclosing class *)
+      let vars = parse_post_enum_declarators s ed.equal in
+      List.iter (fun (_q, d) ->
+        let finit =
+          match d.dinit with
+          | InitExpr e -> Some e
+          | InitCtor xs -> Some (mk d.dat (EConstruct (d.dty, xs)))
+          | InitListE xs -> Some (mk d.dat (EInitList xs))
+          | _ -> None in
+        fields := { fld_name = d.dname; fld_ty = d.dty; fld_init = finit;
+                    fld_static = d.dstatic; fld_access = !access;
+                    fld_at = d.dat; fld_const = d.dconst; fld_bw = None } :: !fields) vars;
+      loop ()
     end else if is_id_tok s "static_assert" then begin
       ignore (take s); expect s "(";
       let e = parse_assign_expr s 0 in
@@ -1239,7 +1410,27 @@ and parse_class_body s classname is_struct =
       nested := TStaticAssert (e, msg, at s) :: !nested; loop ()
     end else if is_id_tok s "class" || is_id_tok s "struct" || is_id_tok s "union" then begin
       let td = parse_class_decl_top s in
-      nested := td :: !nested; loop ()
+      nested := td :: !nested;
+      (* declarators after a nested type definition are members of the
+         enclosing class; an unnamed anonymous struct/union member
+         promotes its members with the enclosing access *)
+      let vars = s.pending_vars in
+      s.pending_vars <- [];
+      (match td with
+       | TClass cd when vars = [] && String.starts_with ~prefix:"__anon" cd.cname ->
+           List.iter (fun f -> fields := { f with fld_access = !access } :: !fields) cd.cfields
+       | _ -> ());
+      List.iter (fun (_q, d) ->
+        let finit =
+          match d.dinit with
+          | InitExpr e -> Some e
+          | InitCtor xs -> Some (mk d.dat (EConstruct (d.dty, xs)))
+          | InitListE xs -> Some (mk d.dat (EInitList xs))
+          | _ -> None in
+        fields := { fld_name = d.dname; fld_ty = d.dty; fld_init = finit;
+                    fld_static = d.dstatic; fld_access = !access;
+                    fld_at = d.dat; fld_const = d.dconst; fld_bw = None } :: !fields) vars;
+      loop ()
     end else begin
       parse_member s ~classname ~class_qual ~access:!access ~fields ~methods;
       loop ()
@@ -1294,15 +1485,20 @@ and parse_member s ~classname ~class_qual ~access ~fields ~methods =
     end else begin
       (* operator conversion / member function / field *)
       if is s "operator" then begin
-        (* conversion operator or operator function with no return type spelled before? *)
+        (* conversion operator: operator <type-id>(...) [const] *)
         ignore (take s);
-        (* operator Ty() conversion *)
         let saved = s.pos in
         (try
-           let ty = parse_type_full s in
+           let base_ty = parse_basetype s in
+           (* abstract declarator of the type-id: pointers/references/quals *)
+           let rec wrap t =
+             if accept s "*" then begin ignore (collect_quals s); wrap (TyPtr t) end
+             else if accept s "&&" then wrap (TyRef t)
+             else if accept s "&" then begin ignore (collect_quals s); wrap (TyRef t) end
+             else t in
+           let ty = wrap base_ty in
            expect s "(";
            let params = parse_params s in expect s ")";
-           ignore params;
            let fd = finish_method_after_sig s ~start ~classname ~class_qual ~flags ~fname:("operator" ^ ty_to_string_for_op ty) ~ret:(Some ty) ~params ~tp:[] ~faccess:access in
            methods := fd :: !methods
          with Parse_error _ -> s.pos <- saved; fail start "Unsupported operator declaration")
@@ -1365,6 +1561,17 @@ and try_catch_skip s =
     ignore (parse_stmt s);
     try_catch_skip s
   end
+
+and skip_to_semi_or_body s =
+  let depth = ref 0 in
+  let stop = ref false in
+  while not !stop && (peek s).L.kind <> L.Eof_tok do
+    match (peek s).L.kind with
+    | L.Symbol "{" -> if !depth = 0 then begin ignore (take s); skip_balanced s "{" "}"; stop := true end else (ignore (take s); incr depth)
+    | L.Symbol "}" -> decr depth; ignore (take s)
+    | L.Symbol ";" when !depth = 0 -> ignore (take s); stop := true
+    | _ -> ignore (take s)
+  done
 
 and skip_to_semi s =
   let rec loop () =
@@ -1496,21 +1703,48 @@ and parse_member_after_type s ~start ~classname ~class_qual ~access ~fields ~met
          s.last_fn_consumed_semi <- true;
          methods := fd :: !methods
      | _ ->
-         let name = match name_opt with Some n -> n | None -> fail dat "Expected member name" in
-         let finit =
-           if accept s "=" then begin
-             if is s "{" then Some (mk dat (EInitList (parse_brace_expr_list s)))
-             else Some (parse_assign_expr s 0)
-           end else if is s "{" then Some (mk dat (EInitList (parse_brace_expr_list s)))
-           else if accept s "(" then begin
-             let e = parse_comma_expr s in expect s ")"; Some e
+         (* bitfield width: ':' const-expr (captured, not discarded) *)
+         let bw =
+           if accept s ":" then begin
+             let we = parse_assign_expr s 0 in
+             (match we.e with
+              | EInt (z, _) -> if Z.fits_int z then Some (Z.to_int z) else None
+              | _ -> fail dat "Bitfield width is not an integer literal")
            end else None in
-         if accept s ":" then ignore (parse_assign_expr s 0);
-         let fld = { fld_name = name; fld_ty = ty; fld_init = finit;
-                     fld_static = spec.sp_static; fld_access = access;
-                     fld_at = dat; fld_const = spec.sp_const } in
-         fields := fld :: !fields;
-         if accept s "," then declarators false);
+         (match name_opt, bw with
+          | None, Some _ ->
+              (* unnamed bitfield padding *)
+              let fld = { fld_name = ""; fld_ty = ty; fld_init = None;
+                          fld_static = spec.sp_static; fld_access = access;
+                          fld_at = dat; fld_const = spec.sp_const; fld_bw = bw } in
+              fields := fld :: !fields
+          | None, None ->
+              (* unnamed anonymous struct/union member: promote its
+                 members into the enclosing scope/access *)
+              let promoted =
+                match ty with
+                | TyNamed [ (nm, []) ] ->
+                    (match Hashtbl.find_opt s.anon_fields nm with Some fs -> fs | None -> [])
+                | _ -> [] in
+              (match promoted with
+               | [] -> fail dat "Expected member name"
+               | fs ->
+                   List.iter (fun f ->
+                     fields := { f with fld_access = access } :: !fields) fs)
+          | Some name, _ ->
+              let finit =
+                if accept s "=" then begin
+                  if is s "{" then Some (mk dat (EInitList (parse_brace_expr_list s)))
+                  else Some (parse_assign_expr s 0)
+                end else if is s "{" then Some (mk dat (EInitList (parse_brace_expr_list s)))
+                else if accept s "(" then begin
+                  let e = parse_comma_expr s in expect s ")"; Some e
+                end else None in
+              let fld = { fld_name = name; fld_ty = ty; fld_init = finit;
+                          fld_static = spec.sp_static; fld_access = access;
+                          fld_at = dat; fld_const = spec.sp_const; fld_bw = bw } in
+              fields := fld :: !fields;
+              if accept s "," then declarators false));
     if (match ty with TyFn _ -> true | _ -> false) then () else () in
   declarators true;
   (if not s.last_fn_consumed_semi then expect s ";");
@@ -1593,13 +1827,15 @@ and parse_enum_decl s =
       if accept s "," then loop () else (expect s "}")
     end in
   loop ();
-  expect s ";";
+  (* trailing ';' / declarators are consumed by the caller *)
   { ename; equal; escoped = scoped; eunder; eitems = List.rev !items; etu = s.tu; eat = at s }
 
 and parse_class_decl_rest s ~template_params =
   (* 'class'/'struct'/'union' word already consumed by caller where noted;
      here current token is just after the keyword *)
   let start = at s in
+  (* capture kind flags now: nested type parses overwrite the side channel *)
+  let my_is_struct = s.class_is_struct and my_is_union = s.class_is_union in
   skip_attributes s;
   let cname_opt =
     if match (peek s).L.kind with L.Id _ -> true | _ -> false then Some (fst (identifier s)) else None in
@@ -1636,14 +1872,12 @@ and parse_class_decl_rest s ~template_params =
   let is_union = false in
   ignore is_union;
   if is s "{" then begin
-    let is_struct = false in
-    (* struct-ness recovered from the keyword consumed by caller via a
-       side channel: caller sets [s.last_class_is_struct] -- see below *)
-    let is_struct = s.class_is_struct in
-    let (fields, methods, nested) = parse_class_body s cname is_struct in
+    let is_struct = my_is_struct in
+    (* union members default to public access, like struct members *)
+    let (fields, methods, nested) = parse_class_body s cname (is_struct || my_is_union) in
     let cd = { cname; cqual; cfields = List.rev fields; cmethods = List.rev methods;
                cbases = !bases; cnested = List.rev nested; c_is_struct = is_struct;
-               c_is_union = s.class_is_union;
+               c_is_union = my_is_union;
                ctu = s.tu; cat = start } in
     (* optional declarators:  class X {..} var1, *p; *)
     let extra_decls = parse_post_class_declarators s cd in
@@ -1657,8 +1891,34 @@ and parse_class_decl_rest s ~template_params =
   end else begin
     expect s ";";
     let cd = { cname; cqual; cfields = []; cmethods = []; cbases = [];
-               cnested = []; c_is_struct = s.class_is_struct; c_is_union = s.class_is_union; ctu = s.tu; cat = start } in
+               cnested = []; c_is_struct = my_is_struct; c_is_union = my_is_union; ctu = s.tu; cat = start } in
     if template_params = [] then TClass cd else TTemplateClass (template_params, cd)
+  end
+
+and parse_post_enum_declarators s equal =
+  (* After an enum definition: ';' alone, or declarators of the enum type *)
+  if accept s ";" then [] else begin
+    let base = TyNamed equal in
+    let rec loop acc =
+      let dat = at s in
+      let (name_opt, ty) = parse_declarator s base in
+      let name = match name_opt with Some n -> n | None -> fail dat "Expected name after enum definition" in
+      let init =
+        if accept s "=" then begin
+          if is s "{" then InitListE (parse_brace_expr_list s) else InitExpr (parse_assign_expr s 0)
+        end else if is s "{" then InitListE (parse_brace_expr_list s)
+        else if accept s "(" then begin
+          let rec al a2 =
+            if accept s ")" then List.rev a2
+            else begin let a = parse_assign_expr s 0 in if accept s "," then al (a :: a2) else (expect s ")"; List.rev (a :: a2)) end in
+          InitCtor (al [])
+        end else NoInit in
+      let d = { dname = name; dty = ty; dinit = init; dstatic = false; dconst = false; dconstexpr = false; dat } in
+      let qn : qname = (List.map (fun n -> (n, [])) !(s.ns_stack)) @ [ (name, []) ] in
+      if accept s "," then loop ((qn, d) :: acc) else List.rev ((qn, d) :: acc) in
+    let vars = loop [] in
+    expect s ";";
+    vars
   end
 
 and parse_post_class_declarators s cd =
@@ -1771,7 +2031,7 @@ and parse_top_decl s =
       let msg = if accept s "," then (match (take s).L.kind with L.Str m -> Some m | _ -> None) else None in
       expect s ")"; expect s ";";
       [ TStaticAssert (e, msg, start) ]
-  | L.Id "enum" -> [ TEnum (parse_enum_decl s) ]
+  | L.Id "enum" -> let ed = parse_enum_decl s in TEnum ed :: List.map (fun (q, d) -> TVar (q, d)) (parse_post_enum_declarators s ed.equal)
   | L.Id ("class" | "struct" | "union") -> parse_general_decl s
   | L.Id "friend" ->
       ignore (take s); skip_to_semi s; []
@@ -1834,7 +2094,7 @@ and parse_general_decl ?(template_params = []) s =
        let vars = s.pending_vars in
        s.pending_vars <- [];
        r :: List.map (fun (q, d) -> TVar (q, d)) vars
-   | L.Id "enum" -> [ TEnum (parse_enum_decl s) ]
+   | L.Id "enum" -> let ed = parse_enum_decl s in TEnum ed :: List.map (fun (q, d) -> TVar (q, d)) (parse_post_enum_declarators s ed.equal)
    | L.Id "typedef" -> [ parse_typedef_decl s ]
    | L.Id "using" -> [ parse_using_decl s ]
    | _ -> parse_func_or_var_decl s ~template_params ~start)
@@ -1943,7 +2203,16 @@ and split_qualified_name full =
 
 and declarator_qname s name =
   if String.contains name ':' then
-    List.map (fun n -> (n, [])) (String.split_on_char ':' name |> List.filter ((<>) ""))
+    let segs = String.split_on_char ':' name |> List.filter ((<>) "") in
+    (* a qualified declarator written inside a namespace without repeating
+       the namespace prefix denotes the name in that namespace *)
+    let ns = !(s.ns_stack) in
+    let already =
+      match ns, segs with
+      | n0 :: _, s0 :: _ -> n0 = s0
+      | _ -> true in
+    if ns = [] || already then List.map (fun n -> (n, [])) segs
+    else (List.map (fun n -> (n, [])) ns) @ (List.map (fun n -> (n, [])) segs)
   else (List.map (fun n -> (n, [])) !(s.ns_stack)) @ [ (name, []) ]
 
 and finish_free_function s ~start ~flags ~fname ~fqual ~fclass ~ret ~params ~tp =
@@ -1983,6 +2252,7 @@ let parse_program ~tu ~filename tokens =
     template_names = Hashtbl.create 32; tparam_scopes = [];
     using_ns = ref []; using_decls = ref []; anon_ctr = 0; c_linkage = false;
     last_params = []; class_is_struct = false; class_is_union = false; pending_vars = []; last_fn_consumed_semi = false; tmpl_arg_depth = 0;
+    pending_classes = []; pending_enums = []; anon_fields = Hashtbl.create 16;
   } in
   (* Predeclare std:: names used by freestanding headers in scope guesses:
      std::size_t etc resolve through parse_basetype's std:: path. *)
@@ -1990,8 +2260,18 @@ let parse_program ~tu ~filename tokens =
   (try
      while (peek s).L.kind <> L.Eof_tok do
        let ds = parse_top_decl s in
-       decls := List.rev_append ds !decls
-     done
+       let extra =
+         List.map (fun cd -> TClass cd) s.pending_classes
+         @ List.map (fun ed -> TEnum ed) s.pending_enums in
+       s.pending_classes <- []; s.pending_enums <- [];
+       decls := List.rev_append (ds @ extra) !decls
+     done;
+     (* trailing pending types from the last declaration *)
+     let extra =
+       List.map (fun cd -> TClass cd) s.pending_classes
+       @ List.map (fun ed -> TEnum ed) s.pending_enums in
+     s.pending_classes <- []; s.pending_enums <- [];
+     decls := List.rev_append extra !decls
    with Parse_error d -> raise (Parse_error d));
   { tus = [ { tu_index = tu; tu_file = filename; tu_decls = List.rev !decls } ] }
 
