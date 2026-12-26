@@ -3683,7 +3683,7 @@ let build_program_term pctx =
 let parse_source ~filename ?include_dirs source =
   Uplc_c_v2_parse.parse ~filename ?include_dirs source
 
-let compile_source_with ?config ~filename ?include_dirs source =
+let compile_program ?config prog0 =
   let config =
     let base =
       match config with
@@ -3695,37 +3695,39 @@ let compile_source_with ?config ~filename ?include_dirs source =
       entry_mode = Cabol_backend.Backend_config.Main_zero }
   in
   fresh_counter := 0;
+  try
+    let prog =
+      try Uplc_c_v2_opt.optimize_program prog0 with _ -> prog0
+    in
+    let pctx = build_pctx prog in
+    let program = build_program_term pctx in
+    let text =
+      Cabol_uplc.Uplc_pp.string_of_program_gated ~allow_uplcrane_v2:true
+        ~allow_uplcrane_ffi:true ~allow_uplcrane_ext:true program
+    in
+    let arts : Cabol_backend.Backend_artifacts.t =
+      { uplc_program = program;
+        uplc_text = text;
+        uplc_compact_text = None;
+        source_map_v3 = None;
+        structural_report =
+          { Cabol_backend.Backend_artifacts.pre_opt_ok = true;
+            post_opt_ok = true;
+            messages = [ "uplcrane-v2 direct backend: no Cardano_ir/CPS/optimize pass" ] };
+        build_fingerprint =
+          Digest.string text |> Digest.to_hex;
+        residual_mode = None;
+        effective_optimization = config.optimization;
+        script_params_info = None }
+    in
+    { Cabol_backend.Compile.artifacts = Some arts; diagnostics = [] }
+  with V2Error d ->
+    { Cabol_backend.Compile.artifacts = None; diagnostics = [ d ] }
+
+let compile_source_with ?config ~filename ?include_dirs source =
   match parse_source ~filename ?include_dirs source with
   | Error d -> { Cabol_backend.Compile.artifacts = None; diagnostics = [ d ] }
-  | Ok prog0 ->
-      (try
-         let prog =
-           try Uplc_c_v2_opt.optimize_program prog0 with _ -> prog0
-         in
-         let pctx = build_pctx prog in
-         let program = build_program_term pctx in
-         let text =
-           Cabol_uplc.Uplc_pp.string_of_program_gated ~allow_uplcrane_v2:true
-             ~allow_uplcrane_ffi:true ~allow_uplcrane_ext:true program
-         in
-         let arts : Cabol_backend.Backend_artifacts.t =
-           { uplc_program = program;
-             uplc_text = text;
-             uplc_compact_text = None;
-             source_map_v3 = None;
-             structural_report =
-               { Cabol_backend.Backend_artifacts.pre_opt_ok = true;
-                 post_opt_ok = true;
-                 messages = [ "uplcrane-v2 direct backend: no Cardano_ir/CPS/optimize pass" ] };
-             build_fingerprint =
-               Digest.string text |> Digest.to_hex;
-             residual_mode = None;
-             effective_optimization = config.optimization;
-             script_params_info = None }
-         in
-         { Cabol_backend.Compile.artifacts = Some arts; diagnostics = [] }
-       with V2Error d ->
-         { Cabol_backend.Compile.artifacts = None; diagnostics = [ d ] })
+  | Ok prog0 -> compile_program ?config prog0
 
 let compile_source ~filename ?include_dirs source =
   compile_source_with ~filename ?include_dirs source
