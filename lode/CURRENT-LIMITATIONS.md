@@ -326,10 +326,14 @@ proof-runner profile remains `ledger-v8` (`8.0.3`) + `zkir` `2.1.0`.
 authentic `ir-source[v3-generic]` binary `.bzkir` emission in
 `src/midnight/zkir_binary_emit.ml`
 (`Zkir_binary_emit.serialize_json_text`, tagged envelope
-`midnight:ir-source[v3-generic]:`, encoding the binary emitter's 7
-`zkir-v3` `IrType` discriminants — `Scalar<BLS12-381>`, `Bytes<32>`,
-`Point<Jubjub>`, `Scalar<Jubjub>`, `Point<Secp256k1>`,
-`Base<Secp256k1>`, `Scalar<Secp256k1>` — and all 33 `zkir-v3`
+`midnight:ir-source[v3-generic]:`, encoding all 15 upstream
+midnight-zkir 3.0.0/3.1.0 `IrType` constructors at tags `0..15` —
+`Scalar<BLS12-381>`, `Bytes<32>` (tag 1, no payload), `Point<Jubjub>`,
+`Scalar<Jubjub>`, `Point<Secp256k1>`, `Base<Secp256k1>`,
+`Scalar<Secp256k1>`, `Point<Secp256r1>`, `Base<Secp256r1>`,
+`Scalar<Secp256r1>`, `Point<Curve25519>`, `Base<Curve25519>`,
+`Scalar<Curve25519>`, `Bool` (tag 13), `Byte` (tag 14), and
+`Bytes<n>` at any other width (tag 15 + u32 width payload) — and all 33 `zkir-v3`
 `Instruction` discriminants `0..32`, including the 9 v3-specific opcodes
 `encode`, `impact`, `into_coordinates`, `from_coordinates`,
 `into_bytes32`, `from_bytes32`, `bytes32_into_low_high`,

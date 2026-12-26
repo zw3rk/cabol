@@ -408,6 +408,7 @@ let compact_keywords =
     "circuit";
     "const";
     "constructor";
+    "default";
     "disclose";
     "else";
     "enum";
@@ -417,10 +418,15 @@ let compact_keywords =
     "for";
     "from";
     "if";
+    "include";
     "import";
     "ledger";
+    "module";
+    "new";
+    "pragma";
     "pure";
     "return";
+    "sealed";
     "struct";
     "true";
     "type";
@@ -463,6 +469,19 @@ let sat_add_int a b =
   else if a < 0 && b < min_int - a then min_int
   else a + b
 
+(* PIC repeat-count decode (R2): counts beyond the host [int] range
+   (e.g. [X(99999999999999999999)]) previously fell back to 1 via
+   [int_of_string_opt], silently shrinking the picture. Decode via
+   [Z] and saturate at [max_int] (the non-Midnight PIC sites decode
+   via Z the same way), so downstream saturation/diagnostics see the
+   oversized shape instead of a wrapped or unit count. Non-positive
+   or malformed counts keep the historical fallback of 1. *)
+let pic_repeat_count_saturating txt =
+  match (try Some (Z.of_string txt) with _ -> None) with
+  | Some z when z > Z.zero ->
+      if z > Z.of_int max_int then max_int else Z.to_int z
+  | _ -> 1
+
 let pic_width pic =
   let up = String.uppercase_ascii pic in
   let n = String.length up in
@@ -480,11 +499,8 @@ let pic_width pic =
         | None -> scan (i + 1) false acc
         | Some close ->
             let reps =
-              match
-                int_of_string_opt (String.sub up (i + 1) (close - i - 1))
-              with
-              | Some k when k > 0 -> k
-              | _ -> 1
+              pic_repeat_count_saturating
+                (String.sub up (i + 1) (close - i - 1))
             in
             let acc =
               if prev_counted then sat_add_int acc (reps - 1) else acc
@@ -564,18 +580,33 @@ let has_elementary_shape (desc : data_description) =
    exit_perform_cycle_diagnostic below and their lowering call sites).
    The v3 emitter lists them as explicit non-goals, not lowering
    candidates. *)
-(* Single source of truth for the ZKIR v3 IrType wire vocabulary: exactly
-   the seven upstream discriminants (midnight-ledger zkir-v3 ir_types) in
-   declaration order, with their serde spellings. Zkir_binary_emit derives
-   its discriminant bytes from [zkir_v3_wire_byte_of_string] /
-   [zkir_v3_type_to_string] here instead of keeping a second table.
-   Boolean has no v3 IrType: a CABOL Boolean boundary rides the native
-   scalar wire (Scalar<BLS12-381>), never a "Bool" wire type the binary
-   serializer would reject as unknown-ir-type. [V3Bytes n] carries any
-   byte width for the JSON candidate vocabulary (e.g. Bytes<64> board
-   messages); the binary discriminant table contains only Bytes<32>,
-   and [zkir_v3_wire_byte_of_string] refuses every other width
-   fail-closed at the binary layer. *)
+(* Single source of truth for the ZKIR v3 IrType wire vocabulary: the
+   full upstream midnight-zkir 3.0.0/3.1.0 [IrType] (ir_types.rs), all
+   15 constructors, in upstream declaration order with their serde
+   spellings. Zkir_binary_emit derives its discriminant bytes from
+   [zkir_v3_wire_byte_of_string] / [zkir_v3_type_to_string] here instead
+   of keeping a second table.
+   Binary discriminants are the upstream ZKIR 3.0 layout ([IrType::
+   discriminant], hand-written upstream to keep that layout): tags
+   0..12 are the original 3.0 types, where tag 1 is [Bytes(32)] with
+   NO width payload; newer types append at the end: Bool=13, Byte=14,
+   and tag 15 is [Bytes(n)] for n <> 32 FOLLOWED BY the u32 width
+   payload (SCALE-compact in the binary serializer). So [V3Bytes] is
+   one constructor carrying two canonical binary forms: [Bytes<32>]
+   -> tag 1 alone, [Bytes<n>] (n <> 32) -> tag 15 + width. Encoded
+   lengths are upstream [IrType::encoded_len] (raw Fr elements):
+   Native/Bool/Byte/JubjubScalar=1, JubjubPoint=2,
+   Secp256k1 Point/Base/Scalar=5/2/2, Secp256r1 Point/Base/Scalar=
+   5/2/2, Curve25519 Point/Base/Scalar=4/2/2 (Edwards points encode
+   as (x,y) with no is-identity flag), Bytes(n)=ceil(n/31).
+   CABOL lowering note (separate from this vocabulary):
+   [zkir_v3_type_of_compact_type] deliberately maps the CABOL
+   [Boolean] compact type to [V3Native] (Scalar<BLS12-381>): shipped
+   CABOL Boolean boundaries lower as native scalars, a compiler
+   lowering choice documented at that function — the upstream [Bool]
+   IrType above remains available and serializable for authentic
+   upstream Bool-typed circuits, it is simply not what CABOL Boolean
+   declarations lower to. *)
 type zkir_v3_type =
   | V3Native
   | V3Bytes of int
@@ -584,7 +615,19 @@ type zkir_v3_type =
   | V3Secp256k1Point
   | V3Secp256k1Base
   | V3Secp256k1Scalar
+  | V3Secp256r1Point
+  | V3Secp256r1Base
+  | V3Secp256r1Scalar
+  | V3Curve25519Point
+  | V3Curve25519Base
+  | V3Curve25519Scalar
+  | V3Bool
+  | V3Byte
 
+(* One representative per binary tag 0..15. The tag-15 representative
+   [V3Bytes 8] stands for every non-32 width; the width itself travels
+   as the u32 payload after the tag (see [zkir_v3_bytes_width_of_string]
+   and the binary emitter). *)
 let zkir_v3_wire_discriminants =
   [
     (V3Native, 0);
@@ -594,6 +637,15 @@ let zkir_v3_wire_discriminants =
     (V3Secp256k1Point, 4);
     (V3Secp256k1Base, 5);
     (V3Secp256k1Scalar, 6);
+    (V3Secp256r1Point, 7);
+    (V3Secp256r1Base, 8);
+    (V3Secp256r1Scalar, 9);
+    (V3Curve25519Point, 10);
+    (V3Curve25519Base, 11);
+    (V3Curve25519Scalar, 12);
+    (V3Bool, 13);
+    (V3Byte, 14);
+    (V3Bytes 8, 15);
   ]
 
 let zkir_v3_type_to_string = function
@@ -604,19 +656,47 @@ let zkir_v3_type_to_string = function
   | V3Secp256k1Point -> "Point<Secp256k1>"
   | V3Secp256k1Base -> "Base<Secp256k1>"
   | V3Secp256k1Scalar -> "Scalar<Secp256k1>"
+  | V3Secp256r1Point -> "Point<Secp256r1>"
+  | V3Secp256r1Base -> "Base<Secp256r1>"
+  | V3Secp256r1Scalar -> "Scalar<Secp256r1>"
+  | V3Curve25519Point -> "Point<Curve25519>"
+  | V3Curve25519Base -> "Base<Curve25519>"
+  | V3Curve25519Scalar -> "Scalar<Curve25519>"
+  | V3Bool -> "Bool"
+  | V3Byte -> "Byte"
+
+(* Canonical [Bytes<n>] width, mirroring upstream
+   [IrType::from_type_string]: 1 <= n <= 2^24 (upstream MAX_BYTES_LEN),
+   decimal without sign; [Bytes<0>] and out-of-range widths are not
+   valid upstream spellings and return [None] here. *)
+let zkir_v3_bytes_width_of_string s =
+  let len = String.length s in
+  if len >= 8 && String.sub s 0 6 = "Bytes<" && s.[len - 1] = '>' then
+    match int_of_string_opt (String.sub s 6 (len - 7)) with
+    | Some n when n >= 1 && n <= 16777216 -> Some n
+    | _ -> None
+  else None
 
 let zkir_v3_wire_byte_of_string s =
-  List.find_opt
-    (fun (t, _) -> String.equal (zkir_v3_type_to_string t) s)
-    zkir_v3_wire_discriminants
-  |> Option.map snd
+  match List.find_opt
+          (fun (t, _) -> String.equal (zkir_v3_type_to_string t) s)
+          zkir_v3_wire_discriminants with
+  | Some (_, byte) -> Some byte
+  | None -> (
+      match zkir_v3_bytes_width_of_string s with
+      | Some 32 -> Some 1
+      | Some _ -> Some 15
+      | None -> None)
 
 let zkir_v3_encoded_len = function
-  | V3Native | V3JubjubScalar -> 1
+  | V3Native | V3Bool | V3Byte | V3JubjubScalar -> 1
   | V3Bytes n -> Field_policy.field_elements_for_bytes n
-  | V3JubjubPoint | V3Secp256k1Scalar -> 2
-  | V3Secp256k1Base -> 4
-  | V3Secp256k1Point -> 4
+  | V3JubjubPoint -> 2
+  | V3Secp256k1Point | V3Secp256r1Point -> 5
+  | V3Secp256k1Base | V3Secp256k1Scalar -> 2
+  | V3Secp256r1Base | V3Secp256r1Scalar -> 2
+  | V3Curve25519Point -> 4
+  | V3Curve25519Base | V3Curve25519Scalar -> 2
 
 let zkir_v3_type_of_compact_type compact_type =
   match compact_type with
@@ -1003,9 +1083,24 @@ let declarations_under_group_operand declarations = function
    declaration validation refuses them with MIDNIGHT-TYPE-008, and every
    lowering-time zero-fill goes through this guard instead of a raw
    [String.make] on the counted width. *)
+(* R2: an oversized width is a loud refusal, never a silent [""]:
+   callers that lower already-diagnosed declarations use
+   [zero_bytes_or_none] below (oversized -> [None], and declaration
+   validation emits MIDNIGHT-TYPE-008), so no fake empty literal ever
+   stands in for a zero-fill. *)
 let safe_zero_bytes width =
   if width >= 0 && width <= Sys.max_string_length then String.make width '\000'
-  else ""
+  else
+    invalid_arg
+      (Printf.sprintf
+         "midnight: zero-fill width %d exceeds the maximum string length \
+          %d; refused instead of silently returning an empty string"
+         width Sys.max_string_length)
+
+let zero_bytes_or_none width =
+  if width >= 0 && width <= Sys.max_string_length then
+    Some (safe_zero_bytes width)
+  else None
 
 let bytes_width compact_type =
   if String.length compact_type >= 7 && String.sub compact_type 0 6 = "Bytes<" then
@@ -2126,6 +2221,9 @@ let validate_map_declarations declarations =
    digit count; diagnose digit counts that can exceed the 64-bit unsigned
    range (10^19 - 1 always fits, 10^20 - 1 never does). *)
 let numeric_picture_digit_count pic =
+  (* R2: normalize case first so lowercase pictures ([s9(20)]) cannot
+     bypass the MIDNIGHT-TYPE-007 digit guard below. *)
+  let pic = String.uppercase_ascii pic in
   let len = String.length pic in
   let digits_from idx =
     let rec run j = if j < len && pic.[j] = '9' then run (j + 1) else j in
@@ -2142,19 +2240,18 @@ let numeric_picture_digit_count pic =
           if after < len && pic.[after] = '(' then
             match String.index_from pic after ')' with
             | exception Not_found -> None
-            | close -> (
-                match
-                  int_of_string_opt (String.sub pic (after + 1) (close - after - 1))
-                with
-                | Some n ->
-                    (* Count-includes-symbol (as in pic_width): 99(19) is
-                       one plain 9 plus 19 copies of the second 9 = 20
-                       digits, not 19. Saturating adds keep a repeat count
-                       near max_int from wrapping the total. *)
-                    let reps = if n > 0 then n else 1 in
-                    let contribution = sat_add_int (digits - 1) reps in
-                    loop (close + 1) (sat_add_int total contribution)
-                | None -> None)
+            | close ->
+                (* Count-includes-symbol (as in pic_width): 99(19) is
+                   one plain 9 plus 19 copies of the second 9 = 20
+                   digits, not 19. Repeat counts decode via Z and
+                   saturate at max_int (R2), and saturating adds keep
+                   the total from wrapping. *)
+                let reps =
+                  pic_repeat_count_saturating
+                    (String.sub pic (after + 1) (close - after - 1))
+                in
+                let contribution = sat_add_int (digits - 1) reps in
+                loop (close + 1) (sat_add_int total contribution)
           else loop after (sat_add_int total digits)
       | _ -> None
   in
@@ -2188,12 +2285,16 @@ let validate_declaration_picture_width declarations =
        match decl.value_type.picture with
        | Some pic -> (
            match pic_width pic with
-           | Some width when width >= max_int ->
-               Some
-                 (diagnostic Error decl.loc "MIDNIGHT-TYPE-008"
-                    (Printf.sprintf
-                       "picture %s for %s has a width that reaches or exceeds the supported maximum; MIDNIGHT-ZKIR-V1 does not wrap picture widths."
-                       pic decl.source_name))
+           | Some width when width > Sys.max_string_length ->
+              (* R2: widths above the maximum string length can never
+                 be materialized as zero-fills; refuse them here with
+                 a clean diagnostic (this subsumes the former
+                 saturated-at-max_int case). *)
+              Some
+                (diagnostic Error decl.loc "MIDNIGHT-TYPE-008"
+                   (Printf.sprintf
+                      "picture %s for %s has a width (%d) exceeding the supported maximum string length (%d); MIDNIGHT-ZKIR-V1 does not wrap or truncate picture widths."
+                      pic decl.source_name width Sys.max_string_length))
            | _ -> None)
        | None -> None)
 
@@ -2276,9 +2377,11 @@ let create_privacy_env declarations occurs_bindings =
                   must record the padded default, not the empty string, or
                   static width accounting diverges from the runtime. *)
                match bytes_width decl.value_type.compact_type with
-               | Some width ->
-                   Hashtbl.replace static_values decl.compact_name
-                     (safe_zero_bytes width)
+               | Some width -> (
+                   match zero_bytes_or_none width with
+                   | Some zeros ->
+                       Hashtbl.replace static_values decl.compact_name zeros
+                   | None -> ())
                | None -> ())
            | KindField ->
                Hashtbl.replace static_int_values decl.compact_name 0
@@ -3847,12 +3950,13 @@ let dynamic_loop_repeated_value_of_decl (decl : declaration) =
   | None -> (
       match kind_of_compact_type decl.value_type.compact_type with
       | KindUint -> Some (OpInteger 0)
-      | KindBytes _ ->
-          Some
-            (OpLiteral
-               (match bytes_width decl.value_type.compact_type with
-                | Some width -> safe_zero_bytes width
-                | None -> ""))
+      | KindBytes _ -> (
+        match bytes_width decl.value_type.compact_type with
+        | Some width -> (
+            match zero_bytes_or_none width with
+            | Some zeros -> Some (OpLiteral zeros)
+            | None -> None)
+        | None -> Some (OpLiteral ""))
       | KindBool -> Some (OpBool false)
       | KindField -> Some (OpInteger 0)
       | KindUnknown -> None)
@@ -6976,12 +7080,13 @@ let lower_dynamic_loop_inspect_tallying loop_diagnostic env declarations loc
     | None -> (
         match kind_of_compact_type decl.value_type.compact_type with
         | KindUint -> Some (OpInteger 0)
-        | KindBytes _ ->
-          Some
-            (OpLiteral
-               (match bytes_width decl.value_type.compact_type with
-                | Some width -> safe_zero_bytes width
-                | None -> ""))
+        | KindBytes _ -> (
+          match bytes_width decl.value_type.compact_type with
+          | Some width -> (
+              match zero_bytes_or_none width with
+              | Some zeros -> Some (OpLiteral zeros)
+              | None -> None)
+          | None -> Some (OpLiteral ""))
         | KindBool -> Some (OpBool false)
         | KindField -> Some (OpInteger 0)
         | KindUnknown -> None)
@@ -8981,12 +9086,13 @@ let static_repeated_value_of_decl (decl : declaration) =
   | None -> (
       match kind_of_compact_type decl.value_type.compact_type with
       | KindUint -> Some (OpInteger 0)
-      | KindBytes _ ->
-          Some
-            (OpLiteral
-               (match bytes_width decl.value_type.compact_type with
-                | Some width -> safe_zero_bytes width
-                | None -> ""))
+      | KindBytes _ -> (
+        match bytes_width decl.value_type.compact_type with
+        | Some width -> (
+            match zero_bytes_or_none width with
+            | Some zeros -> Some (OpLiteral zeros)
+            | None -> None)
+        | None -> Some (OpLiteral ""))
       | KindBool -> Some (OpBool false)
       | KindField -> Some (OpInteger 0)
       | KindUnknown -> None)
@@ -10209,19 +10315,20 @@ let lower_static_occurs_arithmetic_update_for_decl env declarations loc
               | Some target_value, Some source_value, "+" -> (
                   match fold_int_arithmetic Add target_value source_value with
                   | Some value -> `Value (OpInteger value)
-                  | None ->
-                      `Value_error
-                        "static arithmetic overflow: folded value is \
-                         outside the OCaml int range")
+                  | None -> `Value_deferred_runtime)
+              (* R1-C4: static overflow defers to checked runtime
+                 arithmetic, exactly like scalar ADD/COMPUTE (whose
+                 [source_static_int] also goes [None] on overflow while
+                 the checked runtime op is still emitted). The
+                 pre-existing non-materialized policy is unchanged:
+                 the runtime route below still refuses with its own
+                 diagnostic when not every occurrence is materialized. *)
               | Some target_value, Some source_value, "-" -> (
                   match
                     fold_int_arithmetic Subtract target_value source_value
                   with
                   | Some value -> `Value (OpInteger value)
-                  | None ->
-                      `Value_error
-                        "static arithmetic overflow: folded value is \
-                         outside the OCaml int range")
+                  | None -> `Value_deferred_runtime)
               | None, _, _ ->
                   `Value_error
                     "the target occurrence does not have a static integer value"
@@ -10238,6 +10345,9 @@ let lower_static_occurs_arithmetic_update_for_decl env declarations loc
         | DynamicIndex index, `Value_dynamic ->
             dynamic_occurs_arithmetic_update_for_decl env declarations loc
               display_name decl binding index operator source_expr
+        | StaticIndex index, `Value_deferred_runtime ->
+            dynamic_occurs_arithmetic_update_for_decl env declarations loc
+              display_name decl binding (OpInteger index) operator source_expr
         | _ ->
             let index_diags =
               match index_result with
@@ -10250,6 +10360,7 @@ let lower_static_occurs_arithmetic_update_for_decl env declarations loc
               | `Value _ -> []
               | `Value_skipped -> []
               | `Value_dynamic -> []
+              | `Value_deferred_runtime -> []
               | `Value_error reason ->
                   [ static_occurs_array_diagnostic loc display_name reason ]
             in
@@ -10266,6 +10377,7 @@ let lower_static_occurs_arithmetic_update_for_decl env declarations loc
           | `Value _ -> []
           | `Value_skipped -> []
           | `Value_dynamic -> []
+          | `Value_deferred_runtime -> []
           | `Value_error reason ->
               [ static_occurs_array_diagnostic loc display_name reason ]
         in

@@ -430,6 +430,14 @@ let run ?(bounded_source : bounded_source option)
       (match admitted with
        | Error diagnostics -> report_diagnostics ~json diagnostics
        | Ok (prepared, source_digest) ->
+           (* R2: post-commit SIGALRM/toolchain diagnostics from
+              [Product_service.compile] are forwarded to stderr here
+              AND collected into the JSON report's [warnings] field
+              (uniform with midnight_product_commands, which already
+              forwards to stderr). Previously this frontend dropped
+              [~on_diagnostic] entirely, so a success-with-diagnostic
+              compile deadline was invisible on this route. *)
+           let compile_diagnostics : string list ref = ref [] in
            let do_compile (output_dir : string) :
                (Cabol_midnight.Direct_lifecycle.compilation,
                 Midnight_product_bridge.error)
@@ -449,6 +457,9 @@ let run ?(bounded_source : bounded_source option)
                   | Ok toolchain ->
                       (match Cabol_midnight.Product_service.compile
                                ?timeout_seconds:options.common.timeout_seconds
+                               ~on_diagnostic:(fun text ->
+                                 Printf.eprintf "%s\n%!" text;
+                                 compile_diagnostics := text :: !compile_diagnostics)
                                prepared ~toolchain ~source_digest ~output_dir () with
                        | Error _ ->
                            Error (Midnight_product_bridge.error "ENVIRONMENT")
@@ -468,6 +479,7 @@ let run ?(bounded_source : bounded_source option)
                "proofVerified", `String result.proof_verified;
                "chainOutcome", `String "not-requested";
                "circuits", Yojson.Safe.Util.member "circuits" descriptor;
+               "warnings", `List (List.rev_map (fun text -> `String text) !compile_diagnostics);
              ] in
              if json then print_json report
              else Printf.printf "Compiled bundle %s.\n%!" output_dir;

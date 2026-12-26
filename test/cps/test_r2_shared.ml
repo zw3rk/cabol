@@ -220,7 +220,13 @@ let cip57_data_type pic =
 let test_cip57_zzz_integer _ =
   assert_equal ~msg:"ZZZ blueprint integer" "integer" (cip57_data_type "ZZZ");
   assert_equal ~msg:"ZZ9 blueprint integer" "integer" (cip57_data_type "ZZ9");
-  assert_equal ~msg:"X(29) stays bytes" "bytes" (cip57_data_type "X(29)")
+  assert_equal ~msg:"X(29) stays bytes" "bytes" (cip57_data_type "X(29)");
+  (* R2 lowercase normalization: lowercase pictures classify exactly
+     like uppercase instead of falling through to bytes. *)
+  assert_equal ~msg:"zzz blueprint integer" "integer" (cip57_data_type "zzz");
+  assert_equal ~msg:"x(29) stays bytes" "bytes" (cip57_data_type "x(29)");
+  assert_equal ~msg:"s9(20) blueprint integer" "integer"
+    (cip57_data_type "s9(20)")
 
 let test_parse_pic_xbx _ =
   assert_equal ~msg:"XBX alpha width" (Some 3) (Cabol_cir.parse_pic "XBX").pic_alpha;

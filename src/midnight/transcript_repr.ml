@@ -101,8 +101,14 @@ let check_range what low high v =
 (* Real ledger-v9 (onchain-vm 4.0.1 ops.rs): Op::Noop { n: u32 } has
    FieldRepr = exactly n zero fields and field_size = n; n = 0 is
    accepted (upstream test noop_field_repr_is_n_zeros_across_chunk_boundaries
-   covers 0, 1, 255, 256, 257, 513). Only a negative count — impossible
-   for the u32 upstream — is rejected here. (Wave 1B D5, Owner 3A.) *)
+   covers 0, 1, 255, 256, 257, 513). The u32 bound itself is enforced by
+   [check_noop_count] below, and the TOTAL encoded length over a whole
+   call is bounded separately: [encode] runs the arithmetic
+   [check_public_inputs_limit] preflight (ledger-v9
+   MAX_CALL_PUBLIC_INPUTS = 65536) BEFORE any [List.concat_map]
+   materialization, so repeated in-range noops such as
+   [Noop 65536; Noop 1] are refused cleanly instead of allocating
+   65537 zero fields one noop at a time. (Wave 1B D5, Owner 3A; R1-C1.) *)
 let check_noop_count count =
   (* Upstream [n] is a u32: reject negatives and anything above
      [u32::MAX] instead of materializing unbounded zero lists. *)
@@ -152,7 +158,44 @@ let encode_op = function
           n;
       List.init n (fun _ -> Z.zero)
 
-let encode ops = List.concat_map encode_op ops
+(* MAX_CALL_PUBLIC_INPUTS backstop (TooManyPublicInputs): transcript
+   public_inputs_len is the field count of the encoded program. Defined
+   here, before [encode], so the total-size preflight can run
+   arithmetically ahead of any materialization. *)
+let max_call_public_inputs = 65536
+
+(* Field count computed arithmetically: a [Noop n] contributes [n]
+   without materializing [n] zeros, so the backstop below can refuse
+   oversized inputs before any [List.init] runs. Non-Noop ops encode
+   to small vectors and are counted by encoding. *)
+let op_field_count = function
+  | Noop n ->
+      check_noop_count n;
+      Z.of_int n
+  | op -> Z.of_int (List.length (encode_op op))
+
+let public_inputs_len ops =
+  let total =
+    List.fold_left (fun acc op -> Z.add acc (op_field_count op)) Z.zero ops
+  in
+  if Z.compare total (Z.of_int max_int) > 0 then max_int else Z.to_int total
+
+let check_public_inputs_limit ops =
+  let n = public_inputs_len ops in
+  if n > max_call_public_inputs then
+    invalid
+      "transcript: call has %d public inputs, exceeding ledger-v9 \
+       MAX_CALL_PUBLIC_INPUTS=65536 (TooManyPublicInputs)"
+      n
+
+(* The total-size preflight runs BEFORE [List.concat_map] materializes
+   any op: a call such as [Noop 65536; Noop 1] (each noop individually
+   in range) is refused here on its arithmetic total of 65537, never
+   allocated. Every [encode] caller (direct, backend replay, replay
+   file) inherits the refusal. (R1-C1.) *)
+let encode ops =
+  check_public_inputs_limit ops;
+  List.concat_map encode_op ops
 
 (* ------------------------------------------------------------------ *)
 (* Program builders — the exec-IR step vocabulary (SCHEMA §3.1)        *)
@@ -421,33 +464,10 @@ let json_op json =
    the array type bound, v9 tag helpers, and the value-only commitment
    digest mode. *)
 
-(* MAX_CALL_PUBLIC_INPUTS backstop (TooManyPublicInputs): transcript
-   public_inputs_len is the field count of the encoded program. *)
-let max_call_public_inputs = 65536
-
-(* Field count computed arithmetically: a [Noop n] contributes [n]
-   without materializing [n] zeros, so the backstop below can refuse
-   oversized inputs before any [List.init] runs. Non-Noop ops encode
-   to small vectors and are counted by encoding. *)
-let op_field_count = function
-  | Noop n ->
-      check_noop_count n;
-      Z.of_int n
-  | op -> Z.of_int (List.length (encode_op op))
-
-let public_inputs_len ops =
-  let total =
-    List.fold_left (fun acc op -> Z.add acc (op_field_count op)) Z.zero ops
-  in
-  if Z.compare total (Z.of_int max_int) > 0 then max_int else Z.to_int total
-
-let check_public_inputs_limit ops =
-  let n = public_inputs_len ops in
-  if n > max_call_public_inputs then
-    invalid
-      "transcript: call has %d public inputs, exceeding ledger-v9 \
-       MAX_CALL_PUBLIC_INPUTS=65536 (TooManyPublicInputs)"
-      n
+(* The MAX_CALL_PUBLIC_INPUTS backstop ([max_call_public_inputs],
+   [public_inputs_len], [check_public_inputs_limit]) is defined next to
+   [encode] above so its arithmetic preflight precedes materialization
+   (R1-C1); it is not redefined here. *)
 
 (* Type/array sizing bound (CHANGELOG_onchain-runtime 4.0.0/4.0.1):
    type-of-array over 16 elements is an error. *)
@@ -482,30 +502,23 @@ let validate_canonical_op = function
 
 (* Raw canonical check (InvalidBuiltinDecode) over an aligned value's
    full-width leaf magnitudes, before any chunking or modular reduction.
-   Wave 1B D4 (Owner Decision 2A): only a leaf that IS a single field
-   element (width <= 31 bytes, so its whole magnitude is the field
-   element) is checked < r here. Wider atoms (e.g. Bytes<32>) are
+   Wave 1B D4 (Owner Decision 2A): wider atoms (e.g. Bytes<32>) are
    byte strings, not scalars: real ledger-v9 / compactc splits them
    into 1+31-byte chunks, each chunk field is checked < r by
    validate_canonical_op, and ~55% of random 32-byte values (whole
    magnitude >= r) are perfectly valid. Checking the whole 32-byte
-   magnitude against r falsely rejected them. *)
+   magnitude against r falsely rejected them, so no whole-magnitude
+   check runs at any width here. (R3: a whole-magnitude check for
+   width <= 31 bytes would be mathematically dead — such a magnitude
+   is < 2^248 < r for the BLS12-381 scalar modulus r, so it could
+   never fire — and is removed rather than kept as a vacuous branch.
+   The per-chunk canonical check in [validate_canonical_op] is the
+   live InvalidBuiltinDecode gate.) Only the leaves/atoms shape
+   agreement is checked here. *)
 let validate_canonical_aligned_value_raw (v : aligned_value) =
   if List.length v.leaves <> List.length v.atoms then
     invalid "transcript: aligned value has %d leaves but %d atoms"
       (List.length v.leaves) (List.length v.atoms)
-  else
-    List.iter
-      (fun (leaf, Bytes width) ->
-        if width <= chunk_bytes then
-          let magnitude = z_le leaf in
-          (try validate_canonical_field_z magnitude
-           with Invalid_argument _ ->
-             invalid
-               "transcript: non-canonical %d-byte leaf magnitude rejected \
-                (InvalidBuiltinDecode)"
-               width))
-      (List.combine v.leaves v.atoms)
 
 let validate_canonical_op_raw = function
   | Dup _ | Member | Size | Eq | Ins _ -> ()

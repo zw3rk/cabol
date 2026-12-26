@@ -3454,15 +3454,25 @@ binary writer is `Zkir_binary_emit.serialize_json_text`
 `midnight:ir-source[v3-generic]:` (version `u8` `0`, inputs
 `Vec<TypedIdentifier>`, outputs `Vec<IrType>`,
 `do_communications_commitment`, `Arc<Vec<Instruction>>`); `IrType`
-discriminants cover `Scalar<BLS12-381>`, `Bytes<32>`,
+discriminants cover the full upstream midnight-zkir 3.0.0/3.1.0
+vocabulary (tags `0..15`): `Scalar<BLS12-381>`, `Bytes<32>`,
 `Point<Jubjub>`, `Scalar<Jubjub>`, `Point<Secp256k1>`,
-`Base<Secp256k1>`, `Scalar<Secp256k1>`, and instruction discriminants
+`Base<Secp256k1>`, `Scalar<Secp256k1>`, `Point<Secp256r1>`,
+`Base<Secp256r1>`, `Scalar<Secp256r1>`, `Point<Curve25519>`,
+`Base<Curve25519>`, `Scalar<Curve25519>`, `Bool` (tag 13), `Byte`
+(tag 14), and `Bytes<n>` for any other width (tag 15 followed by the
+u32 width payload; `Bytes<32>` alone is tag 1 with no payload), and instruction discriminants
 are the upstream `ir.rs` declaration order (`0..32`), including the
 v3-specific `encode`, `impact`, `into_coordinates`,
 `from_coordinates`, `into_bytes32`, `from_bytes32`,
 `bytes32_into_low_high`, `bytes32_from_low_high`, and
 `jubjub_scalar_from_native`. The 15-constructor
-`zkir_v3_type` mapping lives in `src/midnight/midnight_ir.ml`. The v9
+`zkir_v3_type` mapping lives in `src/midnight/midnight_ir.ml`
+(upstream `encoded_len`: Secp256k1/Secp256r1 point/base/scalar =
+5/2/2, Curve25519 = 4/2/2). CABOL `Boolean` declarations separately
+lower to the native scalar (`Scalar<BLS12-381>`) — a compiler
+lowering mapping, not a restriction of the upstream `Bool` IrType,
+which authentic upstream Bool-typed circuits serialize normally. The v9
 line pins `@midnightntwrk/ledger-v9` `9.1.0.1`, zkir crate `3.0.0`
 (accepted `3.0.0` / `3.1.0`), and profile fixture
 `test/midnight_product/fixtures/profile-v9-zkir-v3.json`; coverage

@@ -421,15 +421,24 @@ let supported_op_names =
 
 (* The v3 IrType vocabulary and discriminants live in Midnight_ir
    (zkir_v3_wire_discriminants) — the single source of truth shared with
-   the direct-ZKIR emitter. This serializer only adds the fail-closed
-   unknown-ir-type refusal for spellings outside that vocabulary. *)
+   the direct-ZKIR emitter, covering all 15 upstream midnight-zkir
+   3.0.0/3.1.0 constructors at tags 0..15. This serializer only adds the
+   fail-closed unknown-ir-type refusal for spellings outside that
+   vocabulary, plus the upstream [Bytes(n)] binary payload: tag 1 is
+   Bytes<32> with NO payload, while tag 15 (every other width) is
+   followed by the width as a serialized u32 (SCALE-compact here,
+   matching upstream [Serializable] for u32). *)
 let v3_ir_type_byte s =
   match Midnight_ir.zkir_v3_wire_byte_of_string s with
   | Some byte -> byte
   | None -> fail "unknown-ir-type" s
 
 let v3_ir_type_write buf where json =
-  Buffer.add_uint8 buf (v3_ir_type_byte (as_string where json))
+  let s = as_string where json in
+  Buffer.add_uint8 buf (v3_ir_type_byte s);
+  match Midnight_ir.zkir_v3_bytes_width_of_string s with
+  | Some n when n <> 32 -> scale_write_u32 buf n
+  | _ -> ()
 
 let v3_string_write buf s =
   scale_write_u32 buf (String.length s);

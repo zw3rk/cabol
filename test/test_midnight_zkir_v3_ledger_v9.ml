@@ -582,9 +582,10 @@ let test_field_framing _ =
 
 let test_v3_ir_types _ =
   let module M = Cabol_midnight.Midnight_ir in
-  (* Unified v3 wire vocabulary (0.9.2 R2): exactly the seven upstream
-     IrType discriminants, single-sourced in Midnight_ir and consumed by
-     Zkir_binary_emit. No "Bool"/"Byte"/K256/R1/Curve25519 spellings. *)
+  (* R1-C2: full upstream midnight-zkir 3.0.0/3.1.0 IrType vocabulary —
+     all 15 constructors, single-sourced in Midnight_ir and consumed by
+     Zkir_binary_emit. Tags: ZKIR 3.0 layout 0..12 (Bytes<32>=1, no
+     payload), appended Bool=13, Byte=14, Bytes<n<>32>=15 + u32 width. *)
   assert_equal "Scalar<BLS12-381>" (M.zkir_v3_type_to_string M.V3Native);
   assert_equal "Bytes<32>" (M.zkir_v3_type_to_string (M.V3Bytes 32));
   assert_equal "Point<Jubjub>" (M.zkir_v3_type_to_string M.V3JubjubPoint);
@@ -594,9 +595,24 @@ let test_v3_ir_types _ =
   assert_equal "Base<Secp256k1>" (M.zkir_v3_type_to_string M.V3Secp256k1Base);
   assert_equal "Scalar<Secp256k1>"
     (M.zkir_v3_type_to_string M.V3Secp256k1Scalar);
+  assert_equal "Point<Secp256r1>"
+    (M.zkir_v3_type_to_string M.V3Secp256r1Point);
+  assert_equal "Base<Secp256r1>" (M.zkir_v3_type_to_string M.V3Secp256r1Base);
+  assert_equal "Scalar<Secp256r1>"
+    (M.zkir_v3_type_to_string M.V3Secp256r1Scalar);
+  assert_equal "Point<Curve25519>"
+    (M.zkir_v3_type_to_string M.V3Curve25519Point);
+  assert_equal "Base<Curve25519>"
+    (M.zkir_v3_type_to_string M.V3Curve25519Base);
+  assert_equal "Scalar<Curve25519>"
+    (M.zkir_v3_type_to_string M.V3Curve25519Scalar);
+  assert_equal "Bool" (M.zkir_v3_type_to_string M.V3Bool);
+  assert_equal "Byte" (M.zkir_v3_type_to_string M.V3Byte);
   (* Discriminant bytes are the same table the binary serializer writes:
-     declaration order 0..6 (pinned byte-exactly against the binary
-     envelope in the v3 binary tests — no contradiction). *)
+     one representative per tag 0..15 in declaration order (pinned
+     byte-exactly against the binary envelope in the v3 binary tests).
+     The tag-15 representative is Bytes<8>; every non-32 width takes
+     tag 15 with its own u32 payload. *)
   List.iteri
     (fun expected (t, byte) ->
       assert_equal ~msg:"v3 discriminant declaration order" expected byte;
@@ -604,24 +620,64 @@ let test_v3_ir_types _ =
         (Some byte)
         (M.zkir_v3_wire_byte_of_string (M.zkir_v3_type_to_string t)))
     M.zkir_v3_wire_discriminants;
-  assert_equal None (M.zkir_v3_wire_byte_of_string "Bool");
+  assert_equal ~msg:"Bool tag 13" (Some 13)
+    (M.zkir_v3_wire_byte_of_string "Bool");
+  assert_equal ~msg:"Byte tag 14" (Some 14)
+    (M.zkir_v3_wire_byte_of_string "Byte");
+  assert_equal ~msg:"Bytes<32> tag 1 (no payload)" (Some 1)
+    (M.zkir_v3_wire_byte_of_string "Bytes<32>");
+  assert_equal ~msg:"Bytes<8> tag 15 + width" (Some 15)
+    (M.zkir_v3_wire_byte_of_string "Bytes<8>");
+  assert_equal ~msg:"Bytes<64> tag 15 + width" (Some 15)
+    (M.zkir_v3_wire_byte_of_string "Bytes<64>");
+  assert_equal ~msg:"Secp256r1 tags 7-9" (Some 7)
+    (M.zkir_v3_wire_byte_of_string "Point<Secp256r1>");
+  assert_equal (Some 8) (M.zkir_v3_wire_byte_of_string "Base<Secp256r1>");
+  assert_equal (Some 9) (M.zkir_v3_wire_byte_of_string "Scalar<Secp256r1>");
+  assert_equal ~msg:"Curve25519 tags 10-12" (Some 10)
+    (M.zkir_v3_wire_byte_of_string "Point<Curve25519>");
+  assert_equal (Some 11) (M.zkir_v3_wire_byte_of_string "Base<Curve25519>");
+  assert_equal (Some 12) (M.zkir_v3_wire_byte_of_string "Scalar<Curve25519>");
   assert_equal None (M.zkir_v3_wire_byte_of_string "Point<JubJub>");
+  assert_equal None (M.zkir_v3_wire_byte_of_string "Bytes<0>");
+  assert_equal (Some 8) (M.zkir_v3_bytes_width_of_string "Bytes<8>");
+  assert_equal (Some 32) (M.zkir_v3_bytes_width_of_string "Bytes<32>");
+  assert_equal None (M.zkir_v3_bytes_width_of_string "Bytes<0>");
+  assert_equal None (M.zkir_v3_bytes_width_of_string "Bool");
   assert_equal 1 (M.zkir_v3_encoded_len M.V3Native);
   assert_equal 2 (M.zkir_v3_encoded_len (M.V3Bytes 32));
   assert_equal 1 (M.zkir_v3_encoded_len M.V3JubjubScalar);
   assert_equal 2 (M.zkir_v3_encoded_len M.V3JubjubPoint);
-  assert_equal 4 (M.zkir_v3_encoded_len M.V3Secp256k1Base);
-  assert_equal 4 (M.zkir_v3_encoded_len M.V3Secp256k1Point);
+  (* Upstream encoded_len: Secp256k1/R1 point/base/scalar = 5/2/2
+     (Weierstrass: x, y, is-identity), Curve25519 = 4/2/2 (Edwards
+     (x, y) only), Bool/Byte = 1. *)
+  assert_equal 2 (M.zkir_v3_encoded_len M.V3Secp256k1Base);
+  assert_equal 5 (M.zkir_v3_encoded_len M.V3Secp256k1Point);
   assert_equal 2 (M.zkir_v3_encoded_len M.V3Secp256k1Scalar);
+  assert_equal 5 (M.zkir_v3_encoded_len M.V3Secp256r1Point);
+  assert_equal 2 (M.zkir_v3_encoded_len M.V3Secp256r1Base);
+  assert_equal 2 (M.zkir_v3_encoded_len M.V3Secp256r1Scalar);
+  assert_equal 4 (M.zkir_v3_encoded_len M.V3Curve25519Point);
+  assert_equal 2 (M.zkir_v3_encoded_len M.V3Curve25519Base);
+  assert_equal 2 (M.zkir_v3_encoded_len M.V3Curve25519Scalar);
+  assert_equal 1 (M.zkir_v3_encoded_len M.V3Bool);
+  assert_equal 1 (M.zkir_v3_encoded_len M.V3Byte);
+  assert_equal 1 (M.zkir_v3_encoded_len (M.V3Bytes 8));
+  assert_equal 3 (M.zkir_v3_encoded_len (M.V3Bytes 64));
   assert_equal (Some M.V3Native) (M.zkir_v3_type_of_compact_type "Field");
-  (* Boolean rides the native scalar wire — there is no Bool IrType. *)
+  (* CABOL lowering mapping (separate from the upstream vocabulary):
+     a CABOL Boolean boundary lowers to the native scalar wire. The
+     upstream Bool IrType itself exists and serializes (tag 13, see
+     the binary envelope pin) — CABOL simply does not lower Boolean
+     declarations to it. An authentic CABOL Boolean circuit rides
+     Scalar<BLS12-381> below. *)
   assert_equal (Some M.V3Native) (M.zkir_v3_type_of_compact_type "Boolean");
   assert_equal (Some (M.V3Bytes 32)) (M.zkir_v3_type_of_compact_type "Bytes<32>");
-  (* Any byte width is in the JSON candidate vocabulary; only Bytes<32>
-     carries a binary discriminant (see zkir_v3_wire_byte_of_string). *)
+  (* Any byte width is in the JSON candidate vocabulary and the
+     binary vocabulary: Bytes<32> is tag 1 bare, every other width is
+     tag 15 + u32 width (see zkir_v3_wire_byte_of_string). *)
   assert_equal (Some (M.V3Bytes 8)) (M.zkir_v3_type_of_compact_type "Bytes<8>");
   assert_equal (Some (M.V3Bytes 64)) (M.zkir_v3_type_of_compact_type "Bytes<64>");
-  assert_equal None (M.zkir_v3_wire_byte_of_string "Bytes<64>");
   assert_equal None (M.zkir_v3_type_of_compact_type "Vector<Field>");
   assert_equal (`String "Bytes<32>") (M.zkir_v3_serde_json (M.V3Bytes 32));
   assert_equal (`String "Scalar<BLS12-381>")
@@ -642,7 +698,62 @@ let test_v3_ir_types _ =
   ok "Field";
   ok "Boolean";
   bad "Vector<Field>";
-  bad "Map<Bytes<32>, Field>"
+  bad "Map<Bytes<32>, Field>";
+  (* Authentic Boolean circuit: a CABOL PIC BOOLEAN working item
+     lowers cleanly and its v3 wire type is the native scalar
+     (Scalar<BLS12-381>), never the upstream Bool tag — the Bool
+     vocabulary above serves authentic upstream Bool-typed circuits,
+     while CABOL Boolean stays on the documented native-scalar
+     lowering mapping. *)
+  let boolean_source =
+    {|IDENTIFICATION DIVISION.
+CONTRACT-ID. BOOL-CIRCUIT.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 FLAG PIC BOOLEAN VALUE FALSE.
+LINKAGE SECTION.
+01 RUN-INPUTS.
+   05 IN-FLAG PIC BOOLEAN.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING IN-FLAG.
+    MOVE IN-FLAG TO FLAG.
+    EXIT-CIRCUIT.
+
+END CONTRACT BOOL-CIRCUIT.
+|}
+  in
+  let ir =
+    parse_source ~filename:"bool_circuit.cabol" boolean_source
+    |> Cabol_midnight.Midnight_ir.lower_program
+  in
+  assert_equal ~msg:"CABOL Boolean circuit lowers without diagnostics" []
+    (List.map
+       (fun (d : Cabol_midnight.Midnight_ir.diagnostic) ->
+         d.Cabol_midnight.Midnight_ir.code)
+       ir.Cabol_midnight.Midnight_ir.diagnostics);
+  let plan =
+    Yojson.Safe.to_string
+      (Cabol_midnight.Direct_zkir_emit.official_text_json ~ir_major:3 ir)
+  in
+  let contains_sub haystack needle =
+    let lh = String.length haystack and ln = String.length needle in
+    let rec go i =
+      if i + ln > lh then false
+      else if String.sub haystack i ln = needle then true
+      else go (i + 1)
+    in
+    go 0
+  in
+  assert_bool "CABOL Boolean wire rides Scalar<BLS12-381>"
+    (contains_sub plan "Scalar<BLS12-381>");
+  assert_bool "CABOL Boolean lowering never emits upstream Bool v3type"
+    (not (contains_sub plan {|"v3type": "Bool"|}))
 
 let refusal_contract_source verb =
   Printf.sprintf
@@ -2736,11 +2847,15 @@ let test_toolchain_ir_major_v9_profile _ =
    on the default v2/v8 line but is rejected in v9 mode, and the
    ledger-9.1.0.x era selection is what the compile route uses to arm it.
    This fixture tests overwide width, not non-canonical encoding: its
-   bytes are minimal for their magnitude, so the whole-magnitude minimal
-   leaf check cannot distinguish it — only the width bound rejects it.
-   (For magnitudes of at most 31 bytes the whole-magnitude minimal leaf
-   coincides with the per-byte gathered leaf, so that comparison is
-   inert at field widths; it only bites above 31 bytes.)
+   bytes are minimal for their magnitude, so no whole-magnitude leaf
+   check can distinguish it — only the width bound rejects it. (R3
+   correction of the former note, which was inverted: there is no
+   whole-magnitude comparison at ANY width now. For magnitudes of at
+   most 31 bytes such a check would be mathematically dead anyway —
+   every such magnitude is < 2^248 < r, so it could never fire — and
+   for wider atoms the 32-byte magnitude is a byte string, not a
+   scalar. The live gates are the per-chunk canonical check
+   (each <=31-byte chunk < r) and this width bound.)
    The fixtures are read from disk with zero temp-file writes, so this
    exercises the formerly broken production call site even in a
    read-only sandbox. *)
@@ -2921,28 +3036,48 @@ let test_v3_binary_authentic _ =
   in
   assert_equal ~msg:"v3 default guard is None" ~printer:hex_of_string
     guard_expected guard_actual;
-  (* All seven upstream IrType discriminants in declaration order. *)
+  (* All upstream IrType tags 0..15 in order (R1-C2): ZKIR 3.0 layout
+     0..12, appended Bool=13, Byte=14, Bytes<8>=15 followed by its u32
+     width payload (SCALE-compact 8 = 0x20). Output-count SCALE for 16
+     is 16<<2 = 0x40. *)
   let types_source =
     v3_envelope ~minor:0 ~inputs:""
       ~outputs:
-        {|"Scalar<BLS12-381>","Bytes<32>","Point<Jubjub>","Scalar<Jubjub>","Point<Secp256k1>","Base<Secp256k1>","Scalar<Secp256k1>"|}
+        {|"Scalar<BLS12-381>","Bytes<32>","Point<Jubjub>","Scalar<Jubjub>","Point<Secp256k1>","Base<Secp256k1>","Scalar<Secp256k1>","Point<Secp256r1>","Base<Secp256r1>","Scalar<Secp256r1>","Point<Curve25519>","Base<Curve25519>","Scalar<Curve25519>","Bool","Byte","Bytes<8>"|}
       ~dcc:false ~instructions:""
   in
   let types_actual = unwrap (Z.serialize_json_text types_source) in
   let types_expected =
     "midnight:ir-source[v3-generic]:"
-    ^ "\x00\x00\x1c\x00\x01\x02\x03\x04\x05\x06\x00\x00"
+    ^ "\x00\x00\x40\x00\x01\x02\x03\x04\x05\x06\x07\x08\x09\x0a\x0b\x0c\x0d\x0e\x0f\x20\x00\x00"
   in
-  assert_equal ~msg:"v3 IrType discriminants" ~printer:hex_of_string
+  assert_equal ~msg:"v3 IrType discriminants 0..15" ~printer:hex_of_string
     types_expected types_actual;
+  (* Bytes<64> alone: tag 15 + SCALE u32 width 64 (0x01 0x01). *)
+  let bytes64_source =
+    v3_envelope ~minor:0 ~inputs:"" ~outputs:{|"Bytes<64>"|}
+      ~dcc:false ~instructions:""
+  in
+  let bytes64_actual = unwrap (Z.serialize_json_text bytes64_source) in
+  let bytes64_expected =
+    "midnight:ir-source[v3-generic]:"
+    ^ "\x00\x00\x04\x0f\x01\x01\x00\x00"
+  in
+  assert_equal ~msg:"v3 Bytes<64> tag 15 + u32 width" ~printer:hex_of_string
+    bytes64_expected bytes64_actual;
   (* Fail-closed rejections. *)
   assert_v3_error ~msg:"major 3 minor 1" ~code:"unhandled-version"
     (v3_envelope ~minor:1 ~inputs:"" ~outputs:"" ~dcc:false ~instructions:"");
   assert_v3_error ~msg:"non-% input name" ~code:"operand-invalid"
     (v3_envelope ~minor:0 ~inputs:{|{"name":"in0","type":"Scalar<BLS12-381>"}|}
        ~outputs:"" ~dcc:false ~instructions:"");
+  (* Bool is a real upstream IrType (tag 13, pinned positive above);
+     genuinely unknown spellings still fail closed. *)
   assert_v3_error ~msg:"unknown IrType" ~code:"unknown-ir-type"
-    (v3_envelope ~minor:0 ~inputs:"" ~outputs:{|"Bool"|} ~dcc:false
+    (v3_envelope ~minor:0 ~inputs:"" ~outputs:{|"Bool<32>"|} ~dcc:false
+       ~instructions:"");
+  assert_v3_error ~msg:"Bytes<0> IrType" ~code:"unknown-ir-type"
+    (v3_envelope ~minor:0 ~inputs:"" ~outputs:{|"Bytes<0>"|} ~dcc:false
        ~instructions:"");
   assert_v3_error ~msg:"unknown op" ~code:"unknown-op"
     (v3_envelope ~minor:0 ~inputs:"" ~outputs:"" ~dcc:false
@@ -3463,6 +3598,39 @@ let test_wave1b_noop_encoding _ =
     (fun () -> ignore (T.encode [ T.Noop 4000000000 ]));
   assert_invalid_arg ~msg:"giant noop v9 validation refused"
     (fun () -> T.validate_transcript_for_ledger_v9 [ T.Noop 4000000000 ]);
+  (* R1-C1 exact trigger: repeated in-range noops bypassing the TOTAL
+     backstop. Arithmetic length is 65537; direct encode must refuse
+     before allocation, while a single max-size noop still encodes. *)
+  assert_equal ~msg:"repeated noop arithmetic total" 65537
+    (T.public_inputs_len [ T.Noop 65536; T.Noop 1 ]);
+  assert_invalid_arg ~msg:"repeated noop total encode refused"
+    (fun () -> ignore (T.encode [ T.Noop 65536; T.Noop 1 ]));
+  assert_invalid_arg ~msg:"repeated noop total limit refused"
+    (fun () -> T.check_public_inputs_limit [ T.Noop 65536; T.Noop 1 ]);
+  assert_equal ~msg:"single max noop encodes" 65536
+    (List.length (T.encode [ T.Noop 65536 ]));
+  (* Default replay path (no ~ledger_v9): the backend replay seam must
+     refuse the same program as not field-encodable (vocabulary
+     mismatch) instead of materializing 65537 zeros and proceeding. *)
+  let module B = Cabol_midnight.Backend in
+  let fail_row name code = name ^ ":" ^ code in
+  let _, default_failures =
+    B.replay_transcript_program_failures ~fail:fail_row ~map_name:"m"
+      (Ok [ T.Noop 65536; T.Noop 1 ])
+      ~expected_cell:None ~expected_key:None ~expected_claimed:None
+  in
+  assert_bool "default replay refuses repeated-noop total before allocation"
+    (List.exists
+       (fun failure ->
+         let suffix =
+           "official-proof-runner-replay-transcript-ops-vocabulary-mismatch"
+         in
+         String.length failure >= String.length suffix
+         && String.sub failure
+              (String.length failure - String.length suffix)
+              (String.length suffix)
+            = suffix)
+       default_failures);
   assert_invalid_arg ~msg:"noop above u32 refused"
     (fun () -> T.check_noop_count 4294967296)
 
@@ -3565,9 +3733,16 @@ let test_r13_add_subtract_overflow _ =
   assert_bool
     (Printf.sprintf "ADD max_int+1 must not wrap (got %s)" compact)
     (not (String.equal compact (string_of_int (-4611686018427387904))));
+  (* R1-C4 strengthening: the stale pre-ADD constant alone must NOT
+     satisfy this pin — only a runtime read of [ex] fed by the ADD is
+     deferred arithmetic. The plan render must show the runtime
+     ADD expression itself. *)
   assert_bool ("ADD overflow defers to runtime (got " ^ compact ^ ")")
     (wave1b_contains compact "ex"
-     || wave1b_contains compact "4611686018427387903");
+     && not (String.equal compact "4611686018427387903"));
+  let plan = Cabol_midnight.Direct_zkir_plan.render ir in
+  assert_bool "ADD overflow plan emits runtime arithmetic"
+    (wave1b_contains plan "(ex + 1)");
   (* SUBTRACT in-range negative result folds exactly like the COMPUTE
      equivalent (Z fold, no wrap): parity, not refusal. *)
   let ir =
@@ -3587,6 +3762,50 @@ let test_r13_add_subtract_overflow _ =
   in
   assert_equal ~msg:"in-range ADD folds" "42"
     (wave1b_assign_source_compact ir "why")
+
+(* R1-C4 exact trigger: ADD 1 TO NUMS(1) with NUMS(1) = 2^62-1 must
+   exit cleanly (no MIDNIGHT-ARRAY-001 hard reject), matching the
+   scalar equivalent above, via checked runtime arithmetic. *)
+let test_r13_occurs_overflow_deferred _ =
+  let ir =
+    r12_ir
+      {|    MOVE 4611686018427387903 TO NUMS(1)
+    ADD 1 TO NUMS(1)
+    COMPUTE WHY = NUMS(1) + 0|}
+  in
+  assert_equal ~msg:"OCCURS ADD overflow lowers without diagnostics" []
+    (List.map
+       (fun (d : Cabol_midnight.Midnight_ir.diagnostic) ->
+         d.Cabol_midnight.Midnight_ir.code)
+       ir.Cabol_midnight.Midnight_ir.diagnostics);
+  let compact = wave1b_assign_source_compact ir "why" in
+  assert_bool
+    (Printf.sprintf "OCCURS ADD max_int+1 must not wrap (got %s)" compact)
+    (not (String.equal compact (string_of_int (-4611686018427387904))));
+  assert_bool
+    ("OCCURS ADD overflow must not fold to the stale pre-ADD constant (got "
+     ^ compact ^ ")")
+    (not (String.equal compact "4611686018427387903"));
+  let plan = Cabol_midnight.Direct_zkir_plan.render ir in
+  assert_bool "OCCURS ADD overflow plan emits runtime arithmetic"
+    (wave1b_contains plan "+ 1");
+  assert_bool "OCCURS ADD overflow plan keeps the max_int operand"
+    (wave1b_contains plan "4611686018427387903");
+  (* SUBTRACT overflow (min_int - 1) defers the same way. *)
+  let ir =
+    r12_ir
+      {|    MOVE -4611686018427387903 TO NUMS(1)
+    SUBTRACT 2 FROM NUMS(1)
+    COMPUTE WHY = NUMS(1) + 0|}
+  in
+  assert_equal ~msg:"OCCURS SUBTRACT overflow lowers without diagnostics" []
+    (List.map
+       (fun (d : Cabol_midnight.Midnight_ir.diagnostic) ->
+         d.Cabol_midnight.Midnight_ir.code)
+       ir.Cabol_midnight.Midnight_ir.diagnostics);
+  let plan = Cabol_midnight.Direct_zkir_plan.render ir in
+  assert_bool "OCCURS SUBTRACT overflow plan emits runtime arithmetic"
+    (wave1b_contains plan "- 2")
 
 let suite =
   "midnight-zkir-v3-ledger-v9"
@@ -3646,6 +3865,7 @@ let suite =
         "r12-occurs-join" >:: test_r12_occurs_join;
         "r12-search-arm" >:: test_r12_search_arm;
         "r13-add-subtract-overflow" >:: test_r13_add_subtract_overflow;
+        "r13-occurs-overflow-deferred" >:: test_r13_occurs_overflow_deferred;
       ]
 
 let () = run_test_tt_main suite

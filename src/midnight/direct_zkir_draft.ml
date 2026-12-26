@@ -213,16 +213,20 @@ let version_row_json base_row base version =
 type version_inventory = {
   versionable : (string, int) Hashtbl.t;
   blocked : (string * string) list;
-  (* Names written in BOTH arms of the same IF (or, through nested
-     IF/EVALUATE lowering, both sides of the same branch): the plan's
-     branch-merge lowering already carries these soundly, so the 2A
-     binding refusal does not apply to them. Sequential partial IFs
-     (FU1 probe-reassign) never enter this set. *)
-  branch_merged : (string, unit) Hashtbl.t;
-  (* Distinct top-level branch constructs containing a nested write to
-     the name. Sequential partial branches (FU1: two IFs without ELSE)
-     reach >= 2; a single IF/EVALUATE (merged or seed-preserving) is 1. *)
-  branch_ancestors : (string, int) Hashtbl.t;
+  (* R1-C3 (Owner Ruling 2A, per-branch-node inventory): names with a
+     branch-write COLLISION — two branch-nested write sites at distinct
+     choice paths that no single branch node separates into alternative
+     arms, so both writes can execute sequentially onto the same
+     collapsed wire. This replaces the former global [branch_merged]
+     exemption plus top-level [branch_ancestors] count, which let a
+     merged write in one construct exempt a different partial construct
+     (merged-then-partial) and missed sequential partials nested under
+     one top-level construct. Single total IF/ELSE merges (both arms
+     are alternatives at one node), single partial writes, and
+     EVALUATE seed-preserving chains (WHEN arms are alternatives along
+     the nested else-chain, final OTHER may keep the seed) have no
+     collision and stay clean. *)
+  branch_write_collision : (string, unit) Hashtbl.t;
   active : bool;
 }
 
@@ -233,41 +237,33 @@ let bump_count table name =
 (* Walk the nested operations tree, counting top-level (depth 0) writes
    per name and branch-nested writes. Top-level map-insert targets are
    tracked separately (M2b BUG-1: they version per generation like
-   assigns); branch-nested map-insert writes count as branch writes. *)
+   assigns); branch-nested map-insert writes count as branch writes.
+   R1-C3: every branch node (an op carrying then/else kids) gets a
+   unique id, and each branch-nested write site records its choice
+   path — the [(node, arm)] decisions from the root to the write.
+   Two write sites COLLIDE when their paths are distinct yet no node
+   appears in both with different arms: nothing makes the writes
+   alternatives, so they compose sequentially onto one collapsed
+   wire. Straight-line writes at the identical path are one site
+   (the second deterministically overwrites the first within the
+   same arm segment). *)
 let collect_write_inventory operations =
   let top_writes = Hashtbl.create 32 in
   let nested_writes = Hashtbl.create 16 in
   let map_handles = Hashtbl.create 16 in
-  let branch_merged = Hashtbl.create 16 in
-  let branch_ancestor_sets : (string, (int, unit) Hashtbl.t) Hashtbl.t =
+  let next_branch_id = ref 0 in
+  let branch_write_paths : (string, (int * int) list list) Hashtbl.t =
     Hashtbl.create 16
   in
-  let note_ancestor top_index depth name =
+  let note_site depth name path =
     if depth > 0 then (
-      let set =
-        match Hashtbl.find_opt branch_ancestor_sets name with
-        | Some set -> set
-        | None ->
-            let set = Hashtbl.create 4 in
-            Hashtbl.replace branch_ancestor_sets name set;
-            set
+      let paths =
+        Hashtbl.find_opt branch_write_paths name |> Option.value ~default:[]
       in
-      Hashtbl.replace set top_index ())
+      if not (List.mem path paths) then
+        Hashtbl.replace branch_write_paths name (path :: paths))
   in
-  let rec subtree_writes op =
-    let writes = assoc_string_list "valueWrites" op in
-    let kids name = assoc_list name op in
-    writes @ List.concat_map subtree_writes (kids "then" @ kids "else")
-  in
-  let note_branch_merge op =
-    let then_writes = List.concat_map subtree_writes (assoc_list "then" op) in
-    let else_writes = List.concat_map subtree_writes (assoc_list "else" op) in
-    List.iter
-      (fun name ->
-        if List.mem name else_writes then Hashtbl.replace branch_merged name ())
-      then_writes
-  in
-  let rec walk top_index depth op =
+  let rec walk path depth op =
     let kind = Option.value (assoc_string "op" op) ~default:"" in
     let writes = assoc_string_list "valueWrites" op in
     if String.equal kind "map-insert" then
@@ -276,7 +272,7 @@ let collect_write_inventory operations =
           if depth = 0 then bump_count map_handles w
           else (
             bump_count nested_writes w;
-            note_ancestor top_index depth w))
+            note_site depth w path))
         writes
     else
       List.iter
@@ -284,26 +280,46 @@ let collect_write_inventory operations =
           if depth = 0 then bump_count top_writes w
           else (
             bump_count nested_writes w;
-            note_ancestor top_index depth w))
+            note_site depth w path))
         writes;
-    note_branch_merge op;
-    let kids name = assoc_list name op in
-    List.iter (walk top_index (depth + 1)) (kids "then" @ kids "else")
+    let then_kids = assoc_list "then" op in
+    let else_kids = assoc_list "else" op in
+    if assoc "then" op <> None || assoc "else" op <> None then (
+      incr next_branch_id;
+      let node = !next_branch_id in
+      List.iter (walk ((node, 0) :: path) (depth + 1)) then_kids;
+      List.iter (walk ((node, 1) :: path) (depth + 1)) else_kids)
   in
-  List.iteri (fun i op -> walk i 0 op) operations;
-  let branch_ancestors = Hashtbl.create 16 in
+  List.iter (walk [] 0) operations;
+  let paths_conflict p1 p2 =
+    List.exists
+      (fun (node, arm) ->
+        match List.assoc_opt node p2 with
+        | Some other_arm -> other_arm <> arm
+        | None -> false)
+      p1
+  in
+  let branch_write_collision = Hashtbl.create 16 in
   Hashtbl.iter
-    (fun name set -> Hashtbl.replace branch_ancestors name (Hashtbl.length set))
-    branch_ancestor_sets;
-  (top_writes, nested_writes, map_handles, branch_merged, branch_ancestors)
+    (fun name paths ->
+      let rec collides = function
+        | [] -> false
+        | p1 :: rest ->
+            List.exists
+              (fun p2 -> not (paths_conflict p1 p2))
+              rest
+            || collides rest
+      in
+      if collides paths then Hashtbl.replace branch_write_collision name ())
+    branch_write_paths;
+  (top_writes, nested_writes, map_handles, branch_write_collision)
 
 let storage_of_value_row value =
   Option.value (assoc_string "storage" value) ~default:""
 
 let version_inventory_of_circuit circuit values =
   let operations = assoc_list "operations" circuit in
-  let top_writes, nested_writes, map_handles, branch_merged,
-      branch_ancestors =
+  let top_writes, nested_writes, map_handles, branch_write_collision =
     collect_write_inventory operations
   in
   let public_names = Hashtbl.create 16 in
@@ -398,7 +414,7 @@ let version_inventory_of_circuit circuit values =
   let blocked_sorted =
     List.sort (fun (a, _) (b, _) -> String.compare a b) !blocked
   in
-  { versionable; blocked = blocked_sorted; branch_merged; branch_ancestors; active = false }
+  { versionable; blocked = blocked_sorted; branch_write_collision; active = false }
 
 let version_marker_json inventory =
   `Assoc
@@ -963,22 +979,25 @@ let circuit_draft_json circuit =
      writing it) would collapse onto one wire, so it makes the draft not
      ready. This is binding, not rendered-only metadata: wire-program
      partitioning, direct-ZKIR comparison (blocked-by-draft-readiness)
-     and backend readiness all gate on draftReady. The refusal is scoped
-     to partial branch-written VALUE names: names written in both arms
-     of the same branch (branch_merged) ride the shipped branch-merge
-     lowering, and other blocked reasons (ledger/public rows that
-     intentionally ride their base wire, e.g. non-working-storage) keep
-     their shipped rendered-only behavior. General branch-scoped SSA
-     muxing for the partial shapes remains the 0.9.3/0.9.4 backlog
-     item (TODO.md 2B). *)
+     and backend readiness all gate on draftReady. R1-C3: the refusal
+     is scoped per branch node — a VALUE-seeded Working name refuses
+     when its branch-nested writes COLLIDE (distinct choice paths no
+     branch node separates into alternatives; see
+     [branch_write_collision]). A merged write in one construct never
+     exempts a different partial construct, and sequential partials
+     nested under one top-level branch collide exactly like top-level
+     sequential partials. Single total IF/ELSE merges, single partial
+     writes, and EVALUATE seed-preserving chains have no collision and
+     ride the shipped branch-merge lowering; other blocked reasons
+     (ledger/public rows that intentionally ride their base wire, e.g.
+     non-working-storage) keep their shipped rendered-only behavior.
+     General branch-scoped SSA muxing for the colliding shapes remains
+     the 0.9.3/0.9.4 backlog item (TODO.md 2B). *)
   let branch_written_value_blocked =
     List.exists
       (fun (name, reason) ->
         String.equal reason "branch-write"
-        && not (Hashtbl.mem inventory.branch_merged name)
-        && (match Hashtbl.find_opt inventory.branch_ancestors name with
-            | Some ancestors -> ancestors >= 2
-            | None -> false)
+        && Hashtbl.mem inventory.branch_write_collision name
         && List.exists
              (fun value ->
                String.equal
