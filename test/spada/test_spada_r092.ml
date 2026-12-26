@@ -32,15 +32,34 @@ let bound ext closed = uC 0 [ ext; uC (if closed then 1 else 0) [] ]
 let neginf = uC 0 []
 let posinf = uC 2 []
 let interval lb ub = uC 0 [ lb; ub ]
-let full_range = interval (bound neginf true) (bound posinf true)
+let _full_range = interval (bound neginf true) (bound posinf true)
+
+let addr_pkh h = uC 0 [ uC 0 [ uB h ]; uC 1 [] ]
+
+let txinfo_ex ?(inputs = []) ?(outputs = []) ?(signatories = [])
+    ?(mint = U.Map []) ?(validity_lower = neginf)
+    ?(validity_upper = posinf) () =
+  uC 0
+    [ uL inputs; uL []; uL outputs; uI 1; mint; uL []; U.Map [];
+      interval (bound validity_lower true) (bound validity_upper true);
+      uL (List.map uB signatories); U.Map []; U.Map []; uB txid_b; U.Map [];
+      uL []; uC 1 []; uC 1 [] ]
 
 let txinfo ~inputs ~outputs =
-  uC 0
-    [ uL inputs; uL []; uL outputs; uI 1; U.Map []; uL []; U.Map []; full_range;
-      uL []; U.Map []; U.Map []; uB txid_b; U.Map []; uL []; uC 1 []; uC 1 [] ]
+  txinfo_ex ~inputs ~outputs ()
+
 
 let spent_ref = uC 0 [ uB txid_b; uI 0 ]
 let scriptinfo_spending datum = uC 1 [ spent_ref; uC 0 [ datum ] ]
+
+let ctx_ex ~redeemer ~datum ~txinfo =
+  uC 0 [ txinfo; redeemer; scriptinfo_spending datum ]
+
+let ctx_minting ~redeemer ~policy =
+  uC 0
+    [ txinfo_ex ~mint:(U.Map [ (uB policy, U.Map [ (uB (Bytes.of_string "TKN"), uI 1) ]) ])
+        ~signatories:[ Bytes.make 28 '\x0a' ] ();
+      redeemer; uC 0 [ uB script_h ] ]
 
 let ctx_data ~redeemer ~datum =
   uC 0
@@ -51,6 +70,10 @@ let eval_accepts arts ~datum ~redeemer =
   Cabol_backend.Eval_reference.is_unit_success
     (Cabol_backend.Eval_reference.evaluate_validator_with_data arts
        (ctx_data ~redeemer ~datum))
+
+let eval_accepts_data arts data =
+  Cabol_backend.Eval_reference.is_unit_success
+    (Cabol_backend.Eval_reference.evaluate_validator_with_data arts data)
 
 let diag_text ds = String.concat "; " (List.map D.to_string ds)
 let opaque_datum = uC 0 []
@@ -948,8 +971,101 @@ let test_differential_corpus _ =
             (e = a && a = expected))
         inputs)
     corpus;
-  (* shipped examples: both modes compile and agree on a generic
-     context (acceptance equality, whatever the verdict) *)
+  (* shipped examples with real per-example valid & invalid
+     ScriptContext vectors: both modes must agree AND match the
+     expected accept/reject verdict (not merely agree at decode). *)
+  let check_example ~label name data expected =
+    let path = Filename.concat root ("examples/spada/" ^ name) in
+    assert_bool (label ^ ": example exists") (Sys.file_exists path);
+    let src = read_file path in
+    let erase = compile_arts ~mode:Vc.Erase_proven src in
+    let audit = compile_arts ~mode:Vc.Audit src in
+    let e = eval_accepts_data erase data and a = eval_accepts_data audit data in
+    assert_bool
+      (Printf.sprintf "%s: ZERO divergence + expected %b (erase=%b audit=%b)"
+         label expected e a)
+      (e = a && a = expected)
+  in
+  let bene = Bytes.make 28 'B' and seller = Bytes.make 28 'S'
+  and buyer = Bytes.make 28 'U' and bidder = Bytes.make 28 'D' in
+  (* vesting: beneficiary signed, validity starts after deadline *)
+  let vest_datum = uC 0 [ uB bene; uI 1000 ] in
+  check_example ~label:"vesting accept" "vesting.ada"
+    (ctx_ex ~redeemer:opaque_datum ~datum:vest_datum
+       ~txinfo:(txinfo_ex ~signatories:[ bene ]
+                  ~validity_lower:(uC 1 [ uI 2000 ]) ()))
+    true;
+  check_example ~label:"vesting unsigned rejects" "vesting.ada"
+    (ctx_ex ~redeemer:opaque_datum ~datum:vest_datum
+       ~txinfo:(txinfo_ex ~validity_lower:(uC 1 [ uI 2000 ]) ()))
+    false;
+  check_example ~label:"vesting too-early rejects" "vesting.ada"
+    (ctx_ex ~redeemer:opaque_datum ~datum:vest_datum
+       ~txinfo:(txinfo_ex ~signatories:[ bene ]
+                  ~validity_lower:(uC 1 [ uI 500 ]) ()))
+    false;
+  (* escrow: Release pays seller >= price, buyer signed *)
+  let esc_datum = uC 0 [ uB buyer; uB seller; uI 100 ] in
+  check_example ~label:"escrow Release accepts" "escrow.ada"
+    (ctx_ex ~redeemer:(uC 0 []) ~datum:esc_datum
+       ~txinfo:(txinfo_ex ~signatories:[ buyer ]
+                  ~outputs:[ txout (addr_pkh seller) 100 ] ()))
+    true;
+  check_example ~label:"escrow underpaid rejects" "escrow.ada"
+    (ctx_ex ~redeemer:(uC 0 []) ~datum:esc_datum
+       ~txinfo:(txinfo_ex ~signatories:[ buyer ]
+                  ~outputs:[ txout (addr_pkh seller) 50 ] ()))
+    false;
+  check_example ~label:"escrow Refund unsigned rejects" "escrow.ada"
+    (ctx_ex ~redeemer:(uC 1 []) ~datum:esc_datum
+       ~txinfo:(txinfo_ex
+                  ~outputs:[ txout (addr_pkh buyer) 100 ] ()))
+    false;
+  (* treasury: Release with 0 bps pays full pot to seller *)
+  let fee_tgt = Bytes.make 28 'F' in
+  let treas_datum = uC 0 [ uI 100; uB fee_tgt; uB seller ] in
+  check_example ~label:"treasury Release accepts" "treasury_split.ada"
+    (ctx_ex ~redeemer:(uC 0 [ uI 0 ]) ~datum:treas_datum
+       ~txinfo:(txinfo_ex ~signatories:[ seller ]
+                  ~outputs:[ txout (addr_pkh seller) 100 ] ()))
+    true;
+  check_example ~label:"treasury Refund unsigned rejects"
+    "treasury_split.ada"
+    (ctx_ex ~redeemer:(uC 1 [ uI 2000 ]) ~datum:treas_datum
+       ~txinfo:(txinfo_ex ~validity_lower:(uC 1 [ uI 3000 ]) ()))
+    false;
+  (* auction Close: seller paid top amount + token paid to bidder *)
+  let pol = Bytes.make 28 'P' in
+  let tok = Bytes.of_string "TKN" in
+  let auc_top = uC 0 [ uC 0 [ uB bidder; uI 50 ] ] in
+  let auc_datum =
+    uC 0 [ uB seller; uB pol; uB tok; uI 10; uI 1000; auc_top ] in
+  let tok_val amt =
+    U.Map [ (uB pol, U.Map [ (uB tok, uI amt) ]) ] in
+  let pay_out addr lovelace assets =
+    ignore lovelace; ignore assets; txout addr lovelace in
+  ignore pay_out;
+  let bidder_out =
+    uC 0 [ addr_pkh bidder;
+           U.Map [ (uB Bytes.empty,
+                      U.Map [ (uB Bytes.empty, uI 1) ]);
+                   (uB pol, U.Map [ (uB tok, uI 1) ]) ];
+           uC 0 []; uC 1 [] ] in
+  check_example ~label:"auction Close accepts" "auction.ada"
+    (ctx_ex ~redeemer:(uC 1 []) ~datum:auc_datum
+       ~txinfo:(txinfo_ex ~signatories:[ seller ]
+                  ~validity_lower:(uC 1 [ uI 2000 ])
+                  ~outputs:[ txout (addr_pkh seller) 50; bidder_out ] ()))
+    true;
+  ignore tok_val;
+  (* mint policy: owner signed, one TKN minted under own policy *)
+  check_example ~label:"mint_policy accepts" "mint_policy.ada"
+    (ctx_minting ~redeemer:opaque_datum ~policy:script_h)
+    true;
+  check_example ~label:"mint_policy wrong-policy rejects" "mint_policy.ada"
+    (ctx_minting ~redeemer:opaque_datum ~policy:(Bytes.make 28 'X'))
+    false;
+  (* remaining shipped examples: several generic contexts, modes agree *)
   List.iter
     (fun name ->
       let path = Filename.concat root ("examples/spada/" ^ name) in
@@ -957,11 +1073,14 @@ let test_differential_corpus _ =
         let src = read_file path in
         let erase = compile_arts ~mode:Vc.Erase_proven src in
         let audit = compile_arts ~mode:Vc.Audit src in
-        let datum = opaque_datum and redeemer = uI 0 in
-        assert_bool
-          (name ^ ": erase/audit agree on generic context")
-          (eval_accepts erase ~datum ~redeemer
-           = eval_accepts audit ~datum ~redeemer)
+        List.iter
+          (fun (datum, redeemer) ->
+            let data = ctx_data ~redeemer ~datum in
+            assert_bool
+              (name ^ ": erase/audit agree on generic context")
+              (eval_accepts_data erase data = eval_accepts_data audit data))
+          [ (opaque_datum, uI 0); (uC 0 [ uI 0; uI 0 ], uC 0 []);
+            (uC 0 [], uC 1 []) ]
       end)
     [ "vesting.ada"; "escrow.ada"; "mint_policy.ada"; "treasury_split.ada";
       "payout_invariants.ada"; "auction.ada" ]
