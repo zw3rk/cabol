@@ -743,7 +743,7 @@ let run_cli args =
 let test_cli _ =
   let (code, text) = run_cli [ "--version" ] in
   assert_equal ~msg:"--version exit" 0 code;
-  assert_bool "--version text" (includes text "linada 0.9.2");
+  assert_bool "--version text" (includes text "linada 0.9.3");
   let (code, _) =
     run_cli [ "check"; example_path "escrow.lina" ]
   in

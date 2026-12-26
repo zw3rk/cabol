@@ -80,7 +80,7 @@ let resolve_check_policy check_cli =
   (policy, cabol_checks)
 
 let version_string =
-  Printf.sprintf "karda %s (language_id=%s)" "0.9.2"
+  Printf.sprintf "karda %s (language_id=%s)" "0.9.3"
     Karda.language_id
 
 let usage () =

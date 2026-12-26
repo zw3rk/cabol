@@ -1,5 +1,13 @@
 # CABOL VSCode Extension Changelog
 
+## [0.9.3] - 2026-12-26
+
+### Fixed
+- Round-4 remediation release (`f66778459` → `4b8e96f74`): SPADA `Erase_proven` hardening (R1-A1..A8); uplC v2 typed folding (R1-B1..B7) with PureDOOM, Quake III, and Descent I game-engine milestones; Midnight v3/ledger-v9 reconciliation (R1-C1..C4) plus CIP-57/CIP-171 fixes; Obj-uplC (R1-D1..D6), LSP single document store, DAP, CardaLog, and Karda fixes; and `ctf-05` Option A `OCCURS 2` `[ada, NFT]` safety proof and replay.
+
+### Added
+- Direct-to-UPLC `uplcxx` C++17 frontend compiling to `uplcrane-v2` (Red Alert `ra_gap_01..23` differential pins).
+
 ## [0.9.2] - 2026-12-26
 
 ### Fixed

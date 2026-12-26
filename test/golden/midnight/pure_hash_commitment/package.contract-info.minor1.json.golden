@@ -4,7 +4,7 @@
   "contractName": "PURE-HASH-COMMITMENT",
   "compiler": {
     "name": "CABOL",
-    "version": "cabol-0.9.2",
+    "version": "cabol-0.9.3",
     "midnightBackendMode": "official-direct-zkir",
     "irMinorVersion": 1
   },

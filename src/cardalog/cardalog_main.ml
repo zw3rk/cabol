@@ -11,7 +11,7 @@ module Test_cli = Cabol_testing.Test_cli
 module Test_spec = Cabol_testing.Test_spec
 
 let version_string =
-  Printf.sprintf "cardalog %s (language_id=%s)" "0.9.2"
+  Printf.sprintf "cardalog %s (language_id=%s)" "0.9.3"
     Cabol_cardalog.Cardalog.language_id
 
 let usage () =

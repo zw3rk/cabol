@@ -3,7 +3,7 @@
 open Cabol_backend
 
 let language_id = "uplcxx"
-let language_version = "0.9.2"
+let language_version = "0.9.3"
 
 let freestanding_include_dir () =
   let exe_dir = Filename.dirname Sys.executable_name in

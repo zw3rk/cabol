@@ -59,7 +59,7 @@ npm install
 npm run compile
 ```
 
-Either install the prebuilt `cabol-vscode-0.9.2.vsix` or press F5 in
+Either install the prebuilt `cabol-vscode-0.9.3.vsix` or press F5 in
 VSCode to launch a dev instance.
 
 ### Emacs (lsp-mode)

@@ -229,16 +229,16 @@ verify-midnight-product: ## Run serial unit/install/compatibility gates; live ne
 	@timeout --kill-after=30s $(MIDNIGHT_BUILD_TIMEOUT_SECONDS) $(MAKE) --no-print-directory test-midnight-unlowered-guard
 	@timeout --kill-after=30s $(MIDNIGHT_BUILD_TIMEOUT_SECONDS) $(MAKE) --no-print-directory test-property-midnight
 
-##@ Release packaging (v0.9.2)
+##@ Release packaging (v0.9.3)
 .PHONY: package-release package-release-check package-vscode
 
 package-release: ## Build portable static release tarball + SHA256SUMS.txt into dist/
-	@timeout --kill-after=30s 1800 bash scripts/package_release.sh --version 0.9.2 --out-dir dist
+	@timeout --kill-after=30s 1800 bash scripts/package_release.sh --version 0.9.3 --out-dir dist
 
 package-release-check: ## Build tarball, extract clean, verify linkage/checksums/version on every binary
-	@timeout --kill-after=30s 1800 bash scripts/package_release.sh --version 0.9.2 --out-dir dist --check
+	@timeout --kill-after=30s 1800 bash scripts/package_release.sh --version 0.9.3 --out-dir dist --check
 
-package-vscode: ## Validate VS Code extension (0.9.2) and build .vsix into dist/
+package-vscode: ## Validate VS Code extension (0.9.3) and build .vsix into dist/
 	@timeout --kill-after=30s 600 python3 scripts/verify_vscode_ext.py --build-vsix --out-dir dist
 
 # Default target

@@ -13,7 +13,7 @@
 # binaries, and every binary's version entry point is invoked.
 set -euo pipefail
 
-VERSION="0.9.2"
+VERSION="0.9.3"
 OUT_DIR="dist"
 CHECK=0
 BINARIES="cabol pascard adabasic cardalog karda cardaql uplcc spada forthano lamada linada adatalk objuplc cabol-dap"
@@ -23,7 +23,7 @@ usage() {
 Usage: scripts/package_release.sh [--version VERSION] [--out-dir DIR] [--check]
 
 Options:
-  --version VERSION   Release version (default: 0.9.2)
+  --version VERSION   Release version (default: 0.9.3)
   --out-dir DIR       Output directory for tarball + SHA256SUMS.txt (default: dist)
   --check             After building, extract the tarball to a clean temp dir,
                       verify SHA256SUMS.txt and static linkage, and run the

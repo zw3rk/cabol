@@ -1,3 +1,65 @@
+# Release notes — v0.9.3 (current)
+
+> Status: **current release v0.9.3** (2026-12-26). The v0.9.2 notes
+> below are kept as the historical record.
+
+v0.9.3 is the round-4 remediation release across the full
+thirteen-language family plus the Midnight target, still via the
+single `cabol` flake package (`nix build .#cabol`).
+
+Highlights:
+
+- **Round-4 remediation lanes A–D:** Lane A closes the SPADA
+  `Erase_proven` hardening items (R1-A1..A8: interval-refinement bound
+  swap, no erasure on vacuous/unreachable proofs, binder capture,
+  field-path invalidation, opaque-decode field checks) with value-level
+  differential cells and a fuzzer; Lane B fixes uplC v2 typed folding
+  (R1-B1..B7) and lands the Quake III and Descent I game-engine
+  milestones (GAP-07..09, D2 #16/#17/#18); Lane C reconciles Midnight
+  v3 / ledger-v9 (R1-C1..C4: Noop total-size preflight, upstream
+  IrType vocabulary incl. `Bool`/`Byte`/non-32 `Bytes<n>`, ruling-2A
+  partial-write inventory, OCCURS arithmetic deferral) plus R2
+  Midnight/CIP-57 and R3 dead-check/CIP-171 fixes; Lane D fixes
+  Obj-uplC R1-D1..D6, the R2 LSP single document store / DAP /
+  CardaLog / Karda / tooling items, and R3 hygiene.
+- **New direct-to-UPLC `uplcxx` C++17 frontend:** compiles C++17 to
+  `uplcrane-v2` UPLC directly (multi-TU class registry, qualified
+  bases, templated code), with Red Alert `ra_gap_01..23` and OpenTTD
+  conformance tiers bit-identical on uplcrane and a 41-test
+  differential suite.
+- **uplC v2 game-engine support:** PureDOOM continues natively, with
+  the Quake III and Descent I milestones and the GAP-07..09 /
+  D2-polish compiler passes above.
+- **`ctf-05` Option A `OCCURS 2` safety proof:** the shared-sale
+  fixture now allows `OCCURS 2 TIMES` so a real `[ada, NFT]` sale
+  output is accepted (one token per policy still suffices). The
+  safety invariant was genuinely re-run: fresh 24/24 falsification,
+  standard axioms only, with `pluc` / `Eval_reference` replay of the
+  `[ada, NFT]` acceptance pinned in `blaster_theorem_occurs`; fixed
+  safety remains 7/7 and generator identity 24/24 (ctf-05 pin only).
+  The universal-proof attempt for ctf-05 timed out at the 3600 s cap
+  and its row remains honestly open: Blaster product closure stays
+  **15/24** — no new product closure is claimed.
+- **Tooling/packaging at `0.9.3`:** VS Code extension, Homebrew
+  formula, release tarball (`cabol-0.9.3-<os>-<arch>.tar.gz`), nix
+  `cabol`/`cabol-static`, and every CLI `--version` banner + LSP
+  server version and the CIP-171 `default_compiler_version`
+  (`cabol-0.9.3`) bumped to `0.9.3`. The browser WASM bundle was
+  rebuilt for verification (`src/wasm/test_worker.mjs` PASS) and
+  `verify_site.py` reports `122/122` PASS (exact count observed
+  with the bundle built).
+- **v0.9.3 fold-in fixes (R1-D2/R1-D3):** GNU/BSD `stat` detection in
+  the crypto WASM build (no concatenated uid output on Linux);
+  `frontend_cli` compile failures preserve the actual
+  `Direct_lifecycle` error code/detail instead of a bare generic
+  `ENVIRONMENT`, with collected diagnostics in JSON `warnings` on
+  the error branch too; the SIGALRM frontend test now exercises a
+  real `--timeout 1` deadline and the post-commit publication seam;
+  the ctf-05 `pluc` parity check in `blaster_theorem_occurs` skips
+  gracefully when `pluc` is absent (`Eval_reference` unconditional).
+
+---
+
 # Release notes — v0.9.2 (current)
 
 > Status: **current release v0.9.2** (2026-12-26). The v0.1.0 notes
@@ -33,8 +95,9 @@ Highlights:
   (`_build/default/src/wasm/cabol_browser_worker.bc.js`, untracked
   build output), and every CLI `--version` banner + LSP server
   version bumped to `0.9.2`. Blaster generator identity `24/24`
-  byte-for-byte; `verify_site.py` `118/118` PASS (verified with the
-  bundle built; rebuild via `make verify-site`).
+  byte-for-byte; `verify_site.py` `122/122` PASS (verified with the
+  bundle built; rebuild via `make verify-site`; correcting the
+  stale `118/118` miscount).
 
 ---
 

@@ -9,7 +9,7 @@ let
   licenseFile =
     if builtins.pathExists ../LICENSE then [ ../LICENSE ] else [ ];
 in
-pkgs.runCommand "cabol-release-tarball-0.9.2" { } ''
+pkgs.runCommand "cabol-release-tarball-0.9.3" { } ''
   mkdir -p staging/bin
   cp ${cabolStatic}/bin/cabol staging/bin/
   cp ${cabolStatic}/bin/pascard staging/bin/

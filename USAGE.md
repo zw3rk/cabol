@@ -3,7 +3,7 @@
 > **Deployment**: For Midnight installed CLI and Cardano UPLC deployment
 > workflows, see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
-## Release packaging (0.9.2)
+## Release packaging (0.9.3)
 
 Portable static release binaries (cabol, pascard, adabasic, cardalog,
 karda, cardaql, uplcc, spada, forthano, lamada, linada, adatalk, objuplc,
@@ -12,9 +12,9 @@ cabol-dap — fourteen binaries) are built hermetically from `.#cabol-static`
 `/usr/lib` system libraries, Linux binaries are fully static):
 
 ```bash
-make package-release        # dist/cabol-0.9.2-<os>-<arch>.tar.gz + dist/SHA256SUMS.txt
+make package-release        # dist/cabol-0.9.3-<os>-<arch>.tar.gz + dist/SHA256SUMS.txt
 make package-release-check  # also extracts clean, re-verifies checksums/linkage, runs --version on every binary
-make package-vscode         # validates editors/vscode at 0.9.2 and builds dist/cabol-vscode-0.9.2.vsix
+make package-vscode         # validates editors/vscode at 0.9.3 and builds dist/cabol-vscode-0.9.3.vsix
 ```
 
 `dist/` is gitignored. Direct entry points:
@@ -396,7 +396,7 @@ accepts `--map-output MAP` as the explicit spelling of the source-map path.
 
 ### Thirteen-language editor support (LSP + debugger)
 
-The VS Code extension (`editors/vscode/`, version `0.9.2`) registers all
+The VS Code extension (`editors/vscode/`, version `0.9.3`) registers all
 thirteen languages
 (`.cabol`, `.pascard`, `.abas`, `.clog`, `.karda`, `.upql`, `.upc`, `.ada`, `.4th`, `.lama`, `.lina`, `.atalk`, `.m` — Obj-uplC, matched by first line) with grammars and
 the unified `cabol-lsp` server (diagnostics, hover, symbols,

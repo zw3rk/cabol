@@ -1627,7 +1627,7 @@ let version_test =
     let status, out = run_capture 10.0 [| uplcxx_exe; "--version" |] in
     assert_bool "version exit" (exit_code_ok status);
     assert_bool "version text"
-      (contains out "uplcxx 0.9.2 (language_id=uplcxx)"))
+      (contains out "uplcxx 0.9.3 (language_id=uplcxx)"))
 
 
 let mixed_tu_test =

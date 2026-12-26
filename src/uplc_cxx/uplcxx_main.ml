@@ -207,12 +207,12 @@ let run () =
   match Array.to_list Sys.argv with
   | [_] | [_; "help"] | [_; "--help"] | [_; "-h"] -> usage (); 0
   | [_; "version"] | [_; "--version"] ->
-      print_endline (C.version_banner ~tool:"uplcxx" ~version:"0.9.2" ~language_id:"uplcxx"); 0
+      print_endline (C.version_banner ~tool:"uplcxx" ~version:"0.9.3" ~language_id:"uplcxx"); 0
   | _ :: "compile" :: args ->
       if args = [ "--help" ] || args = [ "-h" ] then (usage (); 0)
       else compile_command (parse_args args)
   | _ :: ("--version" :: _) ->
-      print_endline (C.version_banner ~tool:"uplcxx" ~version:"0.9.2" ~language_id:"uplcxx"); 0
+      print_endline (C.version_banner ~tool:"uplcxx" ~version:"0.9.3" ~language_id:"uplcxx"); 0
   | _ :: ("--help" :: _) | _ :: ("-h" :: _) -> usage (); 0
   | _ :: cmd :: _ -> raise (Usage ("unknown command " ^ cmd))
   | [] -> 2

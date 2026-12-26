@@ -421,7 +421,7 @@ let main () =
   | _ :: "test" :: rest -> test_command rest
   | _ :: "blaster" :: rest -> blaster_command rest
   | _ :: ("version" | "--version" | "-v") :: _ ->
-      print_endline "lamada 0.9.2 (language_id=lamada)";
+      print_endline "lamada 0.9.3 (language_id=lamada)";
       0
   | _ :: ("help" | "--help" | "-h") :: _ -> usage (); 0
   | _ -> usage (); 2

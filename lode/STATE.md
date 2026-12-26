@@ -10,6 +10,48 @@
 > `lode/GAPS.md` / `lode/DEBT.md` track open items; family readiness lives
 > in `lode/language-family/LANGUAGE-READINESS.md`.
 
+## v0.9.3 — round-4 remediation release (2026-12-26)
+
+- **Lanes A–D + ctf-05 (`f66778459`..`4b8e96f74`):** Lane A SPADA
+  `Erase_proven` hardening R1-A1..A8 (bound swap, no vacuous-proof
+  erasure, binder capture, field-path invalidation, opaque-decode
+  checks, differential fuzzer); Lane B uplC v2 typed-folding R1-B1..B7
+  + Quake III / Descent I milestones (GAP-07..09, D2 #16/#17/#18);
+  Lane C Midnight R1-C1..C4 (Noop preflight, upstream v3 IrType
+  vocabulary, ruling-2A inventory, OCCURS deferral) + R2/R3
+  Midnight/CIP-57/CIP-171; Lane D Obj-uplC R1-D1..D6 + R2
+  LSP/DAP/CardaLog/Karda/tooling + R3 hygiene. Plus the new
+  direct-to-UPLC `uplcxx` C++17 compiler (Red Alert `ra_gap_01..23`,
+  OpenTTD tiers bit-identical on uplcrane) and `ctf-05` Option A
+  `OCCURS 2` (below).
+- **ctf-05 `OCCURS 2` [ada, NFT] safety proof:** fresh 24/24 safety
+  falsification (standard axioms only) with `pluc`/`Eval_reference`
+  `[ada, NFT]` replay pinned in `blaster_theorem_occurs`; fixed
+  safety 7/7; generator identity 24/24 (ctf-05 pin only). The
+  universal-proof attempt timed out at 3600 s and the row remains
+  open — shipped Blaster product closure stays **15/24**, unchanged.
+- **Tooling/packaging at `0.9.3`:** VS Code extension `0.9.3`,
+  Homebrew formula `0.9.3`, release tarball
+  `cabol-0.9.3-<os>-<arch>.tar.gz`, nix `cabol`/`cabol-static`
+  `0.9.3`, and every CLI `--version` banner + LSP server version and
+  the CIP-171 `cabol-0.9.3` compiler version bumped to `0.9.3`. The
+  browser WASM bundle was rebuilt for verification
+  (`_build/default/src/wasm/cabol_browser_worker.bc.js` via
+  `nix develop .#wasm -c dune build --profile=browser -j 1 src/wasm/cabol_browser_worker.bc.js`;
+  `src/wasm/test_worker.mjs` PASS), and `verify_site.py` reports
+  `122/122` PASS (exact count observed with the bundle built).
+- **v0.9.3 fold-in fixes (R1-D2/R1-D3):** GNU/BSD `stat` detection in
+  `src/wasm/crypto_wasm/build.sh` (`emcache_dir_uid` never concatenates
+  GNU `--file-system` output with the uid; pinned by
+  `test_emcache_stat.sh` mocking both flavours); `frontend_cli`
+  compile failures preserve the `Direct_lifecycle` error code/detail
+  (no bare generic `ENVIRONMENT`) and carry collected diagnostics in
+  JSON `warnings` on the error branch; `test_product_sigalrm`
+  exercises a real `--timeout 1` SIGALRM deadline, the post-commit
+  publication seam, and the preserved-detail negative case;
+  `blaster_theorem_occurs` ctf-05 `pluc` parity is skip-if-absent
+  outside nix (`Eval_reference` runs unconditionally).
+
 ## v0.9.2 — round-3 remediation release (2026-12-26)
 
 - **Seven merged lanes (`9c966cfd8`..`57f55d7d8`):** Lane C uplC
@@ -36,7 +78,8 @@
   `nix develop .#wasm -c dune build --profile=browser -j 1 src/wasm/cabol_browser_worker.bc.js`),
   and every CLI `--version` banner + LSP server version bumped to
   `0.9.2`. Blaster generator identity `24/24` byte-for-byte;
-  `verify_site.py` `118/118` PASS (verified with the bundle built).
+  `verify_site.py` `122/122` PASS (verified with the bundle built;
+  correcting the stale `118/118` miscount).
 
 ## v0.9.1 — correctness release: Waves 1A–5B review fixes (2026-12-25)
 

@@ -590,7 +590,7 @@ let main () =
       List.iter print_endline (CE.cost_lines ?cpu_mem art);
       0
   | _ :: ("version" | "--version" | "-v") :: _ ->
-      print_endline "objuplc 0.9.2";
+      print_endline "objuplc 0.9.3";
       0
   | _ :: "test" :: rest -> test_command rest
   | _ :: "blaster" :: rest -> blaster_command rest

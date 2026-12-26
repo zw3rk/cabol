@@ -75890,7 +75890,7 @@ let test_midnight_js_package_emitted _ =
       assert_contains (family ^ ": compiler name is CABOL")
         {|"name": "CABOL"|} info;
       assert_contains (family ^ ": compiler version is CABOL's")
-        {|"version": "cabol-0.9.2"|} info;
+        {|"version": "cabol-0.9.3"|} info;
       assert_not_contains (family ^ ": no compactc identity") "compactc"
         (String.lowercase_ascii info);
       assert_contains (family ^ ": witnesses are dapp-provided")

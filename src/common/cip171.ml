@@ -10,7 +10,7 @@
 
 let default_constructor_id = 6
 let default_compiler = "CABOL"
-let default_compiler_version = "cabol-0.9.2"
+let default_compiler_version = "cabol-0.9.3"
 
 let is_hex c =
   match c with

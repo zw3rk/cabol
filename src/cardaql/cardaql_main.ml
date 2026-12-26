@@ -256,7 +256,7 @@ let midnight_selected args =
 
 let main () = match Array.to_list Sys.argv with
   | _ :: ("version" | "--version" | "-v") :: _ ->
-      print_endline (CC.version_banner ~tool:"cardaql" ~version:"0.9.2" ~language_id:C.language_id); 0
+      print_endline (CC.version_banner ~tool:"cardaql" ~version:"0.9.3" ~language_id:C.language_id); 0
   | _ :: ("help" | "--help" | "-h") :: _ -> usage (); 0
   | _ :: ("midnight" :: _ as args) -> run_midnight_frontend args
   | _ :: args when midnight_selected args -> run_midnight_frontend args
