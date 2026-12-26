@@ -1,0 +1,17 @@
+#pragma once
+#include <stddef.h>
+namespace std {
+struct nothrow_t { int __dummy; };
+extern const nothrow_t nothrow;
+typedef unsigned int align_val_t;
+}
+void* operator new(unsigned int);
+void* operator new(unsigned int, const std::nothrow_t&);
+void* operator new(unsigned int, void*);
+void* operator new[](unsigned int);
+void* operator new[](unsigned int, const std::nothrow_t&);
+void* operator new[](unsigned int, void*);
+void operator delete(void*);
+void operator delete[](void*);
+void operator delete(void*, unsigned int);
+void operator delete[](void*, unsigned int);
