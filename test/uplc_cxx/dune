@@ -1,6 +1,6 @@
 (tests
- (names test_uplc_cxx_diff)
- (modules test_uplc_cxx_diff)
+ (names test_uplc_cxx_diff test_uplc_cxx_conformance)
+ (modules test_uplc_cxx_diff test_uplc_cxx_conformance)
  (libraries cabol.uplc_cxx cabol.backend cabol.common cabol.uplc
             ounit2 zarith unix)
  (deps ../../src/uplc_cxx/uplcxx_main.exe)
