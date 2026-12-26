@@ -521,10 +521,16 @@ let step_out t =
   let entry_depth = depth t in
   let entry_steps = t.steps in
   let seen_diff = ref false in
+  (* R2: stop on the return transition itself — the first step where
+     frame depth drops below entry depth — WITHOUT requiring a
+     location change. When caller and callee share a source
+     location, the old [cur_loc <> entry_loc] conjunct kept running
+     past the return (overshoot). Breakpoints still use the
+     leave-then-hit discipline above. *)
   run_until t ~reason:"step" (fun t ->
       bp_hit_since_leave t entry_loc seen_diff
       || (t.steps > entry_steps && t.cur_loc <> None
-          && t.cur_loc <> entry_loc && depth t < entry_depth))
+          && depth t < entry_depth))
 
 let budget t =
   {

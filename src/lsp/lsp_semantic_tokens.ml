@@ -110,7 +110,9 @@ let is_ident_char c =
     occurrences, and emit a [(line, col, length, kind)] tuple for
     each name present in [tbl]. *)
 let scan_tokens content tbl =
-  let lines = String.split_on_char '\n' content in
+  (* R2: honor CRLF / lone-CR endings so line numbers and token
+     lengths never count a trailing CR. *)
+  let lines = Lsp_protocol.split_lines content in
   List.mapi (fun line_no line ->
     let acc = ref [] in
     let n = String.length line in

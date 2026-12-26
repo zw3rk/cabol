@@ -23,24 +23,38 @@ let apply_one_change
   match change.range with
   | None -> Some change.text  (* Full document update *)
   | Some range ->
-      let lines = String.split_on_char '\n' content in
-      let lines_array = Array.of_list lines in
+      (* R2: line splitting honors CRLF, lone LF, and lone CR; line
+         start offsets are scanned from the actual terminators
+         (CRLF counts 2 bytes), so a lone-CR document no longer
+         collapses to one line and CRLF offsets stay exact. *)
+      let lines_array = Array.of_list (Lsp_protocol.split_lines content) in
       let line_count = Array.length lines_array in
+      let line_starts =
+        let starts = Array.make line_count 0 in
+        let n = String.length content in
+        let idx = ref 0 in
+        let i = ref 0 in
+        while !i < n && !idx + 1 < line_count do
+          let c = content.[!i] in
+          if c = '\n' || c = '\r' then begin
+            if c = '\r' && !i + 1 < n && content.[!i + 1] = '\n' then incr i;
+            incr i;
+            incr idx;
+            starts.(!idx) <- !i
+          end else incr i
+        done;
+        starts
+      in
       (* Ranged-change [character] values are LSP UTF-16 code-unit
          columns, not UTF-8 byte columns: validate against the
          line's UTF-16 length and convert to bytes for splicing
          (a multi-byte character before the edit point must not
          shift the byte offset). *)
-      let strip_cr line =
-        let len = String.length line in
-        if len > 0 && line.[len - 1] = '\r' then String.sub line 0 (len - 1)
-        else line
-      in
       let valid_pos (p : Position.t) =
         p.line >= 0 && p.line < line_count
         && p.character >= 0
         && p.character
-           <= Lsp_protocol.utf16_len_of_utf8 (strip_cr lines_array.(p.line))
+           <= Lsp_protocol.utf16_len_of_utf8 lines_array.(p.line)
       in
       if not (valid_pos range.start && valid_pos range.end_) then None
       else begin
@@ -48,36 +62,21 @@ let apply_one_change
         let buffer = Buffer.create (String.length content) in
 
         (* Calculate absolute position from range *)
-        let start_offset = ref 0 in
-        let end_offset = ref 0 in
+        let offset_of (p : Position.t) =
+          line_starts.(p.line)
+          + Lsp_protocol.utf8_byte_col_of_utf16_col lines_array.(p.line)
+              p.character
+        in
+        let start_offset = offset_of range.start in
+        let end_offset = offset_of range.end_ in
 
-        Array.iteri (fun line_idx line ->
-          let line_len = String.length line + 1 in (* +1 for newline *)
-
-          if line_idx < range.start.line then
-            start_offset := !start_offset + line_len
-          else if line_idx = range.start.line then
-            start_offset :=
-              !start_offset
-              + Lsp_protocol.utf8_byte_col_of_utf16_col line
-                  range.start.character;
-
-          if line_idx < range.end_.line then
-            end_offset := !end_offset + line_len
-          else if line_idx = range.end_.line then
-            end_offset :=
-              !end_offset
-              + Lsp_protocol.utf8_byte_col_of_utf16_col line
-                  range.end_.character;
-        ) lines_array;
-
-        if !end_offset < !start_offset then None
+        if end_offset < start_offset then None
         else begin
           (* Apply the change *)
-          Buffer.add_substring buffer content 0 !start_offset;
+          Buffer.add_substring buffer content 0 start_offset;
           Buffer.add_string buffer change.text;
-          Buffer.add_substring buffer content !end_offset
-            (String.length content - !end_offset);
+          Buffer.add_substring buffer content end_offset
+            (String.length content - end_offset);
 
           Some (Buffer.contents buffer)
         end
@@ -193,10 +192,11 @@ let on_document_change state params =
 
   match Lsp_state.get_document state uri with
   | None -> None  (* Document not tracked *)
-  | Some doc when version < doc.version ->
-      (* Stale/out-of-order didChange (older than the version we
-         already hold): applying it would regress the document.
-         Keep current content and re-publish its diagnostics. *)
+  | Some doc when version <= doc.version ->
+      (* Stale/out-of-order didChange (equal-or-older than the version
+         we already hold — R2: [<=], not [<]): applying it would
+         regress (or duplicate) the document. Keep current content
+         and re-publish its diagnostics. *)
       Lsp_logger.log
         (Printf.sprintf
            "didChange for %s carried stale version %d (stored %d); \

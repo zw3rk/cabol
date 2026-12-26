@@ -89,16 +89,32 @@ let utf8_codepoint_len_at line byte_col =
   if byte_col < 0 || byte_col >= n then 1
   else snd (decode_utf8_at line byte_col)
 
+(* Split [content] into lines without terminators. All three LSP /
+   text line endings are honored: CRLF ([\\r\\n]), lone LF ([\\n]),
+   and lone CR ([\\r], classic-Mac style). A trailing terminator
+   yields a final empty line, matching [String.split_on_char '\\n']
+   on LF text. *)
+let split_lines content =
+  let n = String.length content in
+  let lines = ref [] in
+  let start = ref 0 in
+  let i = ref 0 in
+  while !i < n do
+    let c = content.[!i] in
+    if c = '\n' || c = '\r' then begin
+      lines := String.sub content !start (!i - !start) :: !lines;
+      if c = '\r' && !i + 1 < n && content.[!i + 1] = '\n' then incr i;
+      incr i;
+      start := !i
+    end else incr i
+  done;
+  List.rev (String.sub content !start (n - !start) :: !lines)
+
 let line_at content line_index =
   if line_index < 0 then ""
   else
-    match List.nth_opt (String.split_on_char '\n' content) line_index with
-    | Some line ->
-        (* Strip a trailing CR so CRLF documents convert like LF ones. *)
-        let len = String.length line in
-        if len > 0 && line.[len - 1] = '\r' then
-          String.sub line 0 (len - 1)
-        else line
+    match List.nth_opt (split_lines content) line_index with
+    | Some line -> line
     | None -> ""
 
 (* Convert CABOL AST location to LSP range *)
