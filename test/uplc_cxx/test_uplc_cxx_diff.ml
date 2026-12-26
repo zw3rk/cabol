@@ -931,10 +931,96 @@ int32_t entry_fn() {
 |});
 ]
 
+(* ---- ra_gap_01..12 + qualified member access (Wave 3) ---- *)
+
+let ra_wave3_cases = [
+  ("ra_gap01_float_double", hdr ^ {|
+typedef unsigned int u32;
+static float scale(float f){ return f*2.0f + 1.5; }
+static double dscale(double d){ return d*0.5; }
+struct FBox { float x; double y; };
+int32_t entry_fn(){ float f=2.0f; double d=dscale(3.0); FBox b; b.x=scale(f); b.y=d; return (int32_t)(b.x) + (int32_t)b.y + (b.x > 5.0f ? 100 : 0) + (f == 2.0f ? 1000:0); }
+|});
+  ("ra_gap02_block_typedef", hdr ^ {|
+typedef unsigned int u32;
+static int conv(int f){ typedef int int_a; typedef u32 u32_a; u32_a v = *(const u32_a*)(&f); return *((int_a*)(&v)); }
+int32_t entry_fn(){ int r = conv(41); { using AliasInt = int; AliasInt y = 1; r += y; } return r; }
+|});
+  ("ra_gap03_builtin_va_list", hdr ^ {|
+typedef __builtin_va_list va_list;
+int vsnprintf_decl(char*b, unsigned int n, const char*f, va_list a);
+static int hasva(va_list ap){ return ap != 0; }
+int32_t entry_fn(){ return hasva((va_list)0) ? 1 : 42; }
+|});
+  ("ra_gap04_variadic_va_arg", hdr ^ {|
+typedef __builtin_va_list va_list;
+static int sumv(int n, ...){ va_list ap; __builtin_va_start(ap, n); int s=0; for(int i=0;i<n;i++) s+=__builtin_va_arg(ap,int); __builtin_va_end(ap); return s; }
+static long long sumll(int n, ...){ va_list ap; __builtin_va_start(ap, n); long long s=0; for(int i=0;i<n;i++) s+=__builtin_va_arg(ap,long long); __builtin_va_end(ap); return s; }
+int32_t entry_fn(){ return sumv(3,10,20,12) + (sumll(2,100LL,23LL)==123 ? 1000:0) + (sumv(0)==0 ? 100:0); }
+|});
+  ("ra_gap05_crtp_base", hdr ^ {|
+template<class T> class Node { public: T* p; int kind(){ return 5; } };
+template<class T> class Holder : public Node<Holder<T>> { public: T* p2; };
+class Derived : public Node<Derived> { public: int extra; };
+int32_t entry_fn(){ Holder<int> h; h.p=0; h.p2=0; Derived d; d.extra=37; d.p=0; return d.extra + d.kind() + (h.p==0 && h.p2==0 ? 1:0); }
+|});
+  ("ra_gap06_elaborated_self_member", hdr ^ {|
+struct addrinfo { int ai_family; void* ai_addr; struct addrinfo* ai_next; };
+static int pass(struct addrinfo* a){ return a->ai_next->ai_family; }
+static struct Undeclared* g_undecl;
+int32_t entry_fn(){ struct addrinfo a; struct addrinfo b; a.ai_family=3; b.ai_family=39; a.ai_next=&b; return pass(&a) + (g_undecl==0 ? 1000:0) - 1000; }
+|});
+  ("ra_gap07_pragma_native", hdr ^ {|
+#pragma pack(push, 4)
+struct S { int a; int b; };
+#pragma pack(pop)
+int32_t entry_fn(){ S s; s.a=41; s.b=1; return s.a+s.b; }
+|});
+  ("ra_gap08_operator_by_name", hdr ^ {|
+struct R { int v; int operator()(void){ return v+1; } int operator+(int x){ return v+x; } int conv(void){ return (operator()()); } };
+int32_t entry_fn(){ R r; r.v=40; R* p=&r; return r.conv()*10 + r.operator+(2) + p->operator()() - 41; }
+|});
+  ("ra_gap09_sizeof_paren_var", hdr ^ {|
+struct S { int Get(void* b,int n){ return n; } bool Go(){ unsigned char d; return Get(&d, sizeof(d))==1; } };
+struct Tmp { int x; char c; };
+int32_t entry_fn(){ S s; unsigned char d; int arr[4]; return (s.Go()?1000:0) + (int)sizeof(d) + (int)sizeof(int) + (int)sizeof(arr) + (int)sizeof(Tmp); }
+|});
+  ("ra_gap10_typename_nested", hdr ^ {|
+template<class T> struct Idx { struct NodeElement { T v; }; NodeElement* head; NodeElement const* Search(int id) const; };
+template<class T> typename Idx<T>::NodeElement const* Idx<T>::Search(int id) const { return head; }
+int32_t entry_fn(){ Idx<int> ix; Idx<int>::NodeElement elem; elem.v=41; ix.head=&elem; typename Idx<int>::NodeElement const* p = ix.Search(0); return p->v + 1; }
+|});
+  ("ra_gap11_out_of_class_conversion", hdr ^ {|
+template<class T> struct S { T v; operator unsigned int(void) const; operator float(void) const; };
+template<class T> inline S<T>::operator unsigned int(void) const { return (unsigned int)v; }
+template<class T> inline S<T>::operator float(void) const { return (float)v; }
+struct Plain { int v; operator int(void) const; };
+inline Plain::operator int(void) const { return v; }
+int32_t entry_fn(){ S<int> s; s.v=40; Plain p; p.v=2; float f=(float)s; return (int)(unsigned int)s + (int)f + (int)p; }
+|});
+  ("ra_gap12_leading_scope", hdr ^ {|
+void* malloc(unsigned int n);
+void free(void* p);
+static int myglob = 39;
+static int addglob(int x){ return x + ::myglob; }
+namespace std { using ::malloc; using ::free; }
+int32_t entry_fn(){ ::size_t n = 3; return addglob(0) + (int32_t)n; }
+|});
+  ("ra_qualified_member_access", hdr ^ {|
+struct Base { int x; int who(){ return 1; } virtual int vwho(){ return 1; } };
+struct Mid : public Base { int y; };
+struct Derived : public Mid { int z; int who(){ return 3; } virtual int vwho2(){ return 9; } };
+struct Cell { int overlap; };
+struct Grid { Cell cells[2]; Cell& operator[](int i){ return cells[i]; } };
+struct Holder2 { Grid g; int probe(int i){ return g[i].Cell::overlap; } };
+int32_t entry_fn(){ Derived d; d.Base::x=41; d.Mid::y=0; Derived* p=&d; p->Base::x += 1; int a = d.Base::who(); Holder2 h; h.g.cells[1].overlap=7; return d.Base::x + a*100 + h.probe(1); }
+|});
+]
+
 let all_positive =
   class_cases @ raii_cases @ inheritance_cases @ core_cases
   @ operator_cases @ memory_cases @ template_cases
-  @ gap07_cases @ ternary_cases @ if_constexpr_cases
+  @ gap07_cases @ ternary_cases @ if_constexpr_cases @ ra_wave3_cases
   @ [ ("rts_320x200_benchmark", rts_source) ]
 
 let negative_cases = [
@@ -1116,10 +1202,39 @@ extern "C" uint32_t doom_guest_fb_size() { return 320 * 200 * 4; }
     assert_bool ("doom ABI uplcxx failed: " ^ out) (exit_code_ok status);
     assert_bool "doom flat missing" (Sys.file_exists flat))
 
+let pragma_cpp_test =
+  ("pragma_in_cpp_mode" >:: fun _ ->
+    match uplcrane_bin () with
+    | None -> skip_if true "uplcrane not found"
+    | Some uplcrane ->
+        let src =
+          write_temp (hdr ^ {|
+struct S {
+#pragma pack(push, 4)
+    int32_t a;
+    int32_t b;
+#pragma pack(pop)
+};
+int main() { S s; s.a = 41; s.b = 1; return s.a + s.b; }
+|}) ".cpp" in
+        let flat = src ^ ".flat" in
+        let status, out =
+          run_capture 120.0
+            [| uplcxx_exe; "compile"; "--target"; "uplcrane-v2"; "--cpp";
+               "--flat"; src; "-o"; flat |]
+        in
+        assert_bool ("--cpp #pragma compile failed: " ^ out) (exit_code_ok status);
+        let status, out =
+          run_capture 60.0 [| uplcrane; "eval"; flat; "--engine"; "fast" |]
+        in
+        assert_bool ("--cpp #pragma eval failed: " ^ out) (exit_code_ok status);
+        assert_equal ~msg:"pragma checksum" "42"
+          (trim (parse_integer_output "pragma_cpp" out)))
+
 let suite =
   "uplcxx_diff" >:::
     (positive_tests @ negative_tests
      @ [ cli_smoke_test; multi_tu_test; mixed_tu_test; doom_abi_test;
-         uplc_text_test; version_test ])
+         pragma_cpp_test; uplc_text_test; version_test ])
 
 let () = run_test_tt_main suite
