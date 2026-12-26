@@ -139,6 +139,7 @@ type field = {
   fld_access : [ `Public | `Private | `Protected ];
   fld_at : loc;
   fld_const : bool;
+  fld_bw : int option; (* bitfield width; None = ordinary member *)
 }
 
 type base_spec = { bname : qname; baccess : [ `Public | `Private | `Protected ]; bvirtual : bool }

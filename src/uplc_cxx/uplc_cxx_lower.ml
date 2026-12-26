@@ -98,6 +98,7 @@ type cfield_c = {
   cf_name : string; cf_ty : rty; cf_is_ref : bool; cf_init : expr option;
   cf_static : bool; cf_access : [ `Public | `Private | `Protected ]; cf_at : loc;
   cf_rt : rty; (* resolved (same as cf_ty after resolution) *)
+  cf_bw : int option; (* bitfield width *)
 }
 
 type cmethod_c = {
@@ -172,6 +173,7 @@ type state = {
   const_active : (string, unit) Hashtbl.t;
   globals_by_key : (string, global_c) Hashtbl.t;
   tmpl_fns : (tparam list * funcdef) list ref;
+  spec_fns : (string, (string list * funcdef) list) Hashtbl.t; (* base name -> (explicit arg spellings, def) *)
   diagnostics : D.t list ref;
   exports : string list;
   mutable init_done_name : string;
@@ -187,7 +189,7 @@ let new_state exports =
     using_ns = ref []; using_decls = ref []; static_asserts = ref [];
     lambda_ctr = 0; helper_ctr = 0;
     helpers = Hashtbl.create 32; helper_defs = Hashtbl.create 32;
-    resolved_tmpl_fns = Hashtbl.create 32; tmpl_fns = ref [];
+    resolved_tmpl_fns = Hashtbl.create 32; tmpl_fns = ref []; spec_fns = Hashtbl.create 16;
     oline_methods = Hashtbl.create 32; globals_by_key = Hashtbl.create 64;
     const_cache = Hashtbl.create 32; const_active = Hashtbl.create 16;
     lambda_cache = Hashtbl.create 32; lambda_fnptr = Hashtbl.create 16;
@@ -444,7 +446,27 @@ and resolve_named_plain st sub at q =
                                   | None ->
                                       (match enum_of (last_segment q) with
                                        | Some r -> r
-                                       | None -> fail "UPLCXX-E4004" at ("unknown type '" ^ joined ^ "'")))))))))
+                                       | None ->
+                                           (* injected-class-name: a bare
+                                              template class name inside its
+                                              own template denotes the current
+                                              instantiation *)
+                                           let tmpl =
+                                             match Hashtbl.find_opt st.tmpl_classes joined with
+                                             | Some v -> Some v
+                                             | None -> Hashtbl.find_opt st.tmpl_classes (last_segment q) in
+                                           (match tmpl with
+                                            | Some (tps, _) ->
+                                                let ctargs =
+                                                  List.map (fun tp ->
+                                                    match List.assoc_opt tp.tpname sub with
+                                                    | Some ct -> ct
+                                                    | None ->
+                                                        (match tp.tpdefault with
+                                                         | Some d -> resolve_targ st sub at d
+                                                         | None -> fail "UPLCXX-E4004" at ("unknown type '" ^ joined ^ "'"))) tps in
+                                                instantiate_template_class st sub at q ctargs
+                                            | None -> fail "UPLCXX-E4004" at ("unknown type '" ^ joined ^ "'"))))))))))
 
 and is_union_mangled st m =
   match Hashtbl.find_opt st.class_srcs m with
@@ -529,7 +551,17 @@ let rec register_tdecl st = function
            (* stash into a side table keyed by owner qual string *)
            let lst = match Hashtbl.find_opt st.oline_methods owner with Some l -> l | None -> [] in
            Hashtbl.replace st.oline_methods owner (lst @ [ fd ])
-       | None -> ())
+       | None -> ());
+      (* explicit specialization: fname like [weight_of<bool>] *)
+      (match String.index_opt fd.fname '<' with
+       | Some lt when String.ends_with ~suffix:">" fd.fname && fd.fclass = None ->
+           let base = String.sub fd.fname 0 lt in
+           let inner = String.sub fd.fname (lt + 1) (String.length fd.fname - lt - 2) in
+           let argsig =
+             if inner = "" then [] else List.map String.trim (String.split_on_char ',' inner) in
+           let lst = match Hashtbl.find_opt st.spec_fns base with Some l -> l | None -> [] in
+           Hashtbl.replace st.spec_fns base ((argsig, fd) :: lst)
+       | _ -> ())
   | TTemplateFunc (tps, fd) ->
       st.tmpl_fns := (tps, fd) :: !(st.tmpl_fns)
   | TVar (q, d) ->
@@ -617,7 +649,8 @@ and build_class st mangled cd sub =
     let rt = resolve_ty st sub f.fld_at (subst_ty sub f.fld_ty) in
     { cf_name = f.fld_name; cf_ty = rt; cf_is_ref = (match f.fld_ty with TyRef _ | TyConst (TyRef _) -> true | _ -> false);
       cf_init = (match f.fld_init with Some e -> Some (subst_expr sub e) | None -> None);
-      cf_static = f.fld_static; cf_access = f.fld_access; cf_at = f.fld_at; cf_rt = rt } in
+      cf_static = f.fld_static; cf_access = f.fld_access; cf_at = f.fld_at; cf_rt = rt;
+      cf_bw = f.fld_bw } in
   let fields = List.map conv_field own_fields_raw in
   let static_fields = List.map conv_field static_fields_raw in
   (* methods: in-class + out-of-line attached *)
@@ -750,6 +783,37 @@ let find_dtor (st : state) (mangled : string) : cmethod_c option =
   let c = get_class st mangled in
   List.find_opt (fun m -> m.cm_is_dtor) c.cl_methods
 
+(* Conversion operators are declared as [operator <type-id>]; their stored
+   fname is "operator" followed by a type spelling (alphanumeric), unlike
+   symbolic operators and operator new/delete. *)
+let is_conversion_op_name n =
+  String.starts_with ~prefix:"operator" n
+  && not (List.mem n [ "operator new"; "operator new[]"; "operator delete"; "operator delete[]" ])
+  && String.length n > 8
+  && (let c = n.[8] in (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c = '_')
+
+let is_arith_or_ptr_rty = function
+  | RInt _ | RBool | RFloat _ | REnum _ | RPtr _ | RNullptr -> true
+  | _ -> false
+
+let find_conversion_op (st : state) (am : string) (target : rty) : cmethod_c option =
+  let convs =
+    let rec go seen = function
+      | [] -> []
+      | m :: rest ->
+          if List.mem m.cm_mangled seen then go seen rest
+          else if is_conversion_op_name m.cm_fd.fname && m.cm_params = [] then m :: go (m.cm_mangled :: seen) rest
+          else go seen rest in
+    let c = get_class st am in
+    go [] (c.cl_methods @ List.concat_map (fun (bm, _, _) -> (get_class st bm).cl_methods) c.cl_bases) in
+  (match List.find_opt (fun m -> m.cm_ret = target) convs with
+   | Some m -> Some m
+   | None ->
+       (* integral/pointer conversion chain: convert, then C-cast *)
+       if is_arith_or_ptr_rty target then
+         List.find_opt (fun m -> is_arith_or_ptr_rty m.cm_ret) convs
+       else None)
+
 let is_class_rty = function RStruct _ | RUnion _ -> true | _ -> false
 let class_of_rty = function RStruct m -> Some m | RUnion m -> Some m | _ -> None
 let pointee_class = function RPtr t -> class_of_rty t | t -> class_of_rty t
@@ -799,6 +863,12 @@ and struct_layout st mangled =
       offset := max !offset sz) c.cl_fields;
     (offsets, align_up !offset (min !max_al pack), min !max_al pack)
   end else begin
+    (* own vptr precedes bases unless the primary base already carries one *)
+    if c.cl_polymorphic
+       && (match c.cl_bases with
+           | [] -> true
+           | (bm, _, _) :: _ -> not (get_class st bm).cl_polymorphic)
+    then begin ignore (place 4 4) end;
     List.iteri (fun idx (bm, bt, _) ->
       let (sz, al) = rty_size_align st bt in
       let at = place sz al in
@@ -806,13 +876,81 @@ and struct_layout st mangled =
       (* inherited field offsets = base offset + inner offset *)
       let (inner, _, _) = struct_layout st bm in
       Hashtbl.iter (fun n o -> Hashtbl.replace offsets n (at + o)) inner) c.cl_bases;
-    if c.cl_polymorphic && c.cl_bases = [] then begin ignore (place 4 4) end;
     List.iter (fun f ->
       let (sz, al) = rty_size_align st f.cf_ty in
       let at = place sz al in
       Hashtbl.replace offsets f.cf_name at) c.cl_fields;
     (offsets, align_up !offset (min !max_al pack), min !max_al pack)
   end
+
+(* Source-level object layout for [sizeof]/[alignof]: the host LP64 C++
+   model (8-byte pointers, tail-padding reuse for base subobjects), which
+   is the ABI the differential tests measure against.  Storage in the
+   generated ILP32 C keeps its own layout (see [struct_layout]); LP64
+   sizes are >= storage sizes, so allocations sized by [sizeof] are safe
+   and runtime values match a host [clang++] run bit-for-bit. *)
+let rec lp64_class_layout (st : state) (cm : string) : int * int * int =
+  (* (non-virtual size, alignment, full size) *)
+  let align_up x a = if a <= 1 then x else ((x + a - 1) / a) * a in
+  let c = get_class st cm in
+  if c.cl_is_union then begin
+    let (sz, al) =
+      List.fold_left (fun (msz, mal) f ->
+        let (s, a) = lp64_size_align st f.cf_ty in
+        (max msz s, max mal a)) (1, 1) c.cl_fields in
+    let dsize = align_up sz al in
+    (dsize, al, dsize)
+  end else begin
+    let offset = ref 0 and max_al = ref 1 in
+    let place sz al =
+      offset := align_up !offset al;
+      max_al := max !max_al al;
+      offset := !offset + sz in
+    let needs_vptr =
+      c.cl_polymorphic
+      && (match c.cl_bases with
+          | [] -> true
+          | (bm, _, _) :: _ -> not (get_class st bm).cl_polymorphic) in
+    if needs_vptr then place 8 8;
+    List.iter (fun (bm, _, _) ->
+      let (nv_b, al_b, _) = lp64_class_layout st bm in
+      place nv_b al_b) c.cl_bases;
+    let bf_ty : rty option ref = ref None in
+    let bf_left = ref 0 in
+    List.iter (fun f ->
+      match f.cf_bw with
+      | Some w ->
+          let (usz, ual) = lp64_size_align st f.cf_ty in
+          (match !bf_ty with
+           | Some t when t = f.cf_ty && w <= !bf_left -> bf_left := !bf_left - w
+           | _ ->
+               place usz ual;
+               bf_ty := Some f.cf_ty;
+               bf_left := usz * 8 - w)
+      | None ->
+          bf_ty := None; bf_left := 0;
+          let (sz, al) = lp64_size_align st f.cf_ty in
+          place sz al) c.cl_fields;
+    let nv = if !offset = 0 then 1 else !offset in
+    (nv, !max_al, align_up nv !max_al)
+  end
+
+and lp64_size_align (st : state) (rt : rty) : int * int =
+  match rt with
+  | RVoid -> (1, 1)
+  | RBool -> (1, 1)
+  | RInt (b, _) -> let s = (b + 7) / 8 in (s, if s >= 8 then 8 else s)
+  | RFloat 32 -> (4, 4)
+  | RFloat _ -> (8, 8)
+  | RPtr _ | RFn _ | RNullptr -> (8, 8)
+  | RArray (t, n) -> let (s, a) = lp64_size_align st t in (s * n, a)
+  | REnum (_, u) -> lp64_size_align st u
+  | RStruct m | RUnion m ->
+      let (_, al, dsize) = lp64_class_layout st m in
+      (dsize, al)
+
+let lp64_size_of (st : state) (rt : rty) : int = fst (lp64_size_align st rt)
+let lp64_align_of (st : state) (rt : rty) : int = snd (lp64_size_align st rt)
 
 (* ---------- constexpr evaluator ---------- *)
 
@@ -961,10 +1099,10 @@ and eval_const (st : state) (env : (string * cval) list ref) (this_obj : cval op
        | _ -> av)
   | ESizeofTy ty ->
       let rt = resolve_ty st [] e.at ty in
-      CVInt (Z.of_int (fst (rty_size_align st rt)))
+      CVInt (Z.of_int (lp64_size_of st rt))
   | EAlignofTy ty ->
       let rt = resolve_ty st [] e.at ty in
-      CVInt (Z.of_int (snd (rty_size_align st rt)))
+      CVInt (Z.of_int (lp64_align_of st rt))
   | ESizeof a ->
       (match a.e with
        | EStr s -> CVInt (Z.of_int (String.length s + 1))
@@ -1449,6 +1587,26 @@ let enum_rty_of_mangled st em =
 
 let static_mangled class_mangled fname = class_mangled ^ "__static__" ^ sanitize fname
 
+(* Resolve the owning class of a qualified name [Owner::member] to its
+   mangled class name, honoring namespaces and template arguments. *)
+let qual_owner_mangled (st : state) (sub : subst) (at : loc) (q : qname) : string option =
+  let owner_q = sub_list q 0 (max 0 (List.length q - 1)) in
+  if owner_q = [] then None
+  else (try
+          (match resolve_ty st sub at (TyNamed owner_q) with
+           | RStruct m | RUnion m -> Some m | _ -> None)
+        with Lower_error _ -> None)
+
+let qual_static_field (st : state) (sub : subst) (at : loc) (q : qname)
+    : (string * cfield_c) option =
+  match qual_owner_mangled st sub at q with
+  | None -> None
+  | Some om ->
+      let fname = last_segment q in
+      (match List.find_opt (fun f -> f.cf_name = fname) (get_class st om).cl_static_fields with
+       | Some f -> Some (om, f)
+       | None -> None)
+
 let rec resolve_name (ctx : ctx) (name : string) : name_res option =
   let st = ctx.st in
   match lookup_local ctx name with
@@ -1495,24 +1653,31 @@ let is_base_of (st : state) (derived : string) (base : string) : bool =
     List.exists (fun (bm, _, _) -> bm = base || go bm (visited @ [ cm ])) c.cl_bases in
   go derived []
 
+let class_needs_own_vptr (st : state) (cm : string) : bool =
+  let c = get_class st cm in
+  c.cl_polymorphic
+  && (match c.cl_bases with
+      | [] -> true
+      | (bm, _, _) :: _ -> not (get_class st bm).cl_polymorphic)
+
 let base_offset (st : state) (derived : string) (base : string) : int =
-  (* offset of primary-or-named base subobject; 0 for primary base *)
-  let c = get_class st derived in
-  let (offsets, _, _) = struct_layout st derived in
-  ignore offsets;
-  let rec find_offset cm target accum =
-    if cm = target then accum else
+  (* byte offset of the named base subobject within [derived] (MI-aware) *)
+  let align_up x a = if a <= 1 then x else ((x + a - 1) / a) * a in
+  let rec search cm target =
+    if cm = target then Some 0 else
     let cc = get_class st cm in
-    let (coffsets, _, _) = struct_layout st cm in
-    ignore coffsets;
-    (match cc.cl_bases with
-     | [] -> accum
-     | (bm, bt, _) :: _ ->
-         let (sz, al) = rty_size_align st bt in
-         ignore (sz, al);
-         find_offset bm target accum) in
-  ignore c;
-  find_offset derived base 0
+    let start_off = if class_needs_own_vptr st cm then 4 else 0 in
+    let rec go off = function
+      | [] -> None
+      | (bm, bt, _) :: rest ->
+          let (sz, al) = rty_size_align st bt in
+          let at = align_up off (min al 8) in
+          if bm = target then Some at
+          else (match search bm target with
+                | Some inner -> Some (at + inner)
+                | None -> go (at + sz) rest) in
+    go start_off cc.cl_bases in
+  Option.value (search derived base) ~default:0
 
 (* C type text *)
 let rec ctype_of (st : state) (rt : rty) : string =
@@ -1541,6 +1706,22 @@ let rec ctype_decl_of (st : state) (rt : rty) (name : string) : string =
   | RPtr (RFn (r, ps)) ->
       ctype_of st r ^ " (*" ^ name ^ ")(" ^ String.concat "," (List.map (ctype_of st) ps) ^ ")"
   | _ -> ctype_of st rt ^ " " ^ name
+
+(* Cast pointer text [txt] (of class [src_m]) to a [dst_rty] pointer to
+   class [dst_m], adjusting by the subobject offset in either direction. *)
+let adjust_cast_text (st : state) (dst_rty : rty) (src_m : string) (dst_m : string)
+    (txt : string) : string =
+  let plain = "(" ^ ctype_of st dst_rty ^ ")(" ^ txt ^ ")" in
+  if src_m = dst_m then plain
+  else if is_base_of st src_m dst_m then
+    let off = base_offset st src_m dst_m in
+    if off = 0 then plain
+    else "((" ^ ctype_of st dst_rty ^ ")((char*)(" ^ txt ^ ") + " ^ string_of_int off ^ "))"
+  else if is_base_of st dst_m src_m then
+    let off = base_offset st dst_m src_m in
+    if off = 0 then plain
+    else "((" ^ ctype_of st dst_rty ^ ")((char*)(" ^ txt ^ ") - " ^ string_of_int off ^ "))"
+  else plain
 
 let strip_ref_ty (ty : ty) : ty * bool =
   match ty with
@@ -1648,15 +1829,18 @@ let rec score_arg (ctx : ctx) (arg : rty) (param : rty) (is_ref : bool) : int =
     | REnum _, REnum _ -> 1
     | _, RPtr (RStruct pm) ->
         (match class_of_rty arg with
-         | Some am -> if is_base_of st am pm then 1 else 100
+         | Some am ->
+             if is_base_of st am pm then 1
+             else if find_conversion_op st am param <> None then 3
+             else 100
          | None -> 100)
     | RPtr (RStruct am), RStruct pm -> if is_base_of st am pm then 1 else 100
     | RArray (el, _), RPtr pt -> if el = pt then 1 else 100
     | RStruct am, RPtr (RFn _) -> if List.exists (fun m -> m.cm_fd.fname = "operator()") (get_class st am).cl_methods then 0 else 100
     | RStruct am, RFn _ -> if List.exists (fun m -> m.cm_fd.fname = "operator()") (get_class st am).cl_methods then 0 else 100
     | _, RVoid -> 100
-    | RStruct _, _ ->
-        (* converting constructor of depth 1 *)
+    | RStruct am0, _ ->
+        (* converting constructor of depth 1, or conversion operator *)
         (match param with
          | RStruct pm ->
              let ctors = find_ctor st pm in
@@ -1664,7 +1848,10 @@ let rec score_arg (ctx : ctx) (arg : rty) (param : rty) (is_ref : bool) : int =
                match m.cm_params with
                | [ (_, pt, _, _) ] -> score_arg ctx arg pt false < 100
                | _ -> false) ctors then 3 else 100
-         | _ -> 100)
+         | _ ->
+             if find_conversion_op st am0 param <> None then 3 else 100)
+    | RUnion am0, _ ->
+        if find_conversion_op st am0 param <> None then 3 else 100
     | _, RStruct pm ->
         let ctors = find_ctor st pm in
         if List.exists (fun m ->
@@ -1776,6 +1963,61 @@ let instantiate_template_fn (ctx : ctx) (at : loc) (tps : tparam list) (fd : fun
     fd'
   end
 
+let spelling_to_rty (st : state) (sp : string) : rty option =
+  let rec go sp =
+    if String.ends_with ~suffix:"*" sp && String.length sp > 1 then
+      (match go (String.sub sp 0 (String.length sp - 1)) with
+       | Some t -> Some (RPtr t) | None -> None)
+    else
+      match sp with
+      | "bool" -> Some RBool
+      | "void" -> Some RVoid
+      | "int8" -> Some (RInt (8, true)) | "int8u" -> Some (RInt (8, false))
+      | "int16" -> Some (RInt (16, true)) | "int16u" -> Some (RInt (16, false))
+      | "int32" -> Some (RInt (32, true)) | "int32u" -> Some (RInt (32, false))
+      | "int64" -> Some (RInt (64, true)) | "int64u" -> Some (RInt (64, false))
+      | "conv" | "auto" | "?" -> None
+      | _ ->
+          let q : qname = List.map (fun n -> (n, [])) (String.split_on_char ':' sp) in
+          (try Some (resolve_named_plain st [] dummy_loc q) with Lower_error _ -> None) in
+  go sp
+
+let find_spec_fn (ctx : ctx) (fname : string) (arg_tys : rty list) : funcdef option =
+  let st = ctx.st in
+  match Hashtbl.find_opt st.spec_fns fname with
+  | None -> None
+  | Some specs ->
+      List.find_map (fun (argsig, fd) ->
+        match List.map (spelling_to_rty st) argsig with
+        | args when List.for_all (fun o -> o <> None) args ->
+            let arg_rtys = List.map Option.get args in
+            let c = cand_of_free st fd in
+            let param_rtys =
+              List.map (fun (_, pt, is_ref) -> if is_ref then (match pt with RPtr t -> t | t -> t) else pt)
+                (List.map (fun (n, t, r, _) -> (n, t, r)) c.fc_params) in
+            if List.length param_rtys = List.length arg_tys
+               && List.for_all2 (fun p a -> p = a) param_rtys arg_tys
+               && List.length arg_rtys = List.length param_rtys then Some fd
+            else None
+        | _ -> None) specs
+
+let find_spec_fn_explicit (ctx : ctx) (fname : string) (cts : ctarg list) : funcdef option =
+  let st = ctx.st in
+  match Hashtbl.find_opt st.spec_fns fname with
+  | None -> None
+  | Some specs ->
+      let want : rty list option =
+        if List.for_all (function CTy _ -> true | CInt _ -> false) cts
+        then Some (List.map (function CTy t -> t | CInt _ -> RVoid) cts) else None in
+      (match want with
+       | None -> None
+       | Some want_rtys ->
+           List.find_map (fun (argsig, fd) ->
+             match List.map (spelling_to_rty st) argsig with
+             | args when List.for_all (fun o -> o <> None) args ->
+                 if List.map Option.get args = want_rtys then Some fd else None
+             | _ -> None) specs)
+
 (* ---------- call resolution ---------- *)
 
 type call_target =
@@ -1871,20 +2113,36 @@ let resolve_call (ctx : ctx) (at : loc) (callee : expr) (args : expr list) : cal
           | Some cm -> find_method st cm fname |> List.map (fun (m, owner) -> cand_of_method m owner)
           | None -> [] in
         let cands = method_cands @ free_cands_for ctx fname in
-        (match cands with
-         | _ :: _ ->
-             let c = pick cands fname in
-             if c.fc_owner <> None && c.fc_fd.fflags.fl_static then TCall (c, None, false)
-             else if c.fc_owner <> None then TCall (c, Some { e = EThis; at }, true)
-             else TCall (c, None, false)
-         | [] ->
-             (* template function? *)
-             let tmpl = List.find_opt (fun (_, fd) -> fd.fname = fname) !(st.tmpl_fns) in
-             (match tmpl with
-              | Some (tps, fd) ->
-                  let fd' = instantiate_template_fn ctx at tps fd None args in
-                  TCall (cand_of_free st fd', None, false)
+        (* template functions: explicit specializations win, then an
+           exact existing instantiation, then primary instantiation;
+           a merely viable earlier instantiation must not shadow these *)
+        let tmpl_opt =
+          if method_cands = [] then List.find_opt (fun (_, fd) -> fd.fname = fname) !(st.tmpl_fns)
+          else None in
+        (match tmpl_opt with
+         | Some (tps, fd) ->
+             (match find_spec_fn ctx fname arg_tys with
+              | Some spfd -> TCall (cand_of_free st spfd, None, false)
               | None ->
+                  let exact =
+                    List.find_opt (fun c ->
+                      c.fc_owner = None
+                      && List.length c.fc_params = List.length arg_tys
+                      && List.for_all2 (fun aty (_, pt, is_ref, _) -> score_arg ctx aty pt is_ref = 0)
+                           arg_tys c.fc_params) cands in
+                  (match exact with
+                   | Some c -> TCall (c, None, false)
+                   | None ->
+                       let fd' = instantiate_template_fn ctx at tps fd None args in
+                       TCall (cand_of_free st fd', None, false)))
+         | None ->
+             (match cands with
+              | _ :: _ ->
+                  let c = pick cands fname in
+                  if c.fc_owner <> None && c.fc_fd.fflags.fl_static then TCall (c, None, false)
+                  else if c.fc_owner <> None then TCall (c, Some { e = EThis; at }, true)
+                  else TCall (c, None, false)
+              | [] ->
                   (match lookup_local ctx fname with
                    | Some _ | None ->
                        if is_builtin_c fname then TBuiltinCall fname
@@ -1896,22 +2154,25 @@ let resolve_call (ctx : ctx) (at : loc) (callee : expr) (args : expr list) : cal
       let cands = free_cands_for ctx (String.concat "::" names) @ free_cands_for ctx fname in
       let owner_names = sub_list names 0 (List.length names - 1) in
       let owner_mangled = String.concat "__" owner_names in
-      let class_exists = Hashtbl.mem st.classes owner_mangled || Hashtbl.mem st.class_srcs owner_mangled in
+      let owner_q = sub_list q 0 (List.length q - 1) in
+      let owner_resolved =
+        if owner_q = [] then None
+        else (try
+                (match resolve_ty st ctx.cur_subst at (TyNamed owner_q) with
+                 | RStruct m -> Some m | RUnion m -> Some m | _ -> None)
+              with Lower_error _ -> None) in
+      let class_exists =
+        owner_resolved <> None
+        || Hashtbl.mem st.classes owner_mangled || Hashtbl.mem st.class_srcs owner_mangled in
       if class_exists then begin
-        let owner_q = List.mapi (fun i n -> if i = List.length owner_names - 1 then (n, List.assoc n (List.map (fun (x, a) -> (x, a)) q) |> (fun _ -> [])) else (n, [])) owner_names in
-        ignore owner_q;
-        let cm =
-          (* resolve template-bearing owner segment *)
-          let rt = (try resolve_ty st ctx.cur_subst at (TyNamed q) with Lower_error _ -> RStruct owner_mangled) in
-          match rt with RStruct m -> m | _ -> owner_mangled in
-        ignore cm;
-        let c = get_class st owner_mangled in
-        let mcands = List.filter (fun m -> m.cm_fd.fname = fname) c.cl_methods |> List.map (fun m -> cand_of_method m owner_mangled) in
+        let om = Option.value owner_resolved ~default:owner_mangled in
+        let c = get_class st om in
+        let mcands = List.filter (fun m -> m.cm_fd.fname = fname) c.cl_methods |> List.map (fun m -> cand_of_method m om) in
         (match mcands with
          | _ :: _ ->
              let cand = pick mcands fname in
              if cand.fc_fd.fflags.fl_static then TCall (cand, None, false)
-             else if ctx.cur_class <> None && is_base_of st (Option.get ctx.cur_class) owner_mangled then
+             else if ctx.cur_class <> None && is_base_of st (Option.get ctx.cur_class) om then
                TCall ({ cand with fc_mangled = cand.fc_mangled }, Some { e = EThis; at }, false)
              else fail "UPLCXX-E4025" at ("non-static method '" ^ fname ^ "' called without an object")
          | [] ->
@@ -1929,8 +2190,16 @@ let resolve_call (ctx : ctx) (at : loc) (callee : expr) (args : expr list) : cal
               | Some (tps, fd) ->
                   let explicit =
                     if last_args = [] then None else Some (List.map (resolve_targ_at ctx at) last_args) in
-                  let fd' = instantiate_template_fn ctx at tps fd explicit args in
-                  TCall (cand_of_free st fd', None, false)
+                  (match explicit with
+                   | Some cts ->
+                       (match find_spec_fn_explicit ctx fname cts with
+                        | Some spfd -> TCall (cand_of_free st spfd, None, false)
+                        | None ->
+                            let fd' = instantiate_template_fn ctx at tps fd explicit args in
+                            TCall (cand_of_free st fd', None, false))
+                   | None ->
+                       let fd' = instantiate_template_fn ctx at tps fd explicit args in
+                       TCall (cand_of_free st fd', None, false))
               | None ->
                   if List.length names = 1 && is_builtin_c fname then TBuiltinCall fname
                   else if List.length names = 2 && List.hd names = "std" && is_builtin_c fname then TBuiltinCall fname
@@ -1980,22 +2249,16 @@ and typeof_go (ctx : ctx) (e : expr) : rty =
       (match Hashtbl.find_opt st.enum_values (last_segment q) with
        | Some (_, em) -> enum_rty_of_mangled st em
        | None ->
-           let owner_names = sub_list names 0 (List.length names - 1) in
-           let om = String.concat "__" owner_names in
-           let fname = last_segment q in
-           if Hashtbl.mem st.classes om || Hashtbl.mem st.class_srcs om then begin
-             let c = get_class st om in
-             (match List.find_opt (fun f -> f.cf_name = fname) c.cl_static_fields with
-              | Some f -> f.cf_ty
-              | None -> raise Type_fail)
-           end else
-             (match Hashtbl.find_opt st.globals_by_key joined with
-              | Some g -> global_ty st g
-              | None ->
-                  let cands = free_cands_for ctx joined @ free_cands_for ctx fname in
-                  (match cands with
-                   | c :: _ -> RFn (c.fc_ret, List.map (fun (_, t, _, _) -> t) c.fc_params)
-                   | [] -> raise Type_fail)))
+           (match qual_static_field st ctx.cur_subst e.at q with
+            | Some (_, f) -> f.cf_ty
+            | None ->
+                (match Hashtbl.find_opt st.globals_by_key joined with
+                 | Some g -> global_ty st g
+                 | None ->
+                     let cands = free_cands_for ctx joined @ free_cands_for ctx (last_segment q) in
+                     (match cands with
+                      | c :: _ -> RFn (c.fc_ret, List.map (fun (_, t, _, _) -> t) c.fc_params)
+                      | [] -> raise Type_fail))))
   | EField (base, fname, arrow) ->
       let bt = typeof_go ctx base in
       let cm =
@@ -2136,18 +2399,40 @@ and common_arith a b =
 
 and free_or_member_operator (ctx : ctx) (aty : rty) (name : string) (bty : rty) : rty option =
   let st = ctx.st in
+  let ret_of c = if c.fc_ret_is_ref then (match c.fc_ret with RPtr t -> t | t -> t) else c.fc_ret in
+  let free_ret () =
+    let cands = free_cands_for ctx name in
+    (match pick_overload ctx dummy_loc cands [ aty; bty ] name with
+     | Some c -> Some (ret_of c)
+     | None -> None) in
   match class_of_rty aty with
   | Some cm ->
-      (match List.find_opt (fun m -> m.cm_fd.fname = name) (find_method st cm name |> List.map fst) with
-       | Some m ->
-           let c = cand_of_method m cm in
-           Some (if c.fc_ret_is_ref then (match c.fc_ret with RPtr t -> t | t -> t) else c.fc_ret)
+      let pairs = find_method st cm name in
+      let cands = List.map (fun (m, owner) -> cand_of_method m owner) pairs in
+      (match pick_overload ctx dummy_loc cands [ bty ] name with
+       | Some c -> Some (ret_of c)
        | None ->
-           let cands = free_cands_for ctx name in
-           (match List.find_opt (fun c -> List.length c.fc_params >= 1 && score_arg ctx bty (List.nth c.fc_params 1 |> (fun (_, t, _, _) -> t)) false < 100) cands with
-            | Some c -> Some (if c.fc_ret_is_ref then (match c.fc_ret with RPtr t -> t | t -> t) else c.fc_ret)
+           (match free_ret () with
+            | Some r -> Some r
+            | None ->
+                (match pairs with
+                 | (m, _) :: _ -> Some (ret_of (cand_of_method m cm))
+                 | [] -> None)))
+  | None ->
+      (match free_ret () with
+       | Some r -> Some r
+       | None ->
+           (match class_of_rty bty with
+            | Some cm ->
+                let pairs = find_method st cm name in
+                let cands = List.map (fun (m, owner) -> cand_of_method m owner) pairs in
+                (match pick_overload ctx dummy_loc cands [ aty ] name with
+                 | Some c -> Some (ret_of c)
+                 | None ->
+                     (match pairs with
+                      | (m, _) :: _ -> Some (ret_of (cand_of_method m cm))
+                      | [] -> None))
             | None -> None))
-  | None -> None
 
 let () = typeof_fwd := typeof
 
@@ -2189,6 +2474,55 @@ let vptr_text_of_ptr (st : state) (ptr_txt : string) (cm : string) : string =
 let field_access_text (st : state) (from_m : string) (owner : string) (fname : string) : string =
   let path = base_path st from_m owner in
   String.concat "" (List.map (fun b -> "." ^ b) path) ^ "." ^ fname
+
+(* On-demand synthesized copy-constructor thunk for classes with neither
+   a user copy/move constructor nor a default constructor (the
+   [CopyFrom] fallback otherwise needs default-construct-then-assign).
+   Memberwise: bases and class members use their own copy constructor
+   when one exists, else their synthesized thunk, else byte assignment. *)
+let rec synth_copy_helper (st : state) (cm : string) : string =
+  let name = cm ^ "__copyctor_synth" in
+  if Hashtbl.mem st.helper_defs name then name
+  else begin
+    Hashtbl.replace st.helper_defs name (fun () -> "");
+    let copy_cand_mangled (target : string) : string option =
+      List.find_opt (fun m ->
+        match m.cm_params with
+        | [ (_, RPtr (RStruct pm), _, _) ] -> pm = target || is_base_of st target pm
+        | [ (_, RStruct pm, _, _) ] -> pm = target
+        | _ -> false) (find_ctor st target)
+      |> Option.map (fun m -> m.cm_mangled) in
+    let c = get_class st cm in
+    let parts = ref [] in
+    List.iteri (fun i (bm, bt, _) ->
+      let off = string_of_int (base_offset st cm bm) in
+      (match copy_cand_mangled bm with
+       | Some mang ->
+           parts := !parts @ [ mang ^ "(((" ^ ctype_of st bt ^ "*)((char*)__this + " ^ off
+                              ^ "), ((" ^ ctype_of st bt ^ "*)((char*)other + " ^ off ^ "))); " ]
+       | None ->
+           let helper = synth_copy_helper st bm in
+           parts := !parts @ [ helper ^ "(((" ^ ctype_of st bt ^ "*)((char*)__this + " ^ off
+                              ^ "), ((" ^ ctype_of st bt ^ "*)((char*)other + " ^ off ^ "))); " ];
+           ignore i)) c.cl_bases;
+    List.iter (fun f ->
+      if f.cf_static || f.cf_name = "" then ()
+      else
+        (match class_of_rty f.cf_ty with
+         | Some fm ->
+             (match copy_cand_mangled fm with
+              | Some mang ->
+                  parts := !parts @ [ mang ^ "(&(__this->" ^ f.cf_name ^ "), &(other->" ^ f.cf_name ^ ")); " ]
+              | None ->
+                  let helper = synth_copy_helper st fm in
+                  parts := !parts @ [ helper ^ "(&(__this->" ^ f.cf_name ^ "), &(other->" ^ f.cf_name ^ ")); " ])
+         | None ->
+             parts := !parts @ [ "__this->" ^ f.cf_name ^ " = other->" ^ f.cf_name ^ "; " ])) c.cl_fields;
+    let body = String.concat "" !parts in
+    Hashtbl.replace st.helper_defs name (fun () ->
+      "static void " ^ name ^ "(struct " ^ cm ^ "* __this, struct " ^ cm ^ "* other) { " ^ body ^ "}");
+    name
+  end
 
 let rec expr_val (ctx : ctx) (e : expr) : string =
   let st = ctx.st in
@@ -2233,26 +2567,35 @@ let rec expr_val (ctx : ctx) (e : expr) : string =
       (match Hashtbl.find_opt st.enum_values (last_segment q) with
        | Some (z, _) -> Z.to_string z
        | None ->
-           let owner_names = sub_list names 0 (List.length names - 1) in
-           let om = String.concat "__" owner_names in
-           let fname = last_segment q in
-           if Hashtbl.mem st.classes om || Hashtbl.mem st.class_srcs om then
-             static_mangled om fname
-           else
-             (match Hashtbl.find_opt st.globals_by_key joined with
-              | Some g -> g.g_mangled
-              | None ->
-                  let cands = free_cands_for ctx joined @ free_cands_for ctx fname in
-                  (match cands with c :: _ -> c.fc_mangled | [] -> fail "UPLCXX-E4041" e.at ("unknown qualified name '" ^ joined ^ "'"))))
+           (match qual_static_field st ctx.cur_subst e.at q with
+            | Some (om, _) -> static_mangled om (last_segment q)
+            | None ->
+                (match Hashtbl.find_opt st.globals_by_key joined with
+                 | Some g ->
+                     (match qual_owner_mangled st ctx.cur_subst e.at q with
+                      | Some om when Hashtbl.mem st.static_defs (static_mangled om (last_segment q)) ->
+                          static_mangled om (last_segment q)
+                      | _ -> g.g_mangled)
+                 | None ->
+                     let cands = free_cands_for ctx joined @ free_cands_for ctx (last_segment q) in
+                     (match cands with c :: _ -> c.fc_mangled | [] -> fail "UPLCXX-E4041" e.at ("unknown qualified name '" ^ joined ^ "'")))))
   | ECall _ -> lower_call ctx e
   | EIncDec _ -> lower_incdec ctx e
   | EField _ | EIndex _ | EUnary ("*", _) ->
-      let addr, _ty = expr_addr ctx e in
-      "(*(" ^ addr ^ "))"
+      (match bitfield_field_of ctx e with
+       | Some _ ->
+           (match direct_lvalue_text ctx e with
+            | Some t -> t
+            | None ->
+                let addr, _ty = expr_addr ctx e in
+                "(*(" ^ addr ^ "))")
+       | None ->
+           let addr, _ty = expr_addr ctx e in
+           "(*(" ^ addr ^ "))")
   | EUnary (op, a) ->
       (match op with
        | "&" -> fst (expr_addr ctx a)
-       | "!" -> "(!(" ^ expr_val ctx a ^ "))"
+       | "!" -> "(!(" ^ truthy_text ctx a ^ "))"
        | "nullptr" -> "0"
        | "-" | "+" | "~" ->
            let at' = !typeof_fwd ctx a in
@@ -2274,7 +2617,7 @@ let rec expr_val (ctx : ctx) (e : expr) : string =
         let tmp = materialize ctx e in
         tmp
       end else begin
-        let ct = expr_val ctx c and at = expr_val ctx a and bt = expr_val ctx b in
+        let ct = truthy_text ctx c and at = expr_val ctx a and bt = expr_val ctx b in
         "((" ^ ct ^ ") ? (" ^ at ^ ") : (" ^ bt ^ "))"
       end
   | EAssign (op, lhs, rhs) -> lower_assign ctx e.at op lhs rhs
@@ -2282,16 +2625,16 @@ let rec expr_val (ctx : ctx) (e : expr) : string =
   | ECppCast (kind, ty, a) -> lower_cast ctx kind ty a e.at
   | ESizeofTy ty ->
       let rt = resolve_ty st ctx.cur_subst e.at (fst (strip_ref_ty ty)) in
-      "(sizeof(" ^ full_ctype st rt ^ "))"
+      "(" ^ string_of_int (lp64_size_of st rt) ^ ")"
   | ESizeof a ->
       (match a.e with
        | EStr s -> "(" ^ string_of_int (String.length s + 1) ^ ")"
        | _ ->
            let rt = !typeof_fwd ctx a in
-           "(sizeof(" ^ full_ctype st rt ^ "))")
+           "(" ^ string_of_int (lp64_size_of st rt) ^ ")")
   | EAlignofTy ty ->
       let rt = resolve_ty st ctx.cur_subst e.at (fst (strip_ref_ty ty)) in
-      "(" ^ string_of_int (snd (rty_size_align st rt)) ^ ")"
+      "(" ^ string_of_int (lp64_align_of st rt) ^ ")"
   | EOffsetof (ty, fname) ->
       let rt = resolve_ty st ctx.cur_subst e.at ty in
       (match rt with
@@ -2412,9 +2755,17 @@ and expr_addr (ctx : ctx) (e : expr) : string * rty =
                 end
             | None -> fail "UPLCXX-E4054" e.at "subscript on class without operator[]")
        | RArray (el, _) ->
-           let (baddr, _) = expr_addr ctx base in
            let iv = expr_val ctx idx in
-           ("((" ^ ctype_of st (RPtr el) ^ ")(" ^ baddr ^ ") + (" ^ iv ^ "))", el)
+           (match el with
+            | RFn _ | RPtr (RFn _) ->
+                (* the backend C parser rejects casts to function-pointer
+                   types here; the decayed array name already denotes
+                   a pointer to the first element *)
+                let bv = expr_val ctx base in
+                ("((" ^ bv ^ ") + (" ^ iv ^ "))", el)
+            | _ ->
+                let (baddr, _) = expr_addr ctx base in
+                ("((" ^ ctype_of st (RPtr el) ^ ")(" ^ baddr ^ ") + (" ^ iv ^ "))", el))
        | RPtr el ->
            let bv = expr_val ctx base in
            let iv = expr_val ctx idx in
@@ -2462,10 +2813,102 @@ and expr_addr (ctx : ctx) (e : expr) : string * rty =
       let tmp = materialize ctx e in
       let rt = !typeof_fwd ctx e in
       ("(&" ^ tmp ^ ")", rt)
+  | EQual q ->
+      (match qual_static_field st ctx.cur_subst e.at q with
+       | Some (om, f) -> ("(&" ^ static_mangled om f.cf_name ^ ")", f.cf_ty)
+       | None ->
+           (match Hashtbl.find_opt st.globals_by_key (String.concat "::" (List.map fst q)) with
+            | Some g ->
+                let gt = global_ty st g in
+                (match qual_owner_mangled st ctx.cur_subst e.at q with
+                 | Some om when Hashtbl.mem st.static_defs (static_mangled om (last_segment q)) ->
+                     ("(&" ^ static_mangled om (last_segment q) ^ ")", gt)
+                 | _ ->
+                     (match gt with
+                      | RArray _ -> ("(&" ^ g.g_mangled ^ "[0])", gt)
+                      | _ -> ("(&" ^ g.g_mangled ^ ")", gt)))
+            | None -> fail "UPLCXX-E4050" e.at ("'" ^ String.concat "::" (List.map fst q) ^ "' is not an lvalue")))
   | _ ->
       let tmp = materialize ctx e in
       let rt = (try !typeof_fwd ctx e with _ -> RInt (32, true)) in
       ("(&" ^ tmp ^ ")", rt)
+
+and direct_lvalue_text (ctx : ctx) (e : expr) : string option =
+  (* C lvalue text for a field/variable chain, without taking any address
+     (required for bitfields, whose address cannot be taken) *)
+  let st = ctx.st in
+  match e.e with
+  | EName name ->
+      (match resolve_name ctx name with
+       | Some (NLocal v) ->
+           Some (if v.vi_is_ref then "(*" ^ v.vi_name ^ ")" else v.vi_name)
+       | Some (NField (f, owner, _)) ->
+           check_access ctx e.at owner f.cf_access f.cf_name;
+           let from_m = Option.value ctx.cur_class ~default:owner in
+           let this_txt =
+             match ctx.this_override with Some (txt, _) -> txt | None -> "__this" in
+           Some ("(" ^ this_txt ^ "->"
+                 ^ String.concat "" (List.map (fun b -> b ^ ".") (base_path st from_m owner))
+                 ^ f.cf_name ^ ")")
+       | Some (NStaticField (_, owner)) -> Some (static_mangled owner name)
+       | Some (NGlobal g) -> Some g.g_mangled
+       | _ -> None)
+  | EField (base, fname, arrow) ->
+      let bt = (try !typeof_fwd ctx base with _ -> RVoid) in
+      let cm =
+        if arrow then pointee_class bt
+        else (match bt with RPtr _ -> pointee_class bt | _ -> class_of_rty bt) in
+      (match cm with
+       | None -> None
+       | Some cm ->
+           (match find_field st cm fname with
+            | None -> None
+            | Some (f, owner, _) ->
+                check_access ctx e.at owner f.cf_access fname;
+                let path = base_path st cm owner in
+                let access =
+                  String.concat "" (List.map (fun b -> b ^ ".") path) ^ f.cf_name in
+                if arrow || (match base.e with EThis -> true | _ -> false) then
+                  (match direct_lvalue_text ctx base with
+                   | Some bt_txt -> Some ("(" ^ bt_txt ^ "->" ^ access ^ ")")
+                   | None -> None)
+                else
+                  (match direct_lvalue_text ctx base with
+                   | Some bt_txt -> Some ("(" ^ bt_txt ^ "." ^ access ^ ")")
+                   | None -> None)))
+  | EIndex (base, idx) ->
+      let bt = (try !typeof_fwd ctx base with _ -> RVoid) in
+      (match bt with
+       | RArray _ ->
+           (match direct_lvalue_text ctx base with
+            | Some bt_txt -> Some ("(" ^ bt_txt ^ "[" ^ expr_val ctx idx ^ "])")
+            | None -> None)
+       | RPtr _ ->
+           Some ("((" ^ expr_val ctx base ^ ")[" ^ expr_val ctx idx ^ "])")
+       | _ -> None)
+  | EUnary ("*", a) -> Some ("(*(" ^ expr_val ctx a ^ "))")
+  | EThis -> Some "__this"
+  | _ -> None
+
+and bitfield_field_of (ctx : ctx) (e : expr) : cfield_c option =
+  let st = ctx.st in
+  match e.e with
+  | EField (base, fname, arrow) ->
+      let bt = (try !typeof_fwd ctx base with _ -> RVoid) in
+      let cm =
+        if arrow then pointee_class bt
+        else (match bt with RPtr _ -> pointee_class bt | _ -> class_of_rty bt) in
+      (match cm with
+       | Some cm ->
+           (match find_field st cm fname with
+            | Some (f, _, _) when f.cf_bw <> None -> Some f
+            | _ -> None)
+       | None -> None)
+  | EName name ->
+      (match resolve_name ctx name with
+       | Some (NField (f, _, _)) when f.cf_bw <> None -> Some f
+       | _ -> None)
+  | _ -> None
 
 and call_this_expr _ctx callee =
   match callee.e with
@@ -2555,23 +2998,26 @@ and destroy_text (st : state) (rt : rty) (addr : string) (count : int option) : 
 and object_ptr (ctx : ctx) (obj : expr) (owner : string) : string =
   let st = ctx.st in
   let bt = !typeof_fwd ctx obj in
-  let cast_to_owner txt =
-    let ct = ctype_of st (RStruct owner) in
-    "((" ^ ct ^ "*)(" ^ txt ^ "))" in
+  let cast_to_owner src_m txt =
+    adjust_cast_text st (RPtr (RStruct owner)) src_m owner txt in
   match bt with
   | RPtr pt ->
       let v = expr_val ctx obj in
       (match class_of_rty pt with
        | Some pm when pm = owner -> v
-       | _ -> cast_to_owner v)
+       | Some pm -> cast_to_owner pm v
+       | None -> cast_to_owner owner v)
   | RStruct cm | RUnion cm ->
-      let (addr, _) = expr_addr ctx obj in
-      ignore cm;
-      cast_to_owner addr
+      (* rvalue this-object (e.g. [make().method()]): materialize it *)
+      (try cast_to_owner cm (fst (expr_addr ctx obj))
+       with Lower_error _ ->
+         let tmp = materialize ctx obj in
+         cast_to_owner cm ("(&" ^ tmp ^ ")"))
   | RArray (el, _) ->
       let v = expr_val ctx obj in
-      ignore el;
-      cast_to_owner v
+      (match class_of_rty el with
+       | Some pm -> cast_to_owner pm v
+       | None -> cast_to_owner owner v)
   | _ -> fail "UPLCXX-E4060" obj.at "method call on non-class object"
 
 and convert_arg (ctx : ctx) (param_ty : rty) (is_ref : bool) (e : expr) : string =
@@ -2579,12 +3025,28 @@ and convert_arg (ctx : ctx) (param_ty : rty) (is_ref : bool) (e : expr) : string
   if is_ref then begin
     (* param_ty is RPtr pointee *)
     match param_ty with
-    | RPtr _ ->
-        if is_simple_lvalue e || is_ref_returning ctx e then fst (expr_addr ctx e)
-        else begin
-          let tmp = materialize ctx e in
-          "(&" ^ tmp ^ ")"
-        end
+    | RPtr pointee ->
+        let aty = (try !typeof_fwd ctx e with _ -> pointee) in
+        if aty = pointee then begin
+          if is_simple_lvalue e || is_ref_returning ctx e then fst (expr_addr ctx e)
+          else begin
+            let tmp = materialize ctx e in
+            "(&" ^ tmp ^ ")"
+          end
+        end else
+          (match class_of_rty aty, class_of_rty pointee with
+           | Some am, Some pm when is_base_of st am pm ->
+               let (addr, _) = expr_addr ctx e in
+               let off = base_offset st am pm in
+               if off = 0 then "(" ^ ctype_of st param_ty ^ ")(" ^ addr ^ ")"
+               else "((" ^ ctype_of st param_ty ^ ")((char*)(" ^ addr ^ ") + " ^ string_of_int off ^ "))"
+           | _, Some pm ->
+               (* converting construction into a temporary bound to the ref *)
+               let (tmp, _) = materialize_construct ctx e.at (TyNamed [ (pm, []) ]) [ e ] in
+               "(&" ^ tmp ^ ")"
+           | _ ->
+               let (addr, _) = expr_addr ctx e in
+               "(" ^ ctype_of st param_ty ^ ")(" ^ addr ^ ")")
     | _ -> fst (expr_addr ctx e)
   end else begin
     (match e.e with
@@ -2602,15 +3064,24 @@ and convert_arg (ctx : ctx) (param_ty : rty) (is_ref : bool) (e : expr) : string
     | RStruct pm, RStruct am when am <> pm ->
         if is_base_of st am pm then begin
           let (addr, _) = expr_addr ctx e in
-          "(*(" ^ ctype_of st (RStruct pm) ^ "*)(" ^ addr ^ "))"
+          "(*" ^ adjust_cast_text st (RPtr (RStruct pm)) am pm addr ^ ")"
         end else
           (match materialize_construct ctx e.at (TyNamed [ (pm, []) ]) [ e ] with (t, _) -> t)
     | RPtr (RStruct pm), RStruct am ->
         let (addr, _) = expr_addr ctx e in
-        ignore am;
-        "((" ^ ctype_of st (RStruct pm) ^ "*)(" ^ addr ^ "))"
+        adjust_cast_text st param_ty am pm addr
     | RPtr (RStruct pm), RPtr (RStruct am) when am <> pm ->
-        "(" ^ ctype_of st param_ty ^ ")(" ^ expr_val ctx e ^ ")"
+        adjust_cast_text st param_ty am pm (expr_val ctx e)
+    | _, (RStruct am | RUnion am) ->
+        (* conversion operator to a non-class parameter *)
+        (match find_conversion_op st am param_ty with
+         | Some m ->
+             let c = cand_of_method m am in
+             let call0 = lower_call_text ctx e.at c (Some e) [] in
+             let call = if c.fc_ret_is_ref then "(*(" ^ call0 ^ "))" else call0 in
+             if m.cm_ret = param_ty then call
+             else "(" ^ ctype_of st param_ty ^ ")(" ^ call ^ ")"
+         | None -> expr_val ctx e)
     | _, _ -> expr_val ctx e)
   end
 
@@ -2650,23 +3121,20 @@ and lower_call_text (ctx : ctx) (at : loc) (c : fn_cand) (this_expr : expr optio
           | None -> fail "UPLCXX-E4063" at "member call without object" in
         let optr = object_ptr ctx obj owner in
         let all_args = optr :: arg_texts in
-        let is_virtual =
-          c.fc_fd.fflags.fl_virtual
-          && (match pointee_class (!typeof_fwd ctx obj) with
-              | Some sm ->
-                  let sc = get_class st sm in
-                  List.mem c.fc_key sc.cl_vtable
-              | None -> false) in
+        (* dispatch through the declaring owner's vtable layout; the
+           dynamic class's primary/secondary vtable for that owner is
+           stored in the owner subobject's vptr slot *)
+        let slot_in_owner =
+          let oc = get_class st owner in
+          let rec find i = function
+            | [] -> None
+            | k :: rest -> if k = c.fc_key then Some i else find (i + 1) rest in
+          find 0 oc.cl_vtable in
+        let is_virtual = c.fc_fd.fflags.fl_virtual && slot_in_owner <> None in
         if is_virtual then begin
-          let sm = match pointee_class (!typeof_fwd ctx obj) with Some m -> m | None -> owner in
-          let slot =
-            let sc = get_class st sm in
-            let idx = ref (-1) and found = ref (-1) in
-            List.iteri (fun i k -> incr idx; if k = c.fc_key then found := i) sc.cl_vtable;
-            if !found < 0 then fail "UPLCXX-E4064" at "virtual method not in vtable" else !found in
-          let ret_txt = ctype_of st c.fc_ret in
-          ignore (ctype_of st c.fc_ret);
-          "((" ^ optr ^ ")->__vptr[" ^ string_of_int slot ^ "])(" ^ String.concat ", " all_args ^ ")"
+          let slot = Option.get slot_in_owner in
+          "(((" ^ vptr_text_of_ptr st ("(" ^ optr ^ ")") owner ^ ")[" ^ string_of_int slot ^ "])("
+          ^ String.concat ", " all_args ^ "))"
         end else
           c.fc_mangled ^ "(" ^ String.concat ", " all_args ^ ")"
       end
@@ -2775,9 +3243,10 @@ and lower_binary (ctx : ctx) (e : expr) (op : string) (a : expr) (b : expr) : st
   let try_member obj other =
     match class_of_rty (!typeof_fwd ctx obj) with
     | Some cm ->
-        (match List.find_opt (fun m -> m.cm_fd.fname = opname) (find_method st cm opname |> List.map fst) with
-         | Some m ->
-             let c = cand_of_method m cm in
+        let pairs = find_method st cm opname in
+        let cands = List.map (fun (m, owner) -> cand_of_method m owner) pairs in
+        (match pick_overload ctx e.at cands [ !typeof_fwd ctx other ] opname with
+         | Some c ->
              (try
                 let call = lower_call_text ctx e.at c (Some obj) [ other ] in
                 Some (if c.fc_ret_is_ref then "(*(" ^ call ^ "))" else call)
@@ -2791,27 +3260,86 @@ and lower_binary (ctx : ctx) (e : expr) (op : string) (a : expr) (b : expr) : st
         let call = lower_call_text ctx e.at c None [ x; y ] in
         if c.fc_ret_is_ref then "(*(" ^ call ^ "))" else call
     | None -> fail "UPLCXX-E4090" e.at ("no operator " ^ op ^ " found") in
-  if is_class_rty at' then
-    (match try_member a b with Some t -> t | None -> try_free a b)
+  let try_conv obj other =
+    match class_of_rty (!typeof_fwd ctx obj) with
+    | Some cm ->
+        let ot = !typeof_fwd ctx other in
+        (match find_conversion_op st cm ot with
+         | Some m ->
+             let c = cand_of_method m cm in
+             let call0 = lower_call_text ctx e.at c (Some obj) [] in
+             let call = if c.fc_ret_is_ref then "(*(" ^ call0 ^ "))" else call0 in
+             if m.cm_ret = ot then Some call
+             else Some ("(" ^ ctype_of st ot ^ ")(" ^ call ^ ")")
+         | None -> None)
+    | None -> None in
+  (* &&/|| with class operands and no user-defined operator: convert
+     each operand to bool (short-circuit preserved by the C text) *)
+  let logical_no_user_op =
+    (op = "&&" || op = "||")
+    && (is_class_rty at' || is_class_rty bt')
+    && (match class_of_rty at' with Some cm -> find_method st cm opname = [] | None -> true)
+    && free_cands_for ctx opname = [] in
+  if logical_no_user_op then
+    "((" ^ truthy_text ctx a ^ ") " ^ op ^ " (" ^ truthy_text ctx b ^ "))"
+  else if is_class_rty at' then
+    (match try_member a b with
+     | Some t -> t
+     | None ->
+         (try try_free a b
+          with Lower_error _ ->
+            (match try_conv a b with
+             | Some cv -> "((" ^ cv ^ ") " ^ op ^ " (" ^ expr_val ctx b ^ "))"
+             | None -> fail "UPLCXX-E4090" e.at ("no operator " ^ op ^ " found"))))
   else if is_class_rty bt' then
     (try try_free a b
      with Lower_error _ ->
-       (match try_member b a with Some t -> t | None -> fail "UPLCXX-E4090" e.at ("no operator " ^ op ^ " found")))
+       (match try_member b a with
+        | Some t -> t
+        | None ->
+            (match try_conv b a with
+             | Some cv -> "((" ^ expr_val ctx a ^ ") " ^ op ^ " (" ^ cv ^ "))"
+             | None -> fail "UPLCXX-E4090" e.at ("no operator " ^ op ^ " found"))))
   else begin
     let av = expr_val ctx a and bv = expr_val ctx b in
     "((" ^ av ^ ") " ^ op ^ " (" ^ bv ^ "))"
   end
 
+and truthy_text (ctx : ctx) (e : expr) : string =
+  (* condition context: class operands convert via operator bool (or any
+     conversion to an arithmetic/pointer type) before testing *)
+  let st = ctx.st in
+  match (try class_of_rty (!typeof_fwd ctx e) with _ -> None) with
+  | Some cm ->
+      (match find_conversion_op st cm RBool with
+       | Some m ->
+           let c = cand_of_method m cm in
+           let call0 = lower_call_text ctx e.at c (Some e) [] in
+           if c.fc_ret_is_ref then "(*(" ^ call0 ^ "))" else call0
+       | None -> expr_val ctx e)
+  | None -> expr_val ctx e
+
 and lower_assign (ctx : ctx) (at : loc) (op : string) (lhs : expr) (rhs : expr) : string =
   let st = ctx.st in
   let lt = (try !typeof_fwd ctx lhs with _ -> RInt (32, true)) in
-  match class_of_rty lt with
+  (* bitfield targets cannot be addressed: assign through the lvalue text *)
+  (match bitfield_field_of ctx lhs with
+   | Some f ->
+       (match direct_lvalue_text ctx lhs with
+        | Some lv ->
+            let rv = convert_arg ctx f.cf_ty false rhs in
+            if op = "=" then "((" ^ lv ^ ") = (" ^ rv ^ "))"
+            else "((" ^ lv ^ ") " ^ op ^ " (" ^ rv ^ "))"
+        | None -> fail "UPLCXX-E4092" at "cannot assign to this bitfield")
+   | None ->
+       (match class_of_rty lt with
   | Some cm ->
       let opname = if op = "=" then "operator=" else "operator" ^ op in
-      (match List.find_opt (fun m -> m.cm_fd.fname = opname) (find_method st cm opname |> List.map fst) with
-       | Some m ->
-           let c = cand_of_method m cm in
-           if m.cm_fd.fflags.fl_deleted then fail "UPLCXX-E4091" at "assignment to deleted operator="
+      let pairs = find_method st cm opname in
+      let cands = List.map (fun (m, owner) -> cand_of_method m owner) pairs in
+      (match pick_overload ctx at cands [ (try !typeof_fwd ctx rhs with _ -> RInt (32, true)) ] opname with
+       | Some c ->
+           if c.fc_fd.fflags.fl_deleted then fail "UPLCXX-E4091" at "assignment to deleted operator="
            else begin
              let call = lower_call_text ctx at c (Some lhs) [ rhs ] in
              if c.fc_ret_is_ref then "(*(" ^ call ^ "))" else call
@@ -2828,9 +3356,9 @@ and lower_assign (ctx : ctx) (at : loc) (op : string) (lhs : expr) (rhs : expr) 
            end else fail "UPLCXX-E4091" at ("no " ^ opname ^ " for class " ^ cm))
   | None ->
       let (addr, _) = expr_addr ctx lhs in
-      let rv = expr_val ctx rhs in
+      let rv = if op = "=" then convert_arg ctx lt false rhs else expr_val ctx rhs in
       if op = "=" then "((*(" ^ addr ^ ")) = (" ^ rv ^ "))"
-      else "((*(" ^ addr ^ ")) " ^ op ^ " (" ^ rv ^ "))"
+      else "((*(" ^ addr ^ ")) " ^ op ^ " (" ^ rv ^ "))"))
 
 and lower_cast (ctx : ctx) (kind : string) (ty : ty) (a : expr) (at : loc) : string =
   let st = ctx.st in
@@ -2848,10 +3376,12 @@ and lower_cast (ctx : ctx) (kind : string) (ty : ty) (a : expr) (at : loc) : str
            let tmp, _ = materialize_construct ctx at (TyNamed [ (pm, []) ]) [ a ] in
            tmp)
   | RPtr (RStruct pm) ->
-      (match class_of_rty source with
-       | Some _ ->
-           let (addr, _) = expr_addr ctx a in
-           "(" ^ ctype_of st target ^ ")(" ^ addr ^ ")"
+      (match pointee_class source with
+       | Some am ->
+           let txt =
+             if (match source with RPtr _ -> true | _ -> false) then expr_val ctx a
+             else fst (expr_addr ctx a) in
+           adjust_cast_text st target am pm txt
        | None -> "(" ^ ctype_of st target ^ ")(" ^ expr_val ctx a ^ ")")
   | RPtr _ ->
       "(" ^ ctype_of st target ^ ")(" ^ expr_val ctx a ^ ")"
@@ -2859,13 +3389,14 @@ and lower_cast (ctx : ctx) (kind : string) (ty : ty) (a : expr) (at : loc) : str
   | _ ->
       (match class_of_rty source with
        | Some am ->
-           (* conversion operator *)
-           let convs = List.filter (fun m -> String.starts_with ~prefix:"operator" m.cm_fd.fname && not (List.mem m.cm_fd.fname [ "operator=="; "operator!="; "operator<"; "operator>" ])) (get_class st am).cl_methods in
-           (match List.find_opt (fun m -> m.cm_ret = target || (match m.cm_ret with RPtr t -> t = target | _ -> false)) convs with
+           (* conversion operator (exact, or convertible then cast) *)
+           (match find_conversion_op st am target with
             | Some m ->
                 let c = cand_of_method m am in
-                let call = lower_call_text ctx at c (Some a) [] in
-                if c.fc_ret_is_ref then "(*(" ^ call ^ "))" else call
+                let call0 = lower_call_text ctx at c (Some a) [] in
+                let call = if c.fc_ret_is_ref then "(*(" ^ call0 ^ "))" else call0 in
+                if m.cm_ret = target then call
+                else "(" ^ ctype_of st target ^ ")(" ^ call ^ ")"
             | None -> fail "UPLCXX-E4095" at "cast from class type to arithmetic without conversion operator")
        | None -> "(" ^ ctype_of st target ^ ")(" ^ expr_val ctx a ^ ")")
 
@@ -2964,14 +3495,16 @@ and construct_into_text (ctx : ctx) (addr : string) (cm : string) (mode : constr
              cd.fc_mangled ^ "((" ^ ctype_of st (RStruct cm) ^ "*)(" ^ addr ^ "), (" ^ src_addr ^ "));"
            end
        | [] ->
-           let def = construct_into_text ctx addr cm DefaultCtor in
+           (* no user copy/move ctor: synthesized memberwise copy thunk
+              (works for classes without a default constructor too) *)
            let src_addr =
              if is_simple_lvalue src || is_ref_returning ctx src then fst (expr_addr ctx src)
              else begin
                let tmp = materialize ctx src in
                "(&" ^ tmp ^ ")"
              end in
-           "{ " ^ def ^ " (*(" ^ addr ^ ")) = (*(" ^ src_addr ^ ")); }")
+           let helper = synth_copy_helper st cm in
+           helper ^ "((struct " ^ cm ^ "*)(" ^ addr ^ "), (" ^ src_addr ^ "));")
   | BraceInit items ->
       let ctors = find_ctor st cm in
       let cands = List.map (fun m -> cand_of_method m cm) ctors in
@@ -2996,6 +3529,34 @@ and construct_into_text (ctx : ctx) (addr : string) (cm : string) (mode : constr
            "{ " ^ String.concat " " !parts ^ " }")
 
 (* ---------- new / delete ---------- *)
+
+(* Class-specific allocation functions, found through the class scope
+   (including bases), preferring sized delete over unsized. *)
+let class_op_cands (st : state) (cm : string) (name : string) : cmethod_c list =
+  let seen = Hashtbl.create 8 in
+  List.filter (fun m ->
+    if Hashtbl.mem seen m.cm_mangled then false
+    else (Hashtbl.replace seen m.cm_mangled (); true))
+    (List.map fst (find_method st cm name))
+
+let class_op_new_for (st : state) (cm : string) (want_params : int) : cmethod_c option =
+  List.find_opt (fun m -> List.length m.cm_params = want_params)
+    (class_op_cands st cm "operator new")
+
+let class_op_delete_for (st : state) (cm : string) (array : bool) : cmethod_c option =
+  let name = if array then "operator delete[]" else "operator delete" in
+  let cands = class_op_cands st cm name in
+  (match List.find_opt (fun m -> List.length m.cm_params = 2) cands with
+   | Some m -> Some m
+   | None -> List.find_opt (fun m -> List.length m.cm_params = 1) cands)
+
+let dealloc_text_for (st : state) (cm : string) (array : bool) (ptr_txt : string)
+    (size_txt : string) : string =
+  match class_op_delete_for st cm array with
+  | Some m when List.length m.cm_params = 2 ->
+      m.cm_mangled ^ "((void*)(" ^ ptr_txt ^ "), " ^ size_txt ^ ")"
+  | Some m -> m.cm_mangled ^ "((void*)(" ^ ptr_txt ^ "))"
+  | None -> "free((void*)(" ^ ptr_txt ^ "))"
 
 let is_nothrow_place (e : expr) : bool =
   match e.e with
@@ -3041,6 +3602,14 @@ let rec lower_new (ctx : ctx) (nw : new_info) (at : loc) : string =
        | Some pl ->
            let pvar = fresh_tmp ctx "__uplcxx_place" in
            let pv = expr_val ctx pl in
+           (* class placement operator new(size, ptr) when present *)
+           let pv =
+             (match class_of_rty elem_rt with
+              | Some cm ->
+                  (match class_op_new_for st cm 2 with
+                   | Some m -> m.cm_mangled ^ "(" ^ string_of_int (lp64_size_of st elem_rt) ^ ", " ^ pv ^ ")"
+                   | None -> pv)
+              | None -> pv) in
            emit_pre ctx (ctype_decl_of st (RPtr elem_rt) pvar ^ " = (" ^ ctype_of st (RPtr elem_rt) ^ ")(" ^ pv ^ ");");
            (match class_of_rty elem_rt with
             | Some cm ->
@@ -3128,13 +3697,20 @@ and new_helper_call (ctx : ctx) (cm : string) (mode : construct_mode) (_args : e
     | None ->
         let n = "__uplcxx_new_" ^ sanitize cm ^ "_" ^ string_of_int (Hashtbl.length st.helpers) in
         Hashtbl.replace st.helpers key n;
+        let alloc_op = class_op_new_for st cm 1 in
         Hashtbl.replace st.helper_defs n (fun () ->
           let param_decls =
             List.mapi (fun i (_, pt, _, _) -> ctype_decl_of st pt ("__a" ^ string_of_int i)) chosen.cm_params in
             let arg_names = List.mapi (fun i _ -> "__a" ^ string_of_int i) chosen.cm_params in
             let ctor_call =
               chosen.cm_mangled ^ "(__p" ^ (match arg_names with [] -> "" | _ -> ", " ^ String.concat ", " arg_names) ^ ")" in
-            ctype_of st (RStruct cm) ^ "* " ^ n ^ "(" ^ (match param_decls with [] -> "void" | _ -> String.concat ", " param_decls) ^ ") { " ^ ctype_of st (RStruct cm) ^ "* __p = (" ^ ctype_of st (RStruct cm) ^ "*)malloc(sizeof(" ^ ctype_of st (RStruct cm) ^ ")); " ^ ctor_call ^ "; return __p; }");
+            let alloc_size =
+              max (lp64_size_of st (RStruct cm)) (fst (rty_size_align st (RStruct cm))) in
+            let alloc_call =
+              (match alloc_op with
+               | Some m -> m.cm_mangled ^ "(" ^ string_of_int alloc_size ^ ")"
+               | None -> "malloc(" ^ string_of_int alloc_size ^ ")") in
+            ctype_of st (RStruct cm) ^ "* " ^ n ^ "(" ^ (match param_decls with [] -> "void" | _ -> String.concat ", " param_decls) ^ ") { " ^ ctype_of st (RStruct cm) ^ "* __p = (" ^ ctype_of st (RStruct cm) ^ "*)(" ^ alloc_call ^ "); " ^ ctor_call ^ "; return __p; }");
         n in
   (* call site: convert given args to chosen ctor params *)
   let given =
@@ -3160,25 +3736,35 @@ and lower_delete (ctx : ctx) (a : expr) (is_array : bool) : unit =
   let pv = expr_val ctx a in
   emit_pre ctx (ctype_decl_of st (RPtr elem_rt) pvar ^ " = (" ^ ctype_of st (RPtr elem_rt) ^ ")(" ^ pv ^ ");");
   if is_array then begin
+    let dealloc =
+      (match class_of_rty elem_rt with
+       | Some cm -> dealloc_text_for st cm true "__raw" ("sizeof(uint32_t) + __n * sizeof(" ^ ctype_of st elem_rt ^ ")")
+       | None -> "free((void*)(__raw))") in
     emit_pre ctx ("if(" ^ pvar ^ ") { uint32_t __n = *((uint32_t*)((char*)" ^ pvar ^ " - sizeof(uint32_t))); char* __raw = (char*)" ^ pvar ^ " - sizeof(uint32_t); " ^
       (match class_of_rty elem_rt with
        | Some cm ->
            "{ int32_t __di; for(__di = (int32_t)__n - 1; __di >= 0; --__di) " ^ cm ^ "__dtor((" ^ pvar ^ ") + __di); }"
        | None -> "") ^
-      " free(__raw); }")
+      " " ^ dealloc ^ "; }")
   end else begin
-    let dtor_call =
+    (* polymorphic delete goes through the deleting-destructor vtable
+       slot (dynamic dtor + dynamic-class deallocation); otherwise the
+       static class's destructor and deallocation function apply *)
+    let body =
       match class_of_rty elem_rt with
       | Some cm ->
           let c = get_class st cm in
-          if c.cl_polymorphic then begin
-            match dtor_slot_index st cm with
-            | Some slot ->
-                "((" ^ vptr_text_of_ptr st pvar cm ^ ")[" ^ string_of_int slot ^ "])(" ^ pvar ^ ");"
-            | None -> cm ^ "__dtor(" ^ pvar ^ ");"
-          end else cm ^ "__dtor(" ^ pvar ^ ");"
-      | None -> "" in
-    emit_pre ctx ("if(" ^ pvar ^ ") { " ^ dtor_call ^ " free(" ^ pvar ^ "); }")
+          (match (if c.cl_polymorphic then dtor_slot_index st cm else None) with
+           | Some slot ->
+               "((" ^ vptr_text_of_ptr st pvar cm ^ ")[" ^ string_of_int slot ^ "])(" ^ pvar ^ ");"
+           | None ->
+               let dtor_call =
+                 if find_dtor st cm <> None then cm ^ "__dtor(" ^ pvar ^ ");" else "" in
+               let dealloc =
+                 dealloc_text_for st cm false pvar (string_of_int (lp64_size_of st elem_rt)) in
+               dtor_call ^ " " ^ dealloc ^ ";")
+      | None -> "free((void*)(" ^ pvar ^ "));" in
+    emit_pre ctx ("if(" ^ pvar ^ ") { " ^ body ^ " }")
   end
 
 (* ---------- lambdas ---------- *)
@@ -3263,7 +3849,8 @@ let rec ensure_lambda_class (ctx : ctx) (lam : lambda_info) (at : loc) : string 
             if by_ref then TyRef (rty_to_ty (match rt with RPtr t -> t | t -> t))
             else rty_to_ty rt in
           { fld_name = fname; fld_ty; fld_init = None;
-            fld_static = false; fld_access = `Public; fld_at = at; fld_const = false }) captures in
+            fld_static = false; fld_access = `Public; fld_at = at; fld_const = false;
+            fld_bw = None }) captures in
       let cd : classdef =
         { cname = mangled; cqual = [ (mangled, []) ]; cfields = fields;
           cmethods = [ fd ]; cbases = []; cnested = []; c_is_struct = true;
@@ -3397,7 +3984,7 @@ let rec lower_stmt (ctx : ctx) (stmt : stmt) : string list =
   | SDecl ds -> !lower_decl_fwd ctx ds
   | SIf (cond, then_s, else_s) ->
       let mark = post_mark ctx in
-      let ct = expr_val ctx cond in
+      let ct = truthy_text ctx cond in
       let pre = flush_pre ctx in
       let then_lines = lower_scoped ctx then_s in
       let else_lines = match else_s with Some es -> [ "} else {" ] @ lower_scoped ctx es | None -> [] in
@@ -3408,7 +3995,7 @@ let rec lower_stmt (ctx : ctx) (stmt : stmt) : string list =
       let saved_locals = !(ctx.locals) in
       ctx.loop_marks := List.length !(ctx.raii) :: !(ctx.loop_marks);
       ctx.break_marks := List.length !(ctx.raii) :: !(ctx.break_marks);
-      let ct = expr_val ctx cond in
+      let ct = truthy_text ctx cond in
       let pre = flush_pre ctx in
       let body_lines = lower_scoped ctx body in
       ctx.loop_marks := (match !(ctx.loop_marks) with _ :: r -> r | [] -> []);
@@ -3422,7 +4009,7 @@ let rec lower_stmt (ctx : ctx) (stmt : stmt) : string list =
       ctx.loop_marks := List.length !(ctx.raii) :: !(ctx.loop_marks);
       ctx.break_marks := List.length !(ctx.raii) :: !(ctx.break_marks);
       let body_lines = lower_scoped ctx body in
-      let ct = expr_val ctx cond in
+      let ct = truthy_text ctx cond in
       let pre = flush_pre ctx in
       ctx.loop_marks := (match !(ctx.loop_marks) with _ :: r -> r | [] -> []);
       ctx.break_marks := (match !(ctx.break_marks) with _ :: r -> r | [] -> []);
@@ -3436,7 +4023,7 @@ let rec lower_stmt (ctx : ctx) (stmt : stmt) : string list =
       let init_lines = match init with Some i -> lower_stmt ctx i | None -> [] in
       ctx.loop_marks := List.length !(ctx.raii) :: !(ctx.loop_marks);
       ctx.break_marks := List.length !(ctx.raii) :: !(ctx.break_marks);
-      let cond_txt = match cond with Some c -> expr_val ctx c | None -> "1" in
+      let cond_txt = match cond with Some c -> truthy_text ctx c | None -> "1" in
       let step_txt = match step with Some s -> expr_val ctx s | None -> "" in
       let pre = flush_pre ctx in
       let body_lines = lower_scoped ctx body in
@@ -3551,7 +4138,7 @@ and lower_return (ctx : ctx) (eopt : expr option) (at : loc) : string list =
              pre @ post @ destroys_all ctx @ [ "return " ^ tmp ^ ";" ]
            end else begin
              let tmp = fresh_tmp ctx "__retval" in
-             emit_pre ctx (ctype_decl_of ctx.st rt tmp ^ " = (" ^ expr_val ctx e ^ ");");
+             emit_pre ctx (ctype_decl_of ctx.st rt tmp ^ " = (" ^ convert_arg ctx rt false e ^ ");");
              let pre = flush_pre ctx in
              let post = post_since ctx mark in
              pre @ post @ destroys_all ctx @ [ "return " ^ tmp ^ ";" ]
@@ -3643,7 +4230,7 @@ let rec decode_c_string_bytes (s : string) : int list =
 and lower_decl_stmt (ctx : ctx) (ds : decl list) : string list =
   List.concat_map (lower_one_decl ctx) ds
 
-and lower_one_decl (ctx : ctx) (d : decl) : string list =
+and lower_one_decl_inner (ctx : ctx) (d : decl) : string list =
   let st = ctx.st in
   if d.dstatic then lower_static_local ctx d
   else begin
@@ -3739,7 +4326,7 @@ and lower_one_decl (ctx : ctx) (d : decl) : string list =
                       let pre = flush_pre ctx in
                       lines := !lines @ pre @ [ txt ]
                   | None ->
-                      lines := !lines @ [ elem_addr ^ " = " ^ expr_val ctx item ^ ";" ])) items;
+                      lines := !lines @ [ elem_addr ^ " = " ^ convert_arg ctx el false item ^ ";" ])) items;
                let pre = flush_pre ctx in
                lines := !lines @ pre
            | InitExpr e ->
@@ -3807,11 +4394,11 @@ and lower_one_decl (ctx : ctx) (d : decl) : string list =
             | InitExpr e ->
                 (match e.e with
                  | ELambda _ -> fail "UPLCXX-E4154" d.dat "lambda assigned to non-function type"
-                 | _ -> " = (" ^ expr_val ctx e ^ ")")
+                 | _ -> " = (" ^ convert_arg ctx rt false e ^ ")")
             | InitCtor args ->
-                (match args with [ a ] -> " = (" ^ expr_val ctx a ^ ")" | [] -> " = 0" | _ -> fail "UPLCXX-E4155" d.dat "direct-initialization of scalar with multiple arguments")
+                (match args with [ a ] -> " = (" ^ convert_arg ctx rt false a ^ ")" | [] -> " = 0" | _ -> fail "UPLCXX-E4155" d.dat "direct-initialization of scalar with multiple arguments")
             | InitListE [] -> " = 0"
-            | InitListE [ e ] -> " = (" ^ expr_val ctx e ^ ")"
+            | InitListE [ e ] -> " = (" ^ convert_arg ctx rt false e ^ ")"
             | InitListE _ -> fail "UPLCXX-E4155" d.dat "scalar brace initialization with multiple values"
             | InitStr s -> " = " ^ string_of_int (if s = "" then 0 else Char.code s.[0]) in
           let pre = flush_pre ctx in
@@ -3819,6 +4406,17 @@ and lower_one_decl (ctx : ctx) (d : decl) : string list =
     end
   end
 
+
+and lower_one_decl (ctx : ctx) (d : decl) : string list =
+  (* temporaries materialized by the initializer (converting constructions
+     in arguments, materialized rvalues) must be destroyed at the end of
+     this declaration, not by an enclosing statement *)
+  if d.dstatic then lower_one_decl_inner ctx d
+  else begin
+    let mark = post_mark ctx in
+    let lines = lower_one_decl_inner ctx d in
+    lines @ post_since ctx mark
+  end
 
 and lower_static_local (ctx : ctx) (d : decl) : string list =
   let st = ctx.st in
@@ -3977,6 +4575,23 @@ let lower_ctor_init_lines (ctx : ctx) (fd : funcdef) (owner : string) ~(synthesi
     emit_step txt) c.cl_bases;
   (if c.cl_polymorphic then
      emit_step (vptr_text_of_ptr st "__this" owner ^ " = (void**)" ^ owner ^ "__vtable;"));
+  (* secondary-base vptrs point at this class's secondary vtables *)
+  (if c.cl_polymorphic then
+     List.iteri (fun i (bm, _, _) ->
+       let is_primary =
+         i = 0
+         && (match c.cl_bases with
+             | (b0, _, _) :: _ -> (get_class st b0).cl_polymorphic
+             | [] -> false) in
+       if is_primary || not (get_class st bm).cl_polymorphic then ()
+       else begin
+         let prefix =
+           "__this->__base" ^ string_of_int i
+           ^ (match vptr_owner_path st bm with
+              | [] -> ""
+              | ps -> "." ^ String.concat "." ps) in
+         emit_step (prefix ^ ".__vptr = (void**)" ^ owner ^ "__vtable2_" ^ bm ^ ";")
+       end) c.cl_bases);
   (* fields in declaration order *)
   List.iter (fun f ->
     if f.cf_static then () else begin
@@ -4480,35 +5095,93 @@ let lower_program_to_c (prog : program) (exports : string list) : (string, D.t) 
           List.iter emit_struct deps) c.cl_fields;
         let kw = if c.cl_is_union then "union" else "struct" in
         emit (kw ^ " " ^ m ^ " {");
+        let field_text f =
+          let bw_txt = match f.cf_bw with Some w when w > 0 -> " : " ^ string_of_int w | _ -> "" in
+          "  " ^ ctype_decl_of st f.cf_ty f.cf_name ^ bw_txt ^ ";" in
         if c.cl_is_union then begin
           if c.cl_fields = [] then emit "int32_t __dummy;";
-          List.iter (fun f -> emit ("  " ^ ctype_decl_of st f.cf_ty f.cf_name ^ ";")) c.cl_fields
+          List.iter (fun f -> emit (field_text f)) c.cl_fields
         end else begin
           let has_poly_base =
             match c.cl_bases with (bm, _, _) :: _ -> (get_class st bm).cl_polymorphic | [] -> false in
           if c.cl_polymorphic && not has_poly_base then emit "  void** __vptr;";
           List.iteri (fun i (bm, bt, _) ->
             emit ("  " ^ ctype_decl_of st bt ("__base" ^ string_of_int i) ^ ";")) c.cl_bases;
-          List.iter (fun f -> emit ("  " ^ ctype_decl_of st f.cf_ty f.cf_name ^ ";")) c.cl_fields;
+          List.iter (fun f -> emit (field_text f)) c.cl_fields;
           if c.cl_fields = [] && c.cl_bases = [] && not (c.cl_polymorphic && not has_poly_base) then
             emit "  int32_t __dummy;"
         end;
         emit "};"
       end in
     List.iter emit_struct all_class_mangled;
-    (* vtables *)
+    (* vtables: deleting destructors, primary tables, and secondary
+       tables (for non-primary polymorphic bases) whose thunks adjust
+       [this] by the subobject offset before calling the override *)
+    List.iter (fun m ->
+      let c = get_class st m in
+      if c.cl_polymorphic && find_dtor st m <> None then begin
+        let dealloc = dealloc_text_for st m false "__this" (string_of_int (lp64_size_of st (RStruct m))) in
+        emit ("static void " ^ m ^ "__dtor_del(struct " ^ m ^ "* __this) { " ^ m ^ "__dtor(__this); " ^ dealloc ^ "; }")
+      end) all_class_mangled;
     List.iter (fun m ->
       let c = get_class st m in
       if c.cl_polymorphic then begin
         let slots =
           List.map (fun key ->
-            match find_slot_method st m key with
-            | Some meth ->
-                if meth.cm_fd.fflags.fl_pure && meth.cm_fd.fbody = None then "__v2_pure_virtual"
-                else meth.cm_mangled
-            | None -> "__v2_pure_virtual") c.cl_vtable in
+            if String.starts_with ~prefix:"~" key && find_dtor st m <> None then m ^ "__dtor_del"
+            else
+              (match find_slot_method st m key with
+               | Some meth ->
+                   if meth.cm_fd.fflags.fl_pure && meth.cm_fd.fbody = None then "__v2_pure_virtual"
+                   else meth.cm_mangled
+               | None -> "__v2_pure_virtual")) c.cl_vtable in
         let entries = String.concat ", " (List.map (fun s -> "(void*)" ^ s) slots) in
-        emit ("static void* " ^ m ^ "__vtable[" ^ string_of_int (max 1 (List.length slots)) ^ "] = {" ^ (if slots = [] then "(void*)0" else entries) ^ "};")
+        emit ("static void* " ^ m ^ "__vtable[" ^ string_of_int (max 1 (List.length slots)) ^ "] = {" ^ (if slots = [] then "(void*)0" else entries) ^ "};");
+        let primary_idx =
+          match c.cl_bases with
+          | (bm, _, _) :: _ when (get_class st bm).cl_polymorphic -> Some 0
+          | _ -> None in
+        List.iteri (fun i (bm, _, _) ->
+          if Some i = primary_idx then ()
+          else if not (get_class st bm).cl_polymorphic then ()
+          else begin
+            let bc = get_class st bm in
+            let off = base_offset st m bm in
+            let entries =
+              List.map (fun key ->
+                let thunk_name = m ^ "__thunk_" ^ bm ^ "_" ^ sanitize key in
+                let (target_mangled, ret_rt, params) =
+                  if String.starts_with ~prefix:"~" key then
+                    (match find_dtor st m with
+                     | Some _ -> (m ^ "__dtor_del", RVoid, [])
+                     | None -> ("__v2_pure_virtual", RVoid, []))
+                  else
+                    (match find_slot_method st m key with
+                     | Some meth when not (meth.cm_fd.fflags.fl_pure && meth.cm_fd.fbody = None) ->
+                         (meth.cm_mangled, meth.cm_ret, meth.cm_params)
+                     | _ -> ("__v2_pure_virtual", RVoid, [])) in
+                if target_mangled = "__v2_pure_virtual" then "__v2_pure_virtual"
+                else begin
+                  let param_decls =
+                    List.mapi (fun j (_, pt, _, _) -> ctype_decl_of st pt ("__a" ^ string_of_int j)) params in
+                  let arg_names = List.mapi (fun j _ -> "__a" ^ string_of_int j) params in
+                  let adj_this =
+                    if off = 0 then "((struct " ^ m ^ "*)__this)"
+                    else "((struct " ^ m ^ "*)((char*)__this - " ^ string_of_int off ^ "))" in
+                  let call =
+                    target_mangled ^ "(" ^ adj_this
+                    ^ (match arg_names with [] -> "" | _ -> ", " ^ String.concat ", " arg_names) ^ ")" in
+                  let body = if ret_rt = RVoid then call ^ "; }" else "return " ^ call ^ "; }" in
+                  emit ("static " ^ ctype_of st ret_rt ^ " " ^ thunk_name
+                        ^ "(struct " ^ bm ^ "* __this"
+                        ^ (match param_decls with [] -> "" | _ -> ", " ^ String.concat ", " param_decls)
+                        ^ ") { " ^ body);
+                  thunk_name
+                end) bc.cl_vtable in
+            let entries_txt = String.concat ", " (List.map (fun s -> "(void*)" ^ s) entries) in
+            emit ("static void* " ^ m ^ "__vtable2_" ^ bm ^ "[" ^ string_of_int (max 1 (List.length entries))
+                  ^ "] = {" ^ (if entries = [] then "(void*)0" else entries_txt) ^ "};")
+          end) c.cl_bases
       end) all_class_mangled;
     emit "static int32_t __v2_pure_virtual(void* a, void* b, void* c, void* d, void* e, void* f, void* g, void* h) { (void)a; (void)b; (void)c; (void)d; (void)e; (void)f; (void)g; (void)h; return 0; }";
     (* globals *)
@@ -4572,8 +5245,8 @@ let lower_program_to_c (prog : program) (exports : string list) : (string, D.t) 
            "(" ^ ctype_of st rt ^ ")0") main_fd.fparams in
        emit ("int main(void) { __uplcxx_init_globals(); return __uplcxx_user_main(" ^ String.concat ", " dummies ^ "); }")
      end else if doom_abi then ()
-     else if exports <> [] then begin
-       let exp = List.hd exports in
+     else if exports <> [] || List.exists (fun fd -> fd.fname = "test_run") (all_free_defs ()) then begin
+       let exp = match exports with e :: _ -> e | [] -> "test_run" in
        (match List.find_opt (fun fd -> fd.fname = exp) (all_free_defs ()) with
         | Some fd ->
             let cand = cand_of_free st fd in
