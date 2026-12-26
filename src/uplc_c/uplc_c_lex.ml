@@ -145,8 +145,17 @@ let lex (source : P.source) =
     end else if text.[i] = '"' || text.[i] = '\'' then begin
       let value, next = quoted text.[i] i in
       if text.[i] = '\'' then begin
-        if String.length value <> 1 then fail (location i next) "Character literal must contain one byte";
-        emit (Integer (Z.of_int (Char.code value.[0]), Dec, No_suffix)) i next
+        (* C99 6.4.4.4 multi-character constants: 1 to 4 bytes packed
+           big-endian (GCC/Clang), e.g. 'NFSP' = 0x4E465350.  The
+           quoted scanner has already decoded escapes to bytes. *)
+        let len = String.length value in
+        if len < 1 || len > 4 then
+          fail (location i next) "Character literal must contain one to four bytes";
+        let v = ref Z.zero in
+        String.iter
+          (fun c -> v := Z.add (Z.mul !v (Z.of_int 256)) (Z.of_int (Char.code c)))
+          value;
+        emit (Integer (!v, Dec, No_suffix)) i next
       end else emit (Str value) i next;
       scan next
     end else

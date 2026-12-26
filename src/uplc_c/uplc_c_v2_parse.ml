@@ -558,10 +558,10 @@ and struct_or_union s kw start =
       fail start ("Repeated struct/union definition: " ^ tag);
     Hashtbl.replace s.struct_tags tag ();
     let rec fields acc =
-      if accept s "}" then List.rev acc
+      if accept s "}" then acc
       else begin
         ignore (accept s ";");
-        if accept s "}" then List.rev acc
+        if accept s "}" then acc
         else begin
           let fty = (specifier s).sty in
           let rec declarators acc =
@@ -599,7 +599,12 @@ and struct_or_union s kw start =
             in
             if accept s "," then declarators acc else acc
           in
-          let acc = List.rev_append (declarators []) acc in
+          (* [acc] holds earlier declarations in order; [declarators]
+             prepends, so reverse it before appending.  (The previous
+             rev_append + final rev reversed multi-declarator fields
+             such as [int u, v, l;], corrupting positional
+             initializers for that shape.) *)
+          let acc = acc @ List.rev (declarators []) in
           expect s ";";
           fields acc
         end
