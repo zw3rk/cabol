@@ -249,7 +249,13 @@ let lex_lines (lines : line_src list) =
   List.iter (fun (ln : line_src) ->
     let text = ln.text in
     let t = trim text in
-    if starts_with t "# " || starts_with t "#" && String.length t > 1 && t.[1] >= '0' && t.[1] <= '9' then begin
+    if starts_with t "#" && not (starts_with t "# " || (String.length t > 1 && t.[1] >= '0' && t.[1] <= '9')) then begin
+      (* [#pragma ...] and any other directive surviving --cpp
+         preprocessing: skipped cleanly (pack semantics are ignored,
+         matching the wrapper behaviour); the line still advances the
+         linemarker line counter by one. *)
+      cur_line := !cur_line + 1
+    end else if starts_with t "# " || starts_with t "#" && String.length t > 1 && t.[1] >= '0' && t.[1] <= '9' then begin
       (* linemarker *)
       let rest = trim t in
       let rest = if starts_with rest "# " then trim (String.sub rest 2 (String.length rest - 2)) else trim (String.sub rest 1 (String.length rest - 1)) in

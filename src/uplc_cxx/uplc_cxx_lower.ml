@@ -290,6 +290,7 @@ and subst_stmt sub st =
     | SReturn e -> SReturn (opt ge e)
     | SLabel (n, inner) -> SLabel (n, go inner)
     | SStaticAssert (e, m) -> SStaticAssert (ge e, m)
+    | STypedef pairs -> STypedef (List.map (fun (n, t) -> (n, subst_ty sub t)) pairs)
     | other -> other in
   { st with s = s' }
 
@@ -357,6 +358,46 @@ let rec resolve_ty (st : state) (sub : subst) (at : loc) (ty : ty) : rty =
   | TyNamed q -> resolve_qname_ty st sub at q
 
 and resolve_qname_ty st sub at q =
+  (* dependent nested type: [Owner<args>::Nested[::Deeper]] *)
+  let nested_owner_result =
+    match q with
+    | (first, fargs) :: rest when fargs <> [] && rest <> [] ->
+        let owner_rt = instantiate_template_class st sub at [ (first, []) ] (List.map (resolve_targ st sub at) fargs) in
+        let owner_m =
+          match owner_rt with RStruct m -> m | RUnion m -> m | _ -> fail "UPLCXX-E4004" at ("unknown type '" ^ String.concat "::" (List.map fst q) ^ "'") in
+        let rec walk cur plain_sofar trunc_q = function
+          | [] -> if is_union_mangled st cur then RUnion cur else RStruct cur
+          | (nm, nargs) :: tl ->
+              let plain = plain_sofar ^ "::" ^ nm in
+              if nargs <> [] then begin
+                let tq = trunc_q @ [ (nm, []) ] in
+                let rt = instantiate_template_class st sub at tq (List.map (resolve_targ st sub at) nargs) in
+                (match tl with
+                 | [] -> rt
+                 | _ ->
+                     let cm = match rt with RStruct m -> m | RUnion m -> m | _ -> fail "UPLCXX-E4004" at ("unknown type '" ^ plain ^ "'") in
+                     walk cm plain tq tl)
+              end else begin
+                let candidate = cur ^ "__" ^ sanitize nm in
+                if Hashtbl.mem st.class_srcs candidate then walk candidate plain (trunc_q @ [ (nm, []) ]) tl
+                else (match Hashtbl.find_opt st.typedefs plain with
+                  | Some ty ->
+                      let rt = resolve_ty st sub at ty in
+                      (match tl with
+                       | [] -> rt
+                       | _ ->
+                           let cm = match rt with RStruct m -> m | RUnion m -> m | _ -> fail "UPLCXX-E4004" at ("unknown type '" ^ plain ^ "'") in
+                           walk cm plain (trunc_q @ [ (nm, []) ]) tl)
+                  | None ->
+                      (match Hashtbl.find_opt st.class_by_qual plain with
+                       | Some m -> walk m plain (trunc_q @ [ (nm, []) ]) tl
+                       | None -> fail "UPLCXX-E4004" at ("unknown type '" ^ plain ^ "'")))
+              end in
+        Some (walk owner_m first [ (first, []) ] rest)
+    | _ -> None in
+  match nested_owner_result with
+  | Some r -> r
+  | None ->
   (* template-argument-bearing last segment? *)
   let (segs, last_args) =
     match List.rev q with
@@ -403,6 +444,7 @@ and resolve_named_plain st sub at q =
     | "std::intptr_t" -> Some (RInt (32, true))
     | "std::uintptr_t" -> Some (RInt (32, false))
     | "std::ptrdiff_t" -> Some (RInt (32, true))
+    | "__builtin_va_list" | "va_list" -> Some (RPtr RVoid)
     | _ -> None in
   match std_builtin with
   | Some r -> r
@@ -467,7 +509,37 @@ and resolve_named_plain st sub at q =
                                                          | Some d -> resolve_targ st sub at d
                                                          | None -> fail "UPLCXX-E4004" at ("unknown type '" ^ joined ^ "'"))) tps in
                                                 instantiate_template_class st sub at q ctargs
-                                            | None -> fail "UPLCXX-E4004" at ("unknown type '" ^ joined ^ "'"))))))))))
+                                            | None ->
+                                                (* bare nested type name inside an
+                                                   instantiated class template:
+                                                   [NodeElement] for [Idx<T>::NodeElement]
+                                                   under the current substitution *)
+                                                let target = last_segment q in
+                                                let found = ref None in
+                                                Hashtbl.iter (fun _qk (tps, cd) ->
+                                                  if !found = None
+                                                     && List.exists (fun td -> match td with TClass ncd -> ncd.cname = target | _ -> false) cd.cnested then begin
+                                                    let get_ctarg tp =
+                                                      match List.assoc_opt tp.tpname sub with
+                                                      | Some ct -> Some ct
+                                                      | None ->
+                                                          (match tp.tpdefault with
+                                                           | Some d -> (try Some (resolve_targ st sub at d) with Lower_error _ -> None)
+                                                           | None -> None) in
+                                                    (match List.map get_ctarg tps with
+                                                     | l when List.for_all (fun o -> o <> None) l ->
+                                                         let ctargs = List.map Option.get l in
+                                                         let _ = instantiate_template_class st sub at cd.cqual ctargs in
+                                                         let segs = List.map (fun n -> (n, [])) (List.map fst cd.cqual) in
+                                                         let last_seg = (fst (List.hd (List.rev segs)), ctargs) in
+                                                         let om = qname_mangle (sub_list segs 0 (List.length segs - 1) @ [ last_seg ]) in
+                                                         let cand = om ^ "__" ^ sanitize target in
+                                                         if Hashtbl.mem st.class_srcs cand then found := Some cand
+                                                     | _ -> ())
+                                                  end) st.tmpl_classes;
+                                                (match !found with
+                                                 | Some m -> if is_union_mangled st m then RUnion m else RStruct m
+                                                 | None -> fail "UPLCXX-E4004" at ("unknown type '" ^ joined ^ "'")))))))))))
 
 and is_union_mangled st m =
   match Hashtbl.find_opt st.class_srcs m with
@@ -512,6 +584,47 @@ and instantiate_template_class st sub at full_q ctargs =
     qname_mangle (init @ [ last ]) in
   if not (Hashtbl.mem st.class_srcs mangled) then
     Hashtbl.replace st.class_srcs mangled (cd, subst, mangled);
+  (* register nested types of this instantiation so dependent names
+     such as [Idx<T>::NodeElement] (and bare [NodeElement] inside the
+     class) resolve to the nested type of the right instantiation *)
+  let rec register_nested owner_mangled owner_qual sub nested =
+    List.iter (fun td ->
+      match td with
+      | TClass ncd ->
+          let nm = owner_mangled ^ "__" ^ sanitize ncd.cname in
+          if not (Hashtbl.mem st.class_srcs nm) then
+            Hashtbl.replace st.class_srcs nm (ncd, sub, nm);
+          Hashtbl.replace st.class_by_qual (owner_qual ^ "::" ^ ncd.cname) nm;
+          register_nested nm (owner_qual ^ "::" ^ ncd.cname) sub ncd.cnested
+      | TTemplateClass (ntps, ncd) ->
+          Hashtbl.replace st.tmpl_classes (owner_qual ^ "::" ^ ncd.cname) (ntps, ncd)
+      | TTypedef (q, ty, _) ->
+          let sty = subst_ty sub ty in
+          Hashtbl.replace st.typedefs (owner_qual ^ "::" ^ last_segment q) sty;
+          Hashtbl.replace st.typedefs (last_segment q) sty
+      | TUsingAlias (q, ty) ->
+          let sty = subst_ty sub ty in
+          Hashtbl.replace st.typedefs (owner_qual ^ "::" ^ last_segment q) sty;
+          Hashtbl.replace st.typedefs (last_segment q) sty
+      | TEnum ed ->
+          let computed =
+            let env = ref ([] : (string * Z.t) list) in
+            let running = ref (Z.neg Z.one) in
+            List.map (fun (n, eopt, _at) ->
+              let v =
+                match eopt with
+                | Some e -> (match !eval_const_int_fwd st !env (subst_expr sub e) with
+                             | Some z -> z
+                             | None -> Z.add !running Z.one)
+                | None -> Z.add !running Z.one in
+              running := v;
+              env := (n, v) :: !env;
+              (n, v)) ed.eitems in
+          Hashtbl.replace st.enums (owner_qual ^ "::" ^ ed.ename) (ed, computed);
+          List.iter (fun (n, z) ->
+            Hashtbl.replace st.enum_values n (z, enum_mangled ed)) computed
+      | _ -> ()) nested in
+  register_nested mangled key subst cd.cnested;
   if cd_is_union cd then RUnion mangled else RStruct mangled
 
 
@@ -564,7 +677,15 @@ let rec register_tdecl st = function
            Hashtbl.replace st.spec_fns base ((argsig, fd) :: lst)
        | _ -> ())
   | TTemplateFunc (tps, fd) ->
-      st.tmpl_fns := (tps, fd) :: !(st.tmpl_fns)
+      st.tmpl_fns := (tps, fd) :: !(st.tmpl_fns);
+      (* out-of-line member definitions of class templates attach to the
+         class like non-template out-of-line definitions *)
+      (match fd.fclass with
+       | Some owner ->
+           let lst = match Hashtbl.find_opt st.oline_methods owner with Some l -> l | None -> [] in
+           if not (List.exists (fun x -> x.fname = fd.fname && x.fparams = fd.fparams) lst) then
+             Hashtbl.replace st.oline_methods owner (lst @ [ fd ])
+       | None -> ())
   | TVar (q, d) ->
       register_global st q d
   | TTypedef (q, ty, _) ->
@@ -701,11 +822,12 @@ and method_c_of st mangled sub (fd : funcdef) : cmethod_c =
     if is_ctor || is_dtor then RVoid
     else resolve_ty st sub fd.fat (subst_ty sub (Option.value fd.fret ~default:TyVoid)) in
   let param_rtys = List.map (fun (_, t, _, _) -> t) params in
-  let key = fd.fname ^ "(" ^ params_mangle param_rtys ^ ")" in
+  let variadic = List.exists (fun p -> p.pname = Some "...") fd.fparams in
+  let key = fd.fname ^ "(" ^ params_mangle param_rtys ^ (if variadic then ",..." else "") ^ ")" in
   let mname =
     if is_ctor then mangled ^ "__ctor__" ^ params_mangle param_rtys
     else if is_dtor then mangled ^ "__dtor"
-    else mangled ^ "__" ^ operator_suffix_or_name fd.fname ^ "__" ^ params_mangle param_rtys in
+    else mangled ^ "__" ^ operator_suffix_or_name fd.fname ^ "__" ^ params_mangle param_rtys ^ (if variadic then "__va" else "") in
   { cm_fd = fd; cm_mangled = mname; cm_ret = ret; cm_params = params;
     cm_key = key; cm_is_ctor = is_ctor; cm_is_dtor = is_dtor; cm_synthesized = false }
 
@@ -1500,6 +1622,11 @@ and exec_const_stmt st env this_obj stmt =
   | SBreak -> raise Const_break
   | SContinue -> raise Const_continue
   | SStaticAssert _ -> ()
+  | STypedef pairs ->
+      List.iter (fun (n, ty) ->
+        Hashtbl.replace st.typedefs n ty;
+        let last = match String.split_on_char ':' n |> List.filter ((<>) "") with [] -> n | ls -> List.nth ls (List.length ls - 1) in
+        Hashtbl.replace st.typedefs last ty) pairs
   | SEmpty -> ()
   | SGoto _ -> raise Const_fail
   | SLabel (_, inner) -> exec_const_stmt st env this_obj inner
@@ -1678,6 +1805,43 @@ let is_base_of (st : state) (derived : string) (base : string) : bool =
     List.exists (fun (bm, _, _) -> bm = base || go bm (visited @ [ cm ])) c.cl_bases in
   go derived []
 
+(* [expr.Base::member] qualified member access: resolve the named
+   base subobject of [cm] denoted by the qualifier path [owner_q]
+   (all segments before the member).  Tries type resolution first,
+   then walks the base ancestry matching short/qualified names. *)
+let find_named_base (st : state) (sub : subst) (at : loc) (cm : string) (owner_q : qname) : string option =
+  let plain = String.concat "::" (List.map fst owner_q) in
+  let last = last_segment owner_q in
+  let by_type =
+    if owner_q = [] then Some cm
+    else
+      (try
+         (match resolve_ty st sub at (TyNamed owner_q) with
+          | RStruct m -> Some m | RUnion m -> Some m | _ -> None)
+       with Lower_error _ -> None) in
+  match by_type with
+  | Some m when m = cm || is_base_of st cm m -> Some m
+  | _ ->
+      let rec ancestry seen m =
+        if List.mem m seen then [] else
+        let c = get_class st m in
+        m :: List.concat_map (fun (bm, _, _) -> ancestry (m :: seen) bm) c.cl_bases in
+      let candidates = ancestry [] cm in
+      let matches m =
+        let c = get_class st m in
+        m = String.concat "__" (List.map fst owner_q)
+        || qual_key c.cl_cd.cqual = plain
+        || c.cl_short = last && (List.length owner_q <= 1 || String.ends_with ~suffix:plain (qual_key c.cl_cd.cqual) || String.ends_with ~suffix:("::" ^ plain) (qual_key c.cl_cd.cqual))
+        || String.ends_with ~suffix:("::" ^ plain) (qual_key c.cl_cd.cqual) in
+      List.find_opt matches candidates
+
+let scopefield_owner (st : state) (sub : subst) (at : loc) (cm : string) (q : qname) : string =
+  let owner_q = sub_list q 0 (List.length q - 1) in
+  match find_named_base st sub at cm owner_q with
+  | Some m -> m
+  | None -> fail "UPLCXX-E4057" at ("no base subobject '" ^ String.concat "::" (List.map fst owner_q) ^ "' for qualified member access")
+
+
 let class_needs_own_vptr (st : state) (cm : string) : bool =
   let c = get_class st cm in
   c.cl_polymorphic
@@ -1772,13 +1936,17 @@ type fn_cand = {
   fc_owner : string option;
   fc_key : string;
   fc_builtin : bool;
+  fc_variadic : bool;
 }
+
+let fd_is_variadic (fd : funcdef) : bool =
+  List.exists (fun p -> p.pname = Some "...") fd.fparams
 
 let cand_of_method (m : cmethod_c) (owner : string) : fn_cand =
   let (_, ret_is_ref) = strip_ref_ty (Option.value m.cm_fd.fret ~default:TyVoid) in
   { fc_mangled = m.cm_mangled; fc_ret = m.cm_ret; fc_ret_is_ref = ret_is_ref && not m.cm_is_ctor && not m.cm_is_dtor;
     fc_params = m.cm_params; fc_fd = m.cm_fd; fc_owner = Some owner;
-    fc_key = m.cm_key; fc_builtin = false }
+    fc_key = m.cm_key; fc_builtin = false; fc_variadic = fd_is_variadic m.cm_fd }
 
 let free_mangled (st : state) (fd : funcdef) (param_rtys : rty list) : string =
   ignore st;
@@ -1816,9 +1984,13 @@ let cand_of_free (st : state) (fd : funcdef) : fn_cand =
         let rt = resolve_ty st [] fd.fat t in
         ((if is_ref then RPtr rt else rt), is_ref) in
   let param_rtys = List.map (fun (_, t, _, _) -> t) params in
-  { fc_mangled = free_mangled st fd param_rtys; fc_ret = ret_ty; fc_ret_is_ref = ret_is_ref;
+  let variadic = fd_is_variadic fd in
+  let mangled0 = free_mangled st fd param_rtys in
+  let mangled = if variadic && not fd.fflags.fl_c_linkage then mangled0 ^ "__va" else mangled0 in
+  { fc_mangled = mangled; fc_ret = ret_ty; fc_ret_is_ref = ret_is_ref;
     fc_params = params; fc_fd = fd; fc_owner = None;
-    fc_key = fd.fname ^ "(" ^ params_mangle param_rtys ^ ")"; fc_builtin = false }
+    fc_key = fd.fname ^ "(" ^ params_mangle param_rtys ^ (if variadic then ",..." else "") ^ ")";
+    fc_builtin = false; fc_variadic = variadic }
 
 let builtin_c_funcs =
   [ ("malloc", "void*", [ RVoid ]); ("free", "void", [ RPtr RVoid ]);
@@ -1904,7 +2076,7 @@ let pick_overload (ctx : ctx) (at : loc) (cands : fn_cand list) (arg_tys : rty l
   let viable =
     List.filter (fun fc ->
       let n = List.length arg_tys in
-      n >= cand_required fc && n <= cand_total fc) cands in
+      n >= cand_required fc && (fc.fc_variadic || n <= cand_total fc)) cands in
   let scored =
     List.map (fun fc ->
       let total =
@@ -2010,6 +2182,7 @@ let spelling_to_rty (st : state) (sp : string) : rty option =
       | "int16" -> Some (RInt (16, true)) | "int16u" -> Some (RInt (16, false))
       | "int32" -> Some (RInt (32, true)) | "int32u" -> Some (RInt (32, false))
       | "int64" -> Some (RInt (64, true)) | "int64u" -> Some (RInt (64, false))
+      | "float32" | "float" -> Some (RFloat 32) | "float64" | "double" -> Some (RFloat 64)
       | "conv" | "auto" | "?" -> None
       | _ ->
           let q : qname = List.map (fun n -> (n, [])) (String.split_on_char ':' sp) in
@@ -2101,6 +2274,13 @@ let resolve_call (ctx : ctx) (at : loc) (callee : expr) (args : expr list) : cal
           Hashtbl.to_seq st.free_fns |> Seq.exists (fun (_, fds) -> List.exists (fun fd -> fd.fname = n && fd.fbody <> None) fds) in
         not has_def
     | _ -> false in
+  let va_builtin =
+    match callee.e with
+    | EName ("__builtin_va_start" | "__builtin_va_end" | "__builtin_va_arg" as n) -> Some n
+    | _ -> None in
+  (match va_builtin with
+   | Some n -> TBuiltinCall n
+   | None ->
   if builtin_first then TBuiltinCall (Option.get callee_last_name)
   else
   match callee.e with
@@ -2240,9 +2420,28 @@ let resolve_call (ctx : ctx) (at : loc) (callee : expr) (args : expr list) : cal
                        else if List.length names = 2 && List.hd names = "std" && is_builtin_c fname then TBuiltinCall fname
                        else fail "UPLCXX-E4026" at ("unknown function '" ^ String.concat "::" names ^ "'"))))
       end
+  | EScopeField (obj, q) ->
+      (* qualified member call: [obj.Base::method(args)] / [ptr->Base::m()]
+         dispatches directly to the named base's method (no virtual
+         dispatch through the dynamic type) *)
+      let oty = !typeof_fwd ctx obj in
+      let cm =
+        match pointee_class oty with
+        | Some cm -> cm
+        | None -> fail "UPLCXX-E4022" at "qualified member call on non-class type" in
+      let owner = scopefield_owner st ctx.cur_subst at cm q in
+      let mname = last_segment q in
+      let cands = find_method st owner mname |> List.map (fun (m, o) -> cand_of_method m o) in
+      (match cands with
+       | [] -> fail "UPLCXX-E4023" at ("no method '" ^ mname ^ "' in class " ^ owner)
+       | _ ->
+           let c0 = pick cands mname in
+           let c = { c0 with fc_fd = { c0.fc_fd with fflags = { c0.fc_fd.fflags with fl_virtual = false } } } in
+           if c.fc_fd.fflags.fl_static then TCall (c, None, false)
+           else TCall (c, Some obj, false))
   | _ ->
       (* fn-pointer / lambda-object call: typeof decides at lowering *)
-  fail "UPLCXX-E4027" at "unsupported call target"
+  fail "UPLCXX-E4027" at "unsupported call target")
 
 (* ---------- typeof ---------- *)
 
@@ -2340,6 +2539,12 @@ and typeof_go (ctx : ctx) (e : expr) : rty =
                  | None -> raise Type_fail))
        | _ -> ignore idx; raise Type_fail)
   | ECall (callee, args) ->
+      (match callee.e, args with
+       | EName "__builtin_va_arg", [ _; { e = ECast (_, ty, _); _ } ] ->
+           let (ty', _) = strip_ref_ty ty in
+           resolve_ty st ctx.cur_subst e.at ty'
+       | EName ("__builtin_va_start" | "__builtin_va_end"), _ -> RVoid
+       | _ ->
       (try
          (match resolve_call ctx e.at callee args with
           | TBuiltinCall name -> builtin_ret name
@@ -2347,7 +2552,7 @@ and typeof_go (ctx : ctx) (e : expr) : rty =
        with Lower_error _ ->
          (match callee.e with
           | EQual q -> resolve_ty st ctx.cur_subst e.at (TyNamed q)
-          | _ -> raise Type_fail))
+          | _ -> raise Type_fail)))
   | EConstruct (ty, _) ->
       let (ty', _) = strip_ref_ty ty in
       resolve_ty st ctx.cur_subst e.at ty'
@@ -2411,7 +2616,20 @@ and typeof_go (ctx : ctx) (e : expr) : rty =
   | EComma xs ->
       (match List.rev xs with [] -> raise Type_fail | last :: _ -> typeof_go ctx last)
   | EScopeField (base, q) ->
-      ignore (base, q); raise Type_fail
+      let bt = typeof_go ctx base in
+      (match pointee_class bt with
+       | None -> raise Type_fail
+       | Some cm ->
+           let owner = scopefield_owner st ctx.cur_subst e.at cm q in
+           let member = last_segment q in
+           (match find_field st owner member with
+            | Some (f, _, _) -> if f.cf_static then f.cf_ty else if f.cf_is_ref then (match f.cf_ty with RPtr t -> t | t -> t) else f.cf_ty
+            | None ->
+                (match find_method st owner member with
+                 | (m, o) :: _ ->
+                     let c = cand_of_method m o in
+                     RFn (c.fc_ret, List.map (fun (_, t, _, _) -> t) c.fc_params)
+                 | [] -> raise Type_fail)))
 
 and promote_int = function
   | RBool -> RInt (32, true)
@@ -2616,7 +2834,7 @@ let rec expr_val (ctx : ctx) (e : expr) : string =
                      (match cands with c :: _ -> c.fc_mangled | [] -> fail "UPLCXX-E4041" e.at ("unknown qualified name '" ^ joined ^ "'")))))
   | ECall _ -> lower_call ctx e
   | EIncDec _ -> lower_incdec ctx e
-  | EField _ | EIndex _ | EUnary ("*", _) ->
+  | EField _ | EScopeField _ | EIndex _ | EUnary ("*", _) ->
       (match bitfield_field_of ctx e with
        | Some _ ->
            (match direct_lvalue_text ctx e with
@@ -2694,7 +2912,6 @@ let rec expr_val (ctx : ctx) (e : expr) : string =
       (match items with
        | [ single ] -> expr_val ctx single
        | _ -> fail "UPLCXX-E4045" e.at "brace initializer in unsupported context")
-  | EScopeField _ -> fail "UPLCXX-E4046" e.at "scoped member access in unsupported context"
   | EComma xs ->
       let parts = List.map (expr_val ctx) xs in
       "(" ^ String.concat ", " parts ^ ")"
@@ -2771,6 +2988,31 @@ and expr_addr (ctx : ctx) (e : expr) : string * rty =
              else ("(&((*(" ^ baddr ^ "))." ^ access ^ "))", f.cf_ty)
          | None -> fail "UPLCXX-E4051" e.at ("no field '" ^ fname ^ "'"))
       end
+  | EScopeField (base, q) ->
+      let bt = !typeof_fwd ctx base in
+      let cm =
+        match pointee_class bt with
+        | Some m -> m
+        | None -> fail "UPLCXX-E4053" e.at "scoped field access on non-class value" in
+      let owner = scopefield_owner st ctx.cur_subst e.at cm q in
+      let member = last_segment q in
+      (match find_field st owner member with
+       | None -> fail "UPLCXX-E4051" e.at ("no field '" ^ member ^ "' in named base")
+       | Some (f, fowner, _) ->
+           check_access ctx e.at fowner f.cf_access member;
+           if f.cf_static then (("(&" ^ static_mangled fowner member ^ ")"), f.cf_ty)
+           else begin
+             let path = base_path st owner fowner in
+             let access = String.concat "" (List.map (fun b -> b ^ ".") path) ^ f.cf_name in
+             let is_ptr_base = (match bt with RPtr _ -> true | _ -> false) in
+             let ptr_txt =
+               if is_ptr_base then adjust_cast_text st (RPtr (RStruct owner)) cm owner (expr_val ctx base)
+               else adjust_cast_text st (RPtr (RStruct owner)) cm owner (fst (expr_addr ctx base)) in
+             if f.cf_is_ref then
+               ("((" ^ ptr_txt ^ ")->" ^ access ^ ")", (match f.cf_ty with RPtr t -> t | t -> t))
+             else
+               ("(&((" ^ ptr_txt ^ ")->" ^ access ^ "))", f.cf_ty)
+           end)
   | EIndex (base, idx) ->
       let bt = !typeof_fwd ctx base in
       (match bt with
@@ -2936,6 +3178,15 @@ and direct_lvalue_text (ctx : ctx) (e : expr) : string option =
 and bitfield_field_of (ctx : ctx) (e : expr) : cfield_c option =
   let st = ctx.st in
   match e.e with
+  | EScopeField (base, q) ->
+      let bt = (try !typeof_fwd ctx base with _ -> RVoid) in
+      (match pointee_class bt with
+       | Some cm ->
+           let owner = (try scopefield_owner st ctx.cur_subst e.at cm q with Lower_error _ -> cm) in
+           (match find_field st owner (last_segment q) with
+            | Some (f, _, _) when f.cf_bw <> None -> Some f
+            | _ -> None)
+       | None -> None)
   | EField (base, fname, arrow) ->
       let bt = (try !typeof_fwd ctx base with _ -> RVoid) in
       let cm =
@@ -2956,12 +3207,13 @@ and bitfield_field_of (ctx : ctx) (e : expr) : cfield_c option =
 and call_this_expr _ctx callee =
   match callee.e with
   | EField (obj, _, _) -> Some obj
+  | EScopeField (obj, _) -> Some obj
   | EName _ -> Some { e = EThis; at = callee.at }
   | EQual _ -> Some { e = EThis; at = callee.at }
   | _ -> None
 
 and is_simple_lvalue e =
-  match e.e with EName _ | EField _ | EIndex _ | EUnary ("*", _) -> true | _ -> false
+  match e.e with EName _ | EField _ | EScopeField _ | EIndex _ | EUnary ("*", _) -> true | _ -> false
 
 and materialize (ctx : ctx) (e : expr) : string =
   let st = ctx.st in
@@ -3170,12 +3422,16 @@ and lower_call_text (ctx : ctx) (at : loc) (c : fn_cand) (this_expr : expr optio
     fail "UPLCXX-E4061" at ("call to deleted function '" ^ c.fc_mangled ^ "'");
   let total = List.length c.fc_params in
   let given = List.length args in
-  if given > total then fail "UPLCXX-E4062" at "too many arguments in call";
+  if given > total && not c.fc_variadic then fail "UPLCXX-E4062" at "too many arguments in call";
+  let named_given = min given total in
   let full_args : expr list =
-    args @ List.map (fun (_, _, _, d) ->
-      match d with Some e -> e | None -> fail "UPLCXX-E4062" at "missing argument with no default") (list_sub_list c.fc_params given total) in
+    (List.filteri (fun i _ -> i < named_given) args)
+    @ List.map (fun (_, _, _, d) ->
+      match d with Some e -> e | None -> fail "UPLCXX-E4062" at "missing argument with no default") (list_sub_list c.fc_params named_given total) in
+  let extra_args = List.filteri (fun i _ -> i >= total) args in
   let arg_texts =
-    List.map2 (fun e (_, pt, is_ref, _) -> convert_arg ctx pt is_ref e) full_args c.fc_params in
+    (List.map2 (fun e (_, pt, is_ref, _) -> convert_arg ctx pt is_ref e) full_args c.fc_params)
+    @ List.map (expr_val ctx) extra_args in
   match c.fc_owner with
   | None -> c.fc_mangled ^ "(" ^ String.concat ", " arg_texts ^ ")"
   | Some owner ->
@@ -3226,8 +3482,19 @@ and lower_call (ctx : ctx) (e : expr) : string =
               let target = resolve_call ctx e.at callee args in
               (match target with
                | TBuiltinCall name ->
-                   let arg_texts = List.map (expr_val ctx) args in
-                   name ^ "(" ^ String.concat ", " arg_texts ^ ")"
+                   if name = "__builtin_va_arg" then begin
+                     (match args with
+                      | [ ap; { e = ECast (_, ty, _); _ } ] ->
+                          let (ty', _) = strip_ref_ty ty in
+                          let rt = resolve_ty st ctx.cur_subst e.at ty' in
+                          "__builtin_va_arg(" ^ expr_val ctx ap ^ ", " ^ ctype_of st rt ^ ")"
+                      | [ ap; other ] ->
+                          "__builtin_va_arg(" ^ expr_val ctx ap ^ ", " ^ expr_val ctx other ^ ")"
+                      | _ -> fail "UPLCXX-E4071" e.at "__builtin_va_arg requires (ap, type)")
+                   end else begin
+                     let arg_texts = List.map (expr_val ctx) args in
+                     name ^ "(" ^ String.concat ", " arg_texts ^ ")"
+                   end
                | TCall (c, this_expr, virt_flag) ->
                    let _ = virt_flag in
                    let call = lower_call_text ctx e.at c this_expr args in
@@ -4029,11 +4296,21 @@ let rec lower_stmt (ctx : ctx) (stmt : stmt) : string list =
   match stmt.s with
   | SBlock stmts ->
       let saved_locals = !(ctx.locals) in
+      let saved_typedefs = Hashtbl.to_seq ctx.st.typedefs |> List.of_seq in
       enter_scope ctx;
       let lines = List.concat_map (lower_stmt ctx) stmts in
       let destroys = exit_scope_destroy ctx in
       ctx.locals := saved_locals;
+      Hashtbl.clear ctx.st.typedefs;
+      List.iter (fun (k, v) -> Hashtbl.replace ctx.st.typedefs k v) saved_typedefs;
       lines @ destroys
+  | STypedef pairs ->
+      List.iter (fun (n, ty) ->
+        let sty = subst_ty ctx.cur_subst ty in
+        Hashtbl.replace ctx.st.typedefs n sty;
+        let last = match String.split_on_char ':' n |> List.filter ((<>) "") with [] -> n | ls -> List.nth ls (List.length ls - 1) in
+        Hashtbl.replace ctx.st.typedefs last sty) pairs;
+      []
   | SEmpty -> []
   | SExpr None -> []
   | SExpr (Some e) ->
@@ -4710,6 +4987,7 @@ let method_signature (st : state) (m : cmethod_c) (owner : string) : string * (s
   let varinfos = param_varinfos st m.cm_params m.cm_fd.fat in
   let param_texts =
     let base = sig_params_text st m.cm_params varinfos in
+    let base = if fd_is_variadic m.cm_fd then (if base = "void" then "..." else base ^ ", ...") else base in
     if m.cm_fd.fflags.fl_static then base
     else begin
       let this_decl = "struct " ^ owner ^ "* __this" in
@@ -4721,7 +4999,10 @@ let method_signature (st : state) (m : cmethod_c) (owner : string) : string * (s
 let free_signature (st : state) (c : fn_cand) : string * (string * varinfo) list =
   let varinfos = param_varinfos st c.fc_params c.fc_fd.fat in
   let ret_txt = ctype_of st c.fc_ret in
-  (ret_txt ^ " " ^ c.fc_mangled ^ "(" ^ sig_params_text st c.fc_params varinfos ^ ")", varinfos)
+  let params_txt =
+    let base = sig_params_text st c.fc_params varinfos in
+    if c.fc_variadic then (if base = "void" then "..." else base ^ ", ...") else base in
+  (ret_txt ^ " " ^ c.fc_mangled ^ "(" ^ params_txt ^ ")", varinfos)
 
 let default_return_lines (st : state) (rt : rty) : string list =
   match rt with
