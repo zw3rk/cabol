@@ -1200,6 +1200,182 @@ let lower_builtin ctx env (b : Spada_prelude.builtin) args whole =
        diag ctx "SPADA-E-TYPE" ("unsupported builtin " ^ b.b_name) sp;
        ent (IR.EBool (false, sp)) IR.TBool "boolean")
 
+let rec ingress_wrap ctx env si ~param_lower ~ty_lower ~field_expr ~path ~rest ~depth =
+  if depth > 16 then rest
+  else
+    match type_info ctx ty_lower with
+    | None -> rest
+    | Some i ->
+        let sp = field_expr.e_span in
+        let rest = ingress_preds ctx env ty_lower field_expr rest in
+        let rest =
+          match hash_len ty_lower with
+          | Some want ->
+              let fe = (lower_expr ctx env field_expr).e_ir in
+              let cond =
+                IR.EBinop (IR.Eq, IR.EUnop (IR.ByteLength, fe, sp),
+                  IR.EInt (Z.of_int want, sp), sp)
+              in
+              emit_if ctx (Vc.ingress_key param_lower (path ^ ":length")) cond rest field_expr
+          | None -> rest
+        in
+        (match i.ti_kind with
+         | Scalar ->
+             (match range_cond_ir ctx ty_lower (lower_expr ctx env field_expr).e_ir sp with
+              | Some cond ->
+                  emit_if ctx (Vc.ingress_key param_lower (path ^ ":range")) cond rest field_expr
+              | None -> rest)
+         | Record ->
+             List.fold_right (fun f rest ->
+               ingress_wrap ctx env si ~param_lower ~ty_lower:f.fi_ty_lower
+                 ~field_expr:{ e_node = E_field (field_expr, f.fi_name, sp); e_span = sp }
+                 ~path:(path ^ "." ^ f.fi_lower) ~rest ~depth:(depth + 1)) i.ti_fields rest
+         | Discriminated ->
+             let (_dn, _dty) = match i.ti_disc with Some x -> x | None -> ("kind", "") in
+             let with_common =
+               List.fold_right (fun f rest ->
+                 ingress_wrap ctx env si ~param_lower ~ty_lower:f.fi_ty_lower
+                   ~field_expr:{ e_node = E_field (field_expr, f.fi_name, sp); e_span = sp }
+                   ~path:(path ^ "." ^ f.fi_lower) ~rest ~depth:(depth + 1)) i.ti_common rest
+             in
+             let param_en = lower_expr ctx env field_expr in
+             let arms =
+               List.map (fun arm ->
+                 let binders =
+                   List.map (fun f -> (fresh ctx f.fi_lower, wire_ty_of ctx.ck f.fi_ty_lower)) arm.ai_fields
+                 in
+                 let specific =
+                   List.filter (fun f ->
+                     not (List.exists (fun cf -> cf.fi_lower = f.fi_lower) i.ti_common)) arm.ai_fields
+                 in
+                 let body =
+                   List.fold_right (fun f rest ->
+                     ingress_wrap ctx env si ~param_lower ~ty_lower:f.fi_ty_lower
+                       ~field_expr:{ e_node = E_field (field_expr, f.fi_name, sp); e_span = sp }
+                       ~path:(path ^ "." ^ f.fi_lower ^ "@" ^ arm.ai_lower)
+                       ~rest ~depth:(depth + 1)) specific with_common
+                 in
+                 { IR.arm_tag = arm.ai_tag; IR.binders; arm_body = body }) i.ti_arms
+             in
+             (* Materialise the match when some arm field needs a
+                check or the tag-validity check itself is emitted
+                (R1-A5): an out-of-range tag then traps in the match
+                instead of flowing unchecked into arm fields. *)
+             let any_arm_check =
+               List.exists (fun arm ->
+                 List.exists (fun f ->
+                   not (List.exists (fun cf -> cf.fi_lower = f.fi_lower) i.ti_common)
+                   && field_needs_ingress ctx f.fi_ty_lower) arm.ai_fields) i.ti_arms
+             in
+             if any_arm_check
+                || emit_check ctx (Vc.ingress_key param_lower (path ^ ":tag"))
+             then IR.EMatchVariant (param_en.e_ir, arms, sp)
+             else with_common
+         | Array_ty ->
+             let rest =
+               (match i.ti_index_lo, i.ti_index_hi with
+                | Some lo, Some hi ->
+                    let want = Z.add (Z.sub hi lo) Z.one in
+                    let fen = lower_expr ctx env field_expr in
+                    let len_ir =
+                      match fen.e_ty with
+                      | IR.TList _ -> IR.EListLen (fen.e_ir, sp)
+                      | _ -> IR.EUnop (IR.ByteLength, fen.e_ir, sp)
+                    in
+                    let cond =
+                      IR.EBinop (IR.Eq, len_ir, IR.EInt (want, sp), sp)
+                    in
+                    emit_if ctx (Vc.ingress_key param_lower (path ^ ":length")) cond rest field_expr
+                | _ -> rest)
+             in
+             (* per-element deep ingress (R1-A5): fold the list,
+                running the element ingress checks on each item *)
+             (match i.ti_elem_lower with
+              | Some ety when field_needs_ingress ctx ety ->
+                  let fen = lower_expr ctx env field_expr in
+                  let acc = fresh ctx "acc" and el = fresh ctx "el"
+                  and ix = fresh ctx "ix" in
+                  let ename = fresh ctx "elemv" in
+                  let ew = wire_ty_of ctx.ck ety in
+                  let env_e =
+                    env_add env (lower_name ename)
+                      (ent (IR.EVar (el, sp)) ew ety) in
+                  let body =
+                    ingress_wrap ctx env_e si ~param_lower
+                      ~ty_lower:ety
+                      ~field_expr:{ e_node = E_name ename; e_span = sp }
+                      ~path:(path ^ ":elem") ~rest:(IR.EUnit sp)
+                      ~depth:(depth + 1) in
+                  let fold =
+                    IR.EFold ({ IR.fold_coll = IR.UserList fen.e_ir;
+                                fold_acc_ty = IR.TUnit;
+                                fold_acc_init = IR.EUnit sp;
+                                fold_acc = acc; fold_elem = el;
+                                fold_index = ix; fold_pred = None;
+                                fold_body = body }, sp) in
+                  IR.ELet (acc, IR.TUnit, fold, rest, sp)
+              | _ -> rest)
+         | Enum ->
+             (* enum tag validity (R1-A5): match only valid tags;
+                an invalid tag traps.  Gated by the tag ingress VC. *)
+             if emit_check ctx (Vc.ingress_key param_lower (path ^ ":tag"))
+             then
+               let param_en = lower_expr ctx env field_expr in
+               let tags =
+                 List.fold_left
+                   (fun acc (_, _, tg) ->
+                     if List.mem tg acc then acc else tg :: acc)
+                   [] i.ti_enum_lits in
+               (match tags with
+                | [] -> rest
+                | _ ->
+                    let arms =
+                      List.map (fun tg ->
+                        { IR.arm_tag = tg; IR.binders = []; arm_body = rest })
+                        tags in
+                    IR.EMatchVariant (param_en.e_ir, arms, sp))
+             else rest)
+
+and field_needs_ingress ctx ty_lower =
+  match type_info ctx ty_lower with
+  | None -> false
+  | Some i ->
+      (match hash_len ty_lower with Some _ -> true | None -> false)
+      || i.ti_lo <> None || i.ti_hi <> None
+      || pred_aspects_of ctx ty_lower <> []
+      || (match i.ti_kind with
+          | Enum | Discriminated -> true
+          | Array_ty ->
+              (i.ti_index_lo <> None && i.ti_index_hi <> None)
+              || (match i.ti_elem_lower with
+                  | Some et -> field_needs_ingress ctx et | None -> false)
+          | Record ->
+              List.exists (fun f -> field_needs_ingress ctx f.fi_ty_lower) i.ti_fields
+          | _ -> false)
+
+and ingress_preds ctx env ty_lower field_expr rest =
+  List.fold_left (fun rest (klass, pexpr) ->
+    let binder =
+      List.find_opt (fun n ->
+        env_find env n = None
+        && not (Hashtbl.mem ctx.ck.Ck.ck_consts n)
+        && not (Hashtbl.mem ctx.ck.Ck.ck_subs n)
+        && (match type_info ctx n with Some _ -> false | None -> true)
+        && Option.is_none (find_builtin n)
+        && not (is_atom n)) (expr_names pexpr)
+    in
+    match binder with
+    | None -> rest
+    | Some b ->
+        let goal = Vc.subst_expr [ (b, field_expr) ] pexpr in
+        let key = Vc.pred_key klass ty_lower field_expr in
+        if emit_check ctx key then begin
+          ctx.emitted_exprs := goal :: !(ctx.emitted_exprs);
+          let cond = (lower_expr ctx env goal).e_ir in
+          let u = fresh ctx "ipred" in
+          IR.ELet (u, IR.TUnit, IR.ERequire (cond, field_expr.e_span), rest, field_expr.e_span)
+        end else rest) rest (pred_aspects_of ctx ty_lower)
+
 let rec lower_apply ctx env prefix args whole =
   let sp = sp_of whole in
   match prefix.e_node with
@@ -1234,7 +1410,31 @@ let rec lower_apply ctx env prefix args whole =
                  (match type_info ctx ln with
                   | Some i when i.ti_kind = Scalar ->
                       wrap_boundary ctx env ln a.arg_expr (IR.EVar (v, sp))
-                  | _ -> IR.EVar (v, sp))
+                  | Some _ ->
+                      (* Deep per-field/element/tag checks on the
+                         decoded value (R1-A5), gated by the
+                         conversion ingress VCs keyed on the
+                         argument expression *)
+                      let cur_si =
+                        match Hashtbl.find_opt ctx.ck.Ck.ck_subs !(ctx.cur_sub) with
+                        | Some si -> si
+                        | None ->
+                            let any = ref None in
+                            Hashtbl.iter
+                              (fun _ si -> if !any = None then any := Some si)
+                              ctx.ck.Ck.ck_subs;
+                            Option.get !any
+                      in
+                      let env' =
+                        env_add env (lower_name v)
+                          (ent (IR.EVar (v, sp)) w ln) in
+                      ingress_wrap ctx env' cur_si
+                        ~param_lower:(Vc.key_of_expr a.arg_expr)
+                        ~ty_lower:ln
+                        ~field_expr:{ e_node = E_name v; e_span = sp }
+                        ~path:(Vc.key_of_expr a.arg_expr)
+                        ~rest:(IR.EVar (v, sp)) ~depth:0
+                  | None -> IR.EVar (v, sp))
                in
                ent (IR.ELet (v, w, IR.EUnop (IR.DecodeData w, ae.e_ir, sp), rest, sp)) w ln
              else begin
@@ -2386,122 +2586,6 @@ let build_fn ctx si =
 let () = build_fn_holder := build_fn
 
 (* ---------- deep ingress validation ---------- *)
-
-let rec ingress_wrap ctx env si ~param_lower ~ty_lower ~field_expr ~path ~rest ~depth =
-  if depth > 16 then rest
-  else
-    match type_info ctx ty_lower with
-    | None -> rest
-    | Some i ->
-        let sp = field_expr.e_span in
-        let rest = ingress_preds ctx env ty_lower field_expr rest in
-        let rest =
-          match hash_len ty_lower with
-          | Some want ->
-              let fe = (lower_expr ctx env field_expr).e_ir in
-              let cond =
-                IR.EBinop (IR.Eq, IR.EUnop (IR.ByteLength, fe, sp),
-                  IR.EInt (Z.of_int want, sp), sp)
-              in
-              emit_if ctx (Vc.ingress_key param_lower path) cond rest field_expr
-          | None -> rest
-        in
-        (match i.ti_kind with
-         | Scalar ->
-             (match range_cond_ir ctx ty_lower (lower_expr ctx env field_expr).e_ir sp with
-              | Some cond ->
-                  emit_if ctx (Vc.ingress_key param_lower path) cond rest field_expr
-              | None -> rest)
-         | Record ->
-             List.fold_right (fun f rest ->
-               ingress_wrap ctx env si ~param_lower ~ty_lower:f.fi_ty_lower
-                 ~field_expr:{ e_node = E_field (field_expr, f.fi_name, sp); e_span = sp }
-                 ~path:(path ^ "." ^ f.fi_lower) ~rest ~depth:(depth + 1)) i.ti_fields rest
-         | Discriminated ->
-             let (_dn, _dty) = match i.ti_disc with Some x -> x | None -> ("kind", "") in
-             let with_common =
-               List.fold_right (fun f rest ->
-                 ingress_wrap ctx env si ~param_lower ~ty_lower:f.fi_ty_lower
-                   ~field_expr:{ e_node = E_field (field_expr, f.fi_name, sp); e_span = sp }
-                   ~path:(path ^ "." ^ f.fi_lower) ~rest ~depth:(depth + 1)) i.ti_common rest
-             in
-             let param_en = lower_expr ctx env field_expr in
-             let arms =
-               List.map (fun arm ->
-                 let binders =
-                   List.map (fun f -> (fresh ctx f.fi_lower, wire_ty_of ctx.ck f.fi_ty_lower)) arm.ai_fields
-                 in
-                 let specific =
-                   List.filter (fun f ->
-                     not (List.exists (fun cf -> cf.fi_lower = f.fi_lower) i.ti_common)) arm.ai_fields
-                 in
-                 let body =
-                   List.fold_right (fun f rest ->
-                     ingress_wrap ctx env si ~param_lower ~ty_lower:f.fi_ty_lower
-                       ~field_expr:{ e_node = E_field (field_expr, f.fi_name, sp); e_span = sp }
-                       ~path:(path ^ "." ^ f.fi_lower ^ "@" ^ arm.ai_lower)
-                       ~rest ~depth:(depth + 1)) specific with_common
-                 in
-                 { IR.arm_tag = arm.ai_tag; IR.binders; arm_body = body }) i.ti_arms
-             in
-             (* only materialise the match when some arm field needs a check *)
-             let any_arm_check =
-               List.exists (fun arm ->
-                 List.exists (fun f ->
-                   not (List.exists (fun cf -> cf.fi_lower = f.fi_lower) i.ti_common)
-                   && field_needs_ingress ctx f.fi_ty_lower) arm.ai_fields) i.ti_arms
-             in
-             if any_arm_check then IR.EMatchVariant (param_en.e_ir, arms, sp)
-             else with_common
-         | Array_ty ->
-             (match i.ti_index_lo, i.ti_index_hi with
-              | Some lo, Some hi ->
-                  let want = Z.add (Z.sub hi lo) Z.one in
-                  let fen = lower_expr ctx env field_expr in
-                  let len_ir =
-                    match fen.e_ty with
-                    | IR.TList _ -> IR.EListLen (fen.e_ir, sp)
-                    | _ -> IR.EUnop (IR.ByteLength, fen.e_ir, sp)
-                  in
-                  let cond =
-                    IR.EBinop (IR.Eq, len_ir, IR.EInt (want, sp), sp)
-                  in
-                  emit_if ctx (Vc.ingress_key param_lower (path ^ ":length")) cond rest field_expr
-              | _ -> rest)
-         | _ -> rest)
-
-and field_needs_ingress ctx ty_lower =
-  match type_info ctx ty_lower with
-  | None -> false
-  | Some i ->
-      (match hash_len ty_lower with Some _ -> true | None -> false)
-      || (i.ti_kind = Array_ty && i.ti_index_lo <> None && i.ti_index_hi <> None)
-      || i.ti_lo <> None || i.ti_hi <> None
-      || pred_aspects_of ctx ty_lower <> []
-      || (i.ti_kind = Record && List.exists (fun f -> field_needs_ingress ctx f.fi_ty_lower) i.ti_fields)
-
-and ingress_preds ctx env ty_lower field_expr rest =
-  List.fold_left (fun rest (klass, pexpr) ->
-    let binder =
-      List.find_opt (fun n ->
-        env_find env n = None
-        && not (Hashtbl.mem ctx.ck.Ck.ck_consts n)
-        && not (Hashtbl.mem ctx.ck.Ck.ck_subs n)
-        && (match type_info ctx n with Some _ -> false | None -> true)
-        && Option.is_none (find_builtin n)
-        && not (is_atom n)) (expr_names pexpr)
-    in
-    match binder with
-    | None -> rest
-    | Some b ->
-        let goal = Vc.subst_expr [ (b, field_expr) ] pexpr in
-        let key = Vc.pred_key klass ty_lower field_expr in
-        if emit_check ctx key then begin
-          ctx.emitted_exprs := goal :: !(ctx.emitted_exprs);
-          let cond = (lower_expr ctx env goal).e_ir in
-          let u = fresh ctx "ipred" in
-          IR.ELet (u, IR.TUnit, IR.ERequire (cond, field_expr.e_span), rest, field_expr.e_span)
-        end else rest) rest (pred_aspects_of ctx ty_lower)
 
 let cc_entry_wrap ctx si env rest =
   if cc_needed ctx si then begin

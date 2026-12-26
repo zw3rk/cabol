@@ -1159,7 +1159,21 @@ let find_witness ~intervals ~hyps ~goal =
       | [] ->
           budget := !budget - 1;
           let hyps_ok = List.for_all (fun h -> eval_bool_Z env h = Some true) hyps in
-          if hyps_ok && eval_bool_Z env goal = Some false then Some env else None
+          (* The witness must also respect the interval assumptions
+             the prover used (interval defs are hypotheses too):
+             a candidate outside a variable's interval is not a
+             counterexample under those assumptions. *)
+          let ivs_ok =
+            List.for_all (fun (k, v) ->
+              match List.assoc_opt k intervals with
+              | None -> true
+              | Some (lo, hi) ->
+                  (match lo with Some z -> Z.compare v z >= 0 | None -> true)
+                  && (match hi with Some z -> Z.compare v z <= 0 | None -> true))
+              env
+          in
+          if ivs_ok && hyps_ok && eval_bool_Z env goal = Some false
+          then Some env else None
       | k :: rest ->
           let rec try_vals = function
             | [] -> None
@@ -1187,7 +1201,7 @@ let refine_intervals intervals hyps =
   in
   let upd_hi ln z =
     upd ln (fun lo hi ->
-      (match hi with Some x -> (Some (Z.min x z), lo) | None -> (lo, Some z)))
+      (match hi with Some x -> (lo, Some (Z.min x z)) | None -> (lo, Some z)))
   in
   (* [n op z] and [z op n] refine opposite bounds; strict comparisons
      shift the constant by one.  The previous version ignored [op]
@@ -1512,9 +1526,13 @@ type gstate = {
   posts : expr list ref;
   (* R1-4 state machine: roots reassigned (or havoced) on the current
      path.  Hypotheses mentioning a killed root speak about a stale
-     value and are dropped — in [add_vc] as a safety net, and by
-     threading in [walk_stmt] so later statements stay precise. *)
+     value and are dropped in [add_vc] — but only while the kill is
+     *pending* (since the last statement boundary consumed it into
+     the threaded hypothesis list, R1-A7).  [kills] is the cumulative
+     per-path record used by branch/loop joins; [kills_pending] is
+     the path-scoped record [add_vc] filters by. *)
   kills : string list ref;
+  kills_pending : string list ref;
   cur_sub : string;
   cur_si : Ck.sub_info;
   unroll_budget : int ref;
@@ -1558,22 +1576,95 @@ let filter_hyp_roots roots hyps =
     let fr = expr_free_roots h in
     not (List.exists (fun r -> List.mem r fr) roots)) hyps
 
+let has_prefix s p =
+  String.length s >= String.length p
+  && String.sub s 0 (String.length p) = p
+
+(* Clear every derived field-path interval [<root>.*] (R1-A4): a
+   whole-record write/havoc invalidates all narrowed [v.<field>]
+   intervals rooted at [v], including nested paths. *)
+let clear_field_intervals st root =
+  let prefix = root ^ "." in
+  st.intervals :=
+    List.filter (fun (k, _) -> not (has_prefix k prefix)) !(st.intervals)
+
+let drop_root_paths st root =
+  let prefix = root ^ "." in
+  st.subst :=
+    List.filter (fun (k, _) -> k <> root && not (has_prefix k prefix))
+      !(st.subst)
+
 (* Kill [root]: drop every substitution binding that mentions it
    (the store is not SSA — a stored RHS re-reads the new value),
-   drop postconditions mentioning it, and record the kill. *)
+   drop postconditions mentioning it, clear derived field-path
+   intervals rooted at it (R1-A4), and record the kill.  The kill
+   is path-scoped: [consume_kills] filters the hypotheses flowing
+   forward at the next statement boundary and then clears the
+   record, so guards learned *after* the kill stay usable
+   (R1-A7) instead of being dropped by a monotone safety net. *)
 let kill_root st root =
   st.subst :=
-    List.filter (fun (k, v) -> k <> root && not (List.mem root (expr_free_roots v))) !(st.subst);
+    List.filter (fun (k, v) ->
+      k <> root && not (has_prefix k (root ^ "."))
+      && not (List.mem root (expr_free_roots v))) !(st.subst);
   st.posts := filter_hyp_roots [ root ] !(st.posts);
-  if not (List.mem root !(st.kills)) then st.kills := root :: !(st.kills)
+  clear_field_intervals st root;
+  if not (List.mem root !(st.kills)) then st.kills := root :: !(st.kills);
+  if not (List.mem root !(st.kills_pending))
+  then st.kills_pending := root :: !(st.kills_pending)
+
+(* Filter [hyps] by every kill recorded since the last boundary
+   and clear the kill record (path-scoped invalidation, R1-A7):
+   hypotheses created after a kill speak about the new value and
+   must not be dropped by an older kill of the same root. *)
+let consume_kills st hyps =
+  let filtered = filter_hyp_roots !(st.kills_pending) hyps in
+  st.kills_pending := [];
+  filtered
+
+(* Install a fresh lexical binder [root] (loop/quantifier/local):
+   remove the outer substitution (plain and field-path entries),
+   derived field intervals and path hypotheses for [root] so no
+   outer fact about a same-named variable can be captured by the
+   binder (R1-A3).  The caller installs the binder's own type and
+   interval and restores the outer binding on exit (snapshots). *)
+let drop_binder st root =
+  drop_root_paths st root;
+  st.posts := filter_hyp_roots [ root ] !(st.posts);
+  clear_field_intervals st root;
+  st.intervals := List.remove_assoc root !(st.intervals)
+
+(* After a loop binder body, restore the *outer* binding for
+   [root] captured in [pre] (type, plain+field intervals,
+   substitutions), undoing the binder install/removal (R1-A3). *)
+let restore_binder_outer st pre root =
+  let prefix = root ^ "." in
+  let (pre_ivs, pre_subst, _, pre_tys, _, _) = pre in
+  (match Hashtbl.find_opt pre_tys root with
+   | Some ty -> Hashtbl.replace st.tys root ty
+   | None -> Hashtbl.remove st.tys root);
+  st.intervals :=
+    List.filter (fun (k, _) -> k <> root && not (has_prefix k prefix))
+      !(st.intervals);
+  st.intervals :=
+    List.filter_map (fun (k, v) ->
+      if k = root || has_prefix k prefix then Some ((k, v)) else None)
+      pre_ivs
+    @ !(st.intervals);
+  st.subst :=
+    List.filter (fun (k, _) -> k <> root && not (has_prefix k prefix))
+      !(st.subst);
+  st.subst :=
+    List.filter (fun (k, _) -> k = root || has_prefix k prefix) pre_subst
+    @ !(st.subst)
 
 (* Store a substitution only when the RHS does not mention the target
    itself (a self-referential RHS would re-read the new value). *)
 (* Root name of an assignment/call actual, if any. *)
-let root_name_of_expr e =
+let rec root_name_of_expr e =
   match e.e_node with
   | E_name n -> Some (lower n)
-  | E_field ({ e_node = E_name n; _ }, _, _) -> Some (lower n)
+  | E_field (b, _, _) -> root_name_of_expr b
   | _ -> None
 
 let store_subst_safe st k e =
@@ -1582,13 +1673,15 @@ let store_subst_safe st k e =
 
 let snapshot st =
   let tys = Hashtbl.copy st.tys in
-  (!(st.intervals), !(st.subst), !(st.posts), tys, !(st.kills))
+  (!(st.intervals), !(st.subst), !(st.posts), tys, !(st.kills),
+   !(st.kills_pending))
 
-let restore st (ivs, sb, ps, tys, kl) =
+let restore st (ivs, sb, ps, tys, kl, pend) =
   st.intervals := ivs;
   st.subst := sb;
   st.posts := ps;
   st.kills := kl;
+  st.kills_pending := pend;
   Hashtbl.clear st.tys;
   Hashtbl.iter (fun k v -> Hashtbl.add st.tys k v) tys
 
@@ -1618,6 +1711,64 @@ let field_intervals_for ck prefix ty_lower =
             else []
       in
       go prefix ty_lower
+
+(* After a whole-record write to [root] (kill already done, so
+   stale [root.*] intervals are gone), install sound derived field
+   intervals for the *new* value (R1-A4): per-field intervals from
+   an aggregate literal, copied field intervals from a record
+   variable, otherwise the declared field type intervals (the
+   write itself was boundary-checked, so declared ranges hold for
+   the new value whenever its runtime checks are emitted/proved). *)
+let install_write_field_intervals gen st root ty value =
+  let rec go prefix ty value =
+    let fields_of ty =
+      match Ck.find_type gen.ck ty with
+      | Some i when i.ti_kind = Record -> Some i.ti_fields
+      | _ -> None
+    in
+    (match value.e_node with
+     | E_qualified_agg { q_args; _ } ->
+         (match fields_of ty with
+          | Some fields ->
+              List.iteri (fun idx a ->
+                let f =
+                  match a.arg_name with
+                  | Some nm -> List.find_opt (fun ff -> ff.fi_lower = lower nm) fields
+                  | None -> List.nth_opt fields idx
+                in
+                (match f with
+                 | Some f ->
+                     let p = prefix ^ "." ^ f.fi_lower in
+                     set_interval st p
+                       (interval_of ~ck:gen.ck ~intervals:!(st.intervals)
+                          a.arg_expr);
+                     go p f.fi_ty_lower a.arg_expr
+                 | None -> ())) q_args
+          | None ->
+              List.iter (fun a ->
+                match a.arg_name with
+                | Some nm ->
+                    set_interval st (prefix ^ "." ^ lower nm)
+                      (interval_of ~ck:gen.ck ~intervals:!(st.intervals)
+                         a.arg_expr)
+                | None -> ()) q_args)
+     | E_name n ->
+         let src = lower n in
+         if prefix = src then
+           List.iter (fun (k, v) -> set_interval st k v)
+             (field_intervals_for gen.ck prefix ty)
+         else
+           let spref = src ^ "." in
+           List.iter (fun (k, v) ->
+             if has_prefix k spref then
+               set_interval st (prefix ^ String.sub k (String.length src)
+                                  (String.length k - String.length src)) v)
+             !(st.intervals)
+     | _ ->
+         List.iter (fun (k, v) -> set_interval st k v)
+           (field_intervals_for gen.ck prefix ty))
+  in
+  go root ty value
 
 let rec type_of_expr gen st e : string =
   let ck = gen.ck in
@@ -1724,9 +1875,12 @@ and elem_type_of ck pty =
 
 let add_vc gen ~klass ~sub ~span ~key ~hyps ~goal ~st ~ghost =
   let goal_str = Spada_pp.pp_expr 0 goal in
-  (* R1-4a safety net: hypotheses mentioning a root reassigned on
-     this path speak about the stale value and are dropped. *)
-  let hyps = filter_hyp_roots !(st.kills) hyps in
+  (* R1-4a safety net, path-scoped (R1-A7): hypotheses mentioning
+     a root killed *since the last statement boundary* speak about
+     a stale value and are dropped; kills already consumed into
+     the threaded hypotheses no longer filter (guards learned
+     after reassignment stay usable). *)
+  let hyps = filter_hyp_roots !(st.kills_pending) hyps in
   (* Deduplicate only VCs with identical (key, goal, hypotheses,
      program point, interval/substitution state).  The same check
      site reached under different path conditions (e.g. one guarded
@@ -1858,6 +2012,114 @@ let boundary_vcs gen st ~hyps ~sub ~ty_lower ~value ~span ~ghost ~do_range =
                          ~hyps ~goal ~st ~ghost:(ghost || mentions_ghost gen.ck goal))
            | None -> ())) preds) (chain ty_lower)
 
+let mk_field_expr base fname sp =
+  { e_node = E_field (base, fname, sp); e_span = sp }
+
+let rec ingress_vcs_for_type gen st ~sub ~param_lower ~ty_lower ~base_expr ~path ~hyps ~seen =
+  if seen > 16 then ()
+  else
+    match Ck.find_type gen.ck ty_lower with
+    | None -> ()
+    | Some i ->
+        let ghost = false in
+        (* hash length *)
+        (match hash_len ty_lower with
+         | Some want ->
+             let goal =
+               mk_binary_expr "=" { e_node = E_attr { at_base = base_expr; at_attr = "Length"; at_span = base_expr.e_span }; e_span = base_expr.e_span }
+                 (mk_int_expr (Z.of_int want) base_expr.e_span)
+             in
+             ignore (add_vc gen ~klass:Ingress ~sub ~span:base_expr.e_span
+                       ~key:(ingress_key param_lower (path ^ ":length")) ~hyps ~goal ~st ~ghost)
+         | None -> ());
+        (match i.ti_kind with
+         | Scalar ->
+             (match mk_range_goal gen ty_lower base_expr with
+              | Some goal ->
+                  ignore (add_vc gen ~klass:Ingress ~sub ~span:base_expr.e_span
+                            ~key:(ingress_key param_lower (path ^ ":range")) ~hyps ~goal ~st ~ghost)
+              | None -> ());
+             (* predicates at ingress *)
+             boundary_vcs gen st ~hyps ~sub ~ty_lower ~value:base_expr ~span:base_expr.e_span ~ghost ~do_range:false
+         | Record ->
+             List.iter (fun f ->
+               let fe = mk_field_expr base_expr f.fi_name base_expr.e_span in
+               ingress_vcs_for_type gen st ~sub ~param_lower ~ty_lower:f.fi_ty_lower ~base_expr:fe
+                 ~path:(path ^ "." ^ f.fi_lower) ~hyps ~seen:(seen + 1)) i.ti_fields
+         | Discriminated ->
+             let (dn, _) = match i.ti_disc with Some x -> x | None -> ("kind", "") in
+             (* discriminant-tag validity (R1-A5): the tag must be
+                one of the arm tags *)
+             (match i.ti_arms with
+              | [] -> ()
+              | arms ->
+                  let tags = List.map (fun a -> a.ai_tag) arms in
+                  let lo = List.fold_left min (List.hd tags) tags in
+                  let hi = List.fold_left max (List.hd tags) tags in
+                  let dexp = mk_field_expr base_expr dn base_expr.e_span in
+                  let goal =
+                    mk_binary_expr "and then"
+                      (mk_binary_expr ">=" dexp (mk_int_expr (Z.of_int lo) base_expr.e_span))
+                      (mk_binary_expr "<=" dexp (mk_int_expr (Z.of_int hi) base_expr.e_span))
+                  in
+                  ignore (add_vc gen ~klass:Ingress ~sub ~span:base_expr.e_span
+                            ~key:(ingress_key param_lower (path ^ ":tag")) ~hyps ~goal ~st ~ghost));
+             List.iter (fun f ->
+               let fe = mk_field_expr base_expr f.fi_name base_expr.e_span in
+               ingress_vcs_for_type gen st ~sub ~param_lower ~ty_lower:f.fi_ty_lower ~base_expr:fe
+                 ~path:(path ^ "." ^ f.fi_lower) ~hyps ~seen:(seen + 1)) i.ti_common;
+             List.iter (fun arm ->
+               let guard =
+                 mk_binary_expr "="
+                   (mk_field_expr base_expr dn base_expr.e_span)
+                   (mk_name_expr arm.ai_name base_expr.e_span)
+               in
+               List.iter (fun f ->
+                 (* only arm-specific fields (not common) *)
+                 if not (List.exists (fun cf -> cf.fi_lower = f.fi_lower) i.ti_common) then begin
+                   let fe = mk_field_expr base_expr f.fi_name base_expr.e_span in
+                   ingress_vcs_for_type gen st ~sub ~param_lower ~ty_lower:f.fi_ty_lower ~base_expr:fe
+                     ~path:(path ^ "." ^ f.fi_lower ^ "@" ^ arm.ai_lower) ~hyps:(guard :: hyps) ~seen:(seen + 1)
+                 end) arm.ai_fields) i.ti_arms
+         | Array_ty ->
+             (* Constrained-array ingress length (R2 P1-13): a
+                fully-bounded index range fixes the exact length. *)
+             (match i.ti_index_lo, i.ti_index_hi with
+              | Some lo, Some hi ->
+                  let want = Z.add (Z.sub hi lo) Z.one in
+                  let goal =
+                    mk_binary_expr "="
+                      { e_node = E_attr { at_base = base_expr; at_attr = "Length"; at_span = base_expr.e_span }; e_span = base_expr.e_span }
+                      (mk_int_expr want base_expr.e_span)
+                  in
+                  ignore (add_vc gen ~klass:Ingress ~sub ~span:base_expr.e_span
+                            ~key:(ingress_key param_lower (path ^ ":length")) ~hyps ~goal ~st ~ghost)
+              | _ -> ());
+             (* per-element ingress (R1-A5): recurse on a synthetic
+                element under [<path>:elem] so lowering element
+                checks share these keys *)
+             (match i.ti_elem_lower with
+              | Some ety ->
+                  ingress_vcs_for_type gen st ~sub ~param_lower ~ty_lower:ety
+                    ~base_expr:(mk_name_expr "$elem" base_expr.e_span)
+                    ~path:(path ^ ":elem") ~hyps ~seen:(seen + 1)
+              | None -> ())
+         | Enum ->
+             (* enum tag validity (R1-A5) *)
+             (match i.ti_enum_lits with
+              | [] -> ()
+              | lits ->
+                  let tags = List.map (fun (_, _, tg) -> tg) lits in
+                  let lo = List.fold_left min (List.hd tags) tags in
+                  let hi = List.fold_left max (List.hd tags) tags in
+                  let goal =
+                    mk_binary_expr "and then"
+                      (mk_binary_expr ">=" base_expr (mk_int_expr (Z.of_int lo) base_expr.e_span))
+                      (mk_binary_expr "<=" base_expr (mk_int_expr (Z.of_int hi) base_expr.e_span))
+                  in
+                  ignore (add_vc gen ~klass:Ingress ~sub ~span:base_expr.e_span
+                            ~key:(ingress_key param_lower (path ^ ":tag")) ~hyps ~goal ~st ~ghost)))
+
 let map_actuals si_params args =
   let pos = ref 0 in
   let filled = ref [] in
@@ -1972,6 +2234,7 @@ let rec walk_expr gen st e hyps =
            walk_expr gen st lo hyps;
            walk_expr gen st hi hyps;
            let snap = snapshot st in
+           drop_binder st (lower q.q_var);
            Hashtbl.replace st.tys (lower q.q_var) "integer";
            let iv = hull (interval_of ~ck:gen.ck ~intervals:!(st.intervals) lo)
                           (interval_of ~ck:gen.ck ~intervals:!(st.intervals) hi) in
@@ -1981,7 +2244,8 @@ let rec walk_expr gen st e hyps =
              mk_binary_expr "and then" (mk_binary_expr "<=" lo (mk_name_expr q.q_var lo.e_span))
                (mk_binary_expr "<=" (mk_name_expr q.q_var lo.e_span) hi)
            in
-           walk_expr gen st q.q_body (eff_hyps st hyps @ [ rhyp ]);
+           walk_expr gen st q.q_body
+             (filter_hyp_roots [ lower q.q_var ] (eff_hyps st hyps) @ [ rhyp ]);
            restore st snap
        | None ->
            (match q.q_coll with Some c -> walk_expr gen st c hyps | None -> ());
@@ -1993,11 +2257,13 @@ let rec walk_expr gen st e hyps =
              | Some c -> elem_type_of gen.ck (type_of_expr gen st c)
              | None -> "unknown"
            in
+           drop_binder st (lower q.q_var);
            Hashtbl.replace st.tys (lower q.q_var) ety;
            set_interval st (lower q.q_var) (type_interval gen.ck ety);
            List.iter (fun (k, v) -> set_interval st k v)
              (field_intervals_for gen.ck (lower q.q_var) ety);
-           walk_expr gen st q.q_body (eff_hyps st hyps);
+           walk_expr gen st q.q_body
+             (filter_hyp_roots [ lower q.q_var ] (eff_hyps st hyps));
            restore st snap)
   | E_apply (prefix, args) -> walk_apply gen st prefix args e hyps eff ghost_here
   | E_qualified_agg { q_ty; q_args } ->
@@ -2052,7 +2318,22 @@ and walk_apply gen st prefix args whole hyps eff ghost_here =
         (match args with
          | [ a ] ->
              boundary_vcs gen st ~hyps:eff ~sub:st.cur_sub ~ty_lower:ln ~value:a.arg_expr
-               ~span:whole.e_span ~ghost:ghost_here ~do_range:true
+               ~span:whole.e_span ~ghost:ghost_here ~do_range:true;
+             (* Opaque-decode ingress (R1-A5): composite conversions
+                generate per-field/tag/element ingress VCs keyed by
+                the argument expression, matching the deep checks
+                the lowering emits on [DecodeData]; with empty
+                hypotheses over attacker-controlled data these stay
+                UNPROVED, so the checks are emitted even in
+                [Erase_proven]. *)
+             (match Ck.find_type gen.ck ln with
+              | Some i when List.mem i.ti_kind
+                              [ Record; Discriminated; Enum; Array_ty ] ->
+                  ingress_vcs_for_type gen st ~sub:st.cur_sub
+                    ~param_lower:(key_of_expr a.arg_expr) ~ty_lower:ln
+                    ~base_expr:a.arg_expr
+                    ~path:(key_of_expr a.arg_expr) ~hyps:[] ~seen:0
+              | _ -> ())
          | _ -> ()))
       else if Hashtbl.mem gen.ck.Ck.ck_subs ln || Option.is_some (find_builtin ln) then (
         (* (2) subprogram call *)
@@ -2181,35 +2462,52 @@ and walk_apply gen st prefix args whole hyps eff ghost_here =
 let merge_states st pre snaps =
   (* intervals: hull of all; subst: entries identical in every snap *)
   let all_tables = pre :: snaps in
-  let keys = List.fold_left (fun acc (ivs, _, _, _, _) -> List.fold_left (fun a (k, _) -> if List.mem_assoc k a then a else (k, ()) :: a) acc ivs) [] all_tables in
+  let keys = List.fold_left (fun acc (ivs, _, _, _, _, _) -> List.fold_left (fun a (k, _) -> if List.mem_assoc k a then a else (k, ()) :: a) acc ivs) [] all_tables in
   let new_ivs =
     List.filter_map (fun k ->
-      let ivs = List.filter_map (fun (ivs, _, _, _, _) -> List.assoc_opt k ivs) all_tables in
-      match ivs with
-      | [] -> None
-      | iv :: rest -> Some (k, List.fold_left hull iv rest)) (List.map fst keys)
+      let ivs = List.filter_map (fun (ivs, _, _, _, _, _) -> List.assoc_opt k ivs) all_tables in
+      (* A key missing on any incoming path was cleared/havoced
+         there (R1-A4): widen to the full line instead of hulling
+         only the paths that kept a narrow interval. *)
+      if List.length ivs < List.length all_tables then
+        Some (k, full_interval)
+      else
+        (match ivs with
+         | [] -> None
+         | iv :: rest -> Some (k, List.fold_left hull iv rest))) (List.map fst keys)
   in
   let subst_keys =
-    List.fold_left (fun acc (_, sb, _, _, _) -> List.fold_left (fun a (k, v) -> if List.exists (fun (kk, vv) -> kk = k && key_of_expr vv = key_of_expr v) a then a else (k, v) :: a) [] sb |> fun _ -> acc) [] all_tables
+    List.fold_left (fun acc (_, sb, _, _, _, _) -> List.fold_left (fun a (k, v) -> if List.exists (fun (kk, vv) -> kk = k && key_of_expr vv = key_of_expr v) a then a else (k, v) :: a) [] sb |> fun _ -> acc) [] all_tables
   in
   ignore subst_keys;
   let common_subst =
     match all_tables with
-    | (_, sb0, _, _, _) :: _ ->
+    | (_, sb0, _, _, _, _) :: _ ->
         List.filter (fun (k, v) ->
-          List.for_all (fun (_, sb, _, _, _) ->
+          List.for_all (fun (_, sb, _, _, _, _) ->
             match List.assoc_opt k sb with Some v2 -> key_of_expr v2 = key_of_expr v | None -> false) all_tables) sb0
     | [] -> []
   in
   (* kills: union over every incoming path (a root killed on any
-     path stays killed after the join). *)
+     path stays killed after the join).  Pending kills after the
+     join are those killed on some path since [pre] plus [pre]'s
+     own pending set, so the next boundary filters the hypotheses
+     that flowed around the join (R1-A7 path-scoped invalidation). *)
+  let pre_kills = match pre with (_, _, _, _, kl, _) -> kl in
+  let pre_pending = match pre with (_, _, _, _, _, pend) -> pend in
   let merged_kills =
-    List.fold_left (fun acc (_, _, _, _, kl) ->
+    List.fold_left (fun acc (_, _, _, _, kl, _) ->
       List.fold_left (fun a k -> if List.mem k a then a else k :: a) acc kl) [] all_tables
+  in
+  let merged_pending =
+    List.fold_left (fun a k -> if List.mem k a then a else k :: a)
+      pre_pending
+      (List.filter (fun k -> not (List.mem k pre_kills)) merged_kills)
   in
   st.intervals := new_ivs;
   st.subst := common_subst;
-  st.kills := merged_kills
+  st.kills := merged_kills;
+  st.kills_pending := merged_pending
 
 let rec definitely_returns stmts =
   match stmts with
@@ -2305,12 +2603,14 @@ let havoc_modified gen st names =
       let ty =
         match Hashtbl.find_opt st.tys m with Some t -> t | None -> "unknown"
       in
+      (* R1-4d: outer facts about a havoced root are stale for the
+         body walk — kill the root (subst, posts, field intervals,
+         recorded kills) *before* installing the havoced type
+         intervals for the new values (R1-A4). *)
+      kill_root st m;
       set_interval st m (type_interval gen.ck ty);
       List.iter (fun (k, v) -> set_interval st k v)
-        (field_intervals_for gen.ck m ty);
-      (* R1-4d: outer facts about a havoced root are stale for the
-         body walk — kill the root (subst, posts, recorded kills). *)
-      kill_root st m)
+        (field_intervals_for gen.ck m ty))
     names
 
 
@@ -2350,19 +2650,22 @@ and walk_stmt gen st hyps s =
        | _ -> ());
       hyps
   | S_return (Some e) ->
+      let kills_before = !(st.kills) in
       walk_expr gen st e hyps;
-      (let eff = eff () in
+      (let delta =
+         List.filter (fun k -> not (List.mem k kills_before)) !(st.kills) in
+       let hyps' = filter_hyp_roots delta hyps in
+       let eff = eff_hyps st hyps' in
        (match st.cur_si.Ck.si_return with
         | Some rty when rty <> "boolean" || true ->
             boundary_vcs gen st ~hyps:eff ~sub:st.cur_sub ~ty_lower:(Option.value st.cur_si.Ck.si_return ~default:"")
               ~value:e ~span:e.e_span ~ghost:ghost_here ~do_range:true
         | _ -> ());
        (match Ck.aspect_expr st.cur_si.Ck.si_aspects "post" with
-        | Some (A_expr post) -> check_post gen st hyps post e s s
+        | Some (A_expr post) -> check_post gen st hyps' post e s s
         | _ -> ()));
       hyps
   | S_assign { target; value } ->
-      let kills_before = !(st.kills) in
       walk_expr gen st value hyps;
       let eff = eff () in
       (match target.e_node with
@@ -2373,30 +2676,33 @@ and walk_stmt gen st hyps s =
            let iv = interval_of ~ck:gen.ck ~intervals:!(st.intervals) value in
            kill_root st ln;
            set_interval st ln iv;
+           install_write_field_intervals gen st ln ty value;
            store_subst_safe st ln value;
-           filter_hyp_roots [ ln ] hyps
-       | E_field ({ e_node = E_name bn; _ } as base, fname, _) ->
-           let bty = type_of_expr gen st base in
-           let fl = lower fname in
-           (match Ck.find_type gen.ck bty with
-            | Some i when i.ti_kind = Record ->
-                (match List.find_opt (fun f -> f.fi_lower = fl) i.ti_fields with
-                 | Some f ->
-                     boundary_vcs gen st ~hyps:eff ~sub:st.cur_sub ~ty_lower:f.fi_ty_lower
-                       ~value ~span:s.s_span ~ghost:ghost_here ~do_range:true;
-                     set_interval st (field_path_key target)
-                       (interval_of ~ck:gen.ck ~intervals:!(st.intervals) value)
-                 | None -> ())
-            | _ -> ());
-           kill_root st (lower bn);
-           filter_hyp_roots [ lower bn ] hyps
+           consume_kills st hyps
+       | E_field _ ->
+           let rec root_of = function
+             | { e_node = E_name bn; _ } -> Some (lower bn)
+             | { e_node = E_field (b, _, _); _ } -> root_of b
+             | _ -> None
+           in
+           (match root_of target with
+            | Some rn ->
+                let fty = type_of_expr gen st target in
+                boundary_vcs gen st ~hyps:eff ~sub:st.cur_sub ~ty_lower:fty
+                  ~value ~span:s.s_span ~ghost:ghost_here ~do_range:true;
+                let iv = interval_of ~ck:gen.ck ~intervals:!(st.intervals) value in
+                (* Kill the root (clearing derived field intervals)
+                   *before* installing the new field value (R1-A4). *)
+                kill_root st rn;
+                set_interval st (field_path_key target) iv
+            | None ->
+                walk_expr gen st target hyps);
+           consume_kills st hyps
        | _ ->
            walk_expr gen st target hyps;
-           filter_hyp_roots
-             (List.filter (fun k -> not (List.mem k kills_before)) !(st.kills)) hyps)
+           consume_kills st hyps)
   | S_if { branches; else_body } ->
       let pre = snapshot st in
-      let (_, _, _, _, pre_kills) = pre in
       let snaps = ref [] in
       let negs = ref [] in
       List.iter (fun (c, body) ->
@@ -2425,12 +2731,10 @@ and walk_stmt gen st hyps s =
             let conds = List.map (fun (c, _) -> c) branches in
             st.posts := !(st.posts) @ List.map not_expr conds
       end;
-      filter_hyp_roots
-        (List.filter (fun k -> not (List.mem k pre_kills)) !(st.kills)) hyps
+      consume_kills st hyps
   | S_case { scrut; arms } ->
       walk_expr gen st scrut hyps;
       let pre = snapshot st in
-      let (_, _, _, _, pre_kills) = pre in
       let snaps = ref [] in
       let prev_guards = ref [] in
       List.iter (fun a ->
@@ -2465,12 +2769,12 @@ and walk_stmt gen st hyps s =
             | C_range (lo, hi) :: _ -> [ M_range (lo, hi) ]
             | _ -> []) arms)) ]
       end;
-      filter_hyp_roots
-        (List.filter (fun k -> not (List.mem k pre_kills)) !(st.kills)) hyps
+      consume_kills st hyps
   | S_for_range { var; lo; hi; body; _ } ->
       walk_expr gen st lo hyps;
       walk_expr gen st hi hyps;
       let pre = snapshot st in
+      drop_binder st (lower var);
       let vty =
         let lt = type_of_expr gen st lo in if lt = "unknown" then "integer" else lt
       in
@@ -2478,28 +2782,28 @@ and walk_stmt gen st hyps s =
       let iv = hull (interval_of ~ck:gen.ck ~intervals:!(st.intervals) lo)
                     (interval_of ~ck:gen.ck ~intervals:!(st.intervals) hi) in
       set_interval st (lower var) iv;
-      let loop_eff = eff () in
+      let loop_eff = filter_hyp_roots [ lower var ] (eff ()) in
       check_loop_invariants gen st loop_eff body;
       let modified =
         List.filter (fun m -> m <> lower var) (vc_modified_roots gen body)
       in
       havoc_modified gen st modified;
       let invs = loop_invariant_exprs body in
-      let inv_roots =
-        List.fold_left (fun acc e ->
-          List.fold_left (fun a r -> if List.mem r a then a else r :: a) acc
-            (expr_free_roots e)) [] invs
-      in
       let pre_body_subst = !(st.subst) in
-      st.kills := List.filter (fun k -> not (List.mem k inv_roots)) !(st.kills);
-      ignore (walk_stmts gen st (filter_hyp_roots modified loop_eff @ invs) body);
-      check_loop_preservation gen st loop_eff body (lower var) pre_body_subst;
+      let pre_body_intervals = !(st.intervals) in
+      (* havoc kills are consumed by the explicit filter below;
+         invariants speak about body values and must stay usable *)
+      st.kills_pending := [];
+      ignore (walk_stmts gen st
+                (filter_hyp_roots (modified @ [ lower var ]) loop_eff @ invs)
+                body);
+      check_loop_preservation gen st loop_eff body (lower var)
+        pre_body_subst pre_body_intervals;
       let post = snapshot st in
       restore st pre;
       merge_states st pre [ post ];
-      Hashtbl.remove st.tys (lower var);
-      st.intervals := List.remove_assoc (lower var) !(st.intervals);
-      filter_hyp_roots (modified @ [ lower var ]) hyps
+      restore_binder_outer st pre (lower var);
+      consume_kills st (filter_hyp_roots (modified @ [ lower var ]) hyps)
   | S_for_of { var; coll; body; _ } ->
       walk_expr gen st coll hyps;
       let pre = snapshot st in
@@ -2509,33 +2813,31 @@ and walk_stmt gen st hyps s =
             (match atom_type_lower (lower n) with Some t -> t | None -> "unknown")
         | _ -> elem_type_of gen.ck (type_of_expr gen st coll)
       in
+      drop_binder st (lower var);
       Hashtbl.replace st.tys (lower var) ety;
       set_interval st (lower var) (type_interval gen.ck ety);
       List.iter (fun (k, v) -> set_interval st k v) (field_intervals_for gen.ck (lower var) ety);
-      let loop_eff = eff () in
+      let loop_eff = filter_hyp_roots [ lower var ] (eff ()) in
       check_loop_invariants gen st loop_eff body;
       let modified =
         List.filter (fun m -> m <> lower var) (vc_modified_roots gen body)
       in
       havoc_modified gen st modified;
       let invs = loop_invariant_exprs body in
-      let inv_roots =
-        List.fold_left (fun acc e ->
-          List.fold_left (fun a r -> if List.mem r a then a else r :: a) acc
-            (expr_free_roots e)) [] invs
-      in
       let pre_body_subst = !(st.subst) in
-      st.kills := List.filter (fun k -> not (List.mem k inv_roots)) !(st.kills);
-      ignore (walk_stmts gen st (filter_hyp_roots modified loop_eff @ invs) body);
-      check_loop_preservation gen st loop_eff body (lower var) pre_body_subst;
+      let pre_body_intervals = !(st.intervals) in
+      st.kills_pending := [];
+      ignore (walk_stmts gen st
+                (filter_hyp_roots (modified @ [ lower var ]) loop_eff @ invs)
+                body);
+      check_loop_preservation gen st loop_eff body (lower var)
+        pre_body_subst pre_body_intervals;
       let post = snapshot st in
       restore st pre;
       merge_states st pre [ post ];
-      Hashtbl.remove st.tys (lower var);
-      st.intervals := List.remove_assoc (lower var) !(st.intervals);
-      filter_hyp_roots (modified @ [ lower var ]) hyps
+      restore_binder_outer st pre (lower var);
+      consume_kills st (filter_hyp_roots (modified @ [ lower var ]) hyps)
   | S_call e ->
-      let kills_before = !(st.kills) in
       walk_expr gen st e hyps;
       (match e.e_node with
        | E_apply ({ e_node = E_name n; _ }, args) ->
@@ -2548,28 +2850,32 @@ and walk_stmt gen st hyps s =
                   in
                   match mode with
                   | Some (pty, (Out | InOut)) ->
+                      (* [walk_apply] already killed the actual
+                         roots *before* installing the callee Post
+                         (R1-A7): do not kill again here, or the
+                         fresh postcondition would be dropped and
+                         its field intervals cleared (R1-A4).  Only
+                         (re)install the havoced type intervals. *)
                       (match a.arg_expr.e_node with
                        | E_name rn ->
                            let rln = lower rn in
-                           kill_root st rln;
+                           (* field-path intervals stay cleared
+                              (full) after an out-call havoc (R1-A4):
+                              only the root interval is reset *)
                            set_interval st rln (type_interval gen.ck pty)
                        | E_field _ ->
-                           (match root_name_of_expr a.arg_expr with
-                            | Some rn -> kill_root st rn
-                            | None -> ());
                            set_interval st (field_path_key a.arg_expr) (type_interval gen.ck pty)
                        | _ -> ())
                   | _ -> ()) (map_actuals si.Ck.si_params args)
             | None -> ())
        | _ -> ());
-      filter_hyp_roots
-        (List.filter (fun k -> not (List.mem k kills_before)) !(st.kills)) hyps
+      consume_kills st hyps
   | S_pragma (name, args, _nsp) ->
       if lower name <> "loop_invariant" then
         List.iter (fun a -> walk_expr gen st a hyps) args;
       hyps
 
-and restore_tys st (_ivs, _sb, _ps, tys, _kl) =
+and restore_tys st (_ivs, _sb, _ps, tys, _kl, _pend) =
   Hashtbl.clear st.tys;
   Hashtbl.iter (fun k v -> Hashtbl.add st.tys k v) tys
 
@@ -2606,29 +2912,130 @@ and check_loop_invariants gen st hyps body =
    the pre-body substitution snapshot (renamed likewise) so the
    prover never conflates pre- and post-iteration values inside the
    non-SSA substitution store (R1-4e). *)
-and check_loop_preservation gen st hyps body loop_var_lower pre_subst =
+and check_loop_preservation gen st hyps body loop_var_lower pre_subst
+    pre_intervals =
   let modified =
     List.filter (fun m -> m <> loop_var_lower) (vc_modified_roots gen body)
     @ [ loop_var_lower ]
   in
-  let rename_map =
-    List.map (fun m -> (m, mk_name_expr (m ^ "$pre") st.cur_si.Ck.si_spec_span)) modified
-  in
+  let sp = st.cur_si.Ck.si_spec_span in
+  let pre_name m = mk_name_expr (m ^ "$pre") sp in
+  let rename_map = List.map (fun m -> (m, pre_name m)) modified in
   let rename e = subst_expr rename_map e in
-  let saved_subst = !(st.subst) in
-  st.subst := List.map (fun (k, v) -> (k, rename v)) pre_subst;
-  let renamed_hyps = List.map rename hyps in
-  List.iter (fun s ->
+  let rename_key k =
+    let root = match String.index_opt k '.' with
+      | Some i -> String.sub k 0 i | None -> k in
+    if List.mem root modified
+    then root ^ "$pre" ^ String.sub k (String.length root)
+           (String.length k - String.length root)
+    else k
+  in
+  (* Symbolic post-body replay (R1-A7.3): starting from the
+     pre-body state — modified roots renamed to [<m>$pre] identity,
+     other roots carrying their renamed pre-body substitution —
+     fold the body assignments so each modified root maps to its
+     post-body expression over $pre values.  Branches fork paths
+     (capped); calls/field writes/nested loops invalidate the
+     affected roots.  No outer (pre-loop) binding of a modified or
+     binder-shadowed name can leak in: [pre_subst] was captured
+     after binder drop + havoc (R1-A3). *)
+  let base_env =
+    List.map (fun m -> (m, pre_name m)) modified
+    @ List.filter_map (fun (k, v) ->
+        let root = match String.index_opt k '.' with
+          | Some i -> String.sub k 0 i | None -> k in
+        if List.mem root modified then None
+        else Some (k, rename v)) pre_subst
+  in
+  let invalidate env roots =
+    List.filter (fun (k, _) ->
+      let root = match String.index_opt k '.' with
+        | Some i -> String.sub k 0 i | None -> k in
+      not (List.exists (fun r -> r = root || r = k) roots)) env
+    @ List.map (fun r -> (r, pre_name r))
+        (List.filter (fun r -> List.mem r modified) roots)
+  in
+  let rec replay paths stmts =
+    List.fold_left replay_stmt paths stmts
+  and replay_stmt paths s =
     match s.s_node with
-    | S_pragma (name, args, _) when lower name = "loop_invariant" ->
-        List.iter (fun a ->
-          ignore (add_vc gen ~klass:Loop_Inv ~sub:st.cur_sub ~span:s.s_span
-                    ~key:(loop_inv_key s.s_span)
-                    ~hyps:(renamed_hyps @ List.map rename (loop_invariant_exprs body))
-                    ~goal:a ~st
-                    ~ghost:(st.cur_si.Ck.si_ghost || mentions_ghost gen.ck a))) args
-    | _ -> ()) body;
-  st.subst := saved_subst
+    | S_assign { target; value } ->
+        (match target.e_node with
+         | E_name n ->
+             let ln = lower n in
+             List.map (fun (env, extra) ->
+               let env' =
+                 List.filter (fun (k, _) -> k <> ln
+                                            && not (has_prefix k (ln ^ "."))) env in
+               ((ln, subst_expr env value) :: env', extra)) paths
+         | E_field _ ->
+             (match root_name_of_expr target with
+              | Some rn -> List.map (fun (env, extra) -> (invalidate env [ rn ], extra)) paths
+              | None -> paths)
+         | _ -> paths)
+    | S_if { branches; else_body } ->
+        List.concat_map (fun (env, extra) ->
+          let rec go env extra negs = function
+            | [] ->
+                (match else_body with
+                 | Some b ->
+                     replay [(env, extra @ negs)] b
+                 | None -> [(env, extra @ negs)])
+            | (c, b) :: rest ->
+                let cond = subst_expr env c in
+                let then_paths = replay [(env, extra @ negs @ [ cond ])] b in
+                then_paths @ go env extra (negs @ [ not_expr cond ]) rest
+          in
+          go env extra [] branches) paths
+        |> cap_paths base_env modified
+    | S_case { arms; _ } ->
+        let roots = List.concat_map (fun a -> vc_modified_roots gen a.ca_body) arms in
+        List.map (fun (env, extra) -> (invalidate env roots, extra)) paths
+    | S_for_range { body = b; _ } | S_for_of { body = b; _ } ->
+        let roots = vc_modified_roots gen b in
+        List.map (fun (env, extra) -> (invalidate env roots, extra)) paths
+    | S_call e ->
+        let roots =
+          match e.e_node with
+          | E_apply ({ e_node = E_name n; _ }, args) ->
+              (match Hashtbl.find_opt gen.ck.Ck.ck_subs (lower n) with
+               | Some si ->
+                   List.filter_map (fun (pl, a) ->
+                     match List.find_opt (fun (pn, _, _) -> lower pn = pl) si.Ck.si_params with
+                     | Some (_, _, (Out | InOut)) -> root_name_of_expr a.arg_expr
+                     | _ -> None) (map_actuals si.Ck.si_params args)
+               | None -> [])
+          | _ -> []
+        in
+        List.map (fun (env, extra) -> (invalidate env roots, extra)) paths
+    | _ -> paths
+  and cap_paths base_env _modified paths =
+    if List.length paths > 32 then
+      [(base_env, [])]
+    else paths
+  in
+  let paths = replay [(base_env, [])] body in
+  let renamed_hyps = List.map rename hyps in
+  let inv_hyps = List.map rename (loop_invariant_exprs body) in
+  let renamed_intervals =
+    List.map (fun (k, v) -> (rename_key k, v)) pre_intervals in
+  let saved_subst = !(st.subst) in
+  let saved_intervals = !(st.intervals) in
+  List.iter (fun (env, extra) ->
+    st.subst := env;
+    st.intervals := renamed_intervals;
+    List.iter (fun s ->
+      match s.s_node with
+      | S_pragma (name, args, _) when lower name = "loop_invariant" ->
+          List.iter (fun a ->
+            ignore (add_vc gen ~klass:Loop_Inv ~sub:st.cur_sub ~span:s.s_span
+                      ~key:(loop_inv_key s.s_span)
+                      ~hyps:(renamed_hyps @ inv_hyps @ extra)
+                      ~goal:a ~st
+                      ~ghost:(st.cur_si.Ck.si_ghost || mentions_ghost gen.ck a))) args
+      | _ -> ()) body) paths;
+  st.subst := saved_subst;
+  st.intervals := saved_intervals
 
 (* ---------- subprogram-level generation ---------- *)
 
@@ -2640,75 +3047,6 @@ let validator_params si =
   | (dn, _, _) :: (rn, _, _) :: _ -> (Some dn, Some rn)
   | [] -> (None, None)
 
-let mk_field_expr base fname sp =
-  { e_node = E_field (base, fname, sp); e_span = sp }
-
-let rec ingress_vcs_for_type gen st ~sub ~param_lower ~ty_lower ~base_expr ~path ~hyps ~seen =
-  if seen > 16 then ()
-  else
-    match Ck.find_type gen.ck ty_lower with
-    | None -> ()
-    | Some i ->
-        let ghost = false in
-        (* hash length *)
-        (match hash_len ty_lower with
-         | Some want ->
-             let goal =
-               mk_binary_expr "=" { e_node = E_attr { at_base = base_expr; at_attr = "Length"; at_span = base_expr.e_span }; e_span = base_expr.e_span }
-                 (mk_int_expr (Z.of_int want) base_expr.e_span)
-             in
-             ignore (add_vc gen ~klass:Ingress ~sub ~span:base_expr.e_span
-                       ~key:(ingress_key param_lower (path ^ ":length")) ~hyps ~goal ~st ~ghost)
-         | None -> ());
-        (match i.ti_kind with
-         | Scalar ->
-             (match mk_range_goal gen ty_lower base_expr with
-              | Some goal ->
-                  ignore (add_vc gen ~klass:Ingress ~sub ~span:base_expr.e_span
-                            ~key:(ingress_key param_lower (path ^ ":range")) ~hyps ~goal ~st ~ghost)
-              | None -> ());
-             (* predicates at ingress *)
-             boundary_vcs gen st ~hyps ~sub ~ty_lower ~value:base_expr ~span:base_expr.e_span ~ghost ~do_range:false
-         | Record ->
-             List.iter (fun f ->
-               let fe = mk_field_expr base_expr f.fi_name base_expr.e_span in
-               ingress_vcs_for_type gen st ~sub ~param_lower ~ty_lower:f.fi_ty_lower ~base_expr:fe
-                 ~path:(path ^ "." ^ f.fi_lower) ~hyps ~seen:(seen + 1)) i.ti_fields
-         | Discriminated ->
-             let (dn, _) = match i.ti_disc with Some x -> x | None -> ("kind", "") in
-             List.iter (fun f ->
-               let fe = mk_field_expr base_expr f.fi_name base_expr.e_span in
-               ingress_vcs_for_type gen st ~sub ~param_lower ~ty_lower:f.fi_ty_lower ~base_expr:fe
-                 ~path:(path ^ "." ^ f.fi_lower) ~hyps ~seen:(seen + 1)) i.ti_common;
-             List.iter (fun arm ->
-               let guard =
-                 mk_binary_expr "="
-                   (mk_field_expr base_expr dn base_expr.e_span)
-                   (mk_name_expr arm.ai_name base_expr.e_span)
-               in
-               List.iter (fun f ->
-                 (* only arm-specific fields (not common) *)
-                 if not (List.exists (fun cf -> cf.fi_lower = f.fi_lower) i.ti_common) then begin
-                   let fe = mk_field_expr base_expr f.fi_name base_expr.e_span in
-                   ingress_vcs_for_type gen st ~sub ~param_lower ~ty_lower:f.fi_ty_lower ~base_expr:fe
-                     ~path:(path ^ "." ^ f.fi_lower ^ "@" ^ arm.ai_lower) ~hyps:(guard :: hyps) ~seen:(seen + 1)
-                 end) arm.ai_fields) i.ti_arms
-         | Array_ty ->
-             (* Constrained-array ingress length (R2 P1-13): a
-                fully-bounded index range fixes the exact length. *)
-             (match i.ti_index_lo, i.ti_index_hi with
-              | Some lo, Some hi ->
-                  let want = Z.add (Z.sub hi lo) Z.one in
-                  let goal =
-                    mk_binary_expr "="
-                      { e_node = E_attr { at_base = base_expr; at_attr = "Length"; at_span = base_expr.e_span }; e_span = base_expr.e_span }
-                      (mk_int_expr want base_expr.e_span)
-                  in
-                  ignore (add_vc gen ~klass:Ingress ~sub ~span:base_expr.e_span
-                            ~key:(ingress_key param_lower (path ^ ":length")) ~hyps ~goal ~st ~ghost)
-              | _ -> ())
-         | _ -> ())
-
 let split_cc_entry formula =
   match formula.e_node with
   | E_binary (("and then" | "and"), g, c) -> (g, c)
@@ -2719,7 +3057,7 @@ let process_sub gen si =
   let is_entry = List.length (Ck.aspect_list "validator_entry" si.Ck.si_aspects) > 0 in
   let tys = Hashtbl.create 16 in
   let st =
-    { tys; intervals = ref []; subst = ref []; posts = ref []; kills = ref [];
+    { tys; intervals = ref []; subst = ref []; posts = ref []; kills = ref []; kills_pending = ref [];
       cur_sub = sub_lower; cur_si = si; unroll_budget = ref 256 }
   in
   List.iter (fun (pn, pty, m) ->
@@ -2837,6 +3175,7 @@ let process_sub gen si =
              let ty = lower v_ty.tn_name in
              List.iter (fun n ->
                let ln = lower n in
+               drop_binder st ln;
                Hashtbl.replace tys ln ty;
                set_interval st ln (type_interval gen.ck ty);
                List.iter (fun (k, v) -> set_interval st k v) (field_intervals_for gen.ck ln ty)) v_names;
@@ -2849,6 +3188,7 @@ let process_sub gen si =
                     let iv = interval_of ~ck:gen.ck ~intervals:!(st.intervals) init in
                     kill_root st (lower n);
                     set_interval st (lower n) iv;
+                    install_write_field_intervals gen st (lower n) ty init;
                     store_subst_safe st (lower n) init) v_names
               | None -> ())
          | Const_decl { c_names; c_ty; c_init; _ } ->
@@ -2860,6 +3200,10 @@ let process_sub gen si =
              in
              List.iter (fun n -> Hashtbl.replace tys (lower n) ty) c_names
          | _ -> ()) body.sp_decls;
+       (* declaration kills served their purpose (subst/posts) at
+          kill time; clear the pending record so guards learned in
+          the body about these locals stay usable (R1-A7) *)
+       st.kills_pending := [];
        (match body.sp_body with
         | Some stmts ->
             ignore (walk_stmts gen st body_hyps stmts);
@@ -2920,7 +3264,7 @@ let generate_and_prove ck =
   let pkg_st =
     let tys = Hashtbl.create 8 in
     Hashtbl.iter (fun k v -> Hashtbl.add tys k v) ck.Ck.ck_consts;
-    { tys; intervals = ref []; subst = ref []; posts = ref []; kills = ref [];
+    { tys; intervals = ref []; subst = ref []; posts = ref []; kills = ref []; kills_pending = ref [];
       cur_sub = "<package>";
       cur_si =
         { Ck.si_name = "<package>"; Ck.si_lower = "<package>"; Ck.si_kind = `Procedure;
@@ -2985,6 +3329,13 @@ let mode_diags mode report =
 let find_vc report key =
   List.find_opt (fun v -> v.vc_key = key) report.vcs
 
+(* A VC only counts as proved for erasure when it is genuinely
+   proved on a live path within budget: a vacuous proof from
+   contradictory hypotheses ([vc_unreachable]) or a budget-exceeded
+   proof must never erase a runtime check (R1-A2). *)
+let vc_really_proved v =
+  v.vc_status = Proved && not v.vc_unreachable && not v.vc_budget_exceeded
+
 let status_of_key report key =
   (* Worst status wins across every VC sharing [key]: a site is only
      as proved as its least-proved path.  (Taking the first match let
@@ -2994,8 +3345,8 @@ let status_of_key report key =
   in
   if matching = [] then Unproved
   else if List.exists (fun v -> v.vc_status = Refuted) matching then Refuted
-  else if List.exists (fun v -> v.vc_status = Unproved) matching then Unproved
-  else Proved
+  else if List.for_all vc_really_proved matching then Proved
+  else Unproved
 
 let emit_check mode report key =
   match mode with
@@ -3003,12 +3354,11 @@ let emit_check mode report key =
   | Strict -> true
   | Erase_proven ->
       (* Erase only when at least one VC exists for [key] and every
-         VC for [key] is proved. *)
+         VC for [key] is really proved (non-vacuous, in-budget). *)
       let matching =
         List.filter (fun v -> v.vc_key = key) report.vcs
       in
-      not (matching <> []
-           && List.for_all (fun v -> v.vc_status = Proved) matching)
+      not (matching <> [] && List.for_all vc_really_proved matching)
 
 let json_escape s =
   let b = Buffer.create 16 in
