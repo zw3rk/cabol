@@ -4561,22 +4561,50 @@ let lower_pc_mode ctx0 body =
          | None -> hdr
          | Some is -> flatten_stmt env hdr fctx is)
     | Switch (v, cases) ->
-        let n = List.length cases in
+        (* Flatten each case body exactly once (D2 #18): the entry of
+           case [i+1] is the fallthrough successor of case [i], so a
+           [Label] in a later case is registered a single time and a
+           [goto] (or plain fallthrough) into it lands on that one
+           shared block.  Concatenating suffixes per case instead
+           re-flattened every later body per earlier case and raised
+           a false "duplicate label" for any labelled case that was
+           not the first.  Entries are built back-to-front so each
+           body's successor is known when it is flattened. *)
         let default_entry = ref succ in
-        let entries =
-          List.mapi
-            (fun i (label, _ss) ->
-              let fall_stmts =
-                let rec take_from idx acc =
-                  if idx >= n then List.rev acc
-                  else take_from (idx + 1) (List.rev_append (snd (List.nth cases idx)) acc)
-                in take_from i []
-              in
-              let e = flatten_list env succ { fctx with break_tgt = Some succ } fall_stmts in
-              (match label with None -> default_entry := e | _ -> ());
-              (label, e))
-            cases
+        (* Environment at the entry of each case: the switch env plus
+           the direct [Decl]s of all preceding case bodies, mirroring
+           the threading [flatten_list] applies over the concatenated
+           bodies (a direct dispatch or [goto] into a case resolves
+           the same names fallthrough would). *)
+        let entry_envs =
+          let rec prefix env_acc acc = function
+            | [] -> List.rev acc
+            | (_, ss) :: rest ->
+                let env' =
+                  List.fold_left
+                    (fun e (st : stmt) ->
+                      match st.stmt with
+                      | Decl info -> env_push_decl e info
+                      | _ -> e)
+                    env_acc ss
+                in
+                prefix env' (env_acc :: acc) rest
+          in
+          prefix env [] cases
         in
+        let switch_fctx = { fctx with break_tgt = Some succ } in
+        let entries_rev = ref [] in
+        let next_succ = ref succ in
+        let idx_envs = List.rev entry_envs in
+        let idx_cases = List.rev cases in
+        List.iter2
+          (fun (label, ss) case_env ->
+            let e = flatten_list case_env !next_succ switch_fctx ss in
+            entries_rev := (label, e) :: !entries_rev;
+            (match label with None -> default_entry := e | _ -> ());
+            next_succ := e)
+          idx_cases idx_envs;
+        let entries = !entries_rev in
         let cmp_entries =
           List.filter_map (fun (l, e) -> match l with Some ce -> Some (ce, e) | None -> None) entries
         in

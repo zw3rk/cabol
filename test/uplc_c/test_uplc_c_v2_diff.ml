@@ -704,6 +704,133 @@ int32_t entry_fn(void){
 }|});
 ]
 
+(* ---- 8b. D2 #18: goto/label inside switch cases ----
+   A named label in a case body must be registered once even though
+   switch fallthrough conceptually suffixes later bodies onto earlier
+   ones; [goto] into a case (forward, backward, from [default:],
+   from outside the switch, or from a nested [if] in another case)
+   must land on the labelled statements and run through [break]. *)
+let d2_18_cases = [
+  (* Exact D2 #18 trigger: f(1)=42 via goto, f(2)=42 via dispatch
+     onto the label, f(3)=0 (no matching case). *)
+  ("d2_18_goto_case_forward", {|
+static int32_t f(int32_t x){
+  int32_t g = 0;
+  switch (x) {
+    case 1: goto case_marker;
+    case 2: case_marker:; g = 42; break;
+  }
+  return g;
+}
+int32_t entry_fn(void){ return f(1) * 10000 + f(2) * 100 + f(3); }
+|});
+  (* Backward goto from a later case and from [default:] into an
+     earlier case's label: f(1)=7, f(2)=10+7, f(3)=20+7. *)
+  ("d2_18_goto_case_backward", {|
+static int32_t f(int32_t x){
+  int32_t g = 0;
+  switch (x) {
+    case 1: target:; g += 7; break;
+    case 2: g += 10; goto target;
+    default: g += 20; goto target;
+  }
+  return g;
+}
+int32_t entry_fn(void){ return f(1) * 10000 + f(2) * 100 + f(3); }
+|});
+  (* Goto from outside the switch into a case label, and from a
+     nested [if] inside another case into a later case's label:
+     f(1)=1, f(2)=2+3, f(3)=3, f(9)=9+1. *)
+  ("d2_18_goto_case_outside_nested", {|
+static int32_t f(int32_t x){
+  int32_t g = 0;
+  if (x == 9) goto inside;
+  switch (x) {
+    case 1: inside:; g += 1; break;
+    case 2: g += 2; if (x == 2) goto inside2; g += 9; break;
+    case 3: inside2:; g += 3; break;
+    default: g += 90;
+  }
+  return g;
+}
+int32_t entry_fn(void){
+  return f(1) * 1000000 + f(2) * 10000 + f(3) * 100 + f(9);
+}
+|});
+  (* Fallthrough across a labelled case (no goto to the label):
+     f(1)=6, f(2)=5, f(3)=3, f(4)=9. *)
+  ("d2_18_fallthrough_labelled_case", {|
+static int32_t f(int32_t x){
+  int32_t g = 0;
+  switch (x) {
+    case 1: g += 1;
+    case 2: mid:; g += 2;
+    case 3: g += 3; break;
+    default: g += 9;
+  }
+  return g;
+}
+int32_t entry_fn(void){
+  return f(1) * 1000 + f(2) * 100 + f(3) * 10 + f(4);
+}
+|});
+  (* Stacked fallthrough chain with a named label immediately
+     AFTER a case, no goto: f(1)=f(2)=9, f(3)=7, f(4)=4, f(5)=9. *)
+  ("d2_18_stacked_label_after_case", {|
+static int32_t f(int32_t x){
+  int32_t g = 0;
+  switch (x) {
+    case 1:
+    case 2: after_stack:; g += 2;
+    case 3: g += 3;
+    case 4: g += 4; break;
+    default: g += 9;
+  }
+  return g;
+}
+int32_t entry_fn(void){
+  return f(1) * 10000 + f(2) * 1000 + f(3) * 100 + f(4) * 10 + f(5);
+}
+|});
+  (* Stacked chain with a named label immediately BEFORE a case
+     (last statement of the preceding case body), no goto:
+     f(1)=1, f(2)=2+3, f(3)=3, f(4)=9. *)
+  ("d2_18_stacked_label_before_case", {|
+static int32_t f(int32_t x){
+  int32_t g = 0;
+  switch (x) {
+    case 1: g += 1; break;
+    case 2: g += 2; before_stack:;
+    case 3: g += 3; break;
+    default: g += 9;
+  }
+  return g;
+}
+int32_t entry_fn(void){
+  return f(1) * 1000000 + f(2) * 10000 + f(3) * 100 + f(4);
+}
+|});
+  (* Same before-a-case label reached by goto from another case:
+     f(1)=1, f(2)=5, f(3)=3, f(9)=9+3, f(4)=9. *)
+  ("d2_18_stacked_label_before_case_goto", {|
+static int32_t f(int32_t x){
+  int32_t g = 0;
+  switch (x) {
+    case 1: g += 1; break;
+    case 9: g += 9; goto before_stack;
+    case 2: g += 2; before_stack:;
+    case 3: g += 3; break;
+    default: g += 9;
+  }
+  return g;
+}
+int32_t entry_fn(void){
+  return f(1) * 100000000 + f(2) * 1000000 + f(3) * 10000 + f(9) * 100
+       + f(4);
+}
+|});
+]
+
 (* ---- 9. recursion ---- *)
 
 let recursion_cases = [
@@ -1914,6 +2041,20 @@ let test_multichar_rejected _ =
         (not (exit_code_ok status) && contains out "UPLC-E3001"))
     [ ("empty-char", "''"); ("five-byte-char", "'ABCDE'") ]
 
+(* D2 #18: a genuinely duplicated label in one function is still
+   rejected (uplcc-only; clang also rejects it) even though the
+   switch fallthrough lowering no longer re-registers case labels. *)
+let test_duplicate_label_rejected _ =
+  let source =
+    "int32_t entry_fn(void){ int32_t g = 0; L:; g += 1; L:; g += 2;"
+    ^ " return g; }\nint main(void){ return entry_fn(); }\n"
+  in
+  let status, out = compile_expect "dup-label" source in
+  assert_bool
+    ("genuine duplicate label must be rejected with UPLCC-V2-E4001: " ^ out)
+    (not (exit_code_ok status)
+     && contains out "UPLCC-V2-E4001" && contains out "duplicate label L")
+
 let test_weak_vs_strong _ =
   let source =
     "int32_t wf(int32_t x){ return x + 42; }\n"
@@ -2071,7 +2212,7 @@ int main(void){ printf("%d\n", from_a() + from_b() + shared); return 0; }
 
 let total_cases =
   all_cases @ extra_cases @ compound_cases @ bitfield_cases @ float_cases
-  @ r1b_cases @ q3_cases @ descent_cases @ d2_cases
+  @ r1b_cases @ q3_cases @ descent_cases @ d2_cases @ d2_18_cases
   @ [ ("large_tables_generated", large_tables_source) ]
 
 let test_count _ =
@@ -2095,4 +2236,5 @@ let () =
           :: ("weak-vs-strong" >:: test_weak_vs_strong)
           :: ("bitfield-address-rejected" >:: test_bitfield_address_rejected)
          :: ("multichar-rejected" >:: test_multichar_rejected)
+         :: ("duplicate-label-rejected" >:: test_duplicate_label_rejected)
           :: diff_tests)
