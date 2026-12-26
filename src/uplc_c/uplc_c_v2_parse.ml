@@ -19,8 +19,16 @@ type state = {
   mutable enums_rev : (string * (string * Z.t) list) list;
   mutable anon : int;
   mutable decl_counter : int;
+  mutable static_fns : string list;
+  mutable static_globals : string list;
   pack_pragmas : (Loc.t * string) list;
 }
+
+(* Compound-literal occurrence ids: process-wide (not per-TU) so ids stay
+   unique when several TUs are parsed in one compiler invocation and
+   merged (multi-TU linking keys per-function frame temps by id). *)
+let compound_seq = ref 0
+let fresh_compound () = incr compound_seq; !compound_seq
 
 let fail ?(code = "UPLCC-V2-E3001") ?help at message =
   raise (Parse_error (D.error ~code ~message ~primary:at ?help ~origin:D.Parser ~language_id:"uplc_c_v2" ()))
@@ -286,7 +294,11 @@ and unary s =
            let d = declarator s in
            expect s ")";
            let ty = d.wrap sp.sty in
-           if is s "{" then mk start (Cast (ty, primary s))
+           if is s "{" then begin
+             match (primary s).node with
+             | InitList items -> mk start (CompoundLit (fresh_compound (), ty, items))
+             | _ -> fail start "Compound literal requires a brace-enclosed initializer"
+           end
            else mk start (Cast (ty, unary s))
          with Parse_error _ -> s.pos <- saved; postfix s (primary s))
       end else begin s.pos <- saved; postfix s (primary s) end
@@ -321,7 +333,15 @@ and primary s =
           let field =
             if accept s "." then
               let name, _ = identifier s in expect s "="; Some name
-            else None in
+            else if accept s "[" then begin
+              (* Array designator: encoded as "#<index>" in the shared
+                 (string option) designator slot; '#' cannot start a
+                 struct field name, so the encodings never collide. *)
+              let idx_expr = parse_assign s in
+              expect_close_bracket s;
+              expect s "=";
+              Some ("#" ^ Z.to_string (constant s idx_expr))
+            end else None in
           let value = parse_assign s in
           let acc = (field, value) :: acc in
           if accept s "," then items acc else (expect s "}"; List.rev acc)
@@ -469,9 +489,37 @@ and struct_or_union s kw start =
           let fty = (specifier s).sty in
           let rec declarators acc =
             let d = declarator s in
-            if is s ":" then fail (at s) "Bitfields are unsupported in the uplcrane-v2 backend (UPLCC-V2-E3012)";
             let fty2 = d.wrap fty in
-            let acc = (match d.dname with Some n -> (n, fty2) | None -> ("", fty2)) :: acc in
+            (* Bitfields: encoded in the field name (existing record
+               fields stay untouched for cross-frontend construction):
+               named -> "<name>$bf<width>", unnamed -> "$bfpad<width>".
+               The backend layout decodes the width and allocates the
+               SysV-style storage unit; see uplc_c_v2_backend. *)
+            let width =
+              if accept s ":" then
+                Some (Z.to_int (constant s (parse_assign s)))
+              else None
+            in
+            let acc =
+              match width with
+              | None ->
+                  (match d.dname with Some n -> (n, fty2) | None -> ("", fty2)) :: acc
+              | Some w ->
+                  if w < 0 then fail (at s) "Negative bitfield width";
+                  (match fty2 with
+                   | Int { bits; _ } ->
+                       if w > bits then
+                         fail (at s) "Bitfield width exceeds the width of its declared type"
+                   | Named _ ->
+                       if w > 32 then
+                         fail (at s) "Bitfield width exceeds the width of its declared type"
+                   | _ -> fail (at s) "Bitfield declared type must be an integer type");
+                  (match d.dname with
+                   | Some n ->
+                       if w = 0 then fail (at s) "Named bitfield cannot have width 0";
+                       (n ^ "$bf" ^ string_of_int w, fty2) :: acc
+                   | None -> ("$bfpad" ^ string_of_int w, fty2) :: acc)
+            in
             if accept s "," then declarators acc else acc
           in
           let acc = List.rev_append (declarators []) acc in
@@ -790,6 +838,7 @@ let top_declaration s : declaration list =
                end else None
              in
              if body = None then expect s ";";
+             if sp.sstatic then s.static_fns <- name :: s.static_fns;
              let f =
                { fname = name; fret = ret; fparams = params; fbody = body;
                  fexport_loop = export_loop; fat = start }
@@ -802,10 +851,13 @@ let top_declaration s : declaration list =
              if sp.stypedef then begin
                Hashtbl.replace s.typedefs name ty;
                acc @ [ TypedefDecl (name, ty, start) ]
-             end else
+             end else begin
+               if sp.sstatic && not sp.sextern then
+                 s.static_globals <- name :: s.static_globals;
                acc @ [ GlobalDecl
                          { gty = ty; gname = name; ginit = init;
-                           gconst = sp.sconst; gextern = sp.sextern; gat = start } ])
+                           gconst = sp.sconst; gextern = sp.sextern; gat = start } ]
+             end)
         |> fun acc ->
         if accept s "," then declarators acc else acc
       in
@@ -924,7 +976,168 @@ let fix_leading_dot_floats source =
   done;
   Buffer.contents buf
 
-let parse ~filename ?include_dirs source =
+(* ---- per-TU isolation renaming (multi-TU linking) ---- *)
+
+(* With a [tu_prefix] (e.g. [__tu0_]), rename this TU's file-scope
+   [static] functions/globals, its defined struct/union/enum tags, and
+   its enumerator names so several TUs can merge into one program
+   without collisions.  Extern linkage names are untouched.  Renames
+   are scope-aware: a local/parameter shadowing a file-scope name is
+   left alone.  Existing AST record fields are preserved exactly. *)
+let rename_tu_program ~prefix ~static_fns ~static_globals (prog : program) :
+    program =
+  let defined_tags =
+    List.map (fun (d : struct_def) -> d.stag) prog.structs
+    @ List.map fst prog.enums
+  in
+  let enum_members =
+    List.concat_map (fun (_, ms) -> List.map fst ms) prog.enums
+  in
+  let rename_tag t = if List.mem t defined_tags then prefix ^ t else t in
+  let rename_name bound n =
+    if List.mem n bound then n
+    else if List.mem n static_fns || List.mem n static_globals then prefix ^ n
+    else if List.mem n enum_members then prefix ^ n
+    else n
+  in
+  let rec rty (t : ty) : ty =
+    match t with
+    | Ptr u -> Ptr (rty u)
+    | Array (u, n) -> Array (rty u, n)
+    | Struct (tag, fs, pk) ->
+        Struct (rename_tag tag, List.map (fun (n, u) -> (n, rty u)) fs, pk)
+    | Union (tag, fs, pk) ->
+        Union (rename_tag tag, List.map (fun (n, u) -> (n, rty u)) fs, pk)
+    | Named tag -> Named (rename_tag tag)
+    | Fn (r, ps) -> Fn (rty r, List.map (fun (n, u) -> (n, rty u)) ps)
+    | Void | Int _ | FloatTy _ as t -> t
+  in
+  let rec rexpr bound (e : expr) : expr =
+    let node =
+      match e.node with
+      | Name n -> Name (rename_name bound n)
+      | Member (a, f) -> Member (rexpr bound a, f)
+      | Arrow (a, f) -> Arrow (rexpr bound a, f)
+      | Index (a, b) -> Index (rexpr bound a, rexpr bound b)
+      | Call (c, args) -> Call (rexpr bound c, List.map (rexpr bound) args)
+      | Unary (op, a) -> Unary (op, rexpr bound a)
+      | Binary (op, a, b) -> Binary (op, rexpr bound a, rexpr bound b)
+      | Ternary (a, b, c) -> Ternary (rexpr bound a, rexpr bound b, rexpr bound c)
+      | Cast (t, a) -> Cast (rty t, rexpr bound a)
+      | Assign (op, a, b) -> Assign (op, rexpr bound a, rexpr bound b)
+      | IncDec (a, d, p) -> IncDec (rexpr bound a, d, p)
+      | SizeofTy t -> SizeofTy (rty t)
+      | SizeofExpr a -> SizeofExpr (rexpr bound a)
+      | InitList items ->
+          InitList (List.map (fun (f, v) -> (f, rexpr bound v)) items)
+      | CompoundLit (id, t, items) ->
+          CompoundLit (id, rty t, List.map (fun (f, v) -> (f, rexpr bound v)) items)
+      | Comma (a, b) -> Comma (rexpr bound a, rexpr bound b)
+      | IntLit _ | FloatLit _ | StringLit _ as node -> node
+    in
+    { e with node }
+  and rstmt bound (s : stmt) : stmt * string list =
+    match s.stmt with
+    | Block ss ->
+        let bound' = ref bound and acc = ref [] in
+        List.iter
+          (fun st ->
+            let st', b' = rstmt !bound' st in
+            acc := st' :: !acc;
+            bound' := b')
+          ss;
+        ({ s with stmt = Block (List.rev !acc) }, !bound')
+    | Decl info ->
+        let info' =
+          { info with
+            dty = rty info.dty;
+            dinit = Option.map (rexpr (info.dname :: bound)) info.dinit }
+        in
+        ({ s with stmt = Decl info' }, info.dname :: bound)
+    | ExprStmt e ->
+        ({ s with stmt = ExprStmt (Option.map (rexpr bound) e) }, bound)
+    | If (c, a, b) ->
+        let a', _ = rstmt bound a in
+        let b' = Option.map (fun x -> fst (rstmt bound x)) b in
+        ({ s with stmt = If (rexpr bound c, a', b') }, bound)
+    | While (c, b) ->
+        let b', _ = rstmt bound b in
+        ({ s with stmt = While (rexpr bound c, b') }, bound)
+    | DoWhile (b, c) ->
+        let b', _ = rstmt bound b in
+        ({ s with stmt = DoWhile (b', rexpr bound c) }, bound)
+    | For (i, c, st, b) ->
+        let i', bound1 =
+          match i with
+          | Some x -> let x', b' = rstmt bound x in (Some x', b')
+          | None -> (None, bound)
+        in
+        let b', _ = rstmt bound1 b in
+        ({ s with
+           stmt =
+             For (i', Option.map (rexpr bound1) c, Option.map (rexpr bound1) st, b') },
+         bound)
+    | Switch (v, cases) ->
+        let cases' =
+          List.map
+            (fun (lab, ss) ->
+              let _, ss' =
+                List.fold_left
+                  (fun (bacc, acc) st ->
+                    let st', b' = rstmt bacc st in
+                    (b', acc @ [ st' ]))
+                  (bound, []) ss
+              in
+              (Option.map (rexpr bound) lab, ss'))
+            cases
+        in
+        ({ s with stmt = Switch (rexpr bound v, cases') }, bound)
+    | Return e ->
+        ({ s with stmt = Return (Option.map (rexpr bound) e) }, bound)
+    | Label (lbl, inner) ->
+        let inner', b' = rstmt bound inner in
+        ({ s with stmt = Label (lbl, inner') }, b')
+    | Break | Continue | Goto _ as node ->
+        ({ s with stmt = node }, bound)
+  in
+  let rmembers ms = List.map (fun (n, z) -> (prefix ^ n, z)) ms in
+  let declarations =
+    List.map
+      (function
+        | TypedefDecl (n, t, at) -> TypedefDecl (n, rty t, at)
+        | EnumDecl (tag, ms, at) -> EnumDecl (rename_tag tag, rmembers ms, at)
+        | GlobalDecl g ->
+            GlobalDecl
+              { g with
+                gty = rty g.gty;
+                gname =
+                  (if List.mem g.gname static_globals then prefix ^ g.gname
+                   else g.gname);
+                ginit = Option.map (rexpr []) g.ginit }
+        | FunctionDecl f ->
+            FunctionDecl
+              { f with
+                fname =
+                  (if List.mem f.fname static_fns then prefix ^ f.fname else f.fname);
+                fret = rty f.fret;
+                fparams = List.map (fun (n, t) -> (n, rty t)) f.fparams;
+                fbody =
+                  Option.map
+                    (fun b -> fst (rstmt (List.map fst f.fparams) b)) f.fbody })
+      prog.declarations
+  in
+  { prog with
+    declarations;
+    structs =
+      List.map
+        (fun (d : struct_def) ->
+          { d with
+            stag = rename_tag d.stag;
+            sfields = List.map (fun (n, t) -> (n, rty t)) d.sfields })
+        prog.structs;
+    enums = List.map (fun (tag, ms) -> (rename_tag tag, rmembers ms)) prog.enums }
+
+let parse ~filename ?include_dirs ?tu_prefix source =
   let source_ref = try Ok (drop_unknown_pragmas ~filename source) with Parse_error d -> Error d in
   match source_ref with
   | Error d -> Error d
@@ -949,6 +1162,7 @@ let parse ~filename ?include_dirs source =
                enum_tags = Hashtbl.create 32;
                constants = Hashtbl.create 32;
                structs_rev = []; enums_rev = []; anon = 0; decl_counter = 0;
+               static_fns = []; static_globals = [];
                pack_pragmas }
            in
            List.iter (fun (n, ty) -> Hashtbl.replace s.typedefs n ty) stdint_types;
@@ -958,9 +1172,17 @@ let parse ~filename ?include_dirs source =
                else decls (List.rev_append (top_declaration s) acc)
              in
              let declarations = decls [] in
-             Ok { declarations;
-                  structs = List.rev s.structs_rev;
-                  enums = List.rev s.enums_rev;
-                  pack_pragmas;
-                  target = processed.target }
+             let prog =
+               { declarations;
+                 structs = List.rev s.structs_rev;
+                 enums = List.rev s.enums_rev;
+                 pack_pragmas;
+                 target = processed.target }
+             in
+             (match tu_prefix with
+              | None -> Ok prog
+              | Some pfx ->
+                  Ok (rename_tu_program ~prefix:pfx
+                        ~static_fns:s.static_fns
+                        ~static_globals:s.static_globals prog))
            with Parse_error d -> Error d)
