@@ -1079,11 +1079,202 @@ int32_t entry_fn() { return get(P{41}); }
 |});
 ]
 
+let wave5_cases = [
+  ("ra_gap15_incomplete_static_array", hdr ^ {|
+struct S {
+    static int32_t const Off[];
+};
+int32_t const S::Off[] = {10, 20, 30, 12};
+int32_t entry_fn() { return S::Off[2] + S::Off[3]; }
+|});
+  ("ra_gap15_static_array_bounded_def", hdr ^ {|
+struct Map {
+    static int32_t const RadiusOffset[];
+};
+int32_t const Map::RadiusOffset[3] = {1, 2, 39};
+int32_t entry_fn() { return Map::RadiusOffset[2] + 3; }
+|});
+  ("ra_gap16_incomplete_extern_array", hdr ^ {|
+struct FD { int32_t a; };
+extern FD FileData[];
+FD FileData[] = {{40}, {2}};
+int32_t entry_fn() { return FileData[0].a + FileData[1].a; }
+|});
+  ("ra_gap16_extern_array_after_def", hdr ^ {|
+static int32_t Table[] = {40, 2};
+extern int32_t Table[];
+int32_t entry_fn() { return Table[0] + Table[1]; }
+|});
+  ("ra_gap17_incomplete_array_parameter", hdr ^ {|
+struct S {
+    int32_t f(int32_t h, char const pal[]);
+    int32_t g(int32_t arr[]);
+    int32_t h(int32_t arr[3]);
+};
+int32_t S::f(int32_t h, char const pal[]) { return h + (pal[0] - 'P'); }
+int32_t S::g(int32_t arr[]) { return arr[2] - 1; }
+int32_t S::h(int32_t arr[3]) { return arr[1] - 2; }
+static int32_t sum(int32_t a[], int32_t n) { int32_t s = 0; for (int32_t i = 0; i < n; i = i + 1) s = s + a[i]; return s; }
+int32_t entry_fn() {
+  S s;
+  int32_t arr[3];
+  arr[0] = 1; arr[1] = 2; arr[2] = 3;
+  return s.f(40, "P") + s.g(arr) + s.h(arr) - sum(arr, 3) + 6;
+}
+|});
+  ("ra_gap18_dependent_default_template_arg", hdr ^ {|
+template <class T, int32_t TCOUNT, int32_t FIRST = 0, int32_t DEFAULT = FIRST>
+struct Arr {
+    T data[TCOUNT];
+    int32_t first;
+    int32_t def;
+    Arr() : first(FIRST), def(DEFAULT) {}
+};
+enum Houses { HOUSE_COUNT = 2, HOUSE_FIRST = 7 };
+typedef Arr<int32_t*, HOUSE_COUNT, HOUSE_FIRST> Sel;
+int32_t entry_fn() { Sel s; return s.first * 5 + s.def; }
+|});
+  ("ra_gap18_type_default_is_T", hdr ^ {|
+template <class T, class U = T> struct Duo {
+    T t;
+    U u;
+    Duo(T tv, U uv) : t(tv), u(uv) {}
+};
+template <class T> struct Wrap { T v; Wrap(T x) : v(x) {} };
+template <class T, class Alloc = Wrap<T> > struct Box {
+    Alloc a;
+    Box(T x) : a(x) {}
+};
+int32_t entry_fn() { Duo<int32_t> d(40, 2); Box<int32_t> b(0); return d.t + d.u + b.a.v; }
+|});
+  ("ra_gap19_qualified_nested_type", hdr ^ {|
+struct H {
+    struct Inner { int32_t a; Inner(int32_t x) : a(x) {} };
+    H::Inner* ptr;
+};
+static int32_t take_ptr(H::Inner* p) { return p->a; }
+static H::Inner make_inner(int32_t x) { return H::Inner(x); }
+int32_t entry_fn() {
+  H::Inner v(40);
+  H h;
+  h.ptr = &v;
+  H::Inner w = make_inner(2);
+  return take_ptr(h.ptr) + w.a;
+}
+|});
+  ("ra_gap19_inherited_nested_type", hdr ^ {|
+struct H { struct Inner { int32_t a; Inner(int32_t x) : a(x) {} }; };
+struct Mid : public H {};
+int32_t entry_fn() { Mid::Inner v(42); return v.a; }
+|});
+  ("ra_gap20_qualified_inherited_call", hdr ^ {|
+struct Grand {
+    virtual int32_t ID(void const* p) const { (void)p; return 40; }
+};
+struct Mid : public Grand {};
+template <class T> struct D : public Mid {
+    int32_t ID(T const* p) const { return Mid::ID(p) + 2; }
+};
+struct S { int32_t a; };
+int32_t entry_fn() { D<S> d; S s; return d.ID(&s); }
+|});
+  ("ra_gap21_heap_save_put", hdr ^ {|
+struct FileClass {
+    virtual ~FileClass() {}
+    virtual void Put(void const* data, int32_t size) { (void)data; (void)size; }
+};
+struct PipeClass : public FileClass {
+    using FileClass::Put;
+    int32_t written;
+    PipeClass() : written(0) {}
+    void Put(void const* data, int32_t size) override {
+        (void)size;
+        written = *(int32_t const*)data;
+    }
+    void Put(char c) { (void)c; }
+};
+typedef PipeClass Pipe;
+struct FixedHeapClass {
+    int32_t ActiveCount;
+    FixedHeapClass() : ActiveCount(0) {}
+    virtual ~FixedHeapClass() {}
+    virtual int32_t ID(void const* p) const { (void)p; return 1; }
+    virtual int32_t Count() const { return ActiveCount; }
+};
+struct FixedIHeapClass : public FixedHeapClass {
+    virtual int32_t Save(Pipe& file) const { (void)file; return 0; }
+};
+template <class T> struct TFixedIHeapClass : public FixedIHeapClass {
+    T* Items[4];
+    virtual int32_t Save(Pipe& file) const {
+        file.Put(&ActiveCount, sizeof(ActiveCount));
+        return 2;
+    }
+    virtual int32_t ID(T const* p) const { return FixedIHeapClass::ID(p); }
+};
+struct Foo { int32_t a; Foo() : a(0) {} int32_t Save(Pipe&) const { return 1; } };
+int32_t entry_fn() {
+  TFixedIHeapClass<Foo> heap;
+  heap.ActiveCount = 40;
+  Pipe pipe;
+  int32_t r = heap.Save(pipe);
+  return pipe.written + r;
+}
+|});
+  ("ra_gap22_qualified_base_member", hdr ^ {|
+template <class E> struct Vec {
+    E* buf;
+    E& operator[](int32_t i) const { return buf[i]; }
+};
+struct Mid { Vec<void*> ActivePointers; };
+template <class T> struct D : public Mid {
+    T* Ptr(int32_t index) const { return (T*)Mid::ActivePointers[index]; }
+};
+struct S { int32_t a; };
+int32_t entry_fn() {
+  D<S> d;
+  S s;
+  void* arr[1];
+  arr[0] = (void*)&s;
+  d.ActivePointers.buf = arr;
+  return d.Ptr(0) == &s ? 42 : 0;
+}
+|});
+  ("ra_gap22_qualified_array_field", hdr ^ {|
+struct Grand { int32_t vals[3]; };
+struct Mid : public Grand {};
+struct D : public Mid {
+    int32_t get(int32_t i) const { return Mid::vals[i]; }
+    int32_t get_grand(int32_t i) const { return Grand::vals[i]; }
+};
+int32_t entry_fn() {
+  D d;
+  d.vals[0] = 40;
+  d.vals[1] = 2;
+  return d.get(0) + d.get_grand(1);
+}
+|});
+  ("ra_gap23_derived_default_ctor", hdr ^ {|
+struct NoInitClass {};
+struct A {
+    A(int32_t x, int32_t y, int32_t z);
+    A(NoInitClass const&) : a(0) {}
+    int32_t a;
+};
+struct B : public A {
+    B(NoInitClass const& x) : A(x) { a = 40; }
+    B(int32_t x, int32_t y, int32_t z, int32_t w);
+    int32_t b;
+};
+int32_t entry_fn() { NoInitClass ni; B b(ni); return b.a + 2; }
+|});
+]
+
 let all_positive =
   class_cases @ raii_cases @ inheritance_cases @ core_cases
   @ operator_cases @ memory_cases @ template_cases
   @ gap07_cases @ ternary_cases @ if_constexpr_cases @ ra_wave3_cases
-  @ wave4_cases
+  @ wave4_cases @ wave5_cases
   @ [ ("rts_320x200_benchmark", rts_source) ]
 
 let negative_cases = [
@@ -1300,10 +1491,67 @@ int main() { S s; s.a = 41; s.b = 1; return s.a + s.b; }
         assert_equal ~msg:"pragma checksum" "42"
           (trim (parse_integer_output "pragma_cpp" out)))
 
+let wave5_fwd_decl_test =
+  ("ra_gap21_multi_tu_fwd_decl" >:: fun _ ->
+    match uplcrane_bin () with
+    | None -> skip_if true "uplcrane not found"
+    | Some uplcrane ->
+        let heap_src =
+          write_temp (hdr ^ {|
+struct FileClass {
+    virtual ~FileClass() {}
+    virtual void Put(void const* data, int32_t size) { (void)data; (void)size; }
+};
+struct PipeClass : public FileClass {
+    using FileClass::Put;
+    void Put(char c) { (void)c; }
+};
+typedef PipeClass Pipe;
+struct FixedHeapClass {
+    int32_t ActiveCount;
+    FixedHeapClass() : ActiveCount(0) {}
+    virtual ~FixedHeapClass() {}
+    virtual int32_t Count() const { return ActiveCount; }
+};
+struct FixedIHeapClass : public FixedHeapClass {
+    virtual int32_t Save(Pipe& file) const { (void)file; return 0; }
+};
+template <class T> struct TFixedIHeapClass : public FixedIHeapClass {
+    T* Items[4];
+    virtual int32_t Save(Pipe& file) const {
+        file.Put(&ActiveCount, sizeof(ActiveCount));
+        return 2;
+    }
+};
+struct Foo { int32_t a; Foo() : a(0) {} int32_t Save(Pipe&) const { return 1; } };
+TFixedIHeapClass<Foo> FooHeap;
+int32_t get_count() { FooHeap.ActiveCount = 40; return FooHeap.Count(); }
+|}) ".cpp" in
+        let fwd_src =
+          write_temp (hdr ^ {|
+class PipeClass;
+class FileClass;
+int32_t get_count();
+int main() { return get_count() + 2; }
+|}) ".cpp" in
+        let flat = Filename.temp_file "uplcxx_wave5fwd_" ".flat" in
+        let status, out =
+          run_capture 120.0
+            [| uplcxx_exe; "compile"; "--target"; "uplcrane-v2"; "--flat";
+               heap_src; fwd_src; "-o"; flat |]
+        in
+        assert_bool ("wave5 fwd-decl multi-TU uplcxx failed: " ^ out) (exit_code_ok status);
+        let status, out =
+          run_capture 60.0 [| uplcrane; "eval"; flat; "--engine"; "fast" |]
+        in
+        assert_bool ("wave5 fwd-decl multi-TU uplcrane failed: " ^ out) (exit_code_ok status);
+        assert_equal ~msg:"wave5 fwd-decl checksum" "42"
+          (trim (parse_integer_output "wave5_fwd_decl" out)))
+
 let suite =
   "uplcxx_diff" >:::
     (positive_tests @ negative_tests
      @ [ cli_smoke_test; multi_tu_test; mixed_tu_test; doom_abi_test;
-         pragma_cpp_test; uplc_text_test; version_test ])
+         pragma_cpp_test; uplc_text_test; version_test; wave5_fwd_decl_test ])
 
 let () = run_test_tt_main suite
