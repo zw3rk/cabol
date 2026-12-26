@@ -78,6 +78,7 @@ and stmtk =
   | SGoto of string
   | SLabel of string * stmt
   | SStaticAssert of expr * string option
+  | STypedef of (string * ty) list (* block-scope typedef / using-alias *)
   | SEmpty
 
 and decl = {
