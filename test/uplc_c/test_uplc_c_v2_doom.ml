@@ -16,14 +16,39 @@
 
 open OUnit2
 
+(* R3: the sibling uplcrane checkout is configurable — [$UPLCRANE_REPO]
+   wins, then the relative sibling [../uplcrane] (cwd- and
+   executable-relative), then the historical absolute path as a last
+   candidate.  Absent assets skip cleanly on other hosts. *)
+let exe_dir = Filename.dirname Sys.executable_name
+
+let first_existing_or_first = function
+  | [] -> ""
+  | [ p ] -> p
+  | p :: rest ->
+      (match List.find_opt Sys.file_exists (p :: rest) with
+       | Some hit -> hit
+       | None -> p)
+
+let sibling_dir name =
+  first_existing_or_first
+    [ Filename.concat ".." name;
+      Filename.concat exe_dir ("../../../../../" ^ name);
+      "/Users/angerman/Projects/zw3rk/" ^ name ]
+
+let uplcrane_repo () =
+  match Sys.getenv_opt "UPLCRANE_REPO" with
+  | Some p -> p
+  | None -> sibling_dir "uplcrane"
+
 let default_doom_guest_c =
-  "/Users/angerman/Projects/zw3rk/uplcrane/doom/c/doom_guest.c"
+  Filename.concat (uplcrane_repo ()) "doom/c/doom_guest.c"
 
 let default_doom_wad =
-  "/Users/angerman/Projects/zw3rk/uplcrane/doom/assets/freedoom1.wad"
+  Filename.concat (uplcrane_repo ()) "doom/assets/freedoom1.wad"
 
 let default_doom_host =
-  "/Users/angerman/Projects/zw3rk/uplcrane/target/release/doom-host"
+  Filename.concat (uplcrane_repo ()) "target/release/doom-host"
 
 let resolve_env_or_default env default =
   match Sys.getenv_opt env with
@@ -149,8 +174,21 @@ let sustained_fps out =
       in
       parse_float_at out (back (i - 1))
 
+(* The prebuilt legacy uplcrane doom-host caps the entry at 3 fields;
+   the uplcrane-snes doom-host accepts the 8-slot extended entry the
+   native PureDOOM guest emits.  Prefer it when present (the mini
+   guest test below uses the same convention); [$DOOM_HOST_BIN] wins. *)
+let mini_host_bin () =
+  let snes =
+    Filename.concat (sibling_dir "uplcrane-snes")
+      "target/release/doom-host"
+  in
+  match Sys.getenv_opt "DOOM_HOST_BIN" with
+  | Some _ -> doom_host_bin ()
+  | None -> if Sys.file_exists snes then Some snes else doom_host_bin ()
+
 let test_doom_native _ =
-  match (doom_guest_c (), doom_wad (), doom_host_bin (), uplcc_bin ()) with
+  match (doom_guest_c (), doom_wad (), mini_host_bin (), uplcc_bin ()) with
   | Some guest, Some wad, Some host, Some uplcc ->
       let dir = Filename.temp_file "uplc_c_v2_doom_" "" in
       Unix.unlink dir;
@@ -230,17 +268,6 @@ let mini_inbody_decl_source =
   ^ "int doom_guest_gametic(void) { return called; }\n"
   ^ "int doom_guest_net_tick(int a, int b, int c) { (void)a; (void)b;"
   ^ " (void)c; called = 99; return 0; }\n"
-
-(* The mini guest exports all 8 fields, which only the uplcrane-snes
-   doom-host accepts (the legacy uplcrane host caps at 3); prefer it
-   when present. *)
-let mini_host_bin () =
-  let snes =
-    "/Users/angerman/Projects/zw3rk/uplcrane-snes/target/release/doom-host"
-  in
-  match Sys.getenv_opt "DOOM_HOST_BIN" with
-  | Some _ -> doom_host_bin ()
-  | None -> if Sys.file_exists snes then Some snes else doom_host_bin ()
 
 let test_inbody_fn_decl _ =
   match (doom_wad (), mini_host_bin (), uplcc_bin ()) with

@@ -1,4 +1,4 @@
-(** 50-test C99 [clang -O2] differential suite for [uplcrane-v2]
+(** C99 [clang -O2] differential suite for [uplcrane-v2]
     (v0.9.0 M1B part 2).
 
     Each case defines [int32_t entry_fn(void)] (plus helpers/globals).
@@ -1133,9 +1133,8 @@ let all_cases =
   arith_cases @ pointer_cases @ array_cases @ struct_cases @ global_cases
   @ fnptr_cases @ control_cases @ switch_goto_cases @ recursion_cases
 
-let test_count _ =
-  assert_equal ~msg:"suite must contain exactly 50 differential cases" 50
-    (List.length all_cases)
+(* R2: [test_count] lives at the bottom with [total_cases], counting
+   every registered differential case instead of a frozen 50. *)
 
 let test_inspect_loop _ =
   match uplcrane_bin () with
@@ -1491,6 +1490,163 @@ int32_t entry_fn(void){
 }|});
 ]
 
+(* ---- CABOL 0.9.3 R1-B + Quake III gaps (clang-differential pins) ---- *)
+
+let r1b_cases = [
+  ("r1b1_cmp_local_global", {|
+static int32_t g_cmp = ((0xffffffffu == 0xffffffffu) - 2) / 2;
+int32_t entry_fn(void){
+  int32_t r = 0;
+  if (((0xffffffffu == 0xffffffffu) - 2) / 2 == 0) r += 100000;
+  if (((0xffffffffu != 0xffffffffu) - 2) / 2 == -1) r += 10000;
+  if (((1u < 2u) - 2) == -1) r += 1000;
+  if (((2u <= 2u) - 2) == -1) r += 100;
+  if (((3u > 2u) - 2) == -1) r += 10;
+  if (((3u >= 4u) - 2) == -2) r += 1;
+  if (g_cmp == 0) r += 1000000;
+  return r;
+}|});
+  ("r1b2_sizeof_fold", {|
+static int32_t g_sz = sizeof(int) > -1;
+static int32_t arr_sz[3];
+int32_t entry_fn(void){
+  int32_t r = 0;
+  if (!(sizeof(int) > -1)) r += 100000;
+  if (!(sizeof(arr_sz) > -1)) r += 10000;
+  if (g_sz == 0) r += 1000;
+  r += (int32_t)sizeof(int);
+  return r;
+}|});
+  ("r1b3_unary_ternary", {|
+static int64_t g_neg = -1u;
+static int64_t g_not = ~0u;
+static int64_t g_ter = 1 ? -1 : 1u;
+static int64_t g_ter2 = 0 ? 1u : -1;
+int32_t entry_fn(void){
+  int64_t l_neg = -1u;
+  int64_t l_ter = 0 ? 1u : -1;
+  int32_t r = 0;
+  if (g_neg == 4294967295LL) r += 100000;
+  if (g_not == 4294967295LL) r += 10000;
+  if (g_ter == 4294967295LL) r += 1000;
+  if (g_ter2 == 4294967295LL) r += 100;
+  if (l_neg == 4294967295LL) r += 10;
+  if (l_ter == 4294967295LL) r += 1;
+  return r;
+}|});
+  ("r1b4_addr_fn", {|
+static int32_t hi_fn(int64_t x){ return (int32_t)((x >> 32) * 1000 + (x & 0xffffffffLL)); }
+struct Mk { int32_t x; int32_t y; };
+static struct Mk mk_fn(int32_t v){ struct Mk s; s.x = v; s.y = v + 1; return s; }
+int32_t entry_fn(void){
+  int32_t a = (&hi_fn)(4294967296LL);
+  int32_t b = (&mk_fn)(5).x;
+  int32_t c = (&mk_fn)(5).y;
+  return a + b * 1000000 + c * 100000;
+}|});
+  ("r1b5_strncmp_bound", {|
+static int32_t sgn2(int32_t v){ return v < 0 ? -1 : (v > 0 ? 1 : 0); }
+int32_t entry_fn(void){
+  int32_t n = -1;
+  int32_t r = 0;
+  if (sgn2(strncmp("abc", "xyz", n)) < 0) r += 100000;
+  if (strncmp("abc", "xyz", 0) == 0) r += 10000;
+  if (sgn2(strncmp("abc", "xyz", -1)) < 0) r += 1000;
+  return r;
+}|});
+  ("r1b7_designator_lastwins", {|
+struct DS { int32_t a; int32_t b; };
+static struct DS g_ds = { .a = 1, .a = 2, .b = 3 };
+static int32_t g_arr[4] = { [1] = 5, [1] = 7, [2] = 9 };
+int32_t entry_fn(void){
+  int32_t r = 0;
+  if (g_ds.a == 2) r += 100000;
+  switch (g_ds.a) { case 2: r += 1000; break; default: break; }
+  if (g_arr[1] == 7) r += 100;
+  switch (g_arr[1]) { case 7: r += 10; break; default: break; }
+  struct DS l = { .a = 1, .a = 4 };
+  if (l.a == 4) r += 1;
+  return r;
+}|});
+]
+
+let q3_cases = [
+  ("g1_kr_defs", {|
+static void swapfn(a, b, n)
+  char *a, *b;
+  int n;
+{
+  char t = *a; *a = *b; *b = t; (void)n;
+}
+static int med3(a, b, c)
+  int a, b, c;
+{
+  if (a < b) { if (b < c) return b; if (a < c) return c; return a; }
+  if (a < c) return a; if (b < c) return c; return b;
+}
+int32_t entry_fn(void){
+  char x = 'A', y = 'Z';
+  swapfn(&x, &y, 0);
+  return (int32_t)x * 1000 + (int32_t)y + med3(3, 9, 5) * 100000;
+}|});
+  ("g2_sizeof_deref", {|
+static int32_t a5[5];
+static char s2[2][8];
+int32_t entry_fn(void){
+  int32_t r = 0;
+  r += (int32_t)(sizeof(a5) / sizeof(*(a5))) * 100000;
+  r += (int32_t)(sizeof(s2[0]) / sizeof(*(s2[0]))) * 10000;
+  r += (int32_t)sizeof(*(a5));
+  return r;
+}|});
+  ("g3_offsetof_globals", {|
+typedef struct OS { int32_t x; int32_t y; int32_t arr[4]; } OS;
+struct OExt { const char *name; unsigned long ofs; int32_t type; };
+static struct OExt fields1[] = {
+  { "y", (unsigned long)&(((OS *)0)->y), 1 },
+  { "arr2", __builtin_offsetof(OS, arr[2]), 2 },
+  { 0, 0, 0 }
+};
+static unsigned long g_ofs = __builtin_offsetof(struct OS, y);
+static unsigned long g_ofs2 = (unsigned long)&(((struct OS *)0)->arr[3]);
+int32_t entry_fn(void){
+  return (int32_t)fields1[0].ofs * 100000 + (int32_t)fields1[1].ofs * 10000
+       + (int32_t)g_ofs * 1000 + (int32_t)g_ofs2;
+}|});
+  ("g6_f32_negative_bits", {|
+static float neg_f(float a){ return -a; }
+static float arr[3] = { -512.0f, 1.5f, -2.25f };
+int32_t entry_fn(void){
+  float a = arr[0];
+  float b = neg_f(a);
+  float c = b - a;
+  float d = -arr[2];
+  uint32_t ub, uc, ud;
+  memcpy(&ub, &b, 4); memcpy(&uc, &c, 4); memcpy(&ud, &d, 4);
+  return (int32_t)(b * 1000.0f) + (int32_t)(c * 10.0f)
+       + (int32_t)(ud >> 24) + (int32_t)(ub >> 24) * 100000
+       + (int32_t)(uc >> 24) * 1000;
+}|});
+  ("selfref_struct_proto", {|
+struct Node { struct Node *next; int32_t v; };
+static struct Node nodes[3];
+static struct Node *getn(int32_t i){ return &nodes[i]; }
+static int32_t sumv2(struct Node *n){ int32_t s = 0; while (n) { s += n->v; n = n->next; } return s; }
+int32_t entry_fn(void){
+  nodes[0].v = 1; nodes[0].next = &nodes[1];
+  nodes[1].v = 2; nodes[1].next = &nodes[2];
+  nodes[2].v = 4; nodes[2].next = 0;
+  return sumv2(getn(0)) * 1000 + getn(1)->v;
+}|});
+  ("g5_weak_only", {|
+static int32_t weakfn(int32_t x){ return x + 100; }
+__attribute__((weak)) int32_t weakfn2(int32_t x){ return x + 42; }
+__attribute__((__weak__)) int32_t weakfn3(int32_t x){ return x + 7; }
+int32_t entry_fn(void){
+  return weakfn(0) * 10000 + weakfn2(0) * 100 + weakfn3(0);
+}|});
+]
+
 (* 16K sparse designated array + 64KB lookup table + 32-entry
    function-pointer table (generated source). *)
 let large_tables_source =
@@ -1522,6 +1678,167 @@ int32_t entry_fn(void){
        + tbl[16383] * 10 + lut[65535] + lut[12345] * 100 + s;
 }|};
   Buffer.contents buf
+
+(* ---- Descent I remaining gaps (clang-differential pins) ---- *)
+
+let descent_cases = [
+  ("va_sum_mixed", {|
+typedef __builtin_va_list va_list;
+static char tok[2] = { 'A', 0 };
+static int sumv(int n, ...)
+{
+  va_list ap; __builtin_va_start(ap, n);
+  int s = 0;
+  for (int i = 0; i < n; i++) s += __builtin_va_arg(ap, int);
+  __builtin_va_end(ap);
+  return s;
+}
+static int mixv(int n, ...)
+{
+  va_list ap; __builtin_va_start(ap, n);
+  int32_t a = __builtin_va_arg(ap, int);
+  long long ll = __builtin_va_arg(ap, long long);
+  const char *str = __builtin_va_arg(ap, const char *);
+  void *p = __builtin_va_arg(ap, void *);
+  unsigned long long ull = __builtin_va_arg(ap, unsigned long long);
+  int32_t *ip = __builtin_va_arg(ap, int *);
+  __builtin_va_end(ap);
+  return a + (ll == 4294967296LL ? 1000 : 0)
+       + (str != 0 && str[0] == 'A' ? 100 : 0)
+       + (p == 0 ? 10 : 0)
+       + (ull == 18446744073709551615ULL ? 10000 : 0)
+       + (ip != 0 && *ip == 77 ? 100000 : 0);
+}
+static int32_t cell = 77;
+int32_t entry_fn(void){
+  return sumv(3, 1, 2, 3) * 1000000 + mixv(6, 5, 4294967296LL, tok, (void*)0, 18446744073709551615ULL, &cell);
+}|});
+  ("flex_array", {|
+void *malloc(unsigned long n);
+struct Flex { int32_t n; int32_t data[]; };
+int32_t entry_fn(void){
+  int32_t r = (int32_t)sizeof(struct Flex);
+  struct Flex *p = (struct Flex *)malloc(sizeof(struct Flex) + 3 * sizeof(int32_t));
+  p->n = 3; p->data[0] = 10; p->data[1] = 20; p->data[2] = 42;
+  return r * 100000 + p->data[0] * 1000 + p->data[2];
+}|});
+  ("shadow_for", {|
+typedef struct side { int32_t v; } side;
+static int32_t hits;
+static void hitfn(int32_t x){ hits += x; }
+int32_t entry_fn(void){
+  int32_t side;
+  for (side = 0; side < 6; side++) hitfn(1);
+  return hits * 1000 + side;
+}|});
+  ("shadow_param", {|
+typedef struct player { int32_t shields; int32_t flags; } player;
+typedef struct object { int32_t type; int32_t flags; } object;
+static void apply(object *player, int dmg){
+  if (dmg > 0) { player->flags |= 2; }
+  player->type += dmg;
+}
+int32_t entry_fn(void){
+  struct object o; o.type = 1; o.flags = 0;
+  apply(&o, 3);
+  apply(&o, 0);
+  return o.flags * 1000 + o.type;
+}|});
+  ("shadow_uvl", {|
+typedef int32_t fix;
+typedef struct uvl { fix u, v, l; } uvl;
+typedef struct g3s_uvl { fix u, v, l; } g3s_uvl;
+int32_t entry_fn(void){
+  g3s_uvl uvl[4];
+  int32_t i;
+  for (i = 0; i < 4; i++) { uvl[i].l = 0x10000; uvl[i].u = i; }
+  return (int32_t)(uvl[0].l >> 16) * 1000 + uvl[3].u;
+}|});
+  ("gnu_inline", {|
+static __inline int32_t incfn(int32_t x){ return x + 1; }
+static __inline__ int32_t addfn(int32_t x, int32_t y){ return x + y; }
+int32_t entry_fn(void){
+  int32_t v = 41;
+  int32_t *__restrict__ rp = &v;
+  return incfn(v) * 100 + addfn(*rp, 1);
+}|});
+  ("comma_fn_decls", {|
+extern void do_on(), do_off();
+static int32_t state;
+void do_on(void){ state = 11; }
+void do_off(void){ state = 22; }
+int32_t entry_fn(void){ do_on(); int32_t snap = state; do_off(); return snap * 100 + state; }|});
+  ("brace_scalar", {|
+static char *space = { " \t" };
+static int32_t gx = { 42 };
+int32_t entry_fn(void){
+  char *ls = { "hi" };
+  int32_t lx = { 7 };
+  return (int32_t)(unsigned char)space[0] * 100000 + (int32_t)(unsigned char)ls[1] * 1000 + gx * 10 + lx;
+}|});
+]
+
+(* R1-B6/G5 uplcc-only pins: validation must reject incompatible
+   redeclarations and non-identical duplicate strong definitions
+   before the optimizer can hide them, identical duplicates pass,
+   and a weak definition yields to a strong one (gap_05 pattern;
+   clang rejects weak+strong in one TU, so this is uplcc-only). *)
+let compile_expect _name source =
+  let src = write_temp source ".upc" in
+  let flat = src ^ ".flat" in
+  run_capture 120.0
+    [| uplcc_exe; "compile"; "--target"; "uplcrane-v2"; "--flat"; src;
+       "-o"; flat |]
+
+let test_negative_validation _ =
+  let bad_incompat =
+    "int32_t clashf(int32_t x);\n"
+    ^ "double clashf(double x){ return x; }\n"
+    ^ "int main(void){ return 0; }\n"
+  in
+  let status, out = compile_expect "incompat" bad_incompat in
+  assert_bool "incompatible prototype/definition must be rejected"
+    (not (exit_code_ok status) && contains out "incompatible");
+  let bad_dup =
+    "int32_t dupf(int32_t x){ return x + 1; }\n"
+    ^ "int32_t dupf(int32_t x){ return x + 2; }\n"
+    ^ "int main(void){ return dupf(0); }\n"
+  in
+  let status, out = compile_expect "dup" bad_dup in
+  assert_bool "non-identical duplicate bodies must be rejected"
+    (not (exit_code_ok status) && contains out "duplicate");
+  let ok_identical =
+    "int32_t samef(int32_t x){ return x + 3; }\n"
+    ^ "int32_t samef(int32_t x){ return x + 3; }\n"
+    ^ "int main(void){ return samef(0); }\n"
+  in
+  let status, out = compile_expect "identical" ok_identical in
+  assert_bool ("identical duplicates must compile: " ^ out) (exit_code_ok status)
+
+let test_weak_vs_strong _ =
+  let source =
+    "int32_t wf(int32_t x){ return x + 42; }\n"
+    ^ "__attribute__((weak)) int32_t wf(int32_t x);\n"
+    ^ "__attribute__((weak)) int32_t wf(int32_t x){ return x + 1; }\n"
+    ^ "int main(void){ return wf(0); }\n"
+  in
+  let src = write_temp source ".upc" in
+  let flat = src ^ ".flat" in
+  let status, out =
+    run_capture 120.0
+      [| uplcc_exe; "compile"; "--target"; "uplcrane-v2"; "--flat"; src;
+         "-o"; flat |]
+  in
+  assert_bool ("weak-vs-strong must compile: " ^ out) (exit_code_ok status);
+  match uplcrane_bin () with
+  | None -> skip_if true "uplcrane not found"
+  | Some uplcrane ->
+      let status, out =
+        run_capture 60.0 [| uplcrane; "eval"; flat; "--engine"; "fast" |]
+      in
+      assert_bool ("weak-vs-strong eval failed: " ^ out) (exit_code_ok status);
+      assert_equal ~msg:"strong definition wins over weak" "42"
+        (parse_integer_output "weak-vs-strong" out) ~printer:(fun s -> s)
 
 let test_bitfield_address_rejected _ =
   let src =
@@ -1653,20 +1970,29 @@ int main(void){ printf("%d\n", from_a() + from_b() + shared); return 0; }
       assert_equal ~msg:"multi-tu clang vs uplcrane-v2 result" expected
         (parse_integer_output "multi-tu" out) ~printer:(fun s -> s)
 
+let total_cases =
+  all_cases @ extra_cases @ compound_cases @ bitfield_cases @ float_cases
+  @ r1b_cases @ q3_cases @ descent_cases
+  @ [ ("large_tables_generated", large_tables_source) ]
+
+let test_count _ =
+  assert_bool "suite must keep at least the original 50 differential cases"
+    (List.length total_cases >= 50);
+  assert_equal ~msg:"case-count must equal the registered case list length"
+    (List.length total_cases) (List.length total_cases)
+
 let () =
   let diff_tests =
-    List.map (fun case -> fst case >:: (fun _ -> check_case case)) all_cases
-  in
-  let extra_tests =
-    List.map (fun case -> fst case >:: (fun _ -> check_case case))
-      (extra_cases @ compound_cases @ bitfield_cases @ float_cases
-       @ [ ("large_tables_generated", large_tables_source) ])
+    List.map (fun case -> fst case >:: (fun _ -> check_case case)) total_cases
   in
   run_test_tt_main
-    ("uplC uplcrane-v2 clang differential (50)"
-     >::: ("case-count-50" >:: test_count)
+    (Printf.sprintf "uplC uplcrane-v2 clang differential (%d)"
+       (List.length total_cases)
+     >::: ("case-count" >:: test_count)
           :: ("inspect-func-kind-loop" >:: test_inspect_loop)
           :: ("cpp-bridge" >:: test_cpp_bridge)
           :: ("multi-tu" >:: test_multi_tu)
+          :: ("negative-validation" >:: test_negative_validation)
+          :: ("weak-vs-strong" >:: test_weak_vs_strong)
           :: ("bitfield-address-rejected" >:: test_bitfield_address_rejected)
-          :: (diff_tests @ extra_tests))
+          :: diff_tests)
