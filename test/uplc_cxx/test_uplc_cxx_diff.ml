@@ -1017,10 +1017,73 @@ int32_t entry_fn(){ Derived d; d.Base::x=41; d.Mid::y=0; Derived* p=&d; p->Base:
 |});
 ]
 
+(* ---- ra_gap_13 block-scope enum + ra_gap_14 self-alias + aggregate init (Wave 4) ---- *)
+
+let wave4_cases = [
+  ("ra_gap14_typedef_enum_self_alias", hdr ^ {|
+typedef enum DirType : unsigned char { DIR_MIN = 0, DIR_N = 0, DIR_E = 2 << 5, DIR_MAX = 255 } DirType;
+int32_t entry_fn() { DirType d = DIR_E; return (int32_t)d; }
+|});
+  ("typedef_struct_self_alias", hdr ^ {|
+typedef struct Foo { int32_t v; } Foo;
+int32_t entry_fn() { Foo f; f.v = 42; return f.v; }
+|});
+  ("typedef_union_self_alias", hdr ^ {|
+typedef union Bar { int32_t i; } Bar;
+int32_t entry_fn() { Bar b; b.i = 42; return b.i; }
+|});
+  ("ra_gap13_block_enum_anon", hdr ^ {|
+int32_t entry_fn() { enum { A = 0, B = 1, C = 2 }; return A + B * 10 + C * 100; }
+|});
+  ("block_enum_named", hdr ^ {|
+int32_t entry_fn() { enum LocalE { X = 40, Y = 2 }; LocalE e = Y; return (int32_t)e + X; }
+|});
+  ("block_enum_class", hdr ^ {|
+int32_t entry_fn() { enum class LocalE : unsigned int { X = 40, Y = 2 }; LocalE e = LocalE::Y; return (int32_t)e + (int32_t)LocalE::X; }
+|});
+  ("block_enum_colliding_functions", hdr ^ {|
+static int32_t fa() { enum { K = 40 }; return K; }
+static int32_t fb() { enum { K = 2 }; return K; }
+int32_t entry_fn() { return fa() + fb(); }
+|});
+  ("block_enum_sibling_blocks", hdr ^ {|
+int32_t entry_fn() { int32_t r = 0; { enum { K = 40 }; r += K; } { enum { K = 2 }; r += K; } return r; }
+|});
+  ("aggregate_file_scope_default", hdr ^ {|
+struct Co { int32_t id; int32_t cash = 5; };
+static Co g_cos[2] = {Co{3}, Co{7}};
+int32_t entry_fn() { return g_cos[0].id * 10 + g_cos[0].cash + g_cos[1].id + g_cos[1].cash * 1000; }
+|});
+  ("aggregate_file_scope_no_default", hdr ^ {|
+struct Co { int32_t id; int32_t cash; };
+static Co g_cos[2] = {Co{3, 30}, Co{7, 70}};
+int32_t entry_fn() { return g_cos[0].id + g_cos[0].cash + g_cos[1].id + g_cos[1].cash; }
+|});
+  ("aggregate_local_temp", hdr ^ {|
+struct Co { int32_t id; int32_t cash = 5; };
+static int32_t get(Co c) { return c.id + c.cash; }
+int32_t entry_fn() { Co a = Co{37}; Co b{1}; return get(Co{1}) + a.id + b.cash; }
+|});
+  ("aggregate_local_array", hdr ^ {|
+struct Co { int32_t id; int32_t cash = 5; };
+int32_t entry_fn() { Co a[2] = {Co{3}, Co{7}}; return a[0].id + a[1].id + a[0].cash + a[1].cash; }
+|});
+  ("aggregate_partial_zero", hdr ^ {|
+struct Co { int32_t id; int32_t cash; };
+int32_t entry_fn() { Co c{42}; return c.id + c.cash; }
+|});
+  ("aggregate_user_ctor_brace", hdr ^ {|
+struct P { int32_t v; P(int32_t x) : v(x + 1) {} };
+static int32_t get(P p) { return p.v; }
+int32_t entry_fn() { return get(P{41}); }
+|});
+]
+
 let all_positive =
   class_cases @ raii_cases @ inheritance_cases @ core_cases
   @ operator_cases @ memory_cases @ template_cases
   @ gap07_cases @ ternary_cases @ if_constexpr_cases @ ra_wave3_cases
+  @ wave4_cases
   @ [ ("rts_320x200_benchmark", rts_source) ]
 
 let negative_cases = [
@@ -1056,6 +1119,12 @@ struct OnlyPair {
   OnlyPair(int32_t a, int32_t b) { (void)a; (void)b; }
 };
 int32_t entry_fn() { OnlyPair p(1); return 1; }
+|}, "constructor");
+  ("negative_no_matching_ctor_brace", hdr ^ {|
+struct OnlyPair {
+  OnlyPair(int32_t a, int32_t b) { (void)a; (void)b; }
+};
+int32_t entry_fn() { OnlyPair p{1}; return 1; }
 |}, "constructor");
 ]
 

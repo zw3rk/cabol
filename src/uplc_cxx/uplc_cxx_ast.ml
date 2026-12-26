@@ -79,7 +79,18 @@ and stmtk =
   | SLabel of string * stmt
   | SStaticAssert of expr * string option
   | STypedef of (string * ty) list (* block-scope typedef / using-alias *)
+  | SEnumDecl of enumdef * decl list (* block-scope enum definition + declarators *)
   | SEmpty
+
+and enumdef = {
+  ename : string;
+  equal : qname;
+  escoped : bool;
+  eunder : ty option;
+  eitems : (string * expr option * loc) list;
+  etu : int;
+  eat : loc;
+}
 
 and decl = {
   dname : string;
@@ -157,16 +168,6 @@ type classdef = {
   c_is_union : bool;
   ctu : int;
   cat : loc;
-}
-
-and enumdef = {
-  ename : string;
-  equal : qname;
-  escoped : bool;
-  eunder : ty option;
-  eitems : (string * expr option * loc) list;
-  etu : int;
-  eat : loc;
 }
 
 and tdecl =

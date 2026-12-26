@@ -148,8 +148,10 @@ type state = {
   class_by_qual : (string, string) Hashtbl.t; (* qual key w/o tp args -> mangled (non-template) *)
   tmpl_classes : (string, tparam list * classdef) Hashtbl.t;
   enums : (string, enumdef * (string * Z.t) list) Hashtbl.t;
+  seen_enums : (string, enumdef) Hashtbl.t; (* mangled -> def, never scoped out (C typedef emission) *)
   enum_values : (string, Z.t * string) Hashtbl.t; (* enumerator -> value, enum mangled *)
   typedefs : (string, ty) Hashtbl.t;
+  typedef_active : string list ref; (* typedef/enum keys being resolved (cycle guard) *)
   free_fns : (string, funcdef list) Hashtbl.t; (* qual string -> decls *)
   globals : global_c list ref;
   global_by_name : (string, global_c) Hashtbl.t;
@@ -182,8 +184,8 @@ type state = {
 let new_state exports =
   { classes = Hashtbl.create 64; class_srcs = Hashtbl.create 64;
     class_by_qual = Hashtbl.create 64; tmpl_classes = Hashtbl.create 32;
-    enums = Hashtbl.create 32; enum_values = Hashtbl.create 32;
-    typedefs = Hashtbl.create 32; free_fns = Hashtbl.create 64;
+    enums = Hashtbl.create 32; seen_enums = Hashtbl.create 32; enum_values = Hashtbl.create 32;
+    typedefs = Hashtbl.create 32; typedef_active = ref []; free_fns = Hashtbl.create 64;
     globals = ref []; global_by_name = Hashtbl.create 64;
     static_defs = Hashtbl.create 32;
     using_ns = ref []; using_decls = ref []; static_asserts = ref [];
@@ -291,6 +293,10 @@ and subst_stmt sub st =
     | SLabel (n, inner) -> SLabel (n, go inner)
     | SStaticAssert (e, m) -> SStaticAssert (ge e, m)
     | STypedef pairs -> STypedef (List.map (fun (n, t) -> (n, subst_ty sub t)) pairs)
+    | SEnumDecl (ed, ds) ->
+        SEnumDecl ({ ed with eitems = List.map (fun (n, eo, a) -> (n, (match eo with Some e -> Some (ge e) | None -> None), a)) ed.eitems;
+                             eunder = (match ed.eunder with Some t -> Some (subst_ty sub t) | None -> None) },
+                   List.map (fun d -> { d with dty = subst_ty sub d.dty; dinit = subst_dinit sub d.dinit }) ds)
     | other -> other in
   { st with s = s' }
 
@@ -324,6 +330,42 @@ let eval_const_int_fwd : (state -> (string * Z.t) list -> expr -> Z.t option) re
   ref (fun _ _ _ -> None)
 
 (* ---------- type resolution ---------- *)
+
+(* Cycle guard for typedef/using/enum-underlying resolution: no cyclic
+   or self-referential alias chain may ever spin the compiler. *)
+let resolve_guarded (st : state) (key : string) (at : loc) (f : unit -> rty) : rty =
+  if List.mem key !(st.typedef_active) then
+    fail "UPLCXX-E4004" at ("cyclic typedef involving '" ^ key ^ "'")
+  else begin
+    st.typedef_active := key :: !(st.typedef_active);
+    let r =
+      try f ()
+      with exn ->
+        st.typedef_active := List.filter ((<>) key) !(st.typedef_active);
+        raise exn in
+    st.typedef_active := List.filter ((<>) key) !(st.typedef_active);
+    r
+  end
+
+(* True when [ty] is exactly the bare named type [alias_last]: inserting
+   such an alias (typedef enum E {...} E; / typedef struct S {...} S; /
+   using T = T;) would make name resolution chase itself forever.  The
+   underlying tag (enum/class) is looked up directly instead. *)
+let is_self_named_ty (alias_last : string) (ty : ty) : bool =
+  let rec strip = function TyConst t -> strip t | t -> t in
+  match strip ty with
+  | TyNamed [ (n, []) ] -> n = alias_last
+  | _ -> false
+
+let register_typedef_entry (st : state) (key : string) (ty : ty) : unit =
+  let last =
+    match String.split_on_char ':' key |> List.filter ((<>) "") with
+    | [] -> key
+    | ls -> List.nth ls (List.length ls - 1) in
+  if not (is_self_named_ty last ty) then begin
+    Hashtbl.replace st.typedefs key ty;
+    Hashtbl.replace st.typedefs last ty
+  end
 
 let rec resolve_ty (st : state) (sub : subst) (at : loc) (ty : ty) : rty =
   match ty with
@@ -382,7 +424,7 @@ and resolve_qname_ty st sub at q =
                 if Hashtbl.mem st.class_srcs candidate then walk candidate plain (trunc_q @ [ (nm, []) ]) tl
                 else (match Hashtbl.find_opt st.typedefs plain with
                   | Some ty ->
-                      let rt = resolve_ty st sub at ty in
+                      let rt = resolve_guarded st ("td:" ^ plain) at (fun () -> resolve_ty st sub at ty) in
                       (match tl with
                        | [] -> rt
                        | _ ->
@@ -473,15 +515,18 @@ and resolve_named_plain st sub at q =
                    | Some (CTy tt) -> tt
                    | _ ->
                        (match Hashtbl.find_opt st.typedefs joined with
-                        | Some ty -> resolve_ty st sub at ty
+                        | Some ty -> resolve_guarded st ("td:" ^ joined) at (fun () -> resolve_ty st sub at ty)
                         | None ->
                             (match Hashtbl.find_opt st.typedefs (last_segment q) with
-                             | Some ty -> resolve_ty st sub at ty
+                             | Some ty -> resolve_guarded st ("td:" ^ last_segment q) at (fun () -> resolve_ty st sub at ty)
                              | None ->
                                  let enum_of key =
                                    match Hashtbl.find_opt st.enums key with
                                    | Some (ed, _) ->
-                                       let under = match ed.eunder with Some tt -> resolve_ty st sub at (subst_ty sub tt) | None -> RInt (32, true) in
+                                       let under =
+                                         (match ed.eunder with
+                                          | Some tt -> resolve_guarded st ("enum:" ^ key) at (fun () -> resolve_ty st sub at (subst_ty sub tt))
+                                          | None -> RInt (32, true)) in
                                        Some (REnum (enum_mangled ed, under))
                                    | None -> None in
                                  (match enum_of joined with
@@ -556,6 +601,14 @@ and enum_mangled (ed : enumdef) =
   qname_mangle (List.map (fun (n, _) -> (n, [])) base) ^ "__enum"
 
 and instantiate_template_class st sub at full_q ctargs =
+  (* guard: a template whose default argument denotes itself must fail,
+     not instantiate forever *)
+  let guard_key =
+    "tmpl:" ^ String.concat "::" (List.map fst full_q) ^ "<"
+    ^ String.concat "," (List.map (function CTy t -> rty_to_string t | CInt z -> "n" ^ Z.to_string z) ctargs) ^ ">" in
+  resolve_guarded st guard_key at (fun () -> instantiate_template_class_inner st sub at full_q ctargs)
+
+and instantiate_template_class_inner st sub at full_q ctargs =
   let key = String.concat "::" (List.map fst full_q) in
   let (tparams, cd) =
     match Hashtbl.find_opt st.tmpl_classes key with
@@ -600,12 +653,10 @@ and instantiate_template_class st sub at full_q ctargs =
           Hashtbl.replace st.tmpl_classes (owner_qual ^ "::" ^ ncd.cname) (ntps, ncd)
       | TTypedef (q, ty, _) ->
           let sty = subst_ty sub ty in
-          Hashtbl.replace st.typedefs (owner_qual ^ "::" ^ last_segment q) sty;
-          Hashtbl.replace st.typedefs (last_segment q) sty
+          register_typedef_entry st (owner_qual ^ "::" ^ last_segment q) sty
       | TUsingAlias (q, ty) ->
           let sty = subst_ty sub ty in
-          Hashtbl.replace st.typedefs (owner_qual ^ "::" ^ last_segment q) sty;
-          Hashtbl.replace st.typedefs (last_segment q) sty
+          register_typedef_entry st (owner_qual ^ "::" ^ last_segment q) sty
       | TEnum ed ->
           let computed =
             let env = ref ([] : (string * Z.t) list) in
@@ -620,6 +671,7 @@ and instantiate_template_class st sub at full_q ctargs =
               running := v;
               env := (n, v) :: !env;
               (n, v)) ed.eitems in
+          Hashtbl.replace st.seen_enums (enum_mangled ed) ed;
           Hashtbl.replace st.enums (owner_qual ^ "::" ^ ed.ename) (ed, computed);
           List.iter (fun (n, z) ->
             Hashtbl.replace st.enum_values n (z, enum_mangled ed)) computed
@@ -689,15 +741,13 @@ let rec register_tdecl st = function
   | TVar (q, d) ->
       register_global st q d
   | TTypedef (q, ty, _) ->
-      Hashtbl.replace st.typedefs (qual_key q) ty;
-      Hashtbl.replace st.typedefs (last_segment q) ty
+      register_typedef_entry st (qual_key q) ty
   | TEnum ed ->
       register_enum st ed
   | TUsingNamespace q -> st.using_ns := qual_string q :: !(st.using_ns)
   | TUsingDecl q -> st.using_decls := qual_string q :: !(st.using_decls)
   | TUsingAlias (q, ty) ->
-      Hashtbl.replace st.typedefs (qual_key q) ty;
-      Hashtbl.replace st.typedefs (last_segment q) ty
+      register_typedef_entry st (qual_key q) ty
   | TStaticAssert (e, m, at) -> st.static_asserts := (e, m, at, []) :: !(st.static_asserts)
   | TEmpty -> ()
 
@@ -706,6 +756,7 @@ and qualify_free_name _st fd =
 
 and register_enum st ed =
   let computed = compute_enum_values st ed in
+  Hashtbl.replace st.seen_enums (enum_mangled ed) ed;
   Hashtbl.replace st.enums (qual_key ed.equal) (ed, computed);
   Hashtbl.replace st.enums ed.ename (ed, computed);
   List.iter (fun (n, z) ->
@@ -1538,6 +1589,20 @@ and construct_const_obj st mangled argvals =
        decr const_depth;
        obj
    | None ->
+       (* aggregate const construction: no user-declared constructor, so
+          positional arguments initialize fields in declaration order
+          (defaults/zero already in place for omitted trailing fields) *)
+       (if not (List.exists (fun m -> not m.cm_synthesized) ctors) then
+          List.iteri (fun i v ->
+            if i < List.length c.cl_fields then begin
+              let f = List.nth c.cl_fields i in
+              let v =
+                match f.cf_ty, v with
+                | (RStruct fm | RUnion fm), _ when not (obj_is st v fm) ->
+                    construct_const_obj st fm [ v ]
+                | _ -> v in
+              Hashtbl.replace tbl f.cf_name v
+            end) argvals);
        decr const_depth;
        obj)
 
@@ -1550,7 +1615,17 @@ and exec_const_stmt st env this_obj stmt =
   incr const_steps;
   if !const_steps > 2000000 then raise Const_fail;
   match stmt.s with
-  | SBlock ss -> exec_const_stmts st env this_obj ss
+  | SBlock ss ->
+      let saved_enums = Hashtbl.to_seq st.enums |> List.of_seq in
+      let saved_enum_values = Hashtbl.to_seq st.enum_values |> List.of_seq in
+      exec_const_stmts st env this_obj ss;
+      Hashtbl.clear st.enums;
+      List.iter (fun (k, v) -> Hashtbl.replace st.enums k v) saved_enums;
+      Hashtbl.clear st.enum_values;
+      List.iter (fun (k, v) -> Hashtbl.replace st.enum_values k v) saved_enum_values
+  | SEnumDecl (ed, ds) ->
+      register_enum st ed;
+      (match ds with [] -> () | _ -> exec_const_stmt st env this_obj { stmt with s = SDecl ds })
   | SDecl ds ->
       List.iter (fun d ->
         let v =
@@ -1623,10 +1698,7 @@ and exec_const_stmt st env this_obj stmt =
   | SContinue -> raise Const_continue
   | SStaticAssert _ -> ()
   | STypedef pairs ->
-      List.iter (fun (n, ty) ->
-        Hashtbl.replace st.typedefs n ty;
-        let last = match String.split_on_char ':' n |> List.filter ((<>) "") with [] -> n | ls -> List.nth ls (List.length ls - 1) in
-        Hashtbl.replace st.typedefs last ty) pairs
+      List.iter (fun (n, ty) -> register_typedef_entry st n ty) pairs
   | SEmpty -> ()
   | SGoto _ -> raise Const_fail
   | SLabel (_, inner) -> exec_const_stmt st env this_obj inner
@@ -3803,11 +3875,22 @@ and construct_into_text (ctx : ctx) (addr : string) (cm : string) (mode : constr
              cd.fc_mangled ^ "((" ^ ctype_of st (RStruct cm) ^ "*)(" ^ addr ^ ")" ^ (match arg_texts_full with [] -> "" | _ -> ", " ^ String.concat ", " arg_texts_full) ^ ");"
            end
        | None ->
-           (match args with
-            | [ single ] when is_class_rty (try !typeof_fwd ctx single with _ -> RVoid) ->
-                construct_into_text ctx addr cm (CopyFrom single)
-            | [] -> construct_into_text ctx addr cm DefaultCtor
-            | _ -> fail "UPLCXX-E4101" dummy_loc ("no matching constructor for " ^ cm)))
+           let has_user_ctor = List.exists (fun m -> not m.cm_synthesized) ctors in
+           if not has_user_ctor then
+             (* C++17 aggregate: no user-declared constructor, so
+                [T{e1, ...}] / [T(e1, ...)] list-initializes the fields
+                positionally instead of calling a constructor *)
+             (match args with
+              | [ single ]
+                when (let t = try !typeof_fwd ctx single with _ -> RVoid in t = RStruct cm || t = RUnion cm) ->
+                  construct_into_text ctx addr cm (CopyFrom single)
+              | _ -> construct_into_text ctx addr cm (BraceInit args))
+           else
+             (match args with
+              | [ single ] when is_class_rty (try !typeof_fwd ctx single with _ -> RVoid) ->
+                  construct_into_text ctx addr cm (CopyFrom single)
+              | [] -> construct_into_text ctx addr cm DefaultCtor
+              | _ -> fail "UPLCXX-E4101" dummy_loc ("no matching constructor for " ^ cm)))
   | CopyFrom src ->
       let ctors = find_ctor st cm in
       let copy_cands =
@@ -3845,22 +3928,35 @@ and construct_into_text (ctx : ctx) (addr : string) (cm : string) (mode : constr
       let cands = List.map (fun m -> cand_of_method m cm) ctors in
       let arg_tys = List.map (fun a -> (try !typeof_fwd ctx a with _ -> RInt (32, true))) items in
       (match pick_overload ctx dummy_loc cands arg_tys ("brace-init of " ^ cm) with
-       | Some cd when items <> [] && not (List.exists (fun m -> m.cm_synthesized) ctors) ->
+       | Some cd when not (List.exists (fun m -> m.cm_synthesized) ctors) ->
            ignore cd;
            construct_into_text ctx addr cm (Direct items)
+       | _ when List.exists (fun m -> not m.cm_synthesized) ctors ->
+           (* user-declared constructors exist but none matches: a class
+              with user constructors is not an aggregate in C++17 *)
+           fail "UPLCXX-E4101" dummy_loc ("no matching constructor for " ^ cm)
        | _ ->
-           (* aggregate: zero then positional field init *)
+           (* aggregate: zero, then positional field init; omitted
+              trailing fields take their default member initializer
+              (or stay zero) *)
            let parts = ref [ "memset((" ^ addr ^ "), 0, sizeof(" ^ ctype_of st (RStruct cm) ^ "));" ] in
-           List.iteri (fun i item ->
-             if i < List.length c.cl_fields then begin
-               let f = List.nth c.cl_fields i in
-               let faddr = "((" ^ ctype_of st (RStruct cm) ^ "*)(" ^ addr ^ "))->" ^ f.cf_name in
-               (match class_of_rty f.cf_ty with
-                | Some fm ->
-                    parts := !parts @ [ construct_into_text ctx ("(&(" ^ faddr ^ "))") fm (CopyFrom item) ]
-                | None ->
-                    parts := !parts @ [ "((" ^ faddr ^ ") = (" ^ expr_val ctx item ^ "));" ])
-             end) items;
+           let init_field f item =
+             let faddr = "((" ^ ctype_of st (RStruct cm) ^ "*)(" ^ addr ^ "))->" ^ f.cf_name in
+             (match class_of_rty f.cf_ty with
+              | Some fm ->
+                  let mode : construct_mode =
+                    match item.e with
+                    | EInitList sub -> BraceInit sub
+                    | EConstruct (_, a) -> Direct a
+                    | _ -> CopyFrom item in
+                  parts := !parts @ [ construct_into_text ctx ("(&(" ^ faddr ^ "))") fm mode ]
+              | None ->
+                  parts := !parts @ [ "((" ^ faddr ^ ") = (" ^ expr_val ctx item ^ "));" ]) in
+           List.iteri (fun i f ->
+             if i < List.length items then init_field f (List.nth items i)
+             else (match f.cf_init with
+                   | Some e -> init_field f e
+                   | None -> ())) c.cl_fields;
            "{ " ^ String.concat " " !parts ^ " }")
 
 (* ---------- new / delete ---------- *)
@@ -3985,7 +4081,16 @@ let rec lower_new (ctx : ctx) (nw : new_info) (at : loc) : string =
                        pvar
                      end
                  | Some mode ->
-                     new_helper_call ctx cm mode (match nw.nw_args with Some a -> a | None -> []) at
+                     (match mode with
+                      | BraceInit _ when not (List.exists (fun m -> not m.cm_synthesized) (find_ctor st cm)) ->
+                          (* aggregate new T{...}: allocate + positional
+                             field initialization (no constructor to call) *)
+                          let pvar = fresh_tmp ctx "__uplcxx_new" in
+                          emit_pre ctx (ctype_decl_of st (RPtr elem_rt) pvar ^ " = (" ^ ctype_of st (RPtr elem_rt) ^ ")malloc(sizeof(" ^ ctype_of st elem_rt ^ "));");
+                          emit_pre ctx (construct_into_text ctx pvar cm mode);
+                          pvar
+                      | _ ->
+                          new_helper_call ctx cm mode (match nw.nw_args with Some a -> a | None -> []) at)
                  | None ->
                      (* new T without parens: default-initialize *)
                      new_helper_call ctx cm DefaultCtor [] at)
@@ -4297,19 +4402,26 @@ let rec lower_stmt (ctx : ctx) (stmt : stmt) : string list =
   | SBlock stmts ->
       let saved_locals = !(ctx.locals) in
       let saved_typedefs = Hashtbl.to_seq ctx.st.typedefs |> List.of_seq in
+      let saved_enums = Hashtbl.to_seq ctx.st.enums |> List.of_seq in
+      let saved_enum_values = Hashtbl.to_seq ctx.st.enum_values |> List.of_seq in
       enter_scope ctx;
       let lines = List.concat_map (lower_stmt ctx) stmts in
       let destroys = exit_scope_destroy ctx in
       ctx.locals := saved_locals;
       Hashtbl.clear ctx.st.typedefs;
       List.iter (fun (k, v) -> Hashtbl.replace ctx.st.typedefs k v) saved_typedefs;
+      Hashtbl.clear ctx.st.enums;
+      List.iter (fun (k, v) -> Hashtbl.replace ctx.st.enums k v) saved_enums;
+      Hashtbl.clear ctx.st.enum_values;
+      List.iter (fun (k, v) -> Hashtbl.replace ctx.st.enum_values k v) saved_enum_values;
       lines @ destroys
+  | SEnumDecl (ed, ds) ->
+      register_enum ctx.st ed;
+      (match ds with [] -> [] | _ -> !lower_decl_fwd ctx ds)
   | STypedef pairs ->
       List.iter (fun (n, ty) ->
         let sty = subst_ty ctx.cur_subst ty in
-        Hashtbl.replace ctx.st.typedefs n sty;
-        let last = match String.split_on_char ':' n |> List.filter ((<>) "") with [] -> n | ls -> List.nth ls (List.length ls - 1) in
-        Hashtbl.replace ctx.st.typedefs last sty) pairs;
+        register_typedef_entry ctx.st n sty) pairs;
       []
   | SEmpty -> []
   | SExpr None -> []
@@ -5587,14 +5699,11 @@ let lower_program_to_c (prog : program) (exports : string list) : (string, D.t) 
     let emit s = Buffer.add_string out s; Buffer.add_char out '\n' in
     emit c_prelude;
     (* enum typedefs *)
-    let enum_seen = Hashtbl.create 32 in
-    Hashtbl.iter (fun _ (ed, _) ->
-      let m = enum_mangled ed in
-      if not (Hashtbl.mem enum_seen m) then begin
-        Hashtbl.replace enum_seen m ();
-        let under = match ed.eunder with Some t -> ctype_of st (resolve_ty st [] ed.eat t) | None -> "int32_t" in
-        emit ("typedef " ^ under ^ " " ^ m ^ ";")
-      end) st.enums;
+    (* every enum ever registered (including block-scope enums since
+       scoped out of [st.enums]) needs its C typedef *)
+    Hashtbl.iter (fun m ed ->
+      let under = match ed.eunder with Some t -> ctype_of st (resolve_ty st [] ed.eat t) | None -> "int32_t" in
+      emit ("typedef " ^ under ^ " " ^ m ^ ";")) st.seen_enums;
     (* forward declarations *)
     let all_class_mangled =
       Hashtbl.fold (fun k _ acc -> k :: acc) st.classes [] in

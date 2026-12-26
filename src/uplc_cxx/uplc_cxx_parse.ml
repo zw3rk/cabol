@@ -143,8 +143,14 @@ let ns_prefix s =
 
 let register_typedef s qname ty =
   let key = qualified_key_of_qname qname in
-  Hashtbl.replace s.typedefs key ty;
-  Hashtbl.replace s.typedefs (last_segment qname) ty
+  (* never record a self-alias (typedef enum E {...} E; / using T = T;):
+     the bare tag name already denotes the underlying type *)
+  let self_alias =
+    match ty with TyNamed [ (n, []) ] -> n = last_segment qname | _ -> false in
+  if not self_alias then begin
+    Hashtbl.replace s.typedefs key ty;
+    Hashtbl.replace s.typedefs (last_segment qname) ty
+  end
 
 let lookup_typedef s name =
   let pref = ns_prefix s in
@@ -808,7 +814,7 @@ and parse_basetype s =
           let parse_inline_body cname cqual =
             let saved_struct = s.class_is_struct and saved_union = s.class_is_union in
             s.class_is_struct <- not is_union_kw; s.class_is_union <- is_union_kw;
-            let (flds, mths, nst) = !parse_class_body_fwd s cname (not is_union_kw) in
+            let (flds, mths, nst) = !parse_class_body_fwd s cname (kw <> "class") in
             s.class_is_struct <- saved_struct; s.class_is_union <- saved_union;
             let flds = List.rev flds and mths = List.rev mths and nst = List.rev nst in
             (* anonymous union/struct members take the access of the member
@@ -1243,12 +1249,32 @@ and with_tparams : 'a. state -> tparam list -> (unit -> 'a) -> 'a = fun s tparam
 
 (* ---------- statements ---------- *)
 
+and is_enum_definition_ahead s =
+  (* current token is [enum] and a definition body follows:
+     [enum (class|struct)? Tag? (: underlying-type)? {] *)
+  let i = ref 1 in
+  (match kind_at s !i with L.Id ("class" | "struct") -> incr i | _ -> ());
+  (match kind_at s !i with L.Id _ -> incr i | _ -> ());
+  (match kind_at s !i with
+   | L.Symbol "{" -> true
+   | L.Symbol ":" ->
+       incr i;
+       let rec skip () =
+         match kind_at s !i with
+         | L.Symbol "{" -> true
+         | L.Id _ | L.Symbol "::" | L.Symbol "<" | L.Symbol ">" | L.Symbol "," ->
+             incr i; skip ()
+         | _ -> false in
+       skip ()
+   | _ -> false)
+
 and parse_block_stmts s =
   expect s "{";
   (* block-scope typedefs/aliases are scoped to this block: snapshot the
      parser type environment and restore it on block exit *)
   let saved_typedefs = Hashtbl.to_seq s.typedefs |> List.of_seq in
   let saved_aliases = Hashtbl.to_seq s.aliases |> List.of_seq in
+  let saved_enums = Hashtbl.to_seq s.enum_names |> List.of_seq in
   let restore tbl saved =
     Hashtbl.clear tbl;
     List.iter (fun (k, v) -> Hashtbl.replace tbl k v) saved in
@@ -1257,6 +1283,7 @@ and parse_block_stmts s =
   let stmts = loop [] in
   restore s.typedefs saved_typedefs;
   restore s.aliases saved_aliases;
+  restore s.enum_names saved_enums;
   stmts
 
 and parse_stmt s =
@@ -1347,6 +1374,24 @@ and parse_stmt s =
         let e = parse_comma_expr s in expect s ";";
         mkstmt start (SReturn (Some e))
       end
+  | L.Id "enum" when is_enum_definition_ahead s ->
+      (* block-scope enum definition: scoped to the enclosing block by
+         the lowerer (snapshot/restore in SBlock) and by the parser
+         enum-name snapshot in [parse_block_stmts] *)
+      let before_pending = List.length s.pending_enums in
+      let ed0 = parse_enum_decl s in
+      (if List.length s.pending_enums > before_pending then
+         s.pending_enums <- List.tl s.pending_enums);
+      let ed =
+        if ed0.ename = "" then begin
+          s.anon_ctr <- s.anon_ctr + 1;
+          let synth = "__anon" ^ string_of_int s.anon_ctr in
+          Hashtbl.replace s.enum_names synth ();
+          { ed0 with ename = synth;
+                     equal = (List.map (fun n -> (n, [])) !(s.ns_stack)) @ [ (synth, []) ] }
+        end else ed0 in
+      let ds = List.map snd (parse_post_enum_declarators s ed.equal) in
+      mkstmt start (SEnumDecl (ed, ds))
   | L.Id "typedef" ->
       mkstmt start (STypedef (parse_typedef_stmt s))
   | L.Id "using" ->
