@@ -385,19 +385,23 @@ let main () =
         (match ck_opt with
         | None -> 1
         | Some ck ->
-            (match A.Lower.program_of_checked ck with
-            | Error ds2 ->
-                print_diags ds2;
-                1
-            | Ok prog -> (
-                let bound_ok =
-                  match sidecar_of opts with
-                  | None -> true
-                  | Some sc -> (
-                      match A.Lower.bind_sidecar prog ~sidecar:sc with
-                      | Ok _ -> true
-                      | Error ds3 -> print_diags ds3; false)
-                in
+            (* R1-D1: lowering raises [Ast.Refuse] (e.g. [OU-E-GUARD],
+               [OU-E-SEL]) instead of returning [Error]; catch it here
+               and emit the located diagnostic like every other
+               refusal, never a raw exception dump. *)
+            (try (match A.Lower.program_of_checked ck with
+               | Error ds2 ->
+                   print_diags ds2;
+                   1
+               | Ok prog -> (
+                   let bound_ok =
+                     match sidecar_of opts with
+                     | None -> true
+                     | Some sc -> (
+                         match A.Lower.bind_sidecar prog ~sidecar:sc with
+                         | Ok _ -> true
+                         | Error ds3 -> print_diags ds3; false)
+                   in
                 if not bound_ok then 1
                 else if opts.json then begin
                   print_endline
@@ -415,7 +419,11 @@ let main () =
                 else begin
                   print_endline "ok";
                   0
-                end)))
+                end))
+            with A.Ast.Refuse (code, sp, msg, help, related) ->
+              print_diags
+                [ A.diag_of_refuse (code, sp, msg, help, related) ];
+              1))
   | _ :: "ir" :: rest ->
       let opts = parse_args rest in
       let source = read_file opts.file in
@@ -593,6 +601,12 @@ let () =
   let code =
     try main ()
     with
+    (* R1-D1 sweep: any subcommand (ir/compile/eval/cost/test/blaster)
+       that reaches a lowering [Ast.Refuse] gets the same located
+       diagnostic + exit 1, never a raw exception dump. *)
+    | A.Ast.Refuse (code, sp, msg, help, related) ->
+        print_diags [ A.diag_of_refuse (code, sp, msg, help, related) ];
+        1
     | Stop (code, message) -> prerr_endline ("objuplc: " ^ message); code
     | Sys_error message -> prerr_endline ("objuplc: " ^ message); 1
     | Unix.Unix_error (error, call, path) ->

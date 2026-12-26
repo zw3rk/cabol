@@ -1069,6 +1069,190 @@ let test_r2_objuplc_cells _ =
          (List.exists
             (fun d -> includes (D.to_string d) "collides") ds))
 
+(* R1-D (0.9.3): depth-17 List/Option guard refusal, CLI check
+   Refuse handling, cross-validator duplicate-helper check/compile
+   agreement, TxIn inlineDatum selectors, Pkh-returning helper
+   coercion, and generic @None at an Option<Pkh> site. *)
+let nest_ty kind n inner =
+  let rec go k acc = if k <= 0 then acc else go (k - 1) (kind ^ "<" ^ acc ^ ">") in
+  go n inner
+
+let test_r093_objuplc_cells _ =
+  let data0 =
+    ctx ~inputs:[ own_input 0 [] ] ~outputs:[] ~sigs:[] ~range:full_range
+      ~redeemer:(uI 0) ~si:(scriptinfo_spending (uI 0)) ()
+  in
+  (* D2+D1: depth-17 List and Option datum types refuse OU-E-GUARD
+     through program_of_source (the compile route) ... *)
+  List.iter
+    (fun kind ->
+       let src =
+         Printf.sprintf
+           {|@validator(spending) V
+@implementation V
+- (Bool)validate:(%s)datum redeeming:(Int)redeemer {
+  return true;
+}
+@end
+|}
+           (nest_ty kind 17 "Lovelace")
+       in
+       (match O.program_of_source ~path:"r093depth.m" src with
+        | Ok _ -> assert_failure (kind ^ "17 must refuse OU-E-GUARD")
+        | Error ds ->
+            assert_bool (kind ^ "17 refuses OU-E-GUARD")
+              (List.exists (fun d -> includes (D.to_string d) "OU-E-GUARD") ds)))
+    [ "List"; "Option" ];
+  (* ... and the CLI [check] subcommand reports the located
+     diagnostic with exit 1, never an uncaught-exception dump. *)
+  (match objuplc_exe () with
+   | None -> assert_failure "obj_uplc_main.exe not found for R1-D1 CLI cell"
+   | Some exe ->
+       let dir =
+         match Sys.getenv_opt "TMPDIR" with
+         | Some d when d <> "" -> d
+         | _ -> "/tmp"
+       in
+       let src_path = Filename.concat dir "r093-depth17.m" in
+       let out_path = Filename.concat dir "r093-depth17.out" in
+       let oc = open_out src_path in
+       output_string oc
+         (Printf.sprintf
+            {|@validator(spending) V
+@implementation V
+- (Bool)validate:(%s)datum redeeming:(Int)redeemer {
+  return true;
+}
+@end
+|}
+            (nest_ty "List" 17 "Lovelace"));
+       close_out oc;
+       let cmd =
+         String.concat " "
+           [ exe; "check"; Filename.quote src_path; ">"; Filename.quote out_path; "2>&1" ]
+       in
+       let rc = Sys.command cmd in
+       assert_equal ~msg:"objuplc check depth-17 exit is 1, not 2" 1 rc;
+       let out = read_file out_path in
+       assert_bool "CLI check prints OU-E-GUARD"
+         (includes out "OU-E-GUARD");
+       assert_bool "CLI check has no exception dump"
+         (not (includes out "exception")) ;
+       assert_bool "CLI check has no backtrace"
+         (not (includes out "Raised")) );
+  (* D3: the same helper selector in two validators is refused by
+     BOTH check_source and the compile route (program_of_source). *)
+  let src_dup =
+    {|@validator(spending) A
+@implementation A
+- (Int)secretFor:(Int)v {
+  return v + 1;
+}
+- (Bool)validate:(Int)datum redeeming:(Int)redeemer {
+  return [self secretFor:datum] == 4;
+}
+@end
+@validator(minting) B
+@implementation B
+- (Int)secretFor:(Int)v {
+  return v + 9;
+}
+- (Bool)policy:(Int)redeemer {
+  return [self secretFor:1] == 2;
+}
+@end
+|}
+  in
+  (match O.check_source ~path:"r093dup.m" src_dup with
+   | _, Some _ -> assert_failure "duplicate helper must refuse in checker"
+   | ds, None ->
+       assert_bool "checker refuses duplicate helper across validators"
+         (List.exists
+            (fun d -> includes (D.to_string d) "duplicate helper selector") ds));
+  (match O.program_of_source ~path:"r093dup.m" src_dup with
+   | Ok _ -> assert_failure "duplicate helper must refuse in compile route"
+   | Error ds ->
+       assert_bool "compile route refuses duplicate helper (check==compile)"
+         (List.exists
+            (fun d -> includes (D.to_string d) "duplicate helper selector") ds));
+  (* D4: [TxIn inlineDatum] / [hasInlineDatum] end-to-end at value
+     level: no inline datum accepts, an input carrying one rejects
+     the [hasInlineDatum == false] requirement. *)
+  let src_txin =
+    {|@validator(spending) V
+@implementation V
+- (Bool)validate:(Int)datum redeeming:(Int)redeemer {
+  TxInfo tx = [self txInfo];
+  for (TxIn i in [tx inputs]) {
+    Data d = [i inlineDatum];
+    require([i hasInlineDatum] == true);
+  }
+  return datum == 0;
+}
+@end
+|}
+  in
+  let arts = compile_src ~path:"r093txin.m" src_txin in
+  check_case ~label:"R1-D4 TxIn hasInlineDatum false rejects requirement"
+    arts arts.Cabol_backend.Backend_artifacts.uplc_text ~data:data0
+    ~accept:false;
+  let with_datum =
+    ctx ~inputs:[ txin 0 (txout (addr_script script_h) 0 [] (Some (uI 7))) ]
+      ~outputs:[] ~sigs:[] ~range:full_range ~redeemer:(uI 0)
+      ~si:(scriptinfo_spending (uI 0)) ()
+  in
+  check_case ~label:"R1-D4 TxIn inlineDatum/hasInlineDatum with datum accepts"
+    arts arts.Cabol_backend.Backend_artifacts.uplc_text ~data:with_datum
+    ~accept:true;
+  (* D5: a Pkh-returning helper whose return is a 28-byte hex literal
+     coerces to the declared return wire (no CIR-E-TYPE). *)
+  let owner_hex = "070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3" in
+  let src_pkhret =
+    Printf.sprintf
+      {|@validator(spending) V
+@implementation V
+- (Pkh)ownerFor {
+  return 0x%s;
+}
+- (Bool)validate:(Int)datum redeeming:(Int)redeemer {
+  TxInfo tx = [self txInfo];
+  Pkh p = [self ownerFor];
+  require([tx isSignedBy:p]);
+  return true;
+}
+@end
+|}
+      owner_hex
+  in
+  let arts = compile_src ~path:"r093pkhret.m" src_pkhret in
+  let signed =
+    ctx ~inputs:[ own_input 0 [] ] ~outputs:[]
+      ~sigs:[ bytes_of_hex owner_hex ] ~range:full_range ~redeemer:(uI 0)
+      ~si:(scriptinfo_spending (uI 0)) ()
+  in
+  check_case ~label:"R1-D5 Pkh-returning helper hex literal accepts signed"
+    arts arts.Cabol_backend.Backend_artifacts.uplc_text ~data:signed
+    ~accept:true;
+  check_case ~label:"R1-D5 Pkh-returning helper rejects unsigned"
+    arts arts.Cabol_backend.Backend_artifacts.uplc_text ~data:data0
+    ~accept:false;
+  (* D6: generic [@None] at an [Option<Pkh>] declaration lowers with
+     the destination Option wire and evaluates cleanly. *)
+  let src_none =
+    {|@validator(spending) V
+@implementation V
+- (Bool)validate:(Int)datum redeeming:(Int)redeemer {
+  Option<Pkh> x = @None;
+  return datum == 0;
+}
+@end
+|}
+  in
+  let arts = compile_src ~path:"r093none.m" src_none in
+  check_case ~label:"R1-D6 Option<Pkh> x = @None compiles and accepts"
+    arts arts.Cabol_backend.Backend_artifacts.uplc_text ~data:data0
+    ~accept:true
+
 let suite =
   "obj_uplc_lower" >::: [
     "compile all" >:: test_compile_all;
@@ -1084,6 +1268,7 @@ let suite =
     "W4B params/purposes/helpers/singleton" >:: test_wave4b_params_purposes_helpers;
     "R1-5 regressions" >:: test_r15_regressions;
     "R2 obj-uplc cells" >:: test_r2_objuplc_cells;
+    "R1-D obj-uplc cells (0.9.3)" >:: test_r093_objuplc_cells;
   ]
 
 let () = run_test_tt_main suite

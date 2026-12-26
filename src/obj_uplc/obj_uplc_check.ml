@@ -219,6 +219,87 @@ let unknown_selector ctx sp recv_desc sel known =
            | None -> None)
     []
 
+(* R1-D4: SINGLE source for builtin receiver selectors:
+   [(receiver type, selector, argument types, return type)]. The
+   checker ([typeof_builtin] below), the lowerer's [typeof_lower]
+   guard ([builtin_selector_returns], aliased from this table), and
+   the lowerer's message-send dispatch all derive from these exact
+   [(receiver, selector)] pairs. The checker previously hand-copied
+   the list per receiver and omitted [TxIn inlineDatum] /
+   [hasInlineDatum], so checked programs using them failed to
+   compile; there is now one table to keep in lockstep. *)
+let builtin_selector_table : (string * string * ty list * ty) list =
+  let pkh = TNamed "Pkh" and pol = TNamed "PolicyId" in
+  let tok = TNamed "AssetName" and tm = TNamed "PosixTime" in
+  let sh = TNamed "ScriptHash" in
+  [
+    ("TxInfo", "isSignedBy:", [ pkh ], TNamed "Bool");
+    ("TxInfo", "paidLovelaceTo:", [ pkh ], TNamed "Int");
+    ("TxInfo", "paidAssetTo:policy:token:", [ pkh; pol; tok ], TNamed "Int");
+    ("TxInfo", "mintedQty:policy:token:", [ pol; tok ], TNamed "Int");
+    ("TxInfo", "mintQty:policy:token:", [ pol; tok ], TNamed "Int");
+    ("TxInfo", "uniqueOutputAtScript:", [ sh ], TNamed "Data");
+    ("TxInfo", "validityStartsAfter:", [ tm ], TNamed "Bool");
+    ("TxInfo", "validityStartsAtOrAfter:", [ tm ], TNamed "Bool");
+    ("TxInfo", "validityEndsBefore:", [ tm ], TNamed "Bool");
+    ("TxInfo", "validityEndsAtOrBefore:", [ tm ], TNamed "Bool");
+    ("TxInfo", "fee", [], TNamed "Int");
+    ("TxInfo", "txId", [], TNamed "Hash32");
+    ("TxOut", "paysPkh:", [ pkh ], TNamed "Bool");
+    ("TxOut", "paysScript:", [ sh ], TNamed "Bool");
+    ("TxOut", "lovelace", [], TNamed "Int");
+    ("TxOut", "assetPolicy:token:", [ pol; tok ], TNamed "Int");
+    ("TxOut", "inlineDatum", [], TNamed "Data");
+    ("TxOut", "hasInlineDatum", [], TNamed "Bool");
+    ("TxOut", "datumHash", [], TNamed "Hash32");
+    ("TxOut", "scriptHash", [], sh);
+    ("TxOut", "paymentPkh", [], pkh);
+    ("TxIn", "outRef", [], TNamed "TxOutRef");
+    ("TxIn", "txId", [], TNamed "Hash32");
+    ("TxIn", "index", [], TNamed "Int");
+    ("TxIn", "output", [], TNamed "TxOut");
+    ("TxIn", "paysScript:", [ sh ], TNamed "Bool");
+    ("TxIn", "lovelace", [], TNamed "Int");
+    ("TxIn", "assetPolicy:token:", [ pol; tok ], TNamed "Int");
+    ("TxIn", "inlineDatum", [], TNamed "Data");
+    ("TxIn", "hasInlineDatum", [], TNamed "Bool");
+    ("MintEntry", "policy", [], pol);
+    ("MintEntry", "token", [], tok);
+    ("MintEntry", "qty", [], TNamed "Int");
+  ]
+
+let builtin_selector_returns : (string * string * ty) list =
+  List.map (fun (r, s, _, t) -> (r, s, t)) builtin_selector_table
+
+let builtin_known_selectors recv =
+  let from_table =
+    List.filter_map
+      (fun (r, s, _, _) -> if String.equal r recv then Some s else None)
+      builtin_selector_table
+  in
+  if String.equal recv "TxInfo" then
+    from_table @ [ "outputs"; "inputs"; "mintFlattened"; "signatories" ]
+  else from_table
+
+let builtin_ret_of recv sel =
+  List.find_opt
+    (fun (r, s, _) -> String.equal r recv && String.equal s sel)
+    builtin_selector_returns
+  |> Option.map (fun (_, _, t) -> t)
+
+let typeof_builtin ctx sp recv sel check_args =
+  match
+    List.find_opt
+      (fun (r, s, _, _) -> String.equal r recv && String.equal s sel)
+      builtin_selector_table
+  with
+  | Some (_, _, arg_tys, ret) ->
+      check_args (List.map (fun t -> Some t) arg_tys);
+      ret
+  | None ->
+      unknown_selector ctx sp recv sel (builtin_known_selectors recv)
+      |> fun _ -> TNamed "Int"
+
 let rec typeof ctx env (e : expr) : ty =
   let sp = e.e_span in
   match e.e_kind with
@@ -474,7 +555,7 @@ and typeof_msg_send ctx env sp recv parts args =
     | TNamed "TxInfo" -> typeof_tx ctx sp sel arg_tys args check_args
     | TNamed "TxOut" -> typeof_txout ctx sp sel arg_tys args check_args
     | TNamed "TxIn" -> typeof_txin ctx sp sel arg_tys args check_args
-    | TNamed "MintEntry" -> typeof_mint_entry sp sel check_args
+    | TNamed "MintEntry" -> typeof_mint_entry ctx sp sel check_args
     | _ ->
         refuse_at "OU-E-SEL" sp
           (Printf.sprintf "message send '%s' to %s: no such receiver builtins" sel
@@ -483,83 +564,28 @@ and typeof_msg_send ctx env sp recv parts args =
           [] |> fun _ -> TNamed "Int"
   end
 
-and typeof_tx _ctx sp sel _arg_tys _args check_args =
-  let pkh = Some (TNamed "Pkh") and pol = Some (TNamed "PolicyId") in
-  let tok = Some (TNamed "AssetName") and tm = Some (TNamed "PosixTime") in
+and typeof_tx ctx sp sel _arg_tys _args check_args =
+  (* R1-D4: dispatch and return types come from the single
+     [builtin_selector_table]; only the ledger-collection refusal is
+     receiver-specific and stays here. *)
   match sel with
-  | "isSignedBy:" -> check_args [ pkh ]; TNamed "Bool"
-  | "paidLovelaceTo:" -> check_args [ pkh ]; TNamed "Int"
-  | "paidAssetTo:policy:token:" -> check_args [ pkh; pol; tok ]; TNamed "Int"
-  | "mintedQty:policy:token:" | "mintQty:policy:token:" ->
-      check_args [ pol; tok ]; TNamed "Int"
-  | "uniqueOutputAtScript:" -> check_args [ Some (TNamed "ScriptHash") ]; TNamed "Data"
-  | "validityStartsAfter:" | "validityStartsAtOrAfter:" | "validityEndsBefore:"
-  | "validityEndsAtOrBefore:" ->
-      check_args [ tm ]; TNamed "Bool"
-  | "fee" -> check_args []; TNamed "Int"
-  | "txId" -> check_args []; TNamed "Hash32"
   | "outputs" | "inputs" | "mintFlattened" | "signatories" ->
       refuse_at "OU-E-COLL" sp
         (Printf.sprintf "[tx %s] is a ledger collection; use it in a for-in loop" sel) []
       |> fun _ -> TNamed "Int"
-  | _ ->
-      unknown_selector _ctx sp "TxInfo" sel
-        [
-          "isSignedBy:"; "paidLovelaceTo:"; "paidAssetTo:policy:token:";
-          "mintedQty:policy:token:"; "uniqueOutputAtScript:";
-          "validityStartsAfter:"; "validityStartsAtOrAfter:";
-          "validityEndsBefore:"; "validityEndsAtOrBefore:"; "fee"; "txId";
-          "outputs"; "inputs"; "mintFlattened"; "signatories";
-        ] |> fun _ -> TNamed "Int"
+  | _ -> typeof_builtin ctx sp "TxInfo" sel check_args
 
-and typeof_txout _ctx sp sel _arg_tys _args check_args =
-  match sel with
-  | "paysPkh:" -> check_args [ Some (TNamed "Pkh") ]; TNamed "Bool"
-  | "paysScript:" -> check_args [ Some (TNamed "ScriptHash") ]; TNamed "Bool"
-  | "lovelace" -> check_args []; TNamed "Int"
-  | "assetPolicy:token:" ->
-      check_args [ Some (TNamed "PolicyId"); Some (TNamed "AssetName") ];
-      TNamed "Int"
-  | "inlineDatum" -> check_args []; TNamed "Data"
-  | "hasInlineDatum" -> check_args []; TNamed "Bool"
-  | "datumHash" -> check_args []; TNamed "Hash32"
-  | "scriptHash" -> check_args []; TNamed "ScriptHash"
-  | "paymentPkh" -> check_args []; TNamed "Pkh"
-  | _ ->
-      unknown_selector _ctx sp "TxOut" sel
-        [
-          "paysPkh:"; "paysScript:"; "lovelace"; "assetPolicy:token:";
-          "inlineDatum"; "hasInlineDatum"; "datumHash"; "scriptHash";
-          "paymentPkh";
-        ] |> fun _ -> TNamed "Int"
+and typeof_txout ctx sp sel _arg_tys _args check_args =
+  typeof_builtin ctx sp "TxOut" sel check_args
 
-and typeof_txin _ctx sp sel _arg_tys _args check_args =
-  match sel with
-  | "outRef" -> check_args []; TNamed "TxOutRef"
-  | "txId" -> check_args []; TNamed "Hash32"
-  | "index" -> check_args []; TNamed "Int"
-  | "output" -> check_args []; TNamed "TxOut"
-  | "paysScript:" -> check_args [ Some (TNamed "ScriptHash") ]; TNamed "Bool"
-  | "lovelace" -> check_args []; TNamed "Int"
-  | "assetPolicy:token:" ->
-      check_args [ Some (TNamed "PolicyId"); Some (TNamed "AssetName") ];
-      TNamed "Int"
-  | _ ->
-      unknown_selector _ctx sp "TxIn" sel
-        [
-          "outRef"; "txId"; "index"; "output"; "paysScript:"; "lovelace";
-          "assetPolicy:token:";
-        ] |> fun _ -> TNamed "Int"
+and typeof_txin ctx sp sel _arg_tys _args check_args =
+  (* R1-D4: [TxIn inlineDatum] / [hasInlineDatum] were missing from
+     this hand-copied checker list while the lowerer implemented
+     them; the shared table now carries both receivers' pairs. *)
+  typeof_builtin ctx sp "TxIn" sel check_args
 
-and typeof_mint_entry sp sel check_args =
-  match sel with
-  | "policy" -> check_args []; TNamed "PolicyId"
-  | "token" -> check_args []; TNamed "AssetName"
-  | "qty" -> check_args []; TNamed "Int"
-  | _ ->
-      refuse_at "OU-E-SEL" sp
-        (Printf.sprintf "unknown MintEntry selector '%s'" sel)
-        ~help:"MintEntry selectors: policy, token, qty" [] |> fun _ -> TNamed "Int"
+and typeof_mint_entry ctx sp sel check_args =
+  typeof_builtin ctx sp "MintEntry" sel check_args
 
 let rec check_stmts ctx (env : env) ss =
   List.fold_left (fun env s -> check_stmt ctx env s) env ss
@@ -1014,6 +1040,32 @@ let check_program (prog : program) : checked =
       v.v_methods;
     helpers
   in
+  (* R1-D3: helper selectors are validator-local for CALLS (each
+     validator's [helpers_of] above), but the lowerer emits ONE
+     program-wide [fn_decl] per selector, so two validators defining
+     the same helper selector would collide there. Refuse the
+     duplicate HERE as well as in the lowerer, so [check] and
+     [compile] agree exactly instead of check accepting a program
+     compile refuses. *)
+  let seen_helper_sels = Hashtbl.create 16 in
+  List.iter
+    (fun v ->
+       List.iter
+         (fun m ->
+            match entry_purpose_of v.v_purpose m with
+            | None ->
+                let sel = selector_of_method m in
+                (match Hashtbl.find_opt seen_helper_sels sel with
+                 | Some first_v ->
+                     refuse_at "OU-E-SEL" m.m_span
+                       (Printf.sprintf
+                          "duplicate helper selector '%s' across validators \
+                           (%s and %s)" sel first_v v.v_name)
+                       []
+                 | None -> Hashtbl.replace seen_helper_sels sel v.v_name)
+            | Some _ -> ())
+         v.v_methods)
+    validators;
   let purposes_of_validator v =
     let from_explicit =
       match v.v_purpose with

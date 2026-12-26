@@ -162,7 +162,12 @@ let rec wire_ty_depth lctx ty visiting =
 let wire_ty lctx ty = wire_ty_depth lctx ty []
 
 let rec ty_needs_guard lctx ty depth =
-  if depth > 16 then false
+  (* R1-D2: past the depth-16 cap, answer conservatively [true] for
+     EVERY constructor so callers recurse into [guard_value], whose
+     depth check refuses with [OU-E-GUARD]. Answering [false] here
+     short-circuited [List]/[Option] (and variant-arm) guards and
+     silently admitted unguarded depth-17 ingress values. *)
+  if depth > 16 then true
   else
     match ty with
     | TNamed ("Lovelace" | "Bps" | "Pkh" | "PolicyId" | "ScriptHash" | "Hash32"
@@ -377,48 +382,17 @@ let record_field_index lctx ty field =
       | _ -> refuse "OU-E-INTERNAL" (dummy_span "") "field on non-record")
   | TListOf _ | TOptionOf _ -> 9
 
-(* Single source for builtin receiver selectors: [(receiver type,
-   selector, return type)]. [typeof_lower] derives its guard from this
-   table, and message-send lowering below dispatches on exactly these
-   [(receiver, selector)] pairs — keep the two in lockstep in this
-   file. (R1-5a: the old hand-copied whitelist rejected implemented
-   selectors such as [TxInfo fee], so [tx fee] failed to compile.) *)
+(* R1-D4: the SINGLE builtin-selector table lives in the checker
+   ([Obj_uplc_check.builtin_selector_table]); this alias is the
+   lowerer's view of it. [typeof_lower] derives its guard from this
+   table, and message-send lowering below dispatches on exactly
+   these [(receiver, selector)] pairs. (R1-5a: the old hand-copied
+   whitelist rejected implemented selectors such as [TxInfo fee],
+   so [tx fee] failed to compile; R1-D4 extends the same lockstep
+   to the checker, which had omitted [TxIn inlineDatum] /
+   [hasInlineDatum].) *)
 let builtin_selector_returns : (string * string * ty) list =
-  [
-    ("TxInfo", "isSignedBy:", TNamed "Bool");
-    ("TxInfo", "paidLovelaceTo:", TNamed "Int");
-    ("TxInfo", "paidAssetTo:policy:token:", TNamed "Int");
-    ("TxInfo", "mintedQty:policy:token:", TNamed "Int");
-    ("TxInfo", "mintQty:policy:token:", TNamed "Int");
-    ("TxInfo", "uniqueOutputAtScript:", TNamed "Data");
-    ("TxInfo", "validityStartsAfter:", TNamed "Bool");
-    ("TxInfo", "validityStartsAtOrAfter:", TNamed "Bool");
-    ("TxInfo", "validityEndsBefore:", TNamed "Bool");
-    ("TxInfo", "validityEndsAtOrBefore:", TNamed "Bool");
-    ("TxInfo", "fee", TNamed "Int");
-    ("TxInfo", "txId", TNamed "Hash32");
-    ("TxOut", "paysPkh:", TNamed "Bool");
-    ("TxOut", "paysScript:", TNamed "Bool");
-    ("TxOut", "lovelace", TNamed "Int");
-    ("TxOut", "assetPolicy:token:", TNamed "Int");
-    ("TxOut", "inlineDatum", TNamed "Data");
-    ("TxOut", "hasInlineDatum", TNamed "Bool");
-    ("TxOut", "datumHash", TNamed "Hash32");
-    ("TxOut", "scriptHash", TNamed "ScriptHash");
-    ("TxOut", "paymentPkh", TNamed "Pkh");
-    ("TxIn", "outRef", TNamed "TxOutRef");
-    ("TxIn", "txId", TNamed "Hash32");
-    ("TxIn", "index", TNamed "Int");
-    ("TxIn", "output", TNamed "TxOut");
-    ("TxIn", "paysScript:", TNamed "Bool");
-    ("TxIn", "lovelace", TNamed "Int");
-    ("TxIn", "assetPolicy:token:", TNamed "Int");
-    ("TxIn", "inlineDatum", TNamed "Data");
-    ("TxIn", "hasInlineDatum", TNamed "Bool");
-    ("MintEntry", "policy", TNamed "PolicyId");
-    ("MintEntry", "token", TNamed "AssetName");
-    ("MintEntry", "qty", TNamed "Int");
-  ]
+  Ck.builtin_selector_returns
 
 let rec typeof_lower lctx env e =
   match e.e_kind with
@@ -602,7 +576,7 @@ let rec lower_expr lctx env (e : expr) =
                    List.find (fun (fn, _) -> String.equal fn d.f_name) fields
                  in
                  coerce_to_ty lctx sp d.f_ty (typeof_lower lctx env fe)
-                   (lower_expr lctx env fe))
+                   (lower_expr_as lctx env fe (Some d.f_ty)))
               decls
           in
           IR.EMakeRecord (wire_ty lctx (TNamed name), args, sp)
@@ -624,7 +598,7 @@ let rec lower_expr lctx env (e : expr) =
           List.map2
             (fun f a ->
               coerce_to_ty lctx sp f.f_ty (typeof_lower lctx env a)
-                (lower_expr lctx env a))
+                (lower_expr_as lctx env a (Some f.f_ty)))
             arm.a_fields args,
           sp )
   | EUnop (Neg, sub) -> IR.EUnop (IR.Neg, lower_expr lctx env sub, sp)
@@ -673,7 +647,7 @@ and lower_msg_send lctx env sp recv parts args =
               List.map2
                 (fun (pty, _, _) a ->
                   coerce_to_ty lctx sp pty (typeof_lower lctx env a)
-                    (lower_expr lctx env a))
+                    (lower_expr_as lctx env a (Some pty)))
                 m.m_params args,
               sp )
         else
@@ -746,8 +720,25 @@ and lower_msg_send lctx env sp recv parts args =
     | _ -> refuse "OU-E-INTERNAL" sp ("unlowerable message send: " ^ sel)
   end
 
+(* R1-D6: expected-type lowering. A generic [@None] has no element
+   type of its own ([typeof_lower] defaults it to [Option<Int>]), so
+   at every expected-type site (decl, assign, return, call arg,
+   record/variant literal field) it must lower with the DESTINATION
+   [Option<T>] wire — otherwise [Option<Pkh> x = @None;] dies at the
+   strict IR checks. All other shapes lower exactly as [lower_expr]. *)
+and lower_expr_as lctx env e expected =
+  let sp = e.e_span in
+  match (expected, e.e_kind) with
+  | Some (TOptionOf t), EVariantLit ("None", _, _) ->
+      IR.EMakeVariant (wire_ty lctx (TOptionOf t), 1, [], sp)
+  | _ -> lower_expr lctx env e
+
 (* ---------- statement lowering (continuation mode) ---------- *)
-type ret_kind = RUnit | RValue
+(* R1-D5: [RValue] carries the helper's source return type so a
+   value-mode [SReturn] can [coerce_to_ty] bytes-like results (hex
+   literals) to the declared return wire instead of dying at the
+   strict IR checks with [CIR-E-TYPE]. *)
+type ret_kind = RUnit | RValue of ty
 
 let rec contains_return_stmts ss =
   List.exists contains_return_stmt ss
@@ -843,7 +834,7 @@ let rec lower_stmts lctx rk brk env ss kont =
              ( v,
                w,
                coerce_to_ty lctx sp ty (typeof_lower lctx env e)
-                 (lower_expr lctx env e),
+                 (lower_expr_as lctx env e (Some ty)),
                body, sp )
        | SAssign (lhs, rhs, _lsp) -> (
            match String.split_on_char '\x00' lhs with
@@ -858,7 +849,7 @@ let rec lower_stmts lctx rk brk env ss kont =
                  ( v,
                    wire_ty lctx ent.ety,
                    coerce_to_ty lctx sp ent.ety (typeof_lower lctx env rhs)
-                     (lower_expr lctx env rhs),
+                     (lower_expr_as lctx env rhs (Some ent.ety)),
                    body, sp )
            | [ name; field ] ->
                let ent = lookup env name in
@@ -876,7 +867,7 @@ let rec lower_stmts lctx rk brk env ss kont =
                    (fun i f ->
                       if String.equal f.f_name field then
                         coerce_to_ty lctx sp f.f_ty (typeof_lower lctx env rhs)
-                          (lower_expr lctx env rhs)
+                          (lower_expr_as lctx env rhs (Some f.f_ty))
                       else IR.EProject (IR.EVar (ent.ir_name, sp), i, sp))
                    fields
                in
@@ -895,7 +886,7 @@ let rec lower_stmts lctx rk brk env ss kont =
        | SReturn None -> (
            match rk with
            | RUnit -> IR.EUnit sp
-           | RValue -> IR.EReject (IR.TUnit, "ou_void_return", sp))
+           | RValue _ -> IR.EReject (IR.TUnit, "ou_void_return", sp))
        | SReturn (Some e) -> (
            match rk with
            | RUnit -> (
@@ -903,7 +894,9 @@ let rec lower_stmts lctx rk brk env ss kont =
                | EBool true -> IR.EUnit sp
                | EBool false -> IR.EReject (IR.TUnit, "ou_reject", sp)
                | _ -> IR.ERequire (lower_expr lctx env e, sp))
-           | RValue -> lower_expr lctx env e)
+           | RValue ret_ty ->
+               coerce_to_ty lctx sp ret_ty (typeof_lower lctx env e)
+                 (lower_expr_as lctx env e (Some ret_ty)))
        | SExpr e ->
            let seq = fresh lctx "seq" in
            let w = wire_ty lctx (typeof_lower lctx env e) in
@@ -1333,7 +1326,7 @@ let build_helpers lctx script_env =
             else IR.EReject (wire_ty lctx m.m_ret, "ou_missing_return", sp)
           in
           let body =
-            lower_stmts lctx (if is_unit then RUnit else RValue)
+            lower_stmts lctx (if is_unit then RUnit else RValue m.m_ret)
               (fun _env -> missing) env m.m_body (fun _env -> missing)
           in
           let body =
