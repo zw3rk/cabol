@@ -82,6 +82,8 @@ let rec count_expr e =
      | Call (c, args) -> sub c + List.fold_left (fun s a -> s + sub a) 0 args
      | InitList items ->
          List.fold_left (fun s (_, v) -> s + sub v) 0 items
+     | CompoundLit (_, _, items) ->
+         List.fold_left (fun s (_, v) -> s + sub v) 0 items
      | _ -> 0)
 
 let rec count_stmt s =
@@ -256,6 +258,8 @@ let rec rename_expr (env : (string * string) list) (e : expr) : expr =
   | SizeofExpr a -> mk_expr at (SizeofExpr (r a))
   | InitList items ->
       mk_expr at (InitList (List.map (fun (nm, v) -> (nm, r v)) items))
+  | CompoundLit (id, t, items) ->
+      mk_expr at (CompoundLit (id, t, List.map (fun (nm, v) -> (nm, r v)) items))
   | Comma (a, b) -> mk_expr at (Comma (r a, r b))
   | IntLit _ | FloatLit _ | StringLit _ | SizeofTy _ -> e
 
@@ -556,6 +560,15 @@ let rec lift_expr (lc : lift_ctx) (names : string list) (e : expr) :
           ([], []) items
       in
       (pre, mk_expr at (InitList (List.rev rev)))
+  | CompoundLit (id, t, items) ->
+      let (pre, rev) =
+        List.fold_left
+          (fun (pre, acc) (nm, v) ->
+            let (pre', v') = l v in
+            (pre @ pre', (nm, v') :: acc))
+          ([], []) items
+      in
+      (pre, mk_expr at (CompoundLit (id, t, List.rev rev)))
   | SizeofExpr _ | IntLit _ | FloatLit _ | StringLit _ | Name _ | SizeofTy _ ->
       ([], e)
 
@@ -678,6 +691,8 @@ let rec walk_expr_all f (e : expr) =
       walk_expr_all f a; walk_expr_all f b; walk_expr_all f c
   | Call (c, args) -> walk_expr_all f c; List.iter (walk_expr_all f) args
   | InitList items -> List.iter (fun (_, v) -> walk_expr_all f v) items
+  | CompoundLit (_, _, items) ->
+      List.iter (fun (_, v) -> walk_expr_all f v) items
   | _ -> ()
 
 let walk_stmt_all_exprs f (s : stmt) =
@@ -1010,6 +1025,7 @@ let collect_references fnames (e : expr) (used : (string, unit) Hashtbl.t) =
         go a; go b
     | Ternary (a, b, c) -> go a; go b; go c
     | InitList items -> List.iter (fun (_, v) -> go v) items
+    | CompoundLit (_, _, items) -> List.iter (fun (_, v) -> go v) items
     | _ -> ()
   in
   go e

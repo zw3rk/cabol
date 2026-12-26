@@ -45,6 +45,8 @@ type func_info = {
   fi_param_offsets : int list;
   fi_decl_offsets : (int, int) Hashtbl.t; (* decl id -> frame offset *)
   fi_decl_tys : (int, ty) Hashtbl.t; (* decl id -> resolved type *)
+  fi_compound_offsets : (int, int) Hashtbl.t; (* compound id -> frame offset *)
+  fi_compound_tys : (int, ty) Hashtbl.t; (* compound id -> resolved type *)
   fi_pc_offset : int option; (* goto/pc-mode program-counter slot *)
 }
 
@@ -59,6 +61,7 @@ type pctx = {
   gmap : (string, global_info) Hashtbl.t;
   externs : (string, unit) Hashtbl.t;
   statics : (int * int, int) Hashtbl.t; (* (fn idx, decl id) -> addr *)
+  compound_temps : (int, int * ty) Hashtbl.t; (* file-scope compound id -> (addr, ty) *)
   strings : (string, int) Hashtbl.t;
   image : bytes;
   heap_start : int;
@@ -73,11 +76,90 @@ let fail_unreach msg = fail { filename = "<uplcrane-v2>"; line_start = 1; line_e
 
 (* ---------- type layout (ILP32, packed-aware) ---------- *)
 
+(* Bitfield field-name encodings (parser -> layout):
+   declaration names: "<orig>$bf<width>" (named) or "$bfpad<width>"
+   (unnamed padding / zero-width); layout names: "$BFL<width>.<bitpos>.<orig>".
+   The declared integer type travels in the entry's [ty] unchanged. *)
+let bf_decl_parse name : (string option * int) option =
+  let n = String.length name in
+  let digits_from i =
+    if i >= n then None
+    else
+      let j = ref i in
+      while !j < n && name.[!j] >= '0' && name.[!j] <= '9' do incr j done;
+      if !j <> n || !j = i then None
+      else Some (int_of_string (String.sub name i (!j - i)))
+  in
+  if String.starts_with ~prefix:"$bfpad" name then
+    Option.map (fun w -> (None, w)) (digits_from 6)
+  else begin
+    let rec find i =
+      if i + 3 > n then None
+      else if String.sub name i 3 = "$bf" then
+        (match digits_from (i + 3) with
+         | Some w -> Some (Some (String.sub name 0 i), w)
+         | None -> find (i + 1))
+      else find (i + 1)
+    in
+    if String.starts_with ~prefix:"$BFL" name then None else find 0
+  end
+
+let bf_layout_parse name : (int * int * string) option =
+  if not (String.starts_with ~prefix:"$BFL" name) then None
+  else begin
+    let rest = String.sub name 4 (String.length name - 4) in
+    match String.split_on_char '.' rest with
+    | [ w; b; orig ] ->
+        (match int_of_string_opt w, int_of_string_opt b with
+         | Some w, Some b -> Some (w, b, orig)
+         | _ -> None)
+    | _ -> None
+  end
+
+let bf_is_padding_layout name =
+  match bf_layout_parse name with Some (_, _, "") -> true | _ -> false
+
+let bf_layout_name width bitpos orig =
+  "$BFL" ^ string_of_int width ^ "." ^ string_of_int bitpos ^ "." ^ orig
+
+let field_entry_name_match n field =
+  match bf_layout_parse n with
+  | Some (_, _, orig) -> orig = field
+  | None -> n = field
+
+(* Array length implied by an initializer item list: positional count,
+   raised past any "#<index>" array designator. *)
+let init_list_len (items : (string option * expr) list) : int =
+  let len = ref 0 and idx = ref 0 in
+  List.iter
+    (fun (d, _) ->
+      (match d with
+       | Some f when String.starts_with ~prefix:"#" f ->
+           (match int_of_string_opt (String.sub f 1 (String.length f - 1)) with
+            | Some n -> idx := n
+            | None -> ())
+       | _ -> ());
+      incr idx;
+      len := max !len !idx)
+    items;
+  !len
+
+
+
 let rec flatten_fields ctx fields pack =
-  (* Returns [(name, ty, offset)] with anonymous aggregates spliced in. *)
-  let offset = ref 0 and max_align = ref 1 and out = ref [] in
+  (* Returns [(name, ty, offset)] with anonymous aggregates spliced in.
+     Bitfields (parser-encoded in the field name) are allocated SysV/ILP32
+     style: consecutive bitfields of one declared type pack into a storage
+     unit of that type's size; a bitfield that does not fit, a type change,
+     a non-bitfield member, or a zero-width field starts a new unit.
+     Zero-width aligns the next allocation to the declared type boundary. *)
+  let offset = ref 0 and max_align = ref 1 in
   let order = ref [] in
+  let unit_ty : ty option ref = ref None in
+  let unit_start = ref 0 and unit_used = ref 0 and unit_cap = ref 0 in
+  let close_unit () = unit_ty := None in
   let add_field name fty =
+    close_unit ();
     let sz, al = size_align ctx fty in
     let eff = min al pack in
     let off = align_up !offset eff in
@@ -85,27 +167,59 @@ let rec flatten_fields ctx fields pack =
     max_align := max !max_align al;
     offset := off + sz
   in
+  let add_bitfield orig width fty =
+    let sz, al = size_align ctx fty in
+    let eff = min al pack in
+    max_align := max !max_align al;
+    if width = 0 then begin
+      close_unit ();
+      offset := align_up !offset eff;
+      order := (bf_layout_name 0 0 "", fty, !offset) :: !order
+    end else begin
+      let cap = sz * 8 in
+      let same_unit =
+        (match !unit_ty with Some t -> t = fty | None -> false)
+        && !unit_used + width <= !unit_cap
+      in
+      if not same_unit then begin
+        close_unit ();
+        let start = align_up !offset eff in
+        unit_ty := Some fty;
+        unit_start := start;
+        unit_cap := cap;
+        unit_used := 0;
+        offset := start + sz
+      end;
+      let bitpos = !unit_used in
+      unit_used := !unit_used + width;
+      let orig_name = match orig with Some n -> n | None -> "" in
+      order := (bf_layout_name width bitpos orig_name, fty, !unit_start) :: !order
+    end
+  in
   List.iter
     (fun (name, fty) ->
-      if name = "" then begin
-        match struct_layout_of ctx fty with
-        | Some (inner, _, _) ->
-            (* anonymous member: fields at current offset, no padding of
-               the member itself beyond field alignment *)
-            List.iter (fun (n, t, o) ->
-              let sz, al = size_align ctx t in
-              ignore sz;
-              let eff = min al pack in
-              let off = align_up (!offset + o) eff in
-              (* keep relative offsets for packed inner structs *)
-              let off = if pack <= 1 then !offset + o else off in
-              order := (n, t, off) :: !order;
-              max_align := max !max_align al;
-              offset := max !offset (off + (size_align ctx t |> fst))) inner
-        | None -> add_field name fty
-      end else add_field name fty)
+      match bf_decl_parse name with
+      | Some (orig, w) -> add_bitfield orig w fty
+      | None ->
+          if name = "" then begin
+            close_unit ();
+            match struct_layout_of ctx fty with
+            | Some (inner, _, _) ->
+                (* anonymous member: fields at current offset, no padding of
+                   the member itself beyond field alignment *)
+                List.iter (fun (n, t, o) ->
+                  let sz, al = size_align ctx t in
+                  ignore sz;
+                  let eff = min al pack in
+                  let off = align_up (!offset + o) eff in
+                  (* keep relative offsets for packed inner structs *)
+                  let off = if pack <= 1 then !offset + o else off in
+                  order := (n, t, off) :: !order;
+                  max_align := max !max_align al;
+                  offset := max !offset (off + (size_align ctx t |> fst))) inner
+            | None -> add_field name fty
+          end else add_field name fty)
     fields;
-  ignore out;
   (List.rev !order, !offset, !max_align)
 
 and struct_layout_of ctx ty =
@@ -118,7 +232,13 @@ and struct_layout_of ctx ty =
   | Struct (_, fields, pack) -> Some (layout_fields fields pack)
   | Union (_, fields, pack) ->
       let flat =
-        List.map (fun (n, t) -> (n, t, 0)) fields
+        List.map
+          (fun (n, t) ->
+            match bf_decl_parse n with
+            | Some (orig, w) ->
+                (bf_layout_name w 0 (match orig with Some o -> o | None -> ""), t, 0)
+            | None -> (n, t, 0))
+          fields
       in
       let max_sz =
         List.fold_left (fun m (_, t) -> max m (size_align ctx t |> fst)) 0 fields
@@ -169,7 +289,6 @@ let resolve ctx ty =
   | t -> t
 
 let ty_size ctx ty = size_align ctx ty |> fst
-let ty_align ctx ty = size_align ctx ty |> snd
 
 
 let int_bits_signed = function
@@ -240,6 +359,7 @@ let rec walk_expr f e =
   | Call (callee, args) -> walk_expr f callee; List.iter (walk_expr f) args
   | IncDec (a, _, _) -> walk_expr f a
   | InitList items -> List.iter (fun (_, v) -> walk_expr f v) items
+  | CompoundLit (_, _, items) -> List.iter (fun (_, v) -> walk_expr f v) items
   | _ -> ()
 
 let rec walk_stmt_exprs f (s : stmt) =
@@ -288,6 +408,9 @@ let contains_goto_or_label (s : stmt) =
 
 let f64_bits_z f = Z.of_int64 (Int64.bits_of_float f)
 let f32_bits_z f = Z.of_int32 (Int32.bits_of_float f)
+let f32_bits_u32_z f =
+  let z = f32_bits_z f in
+  if Z.sign z < 0 then Z.add z (Z.of_string "4294967296") else z
 
 let trunc_z_to_ty z ty =
   match ty with
@@ -329,12 +452,20 @@ let rec const_addr ctx e =
       let off =
         match struct_layout_of ctx bty with
         | Some (fields, _, _) ->
-            (match List.find_opt (fun (n, _, _) -> n = field) fields with
-             | Some (_, _, o) -> o
+            (match List.find_opt (fun (n, _, _) -> field_entry_name_match n field) fields with
+             | Some (n, _, o) ->
+                 (match bf_layout_parse n with
+                  | Some _ ->
+                      fail e.at "cannot take the address of a bitfield"
+                  | None -> o)
              | None -> fail e.at ("no field " ^ field))
         | None -> fail e.at "constant member of non-aggregate"
       in
       Z.add (const_addr ctx base) (Z.of_int off)
+  | CompoundLit (id, _, _) ->
+      (match Hashtbl.find_opt ctx.compound_temps id with
+       | Some (addr, _) -> Z.of_int addr
+       | None -> fail e.at "file-scope compound literal was not allocated")
   | Index (base, idx) ->
       let base_ty = const_infer_ty ctx base in
       let elem = match resolve ctx base_ty with Array (el, _) -> el | Ptr el -> el | _ -> fail e.at "constant index base" in
@@ -394,6 +525,10 @@ and const_infer_ty ctx e =
        | Array (el, _) -> el
        | Ptr el -> el
        | _ -> fail e.at "index of non-array")
+  | CompoundLit (_, t, items) ->
+      (match resolve ctx t with
+       | Array (el, -1) -> Array (el, init_list_len items)
+       | t' -> t')
   | Member (b, field) ->
       let bt = resolve ctx (const_infer_ty ctx b) in
       field_ty_of ctx bt field e.at
@@ -406,7 +541,7 @@ and const_infer_ty ctx e =
 and field_ty_of ctx agg field at =
   match struct_layout_of ctx agg with
   | Some (fields, _, _) ->
-      (match List.find_opt (fun (n, _, _) -> n = field) fields with
+      (match List.find_opt (fun (n, _, _) -> field_entry_name_match n field) fields with
        | Some (_, t, _) -> t
        | None -> fail at ("no field " ^ field))
   | None -> fail at "field access on non-aggregate"
@@ -468,8 +603,67 @@ and has_float_syntax (e : expr) : bool =
   | Binary (_, a, b) | Index (a, b) | Assign (_, a, b) | Comma (a, b) ->
       has_float_syntax a || has_float_syntax b
   | Ternary (a, b, c) -> has_float_syntax a || has_float_syntax b || has_float_syntax c
+  | CompoundLit (_, _, items) -> List.exists (fun (_, v) -> has_float_syntax v) items
   | Call _ | InitList _ -> false
   | _ -> false
+
+and const_array_item ctx (e : expr) items i =
+  let rec go idx = function
+    | [] -> Z.zero
+    | (d, v) :: tl ->
+        let idx =
+          match d with
+          | Some f when String.starts_with ~prefix:"#" f ->
+              (match int_of_string_opt (String.sub f 1 (String.length f - 1)) with
+               | Some n -> n
+               | None -> idx)
+          | Some _ -> fail e.at "field designator in an array initializer"
+          | None -> idx
+        in
+        if idx = i then const_eval ctx v else go (idx + 1) tl
+  in go 0 items
+
+and bf_const_mask width signed z =
+  let m = Z.shift_left Z.one width in
+  let v = Z.erem z m in
+  let v = if Z.sign v < 0 then Z.add v m else v in
+  if signed && width > 0 && Z.compare v (Z.shift_left Z.one (width - 1)) >= 0
+  then Z.sub v m else v
+
+and const_struct_item ctx (e : expr) ty items field =
+  let fields =
+    match struct_layout_of ctx (resolve ctx ty) with
+    | Some (fs, _, _) -> List.filter (fun (n, _, _) -> not (bf_is_padding_layout n)) fs
+    | None -> fail e.at "constant member of non-aggregate"
+  in
+  let pos_of name =
+    let rec go i = function
+      | [] -> -1
+      | (n, _, _) :: _ when field_entry_name_match n name -> i
+      | _ :: tl -> go (i + 1) tl
+    in go 0 fields
+  in
+  let target = pos_of field in
+  let rec find pos = function
+    | [] -> Z.zero
+    | (Some fn, v) :: _tl when fn = field -> const_eval ctx v
+    | (Some fn, _) :: tl ->
+        let p = pos_of fn in
+        find (if p >= 0 then p + 1 else pos) tl
+    | (None, v) :: tl ->
+        if pos = target then const_eval ctx v else find (pos + 1) tl
+  in
+  let z = find 0 items in
+  match List.find_opt (fun (n, _, _) -> field_entry_name_match n field) fields with
+  | Some (n, t, _) ->
+      (match bf_layout_parse n with
+       | Some (w, _, _) ->
+           let signed =
+             match resolve ctx t with Int { signed; _ } -> signed | _ -> false
+           in
+           bf_const_mask w signed z
+       | None -> z)
+  | None -> z
 
 and const_eval ctx e =
   match e.node with
@@ -658,16 +852,16 @@ and const_eval ctx e =
             | StringLit s ->
                 if i >= 0 && i < String.length s then Z.of_int (Char.code s.[i])
                 else Z.zero
+            | CompoundLit (_, _, items) -> const_array_item ctx e items i
             | Name n ->
                 (match Hashtbl.find_opt ctx.gmap n with
                  | Some g ->
                      (match g.gi_init with
                       | Some init ->
                           (match init.node with
-                           | InitList items ->
-                               if i >= 0 && i < List.length items then
-                                 const_eval ctx (snd (List.nth items i))
-                               else Z.zero
+                           | InitList items -> const_array_item ctx e items i
+                           | CompoundLit (_, _, items) ->
+                               const_array_item ctx e items i
                            | StringLit s ->
                                if i >= 0 && i < String.length s then
                                  Z.of_int (Char.code s.[i])
@@ -682,49 +876,28 @@ and const_eval ctx e =
        | Ptr _ | Array _ | Struct _ | Union _ -> const_addr ctx e
        | _ ->
            (match base.node with
+            | CompoundLit (_, t, items) ->
+                const_struct_item ctx e t items field
             | Name n ->
                 (match Hashtbl.find_opt ctx.gmap n with
                  | Some g ->
                      (match g.gi_init with
-                      | Some init when (match init.node with InitList _ -> true | _ -> false) ->
-                          let items = (match init.node with InitList items -> items | _ -> []) in
-                          let layout_fields =
-                            match struct_layout_of ctx (resolve ctx (const_infer_ty ctx base)) with
-                            | Some (fields, _, _) -> fields
-                            | None -> []
-                          in
-                          let target_pos =
-                            let rec go i = function
-                              | [] -> -1
-                              | (n, _, _) :: _ when n = field -> i
-                              | _ :: tl -> go (i + 1) tl
-                            in
-                            go 0 layout_fields
-                          in
-                          let rec find pos = function
-                            | [] -> Z.zero
-                            | (Some fn, v) :: _tl when fn = field -> const_eval ctx v
-                            | (Some fn, _) :: tl ->
-                                (* W4B 2b: implicit initializers after a
-                                   designator continue at the next field. *)
-                                let next =
-                                  match
-                                    List.find_opt
-                                      (fun (_, (n, _, _)) -> n = fn)
-                                      (List.mapi (fun i x -> (i, x)) layout_fields)
-                                  with
-                                  | Some (fi, _) -> fi + 1
-                                  | None -> pos
-                                in
-                                find next tl
-                            | (None, v) :: tl ->
-                                if pos = target_pos then const_eval ctx v
-                                else find (pos + 1) tl
-                          in
-                          find 0 items
-                      | _ -> Z.zero)
+                      | Some init ->
+                          (match init.node with
+                           | InitList items ->
+                               const_struct_item ctx e
+                                 (const_infer_ty ctx base) items field
+                           | CompoundLit (_, _, items) ->
+                               const_struct_item ctx e
+                                 (const_infer_ty ctx base) items field
+                           | _ -> Z.zero)
+                      | None -> Z.zero)
                  | None -> fail e.at ("constant member of unknown " ^ n))
             | _ -> fail e.at "not a constant expression"))
+  | CompoundLit (_, _, [ (_, v) ]) -> const_eval ctx v
+  | CompoundLit (_, _, _) ->
+      fail e.at "aggregate compound literal is not a scalar constant"
+  | InitList [ (_, v) ] -> const_eval ctx v
   | _ -> fail e.at "not a constant expression"
 
 (* ---------- UPLC term helpers ---------- *)
@@ -852,6 +1025,15 @@ let decl_slot ctx (info : decl_info) : slot =
   end
 
 let resolved_ty ctx ty = resolve ctx.pctx ty
+(* C99: [->] decays its operand; an array base acts as pointer to its
+   element type (e.g. [buttonlist->field] for an array of structs). *)
+let arrow_pointee ctx ty at =
+  match resolved_ty ctx ty with
+  | Ptr t -> t
+  | Array (el, _) -> el
+  | _ -> fail at "arrow on non-pointer"
+let ty_align ctx ty = size_align ctx ty |> snd
+
 
 (* Z combinator in the exact shape uplcrane recognizes (Z1):
    half = \x.\v. f (\_ -> x x v) form from ir.rs is_z_half. *)
@@ -899,41 +1081,69 @@ let z2_53 = Z.of_string "9007199254740992"
    repeated halving. *)
 let int_to_f64_bits xt =
   bind xt (fun xv ->
-    let recn = fresh "i2frec" and un = fresh "i2fu" and en = fresh "i2fe" in
-    let call_rec u e =
-      U.Apply (U.Apply (var recn, u), e)
-    in
-    let body =
-      ite (lt_int (cint z2_53) (add_int (var un) cone))
-        (call_rec (capp U.DivideInteger [ var un; cint_i 2 ]) (add_int (var en) cone))
-        (ite (is_zero_bool (var un)) (U.Constr (0, [ var un; var en ]))
-           (ite (lt_int (var un) (cint z2_52))
-              (call_rec (mul_int (var un) (cint_i 2)) (sub_int (var en) cone))
-              (U.Constr (0, [ var un; var en ]))))
-    in
-    (* xv is signed math here; magnitude via ite, sign remembered *)
     bind (ite (lt_int xv czero) (sub_int czero xv) xv) (fun mag ->
-      let loop2 =
-        U.Apply
-          (U.Apply
-             (U.Apply (z_comb (), U.Lambda (recn, U.Lambda (un, U.Lambda (en, body)))), mag),
-           czero)
-      in
       ite (is_zero_bool mag) czero
-        (case2 loop2 (fun us e ->
+        (let recn = fresh "i2fr" and un = fresh "i2fu" and en = fresh "i2fe" in
+         let call_rec u e = U.Apply (U.Apply (var recn, u), e) in
+         let body =
+           ite (lt_int cone (var un))
+             (call_rec (capp U.DivideInteger [ var un; cint_i 2 ])
+                (add_int (var en) cone))
+             (U.Constr (0, [ var un; var en ]))
+         in
+         let loop2 =
+           U.Apply
+             (U.Apply
+                (U.Apply (z_comb (), U.Lambda (recn, U.Lambda (un, U.Lambda (en, body)))), mag),
+              czero)
+         in
+         case2 loop2 (fun _us e ->
+           (* e = floor(log2(mag)); expfield = e+1023.  Kept mantissa is
+              rounded to nearest-even at 53 bits. *)
+           let e52 = sub_int (cint_i 52) e in
+           let exact_mant =
+             mul_int mag (pow2_term () e52)
+           in
+           let shift = sub_int e (cint_i 52) in
+           let make_bits kept ev =
+             let expf = add_int ev (cint_i 1075) in
+             (* expfield<<52 + (kept-2^52), expfield=e+1023: combine as
+                (e+1075)*2^52 + kept - 2^52 = (e+1074)*2^52 + kept... *)
+             let _ = expf in
              let bits_math =
-               (* u_scaled in [2^52, 2^53): value = (u_scaled / 2^52) *
-                  2^(52+e), so the exponent field is e + 52 + 1023. *)
                add_int
-                 (mul_int (add_int e (cint_i 1075)) (cint z2_52))
-                 (sub_int us (cint z2_52))
+                 (mul_int (add_int ev (cint_i 1023)) (cint z2_52))
+                 (sub_int kept (cint z2_52))
              in
              bind bits_math (fun bm ->
                let with_sign =
                  ite (lt_int xv czero) (add_int bm (cint z2_63)) bm
                in
                ite (lt_int with_sign (cint z2_63)) with_sign
-                 (sub_int with_sign (cint z2_64)))))))
+                 (sub_int with_sign (cint z2_64)))
+           in
+           bind shift (fun sh ->
+             bind exact_mant (fun em ->
+               ite (lt_int sh cone)
+                 (make_bits em e)
+                 (let p2s = pow2_term () sh in
+                  bind p2s (fun ps ->
+                    bind (capp U.DivideInteger [ mag; ps ]) (fun kept ->
+                      bind (capp U.ModInteger [ mag; ps ]) (fun dropped ->
+                        bind (pow2_term () (sub_int sh cone)) (fun half ->
+                          let round_up =
+                            ite (lt_int (half) dropped) cone
+                              (ite (capp U.EqualsInteger [ dropped; half ])
+                                 (capp U.ModInteger [ kept; cint_i 2 ])
+                                 czero)
+                          in
+                          bind round_up (fun ru ->
+                            bind (add_int kept ru) (fun kept2 ->
+                              ite (capp U.EqualsInteger [ kept2; cint z2_53 ])
+                                (make_bits
+                                   (capp U.DivideInteger [ kept2; cint_i 2 ])
+                                   (add_int e cone))
+                                (make_bits kept2 e))))))))))))))
 
 (* Signed i64 pattern of double bits -> mathematical integer, truncated
    toward zero. Inf/NaN exponent yields 0 (C overflow is UB there). *)
@@ -984,11 +1194,14 @@ let f32_bits_to_f64_bits bt =
               add_int (mul_int exp64 (cint z2_52)) (mul_int fv (cint_i 536870912))
             in
             let widened =
-              ite (is_zero_bool ev)
-                (ite (is_zero_bool fv) czero
-                   (bind (int_to_f64_bits fv) (fun ib ->
-                      sub_int (to_u64_math ib) (mul_int (cint_i 149) (cint z2_52)))))
-                normal
+              ite (capp U.EqualsInteger [ ev; cint_i 255 ])
+                (add_int (mul_int (cint_i 2047) (cint z2_52))
+                   (mul_int fv (cint_i 536870912)))
+                (ite (is_zero_bool ev)
+                  (ite (is_zero_bool fv) czero
+                     (bind (int_to_f64_bits fv) (fun ib ->
+                        sub_int (to_u64_math ib) (mul_int (cint_i 149) (cint z2_52)))))
+                  normal)
             in
             bind widened (fun wm ->
               let with_sign = add_int wm (mul_int sv (cint z2_63)) in
@@ -1028,15 +1241,99 @@ let f64_bits_to_f32_bits bt =
               in
               let bits32 =
                 ite (capp U.EqualsInteger [ expf; cint_i 2047 ])
-                  (add_int (cint_i 2139095040) (mul_int sv (cint_i 2147483648)))
+                  (ite (is_zero_bool (capp U.ModInteger [ um; cint z2_52 ]))
+                     (add_int (cint_i 2139095040) (mul_int sv (cint_i 2147483648)))
+                     (add_int (cint_i 2143289344) (mul_int sv (cint_i 2147483648))))
                   (ite (lt_int ev (cint_i (-126))) sign32
                      (ite (lt_int (cint_i 127) ev)
                         (add_int (cint_i 2139095040) sign32)
                         (add_int sign32 carry)))
               in
-              bind bits32 (fun b32 ->
-                ite (lt_int b32 (cint_i 2147483648)) b32
-                  (sub_int b32 (cint (Z.of_string "4294967296"))))))))))
+              bind bits32 (fun b32 -> b32)))))))
+
+(* ---------- float classification on raw bits (pure integer) ---------- *)
+
+let f32_is_nan t =
+  bind (to_u32 t) (fun u ->
+    bind (capp U.ModInteger
+            [ capp U.DivideInteger [ u; cint_i 8388608 ]; cint_i 256 ]) (fun e ->
+      bind (capp U.ModInteger [ u; cint_i 8388608 ]) (fun fr ->
+        ite (capp U.EqualsInteger [ e; cint_i 255 ])
+          (ite (is_zero_bool fr) czero cone) czero)))
+
+let f64_is_nan t =
+  bind (to_u64_math t) (fun u ->
+    bind (capp U.ModInteger
+            [ capp U.DivideInteger [ u; cint z2_52 ]; cint_i 2048 ]) (fun e ->
+      bind (capp U.ModInteger [ u; cint z2_52 ]) (fun fr ->
+        ite (capp U.EqualsInteger [ e; cint_i 2047 ])
+          (ite (is_zero_bool fr) czero cone) czero)))
+
+let f_is_nan bits t = if bits = 32 then f32_is_nan t else f64_is_nan t
+
+let f_is_inf bits t =
+  let mant, _, expmax =
+    if bits = 32 then (23, 127, 255) else (52, 1023, 2047)
+  in
+  let expmod = if bits = 32 then 256 else 2048 in
+  let two_mant = Z.shift_left Z.one mant in
+  let u = if bits = 32 then to_u32 t else to_u64_math t in
+  bind u (fun uu ->
+    bind (capp U.ModInteger
+            [ capp U.DivideInteger [ uu; cint two_mant ]; cint_i expmod ])
+      (fun e ->
+        bind (capp U.ModInteger [ uu; cint two_mant ]) (fun fr ->
+          ite (capp U.EqualsInteger [ e; cint_i expmax ])
+            (ite (is_zero_bool fr) cone czero) czero)))
+
+let f_sign_bit bits t =
+  if bits = 32 then
+    bind (to_u32 t) (fun u -> capp U.DivideInteger [ u; cint_i 2147483648 ])
+  else
+    bind (to_u64_math t) (fun u -> capp U.DivideInteger [ u; cint z2_63 ])
+
+let f32_sign_flip t =
+  bind (to_u32 t) (fun u ->
+    bind (ite (lt_int (cint_i 2147483647) u)
+            (sub_int u (cint_i 2147483648))
+            (add_int u (cint_i 2147483648))) (fun r ->
+      ite (lt_int (cint_i 2147483647) r)
+        (sub_int r (cint (Z.of_string "4294967296"))) r))
+
+let f64_sign_flip t =
+  bind (to_u64_math t) (fun u ->
+    bind (ite (lt_int (cint (Z.sub z2_63 Z.one)) u)
+            (sub_int u (cint z2_63))
+            (add_int u (cint z2_63))) (fun r ->
+      ite (lt_int (cint (Z.sub z2_63 Z.one)) r)
+        (sub_int r (cint z2_64)) r))
+
+let f_sign_flip bits t = if bits = 32 then f32_sign_flip t else f64_sign_flip t
+
+let f32_clear_sign t =
+  bind (to_u32 t) (fun u ->
+    ite (lt_int (cint_i 2147483647) u) (sub_int u (cint_i 2147483648)) u)
+
+let f64_clear_sign t =
+  bind (to_u64_math t) (fun u ->
+    ite (lt_int (cint (Z.sub z2_63 Z.one)) u) (sub_int u (cint z2_63)) u)
+
+let f_clear_sign bits t =
+  if bits = 32 then f32_clear_sign t else f64_clear_sign t
+
+(* 1 iff the float bits value is +/-0.0 (negative zero is falsey). *)
+let float_falsey bits t =
+  if bits = 32 then
+    bind (to_u32 t) (fun u ->
+      is_zero_bool (capp U.ModInteger [ u; cint_i 2147483648 ]))
+  else
+    bind (to_u64_math t) (fun u ->
+      is_zero_bool (capp U.ModInteger [ u; cint z2_63 ]))
+
+let cond_falsey_term ctx v ty =
+  match resolved_ty ctx ty with
+  | FloatTy b -> float_falsey b v
+  | _ -> is_zero_bool v
 
 let float_common_ty pctx a b =
   match resolve pctx a, resolve pctx b with
@@ -1055,6 +1352,13 @@ let rec convert ctx t from to_ty =
   if from = to_ty
      && (match from with Int { is_bool = true; _ } -> false | _ -> true)
   then t
+  else if (match to_ty with Int { is_bool = true; _ } -> true | _ -> false)
+     && (match from with FloatTy _ -> true | _ -> false)
+  then
+    (match from with
+     | FloatTy b ->
+         ite (float_falsey b t) czero cone
+     | _ -> t)
   else
   match to_ty with
   | Ptr _ ->
@@ -1100,6 +1404,443 @@ let rec convert ctx t from to_ty =
   | FloatTy _ -> t (* bits value passthrough; arithmetic rejects *)
   | _ -> t
 
+(* ---------- math helpers (sqrt/floor/ceil/sincos/atan2) ---------- *)
+
+let fpow2 k = Z.shift_left Z.one k
+
+
+let bt_int b = ite b cone czero
+let bt_eqz a = bind a (fun x -> ite (is_zero_bool x) cone czero)
+let bt_eqc a z = bt_int (capp U.EqualsInteger [ a; cint z ])
+let bt_and a b =
+  bind a (fun x -> bind b (fun y ->
+    ite (is_zero_bool x) czero (ite (is_zero_bool y) czero cone)))
+let bt_or a b =
+  bind a (fun x -> bind b (fun y -> ite (is_zero_bool x) y cone))
+let bt_not a = bind a (fun x -> ite (is_zero_bool x) cone czero)
+let bt_ne_zero a = bind a (fun x -> ite (is_zero_bool x) czero cone)
+let bt_lt_int a b = bt_int (lt_int a b)
+let bt_ge_int a b = bt_int (capp U.LessThanEqualsInteger [ b; a ])
+let ite_int c aTop aBot = bind c (fun cv -> ite (is_zero_bool cv) aBot aTop)
+
+let loop1_term a0 body =
+  let recn = fresh "l1r" and xn = fresh "l1x" in
+  let call a = U.Apply (var recn, a) in
+  let body_t = body xn call in
+  U.Apply (U.Apply (z_comb (), U.Lambda (recn, U.Lambda (xn, body_t))), a0)
+
+let loop2_term a0 b0 body =
+  let recn = fresh "l2r" and an = fresh "l2a" and bn = fresh "l2b" in
+  let call a b = U.Apply (U.Apply (var recn, a), b) in
+  let body_t = body an bn call in
+  U.Apply
+    (U.Apply
+       (U.Apply (z_comb (), U.Lambda (recn, U.Lambda (an, U.Lambda (bn, body_t)))),
+        a0),
+     b0)
+
+let loop3_term a0 b0 c0 body =
+  let recn = fresh "l3r" and an = fresh "l3a" and bn = fresh "l3b" and cn = fresh "l3c" in
+  let call a b c = U.Apply (U.Apply (U.Apply (var recn, a), b), c) in
+  let body_t = body an bn cn call in
+  U.Apply
+    (U.Apply
+       (U.Apply
+          (U.Apply
+             (z_comb (),
+              U.Lambda (recn, U.Lambda (an, U.Lambda (bn, U.Lambda (cn, body_t))))),
+           a0),
+        b0),
+     c0)
+
+let isqrt_term n =
+  bind n (fun nv ->
+    loop1_term nv (fun xn call ->
+      bind (capp U.DivideInteger [ nv; var xn ]) (fun qq ->
+        bind (capp U.DivideInteger [ add_int (var xn) qq; cint_i 2 ]) (fun yv ->
+          ite (lt_int yv (var xn)) (call yv) (var xn)))))
+
+let bits_math_to_pattern bits m =
+  (* f32 values are carried as unsigned u32 math (the uplcrane F32
+     builtin operand contract); f64 values as signed i64 patterns. *)
+  bind m (fun mm ->
+    if bits = 32 then mm
+    else
+      ite (lt_int (cint (Z.sub z2_63 Z.one)) mm)
+        (sub_int mm (cint z2_64)) mm)
+
+let float_decode bits t k =
+  bind t (fun tv ->
+    let u = if bits = 32 then to_u32 tv else to_u64_math tv in
+    let sbit, ediv, emod, fmod =
+      if bits = 32 then
+        (Z.of_int 2147483648, Z.of_int 8388608, Z.of_int 256, Z.of_int 8388608)
+      else (z2_63, z2_52, Z.of_int 2048, z2_52)
+    in
+    bind u (fun uu ->
+      bind (capp U.DivideInteger [ uu; cint sbit ]) (fun sg ->
+        bind (capp U.ModInteger
+                [ capp U.DivideInteger [ uu; cint ediv ]; cint emod ]) (fun ef ->
+          bind (capp U.ModInteger [ uu; cint fmod ]) (fun fr ->
+            k sg ef fr uu)))))
+
+let float_params bits =
+  if bits = 32 then (23, 127, 255)
+  else (52, 1023, 2047)
+
+let canonical_nan_term bits =
+  let mant, _, expmax = float_params bits in
+  bits_math_to_pattern bits
+    (cint (Z.add (Z.mul (Z.of_int expmax) (fpow2 mant)) (fpow2 (mant - 1))))
+
+let float_sqrt_term bits t =
+  let mant, bias, expmax = float_params bits in
+  let p = mant + 1 in
+  let two_mant = fpow2 mant in
+  let g = p + 2 in
+  let finish_from_me m e =
+    let big_e = sub_int e (cint_i mant) in
+    bind big_e (fun ee0 ->
+      bind (capp U.ModInteger [ ee0; cint_i 2 ]) (fun em ->
+        bind (bt_ne_zero em) (fun odd ->
+          bind (ite (is_zero_bool odd) m (mul_int m (cint_i 2))) (fun mm ->
+            bind (ite (is_zero_bool odd) ee0 (sub_int ee0 cone)) (fun ee ->
+              bind (mul_int mm (cint (fpow2 (2 * g)))) (fun sc ->
+                bind (isqrt_term sc) (fun q ->
+                  bind (bt_ne_zero (sub_int sc (mul_int q q))) (fun sticky0 ->
+                    let e2init = sub_int (capp U.DivideInteger [ ee; cint_i 2 ]) (cint_i g) in
+                    bind e2init (fun e20 ->
+                      let norm =
+                        loop3_term q e20 sticky0 (fun qn en sn call ->
+                          let too_big =
+                            lt_int (cint (Z.sub (fpow2 (p + g)) Z.one)) (var qn)
+                          in
+                          let too_small = lt_int (var qn) (cint (fpow2 (p - 1 + g))) in
+                          ite too_big
+                            (call (capp U.DivideInteger [ var qn; cint_i 2 ])
+                               (add_int (var en) cone)
+                               (bt_or (var sn)
+                                  (bt_ne_zero
+                                     (capp U.ModInteger [ var qn; cint_i 2 ]))))
+                            (ite too_small
+                               (call (mul_int (var qn) (cint_i 2)) (sub_int (var en) cone) (var sn))
+                               (U.Constr (0, [ var qn; U.Constr (0, [ var en; var sn ]) ]))))
+                      in
+                      case2 norm (fun qv ev ->
+                        case2 ev (fun e2v stv ->
+                          bind (capp U.DivideInteger [ qv; cint (fpow2 g) ]) (fun kept ->
+                            bind (capp U.ModInteger [ qv; cint (fpow2 g) ]) (fun dropped ->
+                              let half = fpow2 (g - 1) in
+                              let round_up =
+                                bt_or
+                                  (bt_int (lt_int (cint half) dropped))
+                                  (bt_and
+                                     (bt_eqc dropped half)
+                                     (bt_or stv
+                                        (bt_ne_zero
+                                           (capp U.ModInteger [ kept; cint_i 2 ]))))
+                              in
+                              bind round_up (fun ru ->
+                                bind (add_int kept ru) (fun kept2 ->
+                                  let final_bits kc ec =
+                                    bind kc (fun k2 ->
+                                      bind ec (fun e2 ->
+                                        let expfield =
+                                          add_int e2 (cint_i (g + p - 1 + bias))
+                                        in
+                                        bits_math_to_pattern bits
+                                          (add_int
+                                             (mul_int expfield (cint two_mant))
+                                             (sub_int k2 (cint two_mant)))))
+                                  in
+                                  ite (capp U.EqualsInteger
+                                         [ kept2; cint (fpow2 p) ])
+                                    (final_bits
+                                       (capp U.DivideInteger [ kept2; cint_i 2 ])
+                                       (add_int e2v cone))
+                                    (final_bits kept2 e2v))))))))))))))))
+  in
+  float_decode bits t (fun sg ef fr _uu ->
+    let signbit = if bits = 32 then Z.of_int 2147483648 else z2_63 in
+    let zero_math = mul_int sg (cint signbit) in
+    let nan_math =
+      bits_math_to_pattern bits
+        (add_int (mul_int sg (cint signbit))
+           (cint (Z.add (Z.mul (Z.of_int expmax) two_mant) (fpow2 (mant - 1)))))
+    in
+    let inf_math =
+      bits_math_to_pattern bits (cint (Z.mul (Z.of_int expmax) two_mant))
+    in
+    let is_zero_b = bt_and (bt_eqz ef) (bt_eqz fr) in
+    let is_max_b = bt_eqc ef (Z.of_int expmax) in
+    let is_nan_b = bt_and is_max_b (bt_not (bt_eqz fr)) in
+    let is_inf_b = bt_and is_max_b (bt_eqz fr) in
+    let normal_path =
+      bind ef (fun ev ->
+        bind fr (fun fv ->
+          ite (is_zero_bool ev)
+            (case2
+               (loop2_term fv (cint_i (1 - bias)) (fun mn en call ->
+                  ite (lt_int (var mn) (cint two_mant))
+                    (call (mul_int (var mn) (cint_i 2)) (sub_int (var en) cone))
+                    (U.Constr (0, [ var mn; var en ]))))
+               (fun mv ev2 -> finish_from_me mv ev2))
+            (finish_from_me (add_int fv (cint two_mant))
+               (sub_int ev (cint_i bias)))))
+    in
+    let neg_b = bt_ne_zero sg in
+    ite_int is_nan_b nan_math
+      (ite_int is_inf_b
+         (ite_int neg_b nan_math inf_math)
+         (ite_int is_zero_b
+            (bits_math_to_pattern bits zero_math)
+            (ite_int neg_b nan_math normal_path))))
+
+let float_floor_ceil_term bits t is_ceil =
+  let mant, bias, expmax = float_params bits in
+  let p = mant + 1 in
+  let two_mant = fpow2 mant in
+  let signbit = if bits = 32 then Z.of_int 2147483648 else z2_63 in
+  float_decode bits t (fun sg ef fr uu ->
+    let e = sub_int ef (cint_i bias) in
+    let const_bits f =
+      if bits = 32 then cint (f32_bits_u32_z f) else cint (f64_bits_z f)
+    in
+    let untouched = bits_math_to_pattern bits uu in
+    let neg_zero_bits =
+      if bits = 32 then cint_i 2147483648
+      else cint (Z.of_int64 Int64.min_int)
+    in
+    let small_result =
+      ite_int (bt_eqz sg)
+        (if is_ceil then const_bits 1.0 else const_bits 0.0)
+        (if is_ceil then neg_zero_bits else const_bits (-1.0))
+    in
+    let main_path =
+      bind (sub_int (cint_i mant) e) (fun sh ->
+        bind (pow2_term () sh) (fun pw ->
+          bind (add_int fr (cint two_mant)) (fun mm ->
+            bind (capp U.DivideInteger [ mm; pw ]) (fun truncm ->
+              bind (capp U.ModInteger [ mm; pw ]) (fun dropped ->
+                let bump =
+                  bt_and (bt_ne_zero dropped)
+                    (if is_ceil then bt_not sg else sg)
+                in
+                bind bump (fun bp ->
+                  bind (add_int truncm bp) (fun adj ->
+                    bind (pow2_term () sh) (fun pw2 ->
+                      bind (mul_int adj pw2) (fun mprime ->
+                        let encode mc ec =
+                          bind mc (fun m2 ->
+                            bind ec (fun e2 ->
+                              let expfield = add_int e2 (cint_i bias) in
+                              bits_math_to_pattern bits
+                                (add_int
+                                   (add_int
+                                      (mul_int sg (cint signbit))
+                                      (mul_int expfield (cint two_mant)))
+                                   (sub_int m2 (cint two_mant)))))
+                        in
+                        ite (lt_int (cint (Z.sub (fpow2 p) Z.one)) mprime)
+                          (encode (capp U.DivideInteger [ mprime; cint_i 2 ])
+                             (add_int e cone))
+                          (encode mprime e))))))))))
+    in
+    ite_int (bt_eqc ef (Z.of_int expmax)) untouched
+      (ite_int (bt_and (bt_eqz ef) (bt_eqz fr)) untouched
+         (ite_int (bt_lt_int e czero) small_result
+            (ite_int (bt_ge_int e (cint_i mant)) untouched main_path))))
+
+let fconst_term bits f =
+  if bits = 32 then cint (f32_bits_u32_z f) else cint (f64_bits_z f)
+
+let fop_term bits op a b =
+  let bname =
+    match bits, op with
+    | 32, "+" -> U.F32Add | 32, "-" -> U.F32Sub
+    | 32, "*" -> U.F32Mul | 32, "/" -> U.F32Div
+    | _, "+" -> U.F64Add | _, "-" -> U.F64Sub
+    | _, "*" -> U.F64Mul | _ -> U.F64Div
+  in
+  capp bname [ a; b ]
+
+let f_lt_term bits a b =
+  capp (if bits = 32 then U.F32Lt else U.F64Lt) [ a; b ]
+
+let fact_float n =
+  let rec go k acc = if k > n then acc else go (k + 1) (acc *. float_of_int k) in
+  go 2 1.0
+
+let sin_poly_term bits r =
+  let n = if bits = 32 then 4 else 6 in
+  bind r (fun rv ->
+    bind (fop_term bits "*" rv rv) (fun r2 ->
+      let coeff k =
+        let c = 1.0 /. fact_float (2 * k + 1) in
+        if k mod 2 = 0 then c else -.c
+      in
+      let acc = ref (fconst_term bits (coeff n)) in
+      for k = n - 1 downto 0 do
+        acc := fop_term bits "+" (fconst_term bits (coeff k))
+          (fop_term bits "*" r2 !acc)
+      done;
+      fop_term bits "*" rv !acc))
+
+let cos_poly_term bits r =
+  let n = if bits = 32 then 4 else 6 in
+  bind r (fun rv ->
+    bind (fop_term bits "*" rv rv) (fun r2 ->
+      let coeff k =
+        let c = 1.0 /. fact_float (2 * k) in
+        if k mod 2 = 0 then c else -.c
+      in
+      let acc = ref (fconst_term bits (coeff n)) in
+      for k = n - 1 downto 0 do
+        acc := fop_term bits "+" (fconst_term bits (coeff k))
+          (fop_term bits "*" r2 !acc)
+      done;
+      !acc))
+
+let float_sincos_term ctx bits t want_cos =
+  let _, _, expmax = float_params bits in
+  float_decode bits t (fun _sg ef _fr _uu ->
+    bind (bt_eqc ef (Z.of_int expmax)) (fun sp ->
+      ite (is_zero_bool sp)
+        (bind t (fun tv ->
+           let t1 = fop_term bits "*" tv (fconst_term bits (2.0 /. Float.pi)) in
+           bind t1 (fun t1v ->
+             bind (f_lt_term bits t1v (fconst_term bits 0.0)) (fun negl ->
+               let adj =
+                 ite negl (fconst_term bits (-0.5)) (fconst_term bits 0.5)
+               in
+               bind (fop_term bits "+" t1v adj) (fun tv2 ->
+                 bind (convert ctx tv2 (FloatTy bits) i64_ty) (fun kv ->
+                   bind (convert ctx kv i64_ty (FloatTy bits)) (fun kf ->
+                     bind (fop_term bits "*" kf
+                             (fconst_term bits (Float.pi /. 2.0))) (fun kh ->
+                       bind (fop_term bits "-" tv kh) (fun rv ->
+                         bind (capp U.ModInteger [ kv; cint_i 4 ]) (fun qm ->
+                           let quad =
+                             ite (lt_int qm czero) (add_int qm (cint_i 4)) qm
+                           in
+                           bind quad (fun qd ->
+                             let pr = sin_poly_term bits rv in
+                             let qr = cos_poly_term bits rv in
+                             let c0, c1, c2, c3 =
+                               if want_cos then
+                                 (qr, f_sign_flip bits pr, f_sign_flip bits qr, pr)
+                               else
+                                 (pr, qr, f_sign_flip bits pr, f_sign_flip bits qr)
+                             in
+                             ite (capp U.EqualsInteger [ qd; cint_i 0 ]) c0
+                               (ite (capp U.EqualsInteger [ qd; cint_i 1 ]) c1
+                                  (ite (capp U.EqualsInteger [ qd; cint_i 2 ])
+                                     c2 c3)))))))))))))
+        (canonical_nan_term bits)))
+
+let atan_poly_term bits t =
+  let n = if bits = 32 then 4 else 7 in
+  bind t (fun tv ->
+    bind (fop_term bits "*" tv tv) (fun t2 ->
+      let coeff k =
+        let c = 1.0 /. float_of_int (2 * k + 1) in
+        if k mod 2 = 0 then c else -.c
+      in
+      let acc = ref (fconst_term bits (coeff n)) in
+      for k = n - 1 downto 0 do
+        acc := fop_term bits "+" (fconst_term bits (coeff k))
+          (fop_term bits "*" t2 !acc)
+      done;
+      fop_term bits "*" tv !acc))
+
+let float_atan2_term ctx bits yt xt =
+  ignore ctx;
+  bind yt (fun yv ->
+    bind xt (fun xv ->
+      float_decode bits yv (fun sgy efy fry _ ->
+        float_decode bits xv (fun sgx efx frx _ ->
+          let _, _, expmax = float_params bits in
+          let pi_c = fconst_term bits Float.pi in
+          let half_pi = fconst_term bits (Float.pi /. 2.0) in
+          let quarter_pi = fconst_term bits (Float.pi /. 4.0) in
+          let three_pi4 = fconst_term bits (3.0 *. Float.pi /. 4.0) in
+          let signed_by sgn c =
+            bind (bt_ne_zero sgn) (fun sn ->
+              ite (is_zero_bool sn) c (f_sign_flip bits c))
+          in
+          let yzero = bt_and (bt_eqz efy) (bt_eqz fry) in
+          let xzero = bt_and (bt_eqz efx) (bt_eqz frx) in
+          let ynan =
+            bt_and (bt_eqc efy (Z.of_int expmax)) (bt_not (bt_eqz fry))
+          in
+          let xnan =
+            bt_and (bt_eqc efx (Z.of_int expmax)) (bt_not (bt_eqz frx))
+          in
+          let yinf = bt_and (bt_eqc efy (Z.of_int expmax)) (bt_eqz fry) in
+          let xinf = bt_and (bt_eqc efx (Z.of_int expmax)) (bt_eqz frx) in
+          let general =
+            let z = fop_term bits "/" yv xv in
+            bind z (fun zv ->
+              let az = f_clear_sign bits zv in
+              bind az (fun azv ->
+                bind (f_lt_term bits (fconst_term bits 1.0) azv) (fun big ->
+                  let red =
+                    ite big (fop_term bits "/" (fconst_term bits 1.0) azv) azv
+                  in
+                  bind red (fun redv ->
+                    let halve u =
+                      let one_plus =
+                        fop_term bits "+" (fconst_term bits 1.0)
+                          (fop_term bits "*" u u)
+                      in
+                      bind one_plus (fun op1 ->
+                        bind (float_sqrt_term bits op1) (fun sq ->
+                          fop_term bits "/" u
+                            (fop_term bits "+" (fconst_term bits 1.0) sq)))
+                    in
+                    bind (halve redv) (fun h1 ->
+                      bind (halve h1) (fun h2 ->
+                        bind (fop_term bits "*" (fconst_term bits 4.0)
+                                (atan_poly_term bits h2)) (fun small ->
+                          let atan_abs =
+                            ite big
+                              (fop_term bits "-" half_pi small)
+                              small
+                          in
+                          bind atan_abs (fun aav ->
+                            let a_sign =
+                              bt_or
+                                (bt_and (bt_ne_zero sgy) (bt_not (bt_ne_zero sgx)))
+                                (bt_and (bt_not (bt_ne_zero sgy)) (bt_ne_zero sgx))
+                            in
+                            bind a_sign (fun asn ->
+                              let aval =
+                                ite (is_zero_bool asn) aav
+                                  (f_sign_flip bits aav)
+                              in
+                              bind aval (fun av2 ->
+                                ite_int (bt_eqz sgx) av2
+                                  (ite_int (bt_eqz sgy)
+                                     (fop_term bits "+" av2 pi_c)
+                                     (fop_term bits "-" av2 pi_c))))))))))))
+          in
+          ite_int (bt_or ynan xnan) (canonical_nan_term bits)
+            (ite_int yinf
+               (ite_int xinf
+                  (signed_by sgy
+                     (ite_int
+                        (bt_or
+                           (bt_and (bt_eqz sgy) (bt_eqz sgx))
+                           (bt_and (bt_ne_zero sgy) (bt_ne_zero sgx)))
+                        quarter_pi three_pi4))
+                  (signed_by sgy half_pi))
+               (ite_int xinf (signed_by sgy (fconst_term bits 0.0))
+                  (ite_int yzero
+                     (ite_int (bt_ne_zero sgx)
+                        (signed_by sgy pi_c)
+                        (signed_by sgy (fconst_term bits 0.0)))
+                     (ite_int xzero (signed_by sgy half_pi) general))))))))
+
 let store_builtin_for_size sz =
   if sz <= 1 then U.MemStore8 else if sz <= 2 then U.MemStore16
   else if sz <= 4 then U.MemStore32 else U.MemStore64
@@ -1115,7 +1856,7 @@ let load_term ctx addr ty =
       else if signed then capp U.MemLoadI64 [ addr ]
       else to_u64_math (capp U.MemLoadI64 [ addr ])
   | Ptr _ -> capp U.MemLoadU32 [ addr ]
-  | FloatTy 32 -> capp U.MemLoadI32 [ addr ]
+  | FloatTy 32 -> capp U.MemLoadU32 [ addr ]
   | FloatTy _ -> capp U.MemLoadI64 [ addr ]
   | _ -> fail_unreach "load of non-scalar"
 
@@ -1123,14 +1864,119 @@ let store_term ctx addr ty value =
   let sz = ty_size ctx.pctx ty in
   capp (store_builtin_for_size sz) [ addr; value ]
 
+(* ---------- bitfield runtime terms ---------- *)
 
-let field_layout ctx ty field at =
+let bf_signed_of_ty ctx ty =
+  match resolve ctx.pctx ty with
+  | Int { signed; _ } -> signed
+  | _ -> true
+
+(* Raw storage-unit load as unsigned mathematical integer. *)
+let bf_unit_load ctx addr fty =
+  match ty_size ctx.pctx fty with
+  | 1 -> capp U.MemLoadU8 [ addr ]
+  | 2 -> capp U.MemLoadU16 [ addr ]
+  | 4 -> capp U.MemLoadU32 [ addr ]
+  | _ -> to_u64_math (capp U.MemLoadI64 [ addr ])
+
+let bf_unit_store ctx addr fty v =
+  capp (store_builtin_for_size (ty_size ctx.pctx fty)) [ addr; v ]
+
+let bf_pow2 k = Z.shift_left Z.one k
+
+(* Extract field bits from a bound unsigned unit-math value term. *)
+let bf_extract_math width bitpos signed unit_math =
+  bind unit_math (fun u ->
+    let shifted =
+      if bitpos = 0 then u
+      else capp U.DivideInteger [ u; cint (bf_pow2 bitpos) ]
+    in
+    let masked = capp U.ModInteger [ shifted; cint (bf_pow2 width) ] in
+    if signed && width > 0 then
+      bind masked (fun m ->
+        ite (lt_int (cint (Z.sub (bf_pow2 (width - 1)) Z.one)) m)
+          (sub_int m (cint (bf_pow2 width))) m)
+    else masked)
+
+(* Value (already converted to the declared type) -> field value math:
+   mask to width, then sign-extend for signed bitfields. *)
+let bf_value_field_math width signed value_math =
+  bind (to_u64_math value_math) (fun u ->
+    let masked = capp U.ModInteger [ u; cint (bf_pow2 width) ] in
+    if signed && width > 0 then
+      bind masked (fun m ->
+        ite (lt_int (cint (Z.sub (bf_pow2 (width - 1)) Z.one)) m)
+          (sub_int m (cint (bf_pow2 width))) m)
+    else masked)
+
+(* Insert [value_math] (declared-type math) into [unit_math] at bitpos,
+   preserving adjacent bits. Both inputs get bound exactly once. *)
+let bf_insert_math width bitpos unit_math value_math =
+  bind unit_math (fun u ->
+    bind (to_u64_math value_math) (fun v ->
+      let low =
+        if bitpos = 0 then czero
+        else capp U.ModInteger [ u; cint (bf_pow2 bitpos) ]
+      in
+      let field_bits =
+        mul_int (capp U.ModInteger [ v; cint (bf_pow2 width) ])
+          (cint (bf_pow2 bitpos))
+      in
+      let high =
+        mul_int
+          (capp U.DivideInteger [ u; cint (bf_pow2 (bitpos + width)) ])
+          (cint (bf_pow2 (bitpos + width)))
+      in
+      add_int (add_int low field_bits) high))
+
+(* Read-modify-write one bitfield; yields the converted stored value. *)
+let bf_rmw_store ctx unit_addr fty width bitpos value value_ty =
+  bind unit_addr (fun ua ->
+    bind value (fun vv ->
+      let converted = convert ctx vv value_ty fty in
+      bind converted (fun cv ->
+        bind (bf_unit_load ctx ua fty) (fun u ->
+          bind (bf_insert_math width bitpos u cv) (fun nv ->
+            seq (bf_unit_store ctx ua fty nv) cv)))))
+
+(* Read one bitfield from a unit address term; yields declared-type math. *)
+let bf_read ctx unit_addr fty width bitpos =
+  let signed = bf_signed_of_ty ctx fty in
+  bind unit_addr (fun ua ->
+    bf_extract_math width bitpos signed (bf_unit_load ctx ua fty))
+
+(* Compound-literal address generation (defined after initializer
+   stores below; indirection like [call_gen_impl]). *)
+let compound_addr_impl :
+    (gctx -> int -> ty -> (string option * expr) list -> Loc.t -> U.term * ty) ref =
+  ref (fun _ _ _ _ at -> fail at "internal error: compound generator not initialized")
+
+(* Legacy [Cast (ty, InitList)] compound spelling (constructed ASTs):
+   occurrence id derived from the source location so frame allocation
+   and generation agree without a parser-assigned id. *)
+let legacy_compound_id (at : Loc.t) : int =
+  let h = ref 0 in
+  String.iter (fun c -> h := (!h * 131 + Char.code c) land 0x3fffffff) at.D.filename;
+  100000000 + (!h * 1000003 + at.D.line_start * 9176 + at.D.col_start) land 0x3fffffff
+
+
+
+let field_layout_ex ctx ty field at =
   match struct_layout_of ctx.pctx (resolved_ty ctx ty) with
   | Some (fields, _, _) ->
-      (match List.find_opt (fun (n, _, _) -> n = field) fields with
-       | Some (_, t, off) -> (t, off)
+      (match List.find_opt (fun (n, _, _) -> field_entry_name_match n field) fields with
+       | Some (n, t, off) -> (n, t, off)
        | None -> fail at ("no field " ^ field))
   | None -> fail at "field access on a non-aggregate value"
+
+let field_layout ctx ty field at =
+  let _, t, off = field_layout_ex ctx ty field at in
+  (t, off)
+
+let compound_resolved_ty ctx ty items =
+  match resolve ctx.pctx ty with
+  | Array (el, -1) -> Array (el, init_list_len items)
+  | t -> t
 
 (* ---------- type inference (for sizeof / lvalue disambiguation) ---------- *)
 
@@ -1153,9 +1999,7 @@ let rec infer_ty ctx e =
                  | None -> fail e.at ("unknown variable " ^ n))))
   | Member (b, f) -> fst (field_layout ctx (infer_ty ctx b) f e.at)
   | Arrow (b, f) ->
-      (match resolved_ty ctx (infer_ty ctx b) with
-       | Ptr t -> fst (field_layout ctx t f e.at)
-       | _ -> fail e.at "arrow on non-pointer")
+      fst (field_layout ctx (arrow_pointee ctx (infer_ty ctx b) e.at) f e.at)
   | Index (b, _) ->
       (match resolved_ty ctx (infer_ty ctx b) with
        | Array (el, _) -> el
@@ -1200,6 +2044,7 @@ let rec infer_ty ctx e =
   | IncDec (a, _, _) -> infer_ty ctx a
   | SizeofTy _ | SizeofExpr _ -> u32_ty
   | Comma (_, b) -> infer_ty ctx b
+  | CompoundLit (_, t, items) -> compound_resolved_ty ctx t items
   | InitList _ -> fail e.at "initializer list has no standalone type"
 
 (* ---------- lvalue / expression generation ---------- *)
@@ -1280,15 +2125,22 @@ let rec gen_addr ctx e : U.term * ty =
             | None -> fail e.at ("unknown variable " ^ n)))
   | Member (base, field) ->
       let baddr, bty = gen_addr ctx base in
-      let fty, off = field_layout ctx bty field e.at in
-      (bind baddr (fun av -> if off = 0 then av else add_int av (cint_i off)), fty)
+      let (lname, fty, off) = field_layout_ex ctx bty field e.at in
+      (match bf_layout_parse lname with
+       | Some _ ->
+           fail e.at ("cannot take the address of bitfield '" ^ field ^ "'")
+       | None ->
+           (bind baddr (fun av -> if off = 0 then av else add_int av (cint_i off)), fty))
   | Arrow (base, field) ->
       let bval, bty = gen_expr ctx base in
-      let pointee =
-        match resolved_ty ctx bty with Ptr t -> t | _ -> fail e.at "arrow on non-pointer"
-      in
-      let fty, off = field_layout ctx pointee field e.at in
-      (bind bval (fun av -> if off = 0 then av else add_int av (cint_i off)), fty)
+      let pointee = arrow_pointee ctx bty e.at in
+      let (lname, fty, off) = field_layout_ex ctx pointee field e.at in
+      (match bf_layout_parse lname with
+       | Some _ ->
+           fail e.at ("cannot take the address of bitfield '" ^ field ^ "'")
+       | None ->
+           (bind bval (fun av -> if off = 0 then av else add_int av (cint_i off)), fty))
+  | CompoundLit (id, ty, items) -> !compound_addr_impl ctx id ty items e.at
   | Index (base, idx) ->
       let bty = infer_ty ctx base in
       (match resolved_ty ctx bty with
@@ -1350,8 +2202,35 @@ and gen_expr ctx e : U.term * ty =
                 (match Hashtbl.find_opt ctx.pctx.enum_consts n with
                  | Some z -> (cint z, i32_ty)
                  | None -> fail e.at ("unknown variable " ^ n))))
-  | Member _ | Arrow _ | Index _ ->
+  | Member (base, field) ->
+      let bty = infer_ty ctx base in
+      let (lname, fty, off) = field_layout_ex ctx bty field e.at in
+      (match bf_layout_parse lname with
+       | Some (w, bp, _) ->
+           let baddr, _ = gen_addr ctx base in
+           let unit_addr =
+             bind baddr (fun av -> if off = 0 then av else add_int av (cint_i off))
+           in
+           (bf_read ctx unit_addr fty w bp, fty)
+       | None ->
+           let addr, ty = gen_addr ctx e in decay_or_load ctx addr ty)
+  | Arrow (base, field) ->
+      let pointee = arrow_pointee ctx (infer_ty ctx base) e.at in
+      let (lname, fty, off) = field_layout_ex ctx pointee field e.at in
+      (match bf_layout_parse lname with
+       | Some (w, bp, _) ->
+           let bval, _ = gen_expr ctx base in
+           let unit_addr =
+             bind bval (fun av -> if off = 0 then av else add_int av (cint_i off))
+           in
+           (bf_read ctx unit_addr fty w bp, fty)
+       | None ->
+           let addr, ty = gen_addr ctx e in decay_or_load ctx addr ty)
+  | Index _ ->
       let addr, ty = gen_addr ctx e in decay_or_load ctx addr ty
+  | CompoundLit (id, ty, items) ->
+      let addr, ty_r = !compound_addr_impl ctx id ty items e.at in
+      decay_or_load ctx addr ty_r
   | Unary ("&", inner) ->
       let addr, ty = gen_addr ctx inner in
       let rty =
@@ -1369,16 +2248,11 @@ and gen_expr ctx e : U.term * ty =
       (match resolved_ty ctx at with
        | FloatTy bits when op = "-" || op = "+" || op = "!" ->
            let ct = FloatTy bits in
-           let sub_b = if bits = 64 then U.F64Sub else U.F32Sub in
-           let lt_b = if bits = 64 then U.F64Lt else U.F32Lt in
            (match op with
-            | "-" -> (capp sub_b [ czero; av ], ct)
+            | "-" -> (f_sign_flip bits av, ct)
             | "+" -> (convert ctx av at ct, ct)
             | _ ->
-                (bind av (fun v ->
-                   ite (capp lt_b [ v; czero ]) czero
-                     (ite (capp lt_b [ czero; v ]) czero cone)),
-                 i32_ty))
+                (ite (float_falsey bits av) cone czero, i32_ty))
        | _ ->
       (match op with
        | "!" -> (bind av (fun v -> ite (is_zero_bool v) cone czero), i32_ty)
@@ -1428,7 +2302,7 @@ and gen_expr ctx e : U.term * ty =
            let vv, vt = gen_expr ctx chosen in
            (convert ctx vv vt common, common)
        | None ->
-      let cv, _ct = gen_expr ctx c in
+      let cv, ct = gen_expr ctx c in
       let av, at = gen_expr ctx a in
       let bv, bt = gen_expr ctx b in
       let common =
@@ -1439,20 +2313,24 @@ and gen_expr ctx e : U.term * ty =
         | _ -> common_int_ty ctx.pctx at bt
       in
       let av' = convert ctx av at common and bv' = convert ctx bv bt common in
-      (bind cv (fun v -> ite (is_zero_bool v) bv' av'), common))
+      (bind cv (fun v -> ite (cond_falsey_term ctx v ct) bv' av'), common))
   | Cast (t, inner) ->
       let t = resolved_ty ctx t in
+      (match inner.node with
+       | InitList items ->
+           let addr, ty_r =
+             !compound_addr_impl ctx (legacy_compound_id e.at) t items e.at
+           in
+           decay_or_load ctx addr ty_r
+       | _ ->
       (match t with
        | Struct _ | Union _ ->
            let addr, _ = (try gen_addr ctx inner with V2Error _ -> fail e.at "aggregate cast requires an lvalue") in
            (addr, t)
        | Array _ -> fail e.at "cast to array type"
        | _ ->
-           (match inner.node with
-            | InitList _ -> fail e.at "compound literals are unsupported in the uplcrane-v2 backend"
-            | _ ->
-                let v, from = gen_expr ctx inner in
-                (convert ctx v from t, t)))
+           let v, from = gen_expr ctx inner in
+           (convert ctx v from t, t)))
   | SizeofTy t -> (cint_i (ty_size ctx.pctx t), u32_ty)
   | SizeofExpr a -> (cint_i (ty_size ctx.pctx (infer_ty ctx a)), u32_ty)
   | Call (callee, args) -> !call_gen_impl ctx callee args e.at
@@ -1463,7 +2341,42 @@ and gen_expr ctx e : U.term * ty =
 and cone_neg1 = cint_i (-1)
 
 and incdec_gen ctx target delta is_post at =
-  ignore at;
+  let bf_target =
+    match target.node with
+    | Member (base, field) ->
+        let bty = infer_ty ctx base in
+        let (lname, fty, off) = field_layout_ex ctx bty field at in
+        (match bf_layout_parse lname with
+         | Some (w, bp, _) ->
+             Some (fty, w, bp, off, fst (gen_addr ctx base))
+         | None -> None)
+    | Arrow (base, field) ->
+        let pointee = arrow_pointee ctx (infer_ty ctx base) at in
+        let (lname, fty, off) = field_layout_ex ctx pointee field at in
+        (match bf_layout_parse lname with
+         | Some (w, bp, _) -> Some (fty, w, bp, off, fst (gen_expr ctx base))
+         | None -> None)
+    | _ -> None
+  in
+  (match bf_target with
+   | Some (fty, w, bp, off, base_addr) ->
+       let signed = bf_signed_of_ty ctx fty in
+       let unit_addr =
+         bind base_addr (fun av -> if off = 0 then av else add_int av (cint_i off))
+       in
+       let body =
+         bind unit_addr (fun ua ->
+           bind (bf_read ctx ua fty w bp) (fun ov ->
+             bind (add_int ov (cint_i delta)) (fun nm ->
+               bind (convert ctx nm i64_ty fty) (fun cv ->
+                 bind (bf_value_field_math w signed cv) (fun fv ->
+                   bind (bf_unit_load ctx ua fty) (fun u ->
+                     bind (bf_insert_math w bp u cv) (fun nv ->
+                       seq (bf_unit_store ctx ua fty nv)
+                         (if is_post then ov else fv))))))))
+       in
+       (body, fty)
+   | None ->
   let addr, ty = gen_addr ctx target in
   let ty_r = resolved_ty ctx ty in
   let body =
@@ -1494,7 +2407,11 @@ and incdec_gen ctx target delta is_post at =
         bind new_val (fun nv ->
           seq (store_term ctx av ty_r nv) (if is_post then ov else nv))))
   in
-  (body, ty_r)
+  (body, ty_r))
+
+(* Bitfield-target analysis shared by assign/incdec (above) is inline;
+   assign_gen intercepts bitfield lvalues before gen_addr so the RMW
+   never clobbers adjacent fields. *)
 
 (* Binary operation on already-generated operand values. *)
 and binop_values ctx op (av, aty) (bv, bty) at =
@@ -1518,18 +2435,69 @@ and binop_values ctx op (av, aty) (bv, bty) at =
                 else (U.F32Add, U.F32Sub, U.F32Mul, U.F32Div, U.F32Lt)
               in
               let lt_xy = capp lt_b [ va; vb ] and lt_yx = capp lt_b [ vb; va ] in
+              let any_nan =
+                bind (f_is_nan bits va) (fun na ->
+                  bind (f_is_nan bits vb) (fun nb ->
+                    ite (is_zero_bool na) nb cone))
+              in
+              let arith_raw =
+                match op with
+                | "+" -> Some (capp add_b [ va; vb ])
+                | "-" -> Some (capp sub_b [ va; vb ])
+                | "*" -> Some (capp mul_b [ va; vb ])
+                | "/" -> Some (capp div_b [ va; vb ])
+                | _ -> None
+              in
+              (match arith_raw with
+               | Some raw ->
+                   (* IEEE invalid-operation correction: some engines map
+                      0/0, inf/inf, 0*inf, inf-inf to infinity instead of
+                      NaN; enforce NaN with pure integer classification. *)
+                   let invalid =
+                     let za = bt_int (float_falsey bits va)
+                     and zb = bt_int (float_falsey bits vb) in
+                     let ia = f_is_inf bits va and ib = f_is_inf bits vb in
+                     let sa = f_sign_bit bits va and sb = f_sign_bit bits vb in
+                     match op with
+                     | "+" ->
+                         bt_and ia
+                           (bt_and ib
+                              (bt_or
+                                 (bt_and (bt_ne_zero sa) (bt_eqz sb))
+                                 (bt_and (bt_eqz sa) (bt_ne_zero sb))))
+                     | "-" ->
+                         bt_and ia
+                           (bt_and ib
+                              (bt_or
+                                 (bt_and (bt_ne_zero sa) (bt_ne_zero sb))
+                                 (bt_and (bt_eqz sa) (bt_eqz sb))))
+                     | "*" ->
+                         bt_or (bt_and za ib) (bt_and zb ia)
+                     | "/" ->
+                         bt_or (bt_and za zb) (bt_and ia ib)
+                     | _ -> czero
+                   in
+                   bind invalid (fun iv ->
+                     ite (is_zero_bool iv) raw (canonical_nan_term bits))
+               | None ->
               (match op with
-               | "+" -> capp add_b [ va; vb ]
-               | "-" -> capp sub_b [ va; vb ]
-               | "*" -> capp mul_b [ va; vb ]
-               | "/" -> capp div_b [ va; vb ]
                | "<" -> ite lt_xy cone czero
-               | "<=" -> ite lt_yx czero cone
+               | "<=" ->
+                   bind any_nan (fun an ->
+                     ite (is_zero_bool an) (ite lt_yx czero cone) czero)
                | ">" -> ite lt_yx cone czero
-               | ">=" -> ite lt_xy czero cone
-               | "==" -> ite lt_xy czero (ite lt_yx czero cone)
-               | "!=" -> ite lt_xy cone (ite lt_yx cone czero)
-               | _ -> fail_op ("unsupported floating-point operator " ^ op))))
+               | ">=" ->
+                   bind any_nan (fun an ->
+                     ite (is_zero_bool an) (ite lt_xy czero cone) czero)
+               | "==" ->
+                   bind any_nan (fun an ->
+                     ite (is_zero_bool an)
+                       (ite lt_xy czero (ite lt_yx czero cone)) czero)
+               | "!=" ->
+                   bind any_nan (fun an ->
+                     ite (is_zero_bool an)
+                       (ite lt_xy cone (ite lt_yx cone czero)) cone)
+               | _ -> fail_op ("unsupported floating-point operator " ^ op)))))
         in
         Some (body, if is_cmp then i32_ty else ct)
     | _ -> None
@@ -1750,18 +2718,18 @@ and binop_gen (ctx : gctx) op (a : expr) (b : expr) at =
   | Some r -> r
   | None ->
       if op = "&&" then begin
-        let av, _ = gen_expr ctx a in
+        let av, aty = gen_expr ctx a in
         bind av (fun va ->
-          ite (is_zero_bool va) czero
-            (let bv, _ = gen_expr ctx b in
-             bind bv (fun vb -> ite (is_zero_bool vb) czero cone)))
+          ite (cond_falsey_term ctx va aty) czero
+            (let bv, bty = gen_expr ctx b in
+             bind bv (fun vb -> ite (cond_falsey_term ctx vb bty) czero cone)))
         |> fun t -> (t, i32_ty)
       end else if op = "||" then begin
-        let av, _ = gen_expr ctx a in
+        let av, aty = gen_expr ctx a in
         bind av (fun va ->
-          ite (is_zero_bool va)
-            (let bv, _ = gen_expr ctx b in
-             bind bv (fun vb -> ite (is_zero_bool vb) czero cone))
+          ite (cond_falsey_term ctx va aty)
+            (let bv, bty = gen_expr ctx b in
+             bind bv (fun vb -> ite (cond_falsey_term ctx vb bty) czero cone))
             cone)
         |> fun t -> (t, i32_ty)
       end else begin
@@ -1771,37 +2739,73 @@ and binop_gen (ctx : gctx) op (a : expr) (b : expr) at =
       end
 
 and assign_gen ctx op lhs rhs at =
-  let addr, lty = gen_addr ctx lhs in
-  let lty_r = resolved_ty ctx lty in
-  (match lty_r with
-   | Struct _ | Union _ ->
-       if op <> "=" then fail at "compound assignment to an aggregate"
-   | _ -> ());
-  let body =
-    bind addr (fun av ->
-      match op with
-      | "=" ->
-          (match lty_r with
-           | Struct _ | Union _ ->
-               let rv, _rt = gen_expr ctx rhs in
-               bind rv (fun rvv ->
-                 seq (capp U.MemCopy [ av; rvv; cint_i (ty_size ctx.pctx lty_r) ]) rvv)
-           | _ ->
-               let rv, rt = gen_expr ctx rhs in
-               bind rv (fun rvv ->
-                 let converted = convert ctx rvv rt lty_r in
-                 bind converted (fun cv -> seq (store_term ctx av lty_r cv) cv)))
-      | _ ->
-          let base_op = String.sub op 0 (String.length op - 1) in
-          let old = load_term ctx av lty_r in
-          bind old (fun ov ->
-            let rv, rt = gen_expr ctx rhs in
-            let res, rt2 = binop_values ctx base_op (ov, lty_r) (rv, rt) at in
-            bind res (fun rvv ->
-              let converted = convert ctx rvv rt2 lty_r in
-              bind converted (fun cv -> seq (store_term ctx av lty_r cv) cv))))
+  let bf_target =
+    match lhs.node with
+    | Member (base, field) ->
+        let bty = infer_ty ctx base in
+        let (lname, fty, off) = field_layout_ex ctx bty field at in
+        (match bf_layout_parse lname with
+         | Some (w, bp, _) -> Some (fty, w, bp, off, fst (gen_addr ctx base))
+         | None -> None)
+    | Arrow (base, field) ->
+        let pointee = arrow_pointee ctx (infer_ty ctx base) at in
+        let (lname, fty, off) = field_layout_ex ctx pointee field at in
+        (match bf_layout_parse lname with
+         | Some (w, bp, _) -> Some (fty, w, bp, off, fst (gen_expr ctx base))
+         | None -> None)
+    | _ -> None
   in
-  (body, lty_r)
+  (match bf_target with
+   | Some (fty, w, bp, off, base_addr) ->
+       let unit_addr =
+         bind base_addr (fun av -> if off = 0 then av else add_int av (cint_i off))
+       in
+       let body =
+         bind unit_addr (fun ua ->
+           match op with
+           | "=" ->
+               let rv, rt = gen_expr ctx rhs in
+               bf_rmw_store ctx ua fty w bp rv rt
+           | _ ->
+               let base_op = String.sub op 0 (String.length op - 1) in
+               bind (bf_read ctx ua fty w bp) (fun ov ->
+                 let rv, rt = gen_expr ctx rhs in
+                 let res, rt2 = binop_values ctx base_op (ov, fty) (rv, rt) at in
+                 bf_rmw_store ctx ua fty w bp res rt2))
+       in
+       (body, fty)
+   | None ->
+       let addr, lty = gen_addr ctx lhs in
+       let lty_r = resolved_ty ctx lty in
+       (match lty_r with
+        | Struct _ | Union _ ->
+            if op <> "=" then fail at "compound assignment to an aggregate"
+        | _ -> ());
+       let body =
+         bind addr (fun av ->
+           match op with
+           | "=" ->
+               (match lty_r with
+                | Struct _ | Union _ ->
+                    let rv, _rt = gen_expr ctx rhs in
+                    bind rv (fun rvv ->
+                      seq (capp U.MemCopy [ av; rvv; cint_i (ty_size ctx.pctx lty_r) ]) rvv)
+                | _ ->
+                    let rv, rt = gen_expr ctx rhs in
+                    bind rv (fun rvv ->
+                      let converted = convert ctx rvv rt lty_r in
+                      bind converted (fun cv -> seq (store_term ctx av lty_r cv) cv)))
+           | _ ->
+               let base_op = String.sub op 0 (String.length op - 1) in
+               let old = load_term ctx av lty_r in
+               bind old (fun ov ->
+                 let rv, rt = gen_expr ctx rhs in
+                 let res, rt2 = binop_values ctx base_op (ov, lty_r) (rv, rt) at in
+                 bind res (fun rvv ->
+                   let converted = convert ctx rvv rt2 lty_r in
+                   bind converted (fun cv -> seq (store_term ctx av lty_r cv) cv))))
+       in
+       (body, lty_r))
 
 (* ---------- function table dispatch ---------- *)
 
@@ -2264,6 +3268,39 @@ and builtin_call_gen ctx fname args at =
       let av, _ = gen_arg 0 () in
       (bind av (fun a ->
          ite (lt_int a czero) (sub_int czero a) a), i64_ty)
+  | "fabsf" | "fabs" | "sqrtf" | "sqrt" | "floorf" | "floor"
+    | "ceilf" | "ceil" | "sinf" | "sin" | "cosf" | "cos" ->
+      need 1;
+      let av, aty = gen_arg 0 () in
+      let bits =
+        if String.ends_with ~suffix:"f" fname then 32
+        else
+          (match resolved_ty ctx aty with
+           | FloatTy b -> b
+           | _ -> 64)
+      in
+      let cv = convert ctx av aty (FloatTy bits) in
+      (match fname with
+       | "fabsf" | "fabs" -> (f_clear_sign bits cv, FloatTy bits)
+       | "sqrtf" | "sqrt" -> (float_sqrt_term bits cv, FloatTy bits)
+       | "floorf" | "floor" -> (float_floor_ceil_term bits cv false, FloatTy bits)
+       | "ceilf" | "ceil" -> (float_floor_ceil_term bits cv true, FloatTy bits)
+       | "sinf" | "sin" -> (float_sincos_term ctx bits cv false, FloatTy bits)
+       | _ -> (float_sincos_term ctx bits cv true, FloatTy bits))
+  | "atan2f" | "atan2" ->
+      need 2;
+      let yv, yty = gen_arg 0 () in
+      let xv, xty = gen_arg 1 () in
+      let bits =
+        if fname = "atan2f" then 32
+        else
+          (match resolved_ty ctx yty with
+           | FloatTy b -> b
+           | _ -> 64)
+      in
+      let ycv = convert ctx yv yty (FloatTy bits) in
+      let xcv = convert ctx xv xty (FloatTy bits) in
+      (float_atan2_term ctx bits ycv xcv, FloatTy bits)
   | "abort" | "__builtin_trap" | "__builtin_unreachable" ->
       (U.Error, i32_ty)
   | _ ->
@@ -2281,15 +3318,39 @@ let () = call_gen_impl := call_gen
 (* ---------- initializer stores (runtime, for locals) ---------- *)
 
 let rec write_init_term ctx addr_term ty e =
+  (match e.node with
+   | CompoundLit (_, _, items) ->
+       write_init_term ctx addr_term ty { e with node = InitList items }
+   | Cast (t, inner) ->
+       (match inner.node with
+        | InitList items ->
+            write_init_term ctx addr_term t { e with node = InitList items }
+        | _ -> write_init_term_agg ctx addr_term ty e)
+   | _ -> write_init_term_agg ctx addr_term ty e)
+
+and write_init_term_agg ctx addr_term ty e =
   let ty_r = resolved_ty ctx ty in
   bind addr_term (fun av ->
     match ty_r, e.node with
-    | Array (el, _), InitList items ->
+    | (Int _ | Ptr _ | FloatTy _), InitList [ (_, v) ] ->
+        write_init_term ctx av ty_r v
+    | Array (el, alen), InitList items ->
         let esz = ty_size ctx.pctx el in
         let rec go idx (acc : (string option * expr) list) k =
           match acc with
           | [] -> List.rev k
-          | (_, v) :: rest ->
+          | (designated, v) :: rest ->
+              let idx =
+                match designated with
+                | Some f when String.starts_with ~prefix:"#" f ->
+                    (match int_of_string_opt (String.sub f 1 (String.length f - 1)) with
+                     | Some n -> n
+                     | None -> fail v.at "malformed array designator")
+                | Some _ -> fail v.at "field designator in an array initializer"
+                | None -> idx
+              in
+              if alen >= 0 && (idx < 0 || idx >= alen) then
+                fail v.at "array initializer index out of bounds";
               let elem_addr = if idx = 0 then av else add_int av (cint_i (idx * esz)) in
               go (idx + 1) rest (write_init_term ctx elem_addr el v :: k)
         in
@@ -2308,6 +3369,10 @@ let rec write_init_term ctx addr_term ty e =
         let fields, _, _ =
           match struct_layout_of ctx.pctx ty_r with Some x -> x | None -> fail e.at "bad struct"
         in
+        (* Unnamed bitfield padding occupies layout space but is not an
+           initializer target; positional/designated sequences run over
+           the remaining fields. *)
+        let fields = List.filter (fun (n, _, _) -> not (bf_is_padding_layout n)) fields in
         let rec go idx (rest : (string option * expr) list) k =
           match rest with
           | [] -> List.rev k
@@ -2321,7 +3386,7 @@ let rec write_init_term ctx addr_term ty e =
                        counter position. *)
                     (match
                        List.find_opt
-                         (fun (_, (n, _, _)) -> n = fname)
+                         (fun (_, (n, _, _)) -> field_entry_name_match n fname)
                          (List.mapi (fun i x -> (i, x)) fields)
                      with
                      | Some (fi, (n, t, o)) -> (n, t, o, fi + 1)
@@ -2330,9 +3395,16 @@ let rec write_init_term ctx addr_term ty e =
                     if idx >= List.length fields then fail v.at "too many struct initializers";
                     let (n, t, o) = List.nth fields idx in (n, t, o, idx + 1)
               in
-              let (_, fty, off, next_idx) = field in
+              let (lname, fty, off, next_idx) = field in
               let faddr = if off = 0 then av else add_int av (cint_i off) in
-              go next_idx tl (write_init_term ctx faddr fty v :: k)
+              let store =
+                match bf_layout_parse lname with
+                | Some (w, bp, _) ->
+                    let vv, vt = gen_expr ctx v in
+                    bf_rmw_store ctx faddr fty w bp vv vt
+                | None -> write_init_term ctx faddr fty v
+              in
+              go next_idx tl (store :: k)
         in
         List.fold_left (fun acc t -> seq acc t) cunit (go 0 items [])
     | Union _, InitList items ->
@@ -2342,14 +3414,22 @@ let rec write_init_term ctx addr_term ty e =
              let fields, _, _ =
                match struct_layout_of ctx.pctx ty_r with Some x -> x | None -> fail e.at "bad union"
              in
-             let fname, fty =
+             let lname, fty =
                match designated with
-               | Some n -> (n, (match List.find_opt (fun (fn, _, _) -> fn = n) fields with Some (_, t, _) -> t | None -> fail v.at ("no field " ^ n)))
+               | Some n ->
+                   (match List.find_opt (fun (fn, _, _) -> field_entry_name_match fn n) fields with
+                    | Some (fn, t, _) -> (fn, t)
+                    | None -> fail v.at ("no field " ^ n))
                | None ->
-                   (match fields with (n, t, _) :: _ -> (n, t) | [] -> fail e.at "empty union")
+                   (match List.find_opt (fun (fn, _, _) -> not (bf_is_padding_layout fn)) fields with
+                    | Some (n, t, _) -> (n, t)
+                    | None -> fail e.at "empty union")
              in
-             ignore fname;
-             write_init_term ctx av fty v)
+             (match bf_layout_parse lname with
+              | Some (w, bp, _) ->
+                  let vv, vt = gen_expr ctx v in
+                  bf_rmw_store ctx av fty w bp vv vt
+              | None -> write_init_term ctx av fty v))
     | _ ->
         (match ty_r with
          | Struct _ | Union _ | Array _ ->
@@ -2362,6 +3442,26 @@ let rec write_init_term ctx addr_term ty e =
              bind v (fun vv ->
                let converted = convert ctx vv vt ty_r in
                bind converted (fun cv -> store_term ctx av ty_r cv))))
+
+(* ---------- compound literals (block scope: frame temp) ---------- *)
+
+let compound_addr_gen (ctx : gctx) id ty items at =
+  let ty_r = compound_resolved_ty ctx ty items in
+  let fi = ctx.pctx.funcs.(ctx.cur_fn) in
+  match Hashtbl.find_opt fi.fi_compound_offsets id with
+  | Some off ->
+      let addr = local_addr_term ctx.fb off in
+      let init_expr : expr = { node = InitList items; at } in
+      let term =
+        bind addr (fun av ->
+          seq
+            (capp U.MemSet [ av; czero; cint_i (ty_size ctx.pctx ty_r) ])
+            (seq (write_init_term ctx av ty_r init_expr) av))
+      in
+      (term, ty_r)
+  | None -> fail at "compound literal was not allocated a frame slot"
+
+let () = compound_addr_impl := compound_addr_gen
 
 (* ---------- structured statement lowering ---------- *)
 
@@ -2495,7 +3595,7 @@ and lower_stmt ctx (s : stmt) k =
          duplicates the whole remaining program at every nested [if]
          (exponential term growth on branchy functions). Bind a delayed
          continuation once; branches force it. *)
-      let cv, _ = gen_expr ctx cond in
+      let cv, cty = gen_expr ctx cond in
       let kk = fresh "ifcont" in
       let kb () = U.Force (var kk) in
       let yes_t = lower_stmt ctx yes kb in
@@ -2503,7 +3603,7 @@ and lower_stmt ctx (s : stmt) k =
         match no with Some n -> lower_stmt ctx n kb | None -> kb ()
       in
       let if_t =
-        bind cv (fun vv -> ite (is_zero_bool vv) no_t yes_t)
+        bind cv (fun vv -> ite (cond_falsey_term ctx vv cty) no_t yes_t)
       in
       U.Apply (U.Lambda (kk, if_t), U.Delay (k ())))
   | While (cond, body) -> lower_while ctx cond body k
@@ -2556,9 +3656,9 @@ and lower_while ctx cond body k =
       return_h = (fun rv -> U.Constr (2, [ rv; var lfb ])) }
   in
   let body_term = lower_stmt ctx_body body (fun () -> rec_call) in
-  let cv, _ = gen_expr ctx_body cond in
+  let cv, cty = gen_expr ctx_body cond in
   let loop_body =
-    bind cv (fun vv -> ite (is_zero_bool vv) exit1 body_term)
+    bind cv (fun vv -> ite (cond_falsey_term ctx_body vv cty) exit1 body_term)
   in
   let loopfn = U.Lambda (recn, U.Lambda (lfb, loop_body)) in
   let loopt = U.Apply (U.Apply (z_comb (), loopfn), var ctx.fb) in
@@ -2569,8 +3669,8 @@ and lower_do_while ctx body cond k =
   let exit1 = U.Constr (1, [ cunit; var lfb ]) in
   let rec_call = U.Apply (var recn, var lfb) in
   let check ctx_body =
-    let cv, _ = gen_expr ctx_body cond in
-    bind cv (fun vv -> ite (is_zero_bool vv) exit1 rec_call)
+    let cv, cty = gen_expr ctx_body cond in
+    bind cv (fun vv -> ite (cond_falsey_term ctx_body vv cty) exit1 rec_call)
   in
   let ctx_body =
     { ctx with fb = lfb;
@@ -2622,8 +3722,8 @@ and lower_for ctx init cond step body k =
     (match cond with
      | None -> body_term
      | Some c ->
-         let cv, _ = gen_expr ctx_body c in
-         bind cv (fun vv -> ite (is_zero_bool vv) exit1 body_term))
+         let cv, cty = gen_expr ctx_body c in
+         bind cv (fun vv -> ite (cond_falsey_term ctx_body vv cty) exit1 body_term))
   in
   let loopfn = U.Lambda (recn, U.Lambda (lfb, loop_body)) in
   let loopt = U.Apply (U.Apply (z_comb (), loopfn), var ctx.fb) in
@@ -3176,7 +4276,7 @@ let rec ty_walk f ty =
 let array_len_of_init at ty init =
   match ty, (match init with Some e -> Some e.node | None -> None) with
   | Array (_, len), _ when len >= 0 -> ty
-  | Array (el, -1), Some (InitList items) -> Array (el, List.length items)
+  | Array (el, -1), Some (InitList items) -> Array (el, init_list_len items)
   | Array (el, -1), Some (StringLit s) -> Array (el, String.length s + 1)
   | Array _, _ -> fail at "array with incomplete size and no initializer"
   | _ -> ty
@@ -3192,12 +4292,60 @@ let write_le bytes addr z width at =
     Bytes.set bytes (addr + i) (Char.chr byte)
   done
 
-let rec write_image_init ctx bytes addr ty e =
+let read_le z_of_bytes bytes addr width =
+  let base = addr - image_base in
+  let acc = ref Z.zero in
+  for i = width - 1 downto 0 do
+    acc := Z.add (Z.mul !acc (Z.of_int 256))
+      (Z.of_int (Char.code (Bytes.get bytes (base + i))))
+  done;
+  z_of_bytes !acc
+
+let bf_image_insert ctx bytes addr fty v w bp at =
+  let unit_sz = ty_size ctx fty in
+  let z = const_eval ctx v in
+  let bits = bf_const_mask w false z in
+  let cur = read_le (fun z -> z) bytes addr unit_sz in
+  let low = Z.erem cur (bf_pow2 bp) in
+  let high =
+    Z.mul (Z.div cur (bf_pow2 (bp + w))) (bf_pow2 (bp + w))
+  in
+  let nv = Z.add (Z.add low high) (Z.mul bits (bf_pow2 bp)) in
+  ignore at;
+  write_le bytes addr nv unit_sz at
+
+let rec write_image_init ctx bytes addr ty (e : expr) =
+  match e.node with
+  | CompoundLit (_, _, items) ->
+      write_image_init ctx bytes addr ty { e with node = InitList items }
+  | Cast (t, inner) ->
+      (match inner.node with
+       | InitList items ->
+           write_image_init ctx bytes addr t { e with node = InitList items }
+       | _ -> write_image_init_agg ctx bytes addr ty e)
+  | _ -> write_image_init_agg ctx bytes addr ty e
+
+and write_image_init_agg ctx bytes addr ty (e : expr) =
   let ty_r = resolve ctx ty in
   match ty_r, e.node with
-  | Array (el, _), InitList items ->
+  | Array (el, alen), InitList items ->
       let esz = ty_size ctx el in
-      List.iteri (fun i (_, v) -> write_image_init ctx bytes (addr + i * esz) el v) items
+      let idx = ref 0 in
+      List.iter
+        (fun (d, (v : expr)) ->
+          idx :=
+            (match d with
+             | Some f when String.starts_with ~prefix:"#" f ->
+                 (match int_of_string_opt (String.sub f 1 (String.length f - 1)) with
+                  | Some n -> n
+                  | None -> fail v.at "malformed array designator")
+             | Some _ -> fail v.at "field designator in an array initializer"
+             | None -> !idx);
+          if alen >= 0 && (!idx < 0 || !idx >= alen) then
+            fail v.at "array initializer index out of bounds";
+          write_image_init ctx bytes (addr + !idx * esz) el v;
+          incr idx)
+        items
   | Array (el, _), StringLit s ->
       (match resolve ctx el with
        | Int { bits = 8; _ } ->
@@ -3208,11 +4356,12 @@ let rec write_image_init ctx bytes addr ty e =
       let fields, _, _ =
         match struct_layout_of ctx ty_r with Some x -> x | None -> fail e.at "bad struct"
       in
+      let fields = List.filter (fun (n, _, _) -> not (bf_is_padding_layout n)) fields in
       let rec go idx (items : (string option * expr) list) =
         match items with
         | [] -> ()
         | (designated, v) :: tl ->
-            let (fty, off, next) =
+            let (lname, fty, off, next) =
               match designated with
               | Some fname ->
                   (* W4B 2b (global image twin of the local fix): the
@@ -3220,16 +4369,19 @@ let rec write_image_init ctx bytes addr ty e =
                      field (C99 6.7.9). *)
                   (match
                      List.find_opt
-                       (fun (_, (n, _, _)) -> n = fname)
+                       (fun (_, (n, _, _)) -> field_entry_name_match n fname)
                        (List.mapi (fun i x -> (i, x)) fields)
                    with
-                   | Some (fi, (_, t, o)) -> (t, o, fi + 1)
+                   | Some (fi, (n, t, o)) -> (n, t, o, fi + 1)
                    | None -> fail v.at ("no field " ^ fname))
               | None ->
                   if idx >= List.length fields then fail v.at "too many struct initializers";
-                  let (_, t, o) = List.nth fields idx in (t, o, idx + 1)
+                  let (n, t, o) = List.nth fields idx in (n, t, o, idx + 1)
             in
-            write_image_init ctx bytes (addr + off) fty v;
+            (match bf_layout_parse lname with
+             | Some (w, bp, _) ->
+                 bf_image_insert ctx bytes (addr + off) fty v w bp v.at
+             | None -> write_image_init ctx bytes (addr + off) fty v);
             go next tl
       in go 0 items
   | Union _, InitList items ->
@@ -3239,16 +4391,20 @@ let rec write_image_init ctx bytes addr ty e =
            let fields, _, _ =
              match struct_layout_of ctx ty_r with Some x -> x | None -> fail e.at "bad union"
            in
-           let fty =
+           let lname, fty =
              match designated with
              | Some n ->
-                 (match List.find_opt (fun (fn, _, _) -> fn = n) fields with
-                  | Some (_, t, _) -> t
+                 (match List.find_opt (fun (fn, _, _) -> field_entry_name_match fn n) fields with
+                  | Some (fn, t, _) -> (fn, t)
                   | None -> fail v.at ("no field " ^ n))
              | None ->
-                 (match fields with (_, t, _) :: _ -> t | [] -> fail e.at "empty union")
+                 (match List.find_opt (fun (fn, _, _) -> not (bf_is_padding_layout fn)) fields with
+                  | Some (n, t, _) -> (n, t)
+                  | None -> fail e.at "empty union")
            in
-           write_image_init ctx bytes addr fty v)
+           (match bf_layout_parse lname with
+            | Some (w, bp, _) -> bf_image_insert ctx bytes addr fty v w bp v.at
+            | None -> write_image_init ctx bytes addr fty v))
   | _ ->
       (match ty_r with
        | Struct _ | Union _ | Array _ ->
@@ -3258,12 +4414,119 @@ let rec write_image_init ctx bytes addr ty e =
              match ty_r with
              | FloatTy 32 ->
                  (match const_float_opt ctx e with
-                  | Some f -> f32_bits_z f
+                  | Some f -> f32_bits_u32_z f
                   | None -> const_eval ctx e)
              | _ -> const_eval ctx e
            in
            let sz = ty_size ctx ty_r in
            write_le bytes addr z sz e.at)
+
+(* Location-blind structural equality, used only to dedupe
+   byte-identical duplicate definitions (amalgamated game-engine
+   sources occasionally repeat a wrapper verbatim).  Non-identical
+   duplicates still fail as duplicate definitions downstream. *)
+let rec expr_eq (a : expr) (b : expr) : bool = node_eq a.node b.node
+and node_eq (a : expr_node) (b : expr_node) : bool =
+  match a, b with
+  | IntLit (x, _, _), IntLit (y, _, _) -> x = y
+  | FloatLit x, FloatLit y -> x = y
+  | StringLit x, StringLit y -> x = y
+  | Name x, Name y -> x = y
+  | Member (x, f), Member (y, g) -> f = g && expr_eq x y
+  | Arrow (x, f), Arrow (y, g) -> f = g && expr_eq x y
+  | Index (x, i), Index (y, j) -> expr_eq x y && expr_eq i j
+  | Call (x, xs), Call (y, ys) ->
+      expr_eq x y && List.length xs = List.length ys
+      && List.for_all2 expr_eq xs ys
+  | Unary (o1, x), Unary (o2, y) -> o1 = o2 && expr_eq x y
+  | Binary (o1, x, u), Binary (o2, y, v) ->
+      o1 = o2 && expr_eq x u && expr_eq y v
+  | Ternary (x, u, w), Ternary (y, v, z) ->
+      expr_eq x y && expr_eq u v && expr_eq w z
+  | Cast (t1, x), Cast (t2, y) -> t1 = t2 && expr_eq x y
+  | Assign (o1, x, u), Assign (o2, y, v) ->
+      o1 = o2 && expr_eq x u && expr_eq y v
+  | IncDec (x, d1, p1), IncDec (y, d2, p2) ->
+      d1 = d2 && p1 = p2 && expr_eq x y
+  | SizeofTy t1, SizeofTy t2 -> t1 = t2
+  | SizeofExpr x, SizeofExpr y -> expr_eq x y
+  | InitList xs, InitList ys ->
+      List.length xs = List.length ys
+      && List.for_all2
+           (fun (f1, v1) (f2, v2) -> f1 = f2 && expr_eq v1 v2) xs ys
+  | CompoundLit (_, t1, xs), CompoundLit (_, t2, ys) ->
+      t1 = t2
+      && List.length xs = List.length ys
+      && List.for_all2
+           (fun (f1, v1) (f2, v2) -> f1 = f2 && expr_eq v1 v2) xs ys
+  | Comma (x, u), Comma (y, v) -> expr_eq x y && expr_eq u v
+  | _ -> false
+
+and stmt_eq (a : stmt) (b : stmt) : bool =
+  match a.stmt, b.stmt with
+  | Block xs, Block ys ->
+      List.length xs = List.length ys && List.for_all2 stmt_eq xs ys
+  | Decl x, Decl y -> decl_info_eq x y
+  | ExprStmt x, ExprStmt y -> opt_expr_eq x y
+  | If (c1, a1, b1), If (c2, a2, b2) ->
+      expr_eq c1 c2 && stmt_eq a1 a2 && opt_stmt_eq b1 b2
+  | While (c1, a1), While (c2, a2) -> expr_eq c1 c2 && stmt_eq a1 a2
+  | DoWhile (a1, c1), DoWhile (a2, c2) -> stmt_eq a1 a2 && expr_eq c1 c2
+  | For (i1, c1, s1, b1), For (i2, c2, s2, b2) ->
+      opt_stmt_eq i1 i2 && opt_expr_eq c1 c2 && opt_expr_eq s1 s2
+      && stmt_eq b1 b2
+  | Switch (v1, cs1), Switch (v2, cs2) ->
+      expr_eq v1 v2 && List.length cs1 = List.length cs2
+      && List.for_all2
+           (fun (l1, ss1) (l2, ss2) ->
+             opt_expr_eq l1 l2 && List.length ss1 = List.length ss2
+             && List.for_all2 stmt_eq ss1 ss2)
+           cs1 cs2
+  | Return x, Return y -> opt_expr_eq x y
+  | Break, Break -> true
+  | Continue, Continue -> true
+  | Goto x, Goto y -> x = y
+  | Label (x, a1), Label (y, a2) -> x = y && stmt_eq a1 a2
+  | _ -> false
+
+and opt_expr_eq a b =
+  match a, b with
+  | None, None -> true
+  | Some x, Some y -> expr_eq x y
+  | _ -> false
+
+and opt_stmt_eq a b =
+  match a, b with
+  | None, None -> true
+  | Some x, Some y -> stmt_eq x y
+  | _ -> false
+
+and decl_info_eq (a : decl_info) (b : decl_info) : bool =
+  a.dname = b.dname && a.dty = b.dty && a.dis_static = b.dis_static
+  && opt_expr_eq a.dinit b.dinit
+
+let fn_def_eq (a : fn_def) (b : fn_def) : bool =
+  a.fname = b.fname && a.fret = b.fret
+  && List.length a.fparams = List.length b.fparams
+  && List.for_all2 (fun (n1, t1) (n2, t2) -> n1 = n2 && t1 = t2)
+       a.fparams b.fparams
+  && opt_stmt_eq a.fbody b.fbody
+let dedupe_identical_function_defs (prog : program) : program =
+  let seen : fn_def list ref = ref [] in
+  let declarations =
+    List.filter
+      (function
+        | FunctionDecl f when Option.is_some f.fbody ->
+            if List.exists (fun g -> fn_def_eq g f) !seen then false
+            else begin
+              seen := f :: !seen;
+              true
+            end
+        | _ -> true)
+      prog.declarations
+  in
+  { prog with declarations }
+
 
 let build_pctx (prog : program) : pctx =
   let structs : (string, struct_def) Hashtbl.t = Hashtbl.create 32 in
@@ -3273,19 +4536,31 @@ let build_pctx (prog : program) : pctx =
     (fun (_, members) -> List.iter (fun (n, z) -> Hashtbl.replace enum_consts n z) members)
     prog.enums;
   let defs =
-    List.filter_map
-      (function FunctionDecl f when Option.is_some f.fbody -> Some f | _ -> None)
-      prog.declarations
+    let acc = ref [] in
+    List.iter
+      (function
+        | FunctionDecl f when Option.is_some f.fbody ->
+            if not (List.exists (fun g -> fn_def_eq g f) !acc) then
+              acc := f :: !acc
+        | _ -> ())
+      prog.declarations;
+    List.rev !acc
   in
   let fidx : (string, int) Hashtbl.t = Hashtbl.create 32 in
   let func_ret : (string, ty) Hashtbl.t = Hashtbl.create 32 in
+  let seen_defs : (string, fn_def) Hashtbl.t = Hashtbl.create 32 in
   List.iter
     (function
       | FunctionDecl f ->
           Hashtbl.replace func_ret f.fname f.fret;
           if Option.is_some f.fbody then begin
-            if Hashtbl.mem fidx f.fname then fail f.fat ("duplicate function definition " ^ f.fname);
-            Hashtbl.add fidx f.fname (Hashtbl.length fidx)
+            (match Hashtbl.find_opt seen_defs f.fname with
+             | Some prev when fn_def_eq prev f -> ()
+             | Some _ ->
+                 fail f.fat ("duplicate function definition " ^ f.fname)
+             | None ->
+                 Hashtbl.replace seen_defs f.fname f;
+                 Hashtbl.add fidx f.fname (Hashtbl.length fidx))
           end
       | _ -> ())
     prog.declarations;
@@ -3294,7 +4569,8 @@ let build_pctx (prog : program) : pctx =
   let provisional =
     { prog; structs; enum_consts; funcs = [||]; fidx; func_ret;
       globals = []; gmap = Hashtbl.create 16; externs = Hashtbl.create 16;
-      statics = Hashtbl.create 16; strings = Hashtbl.create 16;
+      statics = Hashtbl.create 16; compound_temps = Hashtbl.create 16;
+      strings = Hashtbl.create 16;
       image = Bytes.empty; heap_start = 0; max_frame = 0; max_args = 1;
       export_fns = []; doom_abi = false; stack_top = stack_top }
   in
@@ -3342,6 +4618,33 @@ let build_pctx (prog : program) : pctx =
                     end)
                   body
             | None -> ());
+           let compound_offsets : (int, int) Hashtbl.t = Hashtbl.create 8 in
+           let compound_tys : (int, ty) Hashtbl.t = Hashtbl.create 8 in
+           (match fn.fbody with
+            | Some body ->
+                walk_stmt_exprs
+                  (fun e ->
+                    let collect id ty items =
+                      if not (Hashtbl.mem compound_offsets id) then begin
+                        let ty =
+                          match resolve provisional ty with
+                          | Array (el, -1) -> Array (el, init_list_len items)
+                          | t -> t
+                        in
+                        let sz, al = size_align provisional ty in
+                        off := align_up !off al;
+                        Hashtbl.replace compound_offsets id !off;
+                        Hashtbl.replace compound_tys id ty;
+                        off := !off + sz
+                      end
+                    in
+                    match e.node with
+                    | CompoundLit (id, ty, items) -> collect id ty items
+                    | Cast (ty, { node = InitList items; _ }) ->
+                        collect (legacy_compound_id e.at) ty items
+                    | _ -> ())
+                  body
+            | None -> ());
            let pc_offset =
              match fn.fbody with
              | Some body when contains_goto_or_label body ->
@@ -3354,6 +4657,8 @@ let build_pctx (prog : program) : pctx =
              fi_frame_size = max 8 (align_up !off 8);
              fi_param_offsets = List.rev !param_offsets_rev;
              fi_decl_offsets = decl_offsets; fi_decl_tys = decl_tys;
+             fi_compound_offsets = compound_offsets;
+             fi_compound_tys = compound_tys;
              fi_pc_offset = pc_offset })
          defs)
   in
@@ -3416,6 +4721,45 @@ let build_pctx (prog : program) : pctx =
       | Some k -> Hashtbl.replace statics k g.gi_addr
       | None -> ())
     globals_with_addrs;
+  (* file-scope compound literals (address-taken in global
+     initializers): image-backed temps initialized below.  Direct
+     aggregate global initializers write into their own storage and
+     do not need the temp, but allocating it uniformly is harmless
+     and keeps [&]compound constant evaluation simple. *)
+  let compound_temps : (int, int * ty) Hashtbl.t = Hashtbl.create 8 in
+  let compound_temp_inits : (int * ty * (string option * expr) list * Loc.t) list ref =
+    ref []
+  in
+  List.iter
+    (fun g ->
+      Option.iter
+        (fun init ->
+          walk_expr
+            (fun e ->
+              let collect id ty items =
+                if not (Hashtbl.mem compound_temps id) then begin
+                  let ty =
+                    match resolve provisional ty with
+                    | Array (el, -1) -> Array (el, init_list_len items)
+                    | t -> t
+                  in
+                  let al = ty_align provisional ty in
+                  offset := align_up !offset al;
+                  let addr = !offset in
+                  offset := addr + ty_size provisional ty;
+                  data_end := max !data_end !offset;
+                  Hashtbl.replace compound_temps id (addr, ty);
+                  compound_temp_inits := (addr, ty, items, e.at) :: !compound_temp_inits
+                end
+              in
+              match e.node with
+              | CompoundLit (id, ty, items) -> collect id ty items
+              | Cast (ty, { node = InitList items; _ }) ->
+                  collect (legacy_compound_id e.at) ty items
+              | _ -> ())
+            init)
+        g.gi_init)
+    globals;
   (* string literals in scan order *)
   let strings : (string, int) Hashtbl.t = Hashtbl.create 32 in
   let alloc_string s =
@@ -3461,11 +4805,15 @@ let build_pctx (prog : program) : pctx =
   in
   let ctx0 =
     { prog; structs; enum_consts; funcs; fidx; func_ret; globals; gmap;
-      externs; statics; strings; image = Bytes.empty; heap_start;
+      externs; statics; compound_temps; strings; image = Bytes.empty; heap_start;
       max_frame; max_args = !max_args; export_fns;
       doom_abi; stack_top = host_stack_top }
   in
   let image = Bytes.make image_len '\x00' in
+  List.iter
+    (fun (addr, ty, items, at) ->
+      write_image_init ctx0 image addr ty { node = InitList items; at })
+    !compound_temp_inits;
   List.iter
     (fun g ->
       (match g.gi_init with
@@ -3680,8 +5028,8 @@ let build_program_term pctx =
   U.mk_program ~version:(1, 1, 0)
     (U.Apply (U.Lambda (table_name, with_image), build_tree fn_terms))
 
-let parse_source ~filename ?include_dirs source =
-  Uplc_c_v2_parse.parse ~filename ?include_dirs source
+let parse_source ~filename ?include_dirs ?tu_prefix source =
+  Uplc_c_v2_parse.parse ~filename ?include_dirs ?tu_prefix source
 
 let compile_program ?config prog0 =
   let config =
@@ -3696,6 +5044,7 @@ let compile_program ?config prog0 =
   in
   fresh_counter := 0;
   try
+    let prog0 = dedupe_identical_function_defs prog0 in
     let prog =
       try Uplc_c_v2_opt.optimize_program prog0 with _ -> prog0
     in
