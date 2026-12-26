@@ -35,7 +35,7 @@ type state = {
 }
 
 let parse_stmt_fwd : (state -> stmt) ref = ref (fun _ -> failwith "uplcxx internal: statement parser not bound")
-let parse_class_body_fwd : (state -> string -> bool -> field list * funcdef list * tdecl list) ref =
+let parse_class_body_fwd : (state -> string -> bool -> field list * funcdef list * tdecl list * qname list) ref =
   ref (fun _ _ _ -> failwith "uplcxx internal: class parser not bound")
 
 let fail ?(code = "UPLCXX-E3001") at message =
@@ -125,6 +125,9 @@ let builtin_types =
     ("long long", TyInt (64, true)); ("unsigned long long", TyInt (64, false));
     ("float", TyFloat 32); ("double", TyFloat 64);
     ("__builtin_va_list", TyPtr TyVoid);
+    (* compiler-provided size types (native mode has no predefined
+       macros; clang++ -E defines these in --cpp mode) *)
+    ("__SIZE_TYPE__", TyInt (32, false)); ("__PTRDIFF_TYPE__", TyInt (32, true));
     ("int8_t", TyInt (8, true)); ("uint8_t", TyInt (8, false));
     ("int16_t", TyInt (16, true)); ("uint16_t", TyInt (16, false));
     ("int32_t", TyInt (32, true)); ("uint32_t", TyInt (32, false));
@@ -502,6 +505,33 @@ and parse_primary s =
              parse_postfix s (mk token.at (EQual ((name, args) :: rest)))
            end else raise (Parse_error (D.error ~code:"UPLCXX-E3001" ~message:"not template expr" ~primary:token.at ~origin:D.Parser ~language_id:"uplcxx" ()))
          with Parse_error _ -> s.pos <- saved; mk token.at (EName name))
+      end else if List.mem name [ "void"; "bool"; "_Bool"; "char"; "short"; "int"; "long";
+                                  "float"; "double"; "signed"; "unsigned"; "wchar_t";
+                                  "char16_t"; "char32_t"; "char8_t" ]
+        && (let rec scan k =
+              match kind_at s k with
+              | L.Id ("signed" | "unsigned" | "long" | "short" | "char" | "int") -> scan (k + 1)
+              | L.Id "double" -> (match kind_at s (k + 1) with L.Symbol ("(" | "{") -> true | _ -> scan (k + 1))
+              | L.Symbol ("(" | "{") -> true
+              | _ -> false in scan 0) then begin
+        (* functional cast / value-initialization to a builtin type:
+           T(expr), T(), T{...} for int/long/unsigned long/bool/... *)
+        let saved = s.pos - 1 in
+        (try
+           s.pos <- saved;
+           let ty = parse_basetype s in
+           ignore (collect_quals s);
+           if accept s "(" then begin
+             let rec args acc =
+               if accept s ")" then List.rev acc
+               else begin let a = parse_assign_expr s 0 in if accept s "," then args (a :: acc) else (expect s ")"; List.rev (a :: acc)) end in
+             let items = args [] in
+             parse_postfix s (mk token.at (EConstruct (ty, items)))
+           end else if is s "{" then begin
+             let items = parse_brace_expr_list s in
+             parse_postfix s (mk token.at (EConstruct (ty, items)))
+           end else raise (Parse_error (D.error ~code:"UPLCXX-E3001" ~message:"not builtin functional cast" ~primary:token.at ~origin:D.Parser ~language_id:"uplcxx" ()))
+         with Parse_error _ -> s.pos <- saved; mk token.at (EName name))
       end else if is_type_name s name && (is s "(" || is s "{") then begin
         (* function-style construction T(args) / T{args} *)
         let saved = s.pos in
@@ -814,7 +844,7 @@ and parse_basetype s =
           let parse_inline_body cname cqual =
             let saved_struct = s.class_is_struct and saved_union = s.class_is_union in
             s.class_is_struct <- not is_union_kw; s.class_is_union <- is_union_kw;
-            let (flds, mths, nst) = !parse_class_body_fwd s cname (kw <> "class") in
+            let (flds, mths, nst, frds) = !parse_class_body_fwd s cname (kw <> "class") in
             s.class_is_struct <- saved_struct; s.class_is_union <- saved_union;
             let flds = List.rev flds and mths = List.rev mths and nst = List.rev nst in
             (* anonymous union/struct members take the access of the member
@@ -828,7 +858,7 @@ and parse_basetype s =
             Hashtbl.replace s.class_names (String.concat "::" (List.map fst cqual)) ();
             Hashtbl.replace s.class_names cname ();
             let cd = { cname; cqual; cfields = flds; cmethods = mths;
-                       cbases = []; cnested = nst;
+                       cbases = []; cnested = nst; cfriends = frds;
                        c_is_struct = not is_union_kw; c_is_union = is_union_kw;
                        ctu = s.tu; cat = start } in
             s.pending_classes <- cd :: s.pending_classes;
@@ -836,7 +866,9 @@ and parse_basetype s =
           if is s "{" then begin
             (* anonymous struct/union definition in type position *)
             s.anon_ctr <- s.anon_ctr + 1;
-            let synth = "__anon" ^ string_of_int s.anon_ctr in
+            (* TU-qualified synthetic names: bare __anonN counters
+               collide across TUs in the merged registry (ra_gap_29) *)
+            let synth = "__anon" ^ string_of_int (s.tu + 1) ^ "_" ^ string_of_int s.anon_ctr in
             let cqual : qname = (List.map (fun n -> (n, [])) !(s.ns_stack)) @ [ (synth, []) ] in
             parse_inline_body synth cqual
           end else begin
@@ -844,7 +876,7 @@ and parse_basetype s =
             if is s "{" then begin
               if q = [] then begin
                 s.anon_ctr <- s.anon_ctr + 1;
-                let synth = "__anon" ^ string_of_int s.anon_ctr in
+                let synth = "__anon" ^ string_of_int (s.tu + 1) ^ "_" ^ string_of_int s.anon_ctr in
                 let cqual : qname = (List.map (fun n -> (n, [])) !(s.ns_stack)) @ [ (synth, []) ] in
                 parse_inline_body synth cqual
               end else parse_inline_body (last_segment q) q
@@ -858,7 +890,7 @@ and parse_basetype s =
                   Hashtbl.replace s.class_names joined ();
                   Hashtbl.replace s.class_names (last_segment q) ();
                   let cd = { cname = last_segment q; cqual = q; cfields = []; cmethods = [];
-                             cbases = []; cnested = []; c_is_struct = not is_union_kw;
+                             cbases = []; cnested = []; cfriends = []; c_is_struct = not is_union_kw;
                              c_is_union = is_union_kw; ctu = s.tu; cat = start } in
                   s.pending_classes <- cd :: s.pending_classes
                 end
@@ -894,7 +926,7 @@ and parse_basetype s =
               end in
             iloop ();
             let ename =
-              if ename0 = "" then begin s.anon_ctr <- s.anon_ctr + 1; "__anon" ^ string_of_int s.anon_ctr end
+              if ename0 = "" then begin s.anon_ctr <- s.anon_ctr + 1; "__anon" ^ string_of_int (s.tu + 1) ^ "_" ^ string_of_int s.anon_ctr end
               else ename0 in
             let equal : qname =
               if ename0 = "" then (List.map (fun n -> (n, [])) !(s.ns_stack)) @ [ (ename, []) ] else q in
@@ -1385,7 +1417,7 @@ and parse_stmt s =
       let ed =
         if ed0.ename = "" then begin
           s.anon_ctr <- s.anon_ctr + 1;
-          let synth = "__anon" ^ string_of_int s.anon_ctr in
+          let synth = "__anon" ^ string_of_int (s.tu + 1) ^ "_" ^ string_of_int s.anon_ctr in
           Hashtbl.replace s.enum_names synth ();
           { ed0 with ename = synth;
                      equal = (List.map (fun n -> (n, [])) !(s.ns_stack)) @ [ (synth, []) ] }
@@ -1569,6 +1601,7 @@ and parse_class_body s classname is_struct =
   let fields = ref [] in
   let methods = ref [] in
   let nested = ref [] in
+  let friends = ref ([] : qname list) in
   let access = ref (if is_struct then `Public else `Private) in
   let class_qual : qname = (match !(s.ns_stack) with [] -> [ (classname, []) ] | ns -> List.map (fun n -> (n, [])) ns @ [ (classname, []) ]) in
   let class_tparams = s.tparam_scopes in
@@ -1588,9 +1621,8 @@ and parse_class_body s classname is_struct =
       let _friend_at = at s in
       if is_id_tok s "class" || is_id_tok s "struct" || is_id_tok s "union" then begin
         ignore (take s);
-        ignore (accept s "::");
-        ignore ((match (peek s).L.kind with L.Id _ -> fst (identifier s) | _ -> ""));
-        if accept s "<" then begin ignore (parse_template_args_after_lt s); expect_gt s end;
+        let fq = parse_tag_qname s in
+        if fq <> [] then friends := fq :: !friends;
         expect s ";"
       end else if is s "{" then begin
         ignore (take s); skip_balanced s "{" "}"
@@ -1619,6 +1651,7 @@ and parse_class_body s classname is_struct =
                 s.last_fn_consumed_semi <- true;
                 (* friend functions are free functions (no this), even
                    when defined inside a class body *)
+                fd.fflags.fl_friend_of <- Some (qual_string class_qual);
                 let fd = { fd with fclass = None } in
                 (if ftps = [] then nested := TFunc fd :: !nested
                  else nested := TTemplateFunc (ftps, fd) :: !nested)
@@ -1697,7 +1730,7 @@ and parse_class_body s classname is_struct =
       loop ()
     end in
   loop ();
-  (!fields, !methods, !nested)
+  (!fields, !methods, !nested, !friends)
 
 and parse_member s ~classname ~class_qual ~access ~fields ~methods =
   let start = at s in
@@ -2165,7 +2198,7 @@ and parse_class_decl_rest s ~template_params =
   while accept s "final" do () done;
   skip_attributes s;
   let cname = match cname_opt with Some n -> n | None ->
-    s.anon_ctr <- s.anon_ctr + 1; "__anon" ^ string_of_int s.anon_ctr in
+    s.anon_ctr <- s.anon_ctr + 1; "__anon" ^ string_of_int (s.tu + 1) ^ "_" ^ string_of_int s.anon_ctr in
   let cqual : qname = (List.map (fun n -> (n, [])) !(s.ns_stack)) @ [ (cname, []) ] in
   Hashtbl.replace s.class_names (qualified_key_of_qname cqual) ();
   Hashtbl.replace s.class_names cname ();
@@ -2175,9 +2208,9 @@ and parse_class_decl_rest s ~template_params =
   if is s "{" then begin
     let is_struct = my_is_struct in
     (* union members default to public access, like struct members *)
-    let (fields, methods, nested) = parse_class_body s cname (is_struct || my_is_union) in
+    let (fields, methods, nested, friends) = parse_class_body s cname (is_struct || my_is_union) in
     let cd = { cname; cqual; cfields = List.rev fields; cmethods = List.rev methods;
-               cbases = !bases; cnested = List.rev nested; c_is_struct = is_struct;
+               cbases = !bases; cnested = List.rev nested; cfriends = friends; c_is_struct = is_struct;
                c_is_union = my_is_union;
                ctu = s.tu; cat = start } in
     (* optional declarators:  class X {..} var1, *p; *)
@@ -2192,7 +2225,7 @@ and parse_class_decl_rest s ~template_params =
   end else begin
     expect s ";";
     let cd = { cname; cqual; cfields = []; cmethods = []; cbases = [];
-               cnested = []; c_is_struct = my_is_struct; c_is_union = my_is_union; ctu = s.tu; cat = start } in
+               cnested = []; cfriends = []; c_is_struct = my_is_struct; c_is_union = my_is_union; ctu = s.tu; cat = start } in
     if template_params = [] then TClass cd else TTemplateClass (template_params, cd)
   end
 
@@ -2273,7 +2306,7 @@ and parse_top_decl s =
       seg_loop ();
       let segs = List.rev !segs in
       let is_anon = segs = [] in
-      let anon_name = if is_anon then begin s.anon_ctr <- s.anon_ctr + 1; "__anon" ^ string_of_int s.anon_ctr end else "" in
+      let anon_name = if is_anon then begin s.anon_ctr <- s.anon_ctr + 1; "__anon" ^ string_of_int (s.tu + 1) ^ "_" ^ string_of_int s.anon_ctr end else "" in
       let push_segs = if is_anon then [ anon_name ] else segs in
       let old_ns = !(s.ns_stack) in
       s.ns_stack := old_ns @ push_segs;

@@ -11,6 +11,12 @@ module D = Cabol_backend.Diagnostic
 
 exception Lower_error of D.t
 
+let timing_enabled = Sys.getenv_opt "UPLCXX_TIMING" <> None
+let timing_log msg =
+  if timing_enabled then begin
+    Printf.eprintf "[uplcxx-timing] %s\n%!" msg
+  end
+
 let fail code at message =
   raise (Lower_error (D.error ~code ~message ~primary:at ~origin:D.Lowering ~language_id:"uplcxx" ()))
 
@@ -179,6 +185,8 @@ type state = {
   diagnostics : D.t list ref;
   exports : string list;
   mutable init_done_name : string;
+  construct_active : (string, unit) Hashtbl.t; (* (target,arg-tys) being materialized; cycle guard *)
+  mutable const_class_hint : string option; (* class being built; resolves in-class const members in array bounds *)
 }
 
 let new_state exports =
@@ -197,7 +205,8 @@ let new_state exports =
     lambda_cache = Hashtbl.create 32; lambda_fnptr = Hashtbl.create 16;
     lambda_captures = Hashtbl.create 32; local_statics = ref [];
     globals_by_short_tu = Hashtbl.create 64; cur_tu = 0;
-    diagnostics = ref []; exports; init_done_name = "__uplcxx_globals_done" }
+    diagnostics = ref []; exports; init_done_name = "__uplcxx_globals_done";
+    construct_active = Hashtbl.create 16; const_class_hint = None }
 
 let dummy_loc : loc = { D.filename = "<subst>"; line_start = 1; line_end = 1; col_start = 1; col_end = 1 }
 
@@ -940,7 +949,12 @@ let rec get_class (st : state) (mangled : string) : class_c =
           cl_polymorphic = false; cl_vtable = []; cl_is_union = cd.c_is_union;
           cl_cd = cd; cl_subst = sub } in
       Hashtbl.replace st.classes mangled placeholder;
-      let c = build_class st mangled cd sub in
+      let prev_hint = st.const_class_hint in
+      st.const_class_hint <- Some mangled;
+      let c =
+        (try build_class st mangled cd sub
+         with exn -> st.const_class_hint <- prev_hint; raise exn) in
+      st.const_class_hint <- prev_hint;
       Hashtbl.replace st.classes mangled c;
       c
 
@@ -967,7 +981,14 @@ and build_class st mangled cd sub =
            | TyConst t -> TyConst (complete t)
            | t -> t in
          complete f.fld_ty)
-      else f.fld_ty in
+      else
+        (* trailing flexible array member ([int32_t Offsets[];]):
+           zero elements of storage *)
+        (let rec complete_flex = function
+           | TyArray (t, None) -> TyArray (complete_flex t, Some { e = EInt (Z.zero, ""); at = f.fld_at })
+           | TyConst t -> TyConst (complete_flex t)
+           | t -> t in
+         complete_flex f.fld_ty) in
     let rt = resolve_ty st sub f.fld_at (subst_ty sub fld_ty) in
     { cf_name = f.fld_name; cf_ty = rt; cf_is_ref = (match f.fld_ty with TyRef _ | TyConst (TyRef _) -> true | _ -> false);
       cf_init = (match f.fld_init with Some e -> Some (subst_expr sub e) | None -> None);
@@ -1342,7 +1363,38 @@ and eval_const (st : state) (env : (string * cval) list ref) (this_obj : cval op
                      (match find_field st cm name with
                       | Some _ -> raise Const_fail
                       | None -> eval_const_name_global st name))
-            | _ -> eval_const_name_global st name))
+            | _ ->
+                (* in-class const integral member used as an array bound
+                   (e.g. [int P[(int)ROUNDS + 2]]) while its own class is
+                   being built: resolve via the class under construction *)
+                let hint_val =
+                  (match st.const_class_hint with
+                   | None -> None
+                   | Some cm ->
+                       (match Hashtbl.find_opt st.class_srcs cm with
+                        | None -> None
+                        | Some (cd, sub, _) ->
+                            (match List.find_opt (fun f -> f.fld_name = name && f.fld_const) cd.cfields with
+                             | Some f ->
+                                 (match f.fld_init with
+                                  | Some e ->
+                                      let key = "hint:" ^ cm ^ ":" ^ name in
+                                      if Hashtbl.mem st.const_active key then None
+                                      else begin
+                                        Hashtbl.replace st.const_active key ();
+                                        (try
+                                           let v = eval_const st env None (subst_expr sub e) in
+                                           Hashtbl.remove st.const_active key;
+                                           Some v
+                                         with Const_fail ->
+                                           Hashtbl.remove st.const_active key;
+                                           None)
+                                      end
+                                  | None -> None)
+                             | None -> None))) in
+                (match hint_val with
+                 | Some v -> v
+                 | None -> eval_const_name_global st name)))
   | EQual q -> eval_const_qual st env this_obj q
   | EField (base, fname, _arrow) ->
       let bv = eval_const st env this_obj base in
@@ -1619,6 +1671,16 @@ and eval_const_call st env this_obj callee args =
             | None -> raise Const_fail)
        | _ -> raise Const_fail)
   | EName fname ->
+      (match fname, argvals with
+       | ("__builtin_bswap16" | "__builtin_bswap32" | "__builtin_bswap64"), [ CVInt z ] ->
+           let bits = if fname = "__builtin_bswap16" then 16 else if fname = "__builtin_bswap64" then 64 else 32 in
+           let mask = Z.sub (Z.shift_left Z.one bits) Z.one in
+           let v = Z.logand z mask in
+           let rec rev i acc =
+             if i >= bits / 8 then acc
+             else rev (i + 1) (Z.logor acc (Z.shift_left (Z.logand (Z.shift_right v (8 * i)) (Z.of_int 0xff)) (bits - 8 - 8 * i))) in
+           CVInt (rev 0 Z.zero)
+       | _ ->
       (match this_obj with
        | Some (CVObj (cm, _)) ->
            (match List.find_opt (fun m -> m.cm_fd.fname = fname) (find_method st cm fname |> List.map fst) with
@@ -1626,7 +1688,7 @@ and eval_const_call st env this_obj callee args =
                 if m.cm_fd.fflags.fl_static then call_const_method st m (CVInt Z.zero) argvals
                 else call_const_method st m (Option.get this_obj) argvals
             | None -> call_const_free st fname argvals)
-       | _ -> call_const_free st fname argvals)
+       | _ -> call_const_free st fname argvals))
   | EQual q ->
       let fname = last_segment q in
       let owner_names = sub_list (List.map fst q) 0 (List.length (List.map fst q) - 1) in
@@ -1900,6 +1962,7 @@ type ctx = {
   decl_depths : (string, int) Hashtbl.t;
   this_override : (string * rty) option;
   fn_key : string; (* mangled enclosing function; keys local statics *)
+  friend_of : string option; (* qual_string of class granting friendship to this fn *)
 }
 
 let fresh_tmp ctx prefix =
@@ -2260,13 +2323,40 @@ let builtin_c_funcs =
     ("strncmp", "int", [ RVoid ]); ("strcpy", "char*", [ RVoid ]);
     ("strncpy", "char*", [ RVoid ]); ("strchr", "char*", [ RVoid ]);
     ("abs", "int", [ RVoid ]); ("labs", "long", [ RVoid ]); ("llabs", "long", [ RVoid ]);
-    ("abort", "void", [ RVoid ]) ]
+    ("abort", "void", [ RVoid ]);
+    (* declared-only CRT/Watcom string helpers implemented in the
+       generated-C prelude; a user definition in the TU set wins *)
+    ("stricmp", "int", [ RVoid ]); ("_stricmp", "int", [ RVoid ]);
+    ("strcasecmp", "int", [ RVoid ]);
+    ("strncasecmp", "int", [ RVoid ]); ("_strnicmp", "int", [ RVoid ]);
+    ("strdup", "char*", [ RVoid ]) ]
 
 let is_builtin_c name = List.exists (fun (n, _, _) -> n = name) builtin_c_funcs
 
 (* ---------- overload scoring ---------- *)
 
-let rec score_arg (ctx : ctx) (arg : rty) (param : rty) (is_ref : bool) : int =
+(* Converting-constructor scoring recurses over (arg -> param) pairs;
+   mutual ctor conversions between classes (A(B), B(A)) otherwise loop
+   forever. [visited] cuts cycles (a repeated pair scores 100, i.e. no
+   viable conversion through that path) and [cache] memoizes across the
+   candidates of one overload pick. *)
+let score_key (arg : rty) (param : rty) (is_ref : bool) : string =
+  rty_to_string arg ^ "!" ^ (if is_ref then "r" else "v") ^ "->" ^ rty_to_string param
+
+let rec score_arg_go (cache : (string, int) Hashtbl.t) (visited : string list)
+    (ctx : ctx) (arg : rty) (param : rty) (is_ref : bool) : int =
+  let key = score_key arg param is_ref in
+  match Hashtbl.find_opt cache key with
+  | Some s -> s
+  | None ->
+    if List.mem key visited then 100 else begin
+      let result = score_arg_compute cache (key :: visited) ctx arg param is_ref in
+      Hashtbl.replace cache key result;
+      result
+    end
+
+and score_arg_compute (cache : (string, int) Hashtbl.t) (visited : string list)
+    (ctx : ctx) (arg : rty) (param : rty) (is_ref : bool) : int =
   let st = ctx.st in
   let eff_arg = if is_ref then RPtr arg else arg in
   if eff_arg = param then 0
@@ -2275,7 +2365,11 @@ let rec score_arg (ctx : ctx) (arg : rty) (param : rty) (is_ref : bool) : int =
     | RPtr at, RPtr pt ->
         (match class_of_rty at, class_of_rty pt with
          | Some ac, Some pc -> if is_base_of st ac pc then 1 else 100
-         | _ -> if at = pt then 0 else 2)
+         | None, Some pc ->
+             (* reference-to-class parameter from a non-class argument:
+                viable only via a converting constructor of [pc] *)
+             score_arg_go cache visited ctx at (RStruct pc) false
+         | _, _ -> if at = pt then 0 else 2)
     | RStruct am, RStruct pm -> if is_base_of st am pm then 1 else 100
     | RStruct am, RUnion pm -> if is_base_of st am pm then 1 else 100
     | RUnion am, RUnion pm -> if is_base_of st am pm then 1 else 100
@@ -2308,7 +2402,7 @@ let rec score_arg (ctx : ctx) (arg : rty) (param : rty) (is_ref : bool) : int =
              let ctors = find_ctor st pm in
              if List.exists (fun m ->
                match m.cm_params with
-               | [ (_, pt, _, _) ] -> score_arg ctx arg pt false < 100
+               | [ (_, pt, _, _) ] -> score_arg_go cache visited ctx arg pt false < 100
                | _ -> false) ctors then 3 else 100
          | _ ->
              if find_conversion_op st am0 param <> None then 3 else 100)
@@ -2318,9 +2412,12 @@ let rec score_arg (ctx : ctx) (arg : rty) (param : rty) (is_ref : bool) : int =
         let ctors = find_ctor st pm in
         if List.exists (fun m ->
           match m.cm_params with
-          | [ (_, pt, _, _) ] -> score_arg ctx arg pt false < 100
+          | [ (_, pt, _, _) ] -> score_arg_go cache visited ctx arg pt false < 100
           | _ -> false) ctors then 3 else 100
     | _ -> 100
+
+let score_arg (ctx : ctx) (arg : rty) (param : rty) (is_ref : bool) : int =
+  score_arg_go (Hashtbl.create 32) [] ctx arg param is_ref
 
 let cand_required fc = List.length (List.filter (fun (_, _, _, d) -> d = None) fc.fc_params)
 let cand_total fc = List.length fc.fc_params
@@ -2336,11 +2433,12 @@ let pick_overload (ctx : ctx) (at : loc) (cands : fn_cand list) (arg_tys : rty l
     List.filter (fun fc ->
       let n = List.length arg_tys in
       n >= cand_required fc && (fc.fc_variadic || n <= cand_total fc)) cands in
+  let score_cache = Hashtbl.create 128 in
   let scored =
     List.map (fun fc ->
       let total =
         List.fold_left (fun acc (aty, (_, pt, is_ref, _)) ->
-          let s = score_arg ctx aty pt is_ref in
+          let s = score_arg_go score_cache [] ctx aty pt is_ref in
           if s >= 100 then 1000 else acc + s) 0 (zip_short arg_tys fc.fc_params) in
       (total, fc)) viable in
   let scored = List.filter (fun (s, _) -> s < 1000) scored in
@@ -2498,6 +2596,11 @@ type call_target =
   | TBuiltinCall of string
 
 let builtin_ret name =
+  match name with
+  | "__builtin_bswap16" -> RInt (16, false)
+  | "__builtin_bswap32" -> RInt (32, false)
+  | "__builtin_bswap64" -> RInt (64, false)
+  | _ ->
   match List.find_opt (fun (n, _, _) -> n = name) builtin_c_funcs with
   | Some (_, r, _) ->
       (match r with
@@ -2542,7 +2645,8 @@ let resolve_call (ctx : ctx) (at : loc) (callee : expr) (args : expr list) : cal
     | _ -> false in
   let va_builtin =
     match callee.e with
-    | EName ("__builtin_va_start" | "__builtin_va_end" | "__builtin_va_arg" as n) -> Some n
+    | EName ("__builtin_va_start" | "__builtin_va_end" | "__builtin_va_arg"
+             | "__builtin_bswap16" | "__builtin_bswap32" | "__builtin_bswap64" as n) -> Some n
     | _ -> None in
   (match va_builtin with
    | Some n -> TBuiltinCall n
@@ -3717,14 +3821,46 @@ and convert_arg (ctx : ctx) (param_ty : rty) (is_ref : bool) (e : expr) : string
   end
 
 and check_access (ctx : ctx) (at : loc) (owner : string) (access : [ `Public | `Private | `Protected ]) (what : string) : unit =
+  let st = ctx.st in
+  (* friend class: the enclosing class of the current method is named
+     in [owner]'s [friend class X;] declarations *)
+  let friend_class () =
+    match ctx.cur_class with
+    | None -> false
+    | Some cm ->
+        if cm = owner then false else
+        (try
+           let oc = get_class st owner in
+           let cur = get_class st cm in
+           List.exists (fun fq ->
+             qual_key fq = qual_key cur.cl_cd.cqual
+             || sanitize (qual_string fq) = cm
+             || (List.length fq = 1 && fst (List.hd fq) = cur.cl_short)) oc.cl_cd.cfriends
+         with _ -> false) in
+  (* friend function: this free function was declared [friend] in owner *)
+  let friend_fn () =
+    match ctx.friend_of with
+    | None -> false
+    | Some fq ->
+        (try
+           let oc = get_class st owner in
+           qual_string oc.cl_cd.cqual = fq || sanitize fq = owner
+         with _ -> false) in
   match access with
   | `Public -> ()
   | `Private ->
-      if ctx.cur_class <> Some owner then
+      if ctx.cur_class <> Some owner && not (friend_class ()) && not (friend_fn ()) then begin
+        if timing_enabled then
+          Printf.eprintf "[uplcxx-timing] access denied: cur=%s owner=%s friends=%s friend_of=%s\n%!"
+            (Option.value ~default:"<none>" ctx.cur_class) owner
+            (try String.concat "," (List.map qual_string (get_class st owner).cl_cd.cfriends) with _ -> "?")
+            (Option.value ~default:"<none>" ctx.friend_of);
         fail "UPLCXX-E4300" at ("private member '" ^ what ^ "' accessed from outside class " ^ owner)
+      end
   | `Protected ->
       (match ctx.cur_class with
        | Some cm when cm = owner || is_base_of ctx.st cm owner -> ()
+       | _ when friend_class () || friend_fn () -> ()
        | _ -> fail "UPLCXX-E4301" at ("protected member '" ^ what ^ "' accessed outside derived class of " ^ owner))
 
 and lower_call_text (ctx : ctx) (at : loc) (c : fn_cand) (this_expr : expr option) (args : expr list) : string =
@@ -3793,7 +3929,32 @@ and lower_call (ctx : ctx) (e : expr) : string =
               let target = resolve_call ctx e.at callee args in
               (match target with
                | TBuiltinCall name ->
-                   if name = "__builtin_va_arg" then begin
+                   if String.starts_with ~prefix:"__builtin_bswap" name then begin
+                     (* exact unsigned byte swap at 16/32/64 bits: cast
+                        to the unsigned width first (truncation/masking),
+                        then OR the reversed bytes *)
+                     let bits =
+                       match name with
+                       | "__builtin_bswap16" -> 16
+                       | "__builtin_bswap64" -> 64
+                       | _ -> 32 in
+                     let ut = "uint" ^ string_of_int bits ^ "_t" in
+                     (match args with
+                      | [ a ] ->
+                          let av = materialize ctx a in
+                          let x = "((" ^ ut ^ ")(" ^ av ^ "))" in
+                          let byte i =
+                            let sh = string_of_int (8 * i) in
+                            let dsh = string_of_int (bits - 8 - 8 * i) in
+                            "(((" ^ x ^ " >> " ^ sh ^ ") & 0xffu) << " ^ dsh ^ ")" in
+                          let rec bytes i acc =
+                            if i >= bits / 8 then acc else bytes (i + 1) (acc ^ " | " ^ byte i) in
+                          (match bits / 8 with
+                           | 0 -> "0"
+                           | 1 -> "((" ^ ut ^ ")(" ^ byte 0 ^ "))"
+                           | _ -> "((" ^ ut ^ ")(" ^ byte 0 ^ bytes 1 "" ^ "))")
+                      | _ -> fail "UPLCXX-E4071" e.at (name ^ " requires exactly one argument"))
+                   end else if name = "__builtin_va_arg" then begin
                      (match args with
                       | [ ap; { e = ECast (_, ty, _); _ } ] ->
                           let (ty', _) = strip_ref_ty ty in
@@ -3804,7 +3965,13 @@ and lower_call (ctx : ctx) (e : expr) : string =
                       | _ -> fail "UPLCXX-E4071" e.at "__builtin_va_arg requires (ap, type)")
                    end else begin
                      let arg_texts = List.map (expr_val ctx) args in
-                     name ^ "(" ^ String.concat ", " arg_texts ^ ")"
+                     let emit_name =
+                       match name with
+                       | "stricmp" | "_stricmp" | "strcasecmp" -> "__uplcxx_stricmp"
+                       | "strncasecmp" | "_strnicmp" -> "__uplcxx_strncasecmp"
+                       | "strdup" -> "__uplcxx_strdup"
+                       | _ -> name in
+                     emit_name ^ "(" ^ String.concat ", " arg_texts ^ ")"
                    end
                | TCall (c, this_expr, virt_flag) ->
                    let _ = virt_flag in
@@ -4052,6 +4219,29 @@ and materialize_construct (ctx : ctx) (at : loc) (ty : ty) (args : expr list) : 
   let st = ctx.st in
   let (ty', _) = strip_ref_ty ty in
   let rt = resolve_ty st ctx.cur_subst at ty' in
+  (* Cycle guard: mutual converting constructors (A(B), B(A)) must
+     fail crisply instead of recursing through convert_arg forever. *)
+  let guard_key =
+    rty_to_string rt ^ "(" ^ String.concat "," (List.map (fun a ->
+      rty_to_string (try !typeof_fwd ctx a with _ -> RInt (32, true))) args) ^ ")" in
+  if args <> [] && Hashtbl.mem st.construct_active guard_key then
+    fail "UPLCXX-E4096" at ("cyclic converting constructor for " ^ rty_to_string rt)
+  else begin
+    if args <> [] then Hashtbl.replace st.construct_active guard_key ();
+    (try
+       materialize_construct_body ctx at rt args
+     with exn ->
+       Hashtbl.remove st.construct_active guard_key;
+       raise exn)
+  end
+
+and materialize_construct_body (ctx : ctx) (at : loc) (rt : rty) (args : expr list) : string * rty =
+  let st = ctx.st in
+  let guard_key =
+    rty_to_string rt ^ "(" ^ String.concat "," (List.map (fun a ->
+      rty_to_string (try !typeof_fwd ctx a with _ -> RInt (32, true))) args) ^ ")" in
+  Fun.protect ~finally:(fun () -> Hashtbl.remove st.construct_active guard_key)
+    (fun () ->
   (match rt with
    | RStruct cm | RUnion cm ->
        let tmp = fresh_tmp ctx "__tmp" in
@@ -4073,7 +4263,7 @@ and materialize_construct (ctx : ctx) (at : loc) (ty : ty) (args : expr list) : 
         | [] -> emit_pre ctx (tmp ^ " = 0;")
         | [ a ] -> emit_pre ctx (tmp ^ " = " ^ expr_val ctx a ^ ";")
         | _ -> emit_pre ctx (tmp ^ " = " ^ expr_val ctx (List.hd args) ^ ";"));
-       (tmp, rt))
+       (tmp, rt)))
 
 and construct_into_text (ctx : ctx) (addr : string) (cm : string) (mode : construct_mode) : string =
   let st = ctx.st in
@@ -4249,7 +4439,37 @@ let rec lower_new (ctx : ctx) (nw : new_info) (at : loc) : string =
   match nw.nw_count with
   | Some cnt ->
       (match placement with
-       | Some _ -> fail "UPLCXX-E4110" at "placement array new is unsupported"
+       | Some pl ->
+           (* placement array new: default-construct each element at
+              buf + i * sizeof(T) for i in 0..n-1 and return the buffer
+              pointer cast to T-star *)
+           let nvar = fresh_tmp ctx "__uplcxx_n" in
+           let pvar = fresh_tmp ctx "__uplcxx_placearr" in
+           emit_pre ctx ("uint32_t " ^ nvar ^ " = " ^ expr_val ctx cnt ^ ";");
+           let pv = expr_val ctx pl in
+           let pv =
+             (match class_of_rty elem_rt with
+              | Some cm ->
+                  (match class_op_new_for st cm 2 with
+                   | Some m -> m.cm_mangled ^ "(((" ^ nvar ^ ") * " ^ string_of_int (lp64_size_of st elem_rt) ^ "), " ^ pv ^ ")"
+                   | None -> pv)
+              | None -> pv) in
+           emit_pre ctx (ctype_decl_of st (RPtr elem_rt) pvar ^ " = (" ^ ctype_of st (RPtr elem_rt) ^ ")(" ^ pv ^ ");");
+           (match class_of_rty elem_rt with
+            | Some cm ->
+                (match nw.nw_args with
+                 | Some (_ :: _) -> fail "UPLCXX-E4111" at "placement array new with constructor arguments is unsupported"
+                 | _ ->
+                     let ivar = fresh_tmp ctx "__uplcxx_i" in
+                     emit_pre ctx ("{ uint32_t " ^ ivar ^ "; for(" ^ ivar ^ " = 0; " ^ ivar ^ " < " ^ nvar ^ "; ++" ^ ivar ^ ") " ^ construct_into_text ctx ("(" ^ pvar ^ " + " ^ ivar ^ ")") cm DefaultCtor ^ " }");
+                     pvar)
+            | None ->
+                (match nw.nw_args with
+                 | Some [] ->
+                     let ivar = fresh_tmp ctx "__uplcxx_i" in
+                     emit_pre ctx ("{ uint32_t " ^ ivar ^ "; for(" ^ ivar ^ " = 0; " ^ ivar ^ " < " ^ nvar ^ "; ++" ^ ivar ^ ") " ^ pvar ^ "[" ^ ivar ^ "] = 0; }")
+                 | _ -> ());
+                pvar)
        | None ->
            let nvar = fresh_tmp ctx "__uplcxx_n" in
            let rawvar = fresh_tmp ctx "__uplcxx_raw" in
@@ -4533,7 +4753,7 @@ let rec ensure_lambda_class (ctx : ctx) (lam : lambda_info) (at : loc) : string 
             fld_bw = None }) captures in
       let cd : classdef =
         { cname = mangled; cqual = [ (mangled, []) ]; cfields = fields;
-          cmethods = [ fd ]; cbases = []; cnested = []; c_is_struct = true;
+          cmethods = [ fd ]; cbases = []; cnested = []; cfriends = []; c_is_struct = true;
           c_is_union = false; ctu = ctx.tu; cat = at } in
       Hashtbl.replace st.class_srcs mangled (cd, [], mangled);
       Hashtbl.replace st.lambda_cache key mangled;
@@ -5030,19 +5250,73 @@ and lower_one_decl_inner (ctx : ctx) (d : decl) : string list =
           let lines = ref [ ctype_decl_of st rt d.dname ^ ";" ] in
           (match d.dinit with
            | InitListE items ->
-               List.iteri (fun i item ->
-                 let elem_addr = d.dname ^ "[" ^ string_of_int i ^ "]" in
-                 (match class_of_rty el with
+               (* Nested aggregate init: flatten the brace tree into
+                  leaf initializers in row-major order (braced rows and
+                  flat lists both supported), assign to successive
+                  leaves, and zero-fill / value-initialize the rest
+                  per C++ aggregate rules. *)
+               let rec leaf_count (ert : rty) : int =
+                 match ert with
+                 | RArray (el2, n2) -> n2 * leaf_count el2
+                 | _ -> 1 in
+               let rec take_one (ert : rty) (stream : expr list) : (rty * expr option) list * expr list =
+                 match stream with
+                 | [] -> ([], [])
+                 | item :: rest ->
+                     (match item.e, ert with
+                      | EInitList sub, RArray _ ->
+                          (fst (take_n ert sub), rest)
+                      | _, RArray _ ->
+                          take_n ert stream
+                      | _, _ -> ([(ert, Some item)], rest))
+               and take_n (ert : rty) (stream : expr list) : (rty * expr option) list * expr list =
+                 match ert with
+                 | RArray (el, n) ->
+                     let rec go k acc s =
+                       if k >= n then (acc, s)
+                       else
+                         (match take_one el s with
+                          | ([], s') -> (acc, s')
+                          | (ls, s') ->
+                              (* pad a partially-initialized braced row
+                                 to its declared width before the next row *)
+                              let pad = leaf_count el - List.length ls in
+                              let ls = if pad > 0 then ls @ List.init pad (fun _ -> (el, None)) else ls in
+                              go (k + 1) (acc @ ls) s') in
+                     go 0 [] stream
+                 | _ ->
+                     (match stream with
+                      | item :: _ -> ([(ert, Some item)], []) | [] -> ([], [])) in
+               let rec leaf_addrs (ert : rty) (addr : string) : (rty * string) list =
+                 match ert with
+                 | RArray (el2, n2) ->
+                     List.concat (List.init n2 (fun i ->
+                       leaf_addrs el2 (addr ^ "[" ^ string_of_int i ^ "]")))
+                 | _ -> [(ert, addr)] in
+               let leaves = fst (take_n rt items) in
+               let addrs = leaf_addrs rt d.dname in
+               List.iteri (fun i (lrt, addr) ->
+                 let item_opt = if i < List.length leaves then snd (List.nth leaves i) else None in
+                 ignore lrt;
+                 (match class_of_rty (fst (List.nth addrs i)) with
                   | Some cm ->
                       let mode =
-                        match item.e with
-                        | EInitList sub -> BraceInit sub
-                        | _ -> CopyFrom item in
-                      let txt = construct_into_text ctx ("(&" ^ elem_addr ^ ")") cm mode in
+                        match item_opt with
+                        | Some item ->
+                            (match item.e with
+                             | EInitList sub -> BraceInit sub
+                             | EConstruct (_, a) -> Direct a
+                             | _ -> CopyFrom item)
+                        | None -> BraceInit [] in
+                      let txt = construct_into_text ctx ("(&" ^ addr ^ ")") cm mode in
                       let pre = flush_pre ctx in
                       lines := !lines @ pre @ [ txt ]
                   | None ->
-                      lines := !lines @ [ elem_addr ^ " = " ^ convert_arg ctx el false item ^ ";" ])) items;
+                      (match item_opt with
+                       | Some item ->
+                           lines := !lines @ [ addr ^ " = " ^ convert_arg ctx (fst (List.nth addrs i)) false item ^ ";" ]
+                       | None ->
+                           lines := !lines @ [ addr ^ " = 0;" ]))) addrs;
                let pre = flush_pre ctx in
                lines := !lines @ pre
            | InitExpr e ->
@@ -5298,7 +5572,7 @@ let make_ctx (st : state) ~(tu : int) ~(cur_class : string option) ~(ret_ty : rt
     break_marks = ref []; block_depth = ref 0; cur_class; cur_subst = subst;
     ret_ty; ret_is_ref; pre = ref []; post = ref []; tmp_ctr = ref 0; tu;
     label_depths = Hashtbl.create 16; decl_depths = Hashtbl.create 16;
-    this_override = None; fn_key }
+    this_override = None; fn_key; friend_of = None }
 
 let param_varinfos (st : state) (params : (string option * rty * bool * expr option) list) (at : loc) : (string * varinfo) list =
   List.mapi (fun i (pn, rt, is_ref, _) ->
@@ -5526,6 +5800,7 @@ let lower_free_function (st : state) (fd : funcdef) (cand : fn_cand) : string =
   let ctx =
     let c0 = make_ctx st ~tu:fd.ftu ~cur_class:None ~ret_ty:cand.fc_ret
       ~ret_is_ref:cand.fc_ret_is_ref ~subst:[] ~fn_key:cand.fc_mangled in
+    let c0 = { c0 with friend_of = cand.fc_fd.fflags.fl_friend_of } in
     ctx_locals_init c0 varinfos;
     c0 in
   let body_lines =
@@ -5811,6 +6086,9 @@ let c_prelude =
   ^ "int64_t labs(int64_t);\n"
   ^ "int64_t llabs(int64_t);\n"
   ^ "void abort(void);\n"
+  ^ "static int32_t __uplcxx_stricmp(const char* a, const char* b) { uint32_t i = 0; for (;;) { int32_t x = (unsigned char)a[i]; int32_t y = (unsigned char)b[i]; if (x >= 65 && x <= 90) x += 32; if (y >= 65 && y <= 90) y += 32; if (x != y) return x - y; if (x == 0) return 0; i++; } }\n"
+  ^ "static int32_t __uplcxx_strncasecmp(const char* a, const char* b, uint32_t n) { uint32_t i = 0; while (i < n) { int32_t x = (unsigned char)a[i]; int32_t y = (unsigned char)b[i]; if (x >= 65 && x <= 90) x += 32; if (y >= 65 && y <= 90) y += 32; if (x != y) return x - y; if (x == 0) return 0; i++; } return 0; }\n"
+  ^ "static char* __uplcxx_strdup(const char* s) { uint32_t n = strlen((char*)s) + 1; char* p = (char*)malloc(n); if (p) { uint32_t i = 0; while (i < n) { p[i] = s[i]; i++; } } return p; }\n"
   ^ "extern int32_t __uplcxx_init_done_flag;\n"
   ^ "void __uplcxx_init_globals(void);\n"
 
@@ -5877,6 +6155,9 @@ let lower_program_to_c (prog : program) (exports : string list) : (string, D.t) 
      | Ok pre -> List.iter (register_tu (-1)) pre.tus
      | Error d -> raise (Lower_error d));
     List.iteri (fun i t -> register_tu i t) prog.tus;
+    timing_log (Printf.sprintf "registered: classes=%d tmpl=%d free_keys=%d globals=%d"
+      (Hashtbl.length st.class_srcs) (Hashtbl.length st.tmpl_classes)
+      (Hashtbl.length st.free_fns) (List.length !(st.globals)));
     dedupe_globals st;
     finalize_static_member_globals st;
     (* static_asserts from all TUs (with empty subst; template ones checked at instantiation sites) *)
@@ -5909,7 +6190,9 @@ let lower_program_to_c (prog : program) (exports : string list) : (string, D.t) 
          | Some pf when pf.fbody <> None -> ()
          | _ -> Hashtbl.replace by_mangled cand.fc_mangled fd)) (collect_free_fds ());
       Hashtbl.fold (fun _ fd acc -> fd :: acc) by_mangled [] in
+    let worklist_round = ref 0 in
     let rec worklist () =
+      incr worklist_round;
       let progress = ref false in
       (* init globals once (its lowering may instantiate templates) *)
       (match !init_lines_ref with
@@ -5926,18 +6209,21 @@ let lower_program_to_c (prog : program) (exports : string list) : (string, D.t) 
              (* local statics are zero-initialized globals; init happens at guard site *)
              ignore (mangled, rt, decl)) !(st.local_statics);
            init_lines_ref := Some !all_inits;
+           timing_log "worklist: globals init done";
            progress := true);
       (* classes snapshot *)
       let class_keys = Hashtbl.fold (fun k _ acc -> k :: acc) st.class_srcs [] in
       List.iter (fun mangled ->
         if not (Hashtbl.mem lowered_classes mangled) then begin
           Hashtbl.replace lowered_classes mangled ();
+          if timing_enabled then timing_log ("worklist: class " ^ mangled);
           progress := true;
           let c = get_class st mangled in
           let seen = Hashtbl.create 32 in
           List.iter (fun m ->
             if Hashtbl.mem seen m.cm_mangled then () else begin
               Hashtbl.replace seen m.cm_mangled ();
+              if timing_enabled then timing_log ("worklist: method " ^ mangled ^ "::" ^ m.cm_mangled);
               (match List.find_opt (fun x -> x.cm_mangled = m.cm_mangled && x.cm_fd.fbody <> None) c.cl_methods with
                | Some def ->
                    if def.cm_mangled <> m.cm_mangled then ()
@@ -5950,8 +6236,10 @@ let lower_program_to_c (prog : program) (exports : string list) : (string, D.t) 
                    method_bodies := !method_bodies @ [ txt ])
             end) c.cl_methods
         end) class_keys;
+      timing_log (Printf.sprintf "worklist: classes done (%d lowered)" (Hashtbl.length lowered_classes));
       (* free functions snapshot *)
       let free_defs = all_free_defs () in
+      timing_log (Printf.sprintf "worklist: free defs computed (%d)" (List.length free_defs));
       List.iter (fun fd ->
         let cand = cand_of_free st fd in
         if Hashtbl.mem lowered_fns cand.fc_mangled then () else begin
@@ -5965,8 +6253,15 @@ let lower_program_to_c (prog : program) (exports : string list) : (string, D.t) 
             free_bodies := !free_bodies @ [ txt ]
           end
         end) free_defs;
+      timing_log (Printf.sprintf "worklist round %d progress=%b classes=%d/%d fns=%d/%d methods=%d free=%d helpers=%d"
+        !worklist_round !progress
+        (Hashtbl.length lowered_classes) (Hashtbl.length st.class_srcs)
+        (Hashtbl.length lowered_fns) (Hashtbl.length st.free_fns)
+        (List.length !method_bodies) (List.length !free_bodies)
+        (Hashtbl.length st.helper_defs));
       if !progress then worklist () in
     worklist ();
+    timing_log "worklist done";
     (* ---- emit ---- *)
     let out = Buffer.create 65536 in
     let emit s = Buffer.add_string out s; Buffer.add_char out '\n' in

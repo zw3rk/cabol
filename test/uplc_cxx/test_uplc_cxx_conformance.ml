@@ -226,6 +226,29 @@ let check_tier (name, source, expected) =
   assert_equal ~msg:(name ^ ": uplcrane vs pinned checksum") expected
     (tier_uplcxx_value name source) ~printer:(fun s -> s)
 
+(* Native (non-[--cpp]) mode: tier2 exercises [typedef __SIZE_TYPE__ sz]
+   plus class-specific [operator new(sz, ...)] declarations, which the
+   native parser must accept without clang++ preprocessing. *)
+let tier_uplcxx_value_native name source =
+  match uplcrane_bin () with
+  | None -> skip_if true "uplcrane not found"; assert_failure "unreachable"
+  | Some uplcrane ->
+      let src = write_temp source ".cpp" in
+      let flat = src ^ ".flat" in
+      let status, out =
+        run_capture 600.0
+          [| uplcxx_exe; "compile"; "--target"; "uplcrane-v2";
+             "--flat"; "-DUPLCXX_NO_MAIN"; src; "-o"; flat |]
+      in
+      if not (exit_code_ok status) then
+        assert_failure (name ^ ": uplcxx native failed: " ^ out);
+      let status, out =
+        run_capture 120.0 [| uplcrane; "eval"; flat; "--engine"; "fast" |]
+      in
+      if not (exit_code_ok status) then
+        assert_failure (name ^ ": uplcrane eval failed: " ^ out);
+      u32_of_signed (parse_integer_output name out)
+
 
 (* ---- focused Wave 2 unit differentials ---- *)
 
@@ -1035,7 +1058,13 @@ let tier_tests =
     (name >:: fun _ -> check_tier (name, src, expected)))
     [ tier1; tier2; tier3; tier4 ]
 
+let tier2_native_test =
+  ("tier2_inheritance_vtables_new_native" >:: fun _ ->
+    let (name, source, expected) = tier2 in
+    assert_equal ~msg:(name ^ ": native uplcrane vs pinned checksum") expected
+      (tier_uplcxx_value_native name source) ~printer:(fun s -> s))
+
 let suite = "uplcxx_conformance" >:::
-  (tier_tests @ unit_tests)
+  (tier_tests @ [ tier2_native_test ] @ unit_tests)
 
 let () = run_test_tt_main suite
