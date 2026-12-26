@@ -1270,11 +1270,193 @@ int32_t entry_fn() { NoInitClass ni; B b(ni); return b.a + 2; }
 |});
 ]
 
+let wave6_cases = [
+  ("ra_gap24_friend_class_access", hdr ^ {|
+class B;
+class A {
+    friend class B;
+    friend struct F;
+    union { unsigned Raw; struct { unsigned short F; unsigned short W; } Composite; } Data;
+protected:
+    int prot_;
+public:
+    A(unsigned v) : prot_(2) { Data.Raw = v; }
+};
+struct B {
+    unsigned get(A const& a) { return a.Data.Raw; }
+    unsigned getF(A const& a) { return a.Data.Composite.F; }
+    int prot(A const& a) { return a.prot_; }
+};
+struct F { int getp(A const& a) { return a.prot_ + 40; } };
+int32_t entry_fn() { B b; F f; A a(9); return (int32_t)(b.get(a) + b.getF(a) + b.prot(a) + f.getp(a)); }
+|});
+  ("ra_gap24_friend_function", hdr ^ {|
+struct Secret {
+private:
+    int32_t v_;
+public:
+    Secret(int32_t v) : v_(v) {}
+    friend int32_t reveal(Secret const& s) { return s.v_; }
+};
+int32_t entry_fn() { Secret s(42); return reveal(s); }
+|});
+  ("ra_gap25_placement_array_new_const", hdr ^ {|
+struct Item { Item() : v(0) {} int32_t v; };
+int32_t entry_fn() {
+    Item storage[4];
+    Item* p = new ((void*)storage) Item[4];
+    if (p != storage) return -1;
+    p[0].v = 1; p[3].v = 2;
+    return storage[0].v + storage[3].v + 39;
+}
+|});
+  ("ra_gap25_placement_array_new_dynamic", hdr ^ {|
+static int32_t g_constructed;
+struct Item {
+    Item() { g_constructed = g_constructed + 1; v = g_constructed; }
+    int32_t v;
+};
+int32_t entry_fn() {
+    g_constructed = 0;
+    Item storage[4];
+    int32_t n = 3;
+    Item* p = new ((void*)storage) Item[n];
+    return p[0].v + p[1].v + p[2].v;
+}
+|});
+  ("ra_gap25_placement_scalar_and_pod_value_init", hdr ^ {|
+struct Item { Item(int32_t x) : v(x) {} int32_t v; };
+int32_t entry_fn() {
+    Item storage(0);
+    Item* p = new ((void*)&storage) Item(41);
+    int32_t buf[3];
+    buf[0] = 9; buf[1] = 9; buf[2] = 9;
+    int32_t* q = new ((void*)buf) int32_t[3]();
+    return p->v + q[0] + q[1] + q[2];
+}
+|});
+  ("ra_gap26_functional_cast_builtin", hdr ^ {|
+typedef unsigned int myu;
+int32_t entry_fn() {
+    unsigned long x = 5;
+    int32_t r = int(x);
+    r += (int32_t)unsigned(x);
+    r += (int32_t)long(x);
+    r += (int32_t)myu(x);
+    r += int(bool(x));
+    r += int(short(7));
+    r += int(double(2));
+    r += int(float(3));
+    r += int();
+    r += (int32_t)unsigned(260);
+    return r;
+}
+|});
+  ("ra_gap27_local_nested_brace_init", hdr ^ {|
+struct Pt { int32_t x; int32_t y; };
+int32_t entry_fn() {
+    const int32_t p[3][3] = {{18, 44}, {78, 52}, {48, 48}};
+    int32_t q[2][2][2] = {{{1, 2}, {3, 4}}, {{5, 6}, {7, 8}}};
+    int32_t f[2][3] = {1, 2, 3, 4, 5, 6};
+    int32_t g[3] = {7};
+    Pt pts[2] = {{1, 2}, {3, 4}};
+    int32_t m[2][2] = {{9}};
+    return p[1][0] + p[2][2] + q[1][0][1] + f[1][2] + g[2] + pts[1].y + m[0][1] + m[1][0];
+}
+|});
+  ("ra_gap28_builtin_bswap16_32_64", hdr ^ {|
+static const uint32_t kBswap = __builtin_bswap32(0x01020304u);
+int32_t entry_fn() {
+    uint32_t x = 0x12340000u + 0x5678u;
+    uint32_t a = __builtin_bswap32(x);
+    uint32_t b = __builtin_bswap32(0xdeadbeefu);
+    uint32_t c = __builtin_bswap32(0x80000001u);
+    uint32_t d = __builtin_bswap16(0x12340102u);
+    uint64_t e = __builtin_bswap64(0x0102030405060708ull);
+    uint64_t f = __builtin_bswap64(0xfedcba9876543210ull);
+    int32_t r = 0;
+    if ((a >> 16) == 0x7856u) r += 1;
+    if ((b & 0xffffu) == 0xaddeu) r += 2;
+    if ((c >> 24) == 1u) r += 4;
+    if (d == 0x0201u) r += 8;
+    if ((e >> 56) == 0x08u) r += 16;
+    if ((f & 0xffu) == 0xf0u) r += 32;
+    if ((kBswap >> 24) == 4u) r += 64;
+    return r;
+}
+|});
+  ("wave6_strcasecmp_strdup_helpers", hdr ^ {|
+extern "C" int strcasecmp(const char* a, const char* b);
+extern "C" char* strdup(const char* s);
+int32_t entry_fn() {
+    char* d = strdup("AbC");
+    int32_t r = 0;
+    if (d && d[0] == 'A' && d[1] == 'b' && d[2] == 'C' && d[3] == 0) r += 1;
+    if (strcasecmp("Hello", "hELLo") == 0) r += 2;
+    if (strcasecmp("abc", "abd") < 0) r += 4;
+    if (strcasecmp("abd", "abc") > 0) r += 8;
+    if (strcasecmp("same", "same") == 0) r += 16;
+    return r + 11;
+}
+|});
+  ("wave6_const_member_array_bound", hdr ^ {|
+class BF {
+public:
+    static const int ROUNDS = 16;
+private:
+    static unsigned int const P_Init[(int)ROUNDS + 2];
+    unsigned int P_Encrypt[(int)ROUNDS + 2];
+    unsigned int S[4][255 + 1];
+public:
+    int32_t get() { P_Encrypt[17] = 42; return (int32_t)P_Encrypt[17]; }
+};
+unsigned int const BF::P_Init[18] = {0};
+int32_t entry_fn() { BF b; return b.get(); }
+|});
+  ("wave6_flexible_array_member", hdr ^ "#include <cstdlib>\n" ^ {|
+struct Flex {
+    int32_t n;
+    int32_t vals[];
+};
+int32_t entry_fn() {
+    Flex* p = (Flex*)malloc(sizeof(Flex) + 2 * sizeof(int32_t));
+    p->n = 2;
+    p->vals[0] = 40;
+    p->vals[1] = 2;
+    return p->vals[0] + p->vals[1] + p->n - 2;
+}
+|});
+  (* hang regression: mutual converting ctors A(B) / B(A) listed first
+     must not recurse forever in overload scoring / conversion *)
+  ("wave6_mutual_converting_ctors", hdr ^ {|
+enum Kind { KIND_A, KIND_B };
+class B;
+class A {
+public:
+    A(B const&);
+    A(int32_t);
+    int32_t operator==(A const& o) const { return o.v == v; }
+    int32_t v;
+};
+class B {
+public:
+    B(A const&);
+    B(int32_t);
+    int32_t v;
+};
+A::A(B const& b) : v(b.v) {}
+A::A(int32_t x) : v(x) {}
+B::B(A const& a) : v(a.v) {}
+B::B(int32_t x) : v(x) {}
+int32_t entry_fn() { A a(40); return (a == KIND_A) ? 1 : a.v + 2; }
+|});
+]
+
 let all_positive =
   class_cases @ raii_cases @ inheritance_cases @ core_cases
   @ operator_cases @ memory_cases @ template_cases
   @ gap07_cases @ ternary_cases @ if_constexpr_cases @ ra_wave3_cases
-  @ wave4_cases @ wave5_cases
+  @ wave4_cases @ wave5_cases @ wave6_cases
   @ [ ("rts_320x200_benchmark", rts_source) ]
 
 let negative_cases = [
@@ -1316,6 +1498,46 @@ struct OnlyPair {
   OnlyPair(int32_t a, int32_t b) { (void)a; (void)b; }
 };
 int32_t entry_fn() { OnlyPair p{1}; return 1; }
+|}, "constructor");
+  ("negative_nonfriend_class_access", hdr ^ {|
+struct Vault {
+private:
+  int32_t secret_;
+public:
+  Vault(int32_t v) : secret_(v) {}
+};
+struct Stranger {
+public:
+  int32_t peek(Vault const& v) { return v.secret_; }
+};
+int32_t entry_fn() { Vault v(1); Stranger s; return s.peek(v); }
+|}, "private");
+  ("negative_nonfriend_function_access", hdr ^ {|
+struct Vault {
+private:
+  int32_t secret_;
+public:
+  Vault(int32_t v) : secret_(v) {}
+};
+int32_t peek(Vault const& v) { return v.secret_; }
+int32_t entry_fn() { Vault v(1); return peek(v); }
+|}, "private");
+  ("negative_cyclic_converting_ctors_only", hdr ^ {|
+enum Kind { KIND_A, KIND_B };
+class B;
+class A {
+public:
+  A(B const&);
+  int32_t v;
+};
+class B {
+public:
+  B(A const&);
+  int32_t v;
+};
+A::A(B const& b) : v(b.v) {}
+B::B(A const& a) : v(a.v) {}
+int32_t entry_fn() { A a(KIND_A); return a.v; }
 |}, "constructor");
 ]
 
@@ -1548,10 +1770,70 @@ int main() { return get_count() + 2; }
         assert_equal ~msg:"wave5 fwd-decl checksum" "42"
           (trim (parse_integer_output "wave5_fwd_decl" out)))
 
+(* ra_gap_29: TU-local anonymous-union names must not collide in the
+   merged multi-TU registry. TU_b has its own first anonymous types;
+   TU_a's [A::Data.Raw] access (via friend class B) must still resolve
+   to TU_a's union. Compared differentially against clang++. *)
+let wave6_multi_tu_anon_union_test =
+  ("ra_gap29_multi_tu_anon_union" >:: fun _ ->
+    match uplcrane_bin (), clangxx_bin () with
+    | None, _ | _, None -> skip_if true "uplcrane/clang++ not found"
+    | Some uplcrane, Some clangxx ->
+        let a_body = hdr ^ {|
+class B;
+class A {
+    friend class B;
+    union { unsigned Raw; struct { unsigned short F; unsigned short W; } Composite; } Data;
+public:
+    A(unsigned v) { Data.Raw = v; }
+};
+class B {
+public:
+    unsigned get(A const& a) { return a.Data.Raw; }
+    unsigned getF(A const& a) { return a.Data.Composite.F; }
+};
+int32_t entry_fn() { B b; A a(9); return (int32_t)(b.get(a) + b.getF(a)); }
+|} in
+        let b_body = hdr ^ {|
+struct Dummy {
+    struct { int32_t x; int32_t y; } P;
+    union { long L; double D; } U;
+};
+int32_t dummy_fn() { Dummy d; d.P.x = 1; d.U.L = 2; return (int32_t)(d.P.x + d.U.L); }
+|} in
+        let a_src = write_temp a_body ".cpp" in
+        let b_src = write_temp b_body ".cpp" in
+        (* clang++ oracle over the same two TUs *)
+        let wrap_src =
+          write_temp ("#include <cstdint>\nint32_t entry_fn();\n" ^ clang_wrap) ".cpp" in
+        let status, out =
+          run_capture 60.0
+            [| clangxx; "-O2"; "-fwrapv"; "-std=c++17"; "-w";
+               a_src; b_src; wrap_src; "-o"; a_src ^ ".exe" |]
+        in
+        assert_bool ("ra_gap29 clang++ failed: " ^ out) (exit_code_ok status);
+        let status, expected = run_capture 30.0 [| a_src ^ ".exe" |] in
+        assert_bool ("ra_gap29 clang++ run failed: " ^ expected) (exit_code_ok status);
+        let flat = Filename.temp_file "uplcxx_wave6mtu_" ".flat" in
+        let status, out =
+          run_capture 120.0
+            [| uplcxx_exe; "compile"; "--target"; "uplcrane-v2"; "--flat";
+               "--export"; "entry_fn"; a_src; b_src; "-o"; flat |]
+        in
+        assert_bool ("ra_gap29 multi-TU uplcxx failed: " ^ out) (exit_code_ok status);
+        let status, out =
+          run_capture 60.0 [| uplcrane; "eval"; flat; "--engine"; "fast" |]
+        in
+        assert_bool ("ra_gap29 multi-TU uplcrane failed: " ^ out) (exit_code_ok status);
+        assert_equal ~msg:"ra_gap29 multi-TU anon union parity"
+          (trim expected) (trim (parse_integer_output "ra_gap29" out))
+          ~printer:(fun s -> s))
+
 let suite =
   "uplcxx_diff" >:::
     (positive_tests @ negative_tests
      @ [ cli_smoke_test; multi_tu_test; mixed_tu_test; doom_abi_test;
-         pragma_cpp_test; uplc_text_test; version_test; wave5_fwd_decl_test ])
+         pragma_cpp_test; uplc_text_test; version_test; wave5_fwd_decl_test;
+         wave6_multi_tu_anon_union_test ])
 
 let () = run_test_tt_main suite

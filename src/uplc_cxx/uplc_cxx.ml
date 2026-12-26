@@ -33,10 +33,15 @@ let lower_sources_to_c ?(exports = []) ?(include_dirs = []) ?(defines = []) inpu
               | [ t ] -> parse_all (tu + 1) (t :: acc) rest
               | _ -> parse_all (tu + 1) acc rest)
          | Error d -> Error d) in
+  let timing = Sys.getenv_opt "UPLCXX_TIMING" <> None in
+  let log msg = if timing then Printf.eprintf "[uplcxx-timing] %s\n%!" msg in
   match parse_all 0 [] inputs with
   | Error d -> Error d
   | Ok tus ->
-      Uplc_cxx_lower.lower_program_to_c { Uplc_cxx_ast.tus } exports
+      log (Printf.sprintf "parsed %d TU(s)" (List.length tus));
+      let r = Uplc_cxx_lower.lower_program_to_c { Uplc_cxx_ast.tus } exports in
+      (match r with Ok s -> log (Printf.sprintf "lowered: %d bytes of C" (String.length s)) | Error _ -> ());
+      r
 
 let compile_sources ?exports ?include_dirs ?defines inputs =
   match lower_sources_to_c ?exports ?include_dirs ?defines inputs with

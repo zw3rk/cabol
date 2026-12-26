@@ -125,6 +125,7 @@ type func_flags = {
   mutable fl_final : bool;
   mutable fl_const_method : bool;
   mutable fl_c_linkage : bool;
+  mutable fl_friend_of : string option; (* qual_string of enclosing class for friend fns *)
 }
 
 type funcdef = {
@@ -166,6 +167,7 @@ type classdef = {
   cnested : tdecl list;
   c_is_struct : bool;
   c_is_union : bool;
+  cfriends : qname list; (* friend class/struct/union qualified names *)
   ctu : int;
   cat : loc;
 }
@@ -197,4 +199,5 @@ let last_segment = function [] -> "" | q -> fst (List.nth q (List.length q - 1))
 let default_flags () =
   { fl_virtual = false; fl_static = false; fl_constexpr = false; fl_inline = false;
     fl_explicit = false; fl_pure = false; fl_deleted = false; fl_defaulted = false;
-    fl_override = false; fl_final = false; fl_const_method = false; fl_c_linkage = false }
+    fl_override = false; fl_final = false; fl_const_method = false; fl_c_linkage = false;
+    fl_friend_of = None }
