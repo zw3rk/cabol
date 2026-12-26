@@ -29,6 +29,7 @@ import os
 import shutil
 import subprocess
 import sys
+import tempfile
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 UNITS = os.path.join(
@@ -229,9 +230,25 @@ def main():
                          "repo": repo, "sha256": want, "unit_id": uid})
 
     man_path = os.path.join(args.cache_dir, "originals_manifest.jsonl")
-    with open(man_path, "w") as f:
-        for row in manifest:
-            f.write(json.dumps(row, sort_keys=True) + "\n")
+    # Atomic write: unique temp in the same directory + fsync +
+    # os.replace, so a crash mid-write never leaves a truncated
+    # manifest the checker could mistake for complete evidence.
+    man_dir = os.path.dirname(man_path) or "."
+    fd, tmp_path = tempfile.mkstemp(dir=man_dir, prefix=".manifest-",
+                                    suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w") as f:
+            for row in manifest:
+                f.write(json.dumps(row, sort_keys=True) + "\n")
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp_path, man_path)
+    except BaseException:
+        try:
+            os.unlink(tmp_path)
+        except OSError:
+            pass
+        raise
 
     print("resolved %d/%d units (cache %s)" %
           (len(manifest), len(units), args.cache_dir))

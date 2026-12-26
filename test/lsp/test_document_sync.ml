@@ -167,6 +167,47 @@ let test_failed_parse_clears_stale_symbols _ =
   assert_bool "WS-ITEM known again after valid re-parse"
     (LS.find_symbol_info state uri "WS-ITEM" <> None)
 
+(* R2: equal-version didChange is stale too ([<=], not [<]). *)
+let test_equal_version_rejected _ =
+  let state = LS.create () in
+  let uri = mk_uri "file:///eqprobe.cabol" in
+  open_doc state uri 3 valid_text;
+  change_doc state uri 3 broke_text;
+  (match get_doc state uri with
+   | Some doc ->
+       assert_equal ~msg:"equal version not stored as new" 3 doc.version;
+       assert_equal ~msg:"equal-version content not applied" valid_text
+         doc.content
+   | None -> assert_failure "document missing after equal-version change")
+
+(* R2: lone-CR ([\\r]) and CRLF line endings in ranged changes. *)
+let test_lone_cr_ranged_applies _ =
+  let out =
+    DM.apply_one_change "first\rsecond\rthird\r"
+      (ranged_change ~sl:1 ~sc:0 ~el:1 ~ec:6 "SECOND")
+  in
+  assert_equal (Some "first\rSECOND\rthird\r") out
+
+let test_crlf_ranged_applies _ =
+  let out =
+    DM.apply_one_change "first\r\nsecond\r\nthird\r\n"
+      (ranged_change ~sl:1 ~sc:0 ~el:1 ~ec:6 "SECOND")
+  in
+  assert_equal (Some "first\r\nSECOND\r\nthird\r\n") out;
+
+  let out =
+    DM.apply_one_change "first\r\nsecond\r\nthird\r\n"
+      (ranged_change ~sl:2 ~sc:0 ~el:2 ~ec:0 "X")
+  in
+  assert_equal (Some "first\r\nsecond\r\nXthird\r\n") out
+
+let test_split_lines_endings _ =
+  let open Cabol_lsp in
+  assert_equal [ ""; "a"; "b"; "c"; "" ]
+    (Lsp_protocol.split_lines "\na\rb\r\nc\n");
+  assert_equal "b" (Lsp_protocol.line_at "a\rb\nc" 1);
+  assert_equal "b" (Lsp_protocol.line_at "a\r\nb\r\nc" 1)
+
 let suite =
   "lsp_document_sync (DEF-F-13)" >::: [
     "full update applies" >:: test_full_update_applies;
@@ -185,6 +226,11 @@ let suite =
     >:: test_version_stored_verbatim_and_stale_rejected;
     "failed parse clears stale symbols"
     >:: test_failed_parse_clears_stale_symbols;
+    "equal-version didChange rejected (R2)"
+    >:: test_equal_version_rejected;
+    "lone-CR ranged change applies (R2)" >:: test_lone_cr_ranged_applies;
+    "CRLF ranged change applies (R2)" >:: test_crlf_ranged_applies;
+    "split_lines honors CR/LF/CRLF (R2)" >:: test_split_lines_endings;
   ]
 
 let () = run_test_tt_main suite

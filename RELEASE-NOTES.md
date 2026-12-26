@@ -1,4 +1,44 @@
-# Release notes — v0.1.0
+# Release notes — v0.9.2 (current)
+
+> Status: **current release v0.9.2** (2026-12-26). The v0.1.0 notes
+> below are kept as the historical locked-forward record; this
+> section summarizes what shipped since.
+
+v0.9.2 is the round-3 remediation release across the full
+thirteen-language family (CABOL, PasCard, AdaBasic, CardaLog, Karda,
+CardaQL, uplC, SPADA, Forthano, LamAda, LinAda, AdaTalk, Obj-uplC)
+plus the Midnight target, still via the single `cabol` flake package
+(`nix build .#cabol`) with `--profile release` purity (every
+`CABOL_DEBUG_*` knob ignored in release builds).
+
+Highlights:
+
+- **EMapFold forward ledger-map order (owner ruling 1A):** `EMapFold`
+  folds entries head-to-tail over the wire `MapData` pair list,
+  unified with `EFold` over a `UserList` of a `TMap`; the Blaster
+  bounded-scan predicates mirror the same order (predicate-vs-runtime
+  differential pinned in `test/backend/test_r092_emapfold.ml`).
+- **Midnight hardening:** OCCURS killed/unknown joins, `SEARCH`
+  snapshot/merge, exact `ADD`/`SUBTRACT`/`PERFORM` folding, binding
+  `blocked` refusal (owner ruling 2A) with 2B backlog.
+- **LSP R2:** full UTF-16 positions, verbatim client document
+  versions with stale-symbol clearing, string JSON-RPC ids.
+- **SPADA `Erase_proven` state-machine redesign** (all seven prior
+  accept-divergences eliminated) and the remaining R1–R3 remediation
+  lanes across uplC, Obj-uplC, AdaBasic, CardaLog, PasCard, PIC, DAP,
+  Karda, and browser WASM.
+- **Tooling/packaging at `0.9.2`:** VS Code extension, Homebrew
+  formula, release tarball (`cabol-0.9.2-<os>-<arch>.tar.gz`), nix
+  `cabol`/`cabol-static`, browser WASM bundle
+  (`_build/default/src/wasm/cabol_browser_worker.bc.js`, untracked
+  build output), and every CLI `--version` banner + LSP server
+  version bumped to `0.9.2`. Blaster generator identity `24/24`
+  byte-for-byte; `verify_site.py` `118/118` PASS (verified with the
+  bundle built; rebuild via `make verify-site`).
+
+---
+
+# Release notes — v0.1.0 (historical)
 
 > Status: **ready for v0.1.0** (landed on `integration/corpus-idiomatic-translation-20260917`
 > at `4379fbaeb`; `REVIEW_OPTB.md` and `REVIEW_PHASE4.md` both `VERDICT: ACCEPT`).

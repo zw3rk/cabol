@@ -394,7 +394,13 @@ let normalize_path p =
         match part with
         | "" | "." -> acc
         | ".." -> (
+            (* R2: preserve leading [..] segments in relative paths.
+               [acc] is reversed, so a [..] already at the head means
+               every kept segment so far is itself a leading [..] —
+               push another instead of popping it away
+               ([../../a] must not collapse to [a]). *)
             match acc with
+            | ".." :: _ -> ".." :: acc
             | _ :: rest -> rest
             | [] -> if absolute then [] else [ ".." ])
         | _ -> part :: acc)

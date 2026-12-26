@@ -246,7 +246,7 @@ let tests =
           let resp = request_until_id c 10 in
           assert_bool "post-garbage result" (has_result resp);
           shutdown c) );
-    ( "string ids echo; -32601 vs -32600 split" >:: fun _ ->
+    ( "string ids echo; -32601/-32602 split (R2)" >:: fun _ ->
       let c = spawn () in
       Fun.protect ~finally:(fun () -> close_client c) (fun () ->
           (* initialize with a STRING id: response must echo the
@@ -288,7 +288,8 @@ let tests =
           let resp = request_until_str_id c "bogus-7" in
           assert_equal ~msg:"unknown method is -32601" (Some (-32601))
             (error_code resp);
-          (* Known method, undecodable params: -32600 Invalid Request. *)
+          (* Known method, undecodable params: -32602 Invalid params
+             (R2: NOT -32600, which is for a malformed envelope). *)
           send_json c
             (`Assoc
                [
@@ -300,8 +301,28 @@ let tests =
                      [ ("textDocument", `Assoc [ ("uri", `Int 123) ]) ] );
                ]);
           let resp = request_until_str_id c "badparams" in
-          assert_equal ~msg:"bad params is -32600" (Some (-32600))
+          assert_equal ~msg:"bad params is -32602" (Some (-32602))
             (error_code resp);
+          (* Standard LSP method this server does not implement:
+             -32601 Method not found (R2: NOT -32603 InternalError). *)
+          send_json c
+            (`Assoc
+               [
+                 ("jsonrpc", `String "2.0");
+                 ("id", `Int 43);
+                 ("method", `String "textDocument/prepareRename");
+                 ( "params",
+                   `Assoc
+                     [
+                       ( "textDocument",
+                         `Assoc [ ("uri", `String "file:///tmp/w5b_probe.cabol") ] );
+                       ( "position",
+                         `Assoc [ ("line", `Int 0); ("character", `Int 0) ] );
+                     ] );
+               ]);
+          let resp = request_until_id c 43 in
+          assert_equal ~msg:"unsupported standard method is -32601"
+            (Some (-32601)) (error_code resp);
           (* Integer ids still work after the string-id traffic. *)
           send_json c
             (`Assoc
@@ -399,6 +420,102 @@ let tests =
           in
           assert_bool "paragraph completion offered after PERFORM"
             (List.exists (fun l -> l = "MAIN-PARA") labels);
+          shutdown c) );
+    ( "stale didChange cannot diverge hover text (R2 dual-store)" >:: fun _ ->
+      let c = spawn () in
+      Fun.protect ~finally:(fun () -> close_client c) (fun () ->
+          initialize c;
+          let uri = "file:///tmp/r2dual.cabol" in
+          let text_a =
+            "IDENTIFICATION DIVISION.\nCONTRACT-ID. DUALPROBE.\n\nDATA \
+             DIVISION.\nWORKING-STORAGE SECTION.\n01 WS-ALPHA PIC X(10).\n\nPROCEDURE \
+             DIVISION.\nMAIN.\n    DISPLAY WS-ALPHA.\n    ACCEPT.\n\nEND CONTRACT \
+             DUALPROBE.\n"
+          in
+          let text_b =
+            "IDENTIFICATION DIVISION.\nCONTRACT-ID. DUALPROBE.\n\nDATA \
+             DIVISION.\nWORKING-STORAGE SECTION.\n01 WS-BETA PIC X(10).\n\nPROCEDURE \
+             DIVISION.\nMAIN.\n    DISPLAY WS-BETA.\n    ACCEPT.\n\nEND CONTRACT \
+             DUALPROBE.\n"
+          in
+          send_json c
+            (`Assoc
+               [
+                 ("jsonrpc", `String "2.0");
+                 ("method", `String "textDocument/didOpen");
+                 ( "params",
+                   `Assoc
+                     [
+                       ( "textDocument",
+                         `Assoc
+                           [
+                             ("uri", `String uri);
+                             ("languageId", `String "cabol");
+                             ("version", `Int 1);
+                             ("text", `String text_a);
+                           ] );
+                     ] );
+               ]);
+          let hover_value id =
+            send_json c
+              (`Assoc
+                 [
+                   ("jsonrpc", `String "2.0");
+                   ("id", `Int id);
+                   ("method", `String "textDocument/hover");
+                   ( "params",
+                     `Assoc
+                       [
+                         ( "textDocument", `Assoc [ ("uri", `String uri) ] );
+                         ( "position",
+                           `Assoc [ ("line", `Int 9); ("character", `Int 13) ] );
+                       ] );
+                 ]);
+            let resp = request_until_id c id in
+            match jget "result" resp with
+            | Some (`Assoc fields) -> (
+                match List.assoc_opt "contents" fields with
+                | Some (`Assoc cf) -> (
+                    match List.assoc_opt "value" cf with
+                    | Some (`String s) -> s
+                    | _ -> "")
+                | _ -> "")
+            | _ -> ""
+          in
+          let contains hay needle =
+            let hl = String.length hay and nl = String.length needle in
+            let rec go i =
+              if i + nl > hl then false
+              else if String.sub hay i nl = needle then true
+              else go (i + 1)
+            in
+            go 0
+          in
+          let before = hover_value 2 in
+          assert_bool "pre-change hover mentions WS-ALPHA"
+            (contains before "WS-ALPHA");
+          (* Equal version (1 <= stored 1): stale. CABOL's store
+             rejects it; Linol's own store is mutated by its didChange
+             handling BEFORE our callback — hover must still read
+             the coherent CABOL text. *)
+          send_json c
+            (`Assoc
+               [
+                 ("jsonrpc", `String "2.0");
+                 ("method", `String "textDocument/didChange");
+                 ( "params",
+                   `Assoc
+                     [
+                       ("textDocument", `Assoc [ ("uri", `String uri); ("version", `Int 1) ]);
+                       ( "contentChanges",
+                         `List [ `Assoc [ ("text", `String text_b) ] ] );
+                     ] );
+               ]);
+          let after = hover_value 3 in
+          assert_bool "hover after stale change still reads coherent WS-ALPHA text"
+            (contains after "WS-ALPHA");
+          assert_bool "hover after stale change does not read stale WS-BETA text"
+            (not (contains after "WS-BETA"));
           shutdown c) );
   ]
 

@@ -456,10 +456,24 @@ class cabol_lsp_server =
              with _ -> WorkspaceEdit.create ())
       | _ -> super#on_request_unhandled ~notify_back ~id request
 
+    (* R2 dual-store fix: Linol applies didChange to its own store
+       BEFORE our callback runs the CABOL store's version/UTF-16
+       checks, so [doc_state] (Linol's copy) can diverge from the
+       checked CABOL store — a stale or rejected edit mutates
+       Linol's text while CABOL keeps the coherent one. Every
+       request handler therefore reads document text from the CABOL
+       store (the single source of truth diagnostics/symbols were
+       built from); Linol's copy is only a fallback for a document
+       CABOL never tracked. *)
+    method private store_content uri fallback =
+      match Lsp_state.get_document state uri with
+      | Some doc -> doc.content
+      | None -> fallback
+
     (* Helper to get word at position. LSP [character] counts UTF-16
        code units; the document is UTF-8 bytes -- convert first. *)
     method private get_word_at_position content pos =
-      let lines = String.split_on_char '\n' content in
+      let lines = Lsp_protocol.split_lines content in
       if pos.Position.line >= 0 && pos.line < List.length lines then
         let line = List.nth lines pos.line in
         let raw_line =
@@ -514,14 +528,22 @@ class cabol_lsp_server =
         else None
       else None
     
-    (* Helper to send diagnostics *)
+    (* Helper to send diagnostics. R2: the notification carries the
+       document [version] so clients can drop diagnostics published
+       for an older text than the one they hold. *)
     method private send_diagnostics uri diagnostics =
       match notify_back_ref with
       | None -> Linol_lwt.return ()
       | Some notify_back ->
+          let version =
+            match Lsp_state.get_document state uri with
+            | Some doc -> Some doc.version
+            | None -> None
+          in
           let params = PublishDiagnosticsParams.create ()
             ~uri
             ~diagnostics
+            ?version
           in
           notify_back#send_notification (PublishDiagnostics params)
     
@@ -627,10 +649,6 @@ class cabol_lsp_server =
       (try
          match Document_manager.on_document_open state params with
          | Some (uri, diagnostics) ->
-             let _params = PublishDiagnosticsParams.create ()
-               ~uri
-               ~diagnostics
-             in
              self#send_diagnostics uri diagnostics
          | None -> Linol_lwt.return ()
        with e ->
@@ -643,10 +661,6 @@ class cabol_lsp_server =
       (try
          match Document_manager.on_document_change state params with
          | Some (uri, diagnostics) ->
-             let _params = PublishDiagnosticsParams.create ()
-               ~uri
-               ~diagnostics
-             in
              self#send_diagnostics uri diagnostics
          | None -> Linol_lwt.return ()
        with e ->
@@ -659,10 +673,6 @@ class cabol_lsp_server =
       (try
          match Document_manager.on_document_close state params with
          | Some (uri, diagnostics) ->
-             let _params = PublishDiagnosticsParams.create ()
-               ~uri
-               ~diagnostics
-             in
              self#send_diagnostics uri diagnostics
          | None -> Linol_lwt.return ()
        with e ->
@@ -679,8 +689,10 @@ class cabol_lsp_server =
         Lsp_logger.log (Printf.sprintf "doc_state - uri: %s, version: %d, content length: %d" 
           (DocumentUri.to_path doc_state.uri) doc_state.version (String.length doc_state.content));
         
-        (* Use doc_state content directly *)
-        Lsp_logger.log "Using doc_state content for hover";
+        (* R2: read the CABOL store (single source of truth), not
+           Linol's [doc_state] copy — see [store_content]. *)
+        let store_content = self#store_content uri doc_state.content in
+        Lsp_logger.log "Using CABOL-store content for hover";
         (* Sibling frontends (non-CABOL) route hover through
            Frontend_adapter; CABOL falls through to the AST path. *)
         let sibling_hover =
@@ -689,7 +701,7 @@ class cabol_lsp_server =
               (match
                  Frontend_adapter.hover_at doc.frontend
                    ~filename:(DocumentUri.to_path uri)
-                   ~content:doc_state.content ~line:pos.Position.line
+                   ~content:store_content ~line:pos.Position.line
                    ~character:pos.Position.character
                with
               | Some text ->
@@ -704,7 +716,7 @@ class cabol_lsp_server =
         | Some hover -> Linol_lwt.return (Some hover)
         | None ->
         (* Get word at position *)
-        match self#get_word_at_position doc_state.content pos with
+        match self#get_word_at_position store_content pos with
           | None -> 
               Lsp_logger.log "No word found at hover position";
               Linol_lwt.return None
@@ -895,7 +907,7 @@ class cabol_lsp_server =
         Linol_lwt.return None
     
     (* Go to definition *)
-    method! on_req_definition ~notify_back:_ ~id:_ ~uri ~pos ~workDoneToken:_ ~partialResultToken:_ doc_state =
+    method! on_req_definition ~notify_back:_ ~id:_ ~uri ~pos ~workDoneToken:_ ~partialResultToken:_ _doc_state =
       try
         Lsp_logger.log (Printf.sprintf "on_req_definition called for %s at %d:%d"
           (DocumentUri.to_path uri) pos.Position.line pos.Position.character);
@@ -913,14 +925,14 @@ class cabol_lsp_server =
                     match
                       Frontend_adapter.definition_at f
                         ~filename:(DocumentUri.to_path uri)
-                        ~content:doc_state.content ~line:pos.Position.line
+                        ~content:doc.content ~line:pos.Position.line
                         ~character:pos.Position.character
                     with
                     | Some location ->
                         Linol_lwt.return (Some (`Location [location]))
                     | None -> Linol_lwt.return None))
             | Some _ast ->
-                match self#get_word_at_position doc_state.content pos with
+                match self#get_word_at_position doc.content pos with
                 | None ->
                     Lsp_logger.log "No word found at position";
                     Linol_lwt.return None
@@ -952,7 +964,7 @@ class cabol_lsp_server =
         Linol_lwt.return None
     
     (* Completion *)
-    method! on_req_completion ~notify_back:_ ~id:_ ~uri ~pos ~ctx:_ ~workDoneToken:_ ~partialResultToken:_ doc_state =
+    method! on_req_completion ~notify_back:_ ~id:_ ~uri ~pos ~ctx:_ ~workDoneToken:_ ~partialResultToken:_ _doc_state =
       try
       Lsp_logger.log (Printf.sprintf "on_req_completion called for %s at %d:%d"
         (DocumentUri.to_path uri) pos.Position.line pos.Position.character);
@@ -986,7 +998,7 @@ class cabol_lsp_server =
              declared symbols via Frontend_adapter. *)
           let items =
             Frontend_adapter.completions doc.frontend
-              ~filename:(DocumentUri.to_path uri) doc_state.content
+              ~filename:(DocumentUri.to_path uri) doc.content
           in
           let result = CompletionList.create ()
             ~isIncomplete:false
@@ -995,7 +1007,7 @@ class cabol_lsp_server =
           Linol_lwt.return (Some (`CompletionList result))
       | Some doc ->
           (* Analyze context to provide intelligent completions *)
-          let lines = String.split_on_char '\n' doc_state.content in
+          let lines = Lsp_protocol.split_lines doc.content in
           let current_line = 
             if pos.Position.line < List.length lines then 
               List.nth lines pos.Position.line 
@@ -1041,7 +1053,7 @@ class cabol_lsp_server =
             (* After arithmetic/move keywords, suggest variables *)
             (match doc.ast with
              | Some ast ->
-                 let symbols = Lsp_utils.collect_symbols_in_content doc_state.content ast in
+                 let symbols = Lsp_utils.collect_symbols_in_content doc.content ast in
                  Hashtbl.iter (fun name (sym : Lsp_types.symbol_info) ->
                    if sym.kind = SymbolKind.Variable then
                      items := CompletionItem.create ()
@@ -1055,7 +1067,7 @@ class cabol_lsp_server =
             (* After IF, suggest condition variables and keywords *)
             (match doc.ast with
              | Some ast ->
-                 let symbols = Lsp_utils.collect_symbols_in_content doc_state.content ast in
+                 let symbols = Lsp_utils.collect_symbols_in_content doc.content ast in
                  (* Add condition names (88-level) *)
                  Hashtbl.iter (fun name (sym : Lsp_types.symbol_info) ->
                    if sym.kind = SymbolKind.Boolean then
@@ -1091,7 +1103,7 @@ class cabol_lsp_server =
               (* Add all available symbols *)
               (match doc.ast with
                | Some ast ->
-                   let symbols = Lsp_utils.collect_symbols_in_content doc_state.content ast in
+                   let symbols = Lsp_utils.collect_symbols_in_content doc.content ast in
                    Hashtbl.iter (fun name (sym : Lsp_types.symbol_info) ->
                      let kind = match sym.kind with
                        | SymbolKind.Variable -> CompletionItemKind.Variable

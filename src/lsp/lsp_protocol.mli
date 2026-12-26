@@ -18,8 +18,13 @@ val utf16_len_of_utf8 : string -> int
     column is out of range). *)
 val utf8_codepoint_len_at : string -> int -> int
 
-(** The [line_index]-th (0-based) line of [content] with any trailing
-    CR stripped; ["" ] when out of range. *)
+(** Split [content] into lines without terminators, honoring CRLF,
+    lone LF, and lone CR line endings. A trailing terminator yields
+    a final empty line. *)
+val split_lines : string -> string list
+
+(** The [line_index]-th (0-based) line of [content] (any of CRLF /
+    LF / CR endings); ["" ] when out of range. *)
 val line_at : string -> int -> string
 
 (** Convert CABOL AST location to LSP range. Legacy content-less form:

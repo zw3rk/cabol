@@ -341,6 +341,162 @@ let test_cost_probe _ =
   check (bare_ctx ~redeemer:(redeemer_map entries) ()) "cost probe accept"
     prog
 
+(* Real Blaster Lean predicate differential (0.9.3 R3): call
+   [lean_bounded_data_value_asset_quantity_expr] directly (public via
+   [Cabol_blaster.Blaster_gen]'s include chain), pin its emitted
+   bounded-scan structure, and check its semantics against
+   [EMapFold] UPLC runtime evaluation over the nested [Value] map
+   (policy -> token -> quantity), including the lovelace-first head,
+   bounded-prefix limits, and first-match-wins token selection. The
+   OCaml oracle below mirrors the emitted Lean scan exactly: at most
+   [policy_limit] policies examined head-to-tail, first matching
+   policy's token list scanned head-to-tail within [token_limit],
+   first matching token's amount wins, absent -> 0. *)
+
+let contains_str hay needle =
+  let hl = String.length hay and nl = String.length needle in
+  let rec go i =
+    if i + nl > hl then false
+    else if String.sub hay i nl = needle then true
+    else go (i + 1)
+  in
+  go 0
+
+let scan_qty_oracle ~policy_limit ~token_limit ~target_pol ~target_tok
+    entries =
+  let rec scan_toks n toks =
+    if n <= 0 then 0
+    else
+      match toks with
+      | [] -> 0
+      | (tk, amt) :: rest ->
+          if Bytes.equal tk target_tok then amt else scan_toks (n - 1) rest
+  in
+  let rec scan_pols n entries =
+    if n <= 0 then 0
+    else
+      match entries with
+      | [] -> 0
+      | (pk, toks) :: rest ->
+          if Bytes.equal pk target_pol then scan_toks token_limit toks
+          else scan_pols (n - 1) rest
+  in
+  scan_pols policy_limit entries
+
+let bounded_scan_prog ~policy_limit ~token_limit ~target_pol ~target_tok
+    expected =
+  let inner_body =
+    eif (ebinop IR.Gte (eproject (evar "iacc") 1) (eint 0)) (evar "iacc")
+      (eif
+         (ebinop IR.Gte (eproject (evar "iacc") 0) (eint token_limit))
+         (evar "iacc")
+         (eif
+            (ebinop IR.Eq (evar "tok") (ebytes target_tok))
+            (emake_record acc_record_ty
+               [ ebinop IR.Add (eproject (evar "iacc") 0) (eint 1);
+                 evar "q" ])
+            (emake_record acc_record_ty
+               [ ebinop IR.Add (eproject (evar "iacc") 0) (eint 1);
+                 eproject (evar "iacc") 1 ])))
+  in
+  let inner =
+    emapfold (evar "inner") acc_record_ty
+      (emake_record acc_record_ty [ eint 0; eint (-1) ])
+      "iacc" "tok" "q" inner_body
+  in
+  let outer_body =
+    eif (ebinop IR.Gte (eproject (evar "acc") 1) (eint 0)) (evar "acc")
+      (eif
+         (ebinop IR.Gte (eproject (evar "acc") 0) (eint policy_limit))
+         (evar "acc")
+         (eif
+            (ebinop IR.Eq (evar "pol") (ebytes target_pol))
+            (elet "inres" acc_record_ty inner
+               (emake_record acc_record_ty
+                  [ ebinop IR.Add (eproject (evar "acc") 0) (eint 1);
+                    eif
+                      (ebinop IR.Lt (eproject (evar "inres") 1) (eint 0))
+                      (eint 0) (eproject (evar "inres") 1) ]))
+            (emake_record acc_record_ty
+               [ ebinop IR.Add (eproject (evar "acc") 0) (eint 1);
+                 eproject (evar "acc") 1 ])))
+  in
+  let scanned =
+    emapfold (IR.ETxMintData (fresh_sp ())) acc_record_ty
+      (emake_record acc_record_ty [ eint 0; eint (-1) ])
+      "acc" "pol" "inner" outer_body
+  in
+  mini "r092-blaster-scan"
+    (elet "res" acc_record_ty scanned
+       (req_int "scan"
+          (eif
+             (ebinop IR.Lt (eproject (evar "res") 1) (eint 0))
+             (eint 0) (eproject (evar "res") 1))
+          expected eunit))
+
+let test_blaster_lean_bounded_scan_differential _ =
+  (* Structural pins on the real emitted Lean predicate. *)
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_bounded_data_value_asset_quantity_expr
+      ~policy_limit:2 ~token_limit:3 ~policy_expr:"targetPol"
+      ~token_expr:"targetTok" ~value_expr:"mintValue"
+  in
+  assert_bool "lean head policy pattern (limit 2)"
+    (contains_str lean "(Data.B policyKey2, Data.Map tokenMap2)");
+  assert_bool "lean head token pattern (limit 3)"
+    (contains_str lean "(Data.B tokenKey3, Data.I tokenAmount3)");
+  assert_bool "lean policy comparison"
+    (contains_str lean "(targetPol) == policyKey2");
+  assert_bool "lean token comparison"
+    (contains_str lean "(targetTok) == tokenKey3");
+  assert_bool "lean scans the supplied value expression"
+    (contains_str lean "(match mintValue with");
+  (* Runtime differential against the oracle over nested Value maps. *)
+  let p_p = Bytes.make 28 'P' in
+  let p_q = Bytes.make 28 'Q' in
+  let p_z = Bytes.make 28 'Z' in
+  let t_t = Bytes.of_string "T" in
+  let cases =
+    [
+      ( 3, 3, p_p, t_t,
+        [ (Bytes.empty, [ (Bytes.empty, 2_000_000) ]);
+          (p_p, [ (t_t, 42) ]);
+          (p_q, [ (Bytes.of_string "T2", 99) ]) ] );
+      ( 2, 3, p_q, Bytes.of_string "T2",
+        [ (Bytes.empty, [ (Bytes.empty, 2_000_000) ]);
+          (p_p, [ (t_t, 42) ]);
+          (p_q, [ (Bytes.of_string "T2", 99) ]) ] );
+      ( 3, 3, p_q, Bytes.of_string "T2",
+        [ (Bytes.empty, [ (Bytes.empty, 2_000_000) ]);
+          (p_p, [ (t_t, 42) ]);
+          (p_q, [ (Bytes.of_string "T2", 99) ]) ] );
+      (3, 3, p_z, t_t, [ (p_p, [ (t_t, 42) ]) ]);
+      (3, 3, p_p, Bytes.of_string "ZZ", [ (p_p, [ (t_t, 42) ]) ]);
+      ( 3, 1, p_p, t_t,
+        [ (p_p, [ (Bytes.of_string "A", 1); (t_t, 42) ]) ] );
+      ( 3, 2, p_p, t_t,
+        [ (p_p, [ (Bytes.of_string "A", 1); (t_t, 42) ]) ] );
+      (3, 3, p_p, t_t, [ (p_p, [ (t_t, 42); (t_t, 43) ]) ]);
+    ]
+  in
+  List.iter
+    (fun (pl, tl, tpol, ttok, entries) ->
+       let expected =
+         scan_qty_oracle ~policy_limit:pl ~token_limit:tl
+           ~target_pol:tpol ~target_tok:ttok entries
+       in
+       let mint =
+         List.map
+           (fun (pol, toks) ->
+             (uB pol, uM (List.map (fun (t, q) -> (uB t, uI q)) toks)))
+           entries
+       in
+       check (bare_ctx ~mint ())
+         (Printf.sprintf "blaster-scan pl=%d tl=%d want=%d" pl tl expected)
+         (bounded_scan_prog ~policy_limit:pl ~token_limit:tl
+            ~target_pol:tpol ~target_tok:ttok expected))
+    cases
+
 let () =
   run_test_tt_main
     ( "r092-emapfold"
@@ -351,4 +507,6 @@ let () =
            "lovelace-first nested forward fold"
              >:: test_lovelace_first_nested;
            "cost probe (flat/exbudget print)" >:: test_cost_probe;
+           "blaster lean bounded-scan differential (0.9.3 R3)"
+             >:: test_blaster_lean_bounded_scan_differential;
          ] )

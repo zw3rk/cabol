@@ -644,10 +644,13 @@ let rec check_arith cx bound (t : A.term) =
 let term_bound bound (t : A.term) =
   List.for_all (fun v -> SS.mem v bound) (List.filter (fun v -> not (is_anon v)) (A.term_vars [] t))
 
-(** R2: a term whose variables are all anonymous [_] wildcards. *)
+(** R2 (0.9.3): ONLY a bare [_] is a wildcard. A compound pattern
+    containing [_] (e.g. [cash(_)]) is a real, refutable pattern: it
+    can fail to match, so it must never take the wildcard exemption
+    that skips binding/testing/semidet marking (that was a det-mode
+    bypass). Sibling [_X] named-anonymous vars are ordinary vars. *)
 let anon_only_term (t : A.term) =
-  let vs = A.term_vars [] t in
-  vs <> [] && List.for_all is_anon vs
+  match t.A.t with A.Var "_" -> true | _ -> false
 
 let anon_in (t : A.term) =
   let rec go (t : A.term) =
@@ -804,21 +807,22 @@ and walk_goal g cx bound (goal : A.goal) : SS.t =
       let ta = fresh_tv () in
       check_term cx a ta;
       check_term cx b ta;
-      (* R2 CardaLog: anonymous-variable alignment. A side whose
-         variables are all [_] is a fresh wildcard per occurrence:
-         it neither supplies a bound value nor needs one.
-         [_ = _] always succeeds (no binding, no test); [_ = T] /
-         [T = _] binds [T]'s variables and can never fail on the
-         wildcard side, so it must not spuriously mark the clause
-         semidet nor raise [CLOG-E3103]. Sibling wildcard shapes
-         ([_X] named-anonymous vars are ordinary vars, not [_]). *)
-      let anon_only (t : A.term) =
-        let vs = A.term_vars [] t in
-        vs <> [] && List.for_all is_anon vs
+      (* R2 CardaLog: anonymous-variable alignment. ONLY a bare [_]
+         side is a fresh wildcard per occurrence: it neither supplies
+         a bound value nor needs one. [_ = _] always succeeds (no
+         binding, no test). [_ = T] / [T = _] ALSO binds nothing
+         (0.9.3): lowering treats a bare-[_] unification as a no-op
+         continuation, so marking [T]'s variables bound here left
+         them unbound in lowering's env ([CLOG-E3199] on later use).
+         [T] must be genuinely bound by another goal; until then it
+         stays unbound in the checker too, so later unbound uses are
+         clean checker errors. Compound patterns containing [_]
+         (e.g. [cash(_)]) are ordinary refutable patterns below.
+         Sibling [_X] named-anonymous vars are ordinary vars. *)
+      let bare_anon (t : A.term) =
+        match t.A.t with A.Var "_" -> true | _ -> false
       in
-      if anon_only a && anon_only b then bound
-      else if anon_only a then bind_term bound b
-      else if anon_only b then bind_term bound a
+      if bare_anon a || bare_anon b then bound
       else
         let ba = term_bound bound a and bb = term_bound bound b in
         if ba && bb then (

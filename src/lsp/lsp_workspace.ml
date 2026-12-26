@@ -111,7 +111,15 @@ and parse_cabol_symbols path =
        document URI); [of_path] percent-encodes like the rest of the
        server. *)
     let uri = DocumentUri.of_path path in
-    Lsp_utils.extract_symbols prog
+    (* R2: convert symbol ranges against the file content so columns
+       are UTF-16 code units (astral characters count 2), not parser
+       byte offsets — [extract_symbols] (byte-passthrough) emitted
+       ranges clients misplace after any multi-byte character. *)
+    let content =
+      try In_channel.with_open_text path In_channel.input_all
+      with _ -> ""
+    in
+    Lsp_utils.extract_symbols_in_content content prog
     |> List.map (fun (s : Lsp_types.symbol_info) ->
       SymbolInformation.create
         ~name:s.name

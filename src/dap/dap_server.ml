@@ -262,7 +262,9 @@ let handle_launch st ~request_seq ~command args =
           match jget "unchecked" args with
           | None -> false
           | Some (`List xs) -> not (List.for_all (function `String _ -> true | _ -> false) xs)
-          | _ -> false
+          (* R2: a non-list [unchecked] (bool/string/number) is
+             mistyped, not silently coerced to "no checks". *)
+          | Some _ -> true
         in
         if bad || bad2 || bad3 || bad4 then
           Some "launch arguments have mistyped fields (program/noDebug/stopOnEntry must be string/bool/bool, unchecked a string list)"
@@ -497,7 +499,10 @@ let variable_json name value =
       ("value", `String (Dap_engine.format_value value));
       ("type", `String (type_name_of_value value));
       ("variablesReference", `Int 0);
-      ("presentationHint", `String "normal");
+      (* R2: [Variable.presentationHint] is an OBJECT
+         ([VariablePresentationHint {kind}] or omitted) — the bare
+         string "normal" is schema-invalid. *)
+      ("presentationHint", `Assoc [ ("kind", `String "data") ]);
       ("evaluateName", `String name);
     ]
 
@@ -510,7 +515,7 @@ let budget_variables (engine : Dap_engine.t) =
         ("value", `String v);
         ("type", `String "ExBudget");
         ("variablesReference", `Int 0);
-        ("presentationHint", `String "normal");
+        ("presentationHint", `Assoc [ ("kind", `String "data") ]);
       ]
   in
   [

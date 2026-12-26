@@ -30,10 +30,13 @@
 - **Tooling/packaging at `0.9.2`:** VS Code extension `0.9.2`,
   Homebrew formula `0.9.2`, release tarball
   `cabol-0.9.2-<os>-<arch>.tar.gz`, nix `cabol`/`cabol-static`
-  `0.9.2`, browser WASM bundle rebuilt, and every CLI `--version`
-  banner + LSP server version bumped to `0.9.2`.
-  Blaster generator identity `24/24` byte-for-byte; `verify_site.py`
-  `118/118` PASS.
+  `0.9.2`, browser WASM bundle rebuilt
+  (`_build/default/src/wasm/cabol_browser_worker.bc.js`, untracked
+  build output — rebuild via `make verify-site` or
+  `nix develop .#wasm -c dune build --profile=browser -j 1 src/wasm/cabol_browser_worker.bc.js`),
+  and every CLI `--version` banner + LSP server version bumped to
+  `0.9.2`. Blaster generator identity `24/24` byte-for-byte;
+  `verify_site.py` `118/118` PASS (verified with the bundle built).
 
 ## v0.9.1 — correctness release: Waves 1A–5B review fixes (2026-12-25)
 

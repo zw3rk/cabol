@@ -119,10 +119,50 @@ cp "$SCRIPT_DIR/_headers.shared" "$TURBO_PUBLIC/_headers"
 printf '/favicon.ico /favicon-32x32.png 200\n/turbo.wasm /turbo_c.wasm 200\n' > "$TURBO_PUBLIC/_redirects"
 printf 'staged turbo site -> %s\n' "$TURBO_PUBLIC"
 
-# R2: atomically swap the completed staging tree into public/.
-rm -rf "$SCRIPT_DIR/public/main" "$SCRIPT_DIR/public/turbo"
-mv "$MAIN_PUBLIC" "$SCRIPT_DIR/public/main"
-mv "$TURBO_PUBLIC" "$SCRIPT_DIR/public/turbo"
+# R2 (0.9.3): validate ALL required staged files INSIDE $STAGE_ROOT
+# BEFORE touching public/ — a missing file must fail the deploy with
+# the previously deployed tree untouched, not after it was deleted.
+for required in \
+  "$MAIN_PUBLIC/index.html" \
+  "$MAIN_PUBLIC/og-image.png" \
+  "$MAIN_PUBLIC/favicon-32x32.png" \
+  "$MAIN_PUBLIC/apple-touch-icon.png" \
+  "$MAIN_PUBLIC/robots.txt" \
+  "$TURBO_PUBLIC/index.html" \
+  "$TURBO_PUBLIC/cabol_browser_worker.bc.js" \
+  "$TURBO_PUBLIC/turbo_c.wasm" \
+  "$TURBO_PUBLIC/favicon-32x32.png" \
+  "$TURBO_PUBLIC/apple-touch-icon.png" \
+  "$TURBO_PUBLIC/og-image.png" \
+  "$TURBO_PUBLIC/robots.txt" \
+  "$TURBO_PUBLIC/runtime/session.js"; do
+  test -f "$required" || { printf 'staged output missing: %s\n' "$required" >&2; exit 1; }
+done
+printf 'staging validation ok: all required files present in %s\n' "$STAGE_ROOT"
+
+# Safe swap with backup/rollback: move the live trees aside to
+# .prev, move the staged trees in, and restore .prev on any failure.
+# .prev is removed only after the new trees are fully in place.
+rm -rf "$SCRIPT_DIR/public/main.prev" "$SCRIPT_DIR/public/turbo.prev"
+if [ -d "$SCRIPT_DIR/public/main" ]; then
+  mv "$SCRIPT_DIR/public/main" "$SCRIPT_DIR/public/main.prev"
+fi
+if [ -d "$SCRIPT_DIR/public/turbo" ]; then
+  mv "$SCRIPT_DIR/public/turbo" "$SCRIPT_DIR/public/turbo.prev"
+fi
+if ! mv "$MAIN_PUBLIC" "$SCRIPT_DIR/public/main" \
+   || ! mv "$TURBO_PUBLIC" "$SCRIPT_DIR/public/turbo"; then
+  printf 'swap FAILED; rolling back to previous public trees\n' >&2
+  rm -rf "$SCRIPT_DIR/public/main" "$SCRIPT_DIR/public/turbo"
+  if [ -d "$SCRIPT_DIR/public/main.prev" ]; then
+    mv "$SCRIPT_DIR/public/main.prev" "$SCRIPT_DIR/public/main"
+  fi
+  if [ -d "$SCRIPT_DIR/public/turbo.prev" ]; then
+    mv "$SCRIPT_DIR/public/turbo.prev" "$SCRIPT_DIR/public/turbo"
+  fi
+  exit 1
+fi
+rm -rf "$SCRIPT_DIR/public/main.prev" "$SCRIPT_DIR/public/turbo.prev"
 MAIN_PUBLIC="$SCRIPT_DIR/public/main"
 TURBO_PUBLIC="$SCRIPT_DIR/public/turbo"
 printf 'staged deploy -> %s\n' "$SCRIPT_DIR/public"

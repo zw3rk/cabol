@@ -176,7 +176,10 @@ let is_word_char (f : frontend) (c : char) : bool =
       | Obj_uplc -> c = ':'
       | _ -> false)
 
-let lines_of content = String.split_on_char '\n' content
+(* R2: CRLF / lone-CR aware line splitting (shared with the CABOL
+   protocol helpers) so sibling hover/completion/word extraction
+   agree on line boundaries for every line-ending style. *)
+let lines_of content = Lsp_protocol.split_lines content
 
 let word_at (f : frontend) ~content ~line ~character : string option =
   if line < 0 || character < 0 then None
@@ -3517,7 +3520,12 @@ let lex_spans (f : frontend) (content : string) :
   in
   let line_starts = ref [ 0 ] in
   for i = 0 to n - 1 do
+    (* R2: lone-CR is a line terminator too (CRLF counts once, at the
+       LF). *)
     if content.[i] = '\n' then line_starts := (i + 1) :: !line_starts
+    else if
+      content.[i] = '\r' && (i + 1 >= n || content.[i + 1] <> '\n')
+    then line_starts := (i + 1) :: !line_starts
   done;
   let line_starts = Array.of_list (List.rev !line_starts) in
   let line_col_of off =
@@ -3540,8 +3548,19 @@ let lex_spans (f : frontend) (content : string) :
           else n
         in
         let seg_end = min end_off line_end in
+        (* R2: never include a CRLF's trailing CR in a token's
+           length — the CR is part of the line terminator, not the
+           token text (comment/string tokens reaching EOL). *)
+        let (seg_end, next_off) =
+          if
+            seg_end = line_end && line_end > off && line_end < n
+            && content.[line_end - 1] = '\r'
+            && content.[line_end] = '\n'
+          then (line_end - 1, line_end + 1)
+          else (seg_end, seg_end + 1)
+        in
         emit line col (seg_end - off) ty;
-        go (seg_end + 1)
+        go next_off
       end
     in
     go start_off
@@ -3614,7 +3633,7 @@ let lex_spans (f : frontend) (content : string) :
   while !i < n do
     if is_line_comment_at !i then begin
       let start = !i in
-      while !i < n && content.[!i] <> '\n' do incr i done;
+      while !i < n && content.[!i] <> '\n' && content.[!i] <> '\r' do incr i done;
       emit_span start !i tok_comment
     end else if Option.is_some (block_comment_at !i) then begin
       let close = Option.get (block_comment_at !i) in

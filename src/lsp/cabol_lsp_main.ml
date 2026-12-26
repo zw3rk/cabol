@@ -44,6 +44,46 @@ let id_of_json json =
       | _ -> None)
   | _ -> None
 
+(* Standard LSP request methods the server does NOT implement.
+   Linol decodes these into typed [Client_request]s, so they reach
+   [on_request_unhandled], whose superclass default fails — Linol
+   maps any handler failure to InternalError (-32603). The proxy
+   answers them here with Method not found (-32601), the correct
+   code for "standard method, unsupported by this server". Keep in
+   sync with the [on_req_*] handlers in [cabol_lsp_server]. *)
+let unsupported_standard_methods =
+  [
+    "textDocument/declaration";
+    "textDocument/typeDefinition";
+    "textDocument/implementation";
+    "textDocument/documentHighlight";
+    "textDocument/prepareRename";
+    "textDocument/selectionRange";
+    "textDocument/prepareCallHierarchy";
+    "textDocument/prepareTypeHierarchy";
+    "callHierarchy/incomingCalls";
+    "callHierarchy/outgoingCalls";
+    "typeHierarchy/supertypes";
+    "typeHierarchy/subtypes";
+    "textDocument/documentLink";
+    "documentLink/resolve";
+    "textDocument/documentColor";
+    "textDocument/colorPresentation";
+    "textDocument/rangeFormatting";
+    "textDocument/rangesFormatting";
+    "textDocument/onTypeFormatting";
+    "textDocument/moniker";
+    "textDocument/linkedEditingRange";
+    "textDocument/inlineValue";
+    "textDocument/diagnostic";
+    "workspace/diagnostic";
+    "textDocument/semanticTokens/full/delta";
+    "textDocument/semanticTokens/range";
+    "workspace/workspaceFolders";
+    "workspace/configuration";
+    "workspace/symbolResolve";
+  ]
+
 (** Classify one client->server body. Returns [Forward] to pass the
     frame through untouched, or [Drop (Some frame)] to answer/drop. *)
 let classify_body text : [ `Forward | `Drop of string option ] =
@@ -72,11 +112,20 @@ let classify_body text : [ `Forward | `Drop of string option ] =
                  here so the exact id type/value echoes and the
                  server loop is never disturbed. *)
               `Drop (Some (error_frame ?id (-32601) "Method not found"))
-          | Ok _ -> `Forward
+          | Ok _ ->
+              (* Known to the LSP library but not implemented by this
+                 server: -32601 Method not found, NOT the -32603
+                 InternalError Linol would produce from the unhandled
+                 default. *)
+              if List.mem r.Jsonrpc.Request.method_ unsupported_standard_methods
+              then
+                `Drop (Some (error_frame ?id (-32601) "Method not found"))
+              else `Forward
           | Error _ ->
-              (* Known method whose params do not decode: the
-                 request itself is invalid (-32600). *)
-              `Drop (Some (error_frame ?id (-32600) "Invalid Request")))
+              (* Known method whose params do not decode: JSON-RPC
+                 -32602 (Invalid params), NOT -32600 (Invalid Request
+                 is for a malformed request envelope). *)
+              `Drop (Some (error_frame ?id (-32602) "Invalid params")))
       | Ok (Jsonrpc.Packet.Notification n) -> (
           match Lsp.Client_notification.of_jsonrpc n with
           | Ok _ -> `Forward
@@ -288,4 +337,9 @@ let () =
        (try
           let _pid, status = Unix.waitpid [] pid in
           exit (match status with Unix.WEXITED n -> n | _ -> 1)
-        with _ -> exit 0))
+        with exn ->
+          (* R2: a waitpid failure must never masquerade as a clean
+             exit 0 — the server child's fate is unknown. *)
+          log_stderr
+            (Printf.sprintf "waitpid failed: %s" (Printexc.to_string exn));
+          exit 1))

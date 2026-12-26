@@ -18,7 +18,16 @@ let test_file_matches_normalized _ =
   assert_bool "wrong dir same basename rejected"
     (not (DE.file_matches "/wrong/b.cabol" "/right/b.cabol"));
   assert_bool "relative vs absolute rejected"
-    (not (DE.file_matches "b.cabol" "/right/b.cabol"))
+    (not (DE.file_matches "b.cabol" "/right/b.cabol"));
+  (* R2: leading [..] segments in relative paths are preserved. *)
+  assert_bool "single leading .. preserved"
+    (DE.file_matches "../a/b.cabol" "../a/b.cabol");
+  assert_bool "double leading .. preserved"
+    (DE.file_matches "../../a/b.cabol" "../../a/b.cabol");
+  assert_bool "leading .. not collapsed away"
+    (not (DE.file_matches "../a/b.cabol" "a/b.cabol"));
+  assert_bool "interior .. still cancels one normal segment"
+    (DE.file_matches "a/../../b.cabol" "../b.cabol")
 
 (* ── Engine-level: Pascal fixture with a real call ─────────────────── *)
 
@@ -99,6 +108,28 @@ let test_step_out_caller_loc _ =
   assert_bool "depth decreased" (DE.depth t < entry_depth);
   assert_bool "stopped at caller location (not entry loc)"
     (DE.current_loc t <> None && DE.current_loc t <> entry_loc)
+
+(* R2: stepOut stops AT the return transition (first depth drop),
+   even when the caller location equals the callee location — the
+   old predicate also demanded a location change and overshot.
+   The step delta to the depth-drop stop is pinned exactly. *)
+let test_step_out_stops_at_depth_drop _ =
+  let t = make_engine () in
+  ignore (DE.run_to_entry t);
+  assert_bool "reached a nested call" (step_until_depth_gt1 t);
+  let entry_depth = DE.depth t in
+  let entry_steps = (DE.budget t).DE.steps in
+  (match DE.step_out t with
+   | DE.Stopped _ -> ()
+   | DE.Finished _ -> assert_failure "stepOut finished instead of stopping");
+  (* The stop lands on the FIRST depth-drop step (27 engine steps
+     from this entry point in the pinned fixture): any predicate
+     that also waits for a location change — or otherwise overshoots
+     the return transition — takes strictly more steps. *)
+  assert_equal ~msg:"stepOut stops at the first depth-drop step" 27
+    ((DE.budget t).DE.steps - entry_steps);
+  assert_equal ~msg:"stepOut lands exactly one frame out" (entry_depth - 1)
+    (DE.depth t)
 
 let test_no_debug_breakpoints_inert _ =
   let t = make_engine () in
@@ -279,7 +310,14 @@ let test_launch_non_object_rejected _ =
         (jbool "success" r = Some false);
       let r2 = send c "launch" (`Assoc [ ("noDebug", `String "yes") ]) in
       assert_bool "mistyped noDebug rejected"
-        (jbool "success" r2 = Some false))
+        (jbool "success" r2 = Some false);
+      (* R2: a non-list [unchecked] is mistyped, not coerced. *)
+      let r3 = send c "launch" (`Assoc [ ("unchecked", `Bool true) ]) in
+      assert_bool "non-list unchecked (bool) rejected"
+        (jbool "success" r3 = Some false);
+      let r4 = send c "launch" (`Assoc [ ("unchecked", `String "all") ]) in
+      assert_bool "non-list unchecked (string) rejected"
+        (jbool "success" r4 = Some false))
 
 let test_pause_honesty_and_stepback _ =
   with_client (fun c path ->
@@ -302,7 +340,27 @@ let test_pause_honesty_and_stepback _ =
       assert_equal ~msg:"pause stopped reason" (Some "pause") (jstring "reason" body);
       let r = send c "stepBack" (`Assoc []) in
       assert_bool "stepBack honestly refused"
-        (jbool "success" r = Some false))
+        (jbool "success" r = Some false);
+      (* R2: [Variable.presentationHint] is an object
+         [{kind: "data"}], never the schema-invalid bare string
+         "normal". Budget scope (ref 20001) always exists. *)
+      let r = send c "variables" (`Assoc [ ("variablesReference", `Int 20001) ]) in
+      assert_bool "variables answered" (jbool "success" r = Some true);
+      (match jget "body" r with
+       | Some (`Assoc bf) -> (
+           match List.assoc_opt "variables" bf with
+           | Some (`List vars) ->
+               assert_bool "budget variables present" (vars <> []);
+               List.iter
+                 (fun v ->
+                    assert_bool "presentationHint is {kind:data} object"
+                      (match jget "presentationHint" v with
+                       | Some (`Assoc hf) ->
+                           List.assoc_opt "kind" hf = Some (`String "data")
+                       | _ -> false))
+                 vars
+           | _ -> assert_failure "expected variables list")
+       | _ -> assert_failure "expected variables body"))
 
 let test_no_debug_runs_through _ =
   with_client (fun c path ->
@@ -381,6 +439,7 @@ let tests =
     ("file_matches normalized exact" >:: test_file_matches_normalized);
     ("frames no duplicate top" >:: test_frames_no_duplicate);
     ("stepOut caller location" >:: test_step_out_caller_loc);
+    ("stepOut stops at depth drop (R2)" >:: test_step_out_stops_at_depth_drop);
     ("noDebug breakpoints inert" >:: test_no_debug_breakpoints_inert);
     ("wrong-dir breakpoint unresolved" >:: test_wrong_dir_breakpoint_unresolved);
     ("launch non-object rejected" >:: test_launch_non_object_rejected);
