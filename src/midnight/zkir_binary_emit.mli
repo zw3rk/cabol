@@ -27,8 +27,10 @@ val supported_op_names : string list
      JSON type or falls outside u32 range (mirrors serde type errors).
    - "unknown-op": instruction op outside the upstream set (26 ops on the
      v2 line, 33 ops on the v3 line).
-   - "unknown-ir-type": a v3 type string outside the 7 upstream IrType
-     spellings.
+   - "unknown-ir-type": a v3 type string outside the 15 upstream
+     midnight-zkir 3.0.0/3.1.0 IrType spellings (tags 0..15; Bytes<32>
+     is tag 1 with no payload, every other Bytes<n> width is tag 15
+     followed by the u32 width payload).
    - "imm-invalid": load_imm hex is odd-length, non-hex, longer than 32
      bytes, or >= the BLS12-381 scalar field modulus. A leading '-'
      negates modulo the field modulus (as upstream field_deser does).

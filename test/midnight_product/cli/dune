@@ -79,3 +79,13 @@
    CABOL_BOARD_SOURCE=%{dep:../../../examples/midnight/privacy_bulletin_board.cabol}
    CABOL_MIDNIGHT_MAP_READS=
    ./%{test} -runner sequential)))
+
+(test
+ (name test_product_sigalrm)
+ (deps test_product_sigalrm.exe ../fixtures/protocol-v1.json)
+ (modules test_product_sigalrm)
+ (libraries cabol.midnight cabol.midnight.frontend cabol.common cabol.parser cabol.validation ounit2 yojson unix digestif zarith)
+ (action
+  (run %{bin:env} -i PATH=%{env:PATH=} CAML_LD_LIBRARY_PATH=%{env:CAML_LD_LIBRARY_PATH=}
+   CABOL_PROTOCOL_FIXTURE=%{dep:../fixtures/protocol-v1.json}
+   ./%{test} -runner sequential)))

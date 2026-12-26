@@ -1574,8 +1574,16 @@ let map_read_public_check_gathered_ops label transcript_ops encoded =
   | Error error ->
       Error [ label ^ " actual gathered transcript ops rejected: " ^ error ]
   | Ok actual_ops -> (
+      (* R1-C1: enforce the ledger-v9 total-size backstop arithmetically
+         BEFORE encode-first replay materializes anything, so repeated
+         in-range noops ([Noop 65536; Noop 1]) are refused cleanly on
+         this default path too. [Transcript_repr.encode] repeats the
+         same preflight for every other caller. *)
       match
-        (try Ok (Transcript_repr.encode actual_ops) with
+        (try
+           Transcript_repr.check_public_inputs_limit actual_ops;
+           Ok (Transcript_repr.encode actual_ops)
+         with
          | Invalid_argument message -> Error message)
       with
       | Error message ->

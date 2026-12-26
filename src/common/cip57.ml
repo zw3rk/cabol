@@ -163,10 +163,16 @@ let double_cbor_wrap_hex flat_bytes =
    "bytes" while lowering as [TInt]. [pic_is_alpha] is still checked
    first in [primitive_schema], so repeat-count digits in [X(29)]
    never win. *)
+(* R2: normalize case first so lowercase pictures ([zzz], [x(29)],
+   [s9(20)]) classify exactly like their uppercase forms instead of
+   falling through to the "bytes" default. *)
 let pic_is_digit pic =
+  let pic = String.uppercase_ascii pic in
   String.contains pic '9' || String.contains pic 'S'
   || String.contains pic 'Z' || String.contains pic '*'
-let pic_is_alpha pic = String.contains pic 'X' || String.contains pic 'A'
+let pic_is_alpha pic =
+  let pic = String.uppercase_ascii pic in
+  String.contains pic 'X' || String.contains pic 'A'
 
 let primitive_schema ?title pic =
   let data_type =

@@ -247,6 +247,12 @@ val compact_type_of_description :
 val compact_type_of_storage_description :
   storage_class -> Cabol_common.Ast.data_description -> value_type
 val has_elementary_shape : Cabol_common.Ast.data_description -> bool
+(* Full upstream midnight-zkir 3.0.0/3.1.0 [IrType] vocabulary: all
+    15 constructors. Binary tags 0..15: [V3Bytes 32] is tag 1 with no
+    payload; [V3Bytes n] for n <> 32 is tag 15 followed by the u32
+    width payload. CABOL [Boolean] declarations still lower to
+    [V3Native] via [zkir_v3_type_of_compact_type] (documented compiler
+    lowering mapping, separate from this vocabulary). *)
 type zkir_v3_type =
   | V3Native
   | V3Bytes of int
@@ -255,8 +261,17 @@ type zkir_v3_type =
   | V3Secp256k1Point
   | V3Secp256k1Base
   | V3Secp256k1Scalar
+  | V3Secp256r1Point
+  | V3Secp256r1Base
+  | V3Secp256r1Scalar
+  | V3Curve25519Point
+  | V3Curve25519Base
+  | V3Curve25519Scalar
+  | V3Bool
+  | V3Byte
 val zkir_v3_wire_discriminants : (zkir_v3_type * int) list
 val zkir_v3_type_to_string : zkir_v3_type -> string
+val zkir_v3_bytes_width_of_string : string -> int option
 val zkir_v3_wire_byte_of_string : string -> int option
 val zkir_v3_encoded_len : zkir_v3_type -> int
 val zkir_v3_type_of_compact_type : string -> zkir_v3_type option

@@ -65635,6 +65635,21 @@ END CONTRACT PICTURE-WIDTH-OVERFLOW.
     "enum_" (Cabol_midnight.Midnight_ir.compact_name_of_identifier "ENUM");
   assert_equal ~msg:"STRUCT escapes to struct_"
     "struct_" (Cabol_midnight.Midnight_ir.compact_name_of_identifier "STRUCT");
+  (* R2 compact_keywords completeness: real Compact keywords. *)
+  List.iter
+    (fun (source_name, escaped) ->
+      assert_equal
+        ~msg:(source_name ^ " escapes to " ^ escaped)
+        escaped
+        (Cabol_midnight.Midnight_ir.compact_name_of_identifier source_name))
+    [
+      ("MODULE", "module_");
+      ("PRAGMA", "pragma_");
+      ("SEALED", "sealed_");
+      ("NEW", "new_");
+      ("DEFAULT", "default_");
+      ("INCLUDE", "include_");
+    ];
   let source_keywords =
     {|
 IDENTIFICATION DIVISION.
@@ -65648,6 +65663,12 @@ DATA DIVISION.
 WORKING-STORAGE SECTION.
 01 PURE PIC 9 VALUE 0.
 01 ENUM PIC 9 VALUE 0.
+01 MODULE PIC 9 VALUE 0.
+01 PRAGMA PIC 9 VALUE 0.
+01 SEALED PIC 9 VALUE 0.
+01 NEW PIC 9 VALUE 0.
+01 DEFAULT PIC 9 VALUE 0.
+01 INCLUDE PIC 9 VALUE 0.
 
 PROCEDURE DIVISION.
 ENTRY-POINT RUN.
@@ -65668,7 +65689,99 @@ END CONTRACT KEYWORD-ESCAPE-PROBE.
   assert_bool "contract PURE declaration escapes to pure_"
     (List.mem "pure_" compact_names);
   assert_bool "contract ENUM declaration escapes to enum_"
-    (List.mem "enum_" compact_names)
+    (List.mem "enum_" compact_names);
+  List.iter
+    (fun escaped ->
+      assert_bool ("contract declaration escapes to " ^ escaped)
+        (List.mem escaped compact_names))
+    [ "module_"; "pragma_"; "sealed_"; "new_"; "default_"; "include_" ];
+  (* R2 PIC hardening pins. *)
+  (* Lowercase s9(20) must not bypass MIDNIGHT-TYPE-007. *)
+  let lower_source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. LOWERCASE-NUMERIC-WIDTH.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 LOW-NUM PIC s9(20) VALUE 0.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    EXIT-CIRCUIT.
+
+END CONTRACT LOWERCASE-NUMERIC-WIDTH.
+|}
+  in
+  let ir =
+    parse_source ~filename:"lowercase_numeric_width.cabol" lower_source
+    |> Cabol_midnight.Midnight_ir.lower_program
+  in
+  assert_bool "lowercase PIC s9(20) must produce MIDNIGHT-TYPE-007"
+    (has_diagnostic_code "MIDNIGHT-TYPE-007" ir);
+  (* Repeat count beyond max_int decodes via Z and saturates. *)
+  assert_equal ~msg:"pic_width X(huge)X saturates at max_int" (Some max_int)
+    (Cabol_midnight.Midnight_ir.pic_width "X(99999999999999999999999)X");
+  let huge_repeat_source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. HUGE-REPEAT-NUMERIC.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 HUGE-NUM PIC 9(99999999999999999999999) VALUE 0.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    EXIT-CIRCUIT.
+
+END CONTRACT HUGE-REPEAT-NUMERIC.
+|}
+  in
+  let ir =
+    parse_source ~filename:"huge_repeat_numeric.cabol" huge_repeat_source
+    |> Cabol_midnight.Midnight_ir.lower_program
+  in
+  assert_bool "huge PIC repeat must not silently become 1 (TYPE-007)"
+    (has_diagnostic_code "MIDNIGHT-TYPE-007" ir);
+  (* Width just above Sys.max_string_length: clean TYPE-008 refusal,
+     never a silent empty zero-fill. *)
+  let oversized_source =
+    Printf.sprintf
+      {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. OVERSIZED-WIDTH.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 HUGE-BYTES PIC X(%d).
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    EXIT-CIRCUIT.
+
+END CONTRACT OVERSIZED-WIDTH.
+|}
+      (Sys.max_string_length + 1)
+  in
+  let ir =
+    parse_source ~filename:"oversized_width.cabol" oversized_source
+    |> Cabol_midnight.Midnight_ir.lower_program
+  in
+  assert_bool "oversized PIC width must produce MIDNIGHT-TYPE-008"
+    (has_diagnostic_code "MIDNIGHT-TYPE-008" ir)
 
 (* DEF-E-10: alias rewriting must leave string literals verbatim. *)
 let test_defect_e10_rewrite_aliases_keeps_string_literals _ =
@@ -72298,6 +72411,123 @@ let test_fu1_branch_write_blocked _ =
     (not (List.exists (String.starts_with ~prefix:"flag_b@v") value_names));
   assert_not_contains "no dangling wires" "wire-unknown:" draft_string
 
+(* R1-C3: Owner Ruling 2A per-branch-node inventory. Both former
+   evasion shapes must refuse (draftReady = false, parked in the wire
+   program), while single total merges and EVALUATE seed-preservation
+   stay ready. *)
+let r1c2a_source body =
+  Printf.sprintf
+    {|IDENTIFICATION DIVISION.
+CONTRACT-ID. R1C-2A-PROBE.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 W PIC 9 VALUE 0.
+01 FLAG-B PIC 9 VALUE 0.
+LINKAGE SECTION.
+01 RUN-INPUTS.
+   05 N-VALUE PIC 9.
+   05 M1-VALUE PIC 9.
+   05 M2-VALUE PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING N-VALUE M1-VALUE M2-VALUE.
+%s
+    GOBACK RETURNING FLAG-B.
+
+END CONTRACT R1C-2A-PROBE.
+|} body
+
+let r1c2a_draft_circuit name body =
+  let program = parse_source ~filename:"r1c_2a_probe.cabol" (r1c2a_source body) in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_equal ~msg:(name ^ " lowers without diagnostics") [] ir.diagnostics;
+  let draft_string = Cabol_midnight.Direct_zkir_draft.render ir in
+  (ir, fu1_single_draft_circuit name draft_string)
+
+let r1c2a_assert_refused name body =
+  let ir, circuit = r1c2a_draft_circuit name body in
+  assert_bool (name ^ ": 2A refuses draft readiness")
+    (r7_json_field "draftReady" circuit = Some (`Bool false));
+  let marker = fu1_version_marker name circuit in
+  let blocked =
+    fu1_jlist "blocked" marker
+    |> List.map (fun entry ->
+           (fu1_jstr "name" entry, fu1_jstr "reason" entry))
+  in
+  assert_equal ~msg:(name ^ ": flag_b branch-blocked")
+    [ ("flag_b", "branch-write") ] blocked;
+  let wire_string = Cabol_midnight.Direct_zkir_wire_program.render ir in
+  let wire_json = Yojson.Safe.from_string wire_string in
+  let blocked_rows =
+    fu1_jlist "blockedCircuits" wire_json
+    @ fu1_jlist "skippedCircuits" wire_json
+  in
+  assert_bool (name ^ ": circuit parked/refused in wire program")
+    (List.exists
+       (fun row -> fu1_jstr "compactName" row = "run")
+       blocked_rows
+     || List.exists
+          (fun row ->
+            fu1_jstr "compactName" row = "run"
+            && r7_json_field "wireProgramReady" row = Some (`Bool false))
+          (fu1_jlist "circuits" wire_json))
+
+let test_r1c2a_merged_then_partial _ =
+  r1c2a_assert_refused "merged_then_partial"
+    {|    MOVE M1-VALUE TO W.
+    IF W = N-VALUE
+        MOVE 1 TO FLAG-B
+    ELSE
+        MOVE 2 TO FLAG-B
+    END-IF.
+    MOVE M2-VALUE TO W.
+    IF W = N-VALUE
+        MOVE 3 TO FLAG-B
+    END-IF.|}
+
+let test_r1c2a_nested_sequential_partial _ =
+  r1c2a_assert_refused "nested_sequential_partial"
+    {|    MOVE M1-VALUE TO W.
+    IF W = N-VALUE
+        IF W = M1-VALUE
+            MOVE 1 TO FLAG-B
+        END-IF
+        IF W = M2-VALUE
+            MOVE 2 TO FLAG-B
+        END-IF
+    END-IF.|}
+
+let test_r1c2a_preserved_shapes _ =
+  (* Single total IF/ELSE merge: both arms alternatives at one node. *)
+  let _ir, circuit =
+    r1c2a_draft_circuit "single_total_merge"
+      {|    MOVE M1-VALUE TO W.
+    IF W = N-VALUE
+        MOVE 1 TO FLAG-B
+    ELSE
+        MOVE 2 TO FLAG-B
+    END-IF.|}
+  in
+  assert_bool "single total IF/ELSE merge stays draft-ready"
+    (r7_json_field "draftReady" circuit = Some (`Bool true));
+  (* EVALUATE seed-preservation: single WHEN, no OTHER — the seed
+     rides the implicit else arm; one partial construct, ready. *)
+  let _ir, circuit =
+    r1c2a_draft_circuit "evaluate_seed_preserving"
+      {|    MOVE M1-VALUE TO W.
+    EVALUATE W
+        WHEN 1
+            MOVE 10 TO FLAG-B
+    END-EVALUATE.|}
+  in
+  assert_bool "EVALUATE seed-preservation shape stays draft-ready"
+    (r7_json_field "draftReady" circuit = Some (`Bool true))
+
 let fu1_double_insert_source =
   {|
 IDENTIFICATION DIVISION.
@@ -72488,6 +72718,10 @@ let midnight_fu1_value_wires_tests =
     "FU1 zero churn structural" >:: test_fu1_zero_churn_structural;
     "FU1 zero churn bytes" >:: test_fu1_zero_churn_bytes;
     "FU1 branch write blocked" >:: test_fu1_branch_write_blocked;
+    "R1C 2A merged-then-partial refused" >:: test_r1c2a_merged_then_partial;
+    "R1C 2A nested sequential partial refused"
+    >:: test_r1c2a_nested_sequential_partial;
+    "R1C 2A preserved shapes ready" >:: test_r1c2a_preserved_shapes;
     "FU1 map inserts version per generation"
     >:: test_fu1_map_inserts_version_per_generation;
     "FU1 emission varying" >:: test_fu1_refusal_varying;
@@ -75656,7 +75890,7 @@ let test_midnight_js_package_emitted _ =
       assert_contains (family ^ ": compiler name is CABOL")
         {|"name": "CABOL"|} info;
       assert_contains (family ^ ": compiler version is CABOL's")
-        {|"version": "cabol-0.1.0"|} info;
+        {|"version": "cabol-0.9.2"|} info;
       assert_not_contains (family ^ ": no compactc identity") "compactc"
         (String.lowercase_ascii info);
       assert_contains (family ^ ": witnesses are dapp-provided")
