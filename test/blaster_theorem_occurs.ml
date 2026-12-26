@@ -165,6 +165,113 @@ let spending_ctx outputs =
 
 let ada_value lovelace = value_of [ ("", [ ("", lovelace) ]) ]
 
+module Pluc = Cabol_backend.Pluc_process
+
+let read_contract_file path =
+  let candidates =
+    [
+      Filename.concat "test" path;
+      Filename.concat "../../.." (Filename.concat "test" path);
+      path;
+    ]
+  in
+  let path =
+    match List.find_opt Sys.file_exists candidates with
+    | Some p -> p
+    | None -> path
+  in
+  let ic = open_in path in
+  Fun.protect ~finally:(fun () -> close_in ic) (fun () ->
+      really_input_string ic (in_channel_length ic))
+
+(* --- ctf-05 [ada, NFT] fixture (owner ruling, Wave R3) ------------------ *)
+
+let ctf05_sold_policy = String.make 28 'S'
+
+let ctf05_sold_name = "T"
+
+let with_script_ctx_field idx item (ctx : U.data) =
+  match ctx with
+  | U.Constr (tag, [ txinfo; redeemer; script_info ]) ->
+      let fields =
+        List.mapi
+          (fun i field -> if i = idx then item else field)
+          [ txinfo; redeemer; script_info ]
+      in
+      (U.Constr (tag, fields) : U.data)
+  | _ -> failwith "fixture ScriptContext shape changed"
+
+let ctf05_ctx output_value =
+  let owner =
+    Fixture.data_ledger_address ~pkh:"1111111111111111111111111111"
+  in
+  let datum = (U.Constr (Z.zero, [ owner ]) : U.data) in
+  let output =
+    (U.Constr
+       ( Z.of_int P.TxOut.constr_tag,
+         [ owner; output_value; no_output_datum; nothing ] ) :
+      U.data)
+  in
+  let redeemer =
+    (U.Constr
+       ( Z.zero,
+         [
+           U.Constr
+             ( Z.zero,
+               [
+                 U.B (Bytes.of_string ctf05_sold_policy);
+                 U.B (Bytes.of_string ctf05_sold_name);
+               ] );
+         ] ) :
+      U.data)
+  in
+  let script_info =
+    (U.Constr
+       ( Z.of_int P.ScriptInfo.spending_tag,
+         [
+           U.Constr
+             ( Z.zero,
+               [
+                 U.B (Bytes.of_string "01234567890123456789012345678901");
+                 U.I Z.zero;
+               ] );
+           U.Constr (Z.of_int P.Maybe.just_tag, [ datum ]);
+         ] ) :
+      U.data)
+  in
+  with_script_ctx_field 1 redeemer
+    (with_script_ctx_field 2 script_info (spending_ctx [ output ]))
+
+let pluc_ctf05_verdict ~name uplc_text ctx =
+  assert_bool
+    (name ^ ": pluc is required for the ctf-05 [ada, NFT] replay")
+    (Sys.command "command -v pluc >/dev/null 2>&1" = 0);
+  match
+    Pluc.with_temp_files ~prefix:"ctf05_occurs2_" (fun input _output ->
+        match Pluc.try_write_text input uplc_text with
+        | Error message -> Error message
+        | Ok () ->
+            let argv =
+              [| "pluc"; "--arg"; Pluc.data_constant ctx; input |]
+            in
+            (match
+               Pluc.run_contained ~program:"pluc" ~argv
+                 ~environment:(Unix.environment ()) ~cwd:(Sys.getcwd ())
+                 ~stdin:Pluc.Dev_null_stdin ~wall_seconds:60.0
+                 ~term_grace_seconds:0.25 ~kill_grace_seconds:0.5
+                 ~output_bytes:Pluc.max_output_bytes
+             with
+             | Error failure ->
+                 Error (Pluc.contained_failure_message failure)
+             | Ok result -> Ok result))
+  with
+  | Error message -> assert_failure (name ^ " pluc: " ^ message)
+  | Ok result ->
+      let blob =
+        Bytes.to_string result.Pluc.stdout ^ Bytes.to_string result.Pluc.stderr
+      in
+      if string_contains blob "(con unit ())" then `Accepted else `Rejected blob
+
 (* ------------------------------------------------------------------ *)
 (* Contracts                                                          *)
 (* ------------------------------------------------------------------ *)
@@ -690,6 +797,63 @@ let test_refusals _ =
   refuse (table_contract ~count:"77 WS-N PIC X(2)." 8 range "ACCEPT") "integer";
   refuse (table_contract 8 range "MOVE 2 TO WS-N. ACCEPT") "read-only"
 
+(* Wave R3 (owner ruling, Option A): the real ctf-05 contract source
+   with OCCURS 2 TIMES on output-value policies must accept a real
+   Cardano [ada, NFT] sale output (ada first under forward ledger-map
+   order, sold NFT policy second, one token per policy) on both
+   Eval_reference and pluc, and must reject the sold NFT at policy
+   slot 3 (beyond OCCURS 2) or absent entirely. The compiled context
+   mirrors the safety-invariant counterexample shape in
+   test/blaster_safety/CabolBlasterSafety/ctf/Ctf05PurchaseOffer.lean. *)
+let test_ctf05_ada_nft_occurs2 _ =
+  let program =
+    parse
+      (read_contract_file
+         "contracts/ctf_05_purchase_offer_shared_sale_defect.cabol")
+  in
+  let check ~expect name value =
+    let ctx = ctf05_ctx value in
+    let uplc = compile_to_uplc program in
+    let eval_outcome =
+      match Eval.run_applied uplc [ U.Data ctx ] with
+      | outcome when Eval.is_unit_success outcome -> `Accepted
+      | Eval.Success _ -> `Rejected "non-unit success"
+      | Eval.Failure msg -> `Rejected msg
+      | Eval.Unsupported msg -> `Unsupported msg
+    in
+    let uplc_text = Cabol_uplc.Uplc_pp.string_of_program uplc in
+    let pluc_outcome = pluc_ctf05_verdict ~name uplc_text ctx in
+    (match expect with
+    | `Accept ->
+        expect_accept (name ^ " [Eval_reference]") eval_outcome;
+        (match pluc_outcome with
+        | `Accepted -> ()
+        | `Rejected blob ->
+            assert_failure
+              (Printf.sprintf "%s [pluc]: expected accept, got: %s" name blob))
+    | `Reject ->
+        expect_reject (name ^ " [Eval_reference]") eval_outcome;
+        (match pluc_outcome with
+        | `Rejected _ -> ()
+        | `Accepted ->
+            assert_failure (name ^ " [pluc]: expected reject, got accept")))
+  in
+  check ~expect:`Accept "ctf-05 [ada, NFT] at policy slot 2"
+    (value_of
+       [
+         ("", [ ("", 2_000_000) ]);
+         (ctf05_sold_policy, [ (ctf05_sold_name, 1) ]);
+       ]);
+  check ~expect:`Reject "ctf-05 [ada, wrong-policy, NFT] slot 3 beyond OCCURS 2"
+    (value_of
+       [
+         ("", [ ("", 2_000_000) ]);
+         (String.make 28 'Q', [ ("T2", 1) ]);
+         (ctf05_sold_policy, [ (ctf05_sold_name, 1) ]);
+       ]);
+  check ~expect:`Reject "ctf-05 [ada] missing NFT"
+    (value_of [ ("", [ ("", 2_000_000) ]) ])
+
 let () =
   run_test_tt_main
     ("blaster-theorem-occurs"
@@ -709,4 +873,7 @@ let () =
            "fixed count rejects extra outputs" >:: test_fixed;
            "all TxInfo list and map fields" >:: test_collections;
            "signer count at 0, 1, 10 and 11" >:: test_signer_bound;
+           "ctf-05 OCCURS 2: [ada, NFT] accepted (Eval_reference + pluc), \
+            slot-3/missing NFT rejected"
+             >:: test_ctf05_ada_nft_occurs2;
          ])

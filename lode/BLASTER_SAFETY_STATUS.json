@@ -221,9 +221,9 @@
     {
       "id": "ctf-05-purchase-offer",
       "blasterStatus": "falsified",
-      "plucCpu": 12458822,
-      "plucMem": 52319,
-      "uplcHash": "9ea8f3fd14425d2472303e93caf74a933e305ee2e09a207e07873ad265097396",
+      "plucCpu": 14898622,
+      "plucMem": 62412,
+      "uplcHash": "94fdde8fde9ed12759b64e0c72ca523f8ee4028f438f79c56a4c451b074cb12e",
       "axioms": [
         "propext",
         "Classical.choice",

@@ -262,6 +262,7 @@
   cabol.kernel
   cabol.blaster
   ounit2
+  unix
   zarith)
  (modules blaster_theorem_occurs))
 

@@ -616,7 +616,7 @@
     {
       "row": "ctf-05-purchase-offer",
       "path": "direct",
-      "status": "open",
+      "status": "attempted",
       "baseRevision": null,
       "attempts": [
         {
@@ -629,6 +629,17 @@
           "outcome": "timeout",
           "logPath": "test/blaster_evidence/campaign-v03/ctf-05-purchase-offer/attempt-1/bounded.log",
           "receiptPath": null
+        },
+        {
+          "n": 2,
+          "startedAt": "2026-12-26T09:09:29Z",
+          "command": "scripts/run_lake_timeout.sh 3600 -- make test-blaster-ctf-05-nix",
+          "profile": "plain",
+          "capSeconds": 3600,
+          "exitCode": 124,
+          "outcome": "timeout",
+          "logPath": "test/blaster_evidence/campaign-v03/ctf-05-purchase-offer/attempt-2/bounded.log",
+          "receiptPath": null
         }
       ],
       "acceptedReceipt": null,
@@ -639,7 +650,8 @@
         "2026-12-16T08:05:48Z 2c3dab0b8 attempt 1 (3600.2 s). timeout. No product receipt. ok: archived failed attempt test/blaster_evidence/attempts/ctf-05-purchase-offer/20d6efbfb74a7553765db31bbf8e4b88cd7e6f949d836fc510006b32b442aa7b.json result=timeout; canonical receipt unchanged",
         "2026-12-16T18:27:53Z Integrated replay: Outer timeout during Theorems. No solver verdict.",
         "2026-12-17T12:05:08Z In an isolated Lean replay, the current hypotheses hold for any trailing nested asset fields. The reference CEK halts on the two-field example and returns State.Error on the three-field example. No theorem or decoder was changed.",
-        "2026-12-17T23:19:21Z Exact nested width 2 verified in both directions with standard axioms. The reference CEK halts on the singleton example and rejects a third field. Under the same hypotheses with 100 additional canonical policies, the CEK still has a pending continuation at 10,000 steps. Compiled artifacts unchanged. No product receipt."
+        "2026-12-17T23:19:21Z Exact nested width 2 verified in both directions with standard axioms. The reference CEK halts on the singleton example and rejects a third field. Under the same hypotheses with 100 additional canonical policies, the CEK still has a pending continuation at 10,000 steps. Compiled artifacts unchanged. No product receipt.",
+        "2026-12-26T10:09:45Z failure archive: test/blaster_evidence/attempts/ctf-05-purchase-offer/b74ce04f3a3650563bbb3df8284b0f82e4a0b3f07aa55984966671929da0e998.json"
       ]
     },
     {
