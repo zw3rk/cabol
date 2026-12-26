@@ -160,12 +160,23 @@ let rec flatten_fields ctx fields pack =
   let close_unit () = unit_ty := None in
   let add_field name fty =
     close_unit ();
-    let sz, al = size_align ctx fty in
-    let eff = min al pack in
-    let off = align_up !offset eff in
-    order := (name, fty, off) :: !order;
-    max_align := max !max_align al;
-    offset := off + sz
+    (* Descent 3.8: a trailing flexible array member [T data[]]
+       contributes size 0 at the aligned end of the fixed fields. *)
+    (match fty with
+     | Array (el, len) when len < 0 ->
+         let _sz, al = size_align ctx el in
+         let eff = min al pack in
+         let off = align_up !offset eff in
+         order := (name, fty, off) :: !order;
+         max_align := max !max_align al;
+         offset := off
+     | _ ->
+         let sz, al = size_align ctx fty in
+         let eff = min al pack in
+         let off = align_up !offset eff in
+         order := (name, fty, off) :: !order;
+         max_align := max !max_align al;
+         offset := off + sz)
   in
   let add_bitfield orig width fty =
     let sz, al = size_align ctx fty in
@@ -241,7 +252,13 @@ and struct_layout_of ctx ty =
           fields
       in
       let max_sz =
-        List.fold_left (fun m (_, t) -> max m (size_align ctx t |> fst)) 0 fields
+        List.fold_left
+          (fun m (_, t) ->
+            max m
+              (match t with
+               | Array (_, len) when len < 0 -> 0 (* flexible member *)
+               | _ -> size_align ctx t |> fst))
+          0 fields
       in
       let max_al =
         List.fold_left (fun m (_, t) -> max m (size_align ctx t |> snd)) 1 fields
@@ -472,6 +489,25 @@ let rec const_addr ctx e =
       let elem_ty = elem in
       let sz = ctx_size ctx elem_ty in
       Z.add (const_addr ctx base) (Z.mul (const_eval ctx idx) (Z.of_int sz))
+  | Arrow (base, field) ->
+      (* G3: offsetof-by-null-base folds to the field offset
+         (base constant-evaluates to 0). *)
+      let bty = resolve ctx (const_infer_ty ctx base) in
+      let pointee =
+        match bty with Ptr t -> t | _ -> fail e.at "constant arrow of non-pointer"
+      in
+      let off =
+        match struct_layout_of ctx pointee with
+        | Some (fields, _, _) ->
+            (match List.find_opt (fun (n, _, _) -> field_entry_name_match n field) fields with
+             | Some (n, _, o) ->
+                 (match bf_layout_parse n with
+                  | Some _ -> fail e.at "cannot take the address of a bitfield"
+                  | None -> o)
+             | None -> fail e.at ("no field " ^ field))
+        | None -> fail e.at "constant arrow of non-aggregate"
+      in
+      Z.add (const_eval ctx base) (Z.of_int off)
   | Unary ("&", inner) -> const_addr ctx inner
   | Cast (_, inner) -> const_addr ctx inner
   | _ -> fail e.at "not a constant address"
@@ -494,9 +530,10 @@ and const_infer_ty ctx e =
   | StringLit _ -> Ptr (int_ty 8 false)
   | IntLit (z, base, suffix) -> lit_ty (z, base, suffix)
   | Cast (t, _) -> t
+  | SizeofTy _ | SizeofExpr _ -> u32_ty
   | Unary ("!", _) -> i32_ty
   | Binary (op, a, b) ->
-      if List.mem op [ "==>"; "!="; "<"; "<="; ">"; ">="; "&&"; "||" ] then i32_ty
+      if List.mem op [ "=="; "!="; "<"; "<="; ">"; ">="; "&&"; "||" ] then i32_ty
       else begin
         let ta = resolve ctx (const_infer_ty ctx a) and tb = resolve ctx (const_infer_ty ctx b) in
         match ta, tb with
@@ -516,9 +553,19 @@ and const_infer_ty ctx e =
   | Comma (_, b) -> const_infer_ty ctx b
   | Assign (_, lhs, _) -> const_infer_ty ctx lhs
   | IncDec (a, _, _) -> const_infer_ty ctx a
-  | Unary ("&", inner) -> Ptr (const_infer_ty ctx inner)
+  | Unary ("&", inner) ->
+      (* R1-B4: a function designator already has type [Ptr (Fn ..)]
+         (see the [Name] arm); taking its address must not add a
+         second pointer level.  Arrays decay to [Ptr elem] instead. *)
+      (match resolve ctx (const_infer_ty ctx inner) with
+       | (Ptr (Fn _)) as t -> t
+       | Array (el, _) -> Ptr el
+       | t -> Ptr t)
   | Unary ("*", p) ->
-      (match resolve ctx (const_infer_ty ctx p) with Ptr t -> t | _ -> fail p.at "dereference of non-pointer")
+      (match resolve ctx (const_infer_ty ctx p) with
+       | Ptr t -> t
+       | Array (el, _) -> el (* G2: decay inside dereference *)
+       | _ -> fail p.at "dereference of non-pointer")
   | Unary (_, a) -> promote ctx (const_infer_ty ctx a)
   | Index (b, _) ->
       (match resolve ctx (const_infer_ty ctx b) with
@@ -536,6 +583,14 @@ and const_infer_ty ctx e =
       (match resolve ctx (const_infer_ty ctx b) with
        | Ptr t -> field_ty_of ctx (resolve ctx t) field e.at
        | _ -> fail e.at "arrow of non-pointer")
+  | Call (callee, args) ->
+      (* Descent 3.1/3.2: [__builtin_va_arg] carries its result type
+         in a [Cast (T, 0)] marker argument built by the parser. *)
+      (match callee.node, args with
+       | Name "__builtin_va_arg", [ _; { node = Cast (t, _); _ } ] -> t
+       | Name "__builtin_va_start", _ -> Void
+       | Name "__builtin_va_end", _ -> Void
+       | _ -> i32_ty)
   | _ -> i32_ty
 
 and field_ty_of ctx agg field at =
@@ -608,8 +663,11 @@ and has_float_syntax (e : expr) : bool =
   | _ -> false
 
 and const_array_item ctx (e : expr) items i =
+  (* R1-B7: repeated designators are last-wins (C99 6.7.9), matching
+     the sequential writes of the global image and runtime stores. *)
+  let result = ref Z.zero in
   let rec go idx = function
-    | [] -> Z.zero
+    | [] -> ()
     | (d, v) :: tl ->
         let idx =
           match d with
@@ -620,8 +678,9 @@ and const_array_item ctx (e : expr) items i =
           | Some _ -> fail e.at "field designator in an array initializer"
           | None -> idx
         in
-        if idx = i then const_eval ctx v else go (idx + 1) tl
-  in go 0 items
+        if idx = i then result := const_eval ctx v;
+        go (idx + 1) tl
+  in go 0 items; !result
 
 and bf_const_mask width signed z =
   let m = Z.shift_left Z.one width in
@@ -644,16 +703,20 @@ and const_struct_item ctx (e : expr) ty items field =
     in go 0 fields
   in
   let target = pos_of field in
+  (* R1-B7: repeated designators are last-wins. *)
+  let result = ref Z.zero in
   let rec find pos = function
-    | [] -> Z.zero
-    | (Some fn, v) :: _tl when fn = field -> const_eval ctx v
-    | (Some fn, _) :: tl ->
+    | [] -> ()
+    | (Some fn, v) :: tl ->
+        if fn = field then result := const_eval ctx v;
         let p = pos_of fn in
         find (if p >= 0 then p + 1 else pos) tl
     | (None, v) :: tl ->
-        if pos = target then const_eval ctx v else find (pos + 1) tl
+        if pos = target then result := const_eval ctx v;
+        find (pos + 1) tl
   in
-  let z = find 0 items in
+  find 0 items;
+  let z = !result in
   match List.find_opt (fun (n, _, _) -> field_entry_name_match n field) fields with
   | Some (n, t, _) ->
       (match bf_layout_parse n with
@@ -664,6 +727,17 @@ and const_struct_item ctx (e : expr) ty items field =
            bf_const_mask w signed z
        | None -> z)
   | None -> z
+
+(* Canonical value in [ty] matching the [canon] convention inside the
+   typed binary fold below: unsigned 64-bit widens to its positive
+   mathematical value, everything else goes through [trunc_z_to_ty]. *)
+and canon_of_ty ty z =
+  match ty with
+  | Int { bits = 64; signed = false; _ } ->
+      let m = Z.of_string "18446744073709551616" in
+      let r = Z.erem z m in
+      if Z.sign r < 0 then Z.add r m else r
+  | _ -> trunc_z_to_ty z ty
 
 and const_eval ctx e =
   match e.node with
@@ -689,12 +763,35 @@ and const_eval ctx e =
   | Unary ("-", a) ->
       (match const_float_opt ctx e with
        | Some f when has_float_syntax e -> f64_bits_z f
-       | _ -> Z.neg (const_eval ctx a))
+       | _ ->
+           (* R1-B3: negate in the promoted operand type, so [-1u]
+              folds to [4294967295] (u32), not mathematical [-1]. *)
+           let v = const_eval ctx a in
+           (try
+              let pt = promote ctx (const_infer_ty ctx a) in
+              match resolve ctx pt with
+              | Int _ | Ptr _ -> canon_of_ty pt (Z.neg v)
+              | _ -> Z.neg v
+            with V2Error _ -> Z.neg v))
   | Unary ("+", a) ->
       (match const_float_opt ctx e with
        | Some f when has_float_syntax e -> f64_bits_z f
-       | _ -> const_eval ctx a)
-  | Unary ("~", a) -> Z.lognot (const_eval ctx a)
+       | _ ->
+           let v = const_eval ctx a in
+           (try
+              let pt = promote ctx (const_infer_ty ctx a) in
+              match resolve ctx pt with
+              | Int _ | Ptr _ -> canon_of_ty pt v
+              | _ -> v
+            with V2Error _ -> v))
+  | Unary ("~", a) ->
+      let v = const_eval ctx a in
+      (try
+         let pt = promote ctx (const_infer_ty ctx a) in
+         match resolve ctx pt with
+         | Int _ | Ptr _ -> canon_of_ty pt (Z.lognot v)
+         | _ -> Z.lognot v
+       with V2Error _ -> Z.lognot v)
   | Unary ("!", a) -> if Z.equal (const_eval ctx a) Z.zero then Z.one else Z.zero
   | Unary ("&", a) ->
       (match a.node with
@@ -824,7 +921,8 @@ and const_eval ctx e =
               | Some f -> f
               | None -> Z.to_float (const_eval ctx a))
        | FloatTy 32 ->
-           f32_bits_z
+           (* G6: canonical f32 bits are unsigned u32 math. *)
+           f32_bits_u32_z
              (match const_float_opt ctx e with
               | Some f -> f
               | None -> Z.to_float (const_eval ctx a))
@@ -839,8 +937,24 @@ and const_eval ctx e =
       (match const_float_opt ctx e with
        | Some f when has_float_syntax e -> f64_bits_z f
        | _ ->
-           if Z.equal (const_eval ctx c) Z.zero then const_eval ctx b
-           else const_eval ctx a)
+           (* R1-B3: convert the chosen arm to the conditional common
+              type (C99 6.5.15), so [1 ? -1 : 1u] folds as u32. *)
+           let v =
+             if Z.equal (const_eval ctx c) Z.zero then const_eval ctx b
+             else const_eval ctx a
+           in
+           (try
+              let ta = resolve ctx (const_infer_ty ctx a)
+              and tb = resolve ctx (const_infer_ty ctx b) in
+              let ct =
+                match ta, tb with
+                | (Ptr _) as t, _ -> t
+                | _, ((Ptr _) as t) -> t
+                | FloatTy _, _ | _, FloatTy _ -> FloatTy 64
+                | _ -> common_int_ty ctx ta tb
+              in
+              (match ct with Int _ | Ptr _ -> canon_of_ty ct v | _ -> v)
+            with V2Error _ -> v))
   | Index (base, idx) ->
       let el_ty = const_infer_ty ctx e in
       (match resolve ctx el_ty with
@@ -1293,12 +1407,14 @@ let f_sign_bit bits t =
     bind (to_u64_math t) (fun u -> capp U.DivideInteger [ u; cint z2_63 ])
 
 let f32_sign_flip t =
+  (* G6: the result must stay in unsigned u32 math (the F32 builtin
+     operand contract).  The previous signed-pattern wrap produced
+     negative integers (e.g. [-512]) that every downstream
+     [F32Add/F32Sub/...] rejected as out of u32 range. *)
   bind (to_u32 t) (fun u ->
-    bind (ite (lt_int (cint_i 2147483647) u)
-            (sub_int u (cint_i 2147483648))
-            (add_int u (cint_i 2147483648))) (fun r ->
-      ite (lt_int (cint_i 2147483647) r)
-        (sub_int r (cint (Z.of_string "4294967296"))) r))
+    ite (lt_int (cint_i 2147483647) u)
+      (sub_int u (cint_i 2147483648))
+      (add_int u (cint_i 2147483648)))
 
 let f64_sign_flip t =
   bind (to_u64_math t) (fun u ->
@@ -1351,7 +1467,11 @@ let rec convert ctx t from to_ty =
      on bool conversion is observable. *)
   if from = to_ty
      && (match from with Int { is_bool = true; _ } -> false | _ -> true)
-  then t
+  then
+    (* G6: a FloatTy-32 identity must still canonicalize to unsigned
+       u32 math — a signed-pattern producer (sign flip, int cast
+       chain) must not leak a negative integer downstream. *)
+    (match from with FloatTy 32 -> to_u32 t | _ -> t)
   else if (match to_ty with Int { is_bool = true; _ } -> true | _ -> false)
      && (match from with FloatTy _ -> true | _ -> false)
   then
@@ -1655,6 +1775,12 @@ let fconst_term bits f =
   if bits = 32 then cint (f32_bits_u32_z f) else cint (f64_bits_z f)
 
 let fop_term bits op a b =
+  (* G6: mask every f32 operand to unsigned u32 math at the builtin
+     boundary so no signed-pattern value can ever reach an F32
+     builtin, whatever path produced it (loads, casts, sign flips,
+     parameters, phis-by-memory). *)
+  let a = if bits = 32 then to_u32 a else a
+  and b = if bits = 32 then to_u32 b else b in
   let bname =
     match bits, op with
     | 32, "+" -> U.F32Add | 32, "-" -> U.F32Sub
@@ -1665,6 +1791,8 @@ let fop_term bits op a b =
   capp bname [ a; b ]
 
 let f_lt_term bits a b =
+  let a = if bits = 32 then to_u32 a else a
+  and b = if bits = 32 then to_u32 b else b in
   capp (if bits = 32 then U.F32Lt else U.F64Lt) [ a; b ]
 
 let fact_float n =
@@ -1862,6 +1990,14 @@ let load_term ctx addr ty =
 
 let store_term ctx addr ty value =
   let sz = ty_size ctx.pctx ty in
+  (* [MemStore64] rejects u64-math values above the i64 range;
+     wrap to the signed pattern (identical stored bytes). *)
+  let value =
+    match resolve ctx.pctx ty with
+    | Int { bits = 64; signed = false; _ } -> wrap64 value
+    | FloatTy 64 -> value
+    | _ -> value
+  in
   capp (store_builtin_for_size sz) [ addr; value ]
 
 (* ---------- bitfield runtime terms ---------- *)
@@ -1880,7 +2016,9 @@ let bf_unit_load ctx addr fty =
   | _ -> to_u64_math (capp U.MemLoadI64 [ addr ])
 
 let bf_unit_store ctx addr fty v =
-  capp (store_builtin_for_size (ty_size ctx.pctx fty)) [ addr; v ]
+  let sz = ty_size ctx.pctx fty in
+  let v = if sz >= 8 then wrap64 v else v in
+  capp (store_builtin_for_size sz) [ addr; v ]
 
 let bf_pow2 k = Z.shift_left Z.one k
 
@@ -2005,17 +2143,25 @@ let rec infer_ty ctx e =
        | Array (el, _) -> el
        | Ptr el -> el
        | _ -> fail e.at "indexing a non-array value")
-  | Call (callee, _) ->
-      (match resolved_ty ctx (infer_ty ctx callee) with
-       | Ptr (Fn (ret, _)) -> ret
-       | Fn (ret, _) -> ret
-       | _ -> i32_ty)
+  | Call (callee, args) ->
+      (match callee.node, args with
+       | Name "__builtin_va_arg", [ _; { node = Cast (t, _); _ } ] -> t
+       | Name "__builtin_va_start", _ -> Void
+       | Name "__builtin_va_end", _ -> Void
+       | _ ->
+           (match resolved_ty ctx (infer_ty ctx callee) with
+            | Ptr (Fn (ret, _)) -> ret
+            | Fn (ret, _) -> ret
+            | _ -> i32_ty))
   | Unary ("*", p) ->
       (match resolved_ty ctx (infer_ty ctx p) with
        | Ptr t -> t
+       | Array (el, _) -> el (* G2: decay inside dereference *)
        | _ -> fail e.at "dereference of non-pointer")
   | Unary ("&", a) ->
+      (* R1-B4: [&f] keeps the single [Ptr (Fn ..)] level. *)
       (match resolved_ty ctx (infer_ty ctx a) with
+       | (Ptr (Fn _)) as t -> t
        | Array (el, _) -> Ptr el
        | t -> Ptr t)
   | Unary ("!", _) -> i32_ty
@@ -2205,15 +2351,34 @@ and gen_expr ctx e : U.term * ty =
   | Member (base, field) ->
       let bty = infer_ty ctx base in
       let (lname, fty, off) = field_layout_ex ctx bty field e.at in
+      (* R1-B4: a struct value produced by a call/ternary is an
+         address term, not an lvalue in any frame slot; field access
+         loads from that address directly. *)
+      let temp_addr =
+        match base.node with
+        | Call _ | Ternary _ -> Some (fst (gen_expr ctx base))
+        | _ -> None
+      in
       (match bf_layout_parse lname with
        | Some (w, bp, _) ->
-           let baddr, _ = gen_addr ctx base in
+           let baddr =
+             match temp_addr with
+             | Some v -> v
+             | None -> fst (gen_addr ctx base)
+           in
            let unit_addr =
              bind baddr (fun av -> if off = 0 then av else add_int av (cint_i off))
            in
            (bf_read ctx unit_addr fty w bp, fty)
        | None ->
-           let addr, ty = gen_addr ctx e in decay_or_load ctx addr ty)
+           (match temp_addr with
+            | Some bv ->
+                let addr =
+                  bind bv (fun av -> if off = 0 then av else add_int av (cint_i off))
+                in
+                decay_or_load ctx addr fty
+            | None ->
+                let addr, ty = gen_addr ctx e in decay_or_load ctx addr ty))
   | Arrow (base, field) ->
       let pointee = arrow_pointee ctx (infer_ty ctx base) e.at in
       let (lname, fty, off) = field_layout_ex ctx pointee field e.at in
@@ -2233,8 +2398,12 @@ and gen_expr ctx e : U.term * ty =
       decay_or_load ctx addr ty_r
   | Unary ("&", inner) ->
       let addr, ty = gen_addr ctx inner in
+      (* R1-B4: [&f] keeps the single [Ptr (Fn ..)] level. *)
       let rty =
-        match resolved_ty ctx ty with Array (el, _) -> Ptr el | t -> Ptr t
+        match resolved_ty ctx ty with
+        | (Ptr (Fn _)) as t -> t
+        | Array (el, _) -> Ptr el
+        | t -> Ptr t
       in
       (addr, rty)
   | Unary ("*", _) ->
@@ -2256,7 +2425,12 @@ and gen_expr ctx e : U.term * ty =
        | _ ->
       (match op with
        | "!" -> (bind av (fun v -> ite (is_zero_bool v) cone czero), i32_ty)
-       | "+" -> (convert ctx av at i32_ty, i32_ty)
+       | "+" ->
+           (* R1-B3 sweep: unary [+] promotes (does not force i32). *)
+           let ct = promote ctx.pctx at in
+           (match resolved_ty ctx ct with
+            | Ptr _ -> (av, ct)
+            | _ -> (convert ctx av at ct, ct))
        | "-" ->
            let ct = promote ctx.pctx at in
            (bind av (fun v ->
@@ -2395,8 +2569,10 @@ and incdec_gen ctx target delta is_post at =
               capp (if delta >= 0 then U.F64Add else U.F64Sub)
                 [ ov; cint f64_one_bits ]
           | FloatTy _ ->
+              (* G6: [ov] is a [MemLoadU32] here and the constant is
+                 u32 math; mask anyway at the builtin boundary. *)
               capp (if delta >= 0 then U.F32Add else U.F32Sub)
-                [ ov; cint f32_one_bits ]
+                [ to_u32 ov; cint f32_one_bits ]
           | _ -> add_int (convert ctx ov ty_r i64_ty) delta_term
         in
         let new_val =
@@ -2428,8 +2604,13 @@ and binop_values ctx op (av, aty) (bv, bty) at =
         let av' = convert ctx av aty_r ct and bv' = convert ctx bv bty_r ct in
         let is_cmp = List.mem op [ "=="; "!="; "<"; "<="; ">"; ">=" ] in
         let body =
-          bind av' (fun va ->
-            bind bv' (fun vb ->
+          (* G6: normalize both operands to u32 math once, here, so
+             every direct [F32*] capp below (arith and [lt_b]) sees a
+             canonical operand regardless of the producing path. *)
+          bind av' (fun va0 ->
+            bind bv' (fun vb0 ->
+              let va = if bits = 32 then to_u32 va0 else va0 in
+              let vb = if bits = 32 then to_u32 vb0 else vb0 in
               let add_b, sub_b, mul_b, div_b, lt_b =
                 if bits = 64 then (U.F64Add, U.F64Sub, U.F64Mul, U.F64Div, U.F64Lt)
                 else (U.F32Add, U.F32Sub, U.F32Mul, U.F32Div, U.F32Lt)
@@ -2919,6 +3100,46 @@ let pad_args ctx args =
   let rec go acc = if List.length acc >= n then List.rev acc else go (czero :: acc) in
   go (List.rev args)
 
+(* Descent 3.2 varargs packing: variadic arguments occupy ILP32
+   4-byte-aligned slots of [max(4, sizeof(T))] bytes in a contiguous
+   buffer; its address is passed as the hidden [__va_ptr] parameter
+   (the parser appends that marker parameter to every [...] Fn). *)
+let is_variadic_params (params : (string * ty) list) =
+  match List.rev params with
+  | ("__va_ptr", _) :: _ -> true
+  | _ -> false
+
+let va_slot_ty ctx vt =
+  match resolved_ty ctx vt with
+  | Struct _ | Union _ | Array _ -> Ptr (int_ty 8 false)
+  | _ -> vt
+
+let va_pack_layout ctx var_bound =
+  let off = ref 0 in
+  List.map
+    (fun (vn, vt, _ae) ->
+      let sty = va_slot_ty ctx vt in
+      off := align_up !off 4;
+      let o = !off in
+      let slot = max 4 (ty_size ctx.pctx sty) in
+      off := o + slot;
+      (o, sty, vn))
+    var_bound
+
+let va_pack_total ctx var_bound =
+  match va_pack_layout ctx var_bound with
+  | [] -> 4
+  | slots ->
+      let (o, sty, _) = List.nth slots (List.length slots - 1) in
+      max 4 (o + max 4 (ty_size ctx.pctx sty))
+
+let va_pack_term ctx buf_term var_bound =
+  List.fold_left
+    (fun acc (o, sty, vn) ->
+      seq acc (store_term ctx (add_int buf_term (cint_i o)) sty (var vn)))
+    cunit
+    (va_pack_layout ctx var_bound)
+
 let rec call_gen ctx callee args at =
   let pctx = ctx.pctx in
   let nfuncs = Array.length pctx.funcs in
@@ -2934,38 +3155,59 @@ let rec call_gen ctx callee args at =
   in
   let direct_call idx _params param_tys_opt frame_size_opt =
     bind_args args [] (fun bound ->
-      let arg_vars = List.map (fun (vn, _, _) -> var vn) bound in
+      let fn = pctx.funcs.(idx).fi_def in
+      let variadic = is_variadic_params fn.fparams in
+      let named_count =
+        if variadic then List.length fn.fparams - 1 else List.length bound
+      in
+      let rec split_at k l =
+        if k <= 0 then ([], l)
+        else match l with
+          | [] -> ([], [])
+          | x :: tl -> let (a, b) = split_at (k - 1) tl in (x :: a, b)
+      in
+      let named_bound, var_bound = split_at named_count bound in
       let fb_callee =
         match frame_size_opt with
         | Some sz -> sub_int (var ctx.fb) (cint_i sz)
         | None ->
             let sz = pctx.funcs.(idx).fi_frame_size in sub_int (var ctx.fb) (cint_i sz)
       in
-      bind fb_callee (fun fbc ->
-        (* struct-argument byte copies into the callee frame *)
-        let copy_term =
-          match param_tys_opt with
-          | None -> cunit
-          | Some ptys ->
-              let offsets = pctx.funcs.(idx).fi_param_offsets in
-              let pairs =
-                filter_map2
-                  (fun (vn, vt, _ae) (off, pty) ->
-                    match resolved_ty ctx pty, resolved_ty ctx vt with
-                    | (Struct _ | Union _), (Struct _ | Union _) ->
-                        Some (capp U.MemCopy
-                                [ add_int fbc (cint_i off); var vn;
-                                  cint_i (ty_size ctx.pctx pty) ])
-                    | _ -> None)
-                  bound (List.combine offsets ptys)
-              in
-              List.fold_left (fun acc c -> seq acc c) cunit pairs
+      let dispatch_with va_terms =
+        let arg_vars =
+          List.map (fun (vn, _, _) -> var vn) named_bound @ va_terms
         in
-        let all_args = var ctx.table :: fbc :: pad_args ctx arg_vars in
-        let fterm =
-          dispatch_const ctx (var ctx.table) 0 (table_span nfuncs) idx all_args
-        in
-        seq copy_term (extract_result fterm)))
+        bind fb_callee (fun fbc ->
+          (* struct-argument byte copies into the callee frame *)
+          let copy_term =
+            match param_tys_opt with
+            | None -> cunit
+            | Some ptys ->
+                let offsets = pctx.funcs.(idx).fi_param_offsets in
+                let pairs =
+                  filter_map2
+                    (fun (vn, vt, _ae) (off, pty) ->
+                      match resolved_ty ctx pty, resolved_ty ctx vt with
+                      | (Struct _ | Union _), (Struct _ | Union _) ->
+                          Some (capp U.MemCopy
+                                  [ add_int fbc (cint_i off); var vn;
+                                    cint_i (ty_size ctx.pctx pty) ])
+                      | _ -> None)
+                    bound (List.combine offsets ptys)
+                in
+                List.fold_left (fun acc c -> seq acc c) cunit pairs
+          in
+          let all_args = var ctx.table :: fbc :: pad_args ctx arg_vars in
+          let fterm =
+            dispatch_const ctx (var ctx.table) 0 (table_span nfuncs) idx all_args
+          in
+          seq copy_term (extract_result fterm))
+      in
+      if variadic then begin
+        let total = va_pack_total ctx var_bound in
+        bind (malloc_of_bound ctx (cint_i total)) (fun buf ->
+          seq (va_pack_term ctx buf var_bound) (dispatch_with [ buf ]))
+      end else dispatch_with [])
   in
   match callee.node with
   | Name fname when lookup_env ctx fname = None && Hashtbl.mem pctx.fidx fname ->
@@ -2978,16 +3220,32 @@ let rec call_gen ctx callee args at =
       builtin_call_gen ctx fname args at
   | _ ->
       let fv, fty = gen_expr ctx callee in
-      let ret_ty, param_tys =
+      let ret_ty, param_tys, param_names =
         match resolved_ty ctx fty with
-        | Ptr (Fn (ret, ps)) -> (ret, List.map snd ps)
-        | Fn (ret, ps) -> (ret, List.map snd ps)
-        | _ -> (i32_ty, [])
+        | Ptr (Fn (ret, ps)) -> (ret, List.map snd ps, List.map fst ps)
+        | Fn (ret, ps) -> (ret, List.map snd ps, List.map fst ps)
+        | _ -> (i32_ty, [], [])
+      in
+      let variadic =
+        match List.rev param_names with "__va_ptr" :: _ -> true | _ -> false
       in
       let body =
         bind fv (fun iv ->
           bind_args args [] (fun bound ->
-            let arg_vars = List.map (fun (vn, _, _) -> var vn) bound in
+            let named_count =
+              if variadic then List.length param_tys - 1 else List.length bound
+            in
+            let rec split_at k l =
+              if k <= 0 then ([], l)
+              else match l with
+                | [] -> ([], [])
+                | x :: tl -> let (a, b) = split_at (k - 1) tl in (x :: a, b)
+            in
+            let named_bound, var_bound = split_at named_count bound in
+            let dispatch_with va_terms =
+            let arg_vars =
+              List.map (fun (vn, _, _) -> var vn) named_bound @ va_terms
+            in
             let fb_callee = sub_int (var ctx.fb) (cint_i pctx.max_frame) in
             bind fb_callee (fun fbc ->
               (* Twin of direct_call's struct-argument MemCopy: param
@@ -3020,7 +3278,13 @@ let rec call_gen ctx callee args at =
               let copy_term = List.fold_left (fun acc c -> seq acc c) cunit pairs in
               let all_args = var ctx.table :: fbc :: pad_args ctx arg_vars in
               let fterm = dispatch_dyn ctx (var ctx.table) 0 (table_span nfuncs) iv all_args in
-              seq copy_term (extract_result fterm))))
+              seq copy_term (extract_result fterm))
+            in
+            if variadic then begin
+              let total = va_pack_total ctx var_bound in
+              bind (malloc_of_bound ctx (cint_i total)) (fun buf ->
+                seq (va_pack_term ctx buf var_bound) (dispatch_with [ buf ]))
+            end else dispatch_with []))
       in
       (body, ret_ty)
 
@@ -3176,7 +3440,11 @@ and builtin_call_gen ctx fname args at =
       let nv = if bounded then fst (gen_arg 2 ()) else cint_i 0 in
       (bind av (fun a ->
          bind bv (fun b ->
-           bind nv (fun n ->
+           (* R1-B5: the bound converts to C [size_t] ([to_u32])
+              BEFORE the bound-first check, so [-1] becomes a huge
+              bound and the comparison runs (returns negative),
+              instead of reading as a negative (never-reached) count. *)
+           bind (to_u32 nv) (fun n ->
              let recn = fresh "screc" and i = fresh "sci" in
              let ba = capp U.MemLoadU8 [ add_int a (var i) ] in
              let bb = capp U.MemLoadU8 [ add_int b (var i) ] in
@@ -3301,6 +3569,46 @@ and builtin_call_gen ctx fname args at =
       let ycv = convert ctx yv yty (FloatTy bits) in
       let xcv = convert ctx xv xty (FloatTy bits) in
       (float_atan2_term ctx bits ycv xcv, FloatTy bits)
+  | "__builtin_va_start" ->
+      need 1;
+      (match lookup_env ctx "__va_ptr" with
+       | None -> fail at "__builtin_va_start outside a variadic function"
+       | Some slot ->
+           let ap_expr = List.nth args 0 in
+           let ap_addr, ap_ty = gen_addr ctx ap_expr in
+           let va_val = load_term ctx (slot_addr_term ctx slot) slot.slot_ty in
+           (bind ap_addr (fun aa ->
+              bind va_val (fun vv -> seq (store_term ctx aa ap_ty vv) czero)),
+            Void))
+  | "__builtin_va_arg" ->
+      need 2;
+      let ap_expr = List.nth args 0 in
+      let target_ty =
+        match (List.nth args 1).node with
+        | Cast (t, _) -> t
+        | _ -> i32_ty
+      in
+      let rt = resolve ctx.pctx target_ty in
+      let ap_addr, ap_ty = gen_addr ctx ap_expr in
+      (bind ap_addr (fun aa ->
+         bind (load_term ctx aa ap_ty) (fun p ->
+           let slot =
+             match rt with
+             | Struct _ | Union _ | Array _ -> 4
+             | _ -> max 4 (ty_size ctx.pctx rt)
+           in
+           let value =
+             match rt with
+             | Struct _ | Union _ | Array _ -> p
+             | _ -> load_term ctx p rt
+           in
+           bind value (fun vv ->
+             seq (store_term ctx aa ap_ty (add_int p (cint_i slot))) vv))),
+       target_ty)
+  | "__builtin_va_end" ->
+      need 1;
+      let av, _ = gen_arg 0 () in
+      (seq av czero, Void)
   | "abort" | "__builtin_trap" | "__builtin_unreachable" ->
       (U.Error, i32_ty)
   | _ ->
@@ -3482,10 +3790,10 @@ let lower_decl ctx info k =
                seq (capp U.MemSet [ av; czero; cint_i (ty_size ctx.pctx ty_r) ])
                  (seq (write_init_term ctx av ty_r init) (k ())))
          | _ ->
-             let v, vt = gen_expr ctx init in
-             bind v (fun vv ->
-               let converted = convert ctx vv vt ty_r in
-               bind converted (fun cv -> seq (store_term ctx addr ty_r cv) (k ()))))
+             (* Descent 3.14: brace-enclosed scalar initializers
+                [{ expr }] route through [write_init_term], whose
+                scalar arm unwraps the single-element list. *)
+             seq (write_init_term ctx addr ty_r init) (k ()))
 
 (* ---------- switch dispatch helpers ---------- *)
 
@@ -4428,7 +4736,7 @@ and write_image_init_agg ctx bytes addr ty (e : expr) =
 let rec expr_eq (a : expr) (b : expr) : bool = node_eq a.node b.node
 and node_eq (a : expr_node) (b : expr_node) : bool =
   match a, b with
-  | IntLit (x, _, _), IntLit (y, _, _) -> x = y
+  | IntLit (x, _, _), IntLit (y, _, _) -> Z.equal x y
   | FloatLit x, FloatLit y -> x = y
   | StringLit x, StringLit y -> x = y
   | Name x, Name y -> x = y
@@ -4440,12 +4748,12 @@ and node_eq (a : expr_node) (b : expr_node) : bool =
       && List.for_all2 expr_eq xs ys
   | Unary (o1, x), Unary (o2, y) -> o1 = o2 && expr_eq x y
   | Binary (o1, x, u), Binary (o2, y, v) ->
-      o1 = o2 && expr_eq x u && expr_eq y v
+      o1 = o2 && expr_eq x y && expr_eq u v
   | Ternary (x, u, w), Ternary (y, v, z) ->
       expr_eq x y && expr_eq u v && expr_eq w z
   | Cast (t1, x), Cast (t2, y) -> t1 = t2 && expr_eq x y
   | Assign (o1, x, u), Assign (o2, y, v) ->
-      o1 = o2 && expr_eq x u && expr_eq y v
+      o1 = o2 && expr_eq x y && expr_eq u v
   | IncDec (x, d1, p1), IncDec (y, d2, p2) ->
       d1 = d2 && p1 = p2 && expr_eq x y
   | SizeofTy t1, SizeofTy t2 -> t1 = t2
@@ -4505,6 +4813,20 @@ and decl_info_eq (a : decl_info) (b : decl_info) : bool =
   a.dname = b.dname && a.dty = b.dty && a.dis_static = b.dis_static
   && opt_expr_eq a.dinit b.dinit
 
+(* Weak-symbol encoding (G5): the parser stores a weak function or
+   global definition under [name ^ "#weak"] ('#' cannot appear in a C
+   identifier).  Resolution strips the suffix: a strong definition
+   wins over any weak one; a lone weak definition registers under the
+   plain name.  The AST record shapes are unchanged. *)
+let weak_suffix = "#weak"
+let strip_weak_name n =
+  let l = String.length weak_suffix and ln = String.length n in
+  if ln > l && String.sub n (ln - l) l = weak_suffix
+  then String.sub n 0 (ln - l) else n
+let is_weak_name n = String.length n > String.length weak_suffix
+  && String.sub n (String.length n - String.length weak_suffix)
+       (String.length weak_suffix) = weak_suffix
+
 let fn_def_eq (a : fn_def) (b : fn_def) : bool =
   a.fname = b.fname && a.fret = b.fret
   && List.length a.fparams = List.length b.fparams
@@ -4527,6 +4849,126 @@ let dedupe_identical_function_defs (prog : program) : program =
   in
   { prog with declarations }
 
+(* R1-B6 (+ G5): validate every original function declaration BEFORE
+   [uplc_c_v2_opt] can inline or eliminate a duplicate.  Incompatible
+   prototype/definition redeclarations and non-identical duplicate
+   strong definitions are errors; identical duplicates are dropped;
+   a strong definition silently replaces weak definitions of the
+   same name, and a lone weak definition is kept (registered under
+   the plain name downstream). *)
+let validate_program (prog : program) : program =
+  (* Parameter names are not part of a function type (fresh
+     [__arg_N] names for unnamed fn-pointer parameters must not make
+     identical declarations "incompatible"). *)
+  let rec norm_ty ty = norm_aux [] ty
+  and norm_aux seen ty =
+    (* [seen] breaks expansion cycles: self-referential structs
+       (linked lists via [Ptr (Named tag)]) keep the [Named tag]
+       reference instead of expanding forever. *)
+    match ty with
+    | Named tag ->
+        if List.mem tag seen then Named tag
+        else
+          (match List.find_opt (fun (d : struct_def) -> d.stag = tag) prog.structs with
+           | Some d ->
+               let base =
+                 if d.skind = `Struct then Struct (tag, d.sfields, d.spack)
+                 else Union (tag, d.sfields, d.spack)
+               in
+               norm_aux (tag :: seen) base
+           | None -> i32_ty)
+    | Ptr t -> Ptr (norm_aux seen t)
+    | Array (t, n) -> Array (norm_aux seen t, n)
+    | Fn (r, ps) ->
+        Fn (norm_aux seen r, List.map (fun (_, t) -> ("", norm_aux seen t)) ps)
+    | Struct (tag, fs, pk) ->
+        Struct (tag, List.map (fun (n, t) -> (n, norm_aux (tag :: seen) t)) fs, pk)
+    | Union (tag, fs, pk) ->
+        Union (tag, List.map (fun (n, t) -> (n, norm_aux (tag :: seen) t)) fs, pk)
+    | t -> t
+  in
+  let norm_param ty =
+    match norm_ty ty with
+    | Array (el, _) -> Ptr el
+    | Fn _ as t -> Ptr t
+    | t -> t
+  in
+  let fn_sig_compat (a : fn_def) (b : fn_def) =
+    norm_ty a.fret = norm_ty b.fret
+    && (match a.fparams, b.fparams with
+        | [], _ | _, [] -> true (* old-style unspecified params *)
+        | _ ->
+            List.length a.fparams = List.length b.fparams
+            && List.for_all2
+                 (fun (_, ta) (_, tb) -> norm_param ta = norm_param tb)
+                 a.fparams b.fparams)
+  in
+  let decls = ref [] in
+  let defs_by_name : (string, fn_def list) Hashtbl.t = Hashtbl.create 32 in
+  List.iter
+    (function
+     | FunctionDecl f ->
+         let key = strip_weak_name f.fname in
+         let prevs = Option.value (Hashtbl.find_opt defs_by_name key) ~default:[] in
+         List.iter
+           (fun p ->
+             if not (fn_sig_compat p f) then
+               fail f.fat
+                 ("incompatible declaration of function " ^ key))
+           prevs;
+         if Option.is_some f.fbody then begin
+           let strong = List.filter (fun p -> Option.is_some p.fbody && not (is_weak_name p.fname)) prevs in
+           if not (is_weak_name f.fname) then begin
+             List.iter
+               (fun p ->
+                 if not (fn_def_eq p f) then
+                   fail f.fat ("duplicate function definition " ^ key))
+               strong
+           end
+         end;
+         Hashtbl.replace defs_by_name key (f :: prevs);
+         decls := f :: !decls
+     | _ -> ())
+    prog.declarations;
+  (* Drop weak definitions when a strong definition exists, drop
+     identical duplicates, and keep the first lone weak definition. *)
+  let keep_def (f : fn_def) : bool =
+    let key = strip_weak_name f.fname in
+    match Option.is_some f.fbody with
+    | false -> true
+    | true ->
+        let all = Option.value (Hashtbl.find_opt defs_by_name key) ~default:[] in
+        let bodies = List.filter (fun p -> Option.is_some p.fbody) all in
+        let has_strong = List.exists (fun p -> not (is_weak_name p.fname)) bodies in
+        if is_weak_name f.fname && has_strong then false
+        else begin
+          (* identical duplicate: keep only the first occurrence *)
+          let rec seen_before = function
+            | [] -> false
+            | p :: tl ->
+                if p == f then false
+                else if fn_def_eq p f then true else seen_before tl
+          in
+          not (seen_before (List.rev bodies))
+        end
+  in
+  let kept_weak = Hashtbl.create 32 in
+  let declarations =
+    List.filter_map
+      (function
+       | FunctionDecl f when Option.is_some f.fbody ->
+           if not (keep_def f) then None
+           else if is_weak_name f.fname then begin
+             let key = strip_weak_name f.fname in
+             if Hashtbl.mem kept_weak key then None
+             else begin Hashtbl.replace kept_weak key (); Some (FunctionDecl f) end
+           end else Some (FunctionDecl f)
+       | d -> Some d)
+      prog.declarations
+  in
+  ignore decls;
+  { prog with declarations }
+
 
 let build_pctx (prog : program) : pctx =
   let structs : (string, struct_def) Hashtbl.t = Hashtbl.create 32 in
@@ -4544,7 +4986,18 @@ let build_pctx (prog : program) : pctx =
               acc := f :: !acc
         | _ -> ())
       prog.declarations;
-    List.rev !acc
+    (* G5 backstop (validate_program normally resolved these): a
+       strong definition replaces a weak one under the plain name. *)
+    let has_strong key =
+      List.exists
+        (fun g ->
+          strip_weak_name g.fname = key && not (is_weak_name g.fname))
+        !acc
+    in
+    List.filter
+      (fun f ->
+        not (is_weak_name f.fname && has_strong (strip_weak_name f.fname)))
+      (List.rev !acc)
   in
   let fidx : (string, int) Hashtbl.t = Hashtbl.create 32 in
   let func_ret : (string, ty) Hashtbl.t = Hashtbl.create 32 in
@@ -4552,18 +5005,29 @@ let build_pctx (prog : program) : pctx =
   List.iter
     (function
       | FunctionDecl f ->
-          Hashtbl.replace func_ret f.fname f.fret;
+          let key = strip_weak_name f.fname in
+          Hashtbl.replace func_ret key f.fret;
           if Option.is_some f.fbody then begin
-            (match Hashtbl.find_opt seen_defs f.fname with
+            (match Hashtbl.find_opt seen_defs key with
              | Some prev when fn_def_eq prev f -> ()
+             | Some prev when is_weak_name prev.fname
+                              && not (is_weak_name f.fname) ->
+                 (* strong replaces weak (validate_program path) *)
+                 Hashtbl.replace seen_defs key f
+             | Some _prev when is_weak_name f.fname -> ()
              | Some _ ->
-                 fail f.fat ("duplicate function definition " ^ f.fname)
+                 fail f.fat ("duplicate function definition " ^ key)
              | None ->
-                 Hashtbl.replace seen_defs f.fname f;
-                 Hashtbl.add fidx f.fname (Hashtbl.length fidx))
+                 Hashtbl.replace seen_defs key f;
+                 Hashtbl.add fidx key (Hashtbl.length fidx))
           end
       | _ -> ())
     prog.declarations;
+  (* [defs] above is in declaration order; [fidx] indices must match
+     it.  Rebuild [fidx] from [defs] when a weak/strong replacement
+     changed the winner (indices are otherwise identical). *)
+  Hashtbl.clear fidx;
+  List.iteri (fun i f -> Hashtbl.replace fidx (strip_weak_name f.fname) i) defs;
   (* frame layout needs sizes; build a provisional context for ty_size.
      Function/global tables are patched in below before any const_eval. *)
   let provisional =
@@ -4667,15 +5131,40 @@ let build_pctx (prog : program) : pctx =
   in
   (* globals: explicit declarations in order, then static locals *)
   let externs : (string, unit) Hashtbl.t = Hashtbl.create 16 in
-  let explicit =
+  let explicit_all =
     List.filter_map
       (function
         | GlobalDecl g ->
-            if g.gextern then (Hashtbl.replace externs g.gname (); None)
-            else Some ({ gi_name = g.gname; gi_ty = array_len_of_init g.gat g.gty g.ginit;
+            if g.gextern then (Hashtbl.replace externs (strip_weak_name g.gname) (); None)
+            else Some (g.gname,
+                       { gi_name = strip_weak_name g.gname; gi_ty = array_len_of_init g.gat g.gty g.ginit;
                          gi_addr = 0; gi_init = g.ginit; gi_const = g.gconst; gi_bss = Option.is_none g.ginit }, None)
         | _ -> None)
       prog.declarations
+  in
+  (* G5: a strong global definition replaces weak ones of the
+     same (stripped) name; weak-only definitions keep the first. *)
+  let explicit =
+    let strong_names =
+      List.filter_map
+        (function
+         | GlobalDecl g when not g.gextern && not (is_weak_name g.gname) ->
+             Some (strip_weak_name g.gname)
+         | _ -> None)
+        prog.declarations
+    in
+    let seen_weak : (string, unit) Hashtbl.t = Hashtbl.create 16 in
+    List.filter_map
+      (fun (orig_name, gi, key) ->
+        if is_weak_name orig_name then begin
+          if List.mem gi.gi_name strong_names then None
+          else if Hashtbl.mem seen_weak gi.gi_name then None
+          else begin
+            Hashtbl.replace seen_weak gi.gi_name ();
+            Some (gi, key)
+          end
+        end else Some (gi, key))
+      explicit_all
   in
   let statics_list =
     List.concat_map
@@ -4789,14 +5278,37 @@ let build_pctx (prog : program) : pctx =
     List.for_all (fun n -> Hashtbl.mem fidx n)
       [ "doom_guest_init"; "doom_guest_tick"; "doom_guest_fb_ptr" ]
   in
-  let host_stack_top = if doom_abi then 0x3FF0000 else stack_top in
-  if doom_abi && !offset > 0x100000 then
-    fail_unreach "doom linear-memory image overlaps the guest heap [0x100000, 0xF00000)";
+  (* G4: the doom guest heap base slides up past a >1 MiB static+BSS
+     image (64 KiB aligned) instead of rejecting it; images that fit
+     below 0x100000 keep the exact legacy PureDOOM layout.  The
+     backend bump heap keeps its legacy 0xF00000 start unless the
+     image itself ends above it.  An explicit [UPLCC_V2_MEM_SIZE]
+     (bytes, set by [uplcc --mem-size]) puts the shadow stack top at
+     the top of that linear memory; otherwise the default top scales
+     up above the image when needed. *)
+  let mem_size_env =
+    match Sys.getenv_opt "UPLCC_V2_MEM_SIZE" with
+    | Some s -> (try Some (int_of_string s) with _ -> None)
+    | None -> None
+  in
+  let doom_heap_base =
+    if !offset <= 0x100000 then 0x100000 else align_up !offset 65536
+  in
   let heap_start =
-    if doom_abi then max (align_up !offset 8) 0xF00000
+    if doom_abi then max (align_up !offset 8) (max 0xF00000 doom_heap_base)
     else align_up !offset 8
   in
-  if heap_start > host_stack_top - 1024 * 1024 then
+  let default_top = if doom_abi then 0x3FF0000 else stack_top in
+  let requested_top =
+    match mem_size_env with
+    | Some ms when ms > 65536 -> ms - 65536
+    | _ -> default_top
+  in
+  let host_stack_top =
+    if heap_start + 1024 * 1024 <= requested_top then requested_top
+    else align_up (heap_start + 1024 * 1024) 65536
+  in
+  if host_stack_top <= heap_start then
     fail_unreach "linear-memory image overlaps the shadow stack region";
   let export_fns =
     List.filter_map
@@ -4992,20 +5504,80 @@ let build_program_term pctx =
     else if pctx.export_fns <> [] then begin
       if List.length pctx.export_fns <> 3 then
         fail_unreach "[[uplcrane::export_loop]] requires exactly three exported functions (init, tick, fb_info)";
-      let wraps =
-        List.map
-          (fun idx ->
-            let vn = fresh "exp" in
-            let fi = pctx.funcs.(idx) in
-            let fb_c = cint_i (pctx.stack_top - fi.fi_frame_size) in
-            let args = var table_name :: fb_c :: List.init pctx.max_args (fun _ -> czero) in
-            let call =
-              dispatch_const dummy_ctx (var table_name) 0 (table_span n) idx args
-            in
-            U.Lambda (vn, extract_result call))
-          pctx.export_fns
+      (* G7: forward the host arguments into the dispatched function
+         (init receives the host [Constr 0 [ptr, len]], tick the frame
+         integer) instead of dispatching with all-zero user args, and
+         lower a struct-by-value fb_info return to the host
+         [Constr 0 [field0, field1, ...]] contract. *)
+      let call_export_fwd idx arg_terms =
+        let fi = pctx.funcs.(idx) in
+        let fb_c = cint_i (pctx.stack_top - fi.fi_frame_size) in
+        let padn = max 0 (pctx.max_args - List.length arg_terms) in
+        let args =
+          var table_name :: fb_c :: (arg_terms @ List.init padn (fun _ -> czero))
+        in
+        extract_result (dispatch_const dummy_ctx (var table_name) 0 (table_span n) idx args)
       in
-      U.Constr (0, wraps)
+      let fwd_wrap idx =
+        let fi = pctx.funcs.(idx) in
+        match List.length fi.fi_def.fparams with
+        | 0 ->
+            let u = fresh "expu" in
+            U.Lambda (u, call_export_fwd idx [])
+        | 1 ->
+            let v = fresh "expv" in
+            U.Lambda (v, call_export_fwd idx [ var v ])
+        | nparams ->
+            let arg = fresh "exparg" in
+            let pvars = List.init nparams (fun _ -> fresh "expf") in
+            let rec nest = function
+              | [] -> call_export_fwd idx (List.map var pvars)
+              | v :: tl -> U.Lambda (v, nest tl)
+            in
+            U.Lambda (arg, U.Case (var arg, [ nest pvars ]))
+      in
+      let fb_wrap idx =
+        let fi = pctx.funcs.(idx) in
+        let u = fresh "expfbunit" in
+        let rt = resolve pctx fi.fi_def.fret in
+        let fb_result res =
+          match rt with
+          | Struct _ | Union _ ->
+              (match struct_layout_of pctx rt with
+               | None -> U.Constr (0, [ res ])
+               | Some (fields0, _, _) ->
+                   let fields =
+                     List.filter
+                       (fun (nm, _, _) -> not (bf_is_padding_layout nm))
+                       fields0
+                   in
+                   let terms =
+                     List.map
+                       (fun (nm, fty, off) ->
+                         match bf_layout_parse nm with
+                         | Some _ -> cint_i 0
+                         | None ->
+                             (match resolve pctx fty with
+                              | Struct _ | Union _ | Array _ ->
+                                  add_int res (cint_i off)
+                              | _ ->
+                                  load_term dummy_ctx
+                                    (add_int res (cint_i off)) fty))
+                       fields
+                   in
+                   (match terms with
+                    | [] -> U.Constr (0, [ res ])
+                    | ts -> U.Constr (0, ts)))
+          | _ -> U.Constr (0, [ res ])
+        in
+        U.Lambda (u, bind (call_export_fwd idx []) (fun res -> fb_result res))
+      in
+      let init_idx, tick_idx, fb_idx =
+        match pctx.export_fns with
+        | [ a; b; c ] -> (a, b, c)
+        | _ -> fail_unreach "export_loop arity"
+      in
+      U.Constr (0, [ fwd_wrap init_idx; fwd_wrap tick_idx; fb_wrap fb_idx ])
     end else begin
       (match Hashtbl.find_opt pctx.fidx "main" with
        | None ->
@@ -5044,6 +5616,9 @@ let compile_program ?config prog0 =
   in
   fresh_counter := 0;
   try
+    (* R1-B6: validate (and weak-resolve) the original declarations
+       before the optimizer gets a chance to inline/eliminate. *)
+    let prog0 = validate_program prog0 in
     let prog0 = dedupe_identical_function_defs prog0 in
     let prog =
       try Uplc_c_v2_opt.optimize_program prog0 with _ -> prog0

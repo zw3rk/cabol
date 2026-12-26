@@ -28,6 +28,14 @@
    unexpected exception. *)
 open Uplc_c_v2_ast
 
+(* G5: weak definitions are stored under [name ^ "#weak"] by the
+   parser; all opt tables key on the plain (stripped) name. *)
+let strip_weak_name n =
+  let suf = "#weak" in
+  let l = String.length suf and ln = String.length n in
+  if ln > l && String.sub n (ln - l) l = suf then String.sub n 0 (ln - l)
+  else n
+
 (** Inlining node budget for small helpers. [UPLCC_V2_INLINE_BUDGET]
     overrides it (0 disables inlining) for A/B measurements. *)
 let inline_budget =
@@ -209,6 +217,12 @@ let fn_eligible ctx (fn : fn_def) =
              (fun d -> if d.dis_static then has_static := true)
              body;
            not !has_static
+           (* Descent 3.2: never inline a variadic callee — the
+              hidden [__va_ptr] argument is packed at backend call
+              sites, and a 1-vararg call would otherwise alias it. *)
+           && not (match List.rev fn.fparams with
+                   | ("__va_ptr", _) :: _ -> true
+                   | _ -> false)
            && not (contains_goto_label body)
            && not (contains_for_step body)
            && not (contains_loop_switch body)
@@ -1036,7 +1050,7 @@ let dead_fn_elimination (prog : program) (final_funcs : (string, fn_def) Hashtbl
     (fun d ->
       match d with
       | FunctionDecl f when Option.is_some f.fbody ->
-          Hashtbl.replace fnames f.fname ()
+          Hashtbl.replace fnames (strip_weak_name f.fname) ()
       | _ -> ())
     prog.declarations;
   let kept : (string, unit) Hashtbl.t = Hashtbl.create 64 in
@@ -1047,7 +1061,7 @@ let dead_fn_elimination (prog : program) (final_funcs : (string, fn_def) Hashtbl
     (fun d ->
       match d with
       | FunctionDecl f when f.fexport_loop ->
-          Hashtbl.replace kept f.fname ()
+          Hashtbl.replace kept (strip_weak_name f.fname) ()
       | GlobalDecl g ->
           (match g.ginit with
            | Some e ->
@@ -1086,7 +1100,7 @@ let dead_fn_elimination (prog : program) (final_funcs : (string, fn_def) Hashtbl
         (fun d ->
           match d with
           | FunctionDecl f when Option.is_some f.fbody ->
-              Hashtbl.mem kept f.fname
+              Hashtbl.mem kept (strip_weak_name f.fname)
           | _ -> true)
         prog.declarations }
 
@@ -1116,7 +1130,8 @@ let optimize_program (prog : program) : program =
           List.iter (fun (n, _) -> Hashtbl.replace enums n ()) members
       | GlobalDecl g -> Hashtbl.replace globals g.gname ()
       | FunctionDecl f ->
-          if Option.is_some f.fbody then Hashtbl.replace funcs f.fname f)
+          if Option.is_some f.fbody then
+            Hashtbl.replace funcs (strip_weak_name f.fname) f)
     prog.declarations;
   List.iter
     (fun (_, members) -> List.iter (fun (n, _) -> Hashtbl.replace enums n ()) members)
@@ -1230,7 +1245,7 @@ let optimize_program (prog : program) : program =
         List.map
           (function
             | FunctionDecl f when Option.is_some f.fbody ->
-                (match Hashtbl.find_opt funcs f.fname with
+                (match Hashtbl.find_opt funcs (strip_weak_name f.fname) with
                  | Some f' -> FunctionDecl f'
                  | None -> FunctionDecl f)
             | d -> d)

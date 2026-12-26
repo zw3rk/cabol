@@ -128,10 +128,32 @@ let rec collect_entry_candidates acc = function
       List.fold_left collect_entry_candidates (collect_entry_candidates acc s) bs
 
 let entry_fields source =
-  match collect_entry_candidates [] (compile_ok source) with
+  (* R1-B7: with [UPLCC_V2_TABLE_ARITY=8] the function table is an
+     8-field [Constr 0] of lambdas, shape-identical to the 8-slot
+     doom entry.  The table tree is the argument of the outermost
+     [Apply (Lambda (table, body), tree)]; the entry lives in [body],
+     so search there only (the tree argument is skipped). *)
+  let rec strip t =
+    match t with
+    | U.TLocated (_, inner) -> strip inner
+    | U.Apply (U.Lambda (_, body), _) -> strip body
+    | _ -> t
+  in
+  match collect_entry_candidates [] (strip (compile_ok source)) with
   | [ U.Constr (0, fields) ] -> fields
   | [] -> assert_failure "no entry Constr 0 [init, tick, fb_info, ...] found"
   | _ -> assert_failure "multiple entry Constr candidates found"
+
+let rec term_contains_constr0 = function
+  | U.TLocated (_, t) -> term_contains_constr0 t
+  | U.Constr (0, _) -> true
+  | U.Constr (_, fs) -> List.exists term_contains_constr0 fs
+  | U.Apply (a, b) -> term_contains_constr0 a || term_contains_constr0 b
+  | U.Lambda (_, b) -> term_contains_constr0 b
+  | U.Delay b | U.Force b -> term_contains_constr0 b
+  | U.Case (s, bs) ->
+      term_contains_constr0 s || List.exists term_contains_constr0 bs
+  | U.Var _ | U.Constant _ | U.Builtin _ | U.Error -> false
 
 let is_int_zero = function U.Constant (U.Integer z) -> Z.equal z Z.zero | _ -> false
 
@@ -204,13 +226,72 @@ let test_net_only_eight_slot _ =
   assert_depths "net_tick is a ternary curried closure" [ 3 ]
     [ List.nth fields 7 ]
 
+(* ---------- G7 export_loop forwarding + G4 big image ---------- *)
+
+let export_loop_guest = {|
+static int counter;
+[[uplcrane::export_loop]] int my_init(int ptr, int len) { counter = ptr + len; return counter; }
+[[uplcrane::export_loop]] void my_tick(int frame) { counter = frame; }
+struct fb { int ptr; int frame; };
+[[uplcrane::export_loop]] struct fb my_fb(void) { struct fb r; r.ptr = 0; r.frame = counter; return r; }
+|}
+
+let test_export_loop_forwards _ =
+  let fields = entry_fields export_loop_guest in
+  assert_equal ~msg:"export_loop entry has 3 slots" 3 (List.length fields);
+  assert_depths "export_loop slots are unary host closures" [ 1; 1; 1 ] fields;
+  let body i = snd (lambda_depth (List.nth fields i)) in
+  (* init destructures the host Constr 0 [ptr, len] (Case), instead of
+     dispatching with all-zero user args. *)
+  assert_bool "init slot destructures host Constr arg"
+    (match body 0 with U.Case _ -> true | _ -> false);
+  (* fb_info lowers the struct return to a nested Constr 0. *)
+  assert_bool "fb_info slot builds a nested Constr 0"
+    (term_contains_constr0 (body 2))
+
+let big_image_guest = {|
+static unsigned char big[2 * 1024 * 1024];
+static unsigned char big2[1024 * 1024];
+int doom_guest_init(int ptr, int len) { (void)ptr; (void)len; return big[0] + big2[0]; }
+void doom_guest_tick(int frame) { big[0] = (char)frame; }
+int doom_guest_fb_ptr(void) { return 0; }
+|}
+
+let test_big_image_compiles _ =
+  (* G4: a >1 MiB static+BSS image no longer rejects; the entry
+     keeps the classic 3-slot doom shape. *)
+  let fields = entry_fields big_image_guest in
+  assert_equal ~msg:"big-image guest keeps 3-slot entry" 3 (List.length fields)
+
 (* ---------- live snes-host drive (guarded, doom-test convention) ---------- *)
 
+(* R3 sweep: sibling uplcrane-snes paths resolve via [$SNES_REPO] /
+   [$UPLCRANE_SNes_REPO], relative sibling candidates, then the
+   historical absolute path; absent assets skip cleanly. *)
+let sibling_candidate name rel =
+  let exe_dir = Filename.dirname Sys.executable_name in
+  let cands =
+    [ Filename.concat ("../" ^ name) rel;
+      Filename.concat exe_dir ("../../../../../" ^ name ^ "/" ^ rel);
+      "/Users/angerman/Projects/zw3rk/" ^ name ^ "/" ^ rel ]
+  in
+  match List.find_opt Sys.file_exists cands with
+  | Some hit -> hit
+  | None -> List.hd cands
+
+let snes_repo () =
+  match Sys.getenv_opt "SNES_REPO" with
+  | Some p -> p
+  | None ->
+      (match Sys.getenv_opt "UPLCRANE_SNES_REPO" with
+       | Some p -> p
+       | None -> sibling_candidate "uplcrane-snes" "")
+
 let default_snes_host =
-  "/Users/angerman/Projects/zw3rk/uplcrane-snes/target/release/snes-host"
+  Filename.concat (snes_repo ()) "target/release/snes-host"
 
 let default_testrom =
-  "/Users/angerman/Projects/zw3rk/uplcrane-snes/snes/build/testrom.sfc"
+  Filename.concat (snes_repo ()) "snes/build/testrom.sfc"
 
 let resolve_env_or_default env default =
   match Sys.getenv_opt env with
@@ -306,6 +387,31 @@ void doom_guest_key_up(int k) { (void)k; }
 void *doom_guest_sound_ptr(void) { return g_samples; }
 |}
 
+let test_mem_size_cli _ =
+  match uplcc_bin () with
+  | None -> skip_if true "uplcc binary not found"
+  | Some uplcc ->
+      let dir = Filename.temp_file "uplc_c_v2_memsize_" "" in
+      Unix.unlink dir;
+      Unix.mkdir dir 0o755;
+      Fun.protect ~finally:(fun () -> remove_dir dir) (fun () ->
+          let src = Filename.concat dir "big_guest.c" in
+          Out_channel.with_open_text src (fun oc -> output_string oc big_image_guest);
+          let flat = Filename.concat dir "big_guest.flat" in
+          let status, out =
+            run_capture 120.0
+              [| uplcc; "compile"; "--target"; "uplcrane-v2"; "--mem-size"; "32m";
+                 "--flat"; "-o"; flat; src |]
+          in
+          assert_bool ("--mem-size 32m compile failed: " ^ out) (exit_code_ok status);
+          let status, out =
+            run_capture 120.0
+              [| uplcc; "compile"; "--target"; "uplcrane-v2"; "--mem-size"; "bogus";
+                 "--flat"; "-o"; flat; src |]
+          in
+          assert_bool "--mem-size bogus must be rejected"
+            (not (exit_code_ok status) && contains out "--mem-size"))
+
 let test_snes_host_live _ =
   let host = resolve_env_or_default "SNES_HOST_BIN" default_snes_host in
   let rom = resolve_env_or_default "SNES_TESTROM" default_testrom in
@@ -352,4 +458,7 @@ let () =
             "extended 8-slot entry arities/returns" >:: test_extended_eight_slot;
             "sound-only 6-slot entry" >:: test_sound_only_six_slot;
             "net-only 8-slot entry" >:: test_net_only_eight_slot;
+            "export_loop forwards host args" >:: test_export_loop_forwards;
+            "big image (>1MiB) compiles" >:: test_big_image_compiles;
+            "--mem-size cli" >:: test_mem_size_cli;
             "snes-host live stub (lockstep+audio)" >:: test_snes_host_live ])
